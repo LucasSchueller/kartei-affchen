@@ -29,3 +29,7 @@ Booleans und `null` sind keine IndexedDB-Schlüssel, `deletedAt` wird daher im S
 ## Tests
 
 `src/store.test.ts` bindet `describeKarteiStoreContract` aus `@kartei/core/testing` ein und ergänzt: Neustart mit gleicher Datenbank, unbekannte Felder, Migrationsgerüst (Version 1 mit Daten, Platzhalter-Versionen 2 und 3, älterer Code mit neuerer Datenbank, `versionchange`), Atomarität, `live` (auch über eine zweite Verbindung) und die Leistungsschranke.
+
+## Medien (Bilder)
+
+Bilder liegen in den Tabellen `media` (Metadaten) und `mediaBlobs` (Bytes) und werden nie gelöscht (ADR 0010 Abschnitt 8). Beim Einfügen (`apps/web/src/media/ingest.ts`) wird die Datei geprüft (Rasterformate, kein SVG, höchstens 30 MB), ihre Original-Bytes ergeben über SHA-256 und UUIDv5 die Medien-ID (dieselbe Datei, dieselbe ID, keine zweite Kodierung), danach wird sie auf höchstens 2560 px verkleinert und als WebP (Qualität 0,85, sonst JPEG bzw. PNG) neu kodiert, was EXIF entfernt. Die Anzeige lädt Blobs über `useMediaUrls` in einen LRU-Cache von Objekt-URLs (100 Einträge, `revokeObjectURL` beim Verdrängen und bei `pagehide`). Fehlt ein Bild, steht „Bild fehlt“ statt eines Fehlers.
