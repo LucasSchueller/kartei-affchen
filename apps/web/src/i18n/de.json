@@ -248,6 +248,30 @@
       "back": "Rückseite",
       "reverse": "Umkehrkarte (Rückseite nach Vorderseite)",
       "preview": "Vorschau {{field}}"
+    },
+    "image-occlusion": {
+      "label": "Bildverdeckung",
+      "loading": "Editor wird geladen …",
+      "loadFailed": "Der Editor konnte nicht geladen werden. Beim nächsten Mal mit Internet geht es wieder.",
+      "noImage": "Wähle zuerst ein Bild, dann zeichnest du die Felder darauf.",
+      "canvas": "Bild mit Feldern",
+      "tools": {
+        "label": "Werkzeuge",
+        "select": "Auswählen",
+        "rect": "Rechteck",
+        "ellipse": "Ellipse"
+      },
+      "delete": "Feld löschen",
+      "pickField": "Wähle ein Feld, um die Antwort einzutragen.",
+      "answer": "Antwort",
+      "hint": "Hinweis",
+      "mode": {
+        "label": "Lernmodus",
+        "explore": "Erkunden",
+        "guessOneHideAll": "Eins raten, alle verdeckt",
+        "guessOneShowRest": "Eins raten, Rest sichtbar"
+      },
+      "modeWarning": "Achtung: Mit einem anderen Modus ändern sich die Karten dieser Notiz."
     }
   },
   "note": {
