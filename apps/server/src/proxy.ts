@@ -54,7 +54,7 @@ export function createClientResolver(
 
 export type RemoteAddressGetter = (c: Context) => string | undefined;
 
-const defaultRemote: RemoteAddressGetter = (c) => {
+export const defaultRemote: RemoteAddressGetter = (c) => {
   try {
     return getConnInfo(c).remote.address;
   } catch {
