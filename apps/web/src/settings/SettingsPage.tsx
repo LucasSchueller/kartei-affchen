@@ -34,6 +34,16 @@ export function SettingsPage() {
           </Link>
         </li>
         <li>
+          <Link to="/quellen" className="ka-card flex items-center gap-3 p-4 no-underline">
+            <Icon name="bookOpen" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium">{t('settings.sources')}</span>
+              <span className="text-sm text-muted">{t('settings.sourcesHint')}</span>
+            </span>
+            <Icon name="chevron" />
+          </Link>
+        </li>
+        <li>
           <Link to="/fehlerbericht" className="ka-card flex items-center gap-3 p-4 no-underline">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-medium">{t('settings.errorReport')}</span>

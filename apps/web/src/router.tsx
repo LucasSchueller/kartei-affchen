@@ -20,6 +20,7 @@ import { EditNotePage, NewNotePage } from './notes/NoteEditorPage';
 import { PresetPage } from './presets/PresetPage';
 import { PresetsPage } from './presets/PresetsPage';
 import { StudyPage } from './study/StudyPage';
+import { SourcesPage } from './sources/SourcesPage';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -117,6 +118,12 @@ const settingsRoute = createRoute({
   component: withBoundary('settings', SettingsPage),
 });
 
+const sourcesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/quellen',
+  component: withBoundary('sources', SourcesPage),
+});
+
 const presetsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets',
@@ -138,6 +145,7 @@ const routeTree = rootRoute.addChildren([
   editNoteRoute,
   studyRoute,
   settingsRoute,
+  sourcesRoute,
   presetsRoute,
   presetRoute,
 ]);

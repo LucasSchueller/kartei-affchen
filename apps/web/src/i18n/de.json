@@ -398,7 +398,19 @@
     "dropTitle": "Karten mit Lernstand entfallen",
     "dropBody_one": "{{count}} Karte mit Lernstand wird ausgeblendet. Der Lernstand kommt zurück, sobald die Karte wieder entsteht.",
     "dropBody_other": "{{count}} Karten mit Lernstand werden ausgeblendet. Der Lernstand kommt zurück, sobald die Karten wieder entstehen.",
-    "dropConfirm": "Trotzdem speichern"
+    "dropConfirm": "Trotzdem speichern",
+    "sources": {
+      "title": "Belege",
+      "listLabel": "Belege dieser Karte",
+      "pageShort": "S. {{page}}",
+      "remove": "Beleg {{label}} entfernen",
+      "none": "Es gibt noch keine Quellen.",
+      "manage": "Quellen verwalten",
+      "source": "Quelle",
+      "page": "Seite",
+      "section": "Abschnitt",
+      "add": "Beleg hinzufügen"
+    }
   },
   "presets": {
     "title": "Presets",
@@ -581,7 +593,9 @@
     "presets": "Presets",
     "presetsHint": "Lerneinstellungen für Stapel bündeln",
     "errorReport": "Fehlerbericht",
-    "errorReportHint": "Fehler ansehen, kopieren oder herunterladen"
+    "errorReportHint": "Fehler ansehen, kopieren oder herunterladen",
+    "sources": "Quellen",
+    "sourcesHint": "Bücher und Skripte, auf die Karten verweisen"
   },
   "mascot": {
     "show": "Äffchen anzeigen"
@@ -614,5 +628,38 @@
       "noClipboardImage": "In der Zwischenablage liegt kein Bild.",
       "clipboard": "Die Zwischenablage ist nicht verfügbar."
     }
+  },
+  "sources": {
+    "title": "Quellen",
+    "back": "Zurück zu den Einstellungen",
+    "intro": "Hier legst du Bücher, Skripte und Leitlinien an. In Karten belegst du sie mit Seite und Abschnitt oder schreibst im Text [KÜRZEL 12].",
+    "create": "Neue Quelle",
+    "empty": "Noch keine Quellen angelegt.",
+    "listLabel": "Quellen",
+    "formLabel": "Quelle",
+    "edit": "Quelle {{short}} bearbeiten",
+    "delete": "Quelle {{short}} löschen",
+    "saveError": "Die Quelle konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+    "fields": {
+      "short": "Kürzel",
+      "title": "Titel",
+      "edition": "Auflage",
+      "year": "Jahr",
+      "pageOffset": "Seitenversatz",
+      "version": "Version",
+      "license": "Lizenz"
+    },
+    "errors": {
+      "shortRequired": "Bitte ein Kürzel angeben.",
+      "shortChars": "Das Kürzel darf keine Leerzeichen oder eckigen Klammern enthalten.",
+      "shortTaken": "Dieses Kürzel gibt es schon.",
+      "year": "Bitte ein vierstelliges Jahr angeben, zum Beispiel 2024.",
+      "pageOffset": "Bitte eine ganze Zahl angeben, zum Beispiel -2."
+    },
+    "deleteTitle": "Quelle {{short}} löschen?",
+    "deleteBody": "Die Quelle verschwindet aus der Liste. Kein Beleg verweist darauf.",
+    "deleteBodyUsed_one": "Die Quelle verschwindet aus der Liste. {{count}} Karte verweist darauf und zeigt dann „Quelle entfernt“.",
+    "deleteBodyUsed_other": "Die Quelle verschwindet aus der Liste. {{count}} Karten verweisen darauf und zeigen dann „Quelle entfernt“.",
+    "deleteConfirm": "Löschen"
   }
 }

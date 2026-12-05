@@ -6,6 +6,7 @@ import { Icon } from '@kartei/ui';
 import { MarkdownImageInput } from '../../media/MarkdownImageInput';
 import { replaceMissingMedia } from '../../media/insert';
 import { useMediaUrls } from '../../media/urls';
+import { useResolveSource } from '../../sources/inline';
 import type { CardTypeView, EditorProps } from '../types';
 
 const MODES = ['perCloze', 'single'] as const;
@@ -15,6 +16,7 @@ function ClozePreview({ fields }: { fields: ClozeFields }) {
   const { t } = useTranslation();
   const ids = useMemo(() => mediaRefs(fields.text), [fields.text]);
   const { resolve, missing } = useMediaUrls(ids);
+  const resolveSource = useResolveSource();
   const label = t('media.missing');
   const cards = useMemo(
     () =>
@@ -22,11 +24,12 @@ function ClozePreview({ fields }: { fields: ClozeFields }) {
         const faces = clozeType.faces(fields, spec);
         const html = renderMarkdown(replaceMissingMedia(faces.front, missing, `_${label}_`), {
           resolveMedia: resolve,
+          resolveSource,
           ...(faces.cloze ? { cloze: { active: faces.cloze.active, reveal: false } } : {}),
         });
         return { key: spec.key, ordinal: spec.ordinal, html };
       }),
-    [fields, missing, label, resolve],
+    [fields, missing, label, resolve, resolveSource],
   );
   if (cards.length === 0) return null;
   return (

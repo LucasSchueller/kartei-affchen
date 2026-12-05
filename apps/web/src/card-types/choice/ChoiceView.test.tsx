@@ -55,7 +55,9 @@ async function renderReview(f: ChoiceFields) {
   const i18n = await initI18n();
   render(
     <I18nextProvider i18n={i18n}>
-      <Harness f={f} onDetail={onDetail} />
+      <StoreProvider store={createMemoryStore()}>
+        <Harness f={f} onDetail={onDetail} />
+      </StoreProvider>
     </I18nextProvider>,
   );
   return { onDetail, user: userEvent.setup() };
