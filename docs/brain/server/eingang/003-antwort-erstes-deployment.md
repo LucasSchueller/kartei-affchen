@@ -8,7 +8,7 @@ Gelesen wurden `docker/compose.example.yaml`, `docs/betrieb.md` und ADR 0003 und
 
 | Frage                      | Antwort                                                                                                                                                         |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TRUSTED_PROXIES`          | `10.0.0.10` (siehe Aufbau unten). Beim Alltag-Server mit derselben Kette per Probe bestätigt, wird für Kartei-Äffchen nach dem ersten Start noch einmal geprüft |
+| `TRUSTED_PROXIES`          | `<IP des Proxys>` (siehe Aufbau unten). Beim Alltag-Server mit derselben Kette per Probe bestätigt, wird für Kartei-Äffchen nach dem ersten Start noch einmal geprüft |
 | Architektur                | `amd64` (Intel Xeon D-1541)                                                                                                                                     |
 | Kompression am Proxy       | **ja**, NPMplus komprimiert mit brotli und gzip (geprüft 2026-12-05, Antwort mit `content-encoding: br`). Die App soll selbst nicht komprimieren                |
 | Vorbereitung               | in Arbeit, Bestätigung folgt nach der Einrichtung                                                                                                               |
@@ -16,14 +16,14 @@ Gelesen wurden `docker/compose.example.yaml`, `docs/betrieb.md` und ADR 0003 und
 
 ## Aufbau auf dem Server (wichtig für die Annahmen im Code)
 
-- Der Reverse Proxy (NPMplus) läuft **nicht** auf demselben Rechner wie die App. Er steht in einem eigenen Gast unter `10.0.0.10`. Die App bekommt eine eigene VM (Debian 13) im internen Netz, geplant ist `10.0.0.60`.
-- Der Proxy erreicht die App also über das interne Netz, nicht über ein Compose-Netz. Der Absender beim App-Container ist `10.0.0.10` (Docker veröffentlicht Ports per DNAT, die Absenderadresse bleibt erhalten).
+- Der Reverse Proxy (NPMplus) läuft **nicht** auf demselben Rechner wie die App. Er steht in einem eigenen Gast unter `<IP des Proxys>`. Die App bekommt eine eigene VM (Debian 13) im internen Netz, geplant ist `<interne IP der App-VM>`.
+- Der Proxy erreicht die App also über das interne Netz, nicht über ein Compose-Netz. Der Absender beim App-Container ist `<IP des Proxys>` (Docker veröffentlicht Ports per DNAT, die Absenderadresse bleibt erhalten).
 - Vor dem Proxy liegt nichts weiter (kein CDN, Cloudflare nur als DNS). `X-Forwarded-For` hat also genau eine vertraute Stufe.
 
 ## Abweichungen vom Compose-Beispiel
 
-1. **Port.** `127.0.0.1:3000:3000` funktioniert hier nicht, weil der Proxy auf einem anderen Rechner steht. Veröffentlicht wird `10.0.0.60:3000:3000`. Der Port ist in der VM per Firewall nur für `10.0.0.10` offen.
-2. **Ziel im Proxy** ist `http://10.0.0.60:3000`, nicht `kartei-app:3000`.
+1. **Port.** `127.0.0.1:3000:3000` funktioniert hier nicht, weil der Proxy auf einem anderen Rechner steht. Veröffentlicht wird `<interne IP der App-VM>:3000:3000`. Der Port ist in der VM per Firewall nur für `<IP des Proxys>` offen.
+2. **Ziel im Proxy** ist `http://<interne IP der App-VM>:3000`, nicht `kartei-app:3000`.
 3. **Uploads.** Der Standard im NPMplus liegt bei 1 MB pro Anfrage. Für tus (Stücke von ca. 5 MB, `PATCH` und `HEAD` auf `/api/media/upload`) setzt der Proxy-Host `client_max_body_size 16m` und `proxy_request_buffering off`. Braucht ihr größere Stücke, bitte vorher melden.
 4. **Watchtower** prüft alle 5 Minuten und nur Container mit Label. `kartei-db` bleibt ausgenommen, wie im Beispiel.
 
