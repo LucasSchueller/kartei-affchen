@@ -27,10 +27,6 @@ interface Waiting {
   step: number;
 }
 
-function addMs(at: IsoDateTime, ms: number): IsoDateTime {
-  return new Date(Date.parse(at) + ms).toISOString();
-}
-
 /** Pure fold of the event list over the plan (ADR 0008 section 1, ADR 0013). */
 export function replay(s: Session): SessionState {
   const { plan, config } = s;

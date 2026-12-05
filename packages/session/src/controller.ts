@@ -23,6 +23,7 @@ import {
   recomputeSchedule,
   snapshotFromSettings,
   studyDay,
+  studyDayStart,
   type Grade,
 } from '@kartei/scheduler';
 import { dispatch, replay, undo as undoEvent } from './engine.js';
@@ -99,8 +100,27 @@ export type ControllerState =
       round: number;
       /** Failed cards that still have to come back (queue, retry list, waiting). */
       openFailures: number;
+      /** Passed cards that come back only because their FSRS learning step is not over. */
+      openSteps: number;
+      /** Failures of the shown card in this session; from 3 on `dismiss` is offered. */
+      failuresOfCurrent: number;
+      canDismiss: boolean;
     } & Running)
-  | ({ status: 'waiting'; nextDueAt: IsoDateTime; openFailures: number } & Running)
+  | ({
+      status: 'waiting';
+      nextDueAt: IsoDateTime;
+      openFailures: number;
+      openSteps: number;
+    } & Running)
+  /** Between two rounds: "continue" or "done for today" (ADR 0013 section 2). */
+  | ({
+      status: 'roundBreak';
+      round: number;
+      /** Cards of the coming round, including those that wait for their step. */
+      count: number;
+      openFailures: number;
+      openSteps: number;
+    } & Running)
   | ({ status: 'finished'; rated: number; failed: number } & Running);
 
 export interface SessionController {
@@ -119,6 +139,12 @@ export interface SessionController {
   undo(): Promise<boolean>;
   /** Call when the wait of the `waiting` state is over (also harmless earlier). */
   tick(): void;
+  /** "Show anyway": brings the earliest waiting card forward (state `waiting`). */
+  pull(): Promise<void>;
+  /** Takes the shown card out for today after repeated failures (`canDismiss`). */
+  dismiss(): Promise<void>;
+  /** Leaves the break before a failure round. */
+  continueRound(): Promise<void>;
   end(): Promise<void>;
   dispose(): void;
 }
@@ -153,6 +179,15 @@ const NOOP_LOGGER: Logger = {
   error: () => undefined,
   child: () => NOOP_LOGGER,
 };
+
+/** Failures of one card in a session after which "done for today" is offered (ADR 0013). */
+export const DISMISS_AFTER_FAILURES = 3;
+
+/** The study day after `day` ('YYYY-MM-DD'). */
+function nextDay(day: string): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
 
 const settingsCache = new WeakMap<StudyContext, Map<Id, PresetSettings>>();
 function settingsFor(c: StudyContext): Map<Id, PresetSettings> {
@@ -194,6 +229,8 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
   let busy = false;
   let tickWanted = false;
   let committing = false;
+  /** Highest failure round the user has confirmed (or resumed into); a higher one shows the break. */
+  let roundAck = 0;
 
   let ctx: StudyContext | null = null;
   let config: SessionConfig | null = null;
@@ -244,11 +281,17 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     return s.failedEver.filter((id) => !removed.has(id));
   }
 
-  function openFailuresOf(s: SessionState): number {
+  /** Cards that still come back, split into failures and passed cards in a learning step. */
+  function openOf(s: SessionState): { failures: number; steps: number } {
     const ids = new Set<Id>([...s.queue, ...s.retry, ...s.waiting.map((w) => w.cardId)]);
-    let n = 0;
-    for (const id of ids) if ((s.attempts[id] ?? 0) > 0) n += 1;
-    return n;
+    const stepIds = new Set(s.pendingSteps);
+    let failures = 0;
+    let steps = 0;
+    for (const id of ids) {
+      if (stepIds.has(id)) steps += 1;
+      else if ((s.attempts[id] ?? 0) > 0) failures += 1;
+    }
+    return { failures, steps };
   }
 
   function emit(): void {
@@ -261,14 +304,28 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     };
     if (s.status === 'finished') {
       set({ status: 'finished', rated: s.progress.done, failed: failedList(s).length, ...running });
+    } else if (s.round > roundAck) {
+      const open = openOf(s);
+      set({
+        status: 'roundBreak',
+        round: s.round,
+        count: s.queue.length + s.waiting.length,
+        openFailures: open.failures,
+        openSteps: open.steps,
+        ...running,
+      });
     } else if (s.status === 'waiting') {
+      const open = openOf(s);
       set({
         status: 'waiting',
         nextDueAt: s.nextDueAt as IsoDateTime,
-        openFailures: openFailuresOf(s),
+        openFailures: open.failures,
+        openSteps: open.steps,
         ...running,
       });
     } else if (view && s.current !== null && s.currentMode !== null) {
+      const open = openOf(s);
+      const failuresOfCurrent = s.failures[s.current] ?? 0;
       set({
         status: 'active',
         entry: view.entry,
@@ -277,7 +334,10 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         buttons: view.buttons,
         progress: s.progress,
         round: s.round,
-        openFailures: openFailuresOf(s),
+        openFailures: open.failures,
+        openSteps: open.steps,
+        failuresOfCurrent,
+        canDismiss: failuresOfCurrent >= DISMISS_AFTER_FAILURES,
         ...running,
       });
     }
@@ -370,6 +430,9 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     for (;;) {
       const s = replay(session);
       if (s.status === 'finished') return emit();
+      // An undo may have taken the session back to an earlier round.
+      if (roundAck > s.round) roundAck = s.round;
+      if (s.round > roundAck) return emit();
       if (s.status === 'waiting') {
         const next = s.nextDueAt as IsoDateTime;
         if (next <= nowIso()) {
@@ -392,6 +455,22 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       shownAt = clock().getTime();
       return emit();
     }
+  }
+
+  /**
+   * FSRS due time of a learning step that ends before the next study day: such a card comes back
+   * in this session (ADR 0013 section 1). Only for `selection: 'due'` and counted ratings.
+   */
+  function returnAtOf(
+    cfg: SessionConfig,
+    after: CardSchedule,
+    atIso: IsoDateTime,
+  ): IsoDateTime | undefined {
+    if (cfg.selection !== 'due' || !cfg.countsForFsrs || !ctx) return undefined;
+    if (after.status !== 'learning') return undefined;
+    const opts = dayOptionsOf(ctx);
+    const nextStart = studyDayStart(nextDay(studyDay(atIso, opts)), opts);
+    return after.due < nextStart && after.due > atIso ? after.due : undefined;
   }
 
   function withSelection(settings: PresetSettings): PresetSettings {
@@ -428,6 +507,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     saveError = null;
     notice = null;
     offer = null;
+    roundAck = 0;
     log.info('session started', {
       sessionId: meta.id,
       selection: cfg.selection,
@@ -567,6 +647,8 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
             : [],
         };
         offer = null;
+        // Resuming mid-round does not show the break again.
+        roundAck = replay(restored.session).round;
         log.info('session resumed', { sessionId: restored.id, removed: restored.removed.length });
         await persist();
         await present();
@@ -638,12 +720,14 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
           scheduler: snapshot,
           deviceId: await store.settings.getDeviceId(),
         };
+        const returnAt = returnAtOf(config, after, atIso);
         const rate: SessionEvent = {
           type: 'rate',
           cardId,
           logId: entryLog.id,
           failed: isFailure(option.grade),
           at: atIso,
+          ...(returnAt ? { returnAt } : {}),
         };
         pending = {
           kind: 'rate',
@@ -727,9 +811,40 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       else void exclusive('tick', present);
     },
 
+    pull: () =>
+      exclusive('pull', async () => {
+        if (!session || state.status !== 'waiting' || pending) return;
+        session = dispatch(session, { type: 'pull', at: nowIso() });
+        await persist();
+        await present();
+      }),
+
+    dismiss: () =>
+      exclusive('dismiss', async () => {
+        if (!session || state.status !== 'active' || pending || !state.canDismiss) return;
+        const cardId = replay(session).current as Id;
+        session = dispatch(session, { type: 'dismiss', cardId, at: nowIso() });
+        log.info('card dismissed for today', { cardId });
+        await persist();
+        await present();
+      }),
+
+    continueRound: () =>
+      exclusive('continueRound', async () => {
+        if (!session || state.status !== 'roundBreak') return;
+        roundAck = replay(session).round;
+        await present();
+      }),
+
     end: () =>
       exclusive('end', async () => {
-        if (!session || (state.status !== 'active' && state.status !== 'waiting') || pending)
+        if (
+          !session ||
+          (state.status !== 'active' &&
+            state.status !== 'waiting' &&
+            state.status !== 'roundBreak') ||
+          pending
+        )
           return;
         session = dispatch(session, { type: 'end', at: nowIso() });
         log.info('session ended', { sessionId: (meta as SessionMeta).id });
