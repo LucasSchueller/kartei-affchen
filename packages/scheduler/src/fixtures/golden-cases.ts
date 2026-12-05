@@ -1,0 +1,110 @@
+import type { CardSchedule, ReviewLog } from '@kartei/core';
+import { DEFAULT_SETTINGS } from '@kartei/core';
+import { snapshotFromSettings, type Grade } from '../fsrs.js';
+import { simulate, type HistoryStep } from './history.js';
+
+export interface GoldenCase {
+  name: string;
+  cardId: string;
+  logs: ReviewLog[];
+  expected: CardSchedule;
+}
+
+const uuid = (n: number): string => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+
+const base = snapshotFromSettings(DEFAULT_SETTINGS);
+const strict = snapshotFromSettings({ ...DEFAULT_SETTINGS, desiredRetention: 0.95 });
+const noSteps = snapshotFromSettings({ ...DEFAULT_SETTINGS, learningSteps: [] });
+const longSteps = snapshotFromSettings({ ...DEFAULT_SETTINGS, learningSteps: ['5m', '30m', '1d'] });
+
+function steps(
+  start: number,
+  list: readonly (readonly [string, Grade])[],
+  snapshot = base,
+): HistoryStep[] {
+  return list.map(([at, grade], i) => ({ id: uuid(start + i), at, grade, snapshot }));
+}
+
+const T = (d: string, hhmm = '08:00'): string => `${d}T${hhmm}:00.000Z`;
+
+/** Inputs of the golden vectors; `scripts/make-golden.ts` turns them into golden.json. */
+const CASES: { name: string; cardId: string; steps: HistoryStep[] }[] = [
+  {
+    name: 'all good',
+    cardId: uuid(0x1001),
+    steps: steps(1, [
+      [T('2026-01-01'), 3],
+      [T('2026-01-01', '08:10'), 3],
+      [T('2026-01-02'), 3],
+      [T('2026-01-05'), 3],
+      [T('2026-01-14'), 3],
+      [T('2026-02-20'), 3],
+    ]),
+  },
+  {
+    name: 'lapse and relearning',
+    cardId: uuid(0x1002),
+    steps: steps(100, [
+      [T('2026-01-01'), 3],
+      [T('2026-01-01', '08:10'), 3],
+      [T('2026-01-03'), 4],
+      [T('2026-01-20'), 1],
+      [T('2026-01-20', '08:10'), 3],
+      [T('2026-01-25'), 2],
+      [T('2026-02-10'), 3],
+    ]),
+  },
+  {
+    name: 'mixed grades',
+    cardId: uuid(0x1003),
+    steps: steps(200, [
+      [T('2026-03-01'), 1],
+      [T('2026-03-01', '08:01'), 2],
+      [T('2026-03-01', '08:12'), 4],
+      [T('2026-03-04'), 2],
+      [T('2026-03-09'), 4],
+      [T('2026-04-01'), 1],
+      [T('2026-04-01', '08:10'), 2],
+    ]),
+  },
+  {
+    name: 'settings change between ratings',
+    cardId: uuid(0x1004),
+    steps: [
+      ...steps(300, [
+        [T('2026-05-01'), 3],
+        [T('2026-05-01', '08:10'), 3],
+      ]),
+      ...steps(310, [[T('2026-05-03'), 3]], strict),
+      ...steps(320, [[T('2026-05-12'), 3]], noSteps),
+      ...steps(330, [[T('2026-06-30'), 1]], longSteps),
+      ...steps(340, [[T('2026-06-30', '09:00'), 3]], base),
+    ],
+  },
+  {
+    name: 'unknown kind and uncounted log are ignored',
+    cardId: uuid(0x1005),
+    steps: [
+      ...steps(400, [[T('2026-01-01'), 3]]),
+      { id: uuid(410), at: T('2026-01-02'), grade: 1, snapshot: base, kind: 'future-kind' },
+      {
+        id: uuid(411),
+        at: T('2026-01-02', '09:00'),
+        grade: 1,
+        snapshot: base,
+        countedForFsrs: false,
+      },
+      ...steps(420, [[T('2026-01-03'), 3]]),
+    ],
+  },
+];
+
+/** Builds all golden cases from scratch (incremental learning, recorded as logs). */
+export async function buildGolden(): Promise<GoldenCase[]> {
+  const out: GoldenCase[] = [];
+  for (const c of CASES) {
+    const { logs, schedule } = await simulate(c.cardId, c.steps);
+    out.push({ name: c.name, cardId: c.cardId, logs, expected: schedule });
+  }
+  return out;
+}

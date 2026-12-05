@@ -306,3 +306,16 @@ describe('toJsonSchemas', () => {
     for (const v of Object.values(out)) expect(v).toMatchObject({ type: 'object' });
   });
 });
+
+describe('PresetSettings learningSteps format', () => {
+  const parse = (learningSteps: string[]) =>
+    PresetSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, learningSteps }).success;
+  it('accepts minutes, hours and days', () => {
+    expect(parse(['1m', '10m', '2h', '1d'])).toBe(true);
+  });
+  it('rejects malformed steps', () => {
+    for (const bad of ['', '0m', '10', 'm', '1.5h', '10 m', '-5m', '1w', '10M']) {
+      expect(parse([bad]), bad).toBe(false);
+    }
+  });
+});

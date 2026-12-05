@@ -7,7 +7,7 @@ export const PresetSettingsSchema = z.looseObject({
   subdeckMode: z.enum(['sequential', 'mixed']),
   failedHandling: z.enum(['endOfRun', 'afterNCards', 'learningSteps', 'none']),
   failedAfterN: z.number().int().positive().optional(),
-  learningSteps: z.array(z.string()).optional(),
+  learningSteps: z.array(z.string().regex(/^[1-9]\d*[mhd]$/)).optional(),
   maxRetryRounds: z.number().int().nonnegative().optional(),
   offScheduleRunsAffectFsrs: z.boolean(),
   resumeInterrupted: z.boolean(),

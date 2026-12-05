@@ -16,9 +16,18 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "make-golden": "tsx scripts/make-golden.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run --root . --config ../../vitest.config.unit.ts --passWithNoTests",
     "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests"
+  },
+  "dependencies": {
+    "@kartei/core": "workspace:*",
+    "ts-fsrs": "6.0.1"
+  },
+  "devDependencies": {
+    "fast-check": "^4.11.0",
+    "tsx": "^4.23.15"
   }
 }
