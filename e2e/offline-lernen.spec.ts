@@ -80,7 +80,8 @@ test('with /api blocked: create a deck, study a card, no error shown, settings s
   await expect(page.getByText('Frage ohne Netz?')).toBeVisible();
   await page.keyboard.press('Space');
   await expect(page.getByTestId('study-back')).toContainText('Antwort');
-  await page.keyboard.press('3');
+  // Default rating scheme is two buttons (Melli): key 2 = "Gewusst".
+  await page.keyboard.press('2');
   await expect(page.getByText('Geschafft!')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 
