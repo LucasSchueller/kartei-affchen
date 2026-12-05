@@ -15,7 +15,14 @@ import {
   type IoEditorAction,
   type IoEditorState,
 } from './editor.js';
-import { hitTest, polygonBounds, subItemsOf, type IoFields, type Mask } from './schema.js';
+import {
+  hitTest,
+  ioFieldsSchema,
+  polygonBounds,
+  subItemsOf,
+  type IoFields,
+  type Mask,
+} from './schema.js';
 
 const MEDIA = '0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2b';
 
@@ -499,6 +506,27 @@ describe('ioEditorReducer', () => {
       props: { answer: 'x' },
     });
     expect(other.fields.masks[0]?.answer).toBe('Aa');
+  });
+
+  it('setProps with undefined resets a field to the note default; setStyle sets and clears it', () => {
+    const coloured = apply(start([rect('a', 0)]), {
+      type: 'setProps',
+      id: 'a',
+      props: { color: '#00f', opacity: 0.3 },
+    });
+    const reset = apply(coloured, {
+      type: 'setProps',
+      id: 'a',
+      props: { color: undefined, opacity: undefined },
+    });
+    expect(reset.fields.masks[0]).not.toHaveProperty('color');
+    expect(reset.fields.masks[0]).not.toHaveProperty('opacity');
+
+    const styled = apply(reset, { type: 'setStyle', style: { color: '#0f0', opacity: 2 } });
+    expect(styled.fields.style).toEqual({ color: '#0f0', opacity: 1 });
+    const cleared = apply(styled, { type: 'setStyle', style: { color: undefined } });
+    expect(cleared.fields.style).toEqual({ opacity: 1 });
+    expect(ioFieldsSchema.safeParse(cleared.fields).success).toBe(true);
   });
 
   it('setMode and setImage replace their fields only', () => {

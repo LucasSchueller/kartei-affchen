@@ -26,8 +26,10 @@ export type IoEditorAction =
   | {
       type: 'setProps';
       id: string;
-      props: Partial<Pick<Mask, 'answer' | 'hint' | 'color' | 'opacity'>>;
+      /** An explicit `undefined` removes the property (back to the note default). */
+      props: { [K in 'answer' | 'hint' | 'color' | 'opacity']?: Mask[K] | undefined };
     }
+  | { type: 'setStyle'; style: { color?: string | undefined; opacity?: number | undefined } }
   | { type: 'setMode'; mode: IoFields['mode'] }
   | { type: 'setImage'; image: IoFields['image'] };
 
@@ -171,11 +173,27 @@ export function ioEditorReducer(
         s,
         s.fields.masks.map((m) => {
           if (m.id !== a.id) return m;
-          const next: Mask = { ...m, ...a.props };
-          if (a.props.opacity !== undefined) next.opacity = clamp01(a.props.opacity);
+          const next: Mask = { ...m };
+          for (const key of Object.keys(a.props) as Array<keyof typeof a.props>) {
+            const value = a.props[key];
+            if (value === undefined) delete next[key];
+            else Object.assign(next, { [key]: key === 'opacity' ? clamp01(value as number) : value });
+          }
           return next;
         }),
       );
+    case 'setStyle': {
+      const style: NonNullable<IoFields['style']> = { ...s.fields.style };
+      if ('color' in a.style) {
+        if (a.style.color === undefined) delete style.color;
+        else style.color = a.style.color;
+      }
+      if ('opacity' in a.style) {
+        if (a.style.opacity === undefined) delete style.opacity;
+        else style.opacity = clamp01(a.style.opacity);
+      }
+      return { ...s, fields: { ...s.fields, style } };
+    }
     case 'setMode':
       return { ...s, fields: { ...s.fields, mode: a.mode } };
     case 'setImage':
