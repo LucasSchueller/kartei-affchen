@@ -7,6 +7,7 @@ import type {
   SchedulerSnapshot,
 } from '@kartei/core';
 import { DefaultScheduler, type StepUnit } from 'ts-fsrs';
+import { fromStudyDayShifted, studyDayShiftMs, type DayOptions } from './day.js';
 import { effectiveLogs } from './undo.js';
 
 /** FSRS rating: 1 again, 2 hard, 3 good, 4 easy. */
@@ -44,10 +45,13 @@ export function initialSchedule(): CardSchedule {
 export function snapshotFromSettings(
   s: PresetSettings,
   weightsId: string | null = null,
+  day?: DayOptions,
 ): SchedulerSnapshot {
   return {
     model: 'FSRS-6',
-    adapter: 1,
+    // With a day frame the snapshot is adapter 2 (study day, ADR 0014), without it adapter 1 (UTC day).
+    adapter: day ? 2 : 1,
+    ...(day ? { timezone: day.timezone, dayStartHour: day.dayStartHour } : {}),
     desiredRetention: s.desiredRetention,
     learningSteps: [...(s.learningSteps ?? DEFAULT_LEARNING_STEPS)],
     relearningSteps: [...DEFAULT_RELEARNING_STEPS],
@@ -96,11 +100,71 @@ function schedulerFor(s: SchedulerSnapshot): Promise<TsScheduler> {
   return p;
 }
 
-function toTs(cardId: Id, c: CardSchedule): TsCard {
+/**
+ * Day frame of a snapshot: adapter 1 has none (ts-fsrs counts UTC days), adapter 2 maps
+ * instants so that the UTC day equals the study day (ADR 0014).
+ */
+const warnedZones = new Set<string>();
+
+/** The package has no DOM or Node typings, so the console is reached through globalThis. */
+function warn(message: string): void {
+  (globalThis as { console?: { warn(m: string): void } }).console?.warn(message);
+}
+
+function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function frameOf(s: SchedulerSnapshot): DayOptions | null {
+  if (s.adapter !== 2) return null;
+  if (typeof s.timezone !== 'string' || typeof s.dayStartHour !== 'number') {
+    throw new RangeError('Scheduler snapshot adapter 2 needs timezone and dayStartHour');
+  }
+  if (!isValidTimeZone(s.timezone)) {
+    if (!warnedZones.has(s.timezone)) {
+      warnedZones.add(s.timezone);
+      warn(`Unknown time zone "${s.timezone}" in scheduler snapshot, counting UTC days`);
+    }
+    return null;
+  }
+  return { timezone: s.timezone, dayStartHour: s.dayStartHour };
+}
+
+interface Shifter {
+  /** Shift of "now"; due dates are moved by it and back, so their distance to now stays real. */
+  now: number;
+  /** Virtual instant of a past review. */
+  past(iso: IsoDateTime): Date;
+  /** Real due date from the shifted one: day intervals keep the study-day clock time across DST. */
+  due(shifted: Date, scheduledDays: number): Date;
+}
+
+function shifterFor(s: SchedulerSnapshot, at: IsoDateTime): Shifter {
+  const f = frameOf(s);
+  const nowMs = Date.parse(at);
+  if (f === null) return { now: 0, past: (iso) => new Date(iso), due: (d) => d };
+  const now0 = studyDayShiftMs(nowMs, f);
+  return {
+    now: now0,
+    past: (iso) => {
+      const ms = Date.parse(iso);
+      return new Date(ms + studyDayShiftMs(ms, f));
+    },
+    due: (d, days) =>
+      days > 0 ? new Date(fromStudyDayShifted(d.getTime(), f)) : new Date(d.getTime() - now0),
+  };
+}
+
+function toTs(cardId: Id, c: CardSchedule, sh: Shifter): TsCard {
   return {
     cardId: cardId.toLowerCase(),
-    dueAt: new Date(c.due),
-    lastReviewAt: c.lastReview === null ? null : new Date(c.lastReview),
+    dueAt: new Date(Date.parse(c.due) + sh.now),
+    lastReviewAt: c.lastReview === null ? null : sh.past(c.lastReview),
     stability: c.stability,
     difficulty: c.difficulty,
     state: c.state,
@@ -112,10 +176,11 @@ function toTs(cardId: Id, c: CardSchedule): TsCard {
   } as TsCard;
 }
 
-function fromTs(c: TsCard): CardSchedule {
+function fromTs(c: TsCard, sh: Shifter, at: IsoDateTime): CardSchedule {
   return {
-    due: c.dueAt.toISOString(),
-    lastReview: c.lastReviewAt === null ? null : c.lastReviewAt.toISOString(),
+    due: sh.due(c.dueAt, c.scheduledDays).toISOString(),
+    // ts-fsrs stamps the (shifted) review time; the real one is `at`
+    lastReview: c.lastReviewAt === null ? null : new Date(at).toISOString(),
     stability: c.stability,
     difficulty: c.difficulty,
     state: c.state,
@@ -139,12 +204,13 @@ export interface ReviewInput {
 /** Applies one rating to a stored schedule. Pure and deterministic. */
 export async function applyReview(i: ReviewInput): Promise<CardSchedule> {
   const sch = await schedulerFor(i.snapshot);
+  const sh = shifterFor(i.snapshot, i.at);
   const { card } = sch.review({
-    card: toTs(i.cardId, i.before),
+    card: toTs(i.cardId, i.before, sh),
     grade: i.grade,
-    now: new Date(i.at),
+    now: new Date(Date.parse(i.at) + sh.now),
   });
-  return fromTs(card);
+  return fromTs(card, sh, i.at);
 }
 
 /** Result of each of the four ratings; `[g]` equals `applyReview` with grade `g`. */
@@ -153,8 +219,13 @@ export async function previewReview(
 ): Promise<Record<Grade, CardSchedule>> {
   const sch = await schedulerFor(i.snapshot);
   const out = {} as Record<Grade, CardSchedule>;
-  for (const item of sch.preview({ card: toTs(i.cardId, i.before), now: new Date(i.at) })) {
-    out[item.grade] = fromTs(item.card);
+  const sh = shifterFor(i.snapshot, i.at);
+  const items = sch.preview({
+    card: toTs(i.cardId, i.before, sh),
+    now: new Date(Date.parse(i.at) + sh.now),
+  });
+  for (const item of items) {
+    out[item.grade] = fromTs(item.card, sh, i.at);
   }
   for (const g of GRADES) {
     if (!(g in out)) throw new Error(`preview is missing grade ${g}`);
