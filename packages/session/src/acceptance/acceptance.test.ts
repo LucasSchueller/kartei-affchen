@@ -1278,6 +1278,58 @@ describe.each<EnvKind>(['memory', 'dexie'])('M3 sub-items, details, tiers (%s st
     expect(logs[0]).toMatchObject({ failedSubItems: ['m2'], response: { n: 1 } });
   });
 
+  it('two ratings and two undos in one session restore the marks step by step', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false, selection: 'all' });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateWith(env, c, 3, { failedSubItems: ['m1'] });
+    expect(await c.undo()).toBe(true);
+    expect(previousOf(c.getState())).toEqual([]);
+    await rateWith(env, c, 3, { failedSubItems: ['m2'] });
+    expect(await c.undo()).toBe(true);
+    expect(previousOf(c.getState())).toEqual([]);
+    await rateWith(env, c, 3, { failedSubItems: ['m3'] });
+    c.dispose();
+    const next = controller(env, deck.id);
+    await next.open();
+    expect(previousOf(next.getState())).toEqual(['m3']);
+    const kinds = (await env.store.reviews.listByCard(card.id)).map((l) => l.kind);
+    expect(kinds.filter((k) => k === 'undo')).toHaveLength(2);
+  });
+
+  it('the last log is picked by (at, id) with ids compared case-insensitively', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false, selection: 'all' });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateWith(env, c, 3, { failedSubItems: ['m1'] });
+    c.dispose();
+    const [first] = await env.store.reviews.listByCard(card.id);
+    const at = new Date(env.now() + 1000).toISOString();
+    const extra = (id: string, mark: string): ReviewLog => ({
+      ...(first as ReviewLog),
+      id,
+      at,
+      countedForFsrs: false,
+      failedSubItems: [mark],
+    });
+    const state = (first as ReviewLog).fsrsAfter;
+    // same instant: case-insensitively 'B...' is after 'a...', raw comparison says the opposite
+    await env.store.reviews.record(
+      extra('aaaaaaaa-0000-4000-8000-000000000001', 'lower'),
+      state,
+      state,
+    );
+    await env.store.reviews.record(
+      extra('BBBBBBBB-0000-4000-8000-000000000001', 'upper'),
+      state,
+      state,
+    );
+    env.setNow(env.now() + 5000);
+    const next = controller(env, deck.id);
+    await next.open();
+    expect(previousOf(next.getState())).toEqual(['upper']);
+  });
+
   describe('showTier', () => {
     type TierList = ('kern' | 'vertiefung')[];
 
@@ -1371,6 +1423,25 @@ describe.each<EnvKind>(['memory', 'dexie'])('M3 sub-items, details, tiers (%s st
       const counts = deckCounts(await loadStudyContext(env.store, env.clock()));
       expect(counts.get(child.id)).toEqual({ due: 0, new: 1 });
       expect(counts.get(deck.id)).toEqual({ due: 0, new: 2 });
+    });
+
+    it('a resumed session keeps the tiers it started with when showTier changed meanwhile', async () => {
+      const { env, deck } = await tierEnv(['kern', 'vertiefung']);
+      await env.store.decks.update(deck.id, {
+        overrides: { ...baseSettings, showTier: ['kern', 'vertiefung'], resumeInterrupted: true },
+      });
+      const c = controller(env, deck.id);
+      await c.open();
+      await play(env, c, [2]);
+      c.dispose();
+      await env.store.decks.update(deck.id, {
+        overrides: { ...baseSettings, showTier: ['kern'], resumeInterrupted: true },
+      });
+      const again = controller(env, deck.id);
+      await again.open();
+      expect(again.getState().status).toBe('resumeOffer');
+      await again.resume();
+      expect(await drain(env, again)).toEqual(['deep']);
     });
 
     it('a snapshot from before M3 (no tiers) is resumed with both tiers', async () => {

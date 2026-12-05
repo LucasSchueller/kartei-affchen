@@ -301,3 +301,24 @@ describe('undo after a failed snapshot', () => {
     expect(r.session.events).toEqual([{ type: 'remove', cardIds: [D], at: at(2) }]);
   });
 });
+
+describe('stored tiers', () => {
+  const restored = (tiers: unknown) => {
+    const snap = toSnapshot(base(), meta());
+    const config: Record<string, unknown> = { ...snap.config };
+    if (tiers === undefined) delete config['tiers'];
+    else config['tiers'] = tiers;
+    const r = restoreSession({ ...snap, config }, ctx());
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    return r.session.config.tiers;
+  };
+  it('keeps known tiers, drops unknown ones', () => {
+    expect(restored(['kern', 'x'])).toEqual(['kern']);
+  });
+  it('missing, empty or only unknown tiers mean both tiers', () => {
+    const both = ['kern', 'vertiefung'];
+    expect(restored(undefined)).toEqual(both);
+    expect(restored([])).toEqual(both);
+    expect(restored(['x', 'y'])).toEqual(both);
+  });
+});

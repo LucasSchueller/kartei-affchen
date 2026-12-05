@@ -125,7 +125,7 @@ function configOf(raw: z.infer<typeof SessionConfigSchema>): Session['config'] {
   const known = (raw.tiers ?? []).filter((t): t is Tier =>
     (TIERS as readonly string[]).includes(t),
   );
-  return { ...raw, tiers: raw.tiers === undefined ? [...TIERS] : known } as Session['config'];
+  return { ...raw, tiers: known.length === 0 ? [...TIERS] : known } as Session['config'];
 }
 
 /**

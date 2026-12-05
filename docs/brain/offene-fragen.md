@@ -19,6 +19,7 @@
 - 2026-12-05 · Melli · (M3) Fehlerrunde bei Bildverdeckung: Nur die als falsch markierten Felder verdecken und den Rest zeigen? Annahme: ja.
 - 2026-12-05 · Melli · (M3) Lückentext „alle in einer Karte“: Lücken einzeln antippen und aufdecken wie bei der Bildverdeckung? Annahme: in M3 alle auf einmal, einzeln als späterer Wunsch.
 - 2026-12-05 · Melli · (M3) „Ebenen lernen“: Ist „nur Kern lernen“ als Filter der Sitzung gemeint, oder soll Vertiefung nur ausgeblendet angezeigt werden? Annahme: Filter der Sitzung und des Zählers.
+- 2026-12-05 · Melli/Lucas · (M3) Lernkarten (Lernschritt, Neu-Lernen) einer ausgeblendeten Ebene bleiben unbegrenzt überfällig, bis die Ebene wieder sichtbar ist. Ist das gewollt? Annahme: ja.
 - 2026-12-05 · Lucas · Mailanbieter (Kriterien in Konzept 9.4), wird später entschieden.
 - 2026-12-05 · Lucas · Zeitpunkt für das Apple-Entwicklerkonto (spätestens M9).
 

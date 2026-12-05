@@ -17,6 +17,7 @@ import {
 import type { Logger } from '@kartei/log';
 import {
   applyReview,
+  compareLogs,
   effectiveLogs,
   previewReview,
   recomputeSchedule,
@@ -326,7 +327,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       const logs = effectiveLogs(await store.reviews.listByCard(cardId));
       let last: ReviewLog | undefined;
       for (const l of logs) {
-        if (!last || l.at > last.at || (l.at === last.at && l.id > last.id)) last = l;
+        if (!last || compareLogs(l, last) > 0) last = l;
       }
       return last?.failedSubItems ?? [];
     } catch (e) {
@@ -504,7 +505,12 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       const at = nowIso();
       const sessionLogs = typeof id === 'string' ? await store.reviews.listBySession(id) : [];
       const live = new Set(
-        selectCards(rootDeckId, c, { ...config, selection: 'all' }).map((card) => card.id),
+        // Both tiers: a resumed session keeps the tiers it started with, whatever `showTier` says now.
+        selectCards(rootDeckId, c, {
+          ...config,
+          selection: 'all',
+          tiers: ['kern', 'vertiefung'],
+        }).map((card) => card.id),
       );
       const day = studyDay(at, dayOptionsOf(c));
       const r = restoreSession(stored, { studyDay: day, liveCardIds: live, sessionLogs, at });
