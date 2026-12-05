@@ -239,7 +239,8 @@
     "tier": {
       "vertiefung": "Vertiefung"
     },
-    "progressLabel": "Fortschritt der Sitzung"
+    "progressLabel": "Fortschritt der Sitzung",
+    "check": "Prüfen"
   },
   "cardTypes": {
     "basic": {
@@ -262,6 +263,35 @@
       },
       "allCard": "Alle Lücken",
       "previewCard": "Vorschau Karte {{label}}"
+    },
+    "choice": {
+      "label": "Auswahl",
+      "question": "Frage",
+      "preview": "Vorschau der Frage",
+      "kind": "Art",
+      "single": "Eine richtige Antwort",
+      "multiple": "Mehrere richtige Antworten",
+      "negated": "Verneinte Frage („trifft nicht zu“)",
+      "shuffle": "Optionen mischen",
+      "options": "Antwortoptionen",
+      "optionText": "Text der Option {{n}}",
+      "optionExplanation": "Erklärung der Option {{n}}",
+      "explanation": "Erklärung (erscheint nach dem Prüfen)",
+      "correct": "richtig",
+      "correctNegated": "trifft nicht zu",
+      "pinned": "fester Platz",
+      "moveUp": "Option {{n}} nach oben",
+      "moveDown": "Option {{n}} nach unten",
+      "remove": "Option {{n}} entfernen",
+      "add": "Option hinzufügen",
+      "negatedPill": "nicht",
+      "hintSingle": "Wähle eine Antwort.",
+      "hintMultiple": "Wähle alle zutreffenden Antworten.",
+      "right": "Richtig",
+      "wrong": "Falsch",
+      "doesNotApply": "Trifft nicht zu (richtige Wahl)",
+      "applies": "Trifft zu (falsche Wahl)",
+      "chosen": "gewählt"
     }
   },
   "note": {
