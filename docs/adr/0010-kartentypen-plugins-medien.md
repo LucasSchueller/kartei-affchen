@@ -1,6 +1,6 @@
 # 0010 · Kartentyp-Plugins, Kartenmodell, Rendering, Editor und Medien
 
-Status: vorgeschlagen
+Status: angenommen (Lucas, 2026-12-05)
 Datum: 2026-12-05
 Betrifft: `packages/card-types`, `packages/content`, `packages/core` (Schemas, Repository), `packages/storage-dexie`, `packages/session` (Controller, Planer), `apps/web` (Lernansicht, Editor, Medien, Quellen), `packages/ui` (Icons), Konzept 3, 4.3, 4.4, 4.7, 5, 8, 9.6, 10, 12 (Szenario 6)
 
