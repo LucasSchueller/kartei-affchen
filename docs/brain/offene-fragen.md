@@ -2,6 +2,9 @@
 
 ## Offen
 
+* 2026-12-05 · Melli · Sollen bereits fällige Karten in einem Durchgang außer der Reihe (zählt nicht für FSRS) trotzdem für FSRS zählen? Annahme in ADR 0008: nein (Abnahmeszenario 5).
+* 2026-12-05 · Melli · Fehlerrunden standardmäßig unbegrenzt, bis alles gekonnt ist? Annahme in ADR 0008: ja.
+* 2026-12-05 · Melli · Auswahl „Nur Fehler“: zählen auch Karten, die in der Fehlerrunde später gekonnt wurden? Annahme in ADR 0008: ja.
 * 2026-12-05 · Melli · Passt ein Tagesbeginn um 4 Uhr (Lerntag-Grenze für Fälligkeit und Tageslimits) zu Nacht- und Schichtdiensten? Einstellbar ist er ohnehin (ADR 0007).
 * 2026-12-05 · Melli · Mellis Sprach-Transkript bricht bei den Verknüpfungen ab. Welche Wünsche kamen danach noch?
 * 2026-12-05 · Melli · Hauptgerät zum Lernen (iPad, iPhone oder Laptop)?
