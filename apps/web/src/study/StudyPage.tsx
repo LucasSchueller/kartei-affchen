@@ -265,7 +265,7 @@ function ActiveSession({
   const failedRef = useRef<readonly string[]>([]);
   const saveError = state.saveError;
   const view = resolved.kind === 'ok' ? resolved.view : undefined;
-  const ownReveal = resolved.kind === 'ok' && view?.Review !== undefined;
+  const ownReveal = resolved.kind === 'ok' && resolved.Review !== undefined;
 
   const onReveal = useCallback(
     (detail?: RevealDetail) => {

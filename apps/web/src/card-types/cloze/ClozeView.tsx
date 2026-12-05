@@ -7,6 +7,7 @@ import { MarkdownImageInput } from '../../media/MarkdownImageInput';
 import { replaceMissingMedia } from '../../media/insert';
 import { useMediaUrls } from '../../media/urls';
 import type { CardTypeView, EditorProps } from '../types';
+import { ClozeAllReview, isAllCard } from './ClozeAllReview';
 
 const MODES = ['perCloze', 'single'] as const;
 
@@ -129,4 +130,9 @@ function ClozeEditor({ fields, onChange, issues }: EditorProps<ClozeFields>) {
   );
 }
 
-export const clozeView: CardTypeView<ClozeFields> = { Editor: ClozeEditor };
+/** Single-gap cards use the default text view; only "all gaps in one card" opens gap by gap. */
+export const clozeView: CardTypeView<ClozeFields> = {
+  Editor: ClozeEditor,
+  Review: ClozeAllReview,
+  usesReview: isAllCard,
+};

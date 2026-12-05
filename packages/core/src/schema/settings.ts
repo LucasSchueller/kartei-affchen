@@ -55,7 +55,8 @@ export const DEFAULT_SETTINGS: PresetSettings = {
   mistakesDays: 7,
   offScheduleRunsAffectFsrs: false,
   resumeInterrupted: true,
-  ratingScheme: 'four',
+  // Two buttons (known / not known) by default, Melli's answer; four and confidence5 stay selectable.
+  ratingScheme: 'binary',
   desiredRetention: 0.9,
   newPerDay: 20,
   reviewLimitPerDay: 200,
