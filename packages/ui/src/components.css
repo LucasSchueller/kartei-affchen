@@ -428,6 +428,12 @@
     background: var(--ka-primary);
     color: var(--ka-on-primary);
   }
+  /* Recommended rating: accent ring outside the button, so the tone colours stay readable. */
+  .ka-rate--recommended {
+    box-shadow:
+      0 0 0 2px var(--ka-surface-solid),
+      0 0 0 4px var(--ka-primary);
+  }
   .ka-rate:disabled {
     opacity: 0.5;
     cursor: not-allowed;
