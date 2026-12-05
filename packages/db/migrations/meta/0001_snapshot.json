@@ -1,5 +1,5 @@
 {
-  "id": "e4588954-7d79-42a7-b1c6-7235fa0e301f",
+  "id": "2218c8d9-1559-4b4a-aeae-78566a60647c",
   "prevId": "57df399c-af46-4eae-8a25-d782c44cf3ca",
   "version": "7",
   "dialect": "postgresql",
@@ -520,7 +520,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "auth_user_email_lower": {
+          "name": "auth_user_email_lower",
+          "value": "\"auth_user\".\"email\" = lower(\"auth_user\".\"email\")"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.auth_verification": {

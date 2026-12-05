@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -29,7 +30,10 @@ export const authUser = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [uniqueIndex('auth_user_email_key').on(t.email)],
+  (t) => [
+    uniqueIndex('auth_user_email_key').on(t.email),
+    check('auth_user_email_lower', sql`${t.email} = lower(${t.email})`),
+  ],
 );
 
 export const authSession = pgTable(

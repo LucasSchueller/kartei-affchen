@@ -120,4 +120,12 @@ describe('account tables (ADR 0012)', () => {
       await admin.pool.end();
     }
   });
+
+  it('rejects e-mail addresses with upper case', async () => {
+    await expect(
+      runtime.db
+        .insert(schema.authUser)
+        .values({ id: randomUUID(), name: 'C', email: 'Mixed@example.test' }),
+    ).rejects.toMatchObject({ cause: { code: '23514' } });
+  });
 });
