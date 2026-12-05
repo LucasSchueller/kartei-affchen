@@ -64,6 +64,16 @@ function offsetAt(ms: number, timezone: string): number {
   return wallAsUtc(wallOf(ms, timezone)) - Math.floor(ms / 1000) * 1000;
 }
 
+/**
+ * Shift in ms that moves an instant so that its UTC calendar day equals its study day
+ * (local wall clock minus `dayStartHour`, read as UTC). Used to feed ts-fsrs, which counts
+ * days in UTC (ADR 0014). Depends only on the instant and the options, so it is deterministic.
+ */
+export function studyDayShiftMs(ms: number, o: DayOptions): number {
+  assertDayOptions(o);
+  return offsetAt(ms, o.timezone) - o.dayStartHour * 3_600_000;
+}
+
 function assertDayOptions(o: DayOptions): void {
   if (!Number.isInteger(o.dayStartHour) || o.dayStartHour < 0 || o.dayStartHour > 23) {
     throw new RangeError(`dayStartHour must be an integer 0..23, got ${o.dayStartHour}`);

@@ -92,7 +92,12 @@ export type Card = z.infer<typeof CardSchema>;
 
 export const SchedulerSnapshotSchema = z.looseObject({
   model: z.literal('FSRS-6'),
-  adapter: z.literal(1),
+  /** 1 = ts-fsrs counts days in UTC; 2 = days follow the study day given by `timezone`/`dayStartHour` (ADR 0014). */
+  adapter: z.union([z.literal(1), z.literal(2)]),
+  /** Adapter 2 only: IANA zone the study day was computed in. */
+  timezone: z.string().min(1).optional(),
+  /** Adapter 2 only: hour (0..23) at which the study day begins. */
+  dayStartHour: z.number().int().min(0).max(23).optional(),
   desiredRetention: z.number().min(0.7).max(0.97),
   learningSteps: z.array(z.string()),
   relearningSteps: z.array(z.string()),
