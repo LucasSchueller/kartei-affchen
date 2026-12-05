@@ -214,6 +214,148 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         await waitFor(1);
         sub.unsubscribe();
       });
+
+      /** Subscribes, waits for the first value, runs `change`, expects a new value matching `check`. */
+      async function expectsLive<T>(
+        query: () => Promise<T>,
+        change: () => Promise<unknown>,
+        check: (value: T) => boolean,
+      ): Promise<void> {
+        const values: T[] = [];
+        const sub = store.live(query).subscribe({ next: (v) => values.push(v) });
+        try {
+          await vi.waitFor(() => expect(values.length).toBeGreaterThan(0));
+          await change();
+          await vi.waitFor(() => expect(check(values.at(-1) as T)).toBe(true));
+        } finally {
+          sub.unsubscribe();
+        }
+      }
+
+      async function seed() {
+        const d = await store.decks.create({ parentId: null, name: 'A' });
+        const { note, cards } = await store.notes.create(baseNote(d.id), [
+          { ordinal: 1, key: 'fwd' },
+        ]);
+        return { deck: d, note, card: cards[0]! };
+      }
+
+      it('reports cards.update on a card read via listByNotes (noteId unchanged)', async () => {
+        const { note, card } = await seed();
+        await expectsLive(
+          () => store.cards.listByNotes([note.id]),
+          () => store.cards.update(card.id, { position: 'zz' }),
+          (cs) => cs[0]?.position === 'zz',
+        );
+      });
+
+      it('reports cards.setSchedule on a card read via listByNotes', async () => {
+        const { note, card } = await seed();
+        await expectsLive(
+          () => store.cards.listByNotes([note.id]),
+          () => store.cards.setSchedule(card.id, { ...card.schedule, reps: 5 }),
+          (cs) => cs[0]?.schedule.reps === 5,
+        );
+      });
+
+      it('reports changes on listByNotes with many note ids (range path)', async () => {
+        const d = await store.decks.create({ parentId: null, name: 'A' });
+        const ids: string[] = [];
+        let first: { id: string } | undefined;
+        for (let i = 0; i < 20; i++) {
+          const { note, cards } = await store.notes.create(baseNote(d.id), [
+            { ordinal: 1, key: 'fwd' },
+          ]);
+          ids.push(note.id);
+          first ??= cards[0];
+        }
+        await expectsLive(
+          () => store.cards.listByNotes(ids),
+          () => store.cards.update(first!.id, { position: 'zz' }),
+          (cs) => cs.some((c) => c.position === 'zz'),
+        );
+      });
+
+      it('reports cards.update and setSchedule on cards.get', async () => {
+        const { card } = await seed();
+        await expectsLive(
+          () => store.cards.get(card.id),
+          () => store.cards.update(card.id, { suspended: true }),
+          (c) => c?.suspended === true,
+        );
+        await expectsLive(
+          () => store.cards.get(card.id),
+          () => store.cards.setSchedule(card.id, { ...card.schedule, reps: 3 }),
+          (c) => c?.schedule.reps === 3,
+        );
+      });
+
+      it('reports reviews.record (ok) on cards.get', async () => {
+        const { card } = await seed();
+        const after = { ...card.schedule, reps: 1 };
+        const log: ReviewLog = {
+          id: newId(),
+          cardId: card.id,
+          at: '2026-01-02T10:00:00.000Z',
+          rating: 3,
+          durationMs: 1,
+          mode: 'scheduled',
+          countedForFsrs: true,
+          kind: 'review',
+          fsrsBefore: card.schedule,
+          fsrsAfter: after,
+          scheduler: {
+            model: 'FSRS-6',
+            adapter: 1,
+            desiredRetention: 0.9,
+            learningSteps: [],
+            relearningSteps: [],
+            maximumInterval: 36500,
+            enableFuzz: false,
+            weightsId: null,
+          },
+          deviceId: newId(),
+        };
+        await expectsLive(
+          () => store.cards.get(card.id),
+          () => store.reviews.record(log, after, card.schedule),
+          (c) => c?.schedule.reps === 1,
+        );
+      });
+
+      it('reports notes.update on notes.get and listByDecks', async () => {
+        const { deck, note } = await seed();
+        await expectsLive(
+          () => store.notes.get(note.id),
+          () => store.notes.update(note.id, { tags: ['x'] }, [{ ordinal: 1, key: 'fwd' }]),
+          (n) => n?.tags[0] === 'x',
+        );
+        await expectsLive(
+          () => store.notes.listByDecks([deck.id]),
+          () => store.notes.update(note.id, { tags: ['y'] }, [{ ordinal: 1, key: 'fwd' }]),
+          (ns) => ns[0]?.tags[0] === 'y',
+        );
+      });
+
+      it('reports decks.update and decks.move on decks.get and list', async () => {
+        const a = await store.decks.create({ parentId: null, name: 'A' });
+        const b = await store.decks.create({ parentId: null, name: 'B' });
+        await expectsLive(
+          () => store.decks.get(a.id),
+          () => store.decks.update(a.id, { name: 'A2' }),
+          (d) => d?.name === 'A2',
+        );
+        await expectsLive(
+          () => store.decks.list(),
+          () => store.decks.update(b.id, { name: 'B2' }),
+          (ds) => ds.some((d) => d.name === 'B2'),
+        );
+        await expectsLive(
+          () => store.decks.get(b.id),
+          () => store.decks.move(b.id, a.id, 'a7'),
+          (d) => d?.parentId === a.id && d.position === 'a7',
+        );
+      });
     });
 
     describe('settings', () => {
