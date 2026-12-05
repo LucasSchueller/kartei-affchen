@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryHistory } from '@tanstack/react-router';
-import type { Deck, KarteiStore } from '@kartei/core';
+import { builtinCardTypes } from '@kartei/card-types';
+import { newId, type Deck, type KarteiStore } from '@kartei/core';
 import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
@@ -272,10 +273,111 @@ describe('note order', () => {
 });
 
 describe('editor safety and types', () => {
-  it('offers the card type from the registry when creating', async () => {
+  it('offers every built-in card type as a choice with its icon when creating', async () => {
+    const user = userEvent.setup();
     await renderApp(`/decks/${deck.id}/notes/new`);
-    const select = await screen.findByLabelText('Kartentyp');
-    expect(within(select).getByRole('option', { name: 'Basis' })).toBeInTheDocument();
+    const group = await screen.findByRole('radiogroup', { name: 'Kartentyp' });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios).toHaveLength(builtinCardTypes().length);
+    expect(radios[0]).toBeChecked();
+    for (const radio of radios) {
+      await user.click(radio);
+      expect(radio).toBeChecked();
+      expect(radio.querySelector('svg')).not.toBeNull();
+    }
+  });
+
+  it('shows the number of generated cards', async () => {
+    const user = userEvent.setup();
+    await renderApp(`/decks/${deck.id}/notes/new`);
+    expect(await screen.findByTestId('card-count')).toHaveTextContent('Erzeugt 1 Karte');
+    await user.click(screen.getByLabelText(/Umkehrkarte/));
+    expect(screen.getByTestId('card-count')).toHaveTextContent('Erzeugt 2 Karten');
+  });
+
+  it('confirms before dropping a card with learning state and restores it later', async () => {
+    const user = userEvent.setup();
+    const created = await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'Vorn', back: 'B', reverse: true },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [
+        { ordinal: 1, key: 'fwd' },
+        { ordinal: 2, key: 'rev' },
+      ],
+    );
+    const rev = created.cards.find((c) => c.ordinal === 2)!;
+    await store.reviews.record(
+      {
+        id: newId(),
+        cardId: rev.id,
+        at: new Date().toISOString(),
+        rating: 3,
+        durationMs: 1000,
+        mode: 'scheduled',
+        countedForFsrs: true,
+        kind: 'review',
+        fsrsBefore: rev.schedule,
+        fsrsAfter: rev.schedule,
+        scheduler: {
+          model: 'FSRS-6',
+          adapter: 1,
+          desiredRetention: 0.9,
+          learningSteps: [],
+          relearningSteps: [],
+          maximumInterval: 36500,
+          enableFuzz: false,
+          weightsId: null,
+        },
+        deviceId: newId(),
+      },
+      rev.schedule,
+      rev.schedule,
+    );
+
+    await renderApp(`/notes/${created.note.id}`);
+    await user.click(await screen.findByLabelText(/Umkehrkarte/));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('1 Karte mit Lernstand');
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(await store.cards.listByNotes([created.note.id])).toHaveLength(2);
+
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Trotzdem speichern',
+      }),
+    );
+    await screen.findByTestId('note-list');
+    expect((await store.cards.listByNotes([created.note.id])).map((c) => c.id)).toEqual([
+      created.cards.find((c) => c.ordinal === 1)!.id,
+    ]);
+
+    await user.click(screen.getByRole('link', { name: 'Vorn' }));
+    await user.click(await screen.findByLabelText(/Umkehrkarte/));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByTestId('note-list');
+    await waitFor(async () =>
+      expect((await store.cards.listByNotes([created.note.id])).map((c) => c.id)).toContain(rev.id),
+    );
+    expect(await store.reviews.listByCard(rev.id)).toHaveLength(1);
+  });
+
+  it('shows notes of a newer type version read-only', async () => {
+    const { note } = await basicNote('Neu angelegt');
+    await store.notes.update(note.id, { typeVersion: 2 }, [{ ordinal: 1, key: 'fwd' }]);
+    await renderApp(`/notes/${note.id}`);
+    expect(await screen.findByText(/neueren App-Version/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
+    expect(screen.queryByLabelText('Vorderseite')).toBeNull();
   });
 
   it('blocks saving when stored fields cannot be read and leaves them untouched', async () => {

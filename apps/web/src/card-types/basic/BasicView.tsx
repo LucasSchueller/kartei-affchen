@@ -3,15 +3,9 @@ import { useTranslation } from 'react-i18next';
 import type { BasicFields } from '@kartei/card-types';
 import { MarkdownImageInput } from '../../media/MarkdownImageInput';
 import { MarkdownPreview } from '../MarkdownPreview';
-import type { CardTypeView } from '../types';
+import type { CardTypeView, EditorProps } from '../types';
 
-function BasicEditor({
-  fields,
-  onChange,
-}: {
-  fields: BasicFields;
-  onChange: (fields: BasicFields) => void;
-}) {
+function BasicEditor({ fields, onChange, issues }: EditorProps<BasicFields>) {
   const { t } = useTranslation();
   const id = useId();
   const front = useRef<HTMLTextAreaElement>(null);
@@ -31,7 +25,15 @@ function BasicEditor({
             value={fields[name]}
             onChange={(e) => onChange({ ...fields, [name]: e.target.value })}
             className="ka-input"
+            aria-invalid={issues.some((i) => i.path === name) || undefined}
           />
+          {issues
+            .filter((issue) => issue.path === name)
+            .map((issue) => (
+              <p key={issue.messageKey} role="alert" className="text-danger">
+                {t(issue.messageKey, issue.params ?? {})}
+              </p>
+            ))}
           <MarkdownImageInput
             textareaRef={refs[name]}
             value={fields[name]}
