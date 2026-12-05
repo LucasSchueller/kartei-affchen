@@ -1,0 +1,13 @@
+node_modules
+dist
+build
+.turbo
+coverage
+playwright-report
+test-results
+pnpm-lock.yaml
+private
+docs
+.claude
+CLAUDE.md
+docker

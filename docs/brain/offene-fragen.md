@@ -13,6 +13,8 @@
 
 ## Beantwortet
 
+* 2026-12-05 · Sichtbarkeit des ghcr-Pakets? Öffentlich (Lucas). Nach dem ersten Push einmal in den Paket-Einstellungen umstellen, Watchtower braucht dann keinen Token.
+
 * 2026-12-05 · Mehrere Nutzer? Ja, Melli und eine Freundesgruppe, Registrierung nur per Einladung.
 * 2026-12-05 · Login? E-Mail und Passwort, Passkeys, SSO mit Google (kostenlos) und Apple (mit Entwicklerkonto).
 * 2026-12-05 · Hosting? Eigener Root-Server, Postgres, eigenes Backend statt Supabase.

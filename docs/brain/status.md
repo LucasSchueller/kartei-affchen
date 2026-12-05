@@ -1,23 +1,30 @@
 # Status
 
-Stand: 2026-12-05 · Planung abgeschlossen
+Stand: 2026-12-05 · M0 in Arbeit
 
 ## Meilenstein
-M0 · Fundament und erster Deploy (noch nicht begonnen), siehe `docs/meilensteine.md`
+M0 · Fundament und erster Deploy (in Arbeit), siehe `docs/meilensteine.md`
 
 ## In Arbeit
-nichts
+Plan M0 (Phasen, Aufträge A1 bis A7):
+* Phase 1 erledigt: A1 Monorepo-Gerüst (`chore/monorepo`), A2 ADRs zu Werkzeugen, Migrationen, Konfiguration, CI (`docs/adr-m0`)
+* Phase 2 erledigt: A3 `packages/db`, A4 `apps/web`, A5 `apps/server`
+* Phase 3 erledigt: A6 Verdrahtung, Dockerfile, compose.dev, `pnpm verify`; A7 Release-Workflow, betrieb.md
+* Phase 4: komplette Prüfung, Opus-Review, Release `v0.0.1`, Test mit absichtlich rotem Test
 
 ## Blockiert
-nichts
+* Release `v0.0.1`: `dev` (Stand e67401a) ist komplett geprüft (`pnpm verify` grün inkl. Docker und Smoke), Opus-Review freigegeben. Der Push nach `main` wird in der Cloud-Sitzung des Koordinators mit HTTP 403 abgewiesen, nur `dev` ist schreibbar. Lucas führt `dev` nach `main` zusammen und setzt den annotierten Tag `v0.0.1`.
 
 ## Wartet auf Server
-* 001 Betriebsanforderungen der App wurden am 2026-12-05 über Lucas an den Server-Koordinator gegeben. Rückmeldung steht aus (vor allem Proxy-Netz für `TRUSTED_PROXIES`, Umgang mit Secrets, Sichtbarkeit des ghcr-Pakets).
+* 004: VM, Firewall, Compose, Secrets, Watchtower bereit, `kartei-db` läuft (Postgres 18.7). Release `v0.0.1` freigegeben, App-Container wird danach einmal von Hand gestartet. Offen: DNS und Proxy-Host für `kartei.amoplex.de`, `/gesund` von außen.
+* 001 lag dem Server-Koordinator nicht vor, die Fragen daraus sind über 002/003 beantwortet. Sicherung (Punkt 8) und spätere Punkte (9) in der nächsten Nachricht noch einmal nennen.
 
 ## Nächste Schritte
-1. Branch `dev` von `main` anlegen, falls noch nicht vorhanden.
-2. M0 planen und in Aufträge zerlegen (Monorepo-Gerüst, Server mit `/gesund`, Datenbank und Migrationen, Web-Shell, Dockerfile, Release-Workflow).
-3. Server-Nachricht 002 für das erste Deployment vorbereiten, sobald Image-Name, Port und Variablen feststehen.
+1. Lucas: `dev` nach `main` (Merge-Commit) und Tag `v0.0.1` pushen.
+2. Workflow-Lauf beobachten, danach ghcr-Paket auf öffentlich stellen (einmalig).
+3. Server-Nachricht 005: Release ist draußen, App-Container starten, Sicherung (001 Punkt 8) und spätere Punkte (001 Punkt 9) nachreichen.
+4. Abschlusskriterium roter Test: Test-Branch mit absichtlich rotem Test, manueller Lauf per `workflow_dispatch`, kein Image.
+5. Nach DNS und Proxy-Host: `https://kartei.amoplex.de/gesund` von außen prüfen, dann M0 abschließen.
 
 ## Letzter Release
 noch keiner

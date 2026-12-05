@@ -1,0 +1,10 @@
+{
+  "app": {
+    "title": "Kartei-Äffchen",
+    "subtitle": "Karteikarten lernen, auch ohne Netz."
+  },
+  "update": {
+    "available": "Eine neue Version ist bereit.",
+    "reload": "Neu laden"
+  }
+}
