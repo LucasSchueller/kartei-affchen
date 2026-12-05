@@ -35,6 +35,8 @@ export interface CardTypeView<F> {
   Editor: ComponentType<EditorProps<F>>;
   /** Missing = default text view from `faces` (basic, cloze). */
   Review?: ComponentType<ReviewProps<F>>;
+  /** Limits `Review` to some cards of the type; missing = every card (others use the text view). */
+  usesReview?: (card: CardRef) => boolean;
   /** i18n key of the primary action before revealing (default `study.reveal`). */
   revealLabelKey?: string;
 }

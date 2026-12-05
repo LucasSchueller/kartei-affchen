@@ -182,7 +182,7 @@
     },
     "rating": {
       "binary": {
-        "no": "Nochmal",
+        "no": "Nicht gewusst",
         "yes": "Gewusst"
       },
       "four": {
@@ -263,6 +263,9 @@
         "single": "Alle Lücken in einer Karte"
       },
       "allCard": "Alle Lücken",
+      "review": {
+        "hiddenGap": "Verdeckte Lücke, antippen zum Aufdecken"
+      },
       "previewCard": "Vorschau Karte {{label}}",
       "validation": {
         "noCloze": "Der Text braucht mindestens eine Lücke, zum Beispiel {{c1::Antwort}}."

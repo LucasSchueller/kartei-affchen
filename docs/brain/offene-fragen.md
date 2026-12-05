@@ -2,14 +2,18 @@
 
 ## Offen
 
-* 2026-12-05 · Melli · (Umfang „Nur Fehler“) Zählen Karten auch, die in der Fehlerrunde später gekonnt wurden? Annahme in ADR 0008: ja. Stand: Best Practice wird recherchiert, noch keine Antwort.
 * 2026-12-05 · Lucas · Mailanbieter (Kriterien in Konzept 9.4), wird später entschieden.
 * 2026-12-05 · Lucas · Zeitpunkt für das Apple-Entwicklerkonto (spätestens M9).
 
 ## Beantwortet
 
+* 2026-12-05 · Melli · Umfang „Nur Fehler“: **Entschieden nach Recherche (ADR 0013, von Lucas angenommen):** jede Karte, die in der Runde mindestens einmal falsch war, auch wenn sie später gekonnt wurde.
 * 2026-12-05 · Melli · (M3) Auswahlfragen: App zeigt nach „Prüfen“ eine hervorgehobene Empfehlung, Melli bestätigt mit einem Tipp. **Antwort:** „find ich gut mit Tipp“. Folge: aktuelles Verhalten (C13) bleibt.
 * 2026-12-05 · Melli · (M3) „Nur Kern lernen“: **Antwort:** einstellbar. Folge: bleibt die Einstellung „Ebenen lernen“ pro Preset (C8/C10, Filter von Sitzung und Zähler); Einklappen von Vertiefungsinhalt innerhalb einer Karte ist nicht vorgesehen, bei Bedarf später.
+- 2026-12-05 · Melli · Zwei Bewertungstasten (gekonnt, nicht gewusst) reichen und sind der Standard; vier Tasten und fünf Stufen bleiben pro Preset wählbar (ADR 0010, Nachtrag „Antworten Melli“).
+- 2026-12-05 · Melli · Bildverdeckung „Erkunden“: jedes Feld einzeln als nicht gewusst markieren ist verständlich; markierte Felder empfehlen automatisch „Nochmal“.
+- 2026-12-05 · Melli · Fehlerrunde bei Bildverdeckung: alle Felder verdeckt, nicht nur die markierten; frühere Fehler bleiben dezent hervorgehoben.
+- 2026-12-05 · Melli · Lückentext „alle Lücken in einer Karte“: Lücken einzeln antippen und aufdecken, „Aufdecken“ öffnet alle.
 
 - 2026-12-05 · Lucas · `konva` und `react-konva` (MIT) als Abhängigkeiten nur im Editor-Chunk? Ja (Plan M3, Frage 7).
 - 2026-12-05 · Lucas · TipTap erst in M8, in M3 Markdown-Textfelder mit Werkzeugleiste? Ja (Plan M3, Frage 8, ADR 0010 Abschnitt 10).

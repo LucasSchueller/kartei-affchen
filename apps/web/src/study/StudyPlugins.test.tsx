@@ -47,7 +47,7 @@ async function renderAt(path: string) {
 async function allCardsDeck() {
   const preset = await store.presets.create({
     name: 'Alle',
-    settings: { selection: 'all', order: 'fixed' },
+    settings: { selection: 'all', order: 'fixed', ratingScheme: 'four' },
   });
   const deck = await store.decks.create({ parentId: null, name: 'Reihe' });
   await store.decks.update(deck.id, { presetId: preset.id });

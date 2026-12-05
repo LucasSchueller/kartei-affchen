@@ -44,7 +44,7 @@ describe('image occlusion explore (scenario 6, package part)', () => {
     events.reduce((acc, e) => exploreReducer(acc, e, all), s);
 
   it('taps 4, 1, 6, tap 1 again marks it, revealAll completes with failed = [1]', () => {
-    const start = initialExplore(all, { mode: 'scheduled', previousFailed: [] });
+    const start = initialExplore(all);
     expect(start).toEqual({ revealed: [], failed: [], complete: false });
     const mid = run(
       start,
@@ -64,7 +64,7 @@ describe('image occlusion explore (scenario 6, package part)', () => {
 
   it('tapping a marked field again clears the mark', () => {
     const s = run(
-      initialExplore(all, { mode: 'scheduled', previousFailed: [] }),
+      initialExplore(all),
       { type: 'tap', subItemId: '2' },
       { type: 'tap', subItemId: '2' },
       { type: 'tap', subItemId: '2' },
@@ -73,7 +73,7 @@ describe('image occlusion explore (scenario 6, package part)', () => {
   });
 
   it('completes when the last hidden field is tapped; unknown ids are ignored', () => {
-    let s = initialExplore(['a', 'b'], { mode: 'scheduled', previousFailed: [] });
+    let s = initialExplore(['a', 'b']);
     s = exploreReducer(s, { type: 'tap', subItemId: 'zzz' }, ['a', 'b']);
     s = exploreReducer(s, { type: 'tap', subItemId: 'a' }, ['a', 'b']);
     expect(s.complete).toBe(false);
@@ -90,22 +90,19 @@ describe('image occlusion explore (scenario 6, package part)', () => {
     const subs = subItemsOf(fields).map((i) => i.id);
     expect(subs).toEqual(['g', 'm3']);
     const hit = hitTest(fields, 0.35, 0.15) as string;
-    let s = initialExplore(subs, { mode: 'scheduled', previousFailed: [] });
+    let s = initialExplore(subs);
     s = exploreReducer(s, { type: 'tap', subItemId: hit }, subs);
     expect(s.revealed).toEqual(['g']);
     s = exploreReducer(s, { type: 'tap', subItemId: hitTest(fields, 0.05, 0.15) as string }, subs);
     expect(s.failed).toEqual(['g']);
   });
 
-  it('retryRound with marks hides only the marked field; without marks all are hidden', () => {
-    const retry = initialExplore(all, { mode: 'retryRound', previousFailed: ['1'] });
-    expect(retry.revealed).toEqual(['2', '3', '4', '5', '6']);
-    expect(retry.complete).toBe(false);
-    expect(initialExplore(all, { mode: 'retryRound', previousFailed: [] }).revealed).toEqual([]);
-    expect(initialExplore(all, { mode: 'scheduled', previousFailed: ['1'] }).revealed).toEqual([]);
-    expect(initialExplore(all, { mode: 'retryRound', previousFailed: ['gone'] }).revealed).toEqual(
-      [],
-    );
+  it('starts with every field hidden, also in a retry round', () => {
+    const start = initialExplore(all);
+    expect(start.revealed).toEqual([]);
+    expect(start.failed).toEqual([]);
+    expect(start.complete).toBe(false);
+    expect(initialExplore([]).complete).toBe(true);
   });
 });
 

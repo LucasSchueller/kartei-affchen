@@ -65,7 +65,7 @@ async function setUp(page: Page) {
 async function rateGood(page: Page) {
   await page.keyboard.press('Space');
   await expect(page.getByTestId('study-back')).toBeVisible();
-  await page.keyboard.press('3');
+  await page.keyboard.press('2');
 }
 
 let dir: string;
@@ -89,7 +89,7 @@ test('M1 criterion: decks, cards and learning state survive closing and reopenin
     '0 fällig · 2 neu',
   );
 
-  // Study both cards with "Gut": each enters its first learning step (due in minutes).
+  // Study both cards with "Gewusst": each enters its first learning step (due in minutes).
   await page.getByRole('link', { name: 'Anatomie lernen' }).click();
   await expect(page.getByTestId('study-card')).toBeVisible();
   await rateGood(page);

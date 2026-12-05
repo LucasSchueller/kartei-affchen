@@ -1,6 +1,3 @@
-/** Mirrors `ReviewMode` of `@kartei/session` (no dependency on it). */
-export type ExploreReviewMode = 'scheduled' | 'offSchedule' | 'retryRound';
-
 export interface ExploreState {
   /** Sub-item ids that are open, in the order they were opened. */
   revealed: readonly string[];
@@ -13,17 +10,11 @@ export interface ExploreState {
 export type ExploreEvent = { type: 'tap'; subItemId: string } | { type: 'revealAll' };
 
 /**
- * Start state. In a retry round with marks from the last effective log only
- * the marked sub-items are hidden and the rest is open; otherwise all are hidden.
+ * Start state: every field is hidden, also in a retry round (the earlier marks are only
+ * highlighted by the view, they do not open the rest). Melli's answer, ADR 0010.
  */
-export function initialExplore(
-  subItemIds: readonly string[],
-  o: { mode: ExploreReviewMode; previousFailed: readonly string[] },
-): ExploreState {
-  const marked = new Set(o.previousFailed.filter((id) => subItemIds.includes(id)));
-  const targeted = o.mode === 'retryRound' && marked.size > 0;
-  const revealed = targeted ? subItemIds.filter((id) => !marked.has(id)) : [];
-  return { revealed, failed: [], complete: revealed.length === subItemIds.length };
+export function initialExplore(subItemIds: readonly string[]): ExploreState {
+  return { revealed: [], failed: [], complete: subItemIds.length === 0 };
 }
 
 /** Tap on a hidden field opens it; tap on an open field toggles "not known". */

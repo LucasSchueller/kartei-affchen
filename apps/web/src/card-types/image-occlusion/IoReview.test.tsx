@@ -121,9 +121,18 @@ describe('IoReview explore', () => {
     await user.keyboard(' ');
     expect(calls.reveals).toHaveLength(1);
     expect(calls.order.slice(0, calls.order.indexOf('reveal')).at(-1)).toBe('failed:a');
-    // Unmarking after the reveal is still possible and reported.
+    // A marked field recommends "again".
+    expect(calls.reveals[0]).toEqual({ suggested: 'fail' });
+    // Unmarking after the reveal is still possible, reported, and withdraws the recommendation.
     await user.click(screen.getByRole('button', { name: 'Herz, nicht gewusst' }));
     expect(calls.failed.at(-1)).toEqual([]);
+    expect(calls.reveals.at(-1)).toBeUndefined();
+  });
+
+  it('gives no recommendation when nothing is marked', async () => {
+    const { calls, user } = await setup({ fields: fieldsOf('explore'), cardKey: 'all' });
+    await user.click(screen.getByRole('button', { name: 'Alle aufdecken' }));
+    expect(calls.reveals).toEqual([undefined]);
   });
 
   it('reveals all fields on the primary action', async () => {
@@ -151,16 +160,18 @@ describe('IoReview explore', () => {
     expect(calls.reveals).toHaveLength(0);
   });
 
-  it('retry round with marks: only the marked field is hidden, the rest is open', async () => {
+  it('retry round hides all fields and keeps the earlier errors highlighted', async () => {
     await setup({
       fields: fieldsOf('explore'),
       cardKey: 'all',
       mode: 'retryRound',
       previous: ['b'],
     });
-    expect(screen.getAllByRole('button', { name: /verdeckt/ })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Herz' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Leber' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /verdeckt/ })).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: 'Herz' })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Feld 2, verdeckt, beim letzten Mal nicht gewusst' }),
+    ).toHaveClass('io-field--previous');
   });
 });
 

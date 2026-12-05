@@ -32,12 +32,12 @@ Felder (Version 1): `{ front: string; back: string; reverse: boolean }`.
 
 ## Lückentext (`cloze`)
 
-Felder (Version 1): `{ text: string; mode: 'perCloze' | 'single' }`, `mode` Standard `perCloze`. Syntax Anki-kompatibel `{{cN::Antwort}}` und `{{cN::Antwort::Hinweis}}`, Nummern 1 bis 999, gleiche Nummer mehrfach = eine Karte. Parsen und Rendern liegen in `@kartei/content` (`clozeNumbers`, `clozeToPlain`, `RenderOptions.cloze`).
+Felder (Version 1): `{ text: string; mode: 'perCloze' | 'single' }`, `mode` Standard `perCloze`. Syntax Anki-kompatibel `{{cN::Antwort}}` und `{{cN::Antwort::Hinweis}}`, Nummern 1 bis 999, gleiche Nummer mehrfach = eine Karte. Parsen und Rendern liegen in `@kartei/content` (`clozeNumbers`, `clozeToPlain`, `RenderOptions.cloze`). `RenderOptions.cloze.revealed` deckt einzelne Lücken auf (Indizes der aktiven Lücken in Textreihenfolge); dann tragen die Spans zusätzlich `data-cloze-index`.
 
 | Modus | Schlüssel | `ordinal` | Karte |
 | --- | --- | --- | --- |
 | `perCloze` | `c<N>` je vorkommender Nummer | N | nur Lücke N verdeckt |
-| `single` | `all` | 1 | alle Lücken verdeckt, auf der Rückseite gemeinsam aufgedeckt |
+| `single` | `all` | 1 | alle Lücken verdeckt; in der Lernansicht einzeln antippbar (Tab, Enter oder Leertaste), die Hauptaktion deckt alle auf |
 
 Text außerhalb der Lücken, Antworten und Hinweise ändern keinen Schlüssel. Entfernt man Lücke 2, entfällt nur `c2`. Nummern werden nie umnummeriert. Moduswechsel `perCloze` und `single` und zurück liefert dieselben Karten-IDs.
 
@@ -58,7 +58,7 @@ Verschieben, Größe, Antwort, Farbe und Maskenreihenfolge ändern keinen Schlü
 
 **Hilfen.** `hitTest(fields, x, y)` gibt das Teilfeld unter einem relativen Punkt zurück (oberste Maske gewinnt, Ellipse und Vieleck exakt). `polygonBounds(points)` berechnet die Umrissbox.
 
-**Erkunden** (`explore.ts`, reiner Reducer): `initialExplore(ids, { mode, previousFailed })` und `exploreReducer(state, event, ids)` mit `tap` (verdeckt: aufdecken, offen: „nicht gewusst“ umschalten) und `revealAll`. Zustand: `revealed`, `failed`, `complete` (alles offen). In einer Fehlerrunde (`retryRound`) mit Vormarkierungen sind nur diese verdeckt, sonst alle.
+**Erkunden** (`explore.ts`, reiner Reducer): `initialExplore(ids)` und `exploreReducer(state, event, ids)` mit `tap` (verdeckt: aufdecken, offen: „nicht gewusst“ umschalten) und `revealAll`. Zustand: `revealed`, `failed`, `complete` (alles offen). Alle Felder starten verdeckt, auch in einer Fehlerrunde; die Ansicht hebt die Fehler des letzten Mals dezent hervor. Sobald mindestens ein Feld markiert ist, meldet die Ansicht `onReveal({ suggested: 'fail' })` (Empfehlung „Nochmal“), sonst keine Empfehlung; Markieren nach dem Aufdecken aktualisiert die Empfehlung.
 
 **Editor-Modell** (`editor.ts`, reiner Reducer für die Konva-Ansicht): `ioEditorReducer(state, action, newId)` mit den Aktionen `setTool`, `addShape`, `polygonPoint`, `polygonClose`, `polygonCancel`, `select`, `transform`, `delete`, `group`, `ungroup`, `setProps`, `setMode`, `setImage`. Koordinaten bleiben auf 0 bis 1 begrenzt, Rechteck und Ellipse haben mindestens `MIN_MASK_SIZE` (0,01) je Seite, neue Masken- und Gruppen-IDs kommen aus `newId` und werden nie neu vergeben. Ein Vieleck mit weniger als drei Punkten wird beim Schließen verworfen. `group` fasst auch alle übrigen Mitglieder bereits berührter Gruppen zusammen; `delete` entfernt die gewählten Masken (leere Gruppen gibt es dadurch nicht mehr).
 

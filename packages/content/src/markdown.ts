@@ -17,8 +17,10 @@ export interface RenderOptions {
    * Renders `{{cN::answer::hint}}`. Active clozes are hidden (`[hint]` or `[…]`)
    * or, with `reveal`, highlighted; inactive ones render as plain text.
    * Without this option cloze syntax stays literal.
+   * `revealed` opens single clozes while the rest stays hidden: indexes of the active
+   * clozes in document order (the `data-cloze-index` of the hidden spans).
    */
-  cloze?: { active: ClozeActive; reveal: boolean };
+  cloze?: { active: ClozeActive; reveal: boolean; revealed?: readonly number[] };
   /** Resolves the short name of an inline citation `[SHORT 12]`; `undefined` keeps the text literal. */
   resolveSource?: (short: string) => { label: string; title?: string } | undefined;
 }
@@ -141,19 +143,35 @@ function hiddenText(item: ClozeItem): string {
   return `[${hint ? hint : '…'}]`;
 }
 
-function clozeSpan(item: ClozeItem, state: 'hidden' | 'revealed', children: PhrasingContent[]) {
+/** True if the active cloze with this index is shown (all revealed, or opened individually). */
+function isOpen(st: State, idx: number): boolean {
+  const c = st.o.cloze;
+  return (c?.reveal ?? false) || (c?.revealed?.includes(idx) ?? false);
+}
+
+function clozeSpan(
+  st: State,
+  item: ClozeItem,
+  state: 'hidden' | 'revealed',
+  children: PhrasingContent[],
+) {
   return {
     type: 'emphasis' as const,
     data: {
       hName: 'span',
-      hProperties: { className: ['cloze', `cloze-${state}`], dataCloze: String(item.num) },
+      hProperties: {
+        className: ['cloze', `cloze-${state}`],
+        dataCloze: String(item.num),
+        // Only in individual mode, so the plain output stays unchanged.
+        ...(st.o.cloze?.revealed ? { dataClozeIndex: String(st.items.indexOf(item)) } : {}),
+      },
     },
     children,
   };
 }
 
-const hiddenSpan = (item: ClozeItem): RootContent =>
-  clozeSpan(item, 'hidden', [{ type: 'text', value: hiddenText(item) }]);
+const hiddenSpan = (st: State, item: ClozeItem): RootContent =>
+  clozeSpan(st, item, 'hidden', [{ type: 'text', value: hiddenText(item) }]);
 
 /**
  * Joins start and end markers among siblings into cloze nodes. Markers that do
@@ -181,23 +199,24 @@ function mergeClozes(children: RootContent[], st: State): { children: RootConten
     if (!item) continue;
     const e = endAt.get(idx);
     const ep = e === undefined ? undefined : (pieces[e] as Piece);
+    const open = isOpen(st, idx);
     if (e !== undefined && ep && e > s) {
       resolved.add(idx);
       if (sp.marker === 'start' && ep.marker === 'end') {
-        if (reveal) {
+        if (open) {
           const inner = pieces.slice(s + 1, e).flatMap((p) => (p.node && !p.dead ? [p.node] : []));
-          sp.repl = [clozeSpan(item, 'revealed', inner as PhrasingContent[])];
+          sp.repl = [clozeSpan(st, item, 'revealed', inner as PhrasingContent[])];
         } else {
-          sp.repl = [hiddenSpan(item)];
+          sp.repl = [hiddenSpan(st, item)];
         }
         kill(s + 1, e);
-      } else if (!reveal) {
-        if (sp.marker) sp.repl = [hiddenSpan(item)];
+      } else if (!open) {
+        if (sp.marker) sp.repl = [hiddenSpan(st, item)];
         kill(s + 1, e);
       }
-    } else if (!reveal) {
+    } else if (!open) {
       if (sp.marker) {
-        sp.repl = [hiddenSpan(item), { type: 'text', value: `${idx}` }];
+        sp.repl = [hiddenSpan(st, item), { type: 'text', value: `${idx}` }];
       }
       kill(s + 1, pieces.length - 1);
     }
@@ -208,7 +227,8 @@ function mergeClozes(children: RootContent[], st: State): { children: RootConten
     if (p.dead) continue;
     if (p.repl) out.push(...p.repl);
     else if (p.node) out.push(p.node);
-    else if (!reveal && p.marker === 'end') out.push({ type: 'text', value: `${p.idx}` });
+    else if (p.marker === 'end' && !isOpen(st, p.idx))
+      out.push({ type: 'text', value: `${p.idx}` });
   }
   if (reveal) return { children: out, info: NO_INFO };
   const starts = new Set<number>();
@@ -229,7 +249,7 @@ function cleanAttr(value: string, st: State): string {
   const reveal = st.o.cloze?.reveal ?? false;
   let out = value.replace(PAIR_RE, (_m, idx: string, inner: string) => {
     const item = st.items[Number(idx)];
-    return reveal || !item ? inner : hiddenText(item);
+    return !item || isOpen(st, Number(idx)) ? inner : hiddenText(item);
   });
   if (!reveal) {
     out = out.replace(/\d+[\s\S]*$/, '…').replace(/^[\s\S]*\d+/, '…');
@@ -326,6 +346,7 @@ const schema: Options = {
     span: [
       ['className', 'cloze', 'cloze-hidden', 'cloze-revealed', 'beleg'],
       ['dataCloze', /^\d{1,3}$/],
+      ['dataClozeIndex', /^\d{1,4}$/],
       ['dataBeleg', /^[a-z0-9-]{1,64}$/],
     ],
   },
