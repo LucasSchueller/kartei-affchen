@@ -66,5 +66,34 @@
       "end": "{{name}} abgelegt.",
       "cancel": "Verschieben von {{name}} abgebrochen."
     }
+  },
+  "study": {
+    "title": "Lernen: {{name}}",
+    "front": "Vorderseite",
+    "back": "Rückseite",
+    "reveal": "Aufdecken",
+    "again": "Nochmal",
+    "hard": "Schwer",
+    "good": "Gut",
+    "easy": "Leicht",
+    "remaining_one": "Noch {{count}} Karte",
+    "remaining_other": "Noch {{count}} Karten",
+    "doneTitle": "Geschafft!",
+    "doneBody_one": "{{count}} Karte gelernt.",
+    "doneBody_other": "{{count}} Karten gelernt.",
+    "nothingDue": "Gerade ist nichts fällig.",
+    "unsupported": "Dieser Kartentyp kann noch nicht gelernt werden.",
+    "error": "Die Lernkarten konnten nicht geladen werden.",
+    "saveFailed": "Die Bewertung konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+    "start": "Lernen",
+    "startDeck": "{{name}} lernen",
+    "counts": "{{due}} fällig, {{new}} neu",
+    "interval": {
+      "minutes": "{{count}} Min.",
+      "hours": "{{count}} Std.",
+      "days": "{{count}} T.",
+      "months": "{{count}} Mon.",
+      "years": "{{count}} J."
+    }
   }
 }

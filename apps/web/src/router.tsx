@@ -10,6 +10,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { DeckPage } from './decks/DeckPage';
 import { DecksPage } from './decks/DecksPage';
+import { StudyPage } from './study/StudyPage';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -39,8 +40,14 @@ const deckRoute = createRoute({
   component: DeckPage,
 });
 
-// Added by later tasks: /decks/$deckId/notes/new, /notes/$noteId (A9), /study/$deckId (A10).
-const routeTree = rootRoute.addChildren([indexRoute, decksRoute, deckRoute]);
+const studyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/study/$deckId',
+  component: StudyPage,
+});
+
+// Added by later tasks: /decks/$deckId/notes/new, /notes/$noteId (A9).
+const routeTree = rootRoute.addChildren([indexRoute, decksRoute, deckRoute, studyRoute]);
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */
 export function createAppRouter(history?: RouterHistory) {
