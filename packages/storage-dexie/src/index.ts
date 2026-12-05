@@ -1,1 +1,2 @@
-export const packageName = '@kartei/storage-dexie';
+export { openDexieStore, useIndexedDbGlobals, type OpenDexieStoreOptions } from './store.js';
+export { DB_NAME, MIGRATIONS, applyMigrations, type Migration } from './schema.js';

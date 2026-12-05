@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardIdFor, newId } from '../ids.js';
 import { scheduleEquals, type KarteiStore } from '../repository.js';
 import type { CardSchedule, ReviewLog } from '../schema/entities.js';
@@ -161,14 +161,58 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         expect(await store.reviews.listSince('2026-01-03T00:00:00.000Z')).toEqual([]);
       });
 
-      it("returns 'stale' and writes nothing if the schedule changed meanwhile", async () => {
+      it("returns 'stale', keeps the log and leaves the schedule if it changed meanwhile", async () => {
         const { card, before, after, log } = await setup();
         expect(await store.reviews.record(log(before, after), after, before)).toBe('ok');
         const second: CardSchedule = { ...after, reps: after.reps + 1 };
         // expectedBefore is the old state, but the stored one already moved on
         expect(await store.reviews.record(log(before, second), second, before)).toBe('stale');
         expect(scheduleEquals((await store.cards.get(card.id))!.schedule, after)).toBe(true);
-        expect(await store.reviews.listByCard(card.id)).toHaveLength(1);
+        const logs = await store.reviews.listByCard(card.id);
+        expect(logs).toHaveLength(2);
+        expect(logs.map((x) => x.fsrsAfter.reps).sort()).toEqual([after.reps, second.reps]);
+      });
+    });
+
+    describe('live', () => {
+      it('reports a log recorded with a stale schedule', async () => {
+        const d = await store.decks.create({ parentId: null, name: 'A' });
+        const { cards } = await store.notes.create(baseNote(d.id), [{ ordinal: 1, key: 'fwd' }]);
+        const card = cards[0]!;
+        const counts: number[] = [];
+        const sub = store
+          .live(() => store.reviews.listByCard(card.id))
+          .subscribe({ next: (logs) => counts.push(logs.length) });
+        const waitFor = (n: number) => vi.waitFor(() => expect(counts.at(-1)).toBe(n));
+        await waitFor(0);
+        const stored = { ...card.schedule, reps: 7 };
+        await store.cards.setSchedule(card.id, stored);
+        const log: ReviewLog = {
+          id: newId(),
+          cardId: card.id,
+          at: '2026-01-02T10:00:00.000Z',
+          rating: 3,
+          durationMs: 1,
+          mode: 'scheduled',
+          countedForFsrs: true,
+          kind: 'review',
+          fsrsBefore: card.schedule,
+          fsrsAfter: { ...card.schedule, reps: 1 },
+          scheduler: {
+            model: 'FSRS-6',
+            adapter: 1,
+            desiredRetention: 0.9,
+            learningSteps: [],
+            relearningSteps: [],
+            maximumInterval: 36500,
+            enableFuzz: false,
+            weightsId: null,
+          },
+          deviceId: newId(),
+        };
+        expect(await store.reviews.record(log, log.fsrsAfter, card.schedule)).toBe('stale');
+        await waitFor(1);
+        sub.unsubscribe();
       });
     });
 

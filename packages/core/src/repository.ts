@@ -106,10 +106,12 @@ export interface ReviewLogRepository {
   /** Logs with `at` >= atIso, ascending by (at, id). */
   listSince(atIso: IsoDateTime): Promise<ReviewLog[]>;
   /**
-   * Atomically stores the log and sets the card schedule to `after`, if the stored schedule
-   * still equals `expectedBefore` according to `scheduleEquals` (all known schedule fields,
-   * times compared as strings; unknown fields are ignored); otherwise writes nothing and
-   * returns 'stale'. Compare-and-set, so two tabs reviewing the same card cannot both win.
+   * Atomically appends the log (always: logs are the source of truth) and, if the stored
+   * schedule still equals `expectedBefore` according to `scheduleEquals` (all known schedule
+   * fields, times compared as strings; unknown fields are ignored), sets the card schedule to
+   * `after` and returns 'ok'. Otherwise the card stays unchanged and 'stale' is returned; the
+   * caller then recomputes the schedule from all logs and writes it with `cards.setSchedule`.
+   * Compare-and-set, so two tabs reviewing the same card cannot both overwrite the state.
    */
   record(
     log: ReviewLog,

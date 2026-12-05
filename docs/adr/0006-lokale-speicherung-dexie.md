@@ -41,7 +41,9 @@ Booleans und `null` sind keine IndexedDB-Schlüssel, deshalb werden `deletedAt`,
 
 **Transaktionen.** Jede Fachoperation aus 0005 läuft in genau einer `rw`-Transaktion über die beteiligten Tabellen. Innerhalb einer Transaktion wird nur auf Dexie-Aufrufe gewartet (kein `fetch`, kein `crypto.subtle`, kein `setTimeout`), sonst schließt IndexedDB die Transaktion. Hashes und Bildverarbeitung (ab M4) passieren vorher.
 
-**Schreibweg.** `update(id, patch)`: in der Transaktion lesen, Patch anwenden, `updatedAt` setzen, mit Zod prüfen, `put`. Unbekannte Felder des gespeicherten Objekts bleiben erhalten. `reviews.record(log, after, expectedBefore)`: Log anhängen; stimmt `card.fsrs` mit `expectedBefore` überein, `card.fsrs = after` und Ergebnis `'ok'`, sonst bleibt die Karte unverändert und das Ergebnis ist `'stale'` (zweiter Tab hat dieselbe Karte bewertet). Der Aufrufer berechnet dann aus allen Protokollen neu (0007) und schreibt mit `cards.setSchedule`. Ein Protokoll geht so nie verloren.
+**Schreibweg.** `update(id, patch)`: in der Transaktion lesen, Patch anwenden, `updatedAt` setzen, mit Zod prüfen, `put`. Unbekannte Felder des gespeicherten Objekts bleiben erhalten. `reviews.record(log, after, expectedBefore)`: Log anhängen; stimmt `card.fsrs` mit `expectedBefore` überein, `card.fsrs = after` und Ergebnis `'ok'`, sonst bleibt nur der Kartenzustand unverändert (das Protokoll wird immer angehängt) und das Ergebnis ist `'stale'` (zweiter Tab hat dieselbe Karte bewertet). Der Aufrufer berechnet dann aus allen Protokollen neu (0007) und schreibt mit `cards.setSchedule`. Ein Protokoll geht so nie verloren.
+
+**Nachtrag (A7).** Der Kartenindex heißt `schedule.due` (das Feld heißt `schedule`, nicht `fsrs`). Schema-Version 2 ergänzt den Index `position` auf `cards`, damit neue Karten ohne Tabellenscan hinten angehängt werden. Abfragen nach Notiz/Stapel nutzen `anyOf`; in fake-indexeddb ist das bei vielen Treffern langsam, im Browser nicht.
 
 **Persistenz.** `navigator.storage.persist()` erst in M4 (mit Hinweis in der Oberfläche, iOS-Verhalten siehe `docs/brain/wissen/ios-plattform.md`). M1 verlässt sich auf den Standardspeicher; der Playwright-Test prüft Neustart des Browsers mit demselben Profil.
 
@@ -58,3 +60,7 @@ Booleans und `null` sind keine IndexedDB-Schlüssel, deshalb werden `deletedAt`,
 
 * Wenn Abfragen nach Stapel messbar zu langsam werden: abgeleitetes, nur lokales `deckId` an der Karte mit Index `[deckId+fsrs.due]` (eigene Migration).
 * M7 ergänzt Tabellen für Ausgangswarteschlange, Cursor und Feld-Uhren als Schema-Version 2 ff.
+
+## Bekannte Grenze (Nachtrag M1)
+
+`byIndex` liest ab 17 Schlüsseln einen sortierten Bereich `[min, max]` und filtert danach. Bei UUIDv7-Notiz-IDs umfasst der Bereich alle Karten aus der Zeitspanne, in der die Notizen des Teilbaums angelegt wurden. Bei gemischter Pflege mehrerer Stapel ist das praktisch ein Volltabellen-Scan (geschätzt 100 bis 300 ms bei 20 000 Karten), korrekt bleibt es durch das Filtern. `live`-Abos über diesen Bereich lösen bei fremden Kartenänderungen öfter neu aus. Ausweg, sobald es spürbar wird: lokales `deckId` an der Karte mit Index `[deckId+schedule.due]`.
