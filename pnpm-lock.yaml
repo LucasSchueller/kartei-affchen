@@ -87,6 +87,9 @@ importers:
       '@kartei/scheduler':
         specifier: workspace:*
         version: link:../../packages/scheduler
+      '@kartei/session':
+        specifier: workspace:*
+        version: link:../../packages/session
       '@kartei/storage-dexie':
         specifier: workspace:*
         version: link:../../packages/storage-dexie

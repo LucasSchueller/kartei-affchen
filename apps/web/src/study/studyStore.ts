@@ -16,7 +16,7 @@ import {
   snapshotFromSettings,
   type Grade,
 } from '@kartei/scheduler';
-import { buildQueue, flattenQueue, loadStudyContext, settingsOf } from './queue';
+import { buildQueue, flattenQueue, loadStudyContext, settingsOf } from '@kartei/session';
 
 export interface StudyEntry {
   card: Card;

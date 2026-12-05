@@ -128,3 +128,11 @@ Neue optionale Felder in `PresetSettingsSchema` mit Werten in `DEFAULT_SETTINGS`
 ### Nachtrag (Review M2-B10)
 
 Die Einstellungsoberfläche (`apps/web/src/presets/`) speichert gültige Eingaben sofort, ohne Speichern-Knopf; ungültige Werte bleiben im Feld und werden nicht geschrieben. Schaltet man am Stapel einen Override für einen ungesetzten Wert ein, startet er mit einem Wert: `maxRetryRounds` mit 3, `filter` mit `{}`. Ein Stapel, dessen Preset gelöscht wurde, wird wie „erben“ behandelt; die Oberfläche zeigt das an und setzt `presetId` bei der nächsten Änderung auf `null`.
+
+### Nachtrag (Review M2-B6, Planer)
+
+* Archivierte Stapel samt Unterstapeln fehlen in Auswahl und Zählern (`deckCounts`, auch in den Zählern der Elternstapel).
+* Pausierte Karten fehlen bei `all`, `filter` und `mistakes` (wie bei `due`); zurückgestellte Karten (`buriedUntil`) sind dort enthalten, nur `due` überspringt sie.
+* „Letzte N Lerntage“ (`mistakesScope: 'days'`) schließt den heutigen Lerntag ein. Das Fenster kommt aus `config.mistakesDays`; die Option `mistakesDays` von `loadStudyContext` überschreibt es und bestimmt, wie viele Protokolle geladen werden. Fehlt beides, wirft `selectCards` `KarteiError('validation')`.
+* `dueKey` für `order: 'due'`: drei Klassen (Lernschritte, Wiederholungen, neue Karten), innerhalb der Klasse nach `due`, neue Karten gleichrangig (Gleichstand nach Gruppen- und Kartenreihenfolge). Bei `sequential` ordnet jede Gruppe für sich.
+* `sessionConfigFrom` fällt bei ausschließlich ungültigen `learningSteps` auf den Standard zurück und meldet das über den optionalen Callback `warn` (das Paket hat keine Logger-Abhängigkeit).

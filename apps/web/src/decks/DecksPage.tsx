@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { buildDeckTree, type Deck, type Id } from '@kartei/core';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
-import { loadStudyContext, deckCounts } from '../study/queue';
+import { loadStudyContext, deckCounts } from '@kartei/session';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
 import { DeckTree } from './DeckTree';
 import {
