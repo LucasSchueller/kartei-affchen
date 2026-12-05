@@ -46,4 +46,5 @@ Jedes Protokoll wird mit den Einstellungen nachgerechnet, die beim Lernen galten
 
 * `Math.exp`/`Math.pow` sind in JavaScript-Engines nicht zwingend bitgleich (V8 vs. JavaScriptCore auf dem iPad). ts-fsrs rundet auf 8 Stellen, Abweichungen sind selten und betreffen nur die Anzeige eines Geräts, nie Protokolle. Ab M7 laufen die Golden-Vektoren zusätzlich in Playwright mit WebKit.
 * Rückgängig machen einer Bewertung, Zurücksetzen und manuelles Umplanen brauchen eigene Protokollarten (z. B. `kind: 'reset'`, Rating `Manual`), Entscheidung in M2.
+* `ReviewLog.kind` ist ein offener String (0005): Die Neuberechnung überspringt unbekannte Arten und lässt solche Protokolle unverändert erhalten.
 * Leech-Erkennung, Tagesbudget in Minuten, Dienstplan und Prüfungen bauen auf diesen Funktionen auf (M2, M6).

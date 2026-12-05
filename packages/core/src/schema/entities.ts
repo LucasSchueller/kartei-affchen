@@ -103,6 +103,9 @@ export const SchedulerSnapshotSchema = z.looseObject({
 });
 export type SchedulerSnapshot = z.infer<typeof SchedulerSnapshotSchema>;
 
+/** Known review kinds; the field is an open string (unknown kinds are preserved). */
+export const KNOWN_REVIEW_KINDS = ['review', 'manual', 'reset'] as const;
+
 /** Immutable: only id and at, no updatedAt/deletedAt (ADR 0005). */
 export const ReviewLogSchema = z.looseObject({
   id: IdSchema,
@@ -113,7 +116,7 @@ export const ReviewLogSchema = z.looseObject({
   mode: z.enum(['scheduled', 'offSchedule', 'exam', 'retryRound']),
   countedForFsrs: z.boolean(),
   /** 'review' = normal rating; 'manual' and 'reset' are reserved (ADR 0007). */
-  kind: z.enum(['review', 'manual', 'reset']).default('review'),
+  kind: z.string().min(1).default('review'),
   failedSubItems: z.array(z.string()).optional(),
   fsrsBefore: CardScheduleSchema,
   fsrsAfter: CardScheduleSchema,

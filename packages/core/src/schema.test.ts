@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CardSchema,
+  KNOWN_REVIEW_KINDS,
   CardScheduleSchema,
   DEFAULT_SETTINGS,
   DayPlanSchema,
@@ -243,7 +244,12 @@ describe('schemas', () => {
     expect(DeckSchema.parse(valid[0]![2]()).archived).toBe(false);
     expect(ReviewLogSchema.parse(valid[6]![2]()).kind).toBe('review');
     expect(ReviewLogSchema.safeParse({ ...valid[6]![2](), kind: 'reset' }).success).toBe(true);
-    expect(ReviewLogSchema.safeParse({ ...valid[6]![2](), kind: 'x' }).success).toBe(false);
+  });
+
+  it('ReviewLog keeps unknown kinds', () => {
+    const log = ReviewLogSchema.parse({ ...valid[6]![2](), kind: 'future-kind' });
+    expect(log.kind).toBe('future-kind');
+    expect(KNOWN_REVIEW_KINDS).toContain('review');
   });
 
   it('Glossary accepts an optional default source', () => {
@@ -284,6 +290,7 @@ describe('ids and time', () => {
     expect(dayPlanIdFor('2027-01-31')).toBe(dayPlanIdFor('2027-01-31'));
     expect(dayPlanIdFor('2027-01-31')).not.toBe(dayPlanIdFor('2027-02-01'));
     expect(dayPlanIdFor('2027-01-31')[14]).toBe('5');
+    expect(dayPlanIdFor('2027-01-31')).toBe('5e16096b-1874-510e-b741-c9549cbc0cdf');
   });
 
   it('nowIso formats with ms and accepts a clock', () => {
