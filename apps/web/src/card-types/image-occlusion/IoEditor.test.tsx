@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
-import { imageOcclusionType, ioFieldsSchema, type IoFields } from '@kartei/card-types';
+import {
+  imageOcclusionType,
+  ioFieldsSchema,
+  type FieldIssue,
+  type IoFields,
+} from '@kartei/card-types';
 import type { Media } from '@kartei/core';
 import { createMemoryStore } from '@kartei/core/testing';
 import { describe, expect, it, vi } from 'vitest';
@@ -62,12 +67,20 @@ vi.mock('../../media/ImageInput', () => ({
 
 const Editor = imageOcclusionEditorView.Editor;
 
-function Host({ initial, onFields }: { initial: IoFields; onFields: (f: IoFields) => void }) {
+function Host({
+  initial,
+  onFields,
+  issues = [],
+}: {
+  initial: IoFields;
+  onFields: (f: IoFields) => void;
+  issues?: FieldIssue[];
+}) {
   const [fields, setFields] = useState(initial);
   return (
     <Editor
       fields={fields}
-      issues={[]}
+      issues={issues}
       onChange={(f) => {
         setFields(f);
         onFields(f);
@@ -76,13 +89,13 @@ function Host({ initial, onFields }: { initial: IoFields; onFields: (f: IoFields
   );
 }
 
-async function setup(initial: IoFields) {
+async function setup(initial: IoFields, issues: FieldIssue[] = []) {
   const i18n = await initI18n();
   const seen: IoFields[] = [];
   render(
     <I18nextProvider i18n={i18n}>
       <StoreProvider store={createMemoryStore()}>
-        <Host initial={initial} onFields={(f) => seen.push(f)} />
+        <Host initial={initial} issues={issues} onFields={(f) => seen.push(f)} />
       </StoreProvider>
     </I18nextProvider>,
   );
@@ -90,6 +103,14 @@ async function setup(initial: IoFields) {
 }
 
 describe('image occlusion editor', () => {
+  it('tells the user why saving is blocked when no image is chosen', async () => {
+    const fields = imageOcclusionType.emptyFields();
+    await setup(fields, imageOcclusionType.validate(fields));
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts.map((a) => a.textContent).join(' ')).not.toMatch(/note\.validation/);
+    expect(alerts.length).toBeGreaterThan(0);
+  });
+
   it('builds valid fields: image, rectangle, ellipse, move, answer, delete', async () => {
     const { user, last } = await setup(imageOcclusionType.emptyFields());
     expect(

@@ -32,7 +32,7 @@ function isTextTarget(target: EventTarget | null): boolean {
  * Image occlusion editor, loaded lazily with Konva as its own chunk (ADR 0010). All state
  * changes go through `ioEditorReducer`; the canvas only reports gestures.
  */
-export default function IoEditor({ fields, onChange }: EditorProps<IoFields>) {
+export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFields>) {
   const { t } = useTranslation();
   const id = useId();
   const [state, dispatch] = useReducer(
@@ -80,6 +80,11 @@ export default function IoEditor({ fields, onChange }: EditorProps<IoFields>) {
 
   return (
     <div className="flex flex-col gap-4">
+      {issues.map((i) => (
+        <p key={`${i.path}:${i.messageKey}`} role="alert" className="ka-field-error">
+          {t(i.messageKey, i.params ?? {})}
+        </p>
+      ))}
       <ImageInput onImage={onImage} />
       {hasImage ? (
         <>
