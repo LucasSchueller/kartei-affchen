@@ -200,7 +200,7 @@ function DeckRow({
       <Link
         to="/decks/$deckId"
         params={{ deckId: item.id }}
-        className="min-w-0 flex-1 truncate font-medium hover:underline"
+        className="min-w-0 flex-[1_1_10rem] truncate font-medium hover:underline"
       >
         {name}
       </Link>
