@@ -156,7 +156,7 @@ function EditorHarness({ initial }: { initial: ChoiceFields }) {
   const Editor = choiceView.Editor;
   return (
     <>
-      <Editor fields={value} onChange={setValue} />
+      <Editor fields={value} onChange={setValue} issues={[]} />
       <output data-testid="json">{JSON.stringify(value)}</output>
     </>
   );

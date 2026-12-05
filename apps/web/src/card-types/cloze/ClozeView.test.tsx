@@ -23,7 +23,7 @@ let latest: ClozeFields;
 function Harness({ initial }: { initial: ClozeFields }) {
   const [fields, setFields] = useState(initial);
   latest = fields;
-  return <Editor fields={fields} onChange={setFields} />;
+  return <Editor fields={fields} onChange={setFields} issues={[]} />;
 }
 
 async function renderEditor(initial: ClozeFields) {

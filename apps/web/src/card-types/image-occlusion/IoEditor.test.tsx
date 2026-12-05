@@ -67,6 +67,7 @@ function Host({ initial, onFields }: { initial: IoFields; onFields: (f: IoFields
   return (
     <Editor
       fields={fields}
+      issues={[]}
       onChange={(f) => {
         setFields(f);
         onFields(f);
