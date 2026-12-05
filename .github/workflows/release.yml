@@ -48,7 +48,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version: "26"   # ADR 0001: CI und Image auf aktueller LTS
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
