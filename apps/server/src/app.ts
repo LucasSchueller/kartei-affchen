@@ -18,6 +18,8 @@ export interface AppDeps {
   getRemoteAddress?: RemoteAddressGetter;
   /** Called after each request except `/gesund`. */
   accessLog?: (line: string) => void;
+  /** Receives unexpected errors (message and stack only, no headers). Defaults to console.error. */
+  errorLog?: (message: string) => void;
   /** Overrides the database timeout of `/gesund` (tests). */
   databaseTimeoutMs?: number;
 }
@@ -34,7 +36,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     if (deps.accessLog && c.req.path !== '/gesund') {
       deps.accessLog(
-        `${c.get('clientIp')} ${c.req.method} ${c.req.path} ${String(c.res.status)} ${String(Date.now() - started)}ms`,
+        `${c.get('clientIp')} ${c.req.method} ${JSON.stringify(c.req.path)} ${String(c.res.status)} ${String(Date.now() - started)}ms`,
       );
     }
   });
@@ -58,7 +60,12 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 
   app.all('*', staticHandler(deps.webRoot));
 
-  app.onError((_err, c) => c.json({ error: 'internal_error' }, 500));
+  app.onError((err, c) => {
+    const text = err instanceof Error ? (err.stack ?? err.message) : 'non-error thrown';
+    const line = `unhandled error on ${c.req.method} ${JSON.stringify(c.req.path)}: ${text}`;
+    (deps.errorLog ?? console.error)(line);
+    return c.json({ error: 'internal_error' }, 500);
+  });
 
   return app;
 }

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import type { Context, Handler } from 'hono';
@@ -60,14 +60,18 @@ function safeSegments(urlPath: string): string[] | null {
   const segments = decoded.split('/').filter((s) => s !== '');
   for (const s of segments) {
     if (s === '.' || s === '..') return null;
-    if (s.startsWith('.') && !(segments[0] === '.well-known')) return null;
+    // Only the `.well-known` directory itself may start with a dot.
+    if (s.startsWith('.') && !(s === '.well-known' && segments[0] === s)) return null;
   }
   return segments;
 }
 
-async function fileInfo(path: string): Promise<{ size: number } | null> {
+async function fileInfo(path: string, realRoot: string): Promise<{ size: number } | null> {
   try {
-    const s = await stat(path);
+    // Resolve symlinks: the real file must stay inside the real web root.
+    const real = await realpath(path);
+    if (real !== realRoot && !real.startsWith(realRoot + sep)) return null;
+    const s = await stat(real);
     return s.isFile() ? { size: s.size } : null;
   } catch {
     return null;
@@ -111,6 +115,8 @@ const NO_FALLBACK_PREFIXES = ['/api/', '/assets/', '/.well-known/'];
 export function staticHandler(root: string): Handler {
   const absRoot = resolve(root);
   return async (c) => {
+    const realRoot = await realpath(absRoot).catch(() => null);
+    if (realRoot === null) return c.json({ error: 'not_found' }, 404);
     const method = c.req.method;
     if (method !== 'GET' && method !== 'HEAD') return c.json({ error: 'not_found' }, 404);
 
@@ -123,7 +129,7 @@ export function staticHandler(root: string): Handler {
       return c.json({ error: 'not_found' }, 404);
 
     if (segments.length > 0) {
-      const info = await fileInfo(target);
+      const info = await fileInfo(target, realRoot);
       if (info)
         return await fileResponse(c, target, info.size, cacheControlFor('/' + segments.join('/')));
     }
@@ -137,7 +143,7 @@ export function staticHandler(root: string): Handler {
     if (!isFallbackCandidate) return c.json({ error: 'not_found' }, 404);
 
     const indexPath = join(absRoot, 'index.html');
-    const index = await fileInfo(indexPath);
+    const index = await fileInfo(indexPath, realRoot);
     if (!index) return c.json({ error: 'not_found' }, 404);
     return await fileResponse(c, indexPath, index.size, REVALIDATE);
   };

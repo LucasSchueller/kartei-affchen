@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,6 +25,9 @@ beforeAll(() => {
   writeFileSync(join(webRoot, '.well-known', 'apple-app-site-association'), '{}');
   writeFileSync(join(webRoot, '.secret'), 'nope');
   writeFileSync(join(root, 'outside.txt'), 'outside');
+  writeFileSync(join(webRoot, '.well-known', '.hidden'), 'hidden');
+  symlinkSync(join(root, 'outside.txt'), join(webRoot, 'link.txt'));
+  symlinkSync(join(webRoot, 'favicon.svg'), join(webRoot, 'inner-link.svg'));
 });
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
@@ -90,7 +93,7 @@ describe('/gesund', () => {
     expect(await res.text()).toBe('');
     await app.request('/x');
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('/x');
+    expect(lines[0]).toContain('"/x"');
   });
 });
 
@@ -227,7 +230,49 @@ describe('client IP', () => {
     await app.request('/b', {
       headers: { 'x-test-remote': '203.0.113.7', 'x-forwarded-for': '1.1.1.1' },
     });
-    expect(lines[0]).toMatch(/^198\.51\.100\.9 GET \/a 200/);
-    expect(lines[1]).toMatch(/^203\.0\.113\.7 GET \/b 200/);
+    expect(lines[0]).toMatch(/^198\.51\.100\.9 GET "\/a" 200/);
+    expect(lines[1]).toMatch(/^203\.0\.113\.7 GET "\/b" 200/);
+  });
+});
+
+describe('hardening', () => {
+  it('does not follow symlinks out of the web root', async () => {
+    const res = await make().request('/link.txt');
+    expect(res.status).toBe(404);
+    expect(await res.text()).not.toContain('outside');
+  });
+
+  it('serves symlinks that stay inside the web root', async () => {
+    expect((await make().request('/inner-link.svg')).status).toBe(200);
+  });
+
+  it('does not serve dotfiles below .well-known', async () => {
+    expect((await make().request('/.well-known/.hidden')).status).toBe(404);
+    expect((await make().request('/x/.well-known/apple-app-site-association')).status).toBe(404);
+  });
+
+  it('escapes control characters in the access log path', async () => {
+    const lines: string[] = [];
+    await make({ accessLog: (l) => lines.push(l) }).request('/a%0Afake%20line%1B');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toContain('\n');
+    expect(lines[0]).toContain('\\n');
+  });
+
+  it('logs unexpected errors with stack and answers 500 JSON', async () => {
+    const logged: string[] = [];
+    const app = make({
+      errorLog: (m) => logged.push(m),
+      getRemoteAddress: () => {
+        throw new Error('boom');
+      },
+    });
+    const res = await app.request('/lernen', { headers: { authorization: 'Bearer secret-token' } });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'internal_error' });
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toContain('boom');
+    expect(logged[0]).toContain('at ');
+    expect(logged[0]).not.toContain('secret-token');
   });
 });
