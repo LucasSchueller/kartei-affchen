@@ -59,9 +59,20 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 | `MEDIA_DIR` | nein | `/data/media` | Ablage der Mediendateien, `/gesund` meldet den freien Platz dort |
 | `SMTP_URL` | nein | leer | ohne Wert zeigt der Admin-Bereich Einladungs- und Reset-Links zum Kopieren |
 | `MAIL_FROM` | wenn SMTP | | Absender, z. B. `Kartei-Äffchen <noreply@post.kartei.amoplex.de>` |
+| `LEGAL_IMPRINT`, `LEGAL_PRIVACY` | nein | leer | Markdown-Texte für Impressum und Datenschutz, höchstens 64 KB je Text; auf dem Server als `LEGAL_IMPRINT_FILE` und `LEGAL_PRIVACY_FILE` (in `compose.example.yaml` auskommentiert: erst aktivieren, wenn die Dateien existieren, sonst startet der Stack nicht). Fehlen sie bei `https://`-`BASE_URL`, warnt der Start mit `legal.missing` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | nein (ab v0.2) | | Login mit Google |
 
 Leere Werte (auch leere Secret-Dateien) gelten als nicht gesetzt. Optionale Variablen werden geprüft, sobald sie gesetzt sind. `APP_VERSION` setzt das Image selbst. Einzelheiten in `docs/adr/0003-server-konfiguration-gesundheit.md`.
+
+**Konten in zwei Stufen** ([ADR 0012](adr/0012-konten-und-anmeldung.md)): Fehlt eine der drei Variablen `BASE_URL`, `AUTH_SECRET`, `ADMIN_EMAILS`, startet die App trotzdem und schreibt `warn auth.disabled` mit den fehlenden Namen (nie Werten). Konten sind dann aus. Erst ein späteres, vorher angekündigtes Release macht die drei zur Startbedingung. Weitere Hinweise beim Start (`warn`, nur Namen): `legal.missing`, `registration.open_without_mail` (`REGISTRATION_MODE=open` ohne `SMTP_URL`).
+
+## Sicherheit der Schnittstelle
+
+* Schreibende Anfragen (`POST`, `PUT`, `PATCH`, `DELETE`) unter `/api/*` brauchen einen `Origin`, der dem Origin von `BASE_URL` entspricht, oder ohne `Origin` den Header `Sec-Fetch-Site: same-origin`; sonst 403 `csrf`. Mit Body muss der `Content-Type` auf der Positivliste des Pfads stehen (Standard `application/json`, später `/api/media/upload` nur `application/offset+octet-stream` für tus), sonst 415. `Authorization` gilt nie als Sitzung. Bearer-Anfragen ohne Cookie sind ausgenommen. Ohne `BASE_URL` gilt nur der `Sec-Fetch-Site`-Weg.
+* `/api/auth/*` und `/api/admin/*` nehmen höchstens 16 KB Body an (413).
+* HTML-Antworten tragen `Content-Security-Policy` (nur eigene Quellen, keine Einbettung; `blob:` und `data:` für Bilder, `blob:` für Worker, `'wasm-unsafe-eval'` für sql.js) und `X-Frame-Options: DENY`, `/api/*` trägt `Cache-Control: no-store`.
+* Kommt ein `X-Forwarded-For` von einem Absender außerhalb von `TRUSTED_PROXIES`, schreibt der Server einmal pro Prozess `warn proxy.untrusted_forwarded_for` ohne Adresse. Das deutet auf eine falsche `TRUSTED_PROXIES`-Einstellung.
+* Datenbankfehler (`Failed query: …`) werden ohne SQL und Parameter geloggt.
 
 Neue Pflichtvariablen werden dem Server-Koordinator mindestens einen Release vorher angekündigt. Watchtower aktualisiert ohne Freigabe, ein Image ohne die neue Variable würde die App sonst sofort lahmlegen.
 

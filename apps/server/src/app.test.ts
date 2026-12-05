@@ -203,7 +203,10 @@ describe('/api', () => {
       ['/api/unknown', 'GET'],
       ['/api/sync/x/y', 'POST'],
     ] as const) {
-      const res = await make().request(path, { method });
+      const res = await make().request(path, {
+        method,
+        headers: { 'sec-fetch-site': 'same-origin' },
+      });
       expect(res.status, path).toBe(404);
       expect(res.headers.get('content-type')).toContain('application/json');
       expect(await res.json()).toEqual({ error: 'not_found' });

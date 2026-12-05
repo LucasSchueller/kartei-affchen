@@ -62,13 +62,29 @@ export const defaultRemote: RemoteAddressGetter = (c) => {
   }
 };
 
+/**
+ * Resolves the client IP per request. `onUntrustedForwardedFor` is called at most once per
+ * middleware instance (one per process) when `X-Forwarded-For` arrives from an untrusted
+ * peer, a hint for a wrong `TRUSTED_PROXIES`; it receives no address.
+ */
 export function clientIpMiddleware(
   trustedProxies: readonly string[],
   getRemote: RemoteAddressGetter = defaultRemote,
+  onUntrustedForwardedFor?: () => void,
 ): MiddlewareHandler<{ Variables: ProxyVariables }> {
   const resolve = createClientResolver(trustedProxies);
+  const isTrusted = createTrustMatcher(trustedProxies);
+  let warned = false;
   return async (c, next) => {
     const headers = c.req.raw.headers;
+    if (!warned && onUntrustedForwardedFor !== undefined && headers.has('x-forwarded-for')) {
+      const remote = getRemote(c);
+      const peer = remote === undefined ? null : normalizeIp(remote);
+      if (peer === null || !isTrusted(peer)) {
+        warned = true;
+        onUntrustedForwardedFor();
+      }
+    }
     const info = resolve({
       remote: getRemote(c),
       // Headers.get() joins repeated header lines with ", ".

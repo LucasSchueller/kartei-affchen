@@ -3,8 +3,9 @@ import { Hono, type Context } from 'hono';
 import { matchedRoutes } from 'hono/route';
 import { buildHealthReport, type CheckDatabase } from './health.js';
 import { clientIpMiddleware, type ProxyVariables, type RemoteAddressGetter } from './proxy.js';
-import { silentLogger } from './logging.js';
+import { redactDbError, silentLogger } from './logging.js';
 import { requestIdMiddleware, type RequestIdVariables } from './request-id.js';
+import { csrfGuard, type CsrfOptions, jsonBodyLimit, securityHeaders } from './security.js';
 import { staticHandler } from './static.js';
 
 export interface AppDeps {
@@ -12,6 +13,10 @@ export interface AppDeps {
   checkDatabase: CheckDatabase;
   /** `TRUSTED_PROXIES` entries (IPs or CIDR networks). */
   trustedProxies: readonly string[];
+  /** Origin of `BASE_URL`; `Origin` of mutating `/api/*` requests must match it. */
+  baseUrl?: string;
+  /** Allowed content types per `/api` prefix, see `csrfGuard` (tests, tus from M7). */
+  csrfContentTypes?: CsrfOptions['contentTypes'];
   /** Directory whose free space `/gesund` reports. */
   mediaDir: string;
   /** Value of `APP_VERSION`. */
@@ -27,6 +32,9 @@ export interface AppDeps {
   /** Overrides the database timeout of `/gesund` (tests). */
   databaseTimeoutMs?: number;
 }
+
+/** Largest body of `/api/auth/*` and `/api/admin/*` (ADR 0012). */
+export const AUTH_BODY_LIMIT = 16 * 1024;
 
 export type AppEnv = { Variables: ProxyVariables & RequestIdVariables };
 
@@ -45,11 +53,10 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   // clientIpMiddleware stays although the access log omits the IP: M5 logs it deliberately for auth failures.
 
   app.use(requestIdMiddleware(deps.trustedProxies, deps.getRemoteAddress));
+  app.use(securityHeaders());
   app.use(async (c, next) => {
     const started = Date.now();
     await next();
-    c.header('X-Content-Type-Options', 'nosniff');
-    c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     if (c.req.path !== '/gesund') {
       // Never the query string, headers or bodies (ADR 0009). The route pattern is
       // logged where Hono knows one; the catch-all falls back to the plain path.
@@ -64,7 +71,20 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       });
     }
   });
-  app.use(clientIpMiddleware(deps.trustedProxies, deps.getRemoteAddress));
+  app.use(
+    clientIpMiddleware(deps.trustedProxies, deps.getRemoteAddress, () => {
+      log.warn('proxy.untrusted_forwarded_for');
+    }),
+  );
+  app.use(
+    '/api/*',
+    csrfGuard(
+      deps.baseUrl,
+      deps.csrfContentTypes === undefined ? {} : { contentTypes: deps.csrfContentTypes },
+    ),
+  );
+  app.use('/api/auth/*', jsonBodyLimit(AUTH_BODY_LIMIT));
+  app.use('/api/admin/*', jsonBodyLimit(AUTH_BODY_LIMIT));
 
   app.get('/gesund', async (c) => {
     const report = await buildHealthReport({
@@ -92,7 +112,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       reqId: reqId ?? null,
       method: c.req.method,
       route: routeLabel(c),
-      err,
+      err: redactDbError(err),
     });
     return c.json({ error: 'internal_error', requestId: reqId ?? null }, 500);
   });
