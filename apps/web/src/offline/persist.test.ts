@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readPersistStatus, requestPersist } from './persist';
+import { readPersistStatus, requestPersist, requestPersistenceOnce } from './persist';
 
 const log = () => ({ warn: vi.fn(), info: vi.fn() });
 
@@ -37,5 +37,23 @@ describe('storage persistence', () => {
     expect(await requestPersist(failing, l)).toBe('unknown');
     expect(await readPersistStatus(failing, l)).toBe('unknown');
     expect(l.warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks automatically only once per device', async () => {
+    const store = new Map<string, string>();
+    const memory = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    };
+    const ask = vi.fn(() => Promise.resolve('denied' as const));
+    expect(await requestPersistenceOnce(memory, ask)).toBe('denied');
+    expect(await requestPersistenceOnce(memory, ask)).toBe('skipped');
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('still asks when the memory is unavailable', async () => {
+    const ask = vi.fn(() => Promise.resolve('persisted' as const));
+    expect(await requestPersistenceOnce(undefined, ask)).toBe('persisted');
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 });

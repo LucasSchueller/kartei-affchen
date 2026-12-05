@@ -5,7 +5,7 @@ import { Icon } from '@kartei/ui';
 import { Mascot } from '../theme/mascot';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
-import { requestPersistence } from '../offline/persist';
+import { requestPersistenceOnce } from '../offline/persist';
 import { logActionError } from '../errors/logAction';
 import { loadStudyContext, deckCounts } from '@kartei/session';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
@@ -86,7 +86,7 @@ export function DecksPage() {
           ...(value.icon ? { icon: value.icon } : {}),
         });
         // The first data worth protecting exists: ask the browser not to evict it.
-        void requestPersistence();
+        void requestPersistenceOnce();
       });
     } else {
       const deck = byId.get(current.id);
