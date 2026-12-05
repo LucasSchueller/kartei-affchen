@@ -234,7 +234,7 @@ describe('all failure strategies combined with max rounds', () => {
           const cards = Array.from({ length: size }, (_, i) => id(i + 1));
           const s = mk(cards, { failedHandling, maxRetryRounds, order, failedAfterN: n });
           let i = 0;
-          const seen = play(s, () => outcomes[i++ % outcomes.length] as boolean);
+          const seen = play(s, () => outcomes[i++] ?? false); // finite failures, then all correct
           expect(new Set(seen)).toEqual(new Set(cards));
           if (maxRetryRounds !== null && failedHandling !== 'endOfRun') {
             for (const c of cards) {
@@ -390,7 +390,17 @@ describe('undo', () => {
       expect(undo(s)).toBeNull();
     }
   });
-  it('reports the target, drops later ticks, keeps remove and end', () => {
+  it('after an explicit end, undo drops the end and the card is current again', () => {
+    let s = mk([A, B]);
+    s = rate(s, false, 1);
+    s = rate(s, false, 2);
+    s = dispatch(s, { type: 'end', at: at(3) });
+    expect(replay(s).status).toBe('finished');
+    const r = undo(s);
+    expect(r?.session.events.map((e) => e.type)).toEqual(['rate']);
+    expect(replay(r?.session as Session).current).toBe(B);
+  });
+  it('reports the target, drops later ticks, keeps remove', () => {
     let s = mk([A, B], { failedHandling: 'learningSteps' });
     s = rate(s, true, 0);
     const logA = (s.events[0] as { logId: string }).logId;
@@ -425,7 +435,9 @@ describe('arrangeCards (order x subdeckMode)', () => {
     expect(arrangeCards(groups, 'interleaved', 'sequential', 1)).toEqual([c1, c4, c6, c2, c5, c3]);
     expect(arrangeCards(groups, 'interleaved', 'mixed', 1)).toEqual([c1, c4, c6, c2, c5, c3]);
     expect(arrangeCards(groups, 'due', 'sequential', 1)).toEqual([c1, c2, c3, c4, c5, c6]);
-    expect(arrangeCards(groups, 'due', 'mixed', 1)).toEqual([c1, c4, c6, c2, c5, c3]);
+    const dueKey = { [c5]: 0, [c1]: 1, [c6]: 1, [c3]: 2 };
+    expect(arrangeCards(groups, 'due', 'mixed', 1, dueKey)).toEqual([c5, c1, c6, c3, c2, c4]);
+    expect(arrangeCards(groups, 'due', 'mixed', 1)).toEqual([c1, c2, c3, c4, c5, c6]);
   });
   it('random sequential keeps groups contiguous, random mixed mixes across', () => {
     const seq = arrangeCards(groups, 'random', 'sequential', 5);

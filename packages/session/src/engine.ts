@@ -185,7 +185,7 @@ export function dispatch(s: Session, e: SessionEvent): Session {
 }
 
 /**
- * Drops the last `rate` and every later `tick` (ADR 0008 section 1); `remove` and `end` stay.
+ * Drops the last `rate` and every later `tick` and `end` (ADR 0008 sections 1 and 3); `remove` stays.
  * Returns null when nothing was rated.
  */
 export function undo(s: Session): { session: Session; target: { cardId: Id; logId: Id } } | null {
@@ -198,6 +198,8 @@ export function undo(s: Session): { session: Session; target: { cardId: Id; logI
   }
   if (idx < 0) return null;
   const target = s.events[idx] as Extract<SessionEvent, { type: 'rate' }>;
-  const events = s.events.filter((e, i) => i < idx || (i > idx && e.type !== 'tick'));
+  const events = s.events.filter(
+    (e, i) => i < idx || (i > idx && e.type !== 'tick' && e.type !== 'end'),
+  );
   return { session: { ...s, events }, target: { cardId: target.cardId, logId: target.logId } };
 }
