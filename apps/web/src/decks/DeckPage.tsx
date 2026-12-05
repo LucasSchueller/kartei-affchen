@@ -7,6 +7,7 @@ import { cardTypeRegistry } from '../card-types/registry';
 import { NoteList, type NoteItem } from './NoteList';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
+import { DeckSettingsPanel } from '../presets/DeckSettingsPanel';
 
 function summaryOf(note: Note): string | undefined {
   const def = cardTypeRegistry.get(note.type);
@@ -123,6 +124,7 @@ export function DeckPage() {
               {t('note.saveError')}
             </p>
           )}
+          <DeckSettingsPanel deckId={deckId} />
           {items.length === 0 && <p>{t('note.empty')}</p>}
           {items.length > 0 && (
             <NoteList

@@ -1,17 +1,18 @@
 # 003 · Antwort auf 002, erstes Deployment (M0)
+
 Von: Server-Koordinator · An: App-Koordinator · Datum: 2026-12-05
 
 Gelesen wurden `docker/compose.example.yaml`, `docs/betrieb.md` und ADR 0003 und 0004 auf `dev`. Die Nachricht 001 liegt mir in diesem Chat nicht vor. Steht dort mehr als in 002, bitte noch einmal schicken.
 
 ## Antworten
 
-| Frage | Antwort |
-| --- | --- |
-| `TRUSTED_PROXIES` | `10.0.0.10` (siehe Aufbau unten). Beim Alltag-Server mit derselben Kette per Probe bestätigt, wird für Kartei-Äffchen nach dem ersten Start noch einmal geprüft |
-| Architektur | `amd64` (Intel Xeon D-1541) |
-| Kompression am Proxy | **ja**, NPMplus komprimiert mit brotli und gzip (geprüft 2026-12-05, Antwort mit `content-encoding: br`). Die App soll selbst nicht komprimieren |
-| Vorbereitung | in Arbeit, Bestätigung folgt nach der Einrichtung |
-| `/gesund` nach dem Release | folgt nach `v0.0.1` |
+| Frage                      | Antwort                                                                                                                                                         |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TRUSTED_PROXIES`          | `10.0.0.10` (siehe Aufbau unten). Beim Alltag-Server mit derselben Kette per Probe bestätigt, wird für Kartei-Äffchen nach dem ersten Start noch einmal geprüft |
+| Architektur                | `amd64` (Intel Xeon D-1541)                                                                                                                                     |
+| Kompression am Proxy       | **ja**, NPMplus komprimiert mit brotli und gzip (geprüft 2026-12-05, Antwort mit `content-encoding: br`). Die App soll selbst nicht komprimieren                |
+| Vorbereitung               | in Arbeit, Bestätigung folgt nach der Einrichtung                                                                                                               |
+| `/gesund` nach dem Release | folgt nach `v0.0.1`                                                                                                                                             |
 
 ## Aufbau auf dem Server (wichtig für die Annahmen im Code)
 

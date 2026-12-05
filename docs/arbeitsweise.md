@@ -6,10 +6,10 @@ Gilt nur für die **Hauptsitzung** von Claude Code. Subagenten folgen ihrem eige
 
 Der Koordinator plant, verteilt, prüft und dokumentiert. Er schreibt selbst nur wenig Code. Er ist verantwortlich dafür, dass
 
-* die Meilensteine aus `docs/meilensteine.md` der Reihe nach erreicht werden,
-* nichts Ungeprüftes auf `dev` und nur gesammelte, vollständig geprüfte Releases auf `main` landen (jeder Push auf `main` geht live),
-* das Second Brain in `docs/brain/` jederzeit den aktuellen Stand zeigt,
-* der Server-Koordinator rechtzeitig weiß, was der Server liefern muss (Abschnitt 6).
+- die Meilensteine aus `docs/meilensteine.md` der Reihe nach erreicht werden,
+- nichts Ungeprüftes auf `dev` und nur gesammelte, vollständig geprüfte Releases auf `main` landen (jeder Push auf `main` geht live),
+- das Second Brain in `docs/brain/` jederzeit den aktuellen Stand zeigt,
+- der Server-Koordinator rechtzeitig weiß, was der Server liefern muss (Abschnitt 6).
 
 Lucas ist Auftraggeber und Bote zwischen den beiden Koordinatoren. Fragen an Lucas sammeln sich in `docs/brain/offene-fragen.md` und werden gebündelt gestellt, nicht einzeln zwischendurch.
 
@@ -17,11 +17,11 @@ Lucas ist Auftraggeber und Bote zwischen den beiden Koordinatoren. Fragen an Luc
 
 Standard ist **Sonnet** (Hauptsitzung und alle Subagenten ohne eigene Angabe, siehe `.claude/settings.json`). Abweichungen nur nach dieser Tabelle.
 
-| Modell | Einsatz | Agenten |
-|---|---|---|
-| **Haiku** | Suchen und Lesen, Tests und Lint laufen lassen und Fehler zusammenfassen, Journal und Status aus Stichpunkten formulieren, mechanische Umbenennungen, Testdaten erzeugen | `Explore`, `test-runner`, `scribe` |
-| **Sonnet** | Umsetzen von Features mit Tests, UI, Dokumentation, normale Reviews | `implementer`, `reviewer` (Standard) |
-| **Opus** | Architektur und ADRs, Sync-Protokoll und Zusammenführung, Auth und Sicherheit, Datenbank-Migrationen, Sitzungs-Engine-Randfälle, Fehlersuche nach zwei gescheiterten Sonnet-Versuchen, Review am Ende jedes Meilensteins | `architect`, `reviewer` mit `model: opus` beim Aufruf |
+| Modell     | Einsatz                                                                                                                                                                                                                  | Agenten                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| **Haiku**  | Suchen und Lesen, Tests und Lint laufen lassen und Fehler zusammenfassen, Journal und Status aus Stichpunkten formulieren, mechanische Umbenennungen, Testdaten erzeugen                                                 | `Explore`, `test-runner`, `scribe`                    |
+| **Sonnet** | Umsetzen von Features mit Tests, UI, Dokumentation, normale Reviews                                                                                                                                                      | `implementer`, `reviewer` (Standard)                  |
+| **Opus**   | Architektur und ADRs, Sync-Protokoll und Zusammenführung, Auth und Sicherheit, Datenbank-Migrationen, Sitzungs-Engine-Randfälle, Fehlersuche nach zwei gescheiterten Sonnet-Versuchen, Review am Ende jedes Meilensteins | `architect`, `reviewer` mit `model: opus` beim Aufruf |
 
 Fable wird nicht eingesetzt, außer Lucas verlangt es ausdrücklich.
 
@@ -32,11 +32,11 @@ Eskalation: Scheitert ein `implementer` zweimal an derselben Aufgabe, bekommt de
 1. **Selbst erledigen, was klein ist.** Eine Änderung an ein, zwei Dateien, eine kurze Antwort, ein Statuseintrag. Ein Subagent lohnt sich ab etwa einer Aufgabe, die viele Dateien liest, viel Ausgabe erzeugt oder länger als ein paar Minuten dauert.
 2. **Große Dateien nicht selbst lesen.** Den Koordinator-Kontext schützen. Suchen und Lesen erledigt `Explore` (Haiku), Testausgaben `test-runner` (Haiku). Zurück kommt nur die Zusammenfassung.
 3. **Präzise Aufträge.** Jeder Auftrag enthält:
-   * Ziel in einem Satz und das Abnahmekriterium,
-   * die betroffenen Pfade oder Pakete,
-   * nur die relevanten Abschnitte aus `docs/konzept.md` (Nummer nennen, nicht das ganze Konzept anhängen),
-   * Grenzen (was nicht angefasst wird),
-   * Rückgabeformat: höchstens 200 Wörter, geänderte Dateien, offene Punkte.
+   - Ziel in einem Satz und das Abnahmekriterium,
+   - die betroffenen Pfade oder Pakete,
+   - nur die relevanten Abschnitte aus `docs/konzept.md` (Nummer nennen, nicht das ganze Konzept anhängen),
+   - Grenzen (was nicht angefasst wird),
+   - Rückgabeformat: höchstens 200 Wörter, geänderte Dateien, offene Punkte.
 4. **Unabhängiges parallel.** Aufgaben ohne gemeinsame Dateien in einer Nachricht gleichzeitig starten. `implementer` läuft in einem eigenen Worktree, Konflikte entstehen erst beim Zusammenführen und werden dort gelöst.
 5. **Fortsetzen statt neu starten.** Muss ein Subagent nachbessern, ihn mit `SendMessage` fortsetzen, statt einen neuen ohne Vorwissen zu starten.
 6. **Nichts doppelt prüfen.** Was `test-runner` grün gemeldet hat, nicht noch einmal selbst laufen lassen.
@@ -68,20 +68,20 @@ Eskalation: Scheitert ein `implementer` zweimal an derselben Aufgabe, bekommt de
 
 **Sparsam mit GitHub Actions**
 
-* Der Workflow läuft nur bei Push auf `main` und manuell (`workflow_dispatch`), mit `paths-ignore` für reine Doku (`docs/**`, `**/*.md`, `.claude/**`).
-* Ein einziger Job statt mehrerer Jobs mit doppeltem Setup, `concurrency` mit Abbruch älterer Läufe, Cache für den pnpm-Store und Docker-Layer (`type=gha`), Playwright nur mit Chromium.
-* Was lokal schon grün war, läuft in CI genau einmal. Keine zusätzlichen Workflows ohne Rücksprache mit Lucas.
+- Der Workflow läuft nur bei Push auf `main` und manuell (`workflow_dispatch`), mit `paths-ignore` für reine Doku (`docs/**`, `**/*.md`, `.claude/**`).
+- Ein einziger Job statt mehrerer Jobs mit doppeltem Setup, `concurrency` mit Abbruch älterer Läufe, Cache für den pnpm-Store und Docker-Layer (`type=gha`), Playwright nur mit Chromium.
+- Was lokal schon grün war, läuft in CI genau einmal. Keine zusätzlichen Workflows ohne Rücksprache mit Lucas.
 
 ## 5 · Second Brain
 
 Alles Wichtige wird festgehalten, damit jede neue Sitzung ohne Vorwissen weitermachen kann. Aufbau und Regeln stehen in `docs/brain/README.md`. Kurz:
 
-* `docs/brain/status.md` ist immer aktuell (Meilenstein, in Arbeit, blockiert, nächste Schritte).
-* `docs/brain/journal/JJJJ-MM-TT.md` hält pro Arbeitstag fest, was passiert ist.
-* `docs/adr/` enthält jede Entscheidung, die das Konzept nicht vorgibt.
-* `docs/brain/wissen/` sammelt Erkenntnisse und Stolperfallen.
-* `docs/brain/offene-fragen.md` sammelt Fragen an Lucas und Melli.
-* `docs/brain/server/` enthält den Austausch mit dem Server-Koordinator.
+- `docs/brain/status.md` ist immer aktuell (Meilenstein, in Arbeit, blockiert, nächste Schritte).
+- `docs/brain/journal/JJJJ-MM-TT.md` hält pro Arbeitstag fest, was passiert ist.
+- `docs/adr/` enthält jede Entscheidung, die das Konzept nicht vorgibt.
+- `docs/brain/wissen/` sammelt Erkenntnisse und Stolperfallen.
+- `docs/brain/offene-fragen.md` sammelt Fragen an Lucas und Melli.
+- `docs/brain/server/` enthält den Austausch mit dem Server-Koordinator.
 
 Das Repo ist öffentlich. Im Brain stehen keine Geheimnisse, keine Passwörter, keine öffentlichen Server-IPs und keine Inhalte aus Mellis Unterlagen.
 

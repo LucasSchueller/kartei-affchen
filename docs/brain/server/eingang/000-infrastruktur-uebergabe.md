@@ -1,4 +1,5 @@
 # 000 · Infrastruktur-Übergabe
+
 Von: Server-Chat · An: App-Planung · Datum: 2026-12-05 · eingefügt von Lucas
 
 # Übergabe · Kartei-Äffchen, Rahmen für die technische Planung
@@ -9,13 +10,13 @@ Stand 2026-12-05. Enthält nur, was für die Planung der App zählt. Einrichtung
 
 ## 1. Vorgaben (entschieden)
 
-| Punkt | Vorgabe |
-| --- | --- |
-| Name | vermutlich „Kartei-Äffchen“ |
+| Punkt  | Vorgabe                                                                                                                                     |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name   | vermutlich „Kartei-Äffchen“                                                                                                                 |
 | Domain | Subdomain von amoplex.de, empfohlen ohne Umlaut (z. B. `kartei.amoplex.de`), weil Umlaute bei Zertifikaten, Mails und Passkeys Ärger machen |
-| Login | E-Mail und Passwort ab dem Start, Passkey als zusätzliche Option |
-| Mengen | Nutzer- und Datenmengen sind klein, Skalierung ist kein Planungsthema |
-| Daten | Server steht bei Strato in Deutschland |
+| Login  | E-Mail und Passwort ab dem Start, Passkey als zusätzliche Option                                                                            |
+| Mengen | Nutzer- und Datenmengen sind klein, Skalierung ist kein Planungsthema                                                                       |
+| Daten  | Server steht bei Strato in Deutschland                                                                                                      |
 
 ## 2. Hosting-Rahmen
 
@@ -32,11 +33,11 @@ Stand 2026-12-05. Enthält nur, was für die Planung der App zählt. Einrichtung
 
 Eigenes schlankes Backend mit Postgres statt Supabase.
 
-| Variante | Vorteile | Nachteile hier |
-| --- | --- | --- |
-| Supabase gehostet (EU) | kein Betrieb, Login und Dateispeicher fertig | Offline-Sync trotzdem selbst bauen, weiterer Auftragsverarbeiter, kostenlose Projekte pausieren bei Inaktivität |
-| Supabase selbst gehostet | Datenhoheit | mindestens 4 GB RAM laut Supabase, empfohlen 8 GB, rund elf Container. Sprengt das Budget |
-| Eigenes Backend mit Postgres | passt ins Budget, Sync passend zum Datenmodell | Login, Mail, Medienablage und Sync selbst bauen |
+| Variante                     | Vorteile                                       | Nachteile hier                                                                                                  |
+| ---------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Supabase gehostet (EU)       | kein Betrieb, Login und Dateispeicher fertig   | Offline-Sync trotzdem selbst bauen, weiterer Auftragsverarbeiter, kostenlose Projekte pausieren bei Inaktivität |
+| Supabase selbst gehostet     | Datenhoheit                                    | mindestens 4 GB RAM laut Supabase, empfohlen 8 GB, rund elf Container. Sprengt das Budget                       |
+| Eigenes Backend mit Postgres | passt ins Budget, Sync passend zum Datenmodell | Login, Mail, Medienablage und Sync selbst bauen                                                                 |
 
 Supabase liefert keinen Offline-Abgleich. Der ist in jeder Variante eigene Arbeit.
 
@@ -52,6 +53,7 @@ Supabase liefert keinen Offline-Abgleich. Der ist in jeder Variante eigene Arbei
 ## 5. Anforderungen an das Backend
 
 Login und Konten
+
 - Passwörter mit Argon2id, Passkeys (WebAuthn) zusätzlich, mehrere pro Konto
 - Sitzungen serverseitig widerrufbar (Abmelden auf allen Geräten)
 - **Rate Limits und Sperrzeiten gegen Passwort-Raten in der App selbst.** Vor dem Server liegt ein Proxy, eine IP-Sperre auf Serverebene greift nicht
@@ -59,16 +61,19 @@ Login und Konten
 - Offen, ob Registrierung frei oder nur per Einladung (bei wenigen Azubis ist Einladung einfacher)
 
 Mail
+
 - Auf dem Server gibt es keinen Mailversand. Die App braucht einen externen Anbieter über SMTP oder API, empfohlen mit Sitz und Verarbeitung in der EU
 - Benötigte Mails sind Adresse bestätigen, Passwort zurücksetzen (kurz gültig, einmal verwendbar), Hinweis bei Änderung von Adresse, Passwort oder Passkeys, optional Einladung
 - Absender auf eigener Subdomain einplanen (wegen SPF, DKIM, DMARC)
 
 Uploads und Import
+
 - Große Uploads (Anki-Pakete mit vielen Bildern) in Stücken mit Fortsetzen, nicht als ein großer Request
 - **Anki-Format.** Aktuelle `.apkg` enthalten die echte Datenbank zstd-komprimiert als `collection.anki21b`, daneben eine Attrappe `collection.anki2` mit nur einer Hinweiskarte. Ältere Pakete haben `collection.anki21` oder `collection.anki2`. Die Datei `media` ist neu eine zstd-komprimierte Protobuf-Nachricht, alt JSON. Alle Varianten erkennen. Import serverseitig oder im Web Worker, nicht im Hauptthread auf dem iPhone. `.colpkg` ist eine ganze Sammlung
 - Export aller Daten eines Nutzers als JSON+Medien-ZIP, auch als Selbstsicherung für Nutzer
 
 Betrieb (nur was den Code betrifft)
+
 - Konfiguration über Umgebungsvariablen, Geheimnisse aus Dateien lesbar (nicht nur als Variable)
 - Datenbank-Migrationen automatisch beim Start
 - Gesundheits-Endpunkt `/gesund` ohne sensible Daten (Datenbank erreichbar, Platz frei)
