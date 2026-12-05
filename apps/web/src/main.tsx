@@ -1,27 +1,33 @@
 import { StrictMode, useCallback, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
+import type { KarteiError } from '@kartei/core';
 import { App } from './App';
+import { ErrorBoundary } from './errors/ErrorBoundary';
+import { installGlobalHandlers } from './errors/globalHandlers';
 import { initI18n } from './i18n';
 import { setupPwa, type PwaHandle } from './pwa';
 import { AppRouter, createAppRouter } from './router';
 import { StoreProvider } from './store/StoreProvider';
 import './styles.css';
 
+installGlobalHandlers();
 const router = createAppRouter();
 
 function Root({ i18n }: { i18n: Awaited<ReturnType<typeof initI18n>> }) {
   const [updateReady, setUpdateReady] = useState(false);
-  const [databaseChanged, setDatabaseChanged] = useState(false);
+  const [fatal, setFatal] = useState<KarteiError | null>(null);
   const [pwa] = useState<PwaHandle>(() => setupPwa(() => setUpdateReady(true)));
-  const onVersionChange = useCallback(() => setDatabaseChanged(true), []);
+  const onFatal = useCallback((e: KarteiError) => setFatal(e), []);
   return (
     <I18nextProvider i18n={i18n}>
-      <App updateReady={updateReady} databaseChanged={databaseChanged} onReload={pwa.reload}>
-        <StoreProvider onVersionChange={onVersionChange}>
-          <AppRouter router={router} />
-        </StoreProvider>
-      </App>
+      <ErrorBoundary scope="shell">
+        <App updateReady={updateReady} fatal={fatal} onReload={pwa.reload}>
+          <StoreProvider onFatal={onFatal}>
+            <AppRouter router={router} />
+          </StoreProvider>
+        </App>
+      </ErrorBoundary>
     </I18nextProvider>
   );
 }

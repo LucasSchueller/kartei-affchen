@@ -1,0 +1,35 @@
+import { join } from 'node:path';
+import { ESLint } from 'eslint';
+import { describe, expect, it } from 'vitest';
+
+const root = join(import.meta.dirname, '../../../..');
+
+async function lint(code: string, file = 'apps/web/src/snippet.js'): Promise<string[]> {
+  const eslint = new ESLint({ cwd: root, overrideConfigFile: join(root, 'eslint.config.js') });
+  const [result] = await eslint.lintText(code, { filePath: join(root, file) });
+  return (result?.messages ?? []).map((m) => `${m.ruleId ?? 'parse'}: ${m.message}`);
+}
+
+describe('lint rules against silent catches (ADR 0009)', () => {
+  it('flags an empty catch block', async () => {
+    const msgs = await lint('try { f(); } catch (e) {}\n');
+    expect(msgs.length).toBeGreaterThan(0);
+  });
+
+  it('flags a catch block that only contains a comment', async () => {
+    const msgs = await lint('try { f(); } catch (e) {\n  // ignore\n}\n');
+    expect(msgs.join('\n')).toContain('Silent catch');
+  });
+
+  it('flags .catch(() => {}) and .catch(() => undefined)', async () => {
+    expect((await lint('p.catch(() => {});\n')).join()).toContain('Silent catch');
+    expect((await lint('p.catch(() => undefined);\n')).join()).toContain('Silent catch');
+    expect((await lint('p.catch(() => void 0);\n')).join()).toContain('Silent catch');
+  });
+
+  it('accepts catch blocks that log, rethrow or return', async () => {
+    expect(await lint('try { f(); } catch (e) { log(e); }\n')).toEqual([]);
+    expect(await lint('try { f(); } catch (e) { throw e; }\n')).toEqual([]);
+    expect(await lint('p.catch((e) => log(e));\n')).toEqual([]);
+  });
+});
