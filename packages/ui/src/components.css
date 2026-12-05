@@ -523,6 +523,21 @@
     box-shadow: var(--ka-shadow-3);
   }
 
+  /* Cloze deletions (rendered by @kartei/content): dash placeholder, tinted answer */
+  .cloze-hidden {
+    color: var(--ka-primary);
+    font-weight: 600;
+    border-bottom: 2px dashed var(--ka-primary);
+    padding: 0 var(--ka-space-1);
+  }
+  .cloze-revealed {
+    background: var(--ka-primary-soft);
+    color: var(--ka-text);
+    font-weight: 600;
+    border-radius: var(--ka-radius-s);
+    padding: 0 var(--ka-space-2);
+  }
+
   .ka-aeffchen {
     display: block;
     flex: none;

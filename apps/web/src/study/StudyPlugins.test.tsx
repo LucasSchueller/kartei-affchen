@@ -197,7 +197,7 @@ describe('study view over plugins', () => {
 
 describe('card type views', () => {
   /** Types whose view arrives with C12 to C15; the list shrinks with them. */
-  const EXPECTED_WITHOUT_VIEW = new Set(['cloze', 'choice', 'image-occlusion']);
+  const EXPECTED_WITHOUT_VIEW = new Set(['choice', 'image-occlusion']);
 
   it('has a view for every built-in definition except the expected ones', () => {
     const missing = builtinCardTypes()
