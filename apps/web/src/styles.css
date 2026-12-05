@@ -2,16 +2,16 @@
 @import '@kartei/ui/theme.css';
 @import '@kartei/ui/components.css';
 
-/*
- * Lexend, self-hosted (SIL OFL 1.1, see packages/ui/fonts). One variable font file with the
- * weights 300 to 600, Latin subset (covers German umlauts). No request to a font service.
+/* Lexend, self-hosted from the npm package @fontsource-variable/lexend (SIL OFL 1.1, see
+ * docs/design.md). Only the Latin subset (covers German umlauts) is bundled; no request to a
+ * font service. Weights 100 to 900 (variable axis).
  */
 @font-face {
   font-family: 'Lexend';
   font-style: normal;
-  font-weight: 300 600;
+  font-weight: 100 900;
   font-display: swap;
-  src: url('/fonts/lexend-latin-wght.woff2') format('woff2');
+  src: url('@fontsource-variable/lexend/files/lexend-latin-wght-normal.woff2') format('woff2');
 }
 
 /* Tailwind utilities on top of the design tokens (packages/ui is the single source). */
