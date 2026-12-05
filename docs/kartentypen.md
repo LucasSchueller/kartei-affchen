@@ -32,7 +32,16 @@ Felder (Version 1): `{ front: string; back: string; reverse: boolean }`.
 
 ## Lückentext (`cloze`)
 
-Folgt mit Auftrag C5.
+Felder (Version 1): `{ text: string; mode: 'perCloze' | 'single' }`, `mode` Standard `perCloze`. Syntax Anki-kompatibel `{{cN::Antwort}}` und `{{cN::Antwort::Hinweis}}`, Nummern 1 bis 999, gleiche Nummer mehrfach = eine Karte. Parsen und Rendern liegen in `@kartei/content` (`clozeNumbers`, `clozeToPlain`, `RenderOptions.cloze`).
+
+| Modus | Schlüssel | `ordinal` | Karte |
+| --- | --- | --- | --- |
+| `perCloze` | `c<N>` je vorkommender Nummer | N | nur Lücke N verdeckt |
+| `single` | `all` | 1 | alle Lücken verdeckt, auf der Rückseite gemeinsam aufgedeckt |
+
+Text außerhalb der Lücken, Antworten und Hinweise ändern keinen Schlüssel. Entfernt man Lücke 2, entfällt nur `c2`. Nummern werden nie umnummeriert. Moduswechsel `perCloze` und `single` und zurück liefert dieselben Karten-IDs.
+
+`faces`: `front` und `back` sind beide der volle `text`; `cloze.active` ist `[N]` (Schlüssel `c<N>`) bzw. `'all'`, die Ansicht rendert die Vorderseite verdeckt und die Rückseite aufgedeckt. `summary`: `clozeToPlain` mit Antworten, auf 120 Zeichen gekürzt. `validate`: mindestens eine Lücke (`cardTypes.cloze.validation.noCloze`, Pfad `text`). Symbol: `textCursor`.
 
 ## Bildverdeckung (`image-occlusion`)
 
