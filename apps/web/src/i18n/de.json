@@ -182,7 +182,7 @@
     },
     "rating": {
       "binary": {
-        "no": "Nochmal",
+        "no": "Nicht gewusst",
         "yes": "Gewusst"
       },
       "four": {

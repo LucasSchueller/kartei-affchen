@@ -227,7 +227,8 @@ function mergeClozes(children: RootContent[], st: State): { children: RootConten
     if (p.dead) continue;
     if (p.repl) out.push(...p.repl);
     else if (p.node) out.push(p.node);
-    else if (p.marker === 'end' && !isOpen(st, p.idx)) out.push({ type: 'text', value: `${p.idx}` });
+    else if (p.marker === 'end' && !isOpen(st, p.idx))
+      out.push({ type: 'text', value: `${p.idx}` });
   }
   if (reveal) return { children: out, info: NO_INFO };
   const starts = new Set<number>();
