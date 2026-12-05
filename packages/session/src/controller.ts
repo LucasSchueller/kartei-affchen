@@ -43,6 +43,8 @@ export interface SessionControllerOptions {
   clock?: () => Date;
   random?: () => number;
   logger?: Logger;
+  /** Replaces `selection` of the resolved root settings for new plans of this controller only. */
+  selection?: PresetSettings['selection'];
 }
 
 export interface StudyEntry {
@@ -355,11 +357,15 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     }
   }
 
+  function withSelection(settings: PresetSettings): PresetSettings {
+    return o.selection ? { ...settings, selection: o.selection } : settings;
+  }
+
   async function startNew(inherited: readonly Id[]): Promise<void> {
     const first = await loadStudyContext(store, clock(), { rootDeckId });
     const rootSettings = settingsOf(first).get(rootDeckId);
     if (!rootSettings) throw new KarteiError('not_found', 'Root deck not found');
-    const cfg = sessionConfigFrom(rootSettings, (message) => log.warn(message));
+    const cfg = sessionConfigFrom(withSelection(rootSettings), (message) => log.warn(message));
     ctx =
       cfg.selection === 'mistakes' && cfg.mistakesScope === 'days'
         ? await loadStudyContext(store, clock(), {

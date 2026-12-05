@@ -285,6 +285,29 @@ describe.each<EnvKind>(['memory', 'dexie'])('acceptance scenarios (%s store)', (
     expect(await drain(env, mixed)).toEqual(['K1', 'H1', 'L1', 'H2', 'L2']);
   });
 
+  it('option selection replaces the configured selection for new plans only', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B'], { resumeInterrupted: false });
+    await env.store.decks.update(deck.id, {
+      overrides: { ...baseSettings, resumeInterrupted: false, selection: 'mistakes' },
+    });
+    const preset = controller(env, deck.id);
+    await preset.open();
+    expect(preset.getState()).toMatchObject({ status: 'finished', rated: 0 });
+
+    const quick = createSessionController({
+      store: env.store,
+      rootDeckId: deck.id,
+      clock: env.clock,
+      selection: 'all',
+    });
+    await quick.open();
+    expect(frontOf(quick.getState())).toBe('A');
+    expect(await env.store.decks.get(deck.id)).toMatchObject({
+      overrides: { selection: 'mistakes' },
+    });
+  });
+
   it('scenario 4: interruption after C offers resuming at D with the failure list', async () => {
     const env = await makeEnv(kind);
     const { deck } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E']);
