@@ -36,7 +36,24 @@ Folgt mit Auftrag C5.
 
 ## Bildverdeckung (`image-occlusion`)
 
-Folgt mit Auftrag C6.
+Felder (Version 1): `{ image: { mediaId, width, height }, mode, masks[], style? }`. Eine Maske hat `id`, `shape` (`rect`, `ellipse`, `polygon`), die Umrissbox `x, y, w, h` (relativ, 0 bis 1) und optional `points` (nur Vieleck, mindestens drei), `answer`, `hint`, `group`, `color`, `opacity`. `mode` ist `explore` (Vorgabe), `guessOneHideAll` oder `guessOneShowRest`. Keine Drehung.
+
+**Teilfeld** = Gruppe (`group`) oder, ungruppiert, die einzelne Maske. `subItemsOf(fields)` liefert sie in der Reihenfolge des ersten Vorkommens; `label` ist die erste nichtleere Antwort, sonst die Nummer (das Wort „Feld“ ergänzt die Ansicht über i18n).
+
+| Modus | Schlüssel | `ordinal` |
+| --- | --- | --- |
+| `explore` | `all` | 1 |
+| `guessOneHideAll`, `guessOneShowRest` | `s:<Teilfeld-ID>` | Index + 1 |
+
+Verschieben, Größe, Antwort, Farbe und Maskenreihenfolge ändern keinen Schlüssel. Gruppieren oder Lösen ändert genau die Schlüssel der betroffenen Teilfelder (Karte entfällt weich, der Rückweg holt sie zurück). `subItems` liefert nur im Modus `explore` Teilfelder, weil nur dort einzelne Felder markiert werden; die Markierungen landen in `ReviewLog.failedSubItems`.
+
+**Hilfen.** `hitTest(fields, x, y)` gibt das Teilfeld unter einem relativen Punkt zurück (oberste Maske gewinnt, Ellipse und Vieleck exakt). `polygonBounds(points)` berechnet die Umrissbox.
+
+**Erkunden** (`explore.ts`, reiner Reducer): `initialExplore(ids, { mode, previousFailed })` und `exploreReducer(state, event, ids)` mit `tap` (verdeckt: aufdecken, offen: „nicht gewusst“ umschalten) und `revealAll`. Zustand: `revealed`, `failed`, `complete` (alles offen). In einer Fehlerrunde (`retryRound`) mit Vormarkierungen sind nur diese verdeckt, sonst alle.
+
+**Editor-Modell** (`editor.ts`, reiner Reducer für die Konva-Ansicht): `ioEditorReducer(state, action, newId)` mit den Aktionen `setTool`, `addShape`, `polygonPoint`, `polygonClose`, `polygonCancel`, `select`, `transform`, `delete`, `group`, `ungroup`, `setProps`, `setMode`, `setImage`. Koordinaten bleiben auf 0 bis 1 begrenzt, Rechteck und Ellipse haben mindestens `MIN_MASK_SIZE` (0,01) je Seite, neue Masken- und Gruppen-IDs kommen aus `newId` und werden nie neu vergeben. Ein Vieleck mit weniger als drei Punkten wird beim Schließen verworfen. `group` fasst auch alle übrigen Mitglieder bereits berührter Gruppen zusammen; `delete` entfernt die gewählten Masken (leere Gruppen gibt es dadurch nicht mehr).
+
+`validate`: Bild vorhanden (`note.validation.imageMissing`), mindestens eine Maske (`masksMissing`), Koordinaten im Bereich (`maskOutOfRange`), Vieleck mit drei Punkten (`polygonPoints`). `faces` liefert den Text-Ersatz: Bild und Liste der Antworten (bei `s:<ID>` nur die des Zielfelds). Symbol: `image`.
 
 ## Single/Multiple Choice (`choice`)
 
