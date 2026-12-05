@@ -22,4 +22,4 @@ nichts
 3. Hinweise für B8: `pending`-Protokoll beim erneuten Speichern mit gleicher log.id halten; „unterbrochen“ vs. „abgebrochen“ für failedEver klären; Test für loadStudyContext unter Dexie-live mit rootDeckId/mistakesDays; Fortschritt in Fehlerrunden mit Runde anzeigen (B9).
 
 ## Letzter Release
-`v0.0.2` (M0 und M1), Workflow am 2026-12-05 grün, Image `ghcr.io/lucasschueller/kartei-affchen:latest`. Der Lauf für `v0.0.1` wurde durch den direkt folgenden Merge abgebrochen (kein eigenes Image 0.0.1).
+`v0.0.3` (M2 Sitzungs-Engine), PR #4 vom Koordinator nach Freigabe durch Lucas zusammengeführt, Workflow am 2026-12-05 grün. Tag `v0.0.3` setzt Lucas (Proxy blockiert Tags). Watchtower zieht `latest` automatisch.
