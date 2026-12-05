@@ -5,7 +5,10 @@ import {
   DeckSchema,
   NoteSchema,
   PresetSchema,
+  KarteiError,
   ReviewLogSchema,
+  StoredSessionSchema,
+  toKarteiError,
   UserSettingsSchema,
   buildDeckTree,
   canMoveDeck,
@@ -23,6 +26,7 @@ import {
   type Note,
   type Preset,
   type ReviewLog,
+  type StoredSession,
   type Subscribable,
   type UserSettings,
 } from '@kartei/core';
@@ -35,6 +39,8 @@ export interface OpenDexieStoreOptions {
   now?: () => Date;
   /** Called when another tab upgrades the database or blocks our upgrade; the app shows a reload hint. */
   onVersionChange?: () => void;
+  /** Called with the same events as `store.onFatal` (also those before the store is returned). */
+  onFatal?: (e: KarteiError) => void;
 }
 
 interface MetaRow {
@@ -54,6 +60,7 @@ class KarteiDb extends Dexie {
   declare notes: Table<Note, string>;
   declare cards: Table<Card, string>;
   declare reviewLogs: Table<ReviewLog, string>;
+  declare sessions: Table<StoredSession, string>;
 }
 
 const NEW_SCHEDULE: CardSchedule = {
@@ -68,6 +75,29 @@ const NEW_SCHEDULE: CardSchedule = {
   scheduledDays: 0,
   learningStep: 0,
 };
+
+/** Maps Dexie/IndexedDB failures to the error model of ADR 0009; other errors pass through. */
+function translateError(e: unknown): unknown {
+  if (e instanceof KarteiError) return e;
+  const name = (e as { name?: unknown } | null)?.name;
+  switch (name) {
+    case 'QuotaExceededError':
+      return new KarteiError('storage_quota', 'storage quota exceeded', { cause: e });
+    case 'VersionError':
+    case 'DatabaseClosedError':
+      return new KarteiError('version_change', 'database was closed or upgraded', {
+        cause: e,
+        retryable: true,
+      });
+    case 'OpenFailedError':
+    case 'MissingAPIError':
+      return new KarteiError('storage_unavailable', 'local storage is not available', {
+        cause: e,
+      });
+    default:
+      return e;
+  }
+}
 
 const USER_KEY = 'userSettings';
 const DEVICE_KEY = 'deviceId';
@@ -137,18 +167,42 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     last = Math.max(clock().getTime(), last + 1);
     return new Date(last).toISOString();
   };
-  const notify = (): void => o.onVersionChange?.();
+  const fatalListeners = new Set<(e: KarteiError) => void>();
+  if (o.onFatal) fatalListeners.add(o.onFatal);
+  const fatal = (e: KarteiError): void => {
+    for (const l of [...fatalListeners]) l(e);
+  };
   db.on('versionchange', () => {
     db.close();
-    notify();
+    o.onVersionChange?.();
+    fatal(
+      new KarteiError('version_change', 'another tab upgraded the database', { retryable: true }),
+    );
     return false;
   });
-  db.on('blocked', notify);
-  await db.open();
+  db.on('blocked', () => {
+    o.onVersionChange?.();
+    fatal(
+      new KarteiError('blocked', 'database upgrade is blocked by another tab', { retryable: true }),
+    );
+  });
+  try {
+    await db.open();
+  } catch (e) {
+    throw toKarteiError(translateError(e));
+  }
 
   const check = <T>(schema: Parser<T>, value: unknown): T => schema.parse(value);
   const rw = <R>(fn: () => Promise<R>): Promise<R> =>
-    db.transaction('rw', [db.meta, db.decks, db.presets, db.notes, db.cards, db.reviewLogs], fn);
+    db
+      .transaction(
+        'rw',
+        [db.meta, db.decks, db.presets, db.notes, db.cards, db.reviewLogs, db.sessions],
+        fn,
+      )
+      .catch((e: unknown) => {
+        throw translateError(e);
+      });
   const ro = <R>(fn: () => Promise<R>): Promise<R> => db.transaction('r', [db.meta], fn);
 
   const alive = <T extends { deletedAt: string | null }>(x: T | undefined): T | undefined =>
@@ -344,16 +398,36 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         (await db.reviewLogs.where('at').aboveOrEqual(atIso).toArray()).sort((a, b) =>
           a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1,
         ),
+      listBySession: async (sessionId) =>
+        (await db.reviewLogs.where('sessionId').equals(sessionId).toArray()).sort((a, b) =>
+          a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1,
+        ),
       record: (log, after, expectedBefore) =>
         rw(async () => {
           const entry = check(ReviewLogSchema, log);
-          const card = await need(db.cards, entry.cardId);
-          // the log is the source of truth: always appended, even if the state is stale
-          await db.reviewLogs.add(entry);
-          if (!scheduleEquals(card.schedule, expectedBefore)) return 'stale' as const;
-          await db.cards.put(check(CardSchema, { ...card, schedule: after, updatedAt: now() }));
-          return 'ok' as const;
+          const card = await db.cards.get(entry.cardId);
+          if (!card) return 'gone' as const;
+          // the log is the source of truth: appended once (idempotent over id), even if stale
+          const fresh = (await db.reviewLogs.get(entry.id)) === undefined;
+          if (fresh) await db.reviewLogs.add(entry);
+          const note = await db.notes.get(card.noteId);
+          if (card.deletedAt !== null || !note || note.deletedAt !== null) return 'gone' as const;
+          if (scheduleEquals(card.schedule, expectedBefore)) {
+            await db.cards.put(check(CardSchema, { ...card, schedule: after, updatedAt: now() }));
+            return 'ok' as const;
+          }
+          // a retry after the state was already applied is not stale
+          return !fresh && scheduleEquals(card.schedule, after)
+            ? ('ok' as const)
+            : ('stale' as const);
         }),
+    },
+    sessions: {
+      get: (rootDeckId) => db.sessions.get(rootDeckId),
+      put: async (record) => {
+        await db.sessions.put(check(StoredSessionSchema, record));
+      },
+      delete: (rootDeckId) => db.sessions.delete(rootDeckId),
     },
     settings: {
       getUser: () => ro(() => readUser()),
@@ -385,6 +459,10 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         return { unsubscribe: () => sub.unsubscribe() };
       },
     }),
+    onFatal: (listener) => {
+      fatalListeners.add(listener);
+      return () => void fatalListeners.delete(listener);
+    },
     close: () => db.close(),
   };
 

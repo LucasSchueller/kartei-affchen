@@ -181,7 +181,7 @@ describe('transactions', () => {
     store.close();
   });
 
-  it('rejects a duplicate review log id without touching the card', async () => {
+  it('appends a duplicate review log id only once and leaves the card alone', async () => {
     const store = await open();
     const deck = await store.decks.create({ parentId: null, name: 'A' });
     const { cards } = await store.notes.create(baseNote(deck.id), [{ ordinal: 1, key: 'fwd' }]);
@@ -211,8 +211,8 @@ describe('transactions', () => {
       deviceId: newId(),
     };
     expect(await store.reviews.record(log, after, card.schedule)).toBe('ok');
-    const again = { ...after, reps: 2 };
-    await expect(store.reviews.record(log, again, after)).rejects.toBeDefined();
+    expect(await store.reviews.record(log, after, card.schedule)).toBe('ok');
+    expect(await store.reviews.listByCard(card.id)).toHaveLength(1);
     expect((await store.cards.get(card.id))?.schedule.reps).toBe(1);
     store.close();
   });
@@ -287,13 +287,141 @@ describe('migrations', () => {
     store.close();
   });
 
-  it('creates every table of ADR 0006 in version 1', async () => {
+  it('keeps version 2 data and unknown fields when upgrading to version 3', async () => {
+    const idb = new IDBFactory();
+    const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+    applyMigrations(
+      raw,
+      MIGRATIONS.filter((m) => m.version <= 2),
+    );
+    const deckId = newId();
+    const cardId = newId();
+    const logId = newId();
+    const sched = {
+      due: t,
+      lastReview: null,
+      stability: 0,
+      difficulty: 0,
+      state: 0,
+      status: 'new',
+      reps: 0,
+      lapses: 0,
+      scheduledDays: 0,
+      learningStep: 0,
+    };
+    await raw.table('decks').add({
+      id: deckId,
+      parentId: null,
+      archived: false,
+      name: 'V2',
+      position: 'a0',
+      presetId: null,
+      createdAt: t,
+      updatedAt: t,
+      deletedAt: null,
+      future: 1,
+    });
+    await raw.table('cards').add({
+      id: cardId,
+      noteId: newId(),
+      ordinal: 0,
+      position: 'a0',
+      schedule: sched,
+      suspended: false,
+      createdAt: t,
+      updatedAt: t,
+      deletedAt: null,
+    });
+    await raw.table('reviewLogs').add({
+      id: logId,
+      cardId,
+      at: t,
+      rating: 3,
+      durationMs: 1,
+      mode: 'scheduled',
+      countedForFsrs: true,
+      kind: 'review',
+      fsrsBefore: sched,
+      fsrsAfter: sched,
+      scheduler: {
+        model: 'FSRS-6',
+        adapter: 1,
+        desiredRetention: 0.9,
+        learningSteps: [],
+        relearningSteps: [],
+        maximumInterval: 36500,
+        enableFuzz: false,
+        weightsId: null,
+      },
+      deviceId: newId(),
+    });
+    raw.close();
+
+    const store = await open(idb);
+    expect(await store.decks.get(deckId)).toMatchObject({ name: 'V2', future: 1 });
+    expect((await store.reviews.listByCard(cardId)).map((l) => l.id)).toEqual([logId]);
+    // old logs have no sessionId and are simply not found by session
+    expect(await store.reviews.listBySession(newId())).toEqual([]);
+    await store.sessions.put({ rootDeckId: deckId, schemaVersion: 1, updatedAt: t });
+    expect(await store.sessions.get(deckId)).toBeDefined();
+    store.close();
+    const check = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+    await check.open();
+    expect(check.tables.map((x) => x.name)).toEqual(expect.arrayContaining(['sessions', 'logs']));
+    expect(check.table('reviewLogs').schema.idxByName['sessionId']).toBeDefined();
+    check.close();
+  });
+
+  it('runs every version one after the other on a database of each older version', async () => {
+    for (const from of [1, 2]) {
+      const idb = new IDBFactory();
+      const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+      applyMigrations(
+        raw,
+        MIGRATIONS.filter((m) => m.version <= from),
+      );
+      await raw
+        .table('decks')
+        .add({ id: 'd', parentId: null, name: `from ${from}`, deletedAt: null });
+      raw.close();
+      const store = await open(idb);
+      expect((await store.decks.list()).map((d) => d.name)).toEqual([`from ${from}`]);
+      store.close();
+    }
+  });
+
+  it('older code (version 2) opens a version 3 database', async () => {
+    const idb = new IDBFactory();
+    (await open(idb)).close();
+    const older = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+    applyMigrations(
+      older,
+      MIGRATIONS.filter((m) => m.version <= 2),
+    );
+    await older.open();
+    older.close();
+  });
+
+  it('reports a newer connection through onFatal as version_change', async () => {
+    const idb = new IDBFactory();
+    const seen: string[] = [];
+    const store = await open(idb);
+    store.onFatal((e) => seen.push(e.code));
+    const newer = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+    applyMigrations(newer, [...MIGRATIONS, { version: 4, stores: { outbox: 'id' } }]);
+    await newer.open();
+    expect(seen).toEqual(['version_change']);
+    newer.close();
+    store.close();
+  });
+
+  it('creates every table of ADR 0006 and later versions', async () => {
     const idb = new IDBFactory();
     const store = await open(idb);
     store.close();
     const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
     await raw.open(); // without declared schema: reads the existing one
-    expect(raw.tables.map((x) => x.name).sort()).toEqual(Object.keys(MIGRATIONS[0]!.stores).sort());
+    expect(raw.tables.map((x) => x.name).sort()).toEqual(Object.keys(LATEST).sort());
     raw.close();
   });
 
@@ -308,23 +436,23 @@ describe('migrations', () => {
     const future: Migration[] = [
       ...MIGRATIONS,
       {
-        version: 3,
+        version: 4,
         stores: { ...LATEST, outbox: 'id' },
         upgrade: async (tx) => {
-          order.push(3);
+          order.push(4);
           await tx.table('decks').toCollection().modify({ migrated: true });
         },
       },
       {
-        version: 4,
+        version: 5,
         stores: { ...LATEST, outbox: 'id' },
-        upgrade: () => void order.push(4),
+        upgrade: () => void order.push(5),
       },
     ];
     const v3 = new Dexie('mig', { indexedDB: idb, IDBKeyRange: FakeKeyRange });
     applyMigrations(v3, future);
     await v3.open();
-    expect(order).toEqual([3, 4]);
+    expect(order).toEqual([4, 5]);
     expect(await v3.table('decks').get('d1')).toMatchObject({ name: 'Old', migrated: true });
     expect(v3.tables.map((x) => x.name)).toContain('outbox');
     v3.close();
@@ -333,7 +461,7 @@ describe('migrations', () => {
   it('older code opens a newer database and keeps working', async () => {
     const idb = new IDBFactory();
     const newer = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
-    applyMigrations(newer, [...MIGRATIONS, { version: 3, stores: { ...LATEST, outbox: 'id' } }]);
+    applyMigrations(newer, [...MIGRATIONS, { version: 4, stores: { ...LATEST, outbox: 'id' } }]);
     await newer.open();
     newer.close();
     const store = await open(idb);
@@ -347,7 +475,7 @@ describe('migrations', () => {
     let notified = 0;
     const store = await open(idb, { onVersionChange: () => notified++ });
     const newer = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
-    applyMigrations(newer, [...MIGRATIONS, { version: 3, stores: { ...LATEST, outbox: 'id' } }]);
+    applyMigrations(newer, [...MIGRATIONS, { version: 4, stores: { ...LATEST, outbox: 'id' } }]);
     await newer.open();
     expect(notified).toBe(1);
     newer.close();

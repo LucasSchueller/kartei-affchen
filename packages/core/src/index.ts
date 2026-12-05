@@ -8,3 +8,4 @@ export * from './positions.js';
 export * from './tree.js';
 export * from './presets.js';
 export * from './repository.js';
+export * from './errors.js';

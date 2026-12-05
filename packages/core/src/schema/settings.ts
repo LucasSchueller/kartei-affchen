@@ -1,11 +1,22 @@
 import { z } from 'zod';
 import { IdSchema, TierSchema } from './common.js';
 
+/** Extra selection criteria for `selection: 'filter'` (ADR 0008). */
+export const SessionFilterSchema = z.looseObject({
+  tags: z.array(z.string()).optional(),
+  tiers: z.array(TierSchema).optional(),
+  cardTypes: z.array(z.string()).optional(),
+});
+export type SessionFilter = z.infer<typeof SessionFilterSchema>;
+
 export const PresetSettingsSchema = z.looseObject({
   selection: z.enum(['due', 'all', 'mistakes', 'filter']),
   order: z.enum(['fixed', 'random', 'interleaved', 'due']),
   subdeckMode: z.enum(['sequential', 'mixed']),
   failedHandling: z.enum(['endOfRun', 'afterNCards', 'learningSteps', 'none']),
+  mistakesScope: z.enum(['lastRun', 'days']).optional(),
+  mistakesDays: z.number().int().positive().optional(),
+  filter: SessionFilterSchema.optional(),
   failedAfterN: z.number().int().positive().optional(),
   learningSteps: z.array(z.string().regex(/^[1-9]\d*[mhd]$/)).optional(),
   maxRetryRounds: z.number().int().nonnegative().optional(),
@@ -38,6 +49,10 @@ export const DEFAULT_SETTINGS: PresetSettings = {
   order: 'fixed',
   subdeckMode: 'sequential',
   failedHandling: 'endOfRun',
+  failedAfterN: 5,
+  learningSteps: ['1m', '10m'],
+  mistakesScope: 'lastRun',
+  mistakesDays: 7,
   offScheduleRunsAffectFsrs: false,
   resumeInterrupted: true,
   ratingScheme: 'four',

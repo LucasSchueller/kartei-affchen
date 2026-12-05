@@ -104,7 +104,7 @@ export const SchedulerSnapshotSchema = z.looseObject({
 export type SchedulerSnapshot = z.infer<typeof SchedulerSnapshotSchema>;
 
 /** Known review kinds; the field is an open string (unknown kinds are preserved). */
-export const KNOWN_REVIEW_KINDS = ['review', 'manual', 'reset'] as const;
+export const KNOWN_REVIEW_KINDS = ['review', 'manual', 'reset', 'undo'] as const;
 
 /** Immutable: only id and at, no updatedAt/deletedAt (ADR 0005). */
 export const ReviewLogSchema = z.looseObject({
@@ -115,9 +115,15 @@ export const ReviewLogSchema = z.looseObject({
   durationMs: z.number().int().nonnegative(),
   mode: z.enum(['scheduled', 'offSchedule', 'exam', 'retryRound']),
   countedForFsrs: z.boolean(),
-  /** 'review' = normal rating; 'manual' and 'reset' are reserved (ADR 0007). */
+  /** 'review' = normal rating, 'undo' withdraws another log (ADR 0008); 'manual' and 'reset' are reserved (ADR 0007). */
   kind: z.string().min(1).default('review'),
   failedSubItems: z.array(z.string()).optional(),
+  /** Study session that produced the log (ADR 0008). */
+  sessionId: IdSchema.optional(),
+  /** Raw key of the rating scheme, for statistics. */
+  answer: z.looseObject({ scheme: z.string().min(1), value: z.number() }).optional(),
+  /** Only for kind 'undo': id of the withdrawn log. */
+  undoes: IdSchema.optional(),
   fsrsBefore: CardScheduleSchema,
   fsrsAfter: CardScheduleSchema,
   scheduler: SchedulerSnapshotSchema,
@@ -139,6 +145,14 @@ export const DEFAULT_USER_SETTINGS = {
   timezone: null,
   defaultPresetId: null,
 } as const;
+
+/** Envelope of a persisted study session; `packages/session` validates the content (ADR 0008). */
+export const StoredSessionSchema = z.looseObject({
+  rootDeckId: IdSchema,
+  schemaVersion: z.number().int().min(1),
+  updatedAt: IsoDateTimeSchema,
+});
+export type StoredSession = z.infer<typeof StoredSessionSchema>;
 
 export const SourceSchema = z.looseObject({
   id: IdSchema,
