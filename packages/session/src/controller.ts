@@ -24,6 +24,7 @@ import {
   snapshotFromSettings,
   studyDay,
   studyDayStart,
+  type DayOptions,
   type Grade,
 } from '@kartei/scheduler';
 import { dispatch, replay, undo as undoEvent } from './engine.js';
@@ -408,7 +409,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
           cardId: entry.card.id,
           before: entry.card.schedule,
           at: nowIso(),
-          snapshot: snapshotFromSettings(entry.settings),
+          snapshot: snapshotFromSettings(entry.settings, null, dayFrame()),
         });
       } catch (e) {
         log.warn('rating preview failed', { code: toKarteiError(e).code, err: e });
@@ -468,9 +469,19 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
   ): IsoDateTime | undefined {
     if (cfg.selection !== 'due' || !cfg.countsForFsrs || !ctx) return undefined;
     if (after.status !== 'learning') return undefined;
-    const opts = dayOptionsOf(ctx);
+    const opts = dayFrame();
     const nextStart = studyDayStart(nextDay(studyDay(atIso, opts)), opts);
     return after.due < nextStart && after.due > atIso ? after.due : undefined;
+  }
+
+  /**
+   * Time zone and day start for the scheduler. The zone is stored in the session snapshot
+   * (`extra.timezone`), so resuming and recomputing use the same study day frame.
+   */
+  function dayFrame(): DayOptions {
+    const base = ctx ? dayOptionsOf(ctx) : { timezone: 'UTC', dayStartHour: 4 };
+    const stored = meta?.extra['timezone'];
+    return { ...base, timezone: typeof stored === 'string' ? stored : base.timezone };
   }
 
   function withSelection(settings: PresetSettings): PresetSettings {
@@ -500,7 +511,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       id: newId(),
       startedAt: at,
       studyDay: studyDay(at, dayOptionsOf(ctx)),
-      extra: {},
+      extra: { timezone: dayOptionsOf(ctx).timezone },
       inheritedFailed: inherited,
     };
     pending = null;
@@ -696,7 +707,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         const atIso = at.toISOString();
         const entry = view.entry;
         const before = card.schedule;
-        const snapshot = snapshotFromSettings(entry.settings);
+        const snapshot = snapshotFromSettings(entry.settings, null, dayFrame());
         const counts = config.countsForFsrs;
         const after = counts
           ? await applyReview({ cardId, before, grade: option.grade, at: atIso, snapshot })

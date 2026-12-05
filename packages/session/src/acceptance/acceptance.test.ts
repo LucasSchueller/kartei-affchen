@@ -1658,6 +1658,26 @@ describe.each<EnvKind>(['memory', 'dexie'])('ADR 0013 learning flow (%s store)',
     again.dispose();
   });
 
+  it('a rating shortly after midnight belongs to the previous study day; the zone is stored', async () => {
+    const env = await makeEnv(kind);
+    await env.store.settings.updateUser({ timezone: 'Europe/Berlin', dayStartHour: 4 });
+    // 22:30 UTC = 00:30 in Berlin (summer time): still the study day of June 15.
+    env.setNow(Date.parse('2030-06-15T22:30:00.000Z'));
+    const { deck, cards } = await makeDeck(env.store, ['A'], { ...dueSettings });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateNow(env, c, 2);
+    const logs = await env.store.reviews.listByCard(cards[0]!.id);
+    expect(logs[0]!.scheduler).toMatchObject({
+      adapter: 2,
+      timezone: 'Europe/Berlin',
+      dayStartHour: 4,
+    });
+    const stored = await env.store.sessions.get(deck.id);
+    expect(stored).toMatchObject({ studyDay: '2030-06-15', timezone: 'Europe/Berlin' });
+    c.dispose();
+  });
+
   it('scenario 5 counterpart: without a value off-schedule runs count for FSRS (new default)', async () => {
     const env = await makeEnv(kind);
     const { deck, cards } = await makeDeck(env.store, ['A'], {
