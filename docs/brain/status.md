@@ -8,7 +8,7 @@ Stand: 2026-12-05 · M1 lokal fertig, Releases `v0.0.1` und `v0.0.2` warten auf 
 * Nächster: M2 · Sitzungs-Engine.
 
 ## In Arbeit
-nichts
+* Pause bis 2026-12-05 21:00 (Lucas). Danach: Designsprache B in `packages/ui` (Branch `feat/ui-design-b`, Implementer unterbrochen), dann M3 planen.
 
 ## Blockiert
 * Cloud-Sitzung: Push nach `main`, Tags und Release-Anlage werden vom Netzwerk-Proxy abgewiesen (HTTP 403). PR-Merges über die API sind per `.claude/settings.json` erlaubt, ob der Proxy sie durchlässt, zeigt der nächste Release. Tags setzt bis auf Weiteres Lucas.
@@ -22,4 +22,4 @@ nichts
 3. Hinweise für B8: `pending`-Protokoll beim erneuten Speichern mit gleicher log.id halten; „unterbrochen“ vs. „abgebrochen“ für failedEver klären; Test für loadStudyContext unter Dexie-live mit rootDeckId/mistakesDays; Fortschritt in Fehlerrunden mit Runde anzeigen (B9).
 
 ## Letzter Release
-`v0.0.3` (M2 Sitzungs-Engine), PR #4 vom Koordinator nach Freigabe durch Lucas zusammengeführt, Workflow am 2026-12-05 grün. Tag `v0.0.3` setzt Lucas (Proxy blockiert Tags). Watchtower zieht `latest` automatisch.
+`v0.0.3` (M2 Sitzungs-Engine), PR #4 vom Koordinator nach Freigabe durch Lucas zusammengeführt, Workflow am 2026-12-05 grün. Tag `v0.0.3` von Lucas gesetzt (01826bf). Watchtower zieht `latest` automatisch.
