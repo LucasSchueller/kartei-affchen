@@ -30,3 +30,11 @@ Der Import von `.apkg` und `.colpkg` läuft im Browser-Worker und muss offline f
 * Die Abbildung auf Kartentypen (M3-Kartenmodell) setzt auf `AnkiCollection` auf und liegt außerhalb dieses Pakets.
 * Der Leser lädt das ganze Paket als `Uint8Array`. Für sehr große Pakete muss der Aufrufer (Worker) die Datei als `ArrayBuffer` aus `File` lesen, Streaming der ZIP-Datei ist nicht vorgesehen.
 * Neue Anki-Schemaversionen (Spalten in `cards.data`, weitere Stapelarten) fallen erst bei Tests mit echten Dateien auf, daher der optionale Test mit `ANKI_PRIVATE_FIXTURE`.
+
+## Härtung (Review)
+
+* **Zip-Bomben:** `ReadOptions.limits` mit `maxEntryBytes` (Standard 512 MiB, gilt für jeden entpackten ZIP-Eintrag und jede zstd-Ausgabe) und `maxTotalBytes` (Standard 4 GiB, Summe der angegebenen Größen aller Einträge). Geprüft wird vor dem Entpacken über `originalSize` im fflate-`filter`. zstd wird gestreamt, die Ausgabe gezählt und bei Überschreitung abgebrochen, dazu wird eine im Frame angegebene Größe vorab geprüft. Fehlercode `TOO_LARGE`.
+* **Fehler:** Der Leser wirft nur `AnkiError` mit Code (`NOT_A_ZIP`, `BAD_ARCHIVE`, `NO_COLLECTION`, `DUMMY_ONLY`, `BAD_DATABASE`, `BAD_SCHEMA`, `BAD_PROTOBUF`, `BAD_MEDIA_LIST`, `BAD_COMPRESSION`, `TOO_LARGE`), die Ursache steht in `cause`. `DUMMY_ONLY` gilt auch, wenn die Attrappe in `collection.anki21` steckt.
+* **Mediennamen** werden unverändert aus dem Paket übernommen und können `../`, absolute Pfade oder Trennzeichen enthalten. Die Importschicht muss sie bereinigen, bevor sie als Dateiname oder Schlüssel dienen.
+* **sql.js-Instanz:** wird je Optionsobjekt (Identität) einmal initialisiert. Wer immer dasselbe Objekt übergibt, teilt eine Instanz.
+* `media.get` entpackt pro Aufruf einen Eintrag. fflate liest dazu das Inhaltsverzeichnis neu (billig gegenüber dem Entpacken), ein eigener Index lohnt erst bei Messungen mit großen Sammlungen.

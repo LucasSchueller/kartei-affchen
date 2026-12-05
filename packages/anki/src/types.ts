@@ -127,7 +127,11 @@ export type AnkiErrorCode =
   | 'DUMMY_ONLY'
   | 'BAD_DATABASE'
   | 'BAD_MEDIA_LIST'
-  | 'BAD_COMPRESSION';
+  | 'BAD_COMPRESSION'
+  | 'BAD_PROTOBUF'
+  | 'BAD_SCHEMA'
+  | 'BAD_ARCHIVE'
+  | 'TOO_LARGE';
 
 export class AnkiError extends Error {
   readonly code: AnkiErrorCode;
@@ -138,8 +142,20 @@ export class AnkiError extends Error {
   }
 }
 
+/** Upper bounds against decompression bombs. Sizes are in bytes. */
+export interface ReadLimits {
+  /** Largest single zip entry or zstd output (default 512 MiB). */
+  maxEntryBytes?: number;
+  /** Sum of the declared uncompressed sizes of all zip entries (default 4 GiB). */
+  maxTotalBytes?: number;
+}
+
 export interface ReadOptions {
-  /** Forwarded to sql.js, needed in browsers to locate `sql-wasm.wasm`. */
+  limits?: ReadLimits;
+  /**
+   * Forwarded to sql.js, needed in browsers to locate `sql-wasm.wasm`. sql.js is initialised once
+   * per options object (identity), so pass the same object on every call to reuse the instance.
+   */
   sqlJs?: {
     locateFile?: (file: string) => string;
     wasmBinary?: ArrayBuffer;

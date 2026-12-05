@@ -1,8 +1,8 @@
 import initSqlJs from 'sql.js';
 import type { Database, SqlJsStatic, SqlValue } from 'sql.js';
 import { unzipSync } from 'fflate';
-import { decompress as zstdDecompress } from 'fzstd';
-import { parseMessage, pbString } from './protobuf.js';
+import { Decompress } from 'fzstd';
+import { parseMessage, pbString, ProtobufError } from './protobuf.js';
 import {
   AnkiError,
   type AnkiCard,
@@ -15,6 +15,7 @@ import {
   type AnkiRevlogEntry,
   type AnkiSchema,
   type AnkiVariant,
+  type ReadLimits,
   type ReadOptions,
 } from './types.js';
 
@@ -22,11 +23,27 @@ const STOCK_KIND_IMAGE_OCCLUSION = 6;
 const FIELD_SEP = '\x1f';
 const DUMMY_MARKER = 'Please update to the latest Anki version';
 
-let sqlPromise: Promise<SqlJsStatic> | undefined;
+export const DEFAULT_LIMITS: Required<ReadLimits> = {
+  maxEntryBytes: 512 * 1024 * 1024,
+  maxTotalBytes: 4 * 1024 * 1024 * 1024,
+};
 
+const KEY_DEFAULT = {};
+const sqlCache = new WeakMap<object, Promise<SqlJsStatic>>();
+
+/**
+ * sql.js is initialised once per distinct `options` object (by identity), so callers that pass
+ * the same options object every time share one WASM instance, and different options (for example
+ * another `locateFile`) are honoured instead of being ignored.
+ */
 function loadSql(options: ReadOptions['sqlJs']): Promise<SqlJsStatic> {
-  sqlPromise ??= initSqlJs(options ?? {});
-  return sqlPromise;
+  const key = options ?? KEY_DEFAULT;
+  let p = sqlCache.get(key);
+  if (!p) {
+    p = initSqlJs(options ?? {});
+    sqlCache.set(key, p);
+  }
+  return p;
 }
 
 export function isZstd(data: Uint8Array): boolean {
@@ -35,11 +52,75 @@ export function isZstd(data: Uint8Array): boolean {
   );
 }
 
-function unzstd(data: Uint8Array, what: string): Uint8Array {
+/** Reads the declared content size of the first zstd frame, or null if absent. */
+function zstdDeclaredSize(data: Uint8Array): number | null {
+  const fhd = data[4];
+  if (fhd === undefined) return null;
+  const flag = fhd >> 6;
+  const single = (fhd & 0x20) !== 0;
+  const bytes = flag === 0 ? (single ? 1 : 0) : 1 << flag;
+  if (bytes === 0) return null;
+  const start = 5 + (single ? 0 : 1) + [0, 1, 2, 4][fhd & 3]!;
+  let size = 0;
+  for (let i = bytes - 1; i >= 0; i--) size = size * 256 + (data[start + i] ?? 0);
+  return flag === 1 ? size + 256 : size;
+}
+
+/** Decompresses zstd with a hard cap on the output size (zip-bomb protection). */
+function unzstd(data: Uint8Array, what: string, maxBytes: number): Uint8Array {
+  const declared = zstdDeclaredSize(data);
+  if (declared !== null && declared > maxBytes) {
+    throw new AnkiError('TOO_LARGE', `${what} declares ${declared} bytes, limit is ${maxBytes}`);
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   try {
-    return zstdDecompress(data);
+    const stream = new Decompress((chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        throw new AnkiError('TOO_LARGE', `${what} exceeds the limit of ${maxBytes} bytes`);
+      }
+      chunks.push(chunk);
+    });
+    stream.push(data, true);
   } catch (cause) {
+    if (cause instanceof AnkiError) throw cause;
     throw new AnkiError('BAD_COMPRESSION', `Cannot decompress ${what}`, { cause });
+  }
+  if (chunks.length === 1) return chunks[0] as Uint8Array;
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const c of chunks) {
+    out.set(c, pos);
+    pos += c.length;
+  }
+  return out;
+}
+
+/** Extracts the named zip entries, enforcing the per-entry size limit before inflating. */
+function extract(
+  zip: Uint8Array,
+  wanted: string[],
+  limits: Required<ReadLimits>,
+): Record<string, Uint8Array> {
+  try {
+    return unzipSync(zip, {
+      filter: (f) => {
+        if (!wanted.includes(f.name)) return false;
+        if (f.originalSize > limits.maxEntryBytes) {
+          throw new AnkiError(
+            'TOO_LARGE',
+            `Zip entry ${f.name} declares ${f.originalSize} bytes, limit is ${limits.maxEntryBytes}`,
+          );
+        }
+        return true;
+      },
+    });
+  } catch (cause) {
+    if (cause instanceof AnkiError) throw cause;
+    throw new AnkiError('BAD_ARCHIVE', `Cannot extract ${wanted.join(', ')} from the archive`, {
+      cause,
+    });
   }
 }
 
@@ -333,15 +414,15 @@ interface MediaList {
   compressed: boolean;
 }
 
-function parseMediaList(raw: Uint8Array | undefined): MediaList {
+function parseMediaList(raw: Uint8Array | undefined, maxBytes: number): MediaList {
   const entries = new Map<string, string>();
   if (!raw || raw.length === 0) return { entries, compressed: false };
 
   if (isZstd(raw)) {
-    const msg = parseMessage(unzstd(raw, 'media list'));
-    let index = 0;
+    const bytes = unzstd(raw, 'media list', maxBytes);
     try {
-      for (const f of msg) {
+      let index = 0;
+      for (const f of parseMessage(bytes)) {
         if (f.field !== 1 || !f.bytes) continue;
         let name = '';
         let legacyZipName: number | undefined;
@@ -372,17 +453,23 @@ function parseMediaList(raw: Uint8Array | undefined): MediaList {
   return { entries, compressed: false };
 }
 
-function makeMedia(zip: Uint8Array, list: MediaList): AnkiMedia {
+/**
+ * Media names come from the package unchanged. They may contain `../`, absolute paths or
+ * separators, so the import layer must sanitise them before using them as file or storage keys.
+ */
+function makeMedia(zip: Uint8Array, list: MediaList, limits: Required<ReadLimits>): AnkiMedia {
   return {
     names: () => [...list.entries.keys()],
     get(name) {
       const zipName = list.entries.get(name);
       if (zipName === undefined) return null;
-      // Inflate only this single entry, the rest of the archive stays untouched.
-      const files = unzipSync(zip, { filter: (f) => f.name === zipName });
-      const data = files[zipName];
+      // Inflate only this single entry. fflate scans the central directory on every call, which
+      // is cheap compared to inflating, so no separate index is kept.
+      const data = extract(zip, [zipName], limits)[zipName];
       if (!data) return null;
-      return list.compressed && isZstd(data) ? unzstd(data, `media file ${name}`) : data;
+      return list.compressed && isZstd(data)
+        ? unzstd(data, `media file ${name}`, limits.maxEntryBytes)
+        : data;
     },
   };
 }
@@ -397,17 +484,27 @@ export async function readAnkiPackage(
 ): Promise<AnkiCollection> {
   const container: AnkiContainer = options.container ?? 'apkg';
 
+  const limits: Required<ReadLimits> = { ...DEFAULT_LIMITS, ...options.limits };
+
   // Listing only: the filter rejects every entry, so nothing gets inflated.
   const names: string[] = [];
+  let totalBytes = 0;
   try {
     unzipSync(data, {
       filter: (f) => {
         names.push(f.name);
+        totalBytes += f.originalSize;
         return false;
       },
     });
   } catch (cause) {
     throw new AnkiError('NOT_A_ZIP', 'The file is not a ZIP archive', { cause });
+  }
+  if (totalBytes > limits.maxTotalBytes) {
+    throw new AnkiError(
+      'TOO_LARGE',
+      `The archive declares ${totalBytes} bytes in total, limit is ${limits.maxTotalBytes}`,
+    );
   }
 
   const has = (n: string) => names.includes(n);
@@ -417,43 +514,50 @@ export async function readAnkiPackage(
   else if (has('collection.anki2')) variant = 'anki2';
   else throw new AnkiError('NO_COLLECTION', 'No collection.anki* file in the package');
 
-  const pick = (...wanted: string[]): Record<string, Uint8Array> =>
-    unzipSync(data, { filter: (f) => wanted.includes(f.name) });
+  const pick = (name: string): Uint8Array | undefined => extract(data, [name], limits)[name];
 
   const SQL = await loadSql(options.sqlJs);
 
+  /** Placeholder check on an untrusted database, any failure is a bad database. */
+  const checkDummy = (bytes: Uint8Array): boolean => {
+    const db = openDb(SQL, bytes);
+    try {
+      return isDummyDb(db);
+    } catch (cause) {
+      throw new AnkiError('BAD_DATABASE', 'Cannot inspect the collection', { cause });
+    } finally {
+      db.close();
+    }
+  };
+
   // Detect the placeholder `collection.anki2` that new Anki versions ship next to the real file.
   let dummyDetected = false;
-  if (has('collection.anki2')) {
-    const bytes = pick('collection.anki2')['collection.anki2'];
-    if (bytes) {
-      const dummyDb = openDb(SQL, bytes);
-      try {
-        dummyDetected = isDummyDb(dummyDb);
-      } finally {
-        dummyDb.close();
-      }
-    }
+  if (variant !== 'anki2' && has('collection.anki2')) {
+    const bytes = pick('collection.anki2');
+    if (bytes) dummyDetected = checkDummy(bytes);
   }
-  if (variant === 'anki2' && dummyDetected) {
+
+  const dbName = `collection.${variant}`;
+  let dbBytes = pick(dbName);
+  if (!dbBytes) throw new AnkiError('NO_COLLECTION', `${dbName} could not be extracted`);
+  if (variant === 'anki21b' || isZstd(dbBytes)) {
+    dbBytes = unzstd(dbBytes, dbName, limits.maxEntryBytes);
+  }
+  // A placeholder in the slot of the real collection means the export was made without the
+  // latest format, importing it would silently yield one hint card.
+  if (variant !== 'anki21b' && checkDummy(dbBytes)) {
     throw new AnkiError(
       'DUMMY_ONLY',
       'The package only contains the placeholder collection (exported without the latest format)',
     );
   }
 
-  const dbName = `collection.${variant}`;
-  let dbBytes = pick(dbName)[dbName];
-  if (!dbBytes) throw new AnkiError('NO_COLLECTION', `${dbName} could not be extracted`);
-  if (variant === 'anki21b' || isZstd(dbBytes)) dbBytes = unzstd(dbBytes, dbName);
-
-  const mediaRaw = pick('media').media;
-  const mediaList = parseMediaList(mediaRaw);
-  const media = makeMedia(data, mediaList);
+  const mediaList = parseMediaList(pick('media'), limits.maxEntryBytes);
+  const media = makeMedia(data, mediaList, limits);
 
   const db = openDb(SQL, dbBytes);
   try {
-    dbBytes = new Uint8Array(0); // let the GC reclaim the decompressed copy
+    dbBytes = undefined; // let the GC reclaim the decompressed copy
     const meta = hasTable(db, 'notetypes') ? readV18Meta(db) : readLegacyMeta(db);
     const notetypes = meta.notetypes.map((nt) => ({
       ...nt,
@@ -472,6 +576,21 @@ export async function readAnkiPackage(
       revlog: readRevlog(db),
       media,
     };
+  } catch (cause) {
+    if (cause instanceof AnkiError) throw cause;
+    if (cause instanceof ProtobufError) {
+      throw new AnkiError(
+        'BAD_PROTOBUF',
+        `Malformed protobuf in the collection: ${cause.message}`,
+        {
+          cause,
+        },
+      );
+    }
+    // Missing tables or columns, wrong types and similar schema problems from SQLite.
+    throw new AnkiError('BAD_SCHEMA', 'The collection does not have the expected Anki schema', {
+      cause,
+    });
   } finally {
     db.close();
   }
