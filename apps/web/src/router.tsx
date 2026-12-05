@@ -1,6 +1,7 @@
 import {
   Link,
   Outlet,
+  useRouterState,
   RouterProvider,
   createRootRoute,
   createRoute,
@@ -9,7 +10,8 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { TabBar } from '@kartei/ui';
+import { Icon, TabBar } from '@kartei/ui';
+import { SettingsPage } from './settings/SettingsPage';
 import { DeckPage } from './decks/DeckPage';
 import { withBoundary } from './errors/withBoundary';
 import { ErrorReportPage } from './errors/ErrorReportView';
@@ -37,20 +39,23 @@ const bounded = {
 /** Floating navigation to the areas that exist; the active one is marked with aria-current. */
 function RootLayout() {
   const { t } = useTranslation();
+  // Focus mode: while studying there is no navigation, only the way back at the top.
+  const studying = useRouterState({ select: (r) => r.location.pathname.startsWith('/study/') });
   return (
     <>
       <Outlet />
-      <TabBar label={t('nav.label')}>
-        <Link to="/decks" className="ka-tabbar__item">
-          {t('nav.decks')}
-        </Link>
-        <Link to="/presets" className="ka-tabbar__item">
-          {t('nav.presets')}
-        </Link>
-        <Link to="/fehlerbericht" className="ka-tabbar__item">
-          {t('nav.errorReport')}
-        </Link>
-      </TabBar>
+      {!studying && (
+        <TabBar label={t('nav.label')}>
+          <Link to="/decks" className="ka-tabbar__item">
+            <Icon name="stacks" />
+            {t('nav.decks')}
+          </Link>
+          <Link to="/einstellungen" className="ka-tabbar__item">
+            <Icon name="settings" />
+            {t('nav.settings')}
+          </Link>
+        </TabBar>
+      )}
     </>
   );
 }
@@ -106,6 +111,12 @@ const errorReportRoute = createRoute({
   component: bounded.ErrorReportPage,
 });
 
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/einstellungen',
+  component: withBoundary('settings', SettingsPage),
+});
+
 const presetsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets',
@@ -126,6 +137,7 @@ const routeTree = rootRoute.addChildren([
   newNoteRoute,
   editNoteRoute,
   studyRoute,
+  settingsRoute,
   presetsRoute,
   presetRoute,
 ]);

@@ -46,31 +46,46 @@ describe('tab bar', () => {
     const nav = await screen.findByRole('navigation', { name: 'Hauptnavigation' });
     const decks = within(nav).getByRole('link', { name: 'Stapel' });
     await waitFor(() => expect(decks).toHaveAttribute('aria-current', 'page'));
-    expect(within(nav).getByRole('link', { name: 'Presets' })).not.toHaveAttribute('aria-current');
+    expect(within(nav).getByRole('link', { name: 'Einstellungen' })).not.toHaveAttribute(
+      'aria-current',
+    );
 
-    await user.click(within(nav).getByRole('link', { name: 'Presets' }));
+    await user.click(within(nav).getByRole('link', { name: 'Einstellungen' }));
     await waitFor(() =>
-      expect(within(nav).getByRole('link', { name: 'Presets' })).toHaveAttribute(
+      expect(within(nav).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute(
         'aria-current',
         'page',
       ),
     );
     expect(within(nav).getByRole('link', { name: 'Stapel' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: /Presets/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Fehlerbericht/ })).toBeInTheDocument();
+  });
+
+  it('is hidden in the study view (focus mode)', async () => {
+    const deck = await store.decks.create({ parentId: null, name: 'Fokus' });
+    await renderApp(`/study/${deck.id}`);
+    await screen.findByRole('heading', { level: 2, name: /Fokus/ });
+    expect(screen.queryByRole('navigation', { name: 'Hauptnavigation' })).not.toBeInTheDocument();
   });
 });
 
 describe('monkey setting', () => {
-  it('hides the monkey on the empty deck page and keeps the choice locally', async () => {
+  it('hides the monkey everywhere and keeps the choice locally', async () => {
     const user = userEvent.setup();
-    await renderApp('/decks');
-    expect(await screen.findByRole('img', { name: /Äffchen/ })).toBeInTheDocument();
-
+    await renderApp('/einstellungen');
+    const nav = await screen.findByRole('navigation', { name: 'Hauptnavigation' });
     await user.click(screen.getByRole('checkbox', { name: 'Äffchen anzeigen' }));
-    expect(screen.queryByRole('img', { name: /Äffchen/ })).not.toBeInTheDocument();
     expect(window.localStorage.getItem('kartei.mascot')).toBe('off');
 
-    await user.click(screen.getByRole('checkbox', { name: 'Äffchen anzeigen' }));
-    expect(await screen.findByRole('img', { name: /Äffchen/ })).toBeInTheDocument();
+    await user.click(within(nav).getByRole('link', { name: 'Stapel' }));
+    await screen.findByText('Hallo!');
+    expect(screen.queryByRole('img', { name: /Äffchen/ })).not.toBeInTheDocument();
+
+    await user.click(within(nav).getByRole('link', { name: 'Einstellungen' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Äffchen anzeigen' }));
     expect(window.localStorage.getItem('kartei.mascot')).toBe('on');
+    await user.click(within(nav).getByRole('link', { name: 'Stapel' }));
+    expect((await screen.findAllByRole('img', { name: /Äffchen/ })).length).toBeGreaterThan(0);
   });
 });
