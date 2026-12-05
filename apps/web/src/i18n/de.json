@@ -240,7 +240,8 @@
       "vertiefung": "Vertiefung"
     },
     "progressLabel": "Fortschritt der Sitzung",
-    "check": "Prüfen"
+    "check": "Prüfen",
+    "revealAll": "Alle aufdecken"
   },
   "cardTypes": {
     "basic": {
@@ -292,6 +293,20 @@
       "doesNotApply": "Trifft nicht zu (richtige Wahl)",
       "applies": "Trifft zu (falsche Wahl)",
       "chosen": "gewählt"
+    },
+    "image-occlusion": {
+      "review": {
+        "fieldHidden": "Feld {{n}}, verdeckt",
+        "fieldHiddenPrevious": "Feld {{n}}, verdeckt, beim letzten Mal nicht gewusst",
+        "fieldOpen": "Feld {{n}}, aufgedeckt",
+        "fieldFailed": "{{name}}, nicht gewusst",
+        "imageMissing": "Das Bild fehlt. Die Felder lassen sich trotzdem abfragen.",
+        "imageAlt": "Bild mit verdeckten Feldern",
+        "zoom": "Bildausschnitt",
+        "zoomIn": "Vergrößern",
+        "zoomOut": "Verkleinern",
+        "zoomReset": "Ganzes Bild"
+      }
     }
   },
   "note": {
