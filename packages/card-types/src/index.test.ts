@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { basicType, createRegistry, packageName } from './index.js';
+import { z } from 'zod';
+import {
+  basicType,
+  createRegistry,
+  generateCardsChecked,
+  packageName,
+  parseFields,
+  type CardTypeDefinition,
+} from './index.js';
 
 describe('@kartei/card-types', () => {
   it('exposes its package name', () => {
@@ -38,5 +46,54 @@ describe('@kartei/card-types', () => {
 
   it('registry throws on duplicate registration', () => {
     expect(() => createRegistry([basicType, basicType])).toThrow();
+  });
+
+  it('basic schema keeps unknown fields', () => {
+    const parsed = basicType.fieldsSchema.parse({
+      front: 'a',
+      back: 'b',
+      reverse: false,
+      extra: 1,
+    });
+    expect(parsed).toMatchObject({ extra: 1 });
+  });
+
+  it('basic card keys are stable', () => {
+    // "fwd" and "rev" identify stored cards and must never change.
+    const keys = basicType.generateCards({ front: '', back: '', reverse: true }).map((c) => c.key);
+    expect(keys).toEqual(['fwd', 'rev']);
+  });
+
+  it('parseFields migrates older versions, then validates', () => {
+    const v2: CardTypeDefinition<{ text: string }> = {
+      id: 'fake',
+      version: 2,
+      labelKey: 'x',
+      fieldsSchema: z.looseObject({ text: z.string() }),
+      emptyFields: () => ({ text: '' }),
+      generateCards: () => [{ ordinal: 1, key: 'a' }],
+      summary: (f) => f.text,
+      migrate: (old) => ({ text: (old as { title: string }).title }),
+    };
+    expect(parseFields(v2, { title: 'hi' }, 1)).toEqual({ text: 'hi' });
+    expect(parseFields(v2, { text: 'ok' }, 2)).toEqual({ text: 'ok' });
+    expect(() => parseFields(v2, { title: 'hi' }, 2)).toThrow();
+  });
+
+  it('generateCardsChecked throws on duplicate keys', () => {
+    const dup: CardTypeDefinition<null> = {
+      id: 'dup',
+      version: 1,
+      labelKey: 'x',
+      fieldsSchema: z.null(),
+      emptyFields: () => null,
+      generateCards: () => [
+        { ordinal: 1, key: 'a' },
+        { ordinal: 2, key: 'a' },
+      ],
+      summary: () => '',
+    };
+    expect(() => generateCardsChecked(dup, null)).toThrow(/Duplicate/);
+    expect(generateCardsChecked(basicType, basicType.emptyFields())).toHaveLength(1);
   });
 });

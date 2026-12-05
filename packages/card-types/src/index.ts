@@ -37,7 +37,28 @@ export function createRegistry(defs: readonly CardTypeDefinition<unknown>[]): Ca
   };
 }
 
-export const basicFieldsSchema = z.object({
+/**
+ * Migrates stored fields from an older type version (if the definition can),
+ * then validates them. Throws a ZodError when the result is invalid.
+ */
+export function parseFields<F>(def: CardTypeDefinition<F>, raw: unknown, fromVersion: number): F {
+  const input = fromVersion < def.version && def.migrate ? def.migrate(raw, fromVersion) : raw;
+  return def.fieldsSchema.parse(input);
+}
+
+/** Generates card specs and throws if two specs share a key (empty key falls back to the ordinal). */
+export function generateCardsChecked<F>(def: CardTypeDefinition<F>, fields: F): CardSpec[] {
+  const specs = def.generateCards(fields);
+  const seen = new Set<string>();
+  for (const spec of specs) {
+    const key = spec.key || String(spec.ordinal);
+    if (seen.has(key)) throw new Error(`Duplicate card key "${key}" in card type ${def.id}`);
+    seen.add(key);
+  }
+  return specs;
+}
+
+export const basicFieldsSchema = z.looseObject({
   front: z.string(),
   back: z.string(),
   reverse: z.boolean(),
