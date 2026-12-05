@@ -81,11 +81,7 @@ const maxPosition = (items: readonly { position: string }[]): string | null =>
  * `equals` read each; many keys are sorted and read as one range [min, max], then filtered.
  * A range never reads more than the whole table.
  */
-function byIndex<T>(
-  table: Table<T, string>,
-  index: string,
-  keys: readonly string[],
-): Promise<T[]> {
+function byIndex<T>(table: Table<T, string>, index: string, keys: readonly string[]): Promise<T[]> {
   const unique = [...new Set(keys)].sort();
   if (unique.length === 0) return Dexie.Promise.resolve([]);
   // Primary keys come from the index (observes the index range, so new rows are noticed), the
