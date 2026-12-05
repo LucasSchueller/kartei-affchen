@@ -1,5 +1,11 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "noEmit": true, "declaration": false, "allowJs": true, "checkJs": true },
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "noEmit": true,
+    "declaration": false,
+    "allowJs": true,
+    "checkJs": true
+  },
   "include": ["*.ts", "*.js", "e2e"]
 }
