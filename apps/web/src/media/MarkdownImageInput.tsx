@@ -1,0 +1,42 @@
+import { useRef, type RefObject } from 'react';
+import { ImageInput } from './ImageInput';
+import type { IngestDeps } from './ingest';
+import { insertAtCursor, mediaMarkdown } from './insert';
+
+/** "Insert image" for a Markdown text field: puts `![](media:<id>)` at the cursor position. */
+export function MarkdownImageInput({
+  textareaRef,
+  value,
+  onValue,
+  deps,
+}: {
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  value: string;
+  onValue: (value: string) => void;
+  /** Replaceable encoder (tests). */
+  deps?: IngestDeps;
+}) {
+  // Processing is asynchronous: apply the insertion to the text as it is when the image is ready.
+  const latest = useRef(value);
+  latest.current = value;
+  return (
+    <ImageInput
+      pasteTarget={textareaRef}
+      {...(deps ? { deps } : {})}
+      onImage={(media) => {
+        const area = textareaRef.current;
+        const current = latest.current;
+        // selectionStart/End survive blur, so the position of the last cursor is used
+        const at = area
+          ? { start: area.selectionStart, end: area.selectionEnd }
+          : { start: current.length, end: current.length };
+        const next = insertAtCursor(current, at, mediaMarkdown(media.id));
+        onValue(next.value);
+        requestAnimationFrame(() => {
+          area?.focus();
+          area?.setSelectionRange(next.caret, next.caret);
+        });
+      }}
+    />
+  );
+}
