@@ -9,11 +9,10 @@ import { logger } from '../errors/logger';
 import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
 import { TextFacesReview } from '../card-types/TextFacesReview';
+import { useMediaUrls } from '../media/urls';
+import { collectMediaIds } from '@kartei/card-types';
 import type { RevealDetail } from '../card-types/types';
 import type { ResolvedCard } from './resolveCard';
-
-/** Media resolution arrives with the media store; until then no id is known. */
-const noMedia = (): undefined => undefined;
 
 function evidenceLabel(
   t: TFunction,
@@ -90,6 +89,12 @@ export function CardStage({
   onFailedSubItemsChange,
 }: CardStageProps) {
   const { t } = useTranslation();
+  const mediaIds = useMemo(
+    () => (resolved.kind === 'ok' ? collectMediaIds(resolved.def, resolved.fields) : []),
+    [resolved],
+  );
+  // Object URLs for this card's images, loaded from the local store (offline).
+  const { resolve: resolveMedia } = useMediaUrls(mediaIds);
   useEffect(() => {
     // Card content never goes into the log, only the reason.
     if (resolved.kind === 'invalidFields') logActionError('study', resolved.error);
@@ -114,12 +119,12 @@ export function CardStage({
             onReveal={onReveal}
             onFailedSubItemsChange={onFailedSubItemsChange}
             previousFailedSubItems={entry.previousFailedSubItems}
-            resolveMedia={noMedia}
+            resolveMedia={resolveMedia}
           />
         </div>
       ) : null}
       {!Review && faces && (
-        <TextFacesReview faces={faces} revealed={revealed} resolveMedia={noMedia} />
+        <TextFacesReview faces={faces} revealed={revealed} resolveMedia={resolveMedia} />
       )}
       {revealed && <AfterReveal note={entry.note} />}
     </div>
