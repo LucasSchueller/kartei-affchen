@@ -75,3 +75,22 @@ Felder (Version 1): `{ question, kind: 'single' | 'multiple', negated, shuffle, 
 * `validate` (Schlüssel `cardTypes.choice.validation.*`): `questionEmpty`, `tooFewOptions` (weniger als zwei), `noCorrect`, `singleNeedsOne` (Single mit mehr als einer richtigen), `optionEmpty` (Pfad `options.<i>.text`).
 
 Symbol: `listChecks`.
+
+## Beispiele (Feldwerte, auch für die Projekt-Pipeline)
+
+Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüssel der Karten erzeugt die App aus den Feldern, die Pipeline liefert keine Karten-IDs.
+
+```json
+{ "type": "basic", "typeVersion": 1, "fields": { "front": "Wo liegt das Herz?", "back": "Im Mediastinum", "reverse": false } }
+{ "type": "cloze", "typeVersion": 1, "fields": { "text": "Das {{c1::Herz}} liegt im {{c2::Mediastinum::Raum}}.", "mode": "perCloze" } }
+{ "type": "choice", "typeVersion": 1, "fields": { "question": "Wie heißt die Hauptschlagader?", "kind": "single", "negated": false, "shuffle": true,
+  "options": [ { "id": "a", "text": "Aorta", "correct": true, "explanation": "Größte Arterie." }, { "id": "b", "text": "Vene", "correct": false } ] } }
+{ "type": "image-occlusion", "typeVersion": 1, "fields": { "image": { "mediaId": "<UUID>", "width": 800, "height": 600 }, "mode": "explore",
+  "masks": [ { "id": "m1", "shape": "rect", "x": 0.1, "y": 0.2, "w": 0.2, "h": 0.1, "answer": "Aorta" } ] } }
+```
+
+Bilder liegen im Paket unter `media/`, die Medien-ID folgt der Regel aus `docs/lokale-datenbank.md`. Belege (`sources` an der Notiz) verweisen auf Quellen des Pakets.
+
+## Abnahme im Browser
+
+`e2e/bildverdeckung.spec.ts` (Szenario 6, Vieleck und Gruppe) und `e2e/bildverdeckung-touch.spec.ts` (Zoom, Verschieben, Hochformat) laufen in den Projekten `chromium` und `ipad`. `e2e/kartentypen.spec.ts` deckt Lückentext, Auswahl und Quellen ab, `e2e/offline-editor.spec.ts` den Editor ohne Netz.

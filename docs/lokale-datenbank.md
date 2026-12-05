@@ -33,3 +33,11 @@ Booleans und `null` sind keine IndexedDB-Schlüssel, `deletedAt` wird daher im S
 ## Medien (Bilder)
 
 Bilder liegen in den Tabellen `media` (Metadaten) und `mediaBlobs` (Bytes) und werden nie gelöscht (ADR 0010 Abschnitt 8). Beim Einfügen (`apps/web/src/media/ingest.ts`) wird die Datei geprüft (Rasterformate, kein SVG, höchstens 30 MB), ihre Original-Bytes ergeben über SHA-256 und UUIDv5 die Medien-ID (dieselbe Datei, dieselbe ID, keine zweite Kodierung), danach wird sie auf höchstens 2560 px verkleinert und als WebP (Qualität 0,85, sonst JPEG bzw. PNG) neu kodiert, was EXIF entfernt. Die Anzeige lädt Blobs über `useMediaUrls` in einen LRU-Cache von Objekt-URLs (100 Einträge, `revokeObjectURL` beim Verdrängen und bei `pagehide`). Fehlt ein Bild, steht „Bild fehlt“ statt eines Fehlers.
+
+### Medien: Tabellen und ID-Regel
+
+`media` (Index `id, hash`) hält Metadaten, `mediaBlobs` (Index `id`) die Bytes. Die ID ist `uuidv5(sha256(Originalbytes), MEDIA_NAMESPACE)` (`mediaIdFor` in `@kartei/core`): dieselbe Datei ergibt auf jedem Gerät dieselbe ID, der Namensraum ändert sich nie. Notizen verweisen im Text über `media:<ID>`, in der Bildverdeckung über `image.mediaId`.
+
+## Quellen
+
+Tabelle `sources` (Index `id`). Eine Quelle hat Kürzel, Titel, Auflage, Jahr, Seitenversatz, Version und Lizenz und wird weich gelöscht. Notizen halten Belege als `sources: [{ sourceId, page?, section? }]`. Die Lernansicht löst sie über die Quellenliste auf („LB S. 529“), eine gelöschte Quelle zeigt „Quelle entfernt“. Inline-Belege `[KÜRZEL 12]` im Text werden nur für bekannte Kürzel zum Beleg.
