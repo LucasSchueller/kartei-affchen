@@ -2,6 +2,7 @@
 
 ## Offen
 
+* 2026-12-05 · Melli · Soll eine Karte, die nach „Gut“ in einen kurzen Lernschritt (z. B. 10 Minuten) kommt, in derselben Sitzung noch einmal drankommen (wie in Anki und in M1), oder erst in der nächsten Sitzung (aktuelles Verhalten nach ADR 0008)? Und soll für „Fällige Karten“ standardmäßig „Lernschritte“ statt „Ende des Durchgangs“ gelten (Konzept 4.2 empfiehlt das)?
 - 2026-12-05 · Melli · Sollen bereits fällige Karten in einem Durchgang außer der Reihe (zählt nicht für FSRS) trotzdem für FSRS zählen? Annahme in ADR 0008: nein (Abnahmeszenario 5).
 - 2026-12-05 · Melli · Fehlerrunden standardmäßig unbegrenzt, bis alles gekonnt ist? Annahme in ADR 0008: ja.
 - 2026-12-05 · Melli · Auswahl „Nur Fehler“: zählen auch Karten, die in der Fehlerrunde später gekonnt wurden? Annahme in ADR 0008: ja.
