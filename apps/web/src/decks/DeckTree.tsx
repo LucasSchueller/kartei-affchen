@@ -41,6 +41,8 @@ export interface DeckTreeProps {
   onAddChild: (id: Id) => void;
   onEdit: (id: Id) => void;
   onDelete: (id: Id) => void;
+  /** Due and new cards per deck (subtree); hidden while missing. */
+  counts?: ReadonlyMap<Id, { due: number; new: number }>;
 }
 
 const buttonClass =
@@ -142,6 +144,7 @@ function DeckRow({
   onAddChild,
   onEdit,
   onDelete,
+  counts,
 }: DeckRowProps) {
   const { t } = useTranslation();
   const {
@@ -202,6 +205,19 @@ function DeckRow({
         {name}
       </Link>
       <span className="sr-only">{t('deck.level', { level: depth + 1 })}</span>
+      {counts?.get(item.id) && (
+        <span className="text-sm text-stone-600" data-testid="deck-counts">
+          {t('study.counts', { due: counts.get(item.id)?.due, new: counts.get(item.id)?.new })}
+        </span>
+      )}
+      <Link
+        to="/study/$deckId"
+        params={{ deckId: item.id }}
+        className={buttonClass}
+        aria-label={t('study.startDeck', { name })}
+      >
+        {t('study.start')}
+      </Link>
       {move('up', '↑', 'deck.moveUp')}
       {move('down', '↓', 'deck.moveDown')}
       {move('outdent', '←', 'deck.outdent')}

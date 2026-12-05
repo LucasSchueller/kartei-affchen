@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { DeckPage } from './decks/DeckPage';
 import { DecksPage } from './decks/DecksPage';
 import { EditNotePage, NewNotePage } from './notes/NoteEditorPage';
+import { StudyPage } from './study/StudyPage';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -52,13 +53,19 @@ const editNoteRoute = createRoute({
   component: EditNotePage,
 });
 
-// Added by a later task: /study/$deckId (A10).
+const studyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/study/$deckId',
+  component: StudyPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   decksRoute,
   deckRoute,
   newNoteRoute,
   editNoteRoute,
+  studyRoute,
 ]);
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */

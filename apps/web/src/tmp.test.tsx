@@ -37,16 +37,36 @@ function Probe({ noteId, mode }: { noteId: string; mode: string }) {
     },
     [noteId, mode],
   );
-  return <p data-testid="out">{live.status === 'ready' ? live.value.map((c) => c.position).join() : '-'}</p>;
+  return (
+    <p data-testid="out">
+      {live.status === 'ready' ? live.value.map((c) => c.position).join() : '-'}
+    </p>
+  );
 }
 
-for (const mode of ['twice', 'getThenGetThen', 'one', 'notesThenCards', 'decksThenCards', 'notesChain', 'chain']) {
+for (const mode of [
+  'twice',
+  'getThenGetThen',
+  'one',
+  'notesThenCards',
+  'decksThenCards',
+  'notesChain',
+  'chain',
+]) {
   it('probe ' + mode, async () => {
     useIndexedDbGlobals(new IDBFactory(), IDBKeyRange);
     const s = await openDexieStore();
     const d = await s.decks.create({ parentId: null, name: 'x' });
     const n = await s.notes.create(
-      { deckId: d.id, type: 'basic', typeVersion: 1, fields: {}, tags: [], tier: 'kern', sources: [] },
+      {
+        deckId: d.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: {},
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
       [{ ordinal: 1, key: 'f' }],
     );
     render(
