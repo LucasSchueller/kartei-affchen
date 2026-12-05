@@ -163,7 +163,7 @@ test('scenario 1: A-E, failure round B and D, D again, closing mid-round and reo
   // ADR 0013: a break screen comes before every failure round.
   await page.getByRole('button', { name: 'Weiter' }).click();
   // Failure round 1: B and D; in rounds the progress shows open failures, never "5 of 5".
-  await expect(progress).toContainText('Wiederholungsrunde 1');
+  await expect(progress).toContainText('Fehlerrunde 1');
   await expect(progress).toContainText('2 Fehler offen');
   await expect(progress).not.toContainText('von');
   await step(page, 'B', '2');
@@ -171,7 +171,7 @@ test('scenario 1: A-E, failure round B and D, D again, closing mid-round and reo
 
   await page.getByRole('button', { name: 'Weiter' }).click();
   // D failed again: it follows once more (round 2), closing the browser in the middle of it.
-  await expect(progress).toContainText('Wiederholungsrunde 2');
+  await expect(progress).toContainText('Fehlerrunde 2');
   await expect(progress).toContainText('1 Fehler offen');
   await expect(page.getByTestId('study-card')).toContainText('D');
   expect(await countLogs(page)).toBe(7);

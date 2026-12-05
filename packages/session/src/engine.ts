@@ -35,6 +35,8 @@ export function replay(s: Session): SessionState {
   let queue: Id[] = [...new Set(plan.cardIds)];
   const planSize = queue.length;
   let retry: Id[] = [];
+  /** Passed cards that wait for the next round only because of an FSRS step (behind the failures). */
+  let retryStep: Id[] = [];
   let waiting: Waiting[] = [];
   const attempts: Record<Id, number> = {};
   const failures: Record<Id, number> = {};
@@ -83,11 +85,14 @@ export function replay(s: Session): SessionState {
 
   const advanceRound = (): void => {
     if (config.failedHandling !== 'endOfRun') return;
-    if (queue.length > 0 || waiting.length > 0 || retry.length === 0) return;
+    if (queue.length > 0 || waiting.length > 0 || retry.length + retryStep.length === 0) return;
     round += 1;
+    // Failures first, then learning-step returners (ADR 0013 section 1.3).
+    const all = [...retry, ...retryStep];
     const next =
-      config.order === 'random' ? shuffle(retry, createRng(deriveSeed(plan.seed, round))) : retry;
+      config.order === 'random' ? shuffle(all, createRng(deriveSeed(plan.seed, round))) : all;
     retry = [];
+    retryStep = [];
     queue = [];
     for (const id of next) {
       const ra = returnAtMs.get(id);
@@ -124,6 +129,7 @@ export function replay(s: Session): SessionState {
         for (const id of gone) if (plan.cardIds.includes(id)) removed.add(id);
         queue = queue.filter((id) => !gone.has(id));
         retry = retry.filter((id) => !gone.has(id));
+        retryStep = retryStep.filter((id) => !gone.has(id));
         waiting = waiting.filter((w) => !gone.has(w.cardId));
         break;
       }
@@ -132,6 +138,7 @@ export function replay(s: Session): SessionState {
         dismissed.add(e.cardId);
         queue = queue.filter((id) => id !== e.cardId);
         retry = retry.filter((id) => id !== e.cardId);
+        retryStep = retryStep.filter((id) => id !== e.cardId);
         waiting = waiting.filter((w) => w.cardId !== e.cardId);
         break;
       }
@@ -150,7 +157,10 @@ export function replay(s: Session): SessionState {
         const max = config.maxRetryRounds;
         const repeatAllowed = max === null || n - 1 < max;
         const returnMs = e.returnAt === undefined ? Number.NaN : Date.parse(e.returnAt);
-        if (!Number.isNaN(returnMs)) {
+        // `maxRetryRounds` still limits failures; only pure step returners are exempt (ADR 0013 1.6).
+        const failureAllowed =
+          config.failedHandling === 'endOfRun' ? max === null || round < max : repeatAllowed;
+        if (!Number.isNaN(returnMs) && (!e.failed || failureAllowed)) {
           // FSRS keeps the card in a learning step that ends today: it comes back (ADR 0013
           // section 1). `failedHandling` decides where; session-local steps do not apply.
           returnAtMs.set(e.cardId, returnMs);
@@ -158,7 +168,9 @@ export function replay(s: Session): SessionState {
           learnStep.delete(e.cardId);
           switch (config.failedHandling) {
             case 'endOfRun':
-              if (!retry.includes(e.cardId)) retry.push(e.cardId);
+              if (e.failed) {
+                if (!retry.includes(e.cardId)) retry.push(e.cardId);
+              } else if (!retryStep.includes(e.cardId)) retryStep.push(e.cardId);
               break;
             case 'afterNCards':
               if (returnMs - learnAhead > now) {
@@ -231,7 +243,12 @@ export function replay(s: Session): SessionState {
     const t = queue.length > 0 ? w.dueAt : w.showAt;
     return min === null || t < min ? t : min;
   }, null);
-  const outstanding = new Set<Id>([...queue, ...retry, ...waiting.map((w) => w.cardId)]);
+  const outstanding = new Set<Id>([
+    ...queue,
+    ...retry,
+    ...retryStep,
+    ...waiting.map((w) => w.cardId),
+  ]);
   const done = new Set<Id>([...Object.keys(attempts), ...dismissed]);
 
   return {
@@ -240,7 +257,7 @@ export function replay(s: Session): SessionState {
     currentMode,
     round,
     queue,
-    retry,
+    retry: [...retry, ...retryStep],
     waiting: waiting.map(({ cardId, dueAt, step }) => ({ cardId, dueAt, step })),
     nextDueAt,
     attempts,

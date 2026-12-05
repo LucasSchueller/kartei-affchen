@@ -518,7 +518,7 @@ describe('ADR 0013: learning steps in the session', () => {
     s = rate(s, false, 3);
     const st = replay(s);
     expect(st.round).toBe(1);
-    expect(st.queue).toEqual([A, B]);
+    expect(st.queue).toEqual([B, A]);
     expect(st.pendingSteps).toEqual([A]);
     expect(st.failedEver).toEqual([B]);
     expect(st.status).toBe('active');
@@ -590,6 +590,42 @@ describe('ADR 0013: learning steps in the session', () => {
     expect(replay(s).pendingSteps).toEqual([A]);
     s = rate(s, false, 3);
     expect(replay(s).pendingSteps).toEqual([]);
+  });
+
+  it('endOfRun: failures come before step returners in the next round', () => {
+    let s = mk([A, B, C], { selection: 'due', ...ahead });
+    s = rateStep(s, false, 1, 10 * MIN);
+    s = rateStep(s, true, 2, 1 * MIN);
+    s = rateStep(s, false, 3, 10 * MIN);
+    expect(replay(s).queue).toEqual([B, A, C]);
+  });
+
+  it('maxRetryRounds still limits failures under due, only step returners are exempt', () => {
+    let s = mk([A, B], { selection: 'due', maxRetryRounds: 1, ...ahead });
+    s = rateStep(s, true, 1, MIN);
+    s = rateStep(s, false, 2, 10 * MIN);
+    // Round 1: A (failure) and B (step).
+    expect(replay(s).queue).toEqual([A, B]);
+    s = rateStep(s, true, 3, MIN); // A fails again: max reached, no further round
+    s = rateStep(s, false, 4, 10 * MIN); // B is only a step returner: comes back
+    const st = replay(s);
+    expect(st.round).toBe(2);
+    expect(st.queue).toEqual([B]);
+    s = rate(s, false, 5);
+    expect(replay(s).status).toBe('finished');
+  });
+
+  it('afterNCards: maxRetryRounds 0 stops failures but not step returners', () => {
+    let s = mk([A, B, C], {
+      selection: 'due',
+      failedHandling: 'afterNCards',
+      maxRetryRounds: 0,
+      ...ahead,
+    });
+    s = rateStep(s, true, 1, MIN);
+    expect(replay(s).queue).toEqual([B, C]);
+    s = rateStep(s, false, 2, 10 * MIN);
+    expect(replay(s).queue).toEqual([C, B]);
   });
 
   it('configs without learnAheadMs have no learn-ahead window: the card waits for its time', () => {

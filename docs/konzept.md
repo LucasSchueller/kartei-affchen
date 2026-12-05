@@ -102,11 +102,17 @@ Bei Elternstapeln mit fester Reihenfolge gilt die Reihenfolge der Unterstapel un
 
 Verhalten beim Schließen. Die Fehlerrunde gehört nur zur laufenden Sitzung. Wird der Stapel neu geöffnet, startet er wieder in der festgelegten Reihenfolge **[Melli]**. Optional „Dort weitermachen, wo ich aufgehört habe“, falls eine Sitzung unterbrochen wurde (Einsatz, Alarm).
 
-**Zusammenspiel mit FSRS.** Jede Bewertung wird protokolliert und aktualisiert den Gedächtniszustand der Karte, auch in Durchgängen mit fester Reihenfolge. Die Reihenfolge des Stapels ändert sich dadurch nie. Pro Stapel einstellbar ist „Durchgänge außer der Reihe zählen für die Planung“ (an/aus), damit häufige Komplettdurchgänge die Intervalle nicht verfälschen. Bei „aus“ wird nur protokolliert und die Fehlerliste gepflegt.
+**Zusammenspiel mit FSRS.** Jede Bewertung wird protokolliert und aktualisiert den Gedächtniszustand der Karte, auch in Durchgängen mit fester Reihenfolge. Die Reihenfolge des Stapels ändert sich dadurch nie. Pro Stapel einstellbar ist „Durchgänge außer der Reihe zählen für die Planung“ (an/aus). Standard ist **an** (ADR 0013): FSRS rechnet mit der tatsächlich vergangenen Zeit, eine vorzeitige Wiederholung ist also korrekt verbucht, während nicht gezählte Wiederholungen die Stabilität überschätzen ließen. „Aus“ bleibt für Vorschau, Probeklausur oder Lernen mit anderen. Bei „aus“ wird nur protokolliert und die Fehlerliste gepflegt.
+
+**Lernschritte in der Sitzung (ADR 0013).** Steht eine Karte nach einer gezählten Bewertung in einem FSRS-Lernschritt, der noch vor dem nächsten Lerntag endet, kommt sie bei „Fällige Karten“ in derselben Sitzung zurück. Bei „Am Ende des Durchgangs“ in die nächste Runde (hinter die Fehler), sonst nach N Karten oder nach Zeit. Wenn nichts anderes mehr ansteht, werden Lernkarten bis zu „Vorziehen bis“ (Standard 20 Min.) früher gezeigt. Liegt der Schritt weiter weg, erscheint ein Wartebildschirm mit „Jetzt trotzdem wiederholen“ und „Für heute beenden“. Ganzer Stapel, Nur Fehler und Filter ändern sich dadurch nicht.
+
+**Fehlerrunden abbrechen (ADR 0013).** Vor jeder Runde erscheint ein Zwischenbildschirm („Weiter“ oder „Für heute fertig“). Nach drei Fehlern derselben Karte in einer Sitzung bietet die Ansicht „Für heute raus“ an. „Nur Fehler“ enthält jede Karte, die in der letzten Sitzung mindestens einmal falsch war, auch wenn sie später gekonnt wurde.
+
+**Reihenfolge bei fälligen Karten.** Bei „Fällige Karten“ gilt `orderDue` (Standard: nach Fälligkeit, über Unterstapel gemischt), bei allen anderen Auswahlen `order` und `subdeckMode`. Feste Reihenfolge bleibt damit für Komplettdurchgänge unangetastet.
 
 **Bewertungsschema** (pro Preset wählbar)
 
-- 2 Tasten · Nicht gewusst / Gewusst **[Melli]**, Standard für Melli
+- 2 Tasten · Nicht gewusst / Gewusst (vollständig) **[Melli]**, Standard für Melli. Hinweis in der Oberfläche: „Teilweise gewusst zählt als nicht gewusst“
 - 4 Tasten · Nochmal / Schwer / Gut / Einfach (wie Anki)
 - 5 Stufen Sicherheit (wie Brainscape), intern auf FSRS abgebildet
 
@@ -265,8 +271,11 @@ interface PresetSettings {
   order: 'fixed' | 'random' | 'interleaved' | 'due';
   subdeckMode: 'sequential' | 'mixed';
   failedHandling: 'endOfRun' | 'afterNCards' | 'learningSteps' | 'none';
-  failedAfterN?: number;
-  learningSteps?: string[]; // z. B. ['1m','10m']
+  failedAfterN?: number; // Standard 10
+  learningSteps?: string[]; // FSRS-Lernschritte, z. B. ['1m','10m']
+  sessionSteps?: string[]; // nur für failedHandling 'learningSteps'; fehlt: learningSteps
+  learnAhead?: string; // Standard '20m'
+  orderDue?: { order: 'fixed' | 'random' | 'interleaved' | 'due'; subdeckMode: 'sequential' | 'mixed' }; // Standard due/mixed
   maxRetryRounds?: number;
   offScheduleRunsAffectFsrs: boolean;
   resumeInterrupted: boolean;

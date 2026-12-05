@@ -1540,21 +1540,28 @@ describe.each<EnvKind>(['memory', 'dexie'])('ADR 0013 learning flow (%s store)',
       await rateRaw(env, c, v);
     }
     expect(first).toEqual(['A', 'B', 'C', 'D', 'E']);
-    // Every card is in a learning step, so every card comes back in a round, in order of appearance.
+    // Every card is in a learning step, so every card comes back: the failures first (B, D),
+    // then the passed cards in order of appearance (A, C, E).
     const st = c.getState();
     expect(st).toMatchObject({ status: 'roundBreak', round: 1, count: 5 });
     if (st.status !== 'roundBreak') return;
     expect(st.openFailures).toBe(2);
     expect(st.openSteps).toBe(3);
     await c.continueRound();
-    const second: string[] = [];
-    while (c.getState().status === 'active') {
-      second.push(frontOf(c.getState()));
+    const rounds: Record<number, string[]> = {};
+    for (;;) {
+      const s = c.getState();
+      if (s.status !== 'active') break;
+      (rounds[s.round] ??= []).push(frontOf(s));
       await rateNow(env, c, 2);
     }
-    expect(second.slice(0, 5)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    expect(rounds[1]).toEqual(['B', 'D', 'A', 'C', 'E']);
+    // In round 1 every card is rated "known" again: A, C and E leave their learning step, B and D
+    // (which started with a failure) are one step behind and come back once more.
+    expect(rounds[2]).toEqual(['B', 'D']);
+    expect(rounds[3]).toBeUndefined();
     // Learn-ahead (20 minutes) means the 10-minute steps never made the session wait.
-    expect(c.getState().status).toMatch(/finished|roundBreak/);
+    expect(c.getState()).toMatchObject({ status: 'finished', failed: 2 });
     // Counted for FSRS: the logs of the passed card A are a chain of FSRS ratings.
     const logsA = await env.store.reviews.listByCard(cards[0]!.id);
     expect(logsA.length).toBeGreaterThanOrEqual(2);

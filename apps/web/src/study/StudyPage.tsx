@@ -105,33 +105,38 @@ function RatingButtons({
   const { t } = useTranslation();
   const tones = ratingTones(buttons.length);
   return (
-    <RatingGroup
-      count={buttons.length}
-      label={t('study.rating.groupLabel')}
-      recommended={recommended}
-      recommendedDescription={t('study.rating.recommended')}
-    >
-      {buttons.map((button, index) => {
-        const interval = button.preview
-          ? formatInterval(Date.parse(button.preview.due) - Date.now())
-          : undefined;
-        return (
-          <RatingButtonView
-            key={button.value}
-            value={button.value}
-            tone={tones[index] ?? 'neutral'}
-            name={t(button.labelKey)}
-            interval={
-              interval ? t(`study.interval.${interval.unit}`, { count: interval.count }) : ''
-            }
-            disabled={blocked}
-            onClick={() => onRate(button.value)}
-          >
-            <kbd className="sr-only">{button.key}</kbd>
-          </RatingButtonView>
-        );
-      })}
-    </RatingGroup>
+    <>
+      <RatingGroup
+        count={buttons.length}
+        label={t('study.rating.groupLabel')}
+        recommended={recommended}
+        recommendedDescription={t('study.rating.recommended')}
+      >
+        {buttons.map((button, index) => {
+          const interval = button.preview
+            ? formatInterval(Date.parse(button.preview.due) - Date.now())
+            : undefined;
+          return (
+            <RatingButtonView
+              key={button.value}
+              value={button.value}
+              tone={tones[index] ?? 'neutral'}
+              name={t(button.labelKey)}
+              interval={
+                interval ? t(`study.interval.${interval.unit}`, { count: interval.count }) : ''
+              }
+              disabled={blocked}
+              onClick={() => onRate(button.value)}
+            >
+              <kbd className="sr-only">{button.key}</kbd>
+            </RatingButtonView>
+          );
+        })}
+      </RatingGroup>
+      {buttons.length === 2 && (
+        <p className="text-center text-xs text-muted">{t('study.rating.partialHint')}</p>
+      )}
+    </>
   );
 }
 
@@ -150,7 +155,7 @@ function Progress({ state }: { state: Extract<ControllerState, { status: 'active
   if (state.round > 0) {
     return (
       <p className="flex-1 text-sm font-medium" data-testid="study-progress">
-        {t('study.round', { round: state.round })}
+        {t(state.openSteps > 0 ? 'study.roundRepeat' : 'study.round', { round: state.round })}
         {' · '}
         <OpenCounts failures={state.openFailures} steps={state.openSteps} />
       </p>

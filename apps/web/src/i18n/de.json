@@ -183,7 +183,7 @@
     "rating": {
       "binary": {
         "no": "Nicht gewusst",
-        "yes": "Gewusst"
+        "yes": "Gewusst (vollständig)"
       },
       "four": {
         "again": "Nochmal",
@@ -199,10 +199,11 @@
         "perfect": "Leicht"
       },
       "groupLabel": "Wie gut wusstest du die Antwort?",
-      "recommended": "Empfohlen"
+      "recommended": "Empfohlen",
+      "partialHint": "Teilweise gewusst zählt als nicht gewusst."
     },
     "progress": "Karte {{position}} von {{total}}",
-    "round": "Wiederholungsrunde {{round}}",
+    "round": "Fehlerrunde {{round}}",
     "openFailures_one": "{{count}} Fehler offen",
     "openFailures_other": "{{count}} Fehler offen",
     "undo": "Rückgängig",
@@ -258,7 +259,8 @@
     "dismiss": {
       "hint": "Morgen noch einmal lernen bringt mehr.",
       "action": "Für heute raus"
-    }
+    },
+    "roundRepeat": "Wiederholungsrunde {{round}}"
   },
   "cardTypes": {
     "basic": {

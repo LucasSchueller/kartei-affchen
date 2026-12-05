@@ -299,7 +299,7 @@ describe('study page session controller', () => {
     await user.click(screen.getByRole('button', { name: 'Weiter' }));
     expect(await screen.findByText('Frage A')).toBeInTheDocument();
     const progress = screen.getByTestId('study-progress');
-    expect(progress).toHaveTextContent('Wiederholungsrunde 1');
+    expect(progress).toHaveTextContent('Fehlerrunde 1');
     expect(progress).toHaveTextContent('1 Fehler offen');
     expect(progress).not.toHaveTextContent(' von ');
   });
