@@ -1,0 +1,184 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { buildDeckTree, type Deck, type Id } from '@kartei/core';
+import { useLive } from '../store/useLive';
+import { useStore } from '../store/StoreProvider';
+import { loadStudyContext, deckCounts } from '../study/queue';
+import { DeckEditor, type DeckEditorValue } from './DeckEditor';
+import { DeckTree } from './DeckTree';
+import {
+  isNoopMove,
+  planKeyboardMove,
+  positionForPlan,
+  type KeyboardMove,
+  type MovePlan,
+} from './treeMoves';
+
+function useMinute(): number {
+  const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
+  useEffect(() => {
+    const id = window.setInterval(() => setMinute(Math.floor(Date.now() / 60_000)), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return minute;
+}
+
+const NO_DECKS: readonly Deck[] = [];
+
+type Dialog =
+  { kind: 'create'; parentId: Id | null } | { kind: 'edit'; id: Id } | { kind: 'delete'; id: Id };
+
+export function DecksPage() {
+  const { t } = useTranslation();
+  const store = useStore();
+  const live = useLive((s) => s.decks.list(), []);
+  // `live` re-runs the query after writes (cards, logs, decks). Passing time alone changes
+  // what is due (learning steps, day change), so the query also re-runs every minute.
+  const minute = useMinute();
+  // `minute` only triggers the re-run; the query itself reads the clock.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [minute]);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [error, setError] = useState(false);
+
+  const decks = useMemo(() => (live.status === 'ready' ? live.value : NO_DECKS), [live]);
+  const roots = useMemo(() => buildDeckTree(decks), [decks]);
+  const byId = useMemo(() => new Map(decks.map((d) => [d.id, d])), [decks]);
+
+  async function run(action: () => Promise<unknown>) {
+    setError(false);
+    try {
+      await action();
+    } catch {
+      setError(true);
+    }
+  }
+
+  function move(id: Id, plan: MovePlan) {
+    if (isNoopMove(roots, id, plan)) return;
+    const position = positionForPlan(roots, id, plan);
+    void run(() => store.decks.move(id, plan.parentId, position));
+  }
+
+  function submit(value: DeckEditorValue) {
+    const current = dialog;
+    setDialog(null);
+    if (!current || current.kind === 'delete') return;
+    if (current.kind === 'create') {
+      void run(() =>
+        store.decks.create({
+          parentId: current.parentId,
+          name: value.name,
+          ...(value.color ? { color: value.color } : {}),
+          ...(value.icon ? { icon: value.icon } : {}),
+        }),
+      );
+    } else {
+      const deck = byId.get(current.id);
+      // Cleared color/icon are removed by writing undefined over the stored value.
+      void run(() =>
+        store.decks.update(current.id, {
+          name: value.name,
+          ...(value.color || deck?.color ? { color: value.color } : {}),
+          ...(value.icon || deck?.icon ? { icon: value.icon } : {}),
+        }),
+      );
+    }
+  }
+
+  const editing = dialog?.kind === 'edit' ? byId.get(dialog.id) : undefined;
+  const deleting = dialog?.kind === 'delete' ? byId.get(dialog.id) : undefined;
+
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-2xl font-semibold">{t('deck.title')}</h2>
+        <button
+          type="button"
+          onClick={() => setDialog({ kind: 'create', parentId: null })}
+          className="rounded bg-amber-700 px-3 py-1 text-white hover:bg-amber-800"
+        >
+          {t('deck.new')}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="rounded bg-red-100 p-2 text-red-800">
+          {t('deck.error')}
+        </p>
+      )}
+      {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
+      {live.status === 'ready' && roots.length === 0 && <p>{t('deck.empty')}</p>}
+      {roots.length > 0 && (
+        <DeckTree
+          roots={roots}
+          {...(counts.status === 'ready' ? { counts: counts.value } : {})}
+          onMove={move}
+          onKeyboardMove={(id: Id, action: KeyboardMove) => {
+            const plan = planKeyboardMove(roots, id, action);
+            if (plan) move(id, plan);
+          }}
+          canKeyboardMove={(id: Id, action: KeyboardMove) =>
+            planKeyboardMove(roots, id, action) !== null
+          }
+          onAddChild={(id) => setDialog({ kind: 'create', parentId: id })}
+          onEdit={(id) => setDialog({ kind: 'edit', id })}
+          onDelete={(id) => setDialog({ kind: 'delete', id })}
+        />
+      )}
+      {dialog?.kind === 'create' && (
+        <DeckEditor
+          key="create"
+          mode={dialog.parentId ? 'createChild' : 'create'}
+          onSubmit={submit}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {editing && (
+        <DeckEditor
+          key={editing.id}
+          mode="edit"
+          initial={{
+            name: editing.name,
+            color: editing.color,
+            icon: editing.icon,
+          }}
+          onSubmit={submit}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {deleting && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="deck-delete-title"
+          className="flex flex-col gap-3 rounded-lg border border-red-300 bg-white p-4 shadow"
+        >
+          <h2 id="deck-delete-title" className="text-lg font-semibold">
+            {t('deck.deleteTitle', { name: deleting.name })}
+          </h2>
+          <p>{t('deck.deleteBody')}</p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setDialog(null)}
+              className="rounded border border-stone-400 px-3 py-1"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDialog(null);
+                void run(() => store.decks.softDelete(deleting.id));
+              }}
+              className="rounded bg-red-700 px-3 py-1 text-white"
+            >
+              {t('deck.deleteConfirm')}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

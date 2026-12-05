@@ -1,0 +1,284 @@
+import { cardIdFor, newId, nowIso } from '../ids.js';
+import { canMoveDeck, descendantIds, buildDeckTree } from '../tree.js';
+import { positionBetween } from '../positions.js';
+import {
+  scheduleEquals,
+  type CardSpec,
+  type KarteiStore,
+  type Subscribable,
+} from '../repository.js';
+import {
+  DEFAULT_USER_SETTINGS,
+  type Card,
+  type Deck,
+  type Note,
+  type Preset,
+} from '../schema/entities.js';
+import type { ReviewLog, UserSettings } from '../schema/entities.js';
+import type { Id } from '../schema/common.js';
+
+const NEW_SCHEDULE = {
+  due: '2000-01-01T00:00:00.000Z',
+  lastReview: null,
+  stability: 0,
+  difficulty: 0,
+  state: 0,
+  status: 'new' as const,
+  reps: 0,
+  lapses: 0,
+  scheduledDays: 0,
+  learningStep: 0,
+};
+
+/**
+ * In-memory reference implementation of KarteiStore: validates the contract suite itself
+ * and serves as test double for UI code. Not durable, no cross-tab behaviour.
+ */
+export function createMemoryStore(clock: () => Date = () => new Date()): KarteiStore {
+  let tick = 0;
+  // strictly increasing timestamps, so "updatedAt rises" holds even within one millisecond
+  const now = (): string => new Date(Math.max(clock().getTime(), 0) + tick++).toISOString();
+  const decks = new Map<Id, Deck>();
+  const presets = new Map<Id, Preset>();
+  const notes = new Map<Id, Note>();
+  const cards = new Map<Id, Card>();
+  const logs = new Map<Id, ReviewLog>();
+  let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: nowIso(clock) };
+  let deviceId: Id | undefined;
+  const listeners = new Set<() => void>();
+  const changed = (): void => listeners.forEach((l) => l());
+  const live = <T extends { deletedAt: string | null }>(m: Map<Id, T>): T[] =>
+    [...m.values()].filter((x) => x.deletedAt === null);
+  const need = <T extends { deletedAt: string | null }>(m: Map<Id, T>, id: Id): T => {
+    const v = m.get(id);
+    if (!v || v.deletedAt !== null) throw new Error(`not found: ${id}`);
+    return v;
+  };
+  const getLive = <T extends { deletedAt: string | null }>(m: Map<Id, T>, id: Id) => {
+    const v = m.get(id);
+    return v && v.deletedAt === null ? v : undefined;
+  };
+
+  function reconcile(note: Note, specs: readonly CardSpec[]): Card[] {
+    const t = now();
+    const wanted = new Set<Id>();
+    for (const spec of specs) {
+      const id = cardIdFor(note.id, spec.key);
+      wanted.add(id);
+      const existing = cards.get(id);
+      if (existing) {
+        if (existing.deletedAt !== null)
+          cards.set(id, { ...existing, deletedAt: null, updatedAt: t });
+      } else {
+        const last =
+          [...cards.values()]
+            .map((c) => c.position)
+            .sort()
+            .pop() ?? null;
+        cards.set(id, {
+          id,
+          noteId: note.id,
+          ordinal: spec.ordinal,
+          position: positionBetween(last, null),
+          schedule: { ...NEW_SCHEDULE },
+          suspended: false,
+          createdAt: t,
+          updatedAt: t,
+          deletedAt: null,
+        });
+      }
+    }
+    for (const c of cards.values()) {
+      if (c.noteId === note.id && c.deletedAt === null && !wanted.has(c.id)) {
+        cards.set(c.id, { ...c, deletedAt: t, updatedAt: t });
+      }
+    }
+    return live(cards).filter((c) => c.noteId === note.id);
+  }
+
+  const store: KarteiStore = {
+    decks: {
+      list: () => Promise.resolve(live(decks)),
+      get: (id) => Promise.resolve(getLive(decks, id)),
+      create: (input) => {
+        const t = now();
+        const siblings = live(decks).filter((d) => d.parentId === input.parentId);
+        const last =
+          siblings
+            .map((d) => d.position)
+            .sort()
+            .pop() ?? null;
+        const deck: Deck = {
+          archived: false,
+          presetId: null,
+          ...input,
+          id: input.id ?? newId(),
+          position: input.position ?? positionBetween(last, null),
+          createdAt: t,
+          updatedAt: t,
+          deletedAt: null,
+        };
+        decks.set(deck.id, deck);
+        changed();
+        return Promise.resolve(deck);
+      },
+      update: (id, patch) => {
+        const next = { ...need(decks, id), ...patch, updatedAt: now() };
+        decks.set(id, next);
+        changed();
+        return Promise.resolve(next);
+      },
+      move: (id, parentId, position) => {
+        const cur = need(decks, id);
+        if (!canMoveDeck(live(decks), id, parentId)) {
+          return Promise.reject(new Error('cannot move a deck into its own subtree'));
+        }
+        const next = { ...cur, parentId, position, updatedAt: now() };
+        decks.set(id, next);
+        changed();
+        return Promise.resolve(next);
+      },
+      softDelete: (id) => {
+        const ids = new Set(descendantIds(buildDeckTree(live(decks)), id));
+        const t = now();
+        for (const d of live(decks))
+          if (ids.has(d.id)) decks.set(d.id, { ...d, deletedAt: t, updatedAt: t });
+        for (const n of live(notes)) {
+          if (!ids.has(n.deckId)) continue;
+          notes.set(n.id, { ...n, deletedAt: t, updatedAt: t });
+          for (const c of live(cards)) {
+            if (c.noteId === n.id) cards.set(c.id, { ...c, deletedAt: t, updatedAt: t });
+          }
+        }
+        changed();
+        return Promise.resolve();
+      },
+    },
+    presets: {
+      list: () => Promise.resolve(live(presets)),
+      get: (id) => Promise.resolve(getLive(presets, id)),
+      create: (input) => {
+        const t = now();
+        const p: Preset = {
+          ...input,
+          id: input.id ?? newId(),
+          createdAt: t,
+          updatedAt: t,
+          deletedAt: null,
+        };
+        presets.set(p.id, p);
+        changed();
+        return Promise.resolve(p);
+      },
+      update: (id, patch) => {
+        const next = { ...need(presets, id), ...patch, updatedAt: now() };
+        presets.set(id, next);
+        changed();
+        return Promise.resolve(next);
+      },
+      softDelete: (id) => {
+        const t = now();
+        presets.set(id, { ...need(presets, id), deletedAt: t, updatedAt: t });
+        changed();
+        return Promise.resolve();
+      },
+    },
+    notes: {
+      get: (id) => Promise.resolve(getLive(notes, id)),
+      listByDecks: (deckIds) =>
+        Promise.resolve(live(notes).filter((n) => deckIds.includes(n.deckId))),
+      create: (input, specs) => {
+        const t = now();
+        const note: Note = {
+          ...input,
+          id: input.id ?? newId(),
+          createdAt: t,
+          updatedAt: t,
+          deletedAt: null,
+        };
+        notes.set(note.id, note);
+        const result = { note, cards: reconcile(note, specs) };
+        changed();
+        return Promise.resolve(result);
+      },
+      update: (id, patch, specs) => {
+        const note = { ...need(notes, id), ...patch, updatedAt: now() };
+        notes.set(id, note);
+        const result = { note, cards: reconcile(note, specs) };
+        changed();
+        return Promise.resolve(result);
+      },
+      softDelete: (id) => {
+        const t = now();
+        notes.set(id, { ...need(notes, id), deletedAt: t, updatedAt: t });
+        for (const c of live(cards)) {
+          if (c.noteId === id) cards.set(c.id, { ...c, deletedAt: t, updatedAt: t });
+        }
+        changed();
+        return Promise.resolve();
+      },
+    },
+    cards: {
+      get: (id) => Promise.resolve(getLive(cards, id)),
+      listByNotes: (noteIds) =>
+        Promise.resolve(live(cards).filter((c) => noteIds.includes(c.noteId))),
+      update: (id, patch) => {
+        const next = { ...need(cards, id), ...patch, updatedAt: now() };
+        cards.set(id, next);
+        changed();
+        return Promise.resolve(next);
+      },
+      setSchedule: (id, schedule) => {
+        const next = { ...need(cards, id), schedule, updatedAt: now() };
+        cards.set(id, next);
+        changed();
+        return Promise.resolve(next);
+      },
+    },
+    reviews: {
+      listByCard: (cardId) =>
+        Promise.resolve([...logs.values()].filter((l) => l.cardId === cardId)),
+      listSince: (at) =>
+        Promise.resolve(
+          [...logs.values()]
+            .filter((l) => l.at >= at)
+            .sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1)),
+        ),
+      record: (log, after, expectedBefore) => {
+        const card = need(cards, log.cardId);
+        logs.set(log.id, log);
+        if (!scheduleEquals(card.schedule, expectedBefore)) {
+          changed();
+          return Promise.resolve('stale' as const);
+        }
+        cards.set(card.id, { ...card, schedule: after, updatedAt: now() });
+        changed();
+        return Promise.resolve('ok' as const);
+      },
+    },
+    settings: {
+      getUser: () => Promise.resolve(user),
+      updateUser: (patch) => {
+        user = { ...user, ...patch, updatedAt: now() };
+        changed();
+        return Promise.resolve(user);
+      },
+      getDeviceId: () => Promise.resolve((deviceId ??= newId())),
+    },
+    live: <T>(query: () => Promise<T>): Subscribable<T> => ({
+      subscribe(o) {
+        const run = (): void => {
+          query().then(
+            (v) => o.next(v),
+            (e: unknown) => o.error?.(e),
+          );
+        };
+        listeners.add(run);
+        run();
+        return { unsubscribe: () => void listeners.delete(run) };
+      },
+    }),
+    close: () => listeners.clear(),
+  };
+  return store;
+}

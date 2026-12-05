@@ -5,6 +5,147 @@
   },
   "update": {
     "available": "Eine neue Version ist bereit.",
-    "reload": "Neu laden"
+    "reload": "Neu laden",
+    "databaseChanged": "Die lokale Datenbank wurde in einem anderen Tab aktualisiert. Bitte neu laden."
+  },
+  "common": {
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "back": "Zurück zu den Stapeln"
+  },
+  "store": {
+    "loading": "Wird geladen …",
+    "error": "Der lokale Speicher konnte nicht geöffnet werden.",
+    "retry": "Erneut versuchen"
+  },
+  "route": {
+    "notFound": "Diese Seite gibt es nicht."
+  },
+  "color": {
+    "amber": "Bernstein",
+    "red": "Rot",
+    "green": "Grün",
+    "teal": "Petrol",
+    "blue": "Blau",
+    "violet": "Violett",
+    "pink": "Rosa",
+    "gray": "Grau"
+  },
+  "deck": {
+    "title": "Stapel",
+    "new": "Neuer Stapel",
+    "newTitle": "Neuer Stapel",
+    "newChildTitle": "Neuer Unterstapel",
+    "editTitle": "Stapel bearbeiten",
+    "empty": "Noch keine Stapel. Lege den ersten an.",
+    "error": "Die Änderung konnte nicht gespeichert werden.",
+    "name": "Name",
+    "color": "Farbe",
+    "colorHex": "Eigene Farbe (Hex)",
+    "colorHexPlaceholder": "#rrggbb",
+    "colorInvalid": "Bitte einen Hex-Wert wie #1d4ed8 eingeben.",
+    "noColor": "Keine Farbe",
+    "icon": "Symbol",
+    "level": "Ebene {{level}}",
+    "drag": "{{name}} verschieben",
+    "moveUp": "{{name}} nach oben",
+    "moveDown": "{{name}} nach unten",
+    "outdent": "{{name}} ausrücken",
+    "indent": "{{name}} einrücken",
+    "addChild": "Unterstapel zu {{name}} anlegen",
+    "edit": "{{name}} bearbeiten",
+    "delete": "{{name}} löschen",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "deleteBody": "Der Stapel, seine Unterstapel und alle Karten darin werden gelöscht.",
+    "deleteConfirm": "Löschen",
+    "notFound": "Dieser Stapel existiert nicht (mehr).",
+    "dnd": {
+      "instructions": "Mit Leertaste aufnehmen, mit den Pfeiltasten bewegen, mit Leertaste ablegen, mit Escape abbrechen.",
+      "start": "{{name}} aufgenommen.",
+      "over": "{{name}} liegt über {{target}}.",
+      "end": "{{name}} abgelegt.",
+      "cancel": "Verschieben von {{name}} abgebrochen."
+    }
+  },
+  "study": {
+    "title": "Lernen: {{name}}",
+    "front": "Vorderseite",
+    "back": "Rückseite",
+    "reveal": "Aufdecken",
+    "again": "Nochmal",
+    "hard": "Schwer",
+    "good": "Gut",
+    "easy": "Leicht",
+    "remaining_one": "Noch {{count}} Karte",
+    "remaining_other": "Noch {{count}} Karten",
+    "doneTitle": "Geschafft!",
+    "doneBody_one": "{{count}} Karte gelernt.",
+    "doneBody_other": "{{count}} Karten gelernt.",
+    "nextCard": "Nächste Karte in {{interval}}.",
+    "nothingDue": "Gerade ist nichts fällig.",
+    "unsupported": "Dieser Kartentyp kann noch nicht gelernt werden.",
+    "error": "Die Lernkarten konnten nicht geladen werden.",
+    "saveFailed": "Die Bewertung konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+    "start": "Lernen",
+    "startDeck": "{{name}} lernen",
+    "counts": "{{due}} fällig, {{new}} neu",
+    "interval": {
+      "minutes": "{{count}} Min.",
+      "hours": "{{count}} Std.",
+      "days": "{{count}} T.",
+      "months": "{{count}} Mon.",
+      "years": "{{count}} J."
+    }
+  },
+  "cardTypes": {
+    "basic": {
+      "label": "Basis",
+      "front": "Vorderseite",
+      "back": "Rückseite",
+      "reverse": "Umkehrkarte (Rückseite nach Vorderseite)",
+      "preview": "Vorschau {{field}}"
+    }
+  },
+  "note": {
+    "new": "Neue Karte",
+    "newTitle": "Neue Karte",
+    "editTitle": "Karte bearbeiten",
+    "backToDeck": "Zurück zum Stapel",
+    "withChildren": "Unterstapel einbeziehen",
+    "empty": "In diesem Stapel gibt es noch keine Karten.",
+    "noSummary": "(ohne Text)",
+    "unknownType": "Unbekannter Kartentyp „{{type}}“. Die Daten bleiben erhalten.",
+    "tierLabel": "Ebene: {{tier}}",
+    "tier": "Ebene",
+    "tier_kern": "Kern",
+    "tier_vertiefung": "Vertiefung",
+    "tierKern": "Kern",
+    "tierVertiefung": "Vertiefung",
+    "cardCount_one": "{{count}} Karte",
+    "cardCount_other": "{{count}} Karten",
+    "tags": "Tags",
+    "tagsHint": "Mit Komma trennen",
+    "extra": "Zusatzinfo (nach dem Aufdecken)",
+    "annotation": "Eigene Anmerkung",
+    "frontRequired": "Die Vorderseite darf nicht leer sein.",
+    "saveError": "Die Änderung konnte nicht gespeichert werden.",
+    "notFound": "Diese Karte existiert nicht (mehr).",
+    "delete": "{{name}} löschen",
+    "deleteShort": "Löschen",
+    "deleteTitle": "Karte löschen?",
+    "deleteBody": "Die Karte und ihre Umkehrkarte werden gelöscht.",
+    "deleteConfirm": "Löschen",
+    "type": "Kartentyp",
+    "loadFailed": "Die gespeicherten Felder dieser Karte lassen sich nicht lesen. Zum Schutz der Daten ist Speichern gesperrt.",
+    "drag": "{{name}} verschieben",
+    "moveUp": "{{name}} nach oben",
+    "moveDown": "{{name}} nach unten",
+    "dnd": {
+      "instructions": "Mit Leertaste aufnehmen, mit den Pfeiltasten bewegen, mit Leertaste ablegen, mit Escape abbrechen.",
+      "start": "{{name}} aufgenommen.",
+      "over": "{{name}} liegt über {{target}}.",
+      "end": "{{name}} abgelegt.",
+      "cancel": "Verschieben von {{name}} abgebrochen."
+    }
   }
 }

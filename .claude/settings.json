@@ -20,7 +20,10 @@
       "Bash(git switch *)",
       "Bash(git checkout -b *)",
       "Bash(git branch *)",
-      "Bash(git worktree *)"
+      "Bash(git worktree *)",
+      "Bash(gh api repos/LucasSchueller/kartei-affchen/pulls -f base=main *)",
+      "Bash(gh api -X PUT repos/LucasSchueller/kartei-affchen/pulls/*/merge *)",
+      "Bash(gh api repos/LucasSchueller/kartei-affchen/git/*)"
     ],
     "deny": [
       "Read(./private/**)",
