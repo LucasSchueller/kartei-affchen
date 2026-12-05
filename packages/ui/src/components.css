@@ -1,0 +1,468 @@
+/*
+ * Component styles of the design language "B · Wolkenleicht". Only token variables (--ka-*) are used,
+ * no literal colours. Text sizes follow the canvas scale (minimum 11 px, touch targets 44 px).
+ */
+@layer components {
+  .ka-focusable,
+  .ka-btn,
+  .ka-input,
+  .ka-tab,
+  .ka-rate,
+  .ka-link,
+  .ka-tabbar__item {
+    outline: none;
+  }
+  .ka-btn:focus-visible,
+  .ka-input:focus-visible,
+  .ka-tab:focus-visible,
+  .ka-rate:focus-visible,
+  .ka-link:focus-visible,
+  .ka-tabbar__item:focus-visible,
+  .ka-focusable:focus-visible,
+  summary:focus-visible {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: var(--ka-focus-offset);
+    box-shadow: 0 0 0 4px var(--ka-focus-halo);
+  }
+
+  /* Surfaces */
+  .ka-glass {
+    background: var(--ka-glass-fill);
+    border: var(--ka-glass-border);
+    border-radius: var(--ka-radius-l);
+    box-shadow: var(--ka-shadow-2);
+    backdrop-filter: blur(var(--ka-glass-blur-card)) saturate(var(--ka-glass-saturate));
+  }
+  .ka-card {
+    background: var(--ka-surface-solid);
+    border: 1px solid var(--ka-border-subtle);
+    border-radius: var(--ka-radius-l);
+    box-shadow: var(--ka-shadow-1);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .ka-glass,
+    .ka-tabbar {
+      background: var(--ka-surface-glass-strong);
+      backdrop-filter: none;
+    }
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    .ka-glass,
+    .ka-tabbar {
+      background: var(--ka-surface-glass-strong);
+    }
+  }
+
+  /* Buttons */
+  .ka-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ka-space-2);
+    min-height: var(--ka-size-button-m);
+    padding: 0 var(--ka-space-5);
+    border: 1px solid transparent;
+    border-radius: var(--ka-radius-pill);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      transform var(--ka-motion-duration-instant) var(--ka-motion-ease-standard),
+      background-color var(--ka-motion-duration-fast) var(--ka-motion-ease-standard);
+  }
+  .ka-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .ka-btn:disabled,
+  .ka-btn[aria-disabled='true'] {
+    background: var(--ka-border-subtle);
+    border-color: transparent;
+    color: var(--ka-text-disabled);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+  .ka-btn--l {
+    min-height: var(--ka-size-button-l);
+    font-size: 17px;
+  }
+  .ka-btn--primary {
+    background: var(--ka-primary);
+    color: var(--ka-on-primary);
+    box-shadow: var(--ka-shadow-primary);
+  }
+  .ka-btn--primary:hover:not(:disabled) {
+    background: var(--ka-primary-hover);
+  }
+  .ka-btn--secondary {
+    background: var(--ka-surface-solid);
+    border-color: var(--ka-border);
+    color: var(--ka-text);
+  }
+  .ka-btn--secondary:hover:not(:disabled) {
+    background: var(--ka-primary-soft);
+  }
+  .ka-btn--glass {
+    background: var(--ka-surface-glass);
+    border-color: var(--ka-border-glass);
+    color: var(--ka-text);
+    backdrop-filter: blur(var(--ka-glass-blur-card));
+  }
+  .ka-btn--danger {
+    background: var(--ka-danger);
+    color: var(--ka-surface-solid);
+  }
+  :root[data-theme='dark'] .ka-btn--danger {
+    color: var(--ka-danger-soft);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .ka-btn--danger {
+      color: var(--ka-danger-soft);
+    }
+  }
+  .ka-btn--icon {
+    width: var(--ka-size-touch-min);
+    padding: 0;
+  }
+  .ka-btn--compact {
+    padding: 0 var(--ka-space-3);
+    font-size: 14px;
+  }
+
+  .ka-link {
+    color: var(--ka-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .ka-link:hover {
+    color: var(--ka-primary-hover);
+  }
+
+  /* Fields */
+  .ka-input {
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 0 var(--ka-space-4);
+    border: 1px solid var(--ka-border);
+    border-radius: var(--ka-radius-m);
+    background: var(--ka-surface-solid);
+    color: var(--ka-text);
+    font: inherit;
+    font-size: 16px;
+  }
+  textarea.ka-input {
+    padding: var(--ka-space-3) var(--ka-space-4);
+  }
+  .ka-input:focus-visible {
+    border-color: var(--ka-primary);
+  }
+  .ka-input[aria-invalid='true'] {
+    border: 2px solid var(--ka-danger);
+  }
+  .ka-input:disabled {
+    color: var(--ka-text-disabled);
+  }
+  .ka-field-error {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ka-danger);
+    font-size: 13px;
+  }
+  .ka-hint {
+    color: var(--ka-text-muted);
+    font-size: 13px;
+  }
+
+  /* Notices */
+  .ka-notice {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ka-space-2);
+    padding: var(--ka-space-3) var(--ka-space-4);
+    border-radius: var(--ka-radius-m);
+    background: var(--ka-primary-soft);
+    color: var(--ka-text);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .ka-notice--warning {
+    background: var(--ka-warning-soft);
+  }
+  .ka-notice--error {
+    background: var(--ka-danger-soft);
+  }
+  .ka-notice--error strong {
+    color: var(--ka-danger);
+  }
+
+  /* Pills and tabs */
+  .ka-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 10px;
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-pill-bg, var(--ka-primary-soft));
+    color: var(--ka-pill-ink, var(--ka-primary));
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .ka-tabs {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-primary-soft);
+  }
+  .ka-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--ka-size-touch-min);
+    padding: 0 var(--ka-space-4);
+    border: 0;
+    border-radius: var(--ka-radius-pill);
+    background: transparent;
+    color: var(--ka-text-secondary);
+    font: inherit;
+    font-size: 15px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .ka-tab[aria-selected='true'],
+  .ka-tab[aria-current='page'],
+  .ka-tab.active {
+    background: var(--ka-surface-solid);
+    color: var(--ka-text);
+    font-weight: 500;
+    box-shadow: var(--ka-shadow-1);
+  }
+
+  /* Floating tab bar */
+  .ka-tabbar {
+    position: fixed;
+    left: var(--ka-space-4);
+    right: var(--ka-space-4);
+    bottom: var(--ka-space-4);
+    z-index: 20;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 2px;
+    box-sizing: border-box;
+    height: var(--ka-size-tabbar);
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 6px;
+    border: var(--ka-glass-border);
+    border-radius: 35px;
+    background: var(--ka-surface-glass-strong);
+    box-shadow: var(--ka-shadow-3);
+    backdrop-filter: blur(var(--ka-glass-blur-bar)) saturate(var(--ka-glass-saturate));
+  }
+  .ka-tabbar__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: 0;
+    border-radius: 29px;
+    background: transparent;
+    color: var(--ka-text-secondary);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .ka-tabbar__item[aria-current='page'] {
+    background: var(--ka-primary);
+    color: var(--ka-on-primary);
+  }
+
+  /* Rating buttons */
+  .ka-rates {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .ka-rates[data-count='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ka-rates[data-count='5'] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ka-rate {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ka-space-2);
+    box-sizing: border-box;
+    min-height: var(--ka-size-rating);
+    padding: 0 18px;
+    border: 1px solid var(--ka-border-glass);
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-surface-solid);
+    color: var(--ka-text);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: transform var(--ka-motion-duration-instant) var(--ka-motion-ease-standard);
+  }
+  .ka-rate:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .ka-rates[data-count='5'] .ka-rate {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 64px;
+    padding: 0 4px;
+    border-radius: 22px;
+    font-size: 15px;
+  }
+  .ka-rate__interval {
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .ka-rate--again {
+    background: var(--ka-danger-soft);
+    color: var(--ka-danger);
+  }
+  .ka-rate--hard {
+    background: var(--ka-warning-soft);
+    color: var(--ka-warning);
+  }
+  .ka-rate--neutral {
+    border-color: var(--ka-border);
+    background: var(--ka-surface-solid);
+    color: var(--ka-text);
+  }
+  .ka-rate--neutral .ka-rate__interval {
+    color: var(--ka-text-secondary);
+  }
+  .ka-rate--good {
+    background: var(--ka-success-soft);
+    color: var(--ka-success);
+  }
+  .ka-rate--easy {
+    border-color: transparent;
+    background: var(--ka-primary);
+    color: var(--ka-on-primary);
+  }
+  .ka-rate:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Progress */
+  .ka-progress {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .ka-progress__seg {
+    height: 6px;
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-track);
+  }
+  .ka-progress__seg[data-state='done'] {
+    background: var(--ka-primary);
+  }
+  .ka-progress__seg[data-state='current'] {
+    background: var(--ka-track-current);
+  }
+  .ka-progress--bar {
+    display: block;
+    height: 8px;
+    overflow: hidden;
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-track);
+  }
+  .ka-progress__fill {
+    display: block;
+    height: 100%;
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-primary);
+  }
+
+  /* Dialog */
+  .ka-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 360px;
+    padding: var(--ka-space-6);
+    border: 1px solid var(--ka-border-subtle);
+    border-radius: var(--ka-radius-xl);
+    background: var(--ka-surface-solid);
+    color: var(--ka-text);
+    box-shadow: var(--ka-shadow-3);
+  }
+  .ka-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--ka-space-6);
+    background: var(--ka-scrim);
+  }
+
+  /* Deck colours: tint and ink are derived by deckStyleVars(); the full colour carries no text. */
+  .ka-deck-dot {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border: 1.5px solid var(--ka-deck-edge, transparent);
+    border-radius: var(--ka-radius-s);
+    background: var(--ka-deck-color, var(--ka-track));
+  }
+  .ka-pill--deck {
+    --ka-pill-bg: var(--ka-deck-tint, var(--ka-primary-soft));
+    --ka-pill-ink: var(--ka-deck-ink, var(--ka-primary));
+  }
+
+  /* Cards in the study view */
+  .ka-study-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ka-space-4);
+    padding: var(--ka-space-6) var(--ka-space-5);
+    border-radius: var(--ka-radius-xl);
+    box-shadow: var(--ka-shadow-3);
+  }
+
+  .ka-aeffchen {
+    display: block;
+    flex: none;
+    height: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.12s !important;
+  }
+  .ka-btn:active,
+  .ka-rate:active {
+    transform: none !important;
+  }
+}
