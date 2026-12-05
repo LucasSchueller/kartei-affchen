@@ -2,6 +2,7 @@
 
 ## Offen
 
+* 2026-12-05 · Melli · Passt ein Tagesbeginn um 4 Uhr (Lerntag-Grenze für Fälligkeit und Tageslimits) zu Nacht- und Schichtdiensten? Einstellbar ist er ohnehin (ADR 0007).
 * 2026-12-05 · Melli · Mellis Sprach-Transkript bricht bei den Verknüpfungen ab. Welche Wünsche kamen danach noch?
 * 2026-12-05 · Melli · Hauptgerät zum Lernen (iPad, iPhone oder Laptop)?
 * 2026-12-05 · Melli · Reichen zwei Bewertungstasten (gekonnt, nicht gekonnt)?
