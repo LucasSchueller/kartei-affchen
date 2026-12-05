@@ -228,3 +228,8 @@ Felder bleiben Markdown-Textfelder mit typbezogener Werkzeugleiste (Lücke, Bild
 - M7: Medien-Upload nutzt `hash`, Zusammenführung von `Media` pro Feld; Hervorhebungen und Rückgängig folgen automatisch aus `effectiveLogs`.
 - Ohne `navigator.storage.persist()` (M4) kann Safari Daten einer nicht installierten Web-App nach sieben Tagen ohne Nutzung löschen; Bilder machen den Verlust spürbarer. Bis M4 Hinweis an Melli: App vom Home-Bildschirm nutzen.
 - `docs/kartentypen.md` beschreibt Felder, Schlüssel und Modi je Typ (Format-Doku für Pipeline und M4).
+
+## Nachtrag (C3): offene Punkte für M7
+
+- `media.put` auf eine weich gelöschte ID liefert den vorhandenen, gelöschten Datensatz unverändert zurück (idempotent über `id`); `media.get` blendet ihn aus. In M3 gibt es kein Löschen von Medien, der Fall tritt also erst mit Aufräumjob und Sync (M7) auf. Dort entscheiden: Wiederherstellen (`deletedAt` zurücksetzen) oder neue Kodierung ablehnen.
+- Der Kern kennt kein DOM: `MediaRepository` nimmt und liefert das minimale `BlobLike` (`size`, `type`, `arrayBuffer()`); Dexie und Web verwenden echte `Blob`s.

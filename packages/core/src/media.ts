@@ -29,14 +29,14 @@ export function mediaIdFor(originalSha256Hex: string): Id {
   return uuidv5(originalSha256Hex.toLowerCase(), MEDIA_NAMESPACE);
 }
 
-/** Scales down to fit `maxEdge` on the longest edge; never upscales; integers >= 1. */
+/** Scales down to fit `maxEdge` on the longest edge; never upscales; integers >= 1; inputs must be positive integers. */
 export function fitWithin(
   width: number,
   height: number,
   maxEdge: number,
 ): { width: number; height: number } {
-  if (![width, height, maxEdge].every((n) => Number.isFinite(n) && n > 0)) {
-    throw new Error('fitWithin expects positive finite numbers');
+  if (![width, height, maxEdge].every((n) => Number.isInteger(n) && n > 0)) {
+    throw new Error('fitWithin expects positive integers');
   }
   const scale = Math.min(1, maxEdge / Math.max(width, height));
   const fit = (n: number): number => Math.max(1, Math.min(Math.round(n * scale), Math.round(n)));

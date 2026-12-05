@@ -559,7 +559,7 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
             deletedAt: null,
           });
           await db.media.add(record);
-          await db.mediaBlobs.put({ id: record.id, blob });
+          await db.mediaBlobs.put({ id: record.id, blob: blob as Blob });
           return record;
         }),
     },

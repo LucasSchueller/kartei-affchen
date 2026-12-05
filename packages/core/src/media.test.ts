@@ -57,6 +57,23 @@ describe('fitWithin', () => {
     expect(() => fitWithin(0, 10, 100)).toThrow();
     expect(() => fitWithin(10, Number.NaN, 100)).toThrow();
     expect(() => fitWithin(10, 10, 0)).toThrow();
+    expect(() => fitWithin(10.5, 10, 100)).toThrow();
+    expect(() => fitWithin(10, 10, 99.5)).toThrow();
+    expect(() => fitWithin(Infinity, 10, 100)).toThrow();
+  });
+
+  it('property: non-integer or non-positive inputs are rejected', () => {
+    const bad = fc.oneof(
+      fc.double({ min: 0.01, max: 1e5, noInteger: true }),
+      fc.integer({ min: -1000, max: 0 }),
+    );
+    fc.assert(
+      fc.property(bad, fc.integer({ min: 1, max: 5000 }), (x, ok) => {
+        expect(() => fitWithin(x, ok, ok)).toThrow();
+        expect(() => fitWithin(ok, x, ok)).toThrow();
+        expect(() => fitWithin(ok, ok, x)).toThrow();
+      }),
+    );
   });
 
   it('property: never larger, longest edge within max, aspect ratio up to rounding', () => {

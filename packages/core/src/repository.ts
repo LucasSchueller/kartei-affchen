@@ -165,6 +165,16 @@ export interface SettingsRepository {
   getDeviceId(): Promise<Id>;
 }
 
+/**
+ * Minimal blob shape so the core needs no DOM types. Storage and web pass real `Blob`s
+ * (which satisfy this interface) and get them back from `getBlob`.
+ */
+export interface BlobLike {
+  readonly size: number;
+  readonly type: string;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
 export interface SourceRepository {
   list(): Promise<Source[]>;
   get(id: Id): Promise<Source | undefined>;
@@ -175,13 +185,13 @@ export interface SourceRepository {
 
 export interface MediaRepository {
   get(id: Id): Promise<Media | undefined>;
-  getBlob(id: Id): Promise<Blob | undefined>;
+  getBlob(id: Id): Promise<BlobLike | undefined>;
   /**
    * Idempotent over `id` (ADR 0010): an existing record (and blob) is kept and returned
    * unchanged, also if the new blob differs. Metadata and blob are written in one transaction.
    * There is no delete in M3; orphans are collected by a later job.
    */
-  put(meta: NewEntity<Media> & { id: Id }, blob: Blob): Promise<Media>;
+  put(meta: NewEntity<Media> & { id: Id }, blob: BlobLike): Promise<Media>;
   list(): Promise<Media[]>;
 }
 

@@ -5,6 +5,7 @@ import { positionBetween } from '../positions.js';
 import {
   reviewLogEquals,
   scheduleEquals,
+  type BlobLike,
   type CardSpec,
   type KarteiStore,
   type Subscribable,
@@ -51,7 +52,7 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
   const sessions = new Map<Id, StoredSession>();
   const sources = new Map<Id, Source>();
   const media = new Map<Id, Media>();
-  const mediaBlobs = new Map<Id, Blob>();
+  const mediaBlobs = new Map<Id, BlobLike>();
   const fatal = new Set<(e: KarteiError) => void>();
   let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: nowIso(clock) };
   let deviceId: Id | undefined;
@@ -320,14 +321,18 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         return Promise.resolve(s);
       },
       update: (id, patch) => {
-        const next = { ...need(sources, id), ...patch, updatedAt: now() };
+        const cur = getLive(sources, id);
+        if (!cur) return Promise.reject(new Error(`not found: ${id}`));
+        const next = { ...cur, ...patch, updatedAt: now() };
         sources.set(id, next);
         changed();
         return Promise.resolve(next);
       },
       softDelete: (id) => {
+        const cur = getLive(sources, id);
+        if (!cur) return Promise.reject(new Error(`not found: ${id}`));
         const t = now();
-        sources.set(id, { ...need(sources, id), deletedAt: t, updatedAt: t });
+        sources.set(id, { ...cur, deletedAt: t, updatedAt: t });
         changed();
         return Promise.resolve();
       },

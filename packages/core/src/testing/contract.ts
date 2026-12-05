@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardIdFor, newId } from '../ids.js';
-import { scheduleEquals, type KarteiStore } from '../repository.js';
+import { scheduleEquals, type BlobLike, type KarteiStore } from '../repository.js';
 import type { CardSchedule, ReviewLog } from '../schema/entities.js';
 
 const baseNote = (deckId: string) => ({
@@ -508,10 +508,8 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
       });
 
       it('rejects update and delete of an unknown source', async () => {
-        await expect(
-          (async () => store.sources.update(newId(), { title: 'x' }))(),
-        ).rejects.toBeDefined();
-        await expect((async () => store.sources.softDelete(newId()))()).rejects.toBeDefined();
+        await expect(store.sources.update(newId(), { title: 'x' })).rejects.toBeDefined();
+        await expect(store.sources.softDelete(newId())).rejects.toBeDefined();
       });
     });
 
@@ -522,7 +520,14 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         hash: 'a'.repeat(64),
         ...extra,
       });
-      const blobOf = (text: string, type = 'image/webp') => new Blob([text], { type });
+      // real Blob of the runtime (no DOM types in core); stores keep it as is
+      const BlobCtor = (
+        globalThis as unknown as {
+          Blob: new (parts: string[], o: { type: string }) => BlobLike;
+        }
+      ).Blob;
+      const blobOf = (text: string, type = 'image/webp'): BlobLike =>
+        new BlobCtor([text], { type });
 
       it('stores metadata and blob, getBlob returns size and type', async () => {
         const id = newId();
