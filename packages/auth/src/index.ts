@@ -25,3 +25,15 @@ export {
 export { ipRateKey } from './limits/ip.js';
 export { RULES, type LimitResult, type LimitRule } from './limits/rules.js';
 export { createAuthLimiter, type AuthLimiter } from './limits/store.js';
+export {
+  AuthInternalError,
+  createAuth,
+  type AuthErrorCode,
+  type AuthOptions,
+  type AuthResult,
+  type AuthService,
+  type AuthUser,
+  type RequestMeta,
+  type SessionView,
+} from './service.js';
+export { invitationContext, linkSink, type InvitationContext, type LinkSink } from './context.js';
