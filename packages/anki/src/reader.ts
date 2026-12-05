@@ -24,8 +24,8 @@ const FIELD_SEP = '\x1f';
 const DUMMY_MARKER = 'Please update to the latest Anki version';
 
 export const DEFAULT_LIMITS: Required<ReadLimits> = {
-  maxEntryBytes: 512 * 1024 * 1024,
-  maxTotalBytes: 4 * 1024 * 1024 * 1024,
+  maxEntryBytes: 256 * 1024 * 1024,
+  maxTotalBytes: 8 * 1024 * 1024 * 1024,
 };
 
 const KEY_DEFAULT = {};

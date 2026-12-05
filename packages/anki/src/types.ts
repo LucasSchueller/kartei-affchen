@@ -144,9 +144,9 @@ export class AnkiError extends Error {
 
 /** Upper bounds against decompression bombs. Sizes are in bytes. */
 export interface ReadLimits {
-  /** Largest single zip entry or zstd output (default 512 MiB). */
+  /** Largest single zip entry or zstd output (default 256 MiB; lower it on mobile devices). */
   maxEntryBytes?: number;
-  /** Sum of the declared uncompressed sizes of all zip entries (default 4 GiB). */
+  /** Sum of the declared uncompressed sizes of all zip entries (default 8 GiB; a plausibility bound, not a memory guard). */
   maxTotalBytes?: number;
 }
 
