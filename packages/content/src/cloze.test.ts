@@ -228,3 +228,28 @@ describe('inline citations', () => {
     expect(html).toContain('cloze-revealed');
   });
 });
+
+describe('cloze rendering, individually revealed', () => {
+  const src = 'A {{c1::eins}} B {{c2::zwei}} C {{c1::drei::Hinweis}}';
+  const opts = (revealed: number[]) => ({
+    cloze: { active: 'all' as const, reveal: false, revealed },
+  });
+  it('numbers the hidden spans in document order', () => {
+    const html = renderMarkdown(src, opts([]));
+    expect(html).toContain('data-cloze="1" data-cloze-index="0">[…]');
+    expect(html).toContain('data-cloze="2" data-cloze-index="1">[…]');
+    expect(html).toContain('data-cloze="1" data-cloze-index="2">[Hinweis]');
+    expect(html).not.toContain('eins');
+  });
+  it('opens only the chosen index, even for a repeated cloze number', () => {
+    const html = renderMarkdown(src, opts([2]));
+    expect(html).toContain('cloze-revealed" data-cloze="1" data-cloze-index="2">drei');
+    expect(html).not.toContain('eins');
+    expect(html).not.toContain('zwei');
+  });
+  it('keeps the plain output free of the index attribute', () => {
+    expect(renderMarkdown(src, { cloze: { active: 'all', reveal: false } })).not.toContain(
+      'data-cloze-index',
+    );
+  });
+});
