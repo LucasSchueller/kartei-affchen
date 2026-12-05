@@ -70,6 +70,10 @@ const editNoteRoute = createRoute({
 const studyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/study/$deckId',
+  validateSearch: (search: Record<string, unknown>): { selection?: 'all' | 'mistakes' } =>
+    search['selection'] === 'all' || search['selection'] === 'mistakes'
+      ? { selection: search['selection'] }
+      : {},
   component: bounded.StudyPage,
 });
 

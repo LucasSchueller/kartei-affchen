@@ -285,6 +285,29 @@ describe.each<EnvKind>(['memory', 'dexie'])('acceptance scenarios (%s store)', (
     expect(await drain(env, mixed)).toEqual(['K1', 'H1', 'L1', 'H2', 'L2']);
   });
 
+  it('option selection replaces the configured selection for new plans only', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B'], { resumeInterrupted: false });
+    await env.store.decks.update(deck.id, {
+      overrides: { ...baseSettings, resumeInterrupted: false, selection: 'mistakes' },
+    });
+    const preset = controller(env, deck.id);
+    await preset.open();
+    expect(preset.getState()).toMatchObject({ status: 'finished', rated: 0 });
+
+    const quick = createSessionController({
+      store: env.store,
+      rootDeckId: deck.id,
+      clock: env.clock,
+      selection: 'all',
+    });
+    await quick.open();
+    expect(frontOf(quick.getState())).toBe('A');
+    expect(await env.store.decks.get(deck.id)).toMatchObject({
+      overrides: { selection: 'mistakes' },
+    });
+  });
+
   it('scenario 4: interruption after C offers resuming at D with the failure list', async () => {
     const env = await makeEnv(kind);
     const { deck } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E']);
@@ -655,6 +678,98 @@ describe.each<EnvKind>(['memory', 'dexie'])('controller behaviour (%s store)', (
     c.tick();
     await vi.waitFor(() => expect(c.getState().status).toBe('active'));
     expect(frontOf(c.getState())).toBe('A');
+  });
+
+  it('a tick during another operation is caught up, not lost', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A'], {
+      failedHandling: 'learningSteps',
+      learningSteps: ['1m'],
+    });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let gated = false;
+    const slow: KarteiStore = {
+      ...env.store,
+      reviews: {
+        ...env.store.reviews,
+        listByCard: async (id) => {
+          if (!gated) return env.store.reviews.listByCard(id);
+          await gate;
+          return []; // undo target log "missing": the undo ends without a state change
+        },
+      },
+    };
+    const c = createSessionController({ store: slow, rootDeckId: deck.id, clock: env.clock });
+    await c.open();
+    await rateNow(env, c, 1);
+    expect(c.getState().status).toBe('waiting');
+    gated = true;
+    const undoing = c.undo(); // busy until the gate opens; leaves the waiting state as it was
+    env.setNow(env.now() + 61_000);
+    c.tick(); // arrives while busy
+    release();
+    expect(await undoing).toBe(false);
+    // No further tick: the caught-up one must release the card.
+    await vi.waitFor(() => expect(c.getState().status).toBe('active'));
+    expect(frontOf(c.getState())).toBe('A');
+  });
+
+  it('undo reports false when nothing was undone', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B']);
+    const c = controller(env, deck.id);
+    await c.open();
+    expect(await c.undo()).toBe(false);
+    await rateNow(env, c, 2);
+    expect(await c.undo()).toBe(true);
+  });
+
+  it('dispose stops writing the snapshot, but an ongoing rating is finished', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B']);
+    let puts = 0;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let gated = false;
+    const watched: KarteiStore = {
+      ...env.store,
+      sessions: {
+        ...env.store.sessions,
+        put: (rec) => {
+          puts += 1;
+          return env.store.sessions.put(rec);
+        },
+      },
+      reviews: {
+        ...env.store.reviews,
+        record: async (log, after, before) => {
+          if (gated) await gate;
+          return env.store.reviews.record(log, after, before);
+        },
+      },
+    };
+    const c = createSessionController({ store: watched, rootDeckId: deck.id, clock: env.clock });
+    const opening = c.open();
+    c.dispose();
+    await opening.catch((e: unknown) => expect(e).toBeDefined());
+    expect(puts).toBe(0);
+
+    const d = createSessionController({ store: watched, rootDeckId: deck.id, clock: env.clock });
+    await d.open();
+    const before = puts;
+    gated = true;
+    d.reveal();
+    const rating = d.rate(2);
+    d.dispose();
+    release();
+    await rating;
+    expect(await env.store.reviews.listByCard(cards[0]!.id)).toHaveLength(1);
+    expect(puts).toBe(before + 1);
   });
 
   it('end() finishes the session and marks the snapshot', async () => {

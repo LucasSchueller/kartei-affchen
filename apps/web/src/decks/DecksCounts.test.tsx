@@ -3,13 +3,13 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryHistory } from '@tanstack/react-router';
 import type { KarteiStore } from '@kartei/core';
+import { createSessionController } from '@kartei/session';
 import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { App } from '../App';
 import { initI18n } from '../i18n';
 import { AppRouter, createAppRouter } from '../router';
 import { StoreProvider } from '../store/StoreProvider';
-import { createStudyStore } from '../study/studyStore';
 import { addBasicNote } from '../study/testUtils';
 
 let restore: () => void;
@@ -50,10 +50,11 @@ it('updates the deck counters live after adding a card and after a review', asyn
   await store.cards.update(cards[0]!.id, { suspended: false });
   await waitFor(() => counts().toHaveTextContent('0 fällig, 1 neu'));
 
-  const session = createStudyStore({ store, rootId: deck.id });
-  await session.start();
+  const session = createSessionController({ store, rootDeckId: deck.id });
+  await session.open();
   session.reveal();
   await session.rate(4);
+  session.dispose();
   expect((await store.cards.get(cards[0]!.id))!.schedule.reps).toBe(1);
   await waitFor(() => counts().toHaveTextContent('0 fällig, 0 neu'));
 });
