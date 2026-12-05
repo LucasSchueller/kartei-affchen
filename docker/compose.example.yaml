@@ -23,9 +23,10 @@ services:
       # Leer lassen, solange kein Mailanbieter eingerichtet ist (Links werden dann im Admin-Bereich angezeigt)
       SMTP_URL_FILE: "/run/secrets/smtp_url"
       MAIL_FROM: "Kartei-Äffchen <noreply@post.kartei.amoplex.de>"
-      # Betreibertexte für Impressum und Datenschutz (Markdown, höchstens 64 KB), liegen nur auf dem Server
-      LEGAL_IMPRINT_FILE: "/run/secrets/legal_imprint"
-      LEGAL_PRIVACY_FILE: "/run/secrets/legal_privacy"
+      # Optional: Betreibertexte für Impressum und Datenschutz (Markdown, höchstens 64 KB), nur auf dem Server.
+      # Erst einkommentieren (hier, bei secrets: und unten), wenn die Dateien existieren, sonst startet der Stack nicht.
+      # LEGAL_IMPRINT_FILE: "/run/secrets/legal_imprint"
+      # LEGAL_PRIVACY_FILE: "/run/secrets/legal_privacy"
       # Ab v0.2, nur wenn Login mit Google aktiv ist
       # GOOGLE_CLIENT_ID: "<id>"
       # GOOGLE_CLIENT_SECRET_FILE: "/run/secrets/google_client_secret"
@@ -34,8 +35,8 @@ services:
       - database_migration_url
       - auth_secret
       - smtp_url
-      - legal_imprint
-      - legal_privacy
+      # - legal_imprint
+      # - legal_privacy
     volumes:
       - media:/data/media
     ports:
@@ -90,9 +91,9 @@ secrets:
     file: ./secrets/auth_secret
   smtp_url:
     file: ./secrets/smtp_url
-  legal_imprint:
-    file: ./secrets/legal_imprint.md
-  legal_privacy:
-    file: ./secrets/legal_privacy.md
+  # legal_imprint:
+  #   file: ./secrets/legal_imprint.md
+  # legal_privacy:
+  #   file: ./secrets/legal_privacy.md
   postgres_password:
     file: ./secrets/postgres_password

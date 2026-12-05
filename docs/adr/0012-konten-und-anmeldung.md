@@ -119,7 +119,7 @@ Die Web-App meldet sich danach ab. Lokale Daten auf dem Gerät bleiben, solange 
 ### 7 · CSRF, Header, Proxy
 
 - **CSRF.** Für `POST`, `PUT`, `PATCH`, `DELETE` unter `/api/*` muss `Origin` gleich dem Origin von `BASE_URL` sein. Fehlt `Origin`, reicht `Sec-Fetch-Site: same-origin`, sonst 403 `csrf`. Dazu `Content-Type: application/json` Pflicht und Body höchstens 16 KB für `/api/auth/*` und `/api/admin/*`. `SameSite=Lax` ist die zweite Sicherung. Bearer-Anfragen ohne Cookie (ab M9) sind ausgenommen.
-- **Sicherheits-Header** (die in ADR 0003 angekündigte CSP) für HTML-Antworten: `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, dazu `X-Frame-Options: DENY`. Für `/api/*` zusätzlich `Cache-Control: no-store`. HSTS setzt der Proxy.
+- **Sicherheits-Header** (die in ADR 0003 angekündigte CSP) für HTML-Antworten: `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, dazu `X-Frame-Options: DENY`. Für `/api/*` zusätzlich `Cache-Control: no-store`. HSTS setzt der Proxy.
 - **Fehler und Logs.** `app.onError` und der Auth-Logger ersetzen Meldungen, die mit `Failed query` beginnen, durch `database query failed` plus Postgres-Code aus `cause`, weil Drizzle SQL und Parameter (Adressen, Hashes, Tokens) in die Meldung schreibt. Routen mit IDs im Pfad sind als Muster registriert (`/api/auth/sessions/:id`), Tokens stehen nie im Pfad.
 
 ### 8 · Schnittstelle `/api/auth/*` und `/api/admin/*`
@@ -174,3 +174,7 @@ Antworten JSON, Fehler einheitlich `{ "error": <code>, "retryAfterSeconds"?: num
 | Sitzungsdauer, Sperre | 60 Tage Sitzungsdauer, Sperre ab 10 Fehlversuchen, höchstens 60 Minuten Sperrzeit. Bestätigt. |
 | Erster Admin | Der Server-Koordinator legt ihn per `docker exec … cli.js invite` an und gibt Lucas den Link. |
 | Passwort-Mindestlänge | 7 Zeichen (Lucas: „7 reichen“). NIST SP 800-63B empfiehlt 8. Ausgleich: Argon2id, Rate Limits, Sperre, Prüfung gegen häufige Passwörter (Vorschlag). |
+
+## Nachtrag (K4): Content-Security-Policy
+
+Die Richtlinie in Abschnitt 7 ist um `'wasm-unsafe-eval'` in `script-src` ergänzt, weil sql.js im Anki-Import WebAssembly kompiliert (ohne die Direktive schlägt das in Browsern mit CSP fehl). `unsafe-eval` bleibt verboten. `blob:` bei `img-src` (Bilder als Object-URLs) und `worker-src` stand bereits dort. Zusätzlich steht `media-src 'self' blob:` für Audio und Video aus Object-URLs. Ein Test liefert die gebaute Web-App aus und prüft diese Direktiven. Die CSRF-Prüfung nimmt je Pfadpräfix eine Positivliste für `Content-Type` an (Standard JSON, `/api/media/upload` für tus ab M7 `application/offset+octet-stream`).

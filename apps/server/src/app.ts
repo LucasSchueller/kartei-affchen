@@ -5,7 +5,7 @@ import { buildHealthReport, type CheckDatabase } from './health.js';
 import { clientIpMiddleware, type ProxyVariables, type RemoteAddressGetter } from './proxy.js';
 import { redactDbError, silentLogger } from './logging.js';
 import { requestIdMiddleware, type RequestIdVariables } from './request-id.js';
-import { csrfGuard, jsonBodyLimit, securityHeaders } from './security.js';
+import { csrfGuard, type CsrfOptions, jsonBodyLimit, securityHeaders } from './security.js';
 import { staticHandler } from './static.js';
 
 export interface AppDeps {
@@ -15,6 +15,8 @@ export interface AppDeps {
   trustedProxies: readonly string[];
   /** Origin of `BASE_URL`; `Origin` of mutating `/api/*` requests must match it. */
   baseUrl?: string;
+  /** Allowed content types per `/api` prefix, see `csrfGuard` (tests, tus from M7). */
+  csrfContentTypes?: CsrfOptions['contentTypes'];
   /** Directory whose free space `/gesund` reports. */
   mediaDir: string;
   /** Value of `APP_VERSION`. */
@@ -74,7 +76,13 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       log.warn('proxy.untrusted_forwarded_for');
     }),
   );
-  app.use('/api/*', csrfGuard(deps.baseUrl));
+  app.use(
+    '/api/*',
+    csrfGuard(
+      deps.baseUrl,
+      deps.csrfContentTypes === undefined ? {} : { contentTypes: deps.csrfContentTypes },
+    ),
+  );
   app.use('/api/auth/*', jsonBodyLimit(AUTH_BODY_LIMIT));
   app.use('/api/admin/*', jsonBodyLimit(AUTH_BODY_LIMIT));
 

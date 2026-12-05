@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { LogEntry } from '@kartei/log';
 import { createApp, type AppDeps } from './app.js';
+import { defaultWebRoot } from './web-root.js';
 import { createServerLogger, redactDbError } from './logging.js';
 
 const BASE = 'https://kartei.example.org';
@@ -19,14 +20,14 @@ function capture() {
   return { lines, log, entries: () => lines.map((l) => JSON.parse(l) as LogEntry) };
 }
 
-function make(over: Partial<AppDeps> = {}) {
+function make(over: Partial<AppDeps> = {}, withBase = true) {
   return createApp({
     checkDatabase: () => Promise.resolve({ ok: true }),
     trustedProxies: ['10.0.0.0/8'],
     mediaDir: dir,
     version: 'test',
     webRoot: dir,
-    baseUrl: BASE,
+    ...(withBase ? { baseUrl: BASE } : {}),
     getRemoteAddress: () => '10.0.0.2',
     configure: (app) => {
       app.post('/api/x', (c) => c.json({ ok: true }));
@@ -103,6 +104,51 @@ describe('csrfGuard', () => {
   });
 });
 
+describe('csrfGuard content types per prefix', () => {
+  const app = () =>
+    make({
+      configure: (a) => {
+        a.post('/api/media/upload', (c) => c.json({ ok: true }));
+        a.post('/api/x', (c) => c.json({ ok: true }));
+      },
+      csrfContentTypes: { '/api/media/upload': ['application/offset+octet-stream'] },
+    });
+  const post = (path: string, type: string) =>
+    app().request(path, {
+      method: 'POST',
+      headers: { origin: BASE, 'content-type': type },
+      body: 'x',
+    });
+
+  it('accepts only the listed type under the prefix', async () => {
+    expect((await post('/api/media/upload', 'application/offset+octet-stream')).status).toBe(200);
+    expect((await post('/api/media/upload', 'application/json')).status).toBe(415);
+  });
+
+  it('keeps JSON as default elsewhere, and Origin applies under the prefix too', async () => {
+    expect((await post('/api/x', 'application/json')).status).toBe(200);
+    expect((await post('/api/x', 'application/offset+octet-stream')).status).toBe(415);
+    const res = await app().request('/api/media/upload', {
+      method: 'POST',
+      headers: {
+        origin: 'https://evil.example',
+        'content-type': 'application/offset+octet-stream',
+      },
+      body: 'x',
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it('never treats Authorization as a session when a cookie is present', async () => {
+    const res = await app().request('/api/x', {
+      method: 'POST',
+      headers: { authorization: 'Bearer t', cookie: 's=1', 'content-type': 'application/json' },
+      body: '{}',
+    });
+    expect(res.status).toBe(403);
+  });
+});
+
 describe('body limit', () => {
   it('rejects more than 16 KB on /api/auth/* with 413, accepts less', async () => {
     const headers = { origin: BASE, 'content-type': 'application/json' };
@@ -118,6 +164,55 @@ describe('body limit', () => {
       body: 'x'.repeat(16 * 1024),
     });
     expect(ok.status).toBe(200);
+  });
+});
+
+describe('/api/admin body limit and missing BASE_URL', () => {
+  it('rejects more than 16 KB on /api/admin/*', async () => {
+    const app = make({
+      configure: (a) => {
+        a.post('/api/admin/x', (c) => c.json({ ok: true }));
+      },
+    });
+    const headers = { origin: BASE, 'content-type': 'application/json' };
+    const big = await app.request('/api/admin/x', {
+      method: 'POST',
+      headers,
+      body: 'x'.repeat(16 * 1024 + 1),
+    });
+    expect(big.status).toBe(413);
+  });
+
+  it('runs without BASE_URL: reads work, Origin never matches, same-origin fetches pass', async () => {
+    const app = make({}, false);
+    expect((await app.request('/api/x')).status).toBe(200);
+    expect((await app.request('/api/x', json({}, { origin: BASE }))).status).toBe(403);
+    expect(
+      (await app.request('/api/x', json({}, { 'sec-fetch-site': 'same-origin' }))).status,
+    ).toBe(200);
+  });
+});
+
+describe('CSP against the built web app', () => {
+  it('serves the real index.html with a CSP that fits the app', async () => {
+    const res = await make({ webRoot: defaultWebRoot() }).request('/');
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('<script type="module"');
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/); // no inline scripts
+    const csp = res.headers.get('content-security-policy') ?? '';
+    const directive = (name: string) =>
+      csp
+        .split(';')
+        .map((d) => d.trim().split(/\s+/))
+        .find(([n]) => n === name) ?? [];
+    expect(directive('img-src')).toEqual(expect.arrayContaining(["'self'", 'blob:', 'data:']));
+    expect(directive('worker-src')).toEqual(expect.arrayContaining(["'self'", 'blob:']));
+    expect(directive('script-src')).toEqual(
+      expect.arrayContaining(["'self'", "'wasm-unsafe-eval'"]),
+    );
+    expect(directive('manifest-src')).toContain("'self'");
+    expect(directive('script-src')).not.toContain("'unsafe-inline'");
   });
 });
 
@@ -181,6 +276,7 @@ describe('Failed query scrubbing', () => {
     const wrapped = new Error('Failed query: insert … params: a@b.c', { cause });
     const out = redactDbError(wrapped) as Error & { code?: string };
     expect(out.code).toBe('23505');
+    expect(out.message).toBe('database query failed');
     expect(out.message).not.toContain('a@b.c');
     const plain = new Error('boom');
     expect(redactDbError(plain)).toBe(plain);

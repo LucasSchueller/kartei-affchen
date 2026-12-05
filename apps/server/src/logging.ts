@@ -50,7 +50,7 @@ export function logConfigWarnings(log: Logger, config: Config): void {
 export function redactDbError(err: unknown): unknown {
   if (!(err instanceof Error)) return err;
   if (!/Failed query|params:/.test(err.message)) return err;
-  const out = new Error('Failed query (details removed)');
+  const out = new Error('database query failed');
   out.name = err.name;
   if (err.stack !== undefined) {
     const at = err.stack.indexOf('\n    at ');

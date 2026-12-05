@@ -6,13 +6,13 @@ const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 /** CSP for the HTML shell. Inline styles stay allowed because React sets `style` attributes. */
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'", // sql.js (Anki import) compiles WebAssembly
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "font-src 'self'",
   "connect-src 'self'",
-  "worker-src 'self'",
+  "worker-src 'self' blob:", // service worker, import workers
   "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -22,15 +22,40 @@ export const CONTENT_SECURITY_POLICY = [
 
 const isApi = (path: string): boolean => path === '/api' || path.startsWith('/api/');
 
+/** Options of {@link csrfGuard}. */
+export interface CsrfOptions {
+  /**
+   * Allowed `Content-Type` values (media type only) per path prefix for requests with a body.
+   * The longest matching prefix wins; paths without a match use `['application/json']`.
+   * Example: `{ '/api/media/upload': ['application/offset+octet-stream'] }` for tus (M7).
+   */
+  contentTypes?: Readonly<Record<string, readonly string[]>>;
+}
+
+const DEFAULT_TYPES: readonly string[] = ['application/json'];
+
 /**
  * CSRF protection for state-changing `/api/*` requests (ADR 0012 section 7).
- * `Origin` must equal the origin of `BASE_URL`; without `Origin` only
- * `Sec-Fetch-Site: same-origin` passes, else 403 `csrf`. Requests that carry a body need
- * `Content-Type: application/json`, else 415. Bearer requests without a cookie are exempt.
+ * `Origin` must equal the origin of `BASE_URL` for all of `/api/*`; without `Origin` only
+ * `Sec-Fetch-Site: same-origin` passes, else 403 `csrf`. Requests that carry a body need an
+ * allowed `Content-Type` (default JSON, see {@link CsrfOptions}), else 415.
  * Without a `baseUrl` no `Origin` can match, so only the `Sec-Fetch-Site` path remains.
+ *
+ * Bearer requests without a cookie are exempt (browsers never add `Authorization` on their
+ * own, so it is no CSRF vector). `Authorization` is never treated as a session: sessions
+ * only come from the cookie, and a request with a cookie is always checked.
  */
-export function csrfGuard(baseUrl: string | undefined): MiddlewareHandler {
+export function csrfGuard(
+  baseUrl: string | undefined,
+  options: CsrfOptions = {},
+): MiddlewareHandler {
   const expected = baseUrl === undefined ? null : new URL(baseUrl).origin;
+  const prefixes = Object.entries(options.contentTypes ?? {}).sort(
+    (a, b) => b[0].length - a[0].length,
+  );
+  const typesFor = (path: string): readonly string[] =>
+    prefixes.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))?.[1] ??
+    DEFAULT_TYPES;
   return async (c, next) => {
     if (!MUTATING.has(c.req.method) || !isApi(c.req.path)) return next();
 
@@ -53,7 +78,8 @@ export function csrfGuard(baseUrl: string | undefined): MiddlewareHandler {
       c.req.header('content-type') !== undefined;
     if (hasBody) {
       const type = (c.req.header('content-type') ?? '').split(';')[0]?.trim().toLowerCase();
-      if (type !== 'application/json') return c.json({ error: 'unsupported_media_type' }, 415);
+      if (type === undefined || !typesFor(c.req.path).includes(type))
+        return c.json({ error: 'unsupported_media_type' }, 415);
     }
     return next();
   };
