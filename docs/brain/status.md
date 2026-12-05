@@ -18,8 +18,8 @@ nichts
 * Nächste Nachricht (005) nach dem Release: Release ist draußen, Sicherungsreihenfolge (001 Punkt 8) und spätere Punkte (001 Punkt 9) nachreichen.
 
 ## Nächste Schritte
-1. Lucas: `v0.0.1` vom M0-Stand `364c9be` nach `main` releasen, Workflow abwarten, ghcr-Paket öffentlich stellen.
-2. Lucas: danach `v0.0.2` vom aktuellen `dev` releasen.
+1. Lucas: PR #2 (`release/v0.0.1`, M0) mit Merge-Commit zusammenführen, Workflow abwarten, ghcr-Paket öffentlich stellen. Koordinator setzt danach Tag `v0.0.1` auf den Merge-Commit (falls erlaubt, sonst Lucas).
+2. Lucas: danach PR #3 (`release/v0.0.2`, M1) zusammenführen, Tag `v0.0.2`. Merge über die API ist dem Koordinator nicht erlaubt (Sicherheitsprüfung), PRs anlegen schon.
 3. Lucas: Workflow `release` manuell auf `test/ci-red-check` starten (muss bei Unit-Tests abbrechen, kein Image), danach Branch löschen.
 4. Koordinator: Server-Nachricht 005 schreiben, sobald `v0.0.1` gebaut ist.
 5. M2 planen: Architekt (Opus) für Sitzungs-Engine nach Konzept 4.2 und Abnahmeszenarien 1 bis 5 aus Konzept 12. Dabei aus dem M1-Review übernehmen:
