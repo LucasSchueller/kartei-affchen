@@ -3,12 +3,13 @@
 ## Offen
 
 * 2026-12-05 · Melli · (Umfang „Nur Fehler“) Zählen Karten auch, die in der Fehlerrunde später gekonnt wurden? Annahme in ADR 0008: ja. Stand: Best Practice wird recherchiert, noch keine Antwort.
-* 2026-12-05 · Melli · (M3, neu formuliert, a) Auswahlfragen: Soll die App nach „Prüfen“ selbst bewerten, oder reicht eine hervorgehobene Empfehlung, die du mit einem Tipp bestätigst? Die bisherige Frage wurde nicht verstanden. Annahme bis zur Antwort: nur Empfehlung, Bewertung bleibt bei dir.
-* 2026-12-05 · Melli · (M3, neu formuliert, b) „Nur Kern lernen“: Die Antwort „ausgeblendet“ ist mehrdeutig. Meint sie (1) Vertiefungskarten aus der Runde nehmen oder (2) den Vertiefungsinhalt auf der Karte einklappen? Bisherige Annahme aus dem Plan: Filter der Sitzung und des Zählers, also Option 1.
 * 2026-12-05 · Lucas · Mailanbieter (Kriterien in Konzept 9.4), wird später entschieden.
 * 2026-12-05 · Lucas · Zeitpunkt für das Apple-Entwicklerkonto (spätestens M9).
 
 ## Beantwortet
+
+* 2026-12-05 · Melli · (M3) Auswahlfragen: App zeigt nach „Prüfen“ eine hervorgehobene Empfehlung, Melli bestätigt mit einem Tipp. **Antwort:** „find ich gut mit Tipp“. Folge: aktuelles Verhalten (C13) bleibt.
+* 2026-12-05 · Melli · (M3) „Nur Kern lernen“: **Antwort:** einstellbar. Folge: bleibt die Einstellung „Ebenen lernen“ pro Preset (C8/C10, Filter von Sitzung und Zähler); Einklappen von Vertiefungsinhalt innerhalb einer Karte ist nicht vorgesehen, bei Bedarf später.
 
 - 2026-12-05 · Lucas · `konva` und `react-konva` (MIT) als Abhängigkeiten nur im Editor-Chunk? Ja (Plan M3, Frage 7).
 - 2026-12-05 · Lucas · TipTap erst in M8, in M3 Markdown-Textfelder mit Werkzeugleiste? Ja (Plan M3, Frage 8, ADR 0010 Abschnitt 10).
