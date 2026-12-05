@@ -5,7 +5,10 @@ import {
   DeckSchema,
   NoteSchema,
   PresetSchema,
+  KarteiError,
   ReviewLogSchema,
+  StoredSessionSchema,
+  toKarteiError,
   UserSettingsSchema,
   buildDeckTree,
   canMoveDeck,
@@ -13,6 +16,7 @@ import {
   descendantIds,
   newId,
   positionBetween,
+  reviewLogEquals,
   scheduleEquals,
   type Card,
   type CardSchedule,
@@ -23,6 +27,7 @@ import {
   type Note,
   type Preset,
   type ReviewLog,
+  type StoredSession,
   type Subscribable,
   type UserSettings,
 } from '@kartei/core';
@@ -35,6 +40,8 @@ export interface OpenDexieStoreOptions {
   now?: () => Date;
   /** Called when another tab upgrades the database or blocks our upgrade; the app shows a reload hint. */
   onVersionChange?: () => void;
+  /** Called with the same events as `store.onFatal` (also those before the store is returned). */
+  onFatal?: (e: KarteiError) => void;
 }
 
 interface MetaRow {
@@ -54,6 +61,7 @@ class KarteiDb extends Dexie {
   declare notes: Table<Note, string>;
   declare cards: Table<Card, string>;
   declare reviewLogs: Table<ReviewLog, string>;
+  declare sessions: Table<StoredSession, string>;
 }
 
 const NEW_SCHEDULE: CardSchedule = {
@@ -68,6 +76,91 @@ const NEW_SCHEDULE: CardSchedule = {
   scheduledDays: 0,
   learningStep: 0,
 };
+
+/** Name of the error or of any error nested in `inner`/`cause` (Dexie wraps the original). */
+function errorNames(e: unknown): string[] {
+  const names: string[] = [];
+  let cur: unknown = e;
+  for (let i = 0; i < 5 && cur && typeof cur === 'object'; i++) {
+    const o = cur as { name?: unknown; inner?: unknown; cause?: unknown };
+    if (typeof o.name === 'string') names.push(o.name);
+    cur = o.inner ?? o.cause;
+  }
+  return names;
+}
+
+/**
+ * `validation` from a ZodError without the error itself as `cause`: issues can quote stored
+ * content and key names from user data. Only the number of issues and the deepest path stay.
+ */
+function validationError(e: unknown): KarteiError {
+  let issues: readonly { path?: readonly unknown[] }[] = [];
+  let cur: unknown = e;
+  for (let i = 0; i < 5 && cur && typeof cur === 'object'; i++) {
+    const o = cur as { name?: unknown; issues?: unknown; inner?: unknown; cause?: unknown };
+    if (o.name === 'ZodError' && Array.isArray(o.issues)) {
+      issues = o.issues as typeof issues;
+      break;
+    }
+    cur = o.inner ?? o.cause;
+  }
+  const depth = issues.reduce((m, x) => Math.max(m, x.path?.length ?? 0), 0);
+  return new KarteiError('validation', 'stored or given data is invalid', {
+    details: { issues: issues.length, depth },
+  });
+}
+
+/** Maps Dexie/IndexedDB failures to the error model of ADR 0009; other errors pass through. */
+export function translateError(e: unknown): unknown {
+  if (e instanceof KarteiError) return e;
+  const names = errorNames(e);
+  const has = (n: string): boolean => names.includes(n);
+  // Dexie reports a full disk as AbortError with the quota error as `inner`
+  if (has('QuotaExceededError')) {
+    return new KarteiError('storage_quota', 'storage quota exceeded', { cause: e });
+  }
+  if (has('VersionError') || has('DatabaseClosedError')) {
+    return new KarteiError('version_change', 'database was closed or upgraded', {
+      cause: e,
+      retryable: true,
+    });
+  }
+  if (has('OpenFailedError') || has('MissingAPIError')) {
+    return new KarteiError('storage_unavailable', 'local storage is not available', {
+      cause: e,
+    });
+  }
+  // never include the issues: they may quote stored content
+  if (has('ZodError')) return validationError(e);
+  return e;
+}
+
+/**
+ * Wraps every repository method so rejections and synchronous throws are translated. Not
+ * `async` on purpose: results stay Dexie promises, so `liveQuery` keeps observing (see
+ * docs/brain/wissen/dexie.md).
+ */
+function guarded<T extends object>(repo: T): T {
+  const out: Record<string, unknown> = {};
+  for (const [k, fn] of Object.entries(repo)) {
+    out[k] =
+      typeof fn === 'function'
+        ? (...args: unknown[]): unknown => {
+            try {
+              const r = (fn as (...a: unknown[]) => unknown)(...args);
+              return typeof (r as { then?: unknown } | null)?.then === 'function'
+                ? Dexie.Promise.resolve(r as PromiseLike<unknown>).then(undefined, (e: unknown) => {
+                    throw translateError(e);
+                  })
+                : r;
+            } catch (e) {
+              throw translateError(e);
+            }
+          }
+        : fn;
+  }
+  return out as T;
+}
 
 const USER_KEY = 'userSettings';
 const DEVICE_KEY = 'deviceId';
@@ -137,18 +230,42 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     last = Math.max(clock().getTime(), last + 1);
     return new Date(last).toISOString();
   };
-  const notify = (): void => o.onVersionChange?.();
+  const fatalListeners = new Set<(e: KarteiError) => void>();
+  if (o.onFatal) fatalListeners.add(o.onFatal);
+  const fatal = (e: KarteiError): void => {
+    for (const l of [...fatalListeners]) l(e);
+  };
   db.on('versionchange', () => {
     db.close();
-    notify();
+    o.onVersionChange?.();
+    fatal(
+      new KarteiError('version_change', 'another tab upgraded the database', { retryable: true }),
+    );
     return false;
   });
-  db.on('blocked', notify);
-  await db.open();
+  db.on('blocked', () => {
+    o.onVersionChange?.();
+    fatal(
+      new KarteiError('blocked', 'database upgrade is blocked by another tab', { retryable: true }),
+    );
+  });
+  try {
+    await db.open();
+  } catch (e) {
+    throw toKarteiError(translateError(e));
+  }
 
   const check = <T>(schema: Parser<T>, value: unknown): T => schema.parse(value);
   const rw = <R>(fn: () => Promise<R>): Promise<R> =>
-    db.transaction('rw', [db.meta, db.decks, db.presets, db.notes, db.cards, db.reviewLogs], fn);
+    db
+      .transaction(
+        'rw',
+        [db.meta, db.decks, db.presets, db.notes, db.cards, db.reviewLogs, db.sessions],
+        fn,
+      )
+      .catch((e: unknown) => {
+        throw translateError(e);
+      });
   const ro = <R>(fn: () => Promise<R>): Promise<R> => db.transaction('r', [db.meta], fn);
 
   const alive = <T extends { deletedAt: string | null }>(x: T | undefined): T | undefined =>
@@ -236,7 +353,7 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     return { ...DEFAULT_USER_SETTINGS, updatedAt: '1970-01-01T00:00:00.000Z' };
   }
 
-  const store: KarteiStore = {
+  const raw: KarteiStore = {
     decks: {
       list: () => liveDecks(),
       get: async (id) => alive(await db.decks.get(id)),
@@ -344,16 +461,41 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         (await db.reviewLogs.where('at').aboveOrEqual(atIso).toArray()).sort((a, b) =>
           a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1,
         ),
+      listBySession: async (sessionId) =>
+        (await db.reviewLogs.where('sessionId').equals(sessionId).toArray()).sort((a, b) =>
+          a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1,
+        ),
       record: (log, after, expectedBefore) =>
         rw(async () => {
           const entry = check(ReviewLogSchema, log);
-          const card = await need(db.cards, entry.cardId);
-          // the log is the source of truth: always appended, even if the state is stale
-          await db.reviewLogs.add(entry);
-          if (!scheduleEquals(card.schedule, expectedBefore)) return 'stale' as const;
-          await db.cards.put(check(CardSchema, { ...card, schedule: after, updatedAt: now() }));
-          return 'ok' as const;
+          // same id, other content: a bug or id collision; nothing is written (ADR 0008)
+          const known = await db.reviewLogs.get(entry.id);
+          if (known && !reviewLogEquals(known, entry)) {
+            throw new KarteiError('conflict', 'review log id exists with different content');
+          }
+          const card = await db.cards.get(entry.cardId);
+          if (!card) return 'gone' as const;
+          // the log is the source of truth: appended once (idempotent over id), even if stale
+          const fresh = known === undefined;
+          if (fresh) await db.reviewLogs.add(entry);
+          const note = await db.notes.get(card.noteId);
+          if (card.deletedAt !== null || !note || note.deletedAt !== null) return 'gone' as const;
+          if (scheduleEquals(card.schedule, expectedBefore)) {
+            await db.cards.put(check(CardSchema, { ...card, schedule: after, updatedAt: now() }));
+            return 'ok' as const;
+          }
+          // a retry after the state was already applied is not stale
+          return !fresh && scheduleEquals(card.schedule, after)
+            ? ('ok' as const)
+            : ('stale' as const);
         }),
+    },
+    sessions: {
+      get: (rootDeckId) => db.sessions.get(rootDeckId),
+      put: async (record) => {
+        await db.sessions.put(check(StoredSessionSchema, record));
+      },
+      delete: (rootDeckId) => db.sessions.delete(rootDeckId),
     },
     settings: {
       getUser: () => ro(() => readUser()),
@@ -380,14 +522,28 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
       subscribe(observer) {
         const sub = liveQuery(query).subscribe({
           next: (v) => observer.next(v),
-          error: (e: unknown) => observer.error?.(e),
+          error: (e: unknown) => observer.error?.(translateError(e)),
         });
         return { unsubscribe: () => sub.unsubscribe() };
       },
     }),
+    onFatal: (listener) => {
+      fatalListeners.add(listener);
+      return () => void fatalListeners.delete(listener);
+    },
     close: () => db.close(),
   };
 
+  const store: KarteiStore = {
+    ...raw,
+    decks: guarded(raw.decks),
+    presets: guarded(raw.presets),
+    notes: guarded(raw.notes),
+    cards: guarded(raw.cards),
+    reviews: guarded(raw.reviews),
+    settings: guarded(raw.settings),
+    sessions: guarded(raw.sessions),
+  };
   await store.settings.getDeviceId();
   return store;
 }

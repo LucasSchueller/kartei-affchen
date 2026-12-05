@@ -2,7 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Level, LogEntry } from '@kartei/log';
 import { createApp, type AppDeps } from './app.js';
+import { createServerLogger } from './logging.js';
 
 let root: string;
 let webRoot: string;
@@ -32,6 +34,13 @@ beforeAll(() => {
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
+
+/** Logger that records the JSON lines the stdout sink would write. */
+function capture(level: Level = 'info') {
+  const lines: string[] = [];
+  const log = createServerLogger(level, (l) => lines.push(l));
+  return { lines, log, entries: () => lines.map((l) => JSON.parse(l) as LogEntry) };
+}
 
 function make(over: Partial<AppDeps> = {}) {
   return createApp({
@@ -86,14 +95,14 @@ describe('/gesund', () => {
   });
 
   it('answers HEAD without a body and is not access-logged', async () => {
-    const lines: string[] = [];
-    const app = make({ accessLog: (l) => lines.push(l) });
+    const { lines, log } = capture();
+    const app = make({ log });
     const res = await app.request('/gesund', { method: 'HEAD' });
     expect(res.status).toBe(200);
     expect(await res.text()).toBe('');
     await app.request('/x');
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('"/x"');
+    expect(lines[0]).toContain('"route":"/x"');
   });
 });
 
@@ -217,21 +226,91 @@ describe('path traversal', () => {
   });
 });
 
-describe('client IP', () => {
-  it('is exposed to the access log, honouring trusted proxies only', async () => {
-    const lines: string[] = [];
-    const app = make({
-      accessLog: (l) => lines.push(l),
-      getRemoteAddress: (c) => c.req.header('x-test-remote'),
+describe('access log and request ID', () => {
+  const remote = (c: { req: { header(n: string): string | undefined } }) =>
+    c.req.header('x-test-remote');
+
+  it('writes exactly one JSON line with reqId, status and ms, without the query string', async () => {
+    const { log, lines, entries } = capture();
+    const res = await make({ log }).request('/api/x?token=abc123&q=Secret');
+    expect(res.status).toBe(404);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toContain('abc123');
+    expect(lines[0]).not.toContain('Secret');
+    const e = entries()[0];
+    expect(e).toMatchObject({
+      level: 'info',
+      msg: 'request',
+      scope: 'server',
+      fields: { method: 'GET', route: '/api/*', status: 404 },
     });
-    await app.request('/a', {
-      headers: { 'x-test-remote': '10.0.0.2', 'x-forwarded-for': '198.51.100.9' },
+    expect(typeof e?.fields['ms']).toBe('number');
+    expect(e?.fields['reqId']).toBe(res.headers.get('x-request-id'));
+  });
+
+  it('never logs headers or bodies', async () => {
+    const { log, lines } = capture('debug');
+    await make({ log }).request('/api/x', {
+      method: 'POST',
+      headers: { authorization: 'Bearer abc-secret', cookie: 'sid=cookie-secret' },
+      body: 'body-secret',
     });
-    await app.request('/b', {
-      headers: { 'x-test-remote': '203.0.113.7', 'x-forwarded-for': '1.1.1.1' },
+    expect(lines.join('\n')).not.toMatch(/abc-secret|cookie-secret|body-secret/);
+  });
+
+  it('creates a UUIDv7 per request and sets the response header', async () => {
+    const app = make();
+    const a = (await app.request('/x')).headers.get('x-request-id');
+    const b = (await app.request('/x')).headers.get('x-request-id');
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(b).not.toBe(a);
+  });
+
+  it('takes over X-Request-Id from a trusted proxy only', async () => {
+    const { log, entries } = capture();
+    const app = make({ log, getRemoteAddress: remote });
+    const trusted = await app.request('/a', {
+      headers: { 'x-test-remote': '10.0.0.2', 'x-request-id': 'proxy-id-12345' },
     });
-    expect(lines[0]).toMatch(/^198\.51\.100\.9 GET "\/a" 200/);
-    expect(lines[1]).toMatch(/^203\.0\.113\.7 GET "\/b" 200/);
+    const foreign = await app.request('/b', {
+      headers: { 'x-test-remote': '203.0.113.7', 'x-request-id': 'proxy-id-12345' },
+    });
+    expect(trusted.headers.get('x-request-id')).toBe('proxy-id-12345');
+    expect(foreign.headers.get('x-request-id')).not.toBe('proxy-id-12345');
+    expect(entries().map((e) => e.fields['reqId'])).toEqual([
+      'proxy-id-12345',
+      foreign.headers.get('x-request-id'),
+    ]);
+  });
+
+  it('replaces malformed IDs even from trusted proxies and keeps the 128 character limit', async () => {
+    const app = make({ getRemoteAddress: remote });
+    for (const bad of ['short', 'x'.repeat(129), 'has space here', 'umlaut-\u00e4-id']) {
+      const res = await app.request('/a', {
+        headers: { 'x-test-remote': '10.0.0.2', 'x-request-id': bad },
+      });
+      expect(res.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+    }
+    const max = 'a'.repeat(128);
+    const ok = await app.request('/a', {
+      headers: { 'x-test-remote': '10.0.0.2', 'x-request-id': max },
+    });
+    expect(ok.headers.get('x-request-id')).toBe(max);
+  });
+});
+
+describe('log levels', () => {
+  it('warn and error suppress access lines, debug and info keep them', async () => {
+    for (const level of ['warn', 'error'] as const) {
+      const c = capture(level);
+      await make({ log: c.log }).request('/x');
+      expect(c.lines).toHaveLength(0);
+    }
+    for (const level of ['debug', 'info'] as const) {
+      const c = capture(level);
+      await make({ log: c.log }).request('/x');
+      expect(c.lines).toHaveLength(1);
+    }
   });
 });
 
@@ -251,28 +330,37 @@ describe('hardening', () => {
     expect((await make().request('/x/.well-known/apple-app-site-association')).status).toBe(404);
   });
 
-  it('escapes control characters in the access log path', async () => {
-    const lines: string[] = [];
-    await make({ accessLog: (l) => lines.push(l) }).request('/a%0Afake%20line%1B');
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).not.toContain('\n');
-    expect(lines[0]).toContain('\\n');
+  it('escapes control characters in the logged route', async () => {
+    const c = capture();
+    await make({ log: c.log }).request('/a%0Afake%20line%1B');
+    expect(c.lines).toHaveLength(1);
+    expect(c.lines[0]).not.toContain('\n');
+    expect(c.entries()[0]?.fields['route']).toContain('\n');
   });
 
-  it('logs unexpected errors with stack and answers 500 JSON', async () => {
-    const logged: string[] = [];
+  it('answers unexpected errors with 500 { error, requestId } and logs the same ID without secrets', async () => {
+    const { log, lines, entries } = capture();
     const app = make({
-      errorLog: (m) => logged.push(m),
-      getRemoteAddress: () => {
-        throw new Error('boom');
-      },
+      log,
+      configure: (a) =>
+        a.get('/boom/:id', () => {
+          throw new Error('boom postgres://user:pw-secret@db/x?password=hunter2');
+        }),
     });
-    const res = await app.request('/lernen', { headers: { authorization: 'Bearer secret-token' } });
+    const res = await app.request('/boom/42?token=zzz', {
+      headers: { authorization: 'Bearer secret-token' },
+    });
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: 'internal_error' });
-    expect(logged).toHaveLength(1);
-    expect(logged[0]).toContain('boom');
-    expect(logged[0]).toContain('at ');
-    expect(logged[0]).not.toContain('secret-token');
+    const body = (await res.json()) as { error: string; requestId: string };
+    expect(body.error).toBe('internal_error');
+    expect(body.requestId).toBe(res.headers.get('x-request-id'));
+    const err = entries().find((e) => e.level === 'error');
+    expect(err).toMatchObject({
+      msg: 'unhandled request error',
+      fields: { reqId: body.requestId, route: '/boom/:id', method: 'GET' },
+      err: { name: 'Error' },
+    });
+    expect(err?.err?.stack).toContain('at ');
+    expect(lines.join('\n')).not.toMatch(/pw-secret|hunter2|secret-token|zzz/);
   });
 });

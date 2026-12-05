@@ -48,22 +48,22 @@ Kein `FORCE`: Eigentümer und Superuser umgehen RLS ohnehin, Datenmigrationen so
 
 **Tests** (`packages/db/src/*.integration.test.ts`, Teil von `pnpm test:integration`):
 
-* *Leere Datenbank:* `runMigrations` auf frischer DB, danach ein zweites Mal (muss nichts tun). Rollenattribute prüfen. Schema-Prüfung: jede Tabelle in `public` hat RLS, eine Policy für `kartei_app` und die vier Rechte, oder steht in `RLS_EXEMPT`. In M0 legt der Test dafür eine Probe-Tabelle mit `ownedByUser()` an und zeigt: ohne `app.user_id` 0 Zeilen, mit fremder ID 0 Zeilen, Schreiben fremder `user_id` scheitert.
-* *Stand des letzten Releases:* Basis ist der höchste Tag `v*`, der von `HEAD` erreichbar ist, aber nicht auf `HEAD` zeigt (`git tag --merged HEAD --no-contains HEAD --list 'v*' --sort=-v:refname`). Der Test holt `packages/db/migrations` dieses Tags per `git archive` in ein Temp-Verzeichnis, migriert damit eine frische DB, legt Beispielzeilen an und migriert dann mit dem aktuellen Ordner. Zusätzlich: jede Migrationsdatei des Tags ist im aktuellen Stand unverändert. Gibt es keinen Tag (vor `v0.0.1`) oder enthält er noch keinen Migrationsordner, ist die Basis leer und der Fall gleicht dem ersten. Die Meldung nennt die verwendete Basis. CI braucht dafür `fetch-depth: 0`.
-* *Reihenfolge:* Zeitstempel im Drizzle-Journal steigen streng (Drizzle überspringt sonst Migrationen mit älterem Zeitstempel still).
-* *Aufräum-Schutz:* Neue Migrationen seit der Basis mit `DROP COLUMN`, `DROP TABLE`, `RENAME` oder `ALTER COLUMN … TYPE` brauchen den Kommentar `-- aufräumen: <was> ungenutzt seit vX.Y.Z`. Der Reviewer prüft, dass das genannte Release diese Stelle wirklich nicht mehr nutzt.
+- _Leere Datenbank:_ `runMigrations` auf frischer DB, danach ein zweites Mal (muss nichts tun). Rollenattribute prüfen. Schema-Prüfung: jede Tabelle in `public` hat RLS, eine Policy für `kartei_app` und die vier Rechte, oder steht in `RLS_EXEMPT`. In M0 legt der Test dafür eine Probe-Tabelle mit `ownedByUser()` an und zeigt: ohne `app.user_id` 0 Zeilen, mit fremder ID 0 Zeilen, Schreiben fremder `user_id` scheitert.
+- _Stand des letzten Releases:_ Basis ist der höchste Tag `v*`, der von `HEAD` erreichbar ist, aber nicht auf `HEAD` zeigt (`git tag --merged HEAD --no-contains HEAD --list 'v*' --sort=-v:refname`). Der Test holt `packages/db/migrations` dieses Tags per `git archive` in ein Temp-Verzeichnis, migriert damit eine frische DB, legt Beispielzeilen an und migriert dann mit dem aktuellen Ordner. Zusätzlich: jede Migrationsdatei des Tags ist im aktuellen Stand unverändert. Gibt es keinen Tag (vor `v0.0.1`) oder enthält er noch keinen Migrationsordner, ist die Basis leer und der Fall gleicht dem ersten. Die Meldung nennt die verwendete Basis. CI braucht dafür `fetch-depth: 0`.
+- _Reihenfolge:_ Zeitstempel im Drizzle-Journal steigen streng (Drizzle überspringt sonst Migrationen mit älterem Zeitstempel still).
+- _Aufräum-Schutz:_ Neue Migrationen seit der Basis mit `DROP COLUMN`, `DROP TABLE`, `RENAME` oder `ALTER COLUMN … TYPE` brauchen den Kommentar `-- aufräumen: <was> ungenutzt seit vX.Y.Z`. Der Reviewer prüft, dass das genannte Release diese Stelle wirklich nicht mehr nutzt.
 
 **„Erweitern, dann aufräumen“.** Neue Spalten nullable oder mit Default, neue Tabellen jederzeit. Umbenennen nur als neue Spalte plus Doppelschreiben, Lesen umstellen im nächsten Release, Löschen frühestens im übernächsten.
 
 ## Alternativen
 
-* Rolle per Init-Skript auf dem Server anlegen: ein Handgriff mehr für den Server-Chat, Passwort an zwei Stellen.
-* Grants an eine feste Gruppenrolle und frei wählbarer Login-Name: flexibler, aber dynamisches SQL in Migrationen. Fester Name `kartei_app` reicht.
-* Klartext-Passwort per `format('%L')`: einfacher, landet aber bei Fehlern im Postgres-Log.
-* Laufender Gegentest mit dem vorigen Image gegen die neue DB: bester Nachweis der Rückwärtsverträglichkeit, lohnt erst mit echten Nutzertabellen (prüfen in M5).
+- Rolle per Init-Skript auf dem Server anlegen: ein Handgriff mehr für den Server-Chat, Passwort an zwei Stellen.
+- Grants an eine feste Gruppenrolle und frei wählbarer Login-Name: flexibler, aber dynamisches SQL in Migrationen. Fester Name `kartei_app` reicht.
+- Klartext-Passwort per `format('%L')`: einfacher, landet aber bei Fehlern im Postgres-Log.
+- Laufender Gegentest mit dem vorigen Image gegen die neue DB: bester Nachweis der Rückwärtsverträglichkeit, lohnt erst mit echten Nutzertabellen (prüfen in M5).
 
 ## Folgen
 
-* `kartei_owner` braucht Superuser oder `CREATEROLE`. Mit dem offiziellen Postgres-Image ist das gegeben.
-* Drizzle-Migrationen laufen in einer Transaktion, also kein `CREATE INDEX CONCURRENTLY`. Bei unseren Datenmengen unkritisch.
-* Konflikte im Drizzle-Journal zwischen zwei Feature-Branches löst der zweite Branch durch neues Generieren auf aktuellem `dev`.
+- `kartei_owner` braucht Superuser oder `CREATEROLE`. Mit dem offiziellen Postgres-Image ist das gegeben.
+- Drizzle-Migrationen laufen in einer Transaktion, also kein `CREATE INDEX CONCURRENTLY`. Bei unseren Datenmengen unkritisch.
+- Konflikte im Drizzle-Journal zwischen zwei Feature-Branches löst der zweite Branch durch neues Generieren auf aktuellem `dev`.

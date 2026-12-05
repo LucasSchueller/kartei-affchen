@@ -1,6 +1,6 @@
 {
   "name": "kartei-affchen",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.0",
@@ -14,7 +14,7 @@
     "typecheck": "turbo run typecheck //#typecheck:root",
     "typecheck:root": "tsc -p tsconfig.json",
     "test": "turbo run test",
-    "test:integration": "turbo run test:integration",
+    "test:integration": "turbo run test:integration --concurrency=1",
     "test:e2e": "playwright test --pass-with-no-tests",
     "verify": "scripts/verify.sh",
     "smoke": "scripts/smoke.sh",

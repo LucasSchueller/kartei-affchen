@@ -1,4 +1,5 @@
-import { buildDeckTree, type Deck } from '@kartei/core';
+import { buildDeckTree } from './tree.js';
+import type { Deck } from './schema/entities.js';
 import { describe, expect, it } from 'vitest';
 import {
   flattenTree,
@@ -7,7 +8,7 @@ import {
   positionForPlan,
   projectDrag,
   withoutDescendants,
-} from './treeMoves';
+} from './treeMoves.js';
 
 function deck(id: string, parentId: string | null, position: string): Deck {
   return {

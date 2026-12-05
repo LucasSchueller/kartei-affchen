@@ -7,6 +7,15 @@ import reactHooks from 'eslint-plugin-react-hooks';
 const TEXT_ATTRS =
   '/^(aria-label|aria-description|aria-placeholder|aria-roledescription|aria-valuetext|title|placeholder|alt)$/';
 
+const SILENT_MESSAGE = 'Silent catch is forbidden (ADR 0009): rethrow, return a result or log.';
+export const SILENT_CATCH = [
+  // also matches blocks that only contain comments (comments are not statements)
+  'CatchClause > BlockStatement[body.length=0]',
+  "CallExpression[callee.property.name='catch'][arguments.length=1] > ArrowFunctionExpression[params.length=0][body.type='BlockStatement'][body.body.length=0]",
+  "CallExpression[callee.property.name='catch'][arguments.length=1] > ArrowFunctionExpression[params.length=0][body.type='Identifier'][body.name='undefined']",
+  "CallExpression[callee.property.name='catch'][arguments.length=1] > ArrowFunctionExpression[params.length=0][body.type='UnaryExpression'][body.operator='void']",
+].map((selector) => ({ selector, message: SILENT_MESSAGE }));
+
 export default tseslint.config(
   { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', '**/.turbo/**', 'private/**'] },
   ...tseslint.configs.recommendedTypeChecked,
@@ -16,6 +25,13 @@ export default tseslint.config(
     },
   },
   { files: ['**/*.js', '**/*.mjs'], ...tseslint.configs.disableTypeChecked },
+  {
+    // ADR 0009: no silent catch. A catch must rethrow, return a result or log.
+    rules: {
+      'no-empty': ['error', { allowEmptyCatch: false }],
+      'no-restricted-syntax': ['error', ...SILENT_CATCH],
+    },
+  },
   {
     files: ['apps/web/**/*.tsx', 'apps/web/**/*.ts'],
     plugins: { 'react-hooks': reactHooks },
@@ -38,6 +54,7 @@ export default tseslint.config(
       // attributes that are shown or read aloud are checked by selector instead.
       'no-restricted-syntax': [
         'error',
+        ...SILENT_CATCH,
         ...[
           `JSXAttribute[name.name=${TEXT_ATTRS}] > Literal`,
           `JSXAttribute[name.name=${TEXT_ATTRS}] > JSXExpressionContainer > Literal`,

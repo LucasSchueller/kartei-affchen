@@ -6,7 +6,9 @@ import { parseFields } from '@kartei/card-types';
 import { cardTypeRegistry } from '../card-types/registry';
 import { NoteList, type NoteItem } from './NoteList';
 import { useStore } from '../store/StoreProvider';
+import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
+import { DeckSettingsPanel } from '../presets/DeckSettingsPanel';
 
 function summaryOf(note: Note): string | undefined {
   const def = cardTypeRegistry.get(note.type);
@@ -47,7 +49,8 @@ export function DeckPage() {
     try {
       setError(false);
       await store.notes.softDelete(note.id);
-    } catch {
+    } catch (err) {
+      logActionError('decks', err);
       setError(true);
     }
   }
@@ -85,7 +88,8 @@ export function DeckPage() {
         const cardId = items.find((i) => i.note.id === change.id)?.firstCardId;
         if (cardId) await store.cards.update(cardId, { position: change.position });
       }
-    } catch {
+    } catch (err) {
+      logActionError('decks', err);
       setError(true);
     }
   }
@@ -123,6 +127,7 @@ export function DeckPage() {
               {t('note.saveError')}
             </p>
           )}
+          <DeckSettingsPanel deckId={deckId} />
           {items.length === 0 && <p>{t('note.empty')}</p>}
           {items.length > 0 && (
             <NoteList

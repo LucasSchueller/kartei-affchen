@@ -85,12 +85,12 @@ async function connect(
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const client = new pg.Client({ connectionString: url });
-    client.on('error', () => undefined);
+    client.on('error', () => logger.warn('database connection error'));
     try {
       await client.connect();
       return client;
     } catch (err) {
-      await client.end().catch(() => undefined);
+      await client.end().catch(() => logger.warn('closing the failed connection failed'));
       if (Date.now() >= deadline) throw err;
       logger.warn('database not reachable yet, retrying');
       await sleep(1000);
@@ -117,7 +117,11 @@ async function acquireLock(
   }
 }
 
-async function ensureRole(client: pg.Client, password: string): Promise<void> {
+async function ensureRole(
+  client: pg.Client,
+  password: string,
+  logger: MigrationLogger,
+): Promise<void> {
   const verifier = scramVerifier(password);
   if (!SCRAM_FORMAT.test(verifier)) throw new Error('invalid SCRAM verifier');
   // Validated against SCRAM_FORMAT: no quote characters possible.
@@ -134,7 +138,8 @@ async function ensureRole(client: pg.Client, password: string): Promise<void> {
       await client.query('COMMIT');
       return;
     } catch (err) {
-      await client.query('ROLLBACK').catch(() => undefined);
+      // the original cause is rethrown below; a failed rollback is only logged
+      await client.query('ROLLBACK').catch(() => logger.warn('rollback failed'));
       const code = (err as { code?: string }).code;
       if (attempt >= 3 || code === undefined || !ROLE_RETRY_CODES.has(code)) throw err;
       await sleep(100 * attempt);
@@ -142,9 +147,9 @@ async function ensureRole(client: pg.Client, password: string): Promise<void> {
   }
 }
 
-async function verifyAppRole(appUrl: string): Promise<void> {
+async function verifyAppRole(appUrl: string, logger: MigrationLogger): Promise<void> {
   const client = new pg.Client({ connectionString: appUrl });
-  client.on('error', () => undefined);
+  client.on('error', () => logger.warn('role check connection error'));
   await client.connect();
   try {
     const res = await client.query<{
@@ -159,7 +164,7 @@ async function verifyAppRole(appUrl: string): Promise<void> {
       throw Object.assign(new Error('unsafe runtime role'), { code: 'ROLE_CHECK' });
     }
   } finally {
-    await client.end().catch(() => undefined);
+    await client.end().catch(() => logger.warn('closing the role check connection failed'));
   }
 }
 
@@ -181,13 +186,13 @@ export async function runMigrations(options: RunMigrationsOptions): Promise<void
     await acquireLock(client, options.lockTimeoutMs ?? 120_000, logger);
     locked = true;
     step = 'role';
-    await ensureRole(client, password);
+    await ensureRole(client, password, logger);
     step = 'migrate';
     await migrate(drizzle(client), {
       migrationsFolder: options.migrationsFolder ?? migrationsFolder,
     });
     step = 'verify';
-    await verifyAppRole(options.appUrl);
+    await verifyAppRole(options.appUrl, logger);
     logger.info('migrations done');
   } catch (err) {
     const error = new MigrationError(step, err);
@@ -196,9 +201,11 @@ export async function runMigrations(options: RunMigrationsOptions): Promise<void
   } finally {
     if (client) {
       if (locked) {
-        await client.query('SELECT pg_advisory_unlock($1)', [LOCK_KEY]).catch(() => undefined);
+        await client
+          .query('SELECT pg_advisory_unlock($1)', [LOCK_KEY])
+          .catch(() => logger.warn('releasing the migration lock failed'));
       }
-      await client.end().catch(() => undefined);
+      await client.end().catch(() => logger.warn('closing the connection failed'));
     }
   }
 }

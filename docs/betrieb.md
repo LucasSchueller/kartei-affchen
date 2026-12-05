@@ -11,11 +11,24 @@ Was der Server braucht, um Kartei-Äffchen zu betreiben. Ausführliche Begründu
 
 Nur `kartei-app` wird vom Reverse Proxy angesprochen (`kartei.amoplex.de` → Port 3000, TLS am Proxy). Watchtower aktualisiert nur `kartei-app`.
 
+## Server-Setup (Stand 2026-12-05)
+
+* **Host:** Strato, Deutschland. Eigene VM mit Debian 13 und Docker Compose, Architektur `amd64`. Die App läuft in einer eigenen VM im internen Netz.
+* **Reverse Proxy:** NPMplus auf einem eigenen Rechner, nicht auf der App-VM. Das Compose-Netz reicht dafür nicht, der Proxy erreicht die App über das interne Netz.
+* **Port:** Der App-Port wird auf der internen IP der App-VM veröffentlicht (`<interne IP der App-VM>:3000:3000`, nicht `127.0.0.1`). In der VM ist er per Firewall nur für die IP des Proxys offen. Proxy-Ziel: `http://<interne IP der App-VM>:3000`.
+* **Vor dem Proxy** liegt nichts weiter (Cloudflare nur als DNS). `X-Forwarded-For` hat also genau eine vertraute Stufe, die IP des Proxys.
+* **Proxy-Host** für `kartei.amoplex.de`: Force HTTPS, HSTS (2 Jahre), Let's-Encrypt-Zertifikat, `client_max_body_size 16m`, `proxy_request_buffering off` (tus-Stücke von ca. 5 MB), `proxy_read_timeout 300s`.
+* **Kompression:** macht der Proxy (brotli, gzip). Die App komprimiert nicht.
+* **Watchtower:** `ghcr.io/nicholas-fedor/watchtower:1.23.0` (Fork, Label `com.centurylinklabs.watchtower.enable` bleibt gültig). Prüft alle 5 Minuten, aktualisiert nur Container mit diesem Label. `kartei-db` ist ausgenommen.
+* **Geheimnisse:** Dateien unter `./secrets`, übergeben als `<NAME>_FILE`. `smtp_url` ist eine leere Datei.
+
 ## Image-Tags, Deployment und Rollback
 
 Der Workflow `.github/workflows/release.yml` läuft bei Push auf `main` und manuell. Er pusht nach grünem Smoke-Test genau das getestete Image mit drei Tags, `latest` zuletzt: `sha-<7 Zeichen>`, `<version>` (aus `package.json`) und `latest`. Watchtower beobachtet `latest`. Ein manueller Lauf pusht nie. Die Version in `/gesund` lautet `<version>+<sha7>`.
 
 Rollback: im Compose-File auf dem Server das Image von `:latest` auf ein älteres `:sha-<kurz>` (oder `:<version>`) setzen und `docker compose up -d kartei-app` ausführen. Das ist wegen „erweitern, dann aufräumen“ (ADR 0002) mit der migrierten Datenbank verträglich. Watchtower dabei für `kartei-app` pausieren, sonst holt es wieder `latest`. Danach den Fehler auf einem Feature-Branch beheben und über `dev` neu releasen.
+
+Fehlstart: Watchtower aktualisiert ohne Freigabe, und ein Start, der fehlschlägt (etwa wegen einer neuen Pflichtvariable oder einer fehlerhaften Migration), lässt die App stehen. Der alte Container bleibt dabei nicht erhalten. Der Rückweg ist dann das Setzen von `:sha-<kurz>` des letzten guten Stands, und das braucht einen Eingriff auf dem Server.
 
 ## Pfade
 
@@ -39,7 +52,8 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 | `DATABASE_URL` | ja | | Laufzeit-Rolle `kartei_app` (Name fest), ohne Superuser und ohne `BYPASSRLS` |
 | `DATABASE_MIGRATION_URL` | ja | | Eigentümer-Rolle, nur für Migrationen beim Start |
 | `AUTH_SECRET` | ab M5 | | mindestens 32 zufällige Bytes |
-| `TRUSTED_PROXIES` | ja | | IPs oder CIDR-Netze, kommagetrennt, deren `X-Forwarded-For` vertraut wird |
+| `TRUSTED_PROXIES` | ja | | IPs oder CIDR-Netze, kommagetrennt, deren `X-Forwarded-For` vertraut wird. Auf dem Server nur die IP des Proxys |
+| `LOG_LEVEL` | nein | `info` | `debug`, `info`, `warn` oder `error`; ungültige Werte verhindern den Start. Mit `warn` entfallen die Zugriffszeilen |
 | `REGISTRATION_MODE` | nein | `invite` | `invite` oder `open` |
 | `ADMIN_EMAILS` | ab M5 | | kommagetrennte Mailadressen mit Admin-Rechten |
 | `MEDIA_DIR` | nein | `/data/media` | Ablage der Mediendateien, `/gesund` meldet den freien Platz dort |
@@ -48,6 +62,22 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | nein (ab v0.2) | | Login mit Google |
 
 Leere Werte (auch leere Secret-Dateien) gelten als nicht gesetzt. Optionale Variablen werden geprüft, sobald sie gesetzt sind. `APP_VERSION` setzt das Image selbst. Einzelheiten in `docs/adr/0003-server-konfiguration-gesundheit.md`.
+
+Neue Pflichtvariablen werden dem Server-Koordinator mindestens einen Release vorher angekündigt. Watchtower aktualisiert ohne Freigabe, ein Image ohne die neue Variable würde die App sonst sofort lahmlegen.
+
+## Logs
+
+Der Server schreibt JSON-Zeilen nach stdout (`docker logs kartei-app`), eine pro Ereignis:
+
+```json
+{"t":"2026-12-05T12:00:00.000Z","level":"info","scope":"server","msg":"request","fields":{"reqId":"0194f0c2-7a3b-7c1d-8e2f-5a6b7c8d9e0f","method":"GET","route":"/api/*","status":404,"ms":3}}
+```
+
+* `fields.reqId` entspricht dem Antwort-Header `X-Request-Id`; Fehlerantworten (500) enthalten sie als `requestId`. Ein eingehender `X-Request-Id` (8 bis 128 Zeichen aus `A-Za-z0-9._-`) wird nur von Absendern aus `TRUSTED_PROXIES` übernommen, sonst vergibt der Server eine UUIDv7.
+* Protokolliert werden nie Query-Strings, Header, Cookies, Bodies oder Zugangsdaten (auch nicht in `DATABASE_URL`). `/gesund` erzeugt keine Zugriffszeilen.
+* Unerwartete Fehler erscheinen mit `"level":"error"`, `"msg":"unhandled request error"` und dem Objekt `err` (`name`, gekürzte `message`, `stack`) auf oberster Ebene neben `fields`. `route` ist das Routenmuster (z. B. `/boom/:id`), bei unbekannten Pfaden der Pfad ohne Query.
+* Die Client-IP steht bewusst nicht im Zugriffslog.
+* Auf dem Server werden die Container-Logs auf 3 × 10 MB rotiert. `LOG_LEVEL=debug` nur vorübergehend setzen.
 
 ## Lokale Entwicklung und Prüfung
 
@@ -67,6 +97,9 @@ Leere Werte (auch leere Secret-Dateien) gelten als nicht gesetzt. Optionale Vari
 ## Sicherung und Wiederherstellung
 
 * **Sichern:** zuerst `pg_dump` der Datenbank, danach den Medienordner kopieren. Mediendateien sind unveränderlich und nach ihrem SHA-256 benannt, deshalb ist diese Reihenfolge immer konsistent. Überzählige Dateien schaden nicht.
+* **Auf dem Server:** täglich um 03:40 erst `pg_dump` der Datenbank `kartei` im Custom-Format, dann ein tar des Volumes `media`. Aufbewahrung 14 Tage in der App-VM. Zusätzlich das nächtliche VM-Backup des Hosts (3 Stände).
+* **Noch nicht außer Haus:** Die Sicherungen liegen nur im selben Rechenzentrum und sind unverschlüsselt. Verschlüsselung und Ablage außer Haus folgen mit der Sicherung für den ganzen Server.
+* **Offen:** Ein vollständiger Wiederherstellungstest steht noch aus. Der erste Dump ist lesbar (`pg_restore --list`, 2026-12-05).
 * **Zurückspielen:** zuerst Medien, dann Datenbank. Danach erkennen die Geräte über `instance_id` und Server-Nummer einen älteren Stand und bieten die Wiederherstellung vom Gerät an (Konzept 9.5).
 
 ## Ausfälle

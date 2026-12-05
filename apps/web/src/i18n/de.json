@@ -21,6 +21,74 @@
   "route": {
     "notFound": "Diese Seite gibt es nicht."
   },
+  "errors": {
+    "not_found": {
+      "title": "Nicht gefunden",
+      "body": "Der gesuchte Eintrag existiert nicht (mehr).",
+      "action": "Erneut versuchen"
+    },
+    "gone": {
+      "title": "Eintrag wurde gelöscht",
+      "body": "Die Karte oder der Stapel wurde inzwischen gelöscht. Deine bisherigen Bewertungen bleiben erhalten.",
+      "action": "Erneut versuchen"
+    },
+    "stale": {
+      "title": "Daten waren veraltet",
+      "body": "Die Daten wurden zwischenzeitlich in einem anderen Tab geändert und werden neu berechnet.",
+      "action": "Erneut versuchen"
+    },
+    "validation": {
+      "title": "Gespeicherte Daten sind ungültig",
+      "body": "Ein Eintrag im lokalen Speicher hat ein unerwartetes Format. Der Fehlerbericht hilft bei der Suche.",
+      "action": "Erneut versuchen"
+    },
+    "storage_quota": {
+      "title": "Der Speicher ist voll",
+      "body": "Auf diesem Gerät ist kein Speicherplatz mehr frei. Deine letzte Eingabe bleibt in dieser Ansicht erhalten, solange der Tab offen ist. Schaffe Platz und versuche es erneut.",
+      "action": "Erneut versuchen"
+    },
+    "storage_unavailable": {
+      "title": "Der lokale Speicher ist nicht verfügbar",
+      "body": "Der Browser erlaubt keinen lokalen Speicher, zum Beispiel im privaten Modus. Ohne ihn kann nichts gespeichert werden.",
+      "action": "Erneut versuchen"
+    },
+    "version_change": {
+      "title": "Die Datenbank wurde aktualisiert",
+      "body": "Die lokale Datenbank wurde in einem anderen Tab auf eine neuere Version gebracht. Lade die Seite neu, um weiterzumachen.",
+      "action": "Seite neu laden"
+    },
+    "blocked": {
+      "title": "Ein anderer Tab blockiert die Aktualisierung",
+      "body": "Ein anderes Fenster der App hält die alte Datenbankversion offen. Schließe die anderen Tabs und lade die Seite neu.",
+      "action": "Seite neu laden"
+    },
+    "conflict": {
+      "title": "Konflikt beim Speichern",
+      "body": "Der Eintrag existiert bereits mit anderem Inhalt. Es wurde nichts überschrieben.",
+      "action": "Erneut versuchen"
+    },
+    "network": {
+      "title": "Keine Verbindung",
+      "body": "Der Server ist nicht erreichbar. Lernen und Bearbeiten funktionieren trotzdem offline.",
+      "action": "Erneut versuchen"
+    },
+    "unknown": {
+      "title": "Etwas ist schiefgelaufen",
+      "body": "Ein unerwarteter Fehler ist aufgetreten. Deine gespeicherten Karten sind nicht betroffen.",
+      "action": "Erneut versuchen"
+    }
+  },
+  "errorReport": {
+    "title": "Fehlerbericht",
+    "intro": "Dieser Bericht wird nur auf diesem Gerät erzeugt und nicht gesendet. Er enthält keine Karteninhalte. Du kannst ihn kopieren oder herunterladen und selbst weitergeben.",
+    "show": "Fehlerbericht ansehen",
+    "loading": "Bericht wird erstellt …",
+    "failed": "Der Bericht konnte nicht erstellt werden.",
+    "copy": "Kopieren",
+    "download": "Herunterladen",
+    "copied": "Bericht kopiert.",
+    "copyFailed": "Kopieren war nicht möglich. Markiere den Text oder lade den Bericht herunter."
+  },
   "color": {
     "amber": "Bernstein",
     "red": "Rot",
@@ -72,16 +140,10 @@
     "front": "Vorderseite",
     "back": "Rückseite",
     "reveal": "Aufdecken",
-    "again": "Nochmal",
-    "hard": "Schwer",
-    "good": "Gut",
-    "easy": "Leicht",
-    "remaining_one": "Noch {{count}} Karte",
-    "remaining_other": "Noch {{count}} Karten",
     "doneTitle": "Geschafft!",
     "doneBody_one": "{{count}} Karte gelernt.",
     "doneBody_other": "{{count}} Karten gelernt.",
-    "nextCard": "Nächste Karte in {{interval}}.",
+    "nextCard": "Nächste Karte in {{interval}}",
     "nothingDue": "Gerade ist nichts fällig.",
     "unsupported": "Dieser Kartentyp kann noch nicht gelernt werden.",
     "error": "Die Lernkarten konnten nicht geladen werden.",
@@ -95,7 +157,53 @@
       "days": "{{count}} T.",
       "months": "{{count}} Mon.",
       "years": "{{count}} J."
-    }
+    },
+    "rating": {
+      "binary": {
+        "no": "Nicht gewusst",
+        "yes": "Gewusst"
+      },
+      "four": {
+        "again": "Nochmal",
+        "hard": "Schwer",
+        "good": "Gut",
+        "easy": "Leicht"
+      },
+      "confidence5": {
+        "none": "Gar nicht",
+        "barely": "Kaum",
+        "half": "Teilweise",
+        "good": "Gut",
+        "perfect": "Perfekt"
+      }
+    },
+    "progress": "Karte {{position}} von {{total}}",
+    "round": "Fehlerrunde {{round}}",
+    "openFailures_one": "{{count}} Fehler offen",
+    "openFailures_other": "{{count}} Fehler offen",
+    "undo": "Rückgängig",
+    "undone": "Die letzte Bewertung wurde zurückgenommen.",
+    "resume": {
+      "title": "Unterbrochene Sitzung",
+      "continue": "Weitermachen bei Karte {{position}} von {{total}}",
+      "restart": "Neu beginnen"
+    },
+    "countdown": "Noch {{time}}",
+    "notice": {
+      "removedCard": "Eine Karte wurde gelöscht und aus der Sitzung entfernt.",
+      "snapshotFailed": "Der Zwischenstand konnte nicht gespeichert werden. Die Sitzung läuft weiter, lässt sich nach einer Unterbrechung aber nicht fortsetzen."
+    },
+    "leaveUnsaved": "Die Bewertung ist noch nicht gespeichert. Seite trotzdem verlassen?",
+    "saveBlocked": "Bewerten und Rückgängig sind gesperrt, bis das Speichern geklappt hat.",
+    "failedCount_one": "{{count}} Karte war zwischendurch falsch.",
+    "failedCount_other": "{{count}} Karten waren zwischendurch falsch.",
+    "quick": {
+      "label": "Auswahl",
+      "preset": "Nach Einstellungen",
+      "all": "Ganzer Stapel",
+      "mistakes": "Nur Fehler"
+    },
+    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück."
   },
   "cardTypes": {
     "basic": {
@@ -146,6 +254,173 @@
       "over": "{{name}} liegt über {{target}}.",
       "end": "{{name}} abgelegt.",
       "cancel": "Verschieben von {{name}} abgebrochen."
+    }
+  },
+  "presets": {
+    "title": "Presets",
+    "link": "Presets",
+    "intro": "Ein Preset bündelt Einstellungen für das Lernen. Stapel erben es von ihrem Elternstapel und können einzelne Werte überschreiben.",
+    "listLabel": "Presets",
+    "empty": "Noch keine Presets.",
+    "newName": "Name des neuen Presets",
+    "create": "Preset anlegen",
+    "defaultPreset": "Standard-Preset",
+    "noDefaultPreset": "Keines (eingebaute Werte)",
+    "isDefault": "Standard",
+    "delete": "{{name}} löschen",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "deleteBody": "Stapel, die dieses Preset nutzen, behandeln es danach wie „erben“: Sie übernehmen die Werte vom Elternstapel oder vom Standard.",
+    "deletedPreset": "Gelöschtes Preset (wird wie erben behandelt)",
+    "deleteConfirm": "Löschen",
+    "backToList": "Zurück zu den Presets",
+    "notFound": "Dieses Preset existiert nicht (mehr).",
+    "name": "Name",
+    "rename": "Umbenennen",
+    "saveError": "Die Änderung konnte nicht gespeichert werden.",
+    "unsetHint": "Nicht gesetzte Werte zeigen den eingebauten Standard.",
+    "deckSettings": "Lerneinstellungen",
+    "deckPreset": "Preset für diesen Stapel",
+    "inheritParent": "Vom Elternstapel erben",
+    "inheritDefault": "Vom Standard erben",
+    "group": {
+      "session": "Sitzung",
+      "rating": "Bewertung",
+      "planning": "Planung",
+      "display": "Anzeige"
+    },
+    "tier": {
+      "kern": "Kern",
+      "vertiefung": "Vertiefung"
+    },
+    "filter": {
+      "tags": "Tags (mit Komma trennen)",
+      "cardTypes": "Kartentypen (mit Komma trennen)"
+    },
+    "override": {
+      "switch": "Für diesen Stapel überschreiben",
+      "switchFor": "{{field}} für diesen Stapel überschreiben"
+    },
+    "source": {
+      "label": "Herkunft: {{source}}",
+      "default": "vom Standard",
+      "defaultPreset": "vom Standard-Preset „{{preset}}“",
+      "inherited": "geerbt von Stapel „{{deck}}“ (Preset „{{preset}}“)",
+      "own": "eigenes Preset „{{preset}}“",
+      "overrideHere": "für diesen Stapel überschrieben",
+      "overrideAncestor": "geerbt von Stapel „{{deck}}“ (dort überschrieben)"
+    },
+    "error": {
+      "required": "Bitte einen Wert eingeben.",
+      "int": "Bitte eine ganze Zahl eingeben.",
+      "positive": "Bitte eine Zahl größer als 0 eingeben.",
+      "retention": "Die Behaltensquote muss zwischen 70 und 97 Prozent liegen.",
+      "steps": "Lernschritte bestehen aus Zahl und Einheit, zum Beispiel 1m, 10m, 1d (m = Minuten, h = Stunden, d = Tage).",
+      "stepsEmpty": "Mindestens ein Lernschritt ist nötig.",
+      "invalid": "Dieser Wert ist nicht erlaubt.",
+      "nameRequired": "Der Name darf nicht leer sein."
+    },
+    "field": {
+      "selection": {
+        "label": "Auswahl der Karten"
+      },
+      "order": {
+        "label": "Reihenfolge"
+      },
+      "subdeckMode": {
+        "label": "Unterstapel"
+      },
+      "failedHandling": {
+        "label": "Umgang mit Fehlern"
+      },
+      "failedAfterN": {
+        "label": "Wiederholung nach so vielen Karten"
+      },
+      "learningSteps": {
+        "label": "Lernschritte",
+        "hint": "Zahl und Einheit, mit Komma getrennt, zum Beispiel 1m, 10m (m, h, d)."
+      },
+      "mistakesScope": {
+        "label": "Fehler aus"
+      },
+      "mistakesDays": {
+        "label": "Fehler der letzten Tage"
+      },
+      "filter": {
+        "label": "Filter"
+      },
+      "maxRetryRounds": {
+        "label": "Höchstzahl Runden",
+        "hint": "Leer lassen für unbegrenzt, bis alles gekonnt ist. 0 bedeutet keine Wiederholung."
+      },
+      "offScheduleRunsAffectFsrs": {
+        "label": "Läufe außerhalb des Plans zählen für FSRS"
+      },
+      "resumeInterrupted": {
+        "label": "Unterbrochene Sitzung fortsetzen"
+      },
+      "ratingScheme": {
+        "label": "Bewertungsschema"
+      },
+      "desiredRetention": {
+        "label": "Gewünschte Behaltensquote in Prozent",
+        "hint": "Zwischen 70 und 97."
+      },
+      "newPerDay": {
+        "label": "Neue Karten pro Tag"
+      },
+      "reviewLimitPerDay": {
+        "label": "Wiederholungen pro Tag (Höchstzahl)"
+      },
+      "showTier": {
+        "label": "Angezeigte Ebenen"
+      },
+      "autoLinkGlossary": {
+        "label": "Glossar automatisch verlinken"
+      },
+      "studyLinkedOnFail": {
+        "label": "Verknüpfte Karten bei Fehlern mitlernen"
+      },
+      "buryRelated": {
+        "label": "Verwandte Karten am selben Tag zurückstellen"
+      }
+    },
+    "option": {
+      "selection": {
+        "due": "Fällige Karten",
+        "all": "Alle Karten",
+        "mistakes": "Fehlerkarten",
+        "filter": "Nach Filter"
+      },
+      "order": {
+        "fixed": "Feste Reihenfolge",
+        "random": "Zufällig",
+        "interleaved": "Abwechselnd gemischt",
+        "due": "Nach Fälligkeit"
+      },
+      "subdeckMode": {
+        "sequential": "Nacheinander",
+        "mixed": "Gemischt"
+      },
+      "failedHandling": {
+        "endOfRun": "Am Ende des Durchgangs",
+        "afterNCards": "Nach einigen Karten",
+        "learningSteps": "Mit Lernschritten",
+        "none": "Nicht wiederholen"
+      },
+      "mistakesScope": {
+        "lastRun": "Letzter Durchgang",
+        "days": "Letzte Tage"
+      },
+      "ratingScheme": {
+        "binary": "Gekonnt / nicht gekonnt",
+        "four": "Vier Stufen",
+        "confidence5": "Sicherheit in fünf Stufen"
+      },
+      "autoLinkGlossary": {
+        "off": "Aus",
+        "first": "Erstes Vorkommen",
+        "all": "Alle Vorkommen"
+      }
     }
   }
 }

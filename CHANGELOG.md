@@ -2,6 +2,30 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## 0.0.3 · 2026-12-05
+
+Meilenstein M2 (Sitzungs-Engine): Lernsitzungen nach Konzept 4.2.
+
+### Features
+
+- `packages/session`: Sitzungs-Engine mit Auswahl (fällig, neu, nur Fehler, Filter, außer der Reihe), Reihenfolge (fest, zufällig, verschachtelt, nach Fälligkeit), Unterstapel nacheinander oder gemischt, Fehlerrunden (Ende des Durchgangs, nach N Karten, Lernschritte, gar nicht), Höchstzahl Runden, „zählt für FSRS“.
+- Sitzungen werden lokal gespeichert und lassen sich nach Unterbrechung oder Absturz fortsetzen, ohne dass eine Bewertung fehlt oder doppelt zählt.
+- Rückgängig der letzten Bewertung, auch auf dem Abschlussbildschirm. Protokolle werden nie gelöscht, eine Rücknahme ist selbst ein Protokoll.
+- Bewertungsschemata mit 2, 4 oder 5 Stufen.
+- Einstellungen als Presets mit Vererbung im Stapelbaum und Überschreiben pro Stapel.
+- Fehlerbehandlung: Fehlercodes, verständliche Meldungen mit „Erneut versuchen“, lokaler Fehlerbericht zum Kopieren oder Herunterladen ohne Lerninhalte.
+- Logging: `@kartei/log`, strukturierte JSON-Logs auf dem Server mit Request-ID, neue optionale Variable `LOG_LEVEL` (Standard `info`).
+
+### Qualität
+
+- Abnahmeszenarien 1 bis 5 aus Konzept 12 laufen als Tests gegen beide Speicher, Szenario 1 zusätzlich im Browser.
+- Lokale Datenbank Version 3 (nur neue Tabellen und Indizes).
+- Integrationstests laufen nacheinander.
+
+### Hinweis zum Zurückrollen
+
+Ältere Versionen kennen Rücknahme-Protokolle (`kind: 'undo'`) nicht. Läuft nach einem Zurückrollen auf 0.0.2 eine Neuberechnung, kann eine zurückgenommene Bewertung wieder zählen. Der Server ist nicht betroffen (keine Server-Migration).
+
 ## 0.0.2 · 2026-12-05
 
 Meilenstein M1 (Lokaler Kern): Stapel und Basis-Karten lokal anlegen und mit FSRS lernen, ganz ohne Server.

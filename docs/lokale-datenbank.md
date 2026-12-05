@@ -8,9 +8,9 @@ Umsetzung von ADR 0006 in `packages/storage-dexie`. Die Schnittstelle (`KarteiSt
 const store = await openDexieStore({ name?, indexedDB?, IDBKeyRange?, now?, onVersionChange? });
 ```
 
-* Standardname `kartei-affchen`. Beim ersten Öffnen entsteht die `deviceId` (UUIDv7, Tabelle `meta`).
-* `onVersionChange` meldet, dass ein anderer Tab die Datenbank hochgestuft hat oder das eigene Hochstufen blockiert ist. Die Verbindung wird geschlossen, die App zeigt „Neue Version, bitte neu laden“.
-* In Tests wird `new IDBFactory()` aus `fake-indexeddb` übergeben. Tests rufen `useIndexedDbGlobals(idb, IDBKeyRange)` in `beforeAll` auf und die zurückgegebene Funktion in `afterAll`, weil `liveQuery` nur Dexies globale Einstellung beachtet.
+- Standardname `kartei-affchen`. Beim ersten Öffnen entsteht die `deviceId` (UUIDv7, Tabelle `meta`).
+- `onVersionChange` meldet, dass ein anderer Tab die Datenbank hochgestuft hat oder das eigene Hochstufen blockiert ist. Die Verbindung wird geschlossen, die App zeigt „Neue Version, bitte neu laden“.
+- In Tests wird `new IDBFactory()` aus `fake-indexeddb` übergeben. Tests rufen `useIndexedDbGlobals(idb, IDBKeyRange)` in `beforeAll` auf und die zurückgegebene Funktion in `afterAll`, weil `liveQuery` nur Dexies globale Einstellung beachtet.
 
 ## Schema und Migrationen
 

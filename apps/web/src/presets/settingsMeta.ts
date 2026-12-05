@@ -1,0 +1,267 @@
+import {
+  PartialPresetSettingsSchema,
+  type Deck,
+  type Id,
+  type Preset,
+  type PresetSettings,
+  type SettingSource,
+} from '@kartei/core';
+
+export type FieldKey =
+  | 'selection'
+  | 'order'
+  | 'subdeckMode'
+  | 'failedHandling'
+  | 'failedAfterN'
+  | 'learningSteps'
+  | 'mistakesScope'
+  | 'mistakesDays'
+  | 'filter'
+  | 'maxRetryRounds'
+  | 'offScheduleRunsAffectFsrs'
+  | 'resumeInterrupted'
+  | 'ratingScheme'
+  | 'desiredRetention'
+  | 'newPerDay'
+  | 'reviewLimitPerDay'
+  | 'showTier'
+  | 'autoLinkGlossary'
+  | 'studyLinkedOnFail'
+  | 'buryRelated';
+
+export type FieldKind =
+  'enum' | 'bool' | 'int' | 'optInt' | 'percent' | 'steps' | 'tiers' | 'filter';
+export type GroupKey = 'session' | 'rating' | 'planning' | 'display';
+
+export interface FieldDef {
+  key: FieldKey;
+  group: GroupKey;
+  kind: FieldKind;
+  options?: readonly string[];
+  /** Integer fields: 0 is a valid value. */
+  allowZero?: boolean;
+  /** Hidden when the dependent choice does not apply (Konzept 4.2). */
+  visible?: (s: Partial<PresetSettings>) => boolean;
+}
+
+export const FIELDS: readonly FieldDef[] = [
+  {
+    key: 'selection',
+    group: 'session',
+    kind: 'enum',
+    options: ['due', 'all', 'mistakes', 'filter'],
+  },
+  {
+    key: 'mistakesScope',
+    group: 'session',
+    kind: 'enum',
+    options: ['lastRun', 'days'],
+    visible: (s) => s.selection === 'mistakes',
+  },
+  {
+    key: 'mistakesDays',
+    group: 'session',
+    kind: 'int',
+    visible: (s) => s.selection === 'mistakes' && s.mistakesScope === 'days',
+  },
+  { key: 'filter', group: 'session', kind: 'filter', visible: (s) => s.selection === 'filter' },
+  {
+    key: 'order',
+    group: 'session',
+    kind: 'enum',
+    options: ['fixed', 'random', 'interleaved', 'due'],
+  },
+  { key: 'subdeckMode', group: 'session', kind: 'enum', options: ['sequential', 'mixed'] },
+  {
+    key: 'failedHandling',
+    group: 'session',
+    kind: 'enum',
+    options: ['endOfRun', 'afterNCards', 'learningSteps', 'none'],
+  },
+  {
+    key: 'failedAfterN',
+    group: 'session',
+    kind: 'int',
+    visible: (s) => s.failedHandling === 'afterNCards',
+  },
+  {
+    key: 'learningSteps',
+    group: 'session',
+    kind: 'steps',
+    visible: (s) => s.failedHandling === 'learningSteps',
+  },
+  {
+    key: 'maxRetryRounds',
+    group: 'session',
+    kind: 'optInt',
+    allowZero: true,
+    visible: (s) => s.failedHandling !== 'none',
+  },
+  { key: 'offScheduleRunsAffectFsrs', group: 'session', kind: 'bool' },
+  { key: 'resumeInterrupted', group: 'session', kind: 'bool' },
+  {
+    key: 'ratingScheme',
+    group: 'rating',
+    kind: 'enum',
+    options: ['binary', 'four', 'confidence5'],
+  },
+  { key: 'desiredRetention', group: 'rating', kind: 'percent' },
+  { key: 'newPerDay', group: 'planning', kind: 'int', allowZero: true },
+  { key: 'reviewLimitPerDay', group: 'planning', kind: 'int', allowZero: true },
+  { key: 'showTier', group: 'display', kind: 'tiers' },
+  { key: 'autoLinkGlossary', group: 'display', kind: 'enum', options: ['off', 'first', 'all'] },
+  { key: 'studyLinkedOnFail', group: 'display', kind: 'bool' },
+  { key: 'buryRelated', group: 'display', kind: 'bool' },
+];
+
+export const GROUPS: readonly GroupKey[] = ['session', 'rating', 'planning', 'display'];
+export const TIERS = ['kern', 'vertiefung'] as const;
+
+export interface FilterDraft {
+  tags: string;
+  tiers: string[];
+  cardTypes: string;
+}
+
+/** Editable form of a value: strings for text inputs, booleans, tier lists, filter parts. */
+export type Draft = string | boolean | string[] | FilterDraft;
+
+export type Parsed = { ok: true; value: unknown } | { ok: false; error: string };
+
+export const draftText = (d: Draft): string => (typeof d === 'string' ? d : '');
+
+const splitList = (s: string): string[] =>
+  s
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p !== '');
+
+export function toDraft(def: FieldDef, value: unknown): Draft {
+  switch (def.kind) {
+    case 'bool':
+      return value === true;
+    case 'enum':
+      return typeof value === 'string' ? value : '';
+    case 'int':
+    case 'optInt':
+      return typeof value === 'number' ? String(value) : '';
+    case 'percent':
+      return typeof value === 'number' ? String(Math.round(value * 1000) / 10) : '';
+    case 'steps':
+      return Array.isArray(value) ? value.join(', ') : '';
+    case 'tiers':
+      return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+    case 'filter': {
+      const f = (value ?? {}) as { tags?: string[]; tiers?: string[]; cardTypes?: string[] };
+      return {
+        tags: (f.tags ?? []).join(', '),
+        tiers: f.tiers ?? [],
+        cardTypes: (f.cardTypes ?? []).join(', '),
+      };
+    }
+  }
+}
+
+function fail(code: string): Parsed {
+  return { ok: false, error: `presets.error.${code}` };
+}
+
+/**
+ * Converts a draft to a value and checks it with `PartialPresetSettingsSchema`.
+ * `error` is an i18n key. An empty optional number yields `value: undefined`.
+ */
+export function parseDraft(def: FieldDef, draft: Draft, allowEmpty = true): Parsed {
+  let value: unknown;
+  switch (def.kind) {
+    case 'bool':
+    case 'enum':
+    case 'tiers':
+      value = draft;
+      break;
+    case 'int':
+    case 'optInt': {
+      const text = draftText(draft).trim();
+      if (text === '') {
+        return def.kind === 'optInt' && allowEmpty
+          ? { ok: true, value: undefined }
+          : fail('required');
+      }
+      if (!/^\d+$/.test(text)) return fail('int');
+      const n = Number(text);
+      if (n === 0 && def.allowZero !== true) return fail('positive');
+      value = n;
+      break;
+    }
+    case 'percent': {
+      const text = draftText(draft).trim().replace(',', '.');
+      if (text === '') return fail('required');
+      const n = Number(text);
+      if (!Number.isFinite(n) || n < 70 || n > 97) return fail('retention');
+      value = n / 100;
+      break;
+    }
+    case 'steps': {
+      const steps = splitList(draftText(draft));
+      if (steps.length === 0) return fail('stepsEmpty');
+      if (!steps.every((s) => /^[1-9]\d*[mhd]$/.test(s))) return fail('steps');
+      value = steps;
+      break;
+    }
+    case 'filter': {
+      const d = draft as FilterDraft;
+      const f: Record<string, string[]> = {};
+      if (splitList(d.tags).length > 0) f['tags'] = splitList(d.tags);
+      if (d.tiers.length > 0) f['tiers'] = d.tiers;
+      if (splitList(d.cardTypes).length > 0) f['cardTypes'] = splitList(d.cardTypes);
+      value = f;
+      break;
+    }
+  }
+  const checked = PartialPresetSettingsSchema.safeParse({ [def.key]: value });
+  if (!checked.success) return fail('invalid');
+  return { ok: true, value };
+}
+
+export interface SourceLabel {
+  key: string;
+  params: Record<string, string>;
+}
+
+/**
+ * Human-readable origin of a setting. With `viaDeckId: null`, own vs. default preset can only be
+ * told apart by comparing with the default preset id (review note on `explainSettings`).
+ */
+export function describeSource(
+  source: SettingSource,
+  ctx: {
+    deck: Deck;
+    decks: ReadonlyMap<Id, Deck>;
+    presets: ReadonlyMap<Id, Preset>;
+    defaultPresetId: Id | null;
+  },
+): SourceLabel {
+  const deckName = (id: Id) => ctx.decks.get(id)?.name ?? '';
+  const presetName = (id: Id) => ctx.presets.get(id)?.name ?? '';
+  switch (source.kind) {
+    case 'default':
+      return { key: 'presets.source.default', params: {} };
+    case 'override':
+      return source.deckId === ctx.deck.id
+        ? { key: 'presets.source.overrideHere', params: {} }
+        : { key: 'presets.source.overrideAncestor', params: { deck: deckName(source.deckId) } };
+    case 'preset':
+      if (source.viaDeckId !== null) {
+        return {
+          key: 'presets.source.inherited',
+          params: { deck: deckName(source.viaDeckId), preset: presetName(source.presetId) },
+        };
+      }
+      if (source.presetId === ctx.defaultPresetId && ctx.deck.presetId !== source.presetId) {
+        return {
+          key: 'presets.source.defaultPreset',
+          params: { preset: presetName(source.presetId) },
+        };
+      }
+      return { key: 'presets.source.own', params: { preset: presetName(source.presetId) } };
+  }
+}

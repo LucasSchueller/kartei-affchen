@@ -50,6 +50,9 @@ importers:
       '@kartei/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@kartei/log':
+        specifier: workspace:*
+        version: link:../../packages/log
       hono:
         specifier: ^4.13.23
         version: 4.13.23
@@ -81,9 +84,15 @@ importers:
       '@kartei/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kartei/log':
+        specifier: workspace:*
+        version: link:../../packages/log
       '@kartei/scheduler':
         specifier: workspace:*
         version: link:../../packages/scheduler
+      '@kartei/session':
+        specifier: workspace:*
+        version: link:../../packages/session
       '@kartei/storage-dexie':
         specifier: workspace:*
         version: link:../../packages/storage-dexie
@@ -222,6 +231,12 @@ importers:
 
   packages/links: {}
 
+  packages/log:
+    devDependencies:
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
+
   packages/scheduler:
     dependencies:
       '@kartei/core':
@@ -238,7 +253,30 @@ importers:
         specifier: ^4.23.15
         version: 4.23.15
 
-  packages/session: {}
+  packages/session:
+    dependencies:
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kartei/log':
+        specifier: workspace:*
+        version: link:../log
+      '@kartei/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@kartei/storage-dexie':
+        specifier: workspace:*
+        version: link:../storage-dexie
+      fake-indexeddb:
+        specifier: ~6.2.9
+        version: 6.2.9
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
 
   packages/stats: {}
 

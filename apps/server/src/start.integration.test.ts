@@ -5,9 +5,8 @@ import { createDb } from '@kartei/db';
 import { createTestDatabase, type TestDatabase } from '@kartei/db/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from './config.js';
+import { createServerLogger } from './logging.js';
 import { startServer, type RunningServer } from './start.js';
-
-const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
 describe('startServer against a real Postgres', () => {
   let testDb: TestDatabase;
@@ -23,7 +22,9 @@ describe('startServer against a real Postgres', () => {
     running = undefined;
   });
   afterAll(async () => {
-    await testDb.drop().catch(() => undefined);
+    await testDb.drop().catch((e: unknown) => {
+      console.warn('test database cleanup failed', e);
+    });
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -43,7 +44,7 @@ describe('startServer against a real Postgres', () => {
   };
 
   it('migrates before listening, reports the database as ok, and 503 once it is gone', async () => {
-    running = await startServer(config(), { logger: silent, port: 0, databaseTimeoutMs: 3000 });
+    running = await startServer(config(), { port: 0, databaseTimeoutMs: 3000 });
 
     const { pool } = createDb(testDb.migrationUrl, 1);
     try {
@@ -70,13 +71,9 @@ describe('startServer against a real Postgres', () => {
     bad.password = 'wrong-password-do-not-leak';
     bad.port = '1';
     const logged: string[] = [];
-    const logger = {
-      info: (m: string) => logged.push(m),
-      warn: (m: string) => logged.push(m),
-      error: (m: string) => logged.push(m),
-    };
+    const log = createServerLogger('debug', (l) => logged.push(l));
     const error = await startServer(config({ DATABASE_MIGRATION_URL: bad.toString() }), {
-      logger,
+      log,
       port: 0,
       migrationConnectTimeoutMs: 1,
     }).then(

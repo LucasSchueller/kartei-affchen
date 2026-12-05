@@ -18,6 +18,8 @@ import {
   SchedulerSnapshotSchema,
   SourceSchema,
   UserSettingsSchema,
+  StoredSessionSchema,
+  PartialPresetSettingsSchema,
   cardIdFor,
   dayPlanIdFor,
   newId,
@@ -317,5 +319,84 @@ describe('PresetSettings learningSteps format', () => {
     for (const bad of ['', '0m', '10', 'm', '1.5h', '10 m', '-5m', '1w', '10M']) {
       expect(parse([bad]), bad).toBe(false);
     }
+  });
+});
+
+describe('ADR 0008 model extensions', () => {
+  const sched = {
+    due: '2026-01-01T00:00:00.000Z',
+    lastReview: null,
+    stability: 0,
+    difficulty: 0,
+    state: 0,
+    status: 'new',
+    reps: 0,
+    lapses: 0,
+    scheduledDays: 0,
+    learningStep: 0,
+  };
+  const baseLog = {
+    id: '0190a000-0000-7000-8000-000000000001',
+    cardId: '0190a000-0000-7000-8000-000000000002',
+    at: '2026-01-01T00:00:00.000Z',
+    rating: 3,
+    durationMs: 1,
+    mode: 'scheduled',
+    countedForFsrs: true,
+    fsrsBefore: sched,
+    fsrsAfter: sched,
+    scheduler: {
+      model: 'FSRS-6',
+      adapter: 1,
+      desiredRetention: 0.9,
+      learningSteps: [],
+      relearningSteps: [],
+      maximumInterval: 36500,
+      enableFuzz: false,
+      weightsId: null,
+    },
+    deviceId: '0190a000-0000-7000-8000-000000000003',
+  };
+
+  it('parses old logs without the new fields and logs with them', () => {
+    expect(ReviewLogSchema.parse(baseLog).sessionId).toBeUndefined();
+    const l = ReviewLogSchema.parse({
+      ...baseLog,
+      kind: 'undo',
+      sessionId: baseLog.id,
+      undoes: baseLog.cardId,
+      answer: { scheme: 'four', value: 3 },
+    });
+    expect(l.answer).toEqual({ scheme: 'four', value: 3 });
+    expect(KNOWN_REVIEW_KINDS).toContain('undo');
+  });
+
+  it('parses old presets and validates the new settings', () => {
+    expect(PartialPresetSettingsSchema.parse({ newPerDay: 5 })).toEqual({ newPerDay: 5 });
+    expect(
+      PartialPresetSettingsSchema.parse({
+        mistakesScope: 'days',
+        mistakesDays: 3,
+        filter: { tags: ['a'], tiers: ['kern'], cardTypes: ['basic'], future: 1 },
+      }).filter,
+    ).toMatchObject({ future: 1 });
+    expect(PartialPresetSettingsSchema.safeParse({ mistakesDays: 0 }).success).toBe(false);
+    expect(PartialPresetSettingsSchema.safeParse({ mistakesScope: 'x' }).success).toBe(false);
+  });
+
+  it('has defaults for the new settings that satisfy the schema', () => {
+    expect(PresetSettingsSchema.safeParse(DEFAULT_SETTINGS).success).toBe(true);
+    expect(DEFAULT_SETTINGS).toMatchObject({
+      mistakesScope: 'lastRun',
+      mistakesDays: 7,
+      failedAfterN: 5,
+      learningSteps: ['1m', '10m'],
+    });
+  });
+
+  it('StoredSessionSchema keeps unknown fields and requires the envelope', () => {
+    const r = { rootDeckId: baseLog.id, schemaVersion: 1, updatedAt: baseLog.at, plan: [1] };
+    expect(StoredSessionSchema.parse(r)).toEqual(r);
+    expect(StoredSessionSchema.safeParse({ ...r, schemaVersion: 0 }).success).toBe(false);
   });
 });

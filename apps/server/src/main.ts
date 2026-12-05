@@ -1,4 +1,5 @@
 import { ConfigError, loadConfig, type Config } from './config.js';
+import { createServerLogger } from './logging.js';
 import { ensureMediaDir } from './media-dir.js';
 import { startServer, type RunningServer } from './start.js';
 
@@ -10,32 +11,31 @@ async function main(): Promise<void> {
     config = loadConfig();
     await ensureMediaDir(config.mediaDir);
   } catch (err) {
-    if (err instanceof ConfigError) console.error(err.message);
-    else console.error(err instanceof Error ? err.message : 'startup failed');
+    // ConfigError messages name variables and rules only, never values.
+    const early = createServerLogger('info');
+    if (err instanceof ConfigError) early.error('invalid configuration', { detail: err.message });
+    else early.error('startup failed', { err });
     process.exit(1);
   }
 
+  const log = createServerLogger(config.logLevel);
   let running: RunningServer;
   try {
-    running = await startServer(config, {
-      accessLog: (line) => {
-        console.log(line);
-      },
-    });
+    running = await startServer(config, { log });
   } catch (err) {
     // MigrationError messages carry only the step and the Postgres code, never URLs.
-    console.error(err instanceof Error ? err.message : 'startup failed');
+    log.error('startup failed', { err });
     process.exit(1);
   }
-  console.log(`kartei-affchen ${config.appVersion} listening on port ${String(running.port)}`);
+  log.info('listening', { version: config.appVersion, port: running.port });
 
   let closing = false;
   const shutdown = (signal: string): void => {
     if (closing) return;
     closing = true;
-    console.log(`${signal} received, shutting down`);
+    log.info('shutting down', { signal });
     const timer = setTimeout(() => {
-      console.error('shutdown timed out');
+      log.error('shutdown timed out');
       process.exit(1);
     }, SHUTDOWN_TIMEOUT_MS);
     timer.unref();
