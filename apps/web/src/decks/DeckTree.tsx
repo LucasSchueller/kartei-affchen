@@ -28,7 +28,7 @@ import {
   type FlatItem,
   type KeyboardMove,
   type MovePlan,
-} from './treeMoves';
+} from '@kartei/core';
 
 export const INDENT_WIDTH = 24;
 
