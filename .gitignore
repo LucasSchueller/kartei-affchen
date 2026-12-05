@@ -39,3 +39,4 @@ pgdata/
 
 # Claude Code lokal
 .claude/settings.local.json
+.claude/worktrees/
