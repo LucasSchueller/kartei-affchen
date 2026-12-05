@@ -319,13 +319,25 @@ describe('hardening', () => {
       'userEmail',
       'apiKey',
       'api_key',
-      'sessionId',
       'Authorization',
       'x-cookie',
+      'sessionToken',
+      'sessionSecret',
+      'session_key',
+      'sid',
     ]) {
       expect(DEFAULT_REDACT(k), k).toBe(true);
     }
-    for (const k of ['answerCount', 'cardId', 'code', 'ms', 'feedback', 'context']) {
+    for (const k of [
+      'answerCount',
+      'cardId',
+      'deckId',
+      'sessionId',
+      'code',
+      'ms',
+      'feedback',
+      'context',
+    ]) {
       expect(DEFAULT_REDACT(k), k).toBe(false);
     }
   });

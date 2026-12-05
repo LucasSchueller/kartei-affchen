@@ -27,6 +27,7 @@ const BLOCKED_WORDS = new Set([
   'url',
   'urls',
   'query',
+  'sid',
 ]);
 /** Secrets are matched anywhere in the key (separators removed, lower case). */
 const BLOCKED_PARTS = [
@@ -35,7 +36,7 @@ const BLOCKED_PARTS = [
   'credential',
   'passwd',
   'password',
-  'session',
+  'sessionkey',
   'cookie',
   'authorization',
   'secret',
