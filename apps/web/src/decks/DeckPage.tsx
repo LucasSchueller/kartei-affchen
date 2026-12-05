@@ -26,13 +26,9 @@ export function DeckPage() {
   const [withChildren, setWithChildren] = useState(true);
   const [deleting, setDeleting] = useState<Note | null>(null);
   const [error, setError] = useState(false);
-  // Dexie's live query does not re-run for updates that keep an indexed value (cards by noteId),
-  // so a position write bumps this counter to reload the list.
-  const [reloads, setReloads] = useState(0);
 
   const live = useLive(
     async (s) => {
-      void reloads; // dependency: re-run after position writes
       const decks = await s.decks.list();
       const deck = decks.find((d) => d.id === deckId);
       if (!deck) return { deck: undefined, names: new Map<string, string>(), notes: [], cards: [] };
@@ -41,7 +37,7 @@ export function DeckPage() {
       const cards = await s.cards.listByNotes(notes.map((n) => n.id));
       return { deck, names: new Map(decks.map((d) => [d.id, d.name])), notes, cards };
     },
-    [deckId, withChildren, reloads],
+    [deckId, withChildren],
   );
 
   async function confirmDelete() {
@@ -92,7 +88,6 @@ export function DeckPage() {
     } catch {
       setError(true);
     }
-    setReloads((n) => n + 1);
   }
 
   return (
