@@ -23,10 +23,13 @@ export default defineConfig({
         name: 'Kartei-Äffchen',
         short_name: 'Äffchen',
         description: 'Karteikarten lernen, auch offline.',
+        id: '/',
         lang: 'de',
+        categories: ['education'],
         start_url: '/',
         scope: '/',
         display: 'standalone',
+        orientation: 'any',
         background_color: '#fffbeb',
         theme_color: '#b45309',
         icons: [
