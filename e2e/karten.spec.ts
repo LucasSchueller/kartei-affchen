@@ -35,7 +35,17 @@ test('create a card, edit it and see it in the list (offline-first, survives rel
   await expect(list).toContainText('Wo sitzt der Sinusknoten?');
   await expect(list).toContainText('1 Karte');
 
+  // A second card, then reorder it above the first by keyboard; the order survives a reload.
+  await page.getByRole('link', { name: 'Neue Karte' }).click();
+  await page.getByLabel('Vorderseite', { exact: true }).fill('Zweite Karte');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  const rows = page.getByTestId('note-list').getByRole('listitem');
+  await expect(rows.nth(1)).toContainText('Zweite Karte');
+  await page.getByRole('button', { name: 'Zweite Karte nach oben' }).click();
+  await expect(rows.nth(0)).toContainText('Zweite Karte');
+
   await page.reload();
+  await expect(rows.nth(0)).toContainText('Zweite Karte');
   await expect(page.getByTestId('note-list')).toContainText('Wo sitzt der Sinusknoten?');
   expect(errors).toEqual([]);
 });

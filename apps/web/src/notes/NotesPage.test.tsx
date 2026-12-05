@@ -214,3 +214,75 @@ describe('notes', () => {
     expect((await store.notes.get(note.note.id))!.fields).toEqual({ x: 1 });
   });
 });
+
+async function basicNote(front: unknown, fields: Record<string, unknown> = {}) {
+  return store.notes.create(
+    {
+      deckId: deck.id,
+      type: 'basic',
+      typeVersion: 1,
+      fields: { front, back: 'B', reverse: false, ...fields },
+      tags: [],
+      tier: 'kern',
+      sources: [],
+    },
+    [{ ordinal: 1, key: 'fwd' }],
+  );
+}
+
+async function positions() {
+  const notes = await store.notes.listByDecks([deck.id]);
+  const cards = await store.cards.listByNotes(notes.map((n) => n.id));
+  return new Map(cards.map((c) => [c.id, c.position]));
+}
+
+describe('note order', () => {
+  const titles = () =>
+    within(screen.getByTestId('note-list'))
+      .getAllByRole('listitem')
+      .map((li) => within(li).getAllByRole('link')[0]!.textContent);
+
+  it('reorders by keyboard and changes exactly one position', async () => {
+    const user = userEvent.setup();
+    for (const front of ['A', 'B', 'C']) await basicNote(front);
+    const before = await positions();
+    await renderApp(`/decks/${deck.id}`);
+    await screen.findByTestId('note-list');
+    expect(titles()).toEqual(['A', 'B', 'C']);
+
+    const button = screen.getByRole('button', { name: 'C nach oben' });
+    button.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(titles()).toEqual(['A', 'C', 'B']));
+
+    const after = await positions();
+    expect([...after].filter(([id, p]) => before.get(id) !== p)).toHaveLength(1);
+  });
+
+  it('shows the stored order on a fresh render', async () => {
+    const a = await basicNote('A');
+    const b = await basicNote('B');
+    const [cardA] = await store.cards.listByNotes([a.note.id]);
+    const [cardB] = await store.cards.listByNotes([b.note.id]);
+    await store.cards.update(cardA!.id, { position: cardB!.position + 'V' });
+    await renderApp(`/decks/${deck.id}`);
+    await screen.findByTestId('note-list');
+    expect(titles()).toEqual(['B', 'A']);
+  });
+});
+
+describe('editor safety and types', () => {
+  it('offers the card type from the registry when creating', async () => {
+    await renderApp(`/decks/${deck.id}/notes/new`);
+    const select = await screen.findByLabelText('Kartentyp');
+    expect(within(select).getByRole('option', { name: 'Basis' })).toBeInTheDocument();
+  });
+
+  it('blocks saving when stored fields cannot be read and leaves them untouched', async () => {
+    const { note } = await basicNote(42);
+    await renderApp(`/notes/${note.id}`);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Speichern gesperrt');
+    expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
+    expect((await store.notes.get(note.id))!.fields).toMatchObject({ front: 42 });
+  });
+});

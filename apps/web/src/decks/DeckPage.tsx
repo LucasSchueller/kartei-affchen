@@ -1,16 +1,12 @@
 import { useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { buildDeckTree, descendantIds, type Card, type Note } from '@kartei/core';
+import { buildDeckTree, compareByPosition, descendantIds, reorder, type Note } from '@kartei/core';
 import { parseFields } from '@kartei/card-types';
 import { cardTypeRegistry } from '../card-types/registry';
+import { NoteList, type NoteItem } from './NoteList';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
-
-/** Creation order (UUIDv7 ids sort by time), by code units. */
-function compareById(a: Note, b: Note): number {
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-}
 
 function summaryOf(note: Note): string | undefined {
   const def = cardTypeRegistry.get(note.type);
@@ -30,9 +26,13 @@ export function DeckPage() {
   const [withChildren, setWithChildren] = useState(true);
   const [deleting, setDeleting] = useState<Note | null>(null);
   const [error, setError] = useState(false);
+  // Dexie's live query does not re-run for updates that keep an indexed value (cards by noteId),
+  // so a position write bumps this counter to reload the list.
+  const [reloads, setReloads] = useState(0);
 
   const live = useLive(
     async (s) => {
+      void reloads; // dependency: re-run after position writes
       const decks = await s.decks.list();
       const deck = decks.find((d) => d.id === deckId);
       if (!deck) return { deck: undefined, names: new Map<string, string>(), notes: [], cards: [] };
@@ -41,7 +41,7 @@ export function DeckPage() {
       const cards = await s.cards.listByNotes(notes.map((n) => n.id));
       return { deck, names: new Map(decks.map((d) => [d.id, d.name])), notes, cards };
     },
-    [deckId, withChildren],
+    [deckId, withChildren, reloads],
   );
 
   async function confirmDelete() {
@@ -57,9 +57,43 @@ export function DeckPage() {
   }
 
   const data = live.status === 'ready' ? live.value : undefined;
-  const cardCount = (noteId: string): number =>
-    data?.cards.filter((c: Card) => c.noteId === noteId).length ?? 0;
-  const notes = [...(data?.notes ?? [])].sort(compareById);
+  const items: NoteItem[] = (data?.notes ?? [])
+    .map((note) => {
+      const cards = (data?.cards ?? []).filter((c) => c.noteId === note.id);
+      const first = [...cards].sort((x, y) => x.ordinal - y.ordinal)[0];
+      return {
+        note,
+        summary: summaryOf(note),
+        cardCount: cards.length,
+        firstCardId: first?.id,
+        position: first?.position ?? '',
+      };
+    })
+    .sort((x, y) =>
+      compareByPosition(
+        { id: x.note.id, position: x.position },
+        { id: y.note.id, position: y.position },
+      ),
+    );
+
+  /** Moves a note to `index`: writes the position of its first card (one field, ADR 0005). */
+  async function moveNote(id: string, index: number) {
+    const changes = reorder(
+      items.map((i) => ({ id: i.note.id, position: i.position })),
+      id,
+      index,
+    );
+    try {
+      setError(false);
+      for (const change of changes) {
+        const cardId = items.find((i) => i.note.id === change.id)?.firstCardId;
+        if (cardId) await store.cards.update(cardId, { position: change.position });
+      }
+    } catch {
+      setError(true);
+    }
+    setReloads((n) => n + 1);
+  }
 
   return (
     <section className="flex flex-col gap-3">
@@ -94,52 +128,15 @@ export function DeckPage() {
               {t('note.saveError')}
             </p>
           )}
-          {notes.length === 0 && <p>{t('note.empty')}</p>}
-          {notes.length > 0 && (
-            <ul data-testid="note-list" className="flex flex-col gap-2">
-              {notes.map((note) => {
-                const summary = summaryOf(note);
-                const count = cardCount(note.id);
-                return (
-                  <li
-                    key={note.id}
-                    className="flex flex-wrap items-center gap-2 rounded border border-stone-300 p-2"
-                  >
-                    <Link
-                      to="/notes/$noteId"
-                      params={{ noteId: note.id }}
-                      className="flex-1 font-medium text-amber-800 underline"
-                    >
-                      {summary === undefined
-                        ? t('note.unknownType', { type: note.type })
-                        : summary || t('note.noSummary')}
-                    </Link>
-                    {note.deckId !== deckId && (
-                      <span className="text-sm text-stone-600">
-                        {data.names.get(note.deckId) ?? ''}
-                      </span>
-                    )}
-                    <span className="text-sm text-stone-600">
-                      {t('note.tierLabel', { tier: t(`note.tier_${note.tier}`) })}
-                    </span>
-                    <span className="text-sm text-stone-600">{t('note.cardCount', { count })}</span>
-                    {note.tags.map((tag) => (
-                      <span key={tag} className="rounded bg-stone-200 px-2 text-sm">
-                        {tag}
-                      </span>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setDeleting(note)}
-                      aria-label={t('note.delete', { name: summary ?? note.type })}
-                      className="rounded border border-red-700 px-2 text-red-800"
-                    >
-                      {t('note.deleteShort')}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+          {items.length === 0 && <p>{t('note.empty')}</p>}
+          {items.length > 0 && (
+            <NoteList
+              items={items}
+              deckId={deckId}
+              names={data.names}
+              onMove={(id, index) => void moveNote(id, index)}
+              onDelete={setDeleting}
+            />
           )}
         </>
       )}

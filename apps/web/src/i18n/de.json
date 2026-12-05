@@ -104,6 +104,18 @@
     "deleteShort": "Löschen",
     "deleteTitle": "Karte löschen?",
     "deleteBody": "Die Karte und ihre Umkehrkarte werden gelöscht.",
-    "deleteConfirm": "Löschen"
+    "deleteConfirm": "Löschen",
+    "type": "Kartentyp",
+    "loadFailed": "Die gespeicherten Felder dieser Karte lassen sich nicht lesen. Zum Schutz der Daten ist Speichern gesperrt.",
+    "drag": "{{name}} verschieben",
+    "moveUp": "{{name}} nach oben",
+    "moveDown": "{{name}} nach unten",
+    "dnd": {
+      "instructions": "Mit Leertaste aufnehmen, mit den Pfeiltasten bewegen, mit Leertaste ablegen, mit Escape abbrechen.",
+      "start": "{{name}} aufgenommen.",
+      "over": "{{name}} liegt über {{target}}.",
+      "end": "{{name}} abgelegt.",
+      "cancel": "Verschieben von {{name}} abgebrochen."
+    }
   }
 }

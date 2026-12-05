@@ -7,8 +7,6 @@ import { cardTypeRegistry, viewFor } from '../card-types/registry';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 
-const NEW_TYPE = 'basic';
-
 function parseTags(text: string): string[] {
   return [
     ...new Set(
@@ -24,24 +22,27 @@ interface FormProps {
   deckId: string;
   /** Existing note (edit) or undefined (create). */
   note: Note | undefined;
+  /** Card type of the note; for new notes the chosen one. */
+  typeId: string;
 }
 
-function NoteForm({ deckId, note }: FormProps) {
+function NoteForm({ deckId, note, typeId }: FormProps) {
   const { t } = useTranslation();
   const store = useStore();
   const navigate = useNavigate();
-  const typeId = note?.type ?? NEW_TYPE;
   const def = cardTypeRegistry.get(typeId);
   const view = viewFor(typeId);
-  const [fields, setFields] = useState<unknown>(() => {
-    if (!def) return undefined;
-    if (!note) return def.emptyFields();
+  // Stored fields that do not parse are never replaced by empty ones: saving is blocked instead.
+  const [initial] = useState<{ fields: unknown; failed: boolean }>(() => {
+    if (!def) return { fields: undefined, failed: false };
+    if (!note) return { fields: def.emptyFields(), failed: false };
     try {
-      return parseFields(def, note.fields, note.typeVersion);
+      return { fields: parseFields(def, note.fields, note.typeVersion), failed: false };
     } catch {
-      return def.emptyFields();
+      return { fields: undefined, failed: true };
     }
   });
+  const [fields, setFields] = useState<unknown>(initial.fields);
   const [tags, setTags] = useState(note?.tags.join(', ') ?? '');
   const [tier, setTier] = useState<Tier>(note?.tier ?? 'kern');
   const [extra, setExtra] = useState(note?.extra ?? '');
@@ -51,6 +52,13 @@ function NoteForm({ deckId, note }: FormProps) {
 
   if (!def || !view) {
     return <p role="status">{t('note.unknownType', { type: typeId })}</p>;
+  }
+  if (initial.failed) {
+    return (
+      <p role="alert" className="rounded bg-red-100 p-2 text-red-800">
+        {t('note.loadFailed')}
+      </p>
+    );
   }
   const { Editor } = view;
 
@@ -171,6 +179,8 @@ export function NewNotePage() {
   const { t } = useTranslation();
   const { deckId } = useParams({ from: '/decks/$deckId/notes/new' });
   const live = useLive((s) => s.decks.get(deckId), [deckId]);
+  const types = cardTypeRegistry.list();
+  const [typeId, setTypeId] = useState(() => types[0]?.id ?? '');
   return (
     <section className="flex flex-col gap-3">
       <Link to="/decks/$deckId" params={{ deckId }} className="text-amber-800 underline">
@@ -178,7 +188,23 @@ export function NewNotePage() {
       </Link>
       <h2 className="text-2xl font-semibold">{t('note.newTitle')}</h2>
       {live.status === 'ready' && !live.value && <p>{t('deck.notFound')}</p>}
-      {live.status === 'ready' && live.value && <NoteForm deckId={deckId} note={undefined} />}
+      <label className="flex flex-col gap-1">
+        {t('note.type')}
+        <select
+          value={typeId}
+          onChange={(e) => setTypeId(e.target.value)}
+          className="rounded border border-stone-400 p-2"
+        >
+          {types.map((def) => (
+            <option key={def.id} value={def.id}>
+              {t(def.labelKey)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {live.status === 'ready' && live.value && (
+        <NoteForm key={typeId} deckId={deckId} note={undefined} typeId={typeId} />
+      )}
     </section>
   );
 }
@@ -206,7 +232,7 @@ export function EditNotePage() {
       )}
       <h2 className="text-2xl font-semibold">{t('note.editTitle')}</h2>
       {live.status === 'ready' && !note && <p>{t('note.notFound')}</p>}
-      {note && <NoteForm key={note.id} deckId={note.deckId} note={note} />}
+      {note && <NoteForm key={note.id} deckId={note.deckId} note={note} typeId={note.type} />}
     </section>
   );
 }
