@@ -1,0 +1,5 @@
+# E2E (Playwright)
+
+* **Sporadisch "Found another Vite preview process":** Vite 8 führt eine Sperre pro Projekt. Folgt ein `pnpm test:e2e` direkt auf den vorigen Lauf, lebt dessen Vorschau-Prozess noch kurz und Vite verweigert den Start. Lösung: `--bypass-lock` im `webServer.command` von `playwright.config.ts` (der Port ist per `--strictPort` ohnehin exklusiv).
+* **Neustart-Test:** `e2e/m1-persistenz.spec.ts` nutzt `chromium.launchPersistentContext` mit temporärem Verzeichnis, damit IndexedDB wirklich über das Schließen des Browsers hinweg geprüft wird. Einen Tag später simuliert `page.clock.install` (vor `goto`).
+* Der Chromium-Pfad kommt aus `PLAYWRIGHT_CHROMIUM_PATH`, auch für selbst gestartete Kontexte.
