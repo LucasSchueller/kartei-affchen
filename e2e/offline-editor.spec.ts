@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { canvasPoint, createDeck, drag, openNewNote, uploadImage } from './helpers';
+import { canvasPoint, createDeck, drag, openNewNote, uploadImage } from './helpers.js';
 
 test('offline: the image occlusion editor opens from the cache, a card is drawn, saved and learned', async ({
   page,
@@ -25,7 +25,9 @@ test('offline: the image occlusion editor opens from the cache, a card is drawn,
     .toBe(true);
   // A reload hands the page over to the worker.
   await page.reload();
-  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+    .toBe(true);
 
   await context.setOffline(true);
   await openNewNote(page, deckId, 'Bildverdeckung');

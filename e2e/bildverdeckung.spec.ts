@@ -10,7 +10,7 @@ import {
   tap,
   tapAt,
   uploadImage,
-} from './helpers';
+} from './helpers.js';
 
 /** Six boxes in a 3 x 2 grid, relative to the picture (the top right corner holds the zoom buttons). */
 const GRID = [
@@ -48,11 +48,14 @@ test('scenario 6: six fields, reveal 4, 1, 6, mark 1, rest, one rating, field 1 
   await drawGrid(page, touch);
   await expect(page.getByTestId('card-count')).toHaveText('Erzeugt 1 Karte');
   await page.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.getByTestId('note-list')).toContainText('Antwort 1, Antwort 2, Antwort 3, Antwort 4, Antwort 5, Antwort 6');
+  await expect(page.getByTestId('note-list')).toContainText(
+    'Antwort 1, Antwort 2, Antwort 3, Antwort 4, Antwort 5, Antwort 6',
+  );
 
   // Learn: explore mode (default), fields start covered.
   await page.goto(`/study/${deckId}`);
-  const field = (n: number, state = 'verdeckt') => page.getByRole('button', { name: `Feld ${n}, ${state}` });
+  const field = (n: number, state = 'verdeckt') =>
+    page.getByRole('button', { name: `Feld ${n}, ${state}` });
   for (const n of [1, 2, 3, 4, 5, 6]) await expect(field(n)).toBeVisible();
 
   for (const n of [4, 1, 6]) {
@@ -70,7 +73,10 @@ test('scenario 6: six fields, reveal 4, 1, 6, mark 1, rest, one rating, field 1 
     await expect(page.getByRole('button', { name: `Antwort ${n}`, exact: true })).toBeVisible();
   }
   const dock = page.getByTestId('study-dock');
-  await expect(dock.getByRole('button', { name: /Nicht gewusst/ })).toHaveAttribute('aria-description', 'Empfohlen');
+  await expect(dock.getByRole('button', { name: /Nicht gewusst/ })).toHaveAttribute(
+    'aria-description',
+    'Empfohlen',
+  );
   await page.keyboard.press('1');
 
   // One rating, with field 1 as the failed sub item.

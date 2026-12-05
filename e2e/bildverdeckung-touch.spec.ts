@@ -9,7 +9,7 @@ import {
   openNewNote,
   touchGesture,
   uploadImage,
-} from './helpers';
+} from './helpers.js';
 
 // Fingers are always touches here, whatever project runs the file (Chromium without touch
 // support would not turn the protocol events into pointer events).
@@ -46,7 +46,9 @@ test('editor: two fingers zoom into the picture, the reset button shows it whole
 
   const box = await canvasBox(page);
   await pinchOut(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-  await expect.poll(async () => Number(await canvas.getAttribute('data-zoom'))).toBeGreaterThan(1.5);
+  await expect
+    .poll(async () => Number(await canvas.getAttribute('data-zoom')))
+    .toBeGreaterThan(1.5);
   // The pinch drew no field: nothing is selected, so there is no answer input.
   await expect(page.getByLabel('Antwort', { exact: true })).toHaveCount(0);
 
@@ -92,10 +94,7 @@ test('learning on a tablet in portrait: fits the screen, two fingers zoom, one f
   // One finger on the zoomed picture moves it; the picture stays inside its frame.
   const before = await shiftOf();
   const start = { x: fits!.x + fits!.width * 0.6, y: fits!.y + fits!.height * 0.1 };
-  await touchGesture(
-    page,
-    interpolate([start], [{ x: start.x - 80, y: start.y }], 8),
-  );
+  await touchGesture(page, interpolate([start], [{ x: start.x - 80, y: start.y }], 8));
   await expect.poll(shiftOf).toBeLessThan(before);
 
   // The toolbar button shows the whole picture again.

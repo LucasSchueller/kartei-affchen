@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, createDeck, openNewNote } from './helpers';
+import { collectErrors, createDeck, openNewNote } from './helpers.js';
 
 /** Saves the open note and waits for the deck page. */
 async function saveNote(page: Page): Promise<void> {
@@ -58,10 +58,14 @@ test('cloze with all gaps in one card: every gap opens on its own tap', async ({
   await expect(gaps).toHaveCount(1);
   await expect(page.getByTestId('cloze-all-card')).toContainText('Vorhof');
   // Not revealed yet: the main action is still there, no rating buttons.
-  await expect(page.getByTestId('study-dock').getByRole('button', { name: 'Aufdecken' })).toBeVisible();
+  await expect(
+    page.getByTestId('study-dock').getByRole('button', { name: 'Aufdecken' }),
+  ).toBeVisible();
   await gaps.first().click();
   await expect(gaps).toHaveCount(0);
-  await expect(page.getByTestId('study-dock').getByRole('button', { name: /Gewusst/ })).toBeVisible();
+  await expect(
+    page.getByTestId('study-dock').getByRole('button', { name: /Gewusst/ }),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -83,8 +87,16 @@ test('choice: check, explanation and recommendation, right answer reminds of gue
     await page.getByLabel('Erklärung der Option 1').fill(explanation);
     await saveNote(page);
   }
-  await createQuestion('Wie heißt die Hauptschlagader?', ['Aorta', 'Vene', 'Kapillare'], 'Sie ist die größte Arterie.');
-  await createQuestion('Welches Organ pumpt Blut?', ['Herz', 'Leber', 'Milz'], 'Der Muskel im Brustkorb.');
+  await createQuestion(
+    'Wie heißt die Hauptschlagader?',
+    ['Aorta', 'Vene', 'Kapillare'],
+    'Sie ist die größte Arterie.',
+  );
+  await createQuestion(
+    'Welches Organ pumpt Blut?',
+    ['Herz', 'Leber', 'Milz'],
+    'Der Muskel im Brustkorb.',
+  );
 
   await page.goto(`/study/${deckId}?selection=all`);
   const card = page.getByTestId('choice-card');
@@ -150,7 +162,9 @@ test('source: create it, cite it in a card and see the evidence after revealing'
   const slot = page.locator('[data-slot="sources"]');
   await slot.getByLabel('Seite').fill('529');
   await slot.getByRole('button', { name: 'Beleg hinzufügen' }).click();
-  await expect(slot.getByRole('list', { name: 'Belege dieser Karte' })).toContainText('LB · S. 529');
+  await expect(slot.getByRole('list', { name: 'Belege dieser Karte' })).toContainText(
+    'LB · S. 529',
+  );
   await saveNote(page);
 
   await page.goto(`/study/${deckId}?selection=all`);
