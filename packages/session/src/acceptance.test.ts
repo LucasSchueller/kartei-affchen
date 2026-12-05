@@ -1,0 +1,735 @@
+import {
+  KarteiError,
+  type Card,
+  type Deck,
+  type Id,
+  type KarteiStore,
+  type PartialPresetSettings,
+  type ReviewLog,
+} from '@kartei/core';
+import { createMemoryStore } from '@kartei/core/testing';
+import type { Fields, Logger } from '@kartei/log';
+import { effectiveLogs, initialSchedule, recomputeSchedule } from '@kartei/scheduler';
+import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
+import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  createSessionController,
+  loadStudyContext,
+  type ControllerState,
+  type SessionController,
+} from './index.js';
+
+let restoreGlobals: () => void;
+beforeAll(() => {
+  restoreGlobals = useIndexedDbGlobals(new IDBFactory(), FakeKeyRange);
+});
+afterAll(() => restoreGlobals());
+
+const START = Date.parse('2030-06-15T10:00:00.000Z');
+
+interface Env {
+  store: KarteiStore;
+  /** Closes and reopens the same database (memory: same store). */
+  reopen(): Promise<KarteiStore>;
+  setNow(ms: number): void;
+  now(): number;
+  clock: () => Date;
+}
+
+type EnvKind = 'memory' | 'dexie';
+
+async function makeEnv(kind: EnvKind): Promise<Env> {
+  let ms = START;
+  const clock = () => new Date(ms);
+  const idb = new IDBFactory();
+  const open = () =>
+    kind === 'memory'
+      ? Promise.resolve(createMemoryStore(clock))
+      : openDexieStore({ indexedDB: idb, IDBKeyRange: FakeKeyRange, now: clock });
+  let store = await open();
+  return {
+    get store() {
+      return store;
+    },
+    async reopen() {
+      if (kind === 'memory') return store;
+      store.close();
+      store = await open();
+      return store;
+    },
+    setNow: (v) => {
+      ms = v;
+    },
+    now: () => ms,
+    clock,
+  };
+}
+
+const baseSettings: PartialPresetSettings = {
+  selection: 'all',
+  order: 'fixed',
+  subdeckMode: 'sequential',
+  failedHandling: 'endOfRun',
+  ratingScheme: 'binary',
+  offScheduleRunsAffectFsrs: true,
+  resumeInterrupted: true,
+};
+
+async function addCards(
+  store: KarteiStore,
+  deck: Deck,
+  fronts: readonly string[],
+): Promise<Card[]> {
+  const out: Card[] = [];
+  for (const front of fronts) {
+    const { cards } = await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front, back: 'x' },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: 'fwd' }],
+    );
+    out.push(cards[0] as Card);
+  }
+  return out;
+}
+
+async function makeDeck(
+  store: KarteiStore,
+  fronts: readonly string[],
+  overrides: PartialPresetSettings = {},
+): Promise<{ deck: Deck; cards: Card[] }> {
+  const deck = await store.decks.create({
+    parentId: null,
+    name: 'Deck',
+    overrides: { ...baseSettings, ...overrides },
+  });
+  return { deck, cards: await addCards(store, deck, fronts) };
+}
+
+/** Deterministic random numbers. */
+const seq =
+  (...values: number[]) =>
+  () => {
+    const v = values.shift();
+    return v ?? 0.5;
+  };
+
+function controller(env: Env, root: Id, extra: { random?: () => number; logger?: Logger } = {}) {
+  return createSessionController({
+    store: env.store,
+    rootDeckId: root,
+    clock: env.clock,
+    ...extra,
+  });
+}
+
+function frontOf(state: ControllerState): string {
+  if (state.status !== 'active') throw new Error(`not active: ${state.status}`);
+  return String(state.entry.note.fields['front']);
+}
+
+/** Reveals, advances the clock and rates the current card. */
+async function rateNow(env: Env, c: SessionController, value: number): Promise<void> {
+  env.setNow(env.now() + 1000);
+  c.reveal();
+  await c.rate(value);
+}
+
+/** Rates the shown cards with the given values (1 = failed with `binary`), returns the fronts. */
+async function play(env: Env, c: SessionController, values: readonly number[]): Promise<string[]> {
+  const seen: string[] = [];
+  for (const v of values) {
+    seen.push(frontOf(c.getState()));
+    await rateNow(env, c, v);
+  }
+  return seen;
+}
+
+/** Rates everything with `ok` until finished, returns the fronts in order. */
+async function drain(env: Env, c: SessionController, ok = 2): Promise<string[]> {
+  const seen: string[] = [];
+  while (c.getState().status === 'active') {
+    seen.push(frontOf(c.getState()));
+    await rateNow(env, c, ok);
+  }
+  return seen;
+}
+
+async function logsOf(store: KarteiStore, cards: readonly Card[]): Promise<ReviewLog[]> {
+  const all = await Promise.all(cards.map((c) => store.reviews.listByCard(c.id)));
+  return all.flat().sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+}
+
+describe.each<EnvKind>(['memory', 'dexie'])('acceptance scenarios (%s store)', (kind) => {
+  it('scenario 1: A..E, then the failed B and D, D again, reopening gives A..E', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E'], {
+      resumeInterrupted: false,
+    });
+    const c = controller(env, deck.id);
+    await c.open();
+    // B and D fail; D fails again in the failure round
+    const seen = await play(env, c, [2, 1, 2, 1, 2, 2, 1, 2]);
+    expect(seen).toEqual(['A', 'B', 'C', 'D', 'E', 'B', 'D', 'D']);
+    expect(c.getState()).toMatchObject({ status: 'finished', rated: 5, failed: 2 });
+    const logs = await logsOf(env.store, cards);
+    expect(logs.map((l) => l.mode)).toEqual([
+      ...Array<string>(5).fill('offSchedule'),
+      ...Array<string>(3).fill('retryRound'),
+    ]);
+    c.dispose();
+
+    // close and reopen: same order again (resumeInterrupted: false never offers resuming)
+    const again = controller(env, deck.id);
+    await again.open();
+    expect(again.getState().status).toBe('active');
+    expect(await drain(env, again)).toEqual(['A', 'B', 'C', 'D', 'E']);
+  });
+
+  it('scenario 1: the maximum number of failure rounds ends the repetition', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E'], {
+      maxRetryRounds: 1,
+    });
+    const c = controller(env, deck.id);
+    await c.open();
+    const seen = await play(env, c, [2, 1, 2, 1, 2, 2, 1]);
+    expect(seen).toEqual(['A', 'B', 'C', 'D', 'E', 'B', 'D']);
+    expect(c.getState().status).toBe('finished');
+  });
+
+  it('scenario 2: random order differs per opening, failures come after N cards or at the end', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E'], {
+      order: 'random',
+      resumeInterrupted: false,
+      failedHandling: 'afterNCards',
+      failedAfterN: 2,
+    });
+    const first = controller(env, deck.id, { random: seq(0.11) });
+    await first.open();
+    const orderA = await play(env, first, [1, 2, 2, 2, 2, 2]); // first card fails once
+    const second = controller(env, deck.id, { random: seq(0.87) });
+    await second.open();
+    const orderB: string[] = [];
+    while (second.getState().status === 'active') {
+      orderB.push(frontOf(second.getState()));
+      await rateNow(env, second, 2);
+    }
+    const firstPass = [...new Set(orderA)];
+    expect(firstPass).not.toEqual(orderB);
+    expect([...firstPass].sort()).toEqual(['A', 'B', 'C', 'D', 'E']);
+    // the failed first card is repeated after two other cards
+    expect(orderA[3]).toBe(orderA[0]);
+    expect(orderA).toHaveLength(6);
+
+    const { deck: end } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E'], {
+      order: 'random',
+      resumeInterrupted: false,
+    });
+    const third = controller(env, end.id, { random: seq(0.42) });
+    await third.open();
+    const run = await play(env, third, [1, 2, 2, 2, 2, 2]);
+    expect(run[5]).toBe(run[0]); // endOfRun: the failure returns at the end
+    expect(run).toHaveLength(6);
+  });
+
+  it('scenario 3: parent deck with sub-decks, sequential and mixed', async () => {
+    const env = await makeEnv(kind);
+    const parent = await env.store.decks.create({
+      parentId: null,
+      name: 'Kardio',
+      overrides: { ...baseSettings, resumeInterrupted: false },
+    });
+    const herz = await env.store.decks.create({ parentId: parent.id, name: 'Herz' });
+    const kreislauf = await env.store.decks.create({ parentId: parent.id, name: 'Kreislauf' });
+    await addCards(env.store, parent, ['K1']);
+    await addCards(env.store, herz, ['H1', 'H2']);
+    await addCards(env.store, kreislauf, ['L1', 'L2']);
+
+    const sequential = controller(env, parent.id);
+    await sequential.open();
+    expect(await drain(env, sequential)).toEqual(['K1', 'H1', 'H2', 'L1', 'L2']);
+
+    await env.store.decks.update(parent.id, {
+      overrides: { ...baseSettings, resumeInterrupted: false, subdeckMode: 'mixed' },
+    });
+    const mixed = controller(env, parent.id);
+    await mixed.open();
+    expect(await drain(env, mixed)).toEqual(['K1', 'H1', 'L1', 'H2', 'L2']);
+  });
+
+  it('scenario 4: interruption after C offers resuming at D with the failure list', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E']);
+    const c = controller(env, deck.id);
+    await c.open();
+    await play(env, c, [2, 1, 2]);
+    c.dispose(); // no end
+
+    const store = await env.reopen();
+    const next = createSessionController({
+      store,
+      rootDeckId: deck.id,
+      clock: env.clock,
+    });
+    await next.open();
+    expect(next.getState()).toMatchObject({ status: 'resumeOffer', position: 4, total: 5 });
+    await next.resume();
+    const seen = await drain(env, next);
+    // D, E, then the preserved failure B
+    expect(seen).toEqual(['D', 'E', 'B']);
+    const stored = await store.sessions.get(deck.id);
+    expect(stored).toMatchObject({ status: 'finished', failedEver: [expect.any(String)] });
+  });
+
+  it('scenario 4: crash between log and snapshot still resumes at D', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E']);
+    let puts = 0;
+    const real = env.store;
+    // The snapshot write after the third rating "crashes": log is stored, snapshot is not.
+    const faulty: KarteiStore = {
+      ...real,
+      sessions: {
+        ...real.sessions,
+        get: (id) => real.sessions.get(id),
+        put: (rec) => {
+          puts += 1;
+          // 1 = start, 2..4 = ratings A, B, C
+          if (puts === 4) return Promise.reject(new KarteiError('storage_unavailable', 'crash'));
+          return real.sessions.put(rec);
+        },
+      },
+    };
+    const c = createSessionController({ store: faulty, rootDeckId: deck.id, clock: env.clock });
+    await c.open();
+    await play(env, c, [2, 1, 2]);
+    expect(c.getState()).toMatchObject({ status: 'active', notice: 'snapshotFailed' });
+    c.dispose();
+
+    const store = await env.reopen();
+    const next = createSessionController({ store, rootDeckId: deck.id, clock: env.clock });
+    await next.open();
+    expect(next.getState()).toMatchObject({ status: 'resumeOffer', position: 4 });
+    await next.resume();
+    expect(frontOf(next.getState())).toBe('D');
+    expect(await drain(env, next)).toEqual(['D', 'E', 'B']);
+  });
+
+  it('scenario 4: cards deleted while interrupted drop out of the resumed session', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E']);
+    const c = controller(env, deck.id);
+    await c.open();
+    await play(env, c, [2, 1, 2]);
+    c.dispose();
+    await env.store.notes.softDelete(cards[3]!.noteId); // D
+    await env.store.notes.softDelete(cards[1]!.noteId); // B (failed)
+
+    const next = controller(env, deck.id);
+    await next.open();
+    expect(next.getState()).toMatchObject({ status: 'resumeOffer', total: 3 });
+    await next.resume();
+    expect(await drain(env, next)).toEqual(['E']); // B is gone from the failure list too
+  });
+
+  it('scenario 4: restart ignores the interrupted session', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B', 'C']);
+    const c = controller(env, deck.id);
+    await c.open();
+    await play(env, c, [2, 2]);
+    c.dispose();
+    const next = controller(env, deck.id);
+    await next.open();
+    expect(next.getState().status).toBe('resumeOffer');
+    await next.restart();
+    expect(await drain(env, next)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('scenario 4: an interrupted session counts for "only mistakes" (lastRun)', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E']);
+    const c = controller(env, deck.id);
+    await c.open();
+    await play(env, c, [2, 1, 2, 1]);
+    c.dispose();
+    await env.store.decks.update(deck.id, {
+      overrides: { ...baseSettings, selection: 'mistakes', resumeInterrupted: false },
+    });
+    const m = controller(env, deck.id);
+    await m.open();
+    expect(m.getState().status).toBe('resumeOffer');
+    await m.restart(); // "start anew" builds the plan from the interrupted run's failures
+    expect(await drain(env, m)).toEqual(['B', 'D']);
+  });
+
+  it('scenario 4: opening and leaving a new session unrated keeps the previous failure list', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B', 'C']);
+    const c = controller(env, deck.id);
+    await c.open();
+    await play(env, c, [1, 2, 2, 2]); // A fails, finished
+    c.dispose();
+    const opened = controller(env, deck.id);
+    await opened.open(); // nothing rated: no resume offer, new session
+    opened.dispose();
+    await env.store.decks.update(deck.id, {
+      overrides: { ...baseSettings, selection: 'mistakes' },
+    });
+    const m = controller(env, deck.id);
+    await m.open();
+    expect(await drain(env, m)).toEqual(['A']);
+  });
+
+  it('scenario 5: off-schedule ratings without FSRS leave the state alone but are logged', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B', 'C'], {
+      ratingScheme: 'four',
+      offScheduleRunsAffectFsrs: false,
+    });
+    const before = await Promise.all(cards.map((card) => env.store.cards.get(card.id)));
+    const c = controller(env, deck.id);
+    await c.open();
+    const state = c.getState();
+    expect(state.status === 'active' && state.buttons.map((b) => b.preview)).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+    await play(env, c, [1, 3, 3, 3]); // A fails once, so it repeats in a failure round
+    expect(c.getState().status).toBe('finished');
+    const after = await Promise.all(cards.map((card) => env.store.cards.get(card.id)));
+    expect(after.map((x) => x?.schedule)).toEqual(before.map((x) => x?.schedule));
+    const logs = await logsOf(env.store, cards);
+    expect(logs).toHaveLength(4);
+    expect(logs.every((l) => !l.countedForFsrs && l.kind === 'review')).toBe(true);
+    expect(logs.map((l) => l.mode)).toEqual([
+      'offSchedule',
+      'offSchedule',
+      'offSchedule',
+      'retryRound',
+    ]);
+    for (const card of cards) {
+      expect(await recomputeSchedule(card.id, await env.store.reviews.listByCard(card.id))).toEqual(
+        initialSchedule(),
+      );
+    }
+  });
+
+  it('scenario 5 (counterpart): with the setting on, ratings change the state', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A'], { ratingScheme: 'four' });
+    const c = controller(env, deck.id);
+    await c.open();
+    const s = c.getState();
+    expect(s.status === 'active' && s.buttons.every((b) => b.preview !== null)).toBe(true);
+    await rateNow(env, c, 3);
+    const stored = await env.store.cards.get(cards[0]!.id);
+    expect(stored?.schedule).not.toEqual(initialSchedule());
+    expect(stored?.schedule).toEqual(
+      await recomputeSchedule(cards[0]!.id, await env.store.reviews.listByCard(cards[0]!.id)),
+    );
+  });
+});
+
+describe.each<EnvKind>(['memory', 'dexie'])('controller behaviour (%s store)', (kind) => {
+  it('undo writes an undo log, recomputes the state and shows the card again', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B'], { ratingScheme: 'four' });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateNow(env, c, 3);
+    expect(frontOf(c.getState())).toBe('B');
+    expect((c.getState() as { canUndo: boolean }).canUndo).toBe(true);
+    env.setNow(env.now() + 1000);
+    await c.undo();
+    expect(frontOf(c.getState())).toBe('A');
+    expect((c.getState() as { canUndo: boolean }).canUndo).toBe(false);
+    const logs = await env.store.reviews.listByCard(cards[0]!.id);
+    expect(logs.map((l) => l.kind).sort()).toEqual(['review', 'undo']);
+    const undoLog = logs.find((l) => l.kind === 'undo')!;
+    const review = logs.find((l) => l.kind === 'review')!;
+    expect(undoLog).toMatchObject({ undoes: review.id, countedForFsrs: false });
+    expect(effectiveLogs(logs)).toEqual([]);
+    const card = await env.store.cards.get(cards[0]!.id);
+    expect(card?.schedule).toEqual(await recomputeSchedule(cards[0]!.id, logs));
+    expect(card?.schedule).toEqual(initialSchedule());
+    // the withdrawn rating can be given again
+    await rateNow(env, c, 4);
+    expect(frontOf(c.getState())).toBe('B');
+  });
+
+  it('undo works on the finish screen and reactivates the session', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A'], { ratingScheme: 'four' });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateNow(env, c, 3);
+    expect(c.getState()).toMatchObject({ status: 'finished', canUndo: true });
+    await c.undo();
+    expect(frontOf(c.getState())).toBe('A');
+    expect((await env.store.sessions.get(deck.id))?.['status']).toBe('active');
+  });
+
+  it('a failed save loses no rating and retrySave sends the same single log', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B'], { ratingScheme: 'four' });
+    const real = env.store;
+    const attempts: ReviewLog[] = [];
+    let failures = 1;
+    const faulty: KarteiStore = {
+      ...real,
+      reviews: {
+        ...real.reviews,
+        record: (log, after, before) => {
+          attempts.push(log);
+          if (failures-- > 0) return Promise.reject(new KarteiError('storage_quota', 'full'));
+          return real.reviews.record(log, after, before);
+        },
+      },
+    };
+    const c = createSessionController({ store: faulty, rootDeckId: deck.id, clock: env.clock });
+    await c.open();
+    await rateNow(env, c, 3);
+    expect(c.getState()).toMatchObject({ status: 'active', saveError: 'storage_quota' });
+    expect(frontOf(c.getState())).toBe('A');
+    expect(await real.reviews.listByCard(cards[0]!.id)).toHaveLength(0);
+    // another value after the error does not replace the pending log
+    env.setNow(env.now() + 5000);
+    await c.rate(1);
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toBe(attempts[0]); // same object: same id, same time, same rating
+    expect(frontOf(c.getState())).toBe('B');
+    const logs = await real.reviews.listByCard(cards[0]!.id);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ id: attempts[0]!.id, rating: 3 });
+
+    // explicit retrySave path
+    failures = 1;
+    await rateNow(env, c, 3);
+    expect(c.getState()).toMatchObject({ saveError: 'storage_quota' });
+    await c.retrySave();
+    expect(c.getState().status).toBe('finished');
+    expect(await real.reviews.listByCard(cards[1]!.id)).toHaveLength(1);
+  });
+
+  it('stale: the log is kept, the state recomputed; a failing repair is repeated without a new log', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B'], { ratingScheme: 'four' });
+    const real = env.store;
+    const id = cards[0]!.id;
+    let recordCalls = 0;
+    let setFailures = 1;
+    const faulty: KarteiStore = {
+      ...real,
+      reviews: {
+        ...real.reviews,
+        record: async (log, after, before) => {
+          recordCalls += 1;
+          // another tab changes the card between read and write
+          await real.cards.setSchedule(id, { ...before, reps: before.reps + 7 });
+          return real.reviews.record(log, after, before);
+        },
+      },
+      cards: {
+        ...real.cards,
+        setSchedule: (cid, schedule) => {
+          if (schedule.reps !== 8 && setFailures-- > 0) {
+            return Promise.reject(new KarteiError('storage_unavailable', 'x'));
+          }
+          return real.cards.setSchedule(cid, schedule);
+        },
+      },
+    };
+    const c = createSessionController({ store: faulty, rootDeckId: deck.id, clock: env.clock });
+    await c.open();
+    await rateNow(env, c, 3);
+    expect(c.getState()).toMatchObject({ saveError: 'storage_unavailable' });
+    expect(await real.reviews.listByCard(id)).toHaveLength(1);
+    await c.retrySave();
+    expect(recordCalls).toBe(1);
+    expect(frontOf(c.getState())).toBe('B');
+    const logs = await real.reviews.listByCard(id);
+    expect(logs).toHaveLength(1);
+    expect((await real.cards.get(id))?.schedule).toEqual(await recomputeSchedule(id, logs));
+  });
+
+  it('a card deleted between two ratings gives a notice and the session continues', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B', 'C']);
+    const c = controller(env, deck.id);
+    await c.open();
+    await env.store.notes.softDelete(cards[1]!.noteId);
+    await rateNow(env, c, 2);
+    expect(c.getState()).toMatchObject({
+      status: 'active',
+      notice: 'removedCard',
+      progress: { done: 1, total: 2 },
+    });
+    expect(frontOf(c.getState())).toBe('C');
+    expect(await drain(env, c)).toEqual(['C']);
+  });
+
+  it('a card deleted while its rating is saved gives gone: log kept, card removed', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B']);
+    const real = env.store;
+    const faulty: KarteiStore = {
+      ...real,
+      reviews: {
+        ...real.reviews,
+        record: async (log, after, before) => {
+          await real.notes.softDelete(cards[0]!.noteId);
+          return real.reviews.record(log, after, before);
+        },
+      },
+    };
+    const c = createSessionController({ store: faulty, rootDeckId: deck.id, clock: env.clock });
+    await c.open();
+    await rateNow(env, c, 2);
+    expect(c.getState()).toMatchObject({ status: 'active', notice: 'removedCard' });
+    expect(frontOf(c.getState())).toBe('B');
+    expect(await real.reviews.listByCard(cards[0]!.id)).toHaveLength(1);
+  });
+
+  it('reports the round and open failures for the progress display', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B', 'C']);
+    const c = controller(env, deck.id);
+    await c.open();
+    await play(env, c, [1, 2, 1]);
+    expect(c.getState()).toMatchObject({
+      round: 1,
+      openFailures: 2,
+      progress: { done: 3, total: 3 },
+    });
+    await rateNow(env, c, 2);
+    expect(c.getState()).toMatchObject({ round: 1, openFailures: 1 });
+  });
+
+  it('learning steps: waits, then tick releases the card', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A'], {
+      failedHandling: 'learningSteps',
+      learningSteps: ['1m'],
+    });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateNow(env, c, 1);
+    expect(c.getState().status).toBe('waiting');
+    c.tick(); // too early: stays waiting
+    await Promise.resolve();
+    expect(c.getState().status).toBe('waiting');
+    env.setNow(env.now() + 61_000);
+    c.tick();
+    await vi.waitFor(() => expect(c.getState().status).toBe('active'));
+    expect(frontOf(c.getState())).toBe('A');
+  });
+
+  it('end() finishes the session and marks the snapshot', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B']);
+    const c = controller(env, deck.id);
+    await c.open();
+    await play(env, c, [1]);
+    await c.end();
+    expect(c.getState()).toMatchObject({ status: 'finished', rated: 1, failed: 1 });
+    expect((await env.store.sessions.get(deck.id))?.['status']).toBe('finished');
+  });
+
+  it('logs through the injected logger without learning content', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['SecretFront'], { ratingScheme: 'four' });
+    const lines: { msg: string; f?: unknown }[] = [];
+    const rec = (msg: string, f?: unknown) => void lines.push({ msg, f });
+    const logger: Logger = {
+      debug: rec,
+      info: rec,
+      warn: rec,
+      error: rec,
+      child: () => logger,
+    };
+    const c = controller(env, deck.id, { logger });
+    await c.open();
+    await env.store.notes.softDelete((await env.store.notes.listByDecks([deck.id]))[0]!.id);
+    await rateNow(env, c, 3);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(JSON.stringify(lines)).not.toContain('SecretFront');
+    for (const l of lines) {
+      for (const v of Object.values((l.f ?? {}) as Fields)) {
+        expect(['string', 'number', 'boolean', 'object']).toContain(typeof v);
+      }
+    }
+  });
+
+  it('subscribers are notified and dispose stops notifications', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B']);
+    const c = controller(env, deck.id);
+    let n = 0;
+    c.subscribe(() => {
+      n += 1;
+    });
+    await c.open();
+    expect(n).toBeGreaterThan(0);
+    c.dispose();
+    const seen = n;
+    await rateNow(env, c, 2);
+    expect(n).toBe(seen);
+  });
+
+  it('an unknown root deck ends in a non-retryable error state', async () => {
+    const env = await makeEnv(kind);
+    const c = controller(env, '00000000-0000-7000-8000-000000000000');
+    await c.open();
+    expect(c.getState()).toMatchObject({ status: 'error', code: 'not_found' });
+  });
+});
+
+describe('loadStudyContext under live (Dexie zone rule)', () => {
+  it('re-emits after session and log writes with rootDeckId and mistakesDays', async () => {
+    const env = await makeEnv('dexie');
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B']);
+    const emissions: Awaited<ReturnType<typeof loadStudyContext>>[] = [];
+    const sub = env.store
+      .live(() =>
+        loadStudyContext(env.store, env.clock(), { rootDeckId: deck.id, mistakesDays: 3 }),
+      )
+      .subscribe({ next: (v) => void emissions.push(v) });
+    const waitFor = (pred: (c: (typeof emissions)[number]) => boolean) =>
+      vi.waitFor(() => expect(emissions.some(pred)).toBe(true), { timeout: 3000, interval: 20 });
+    try {
+      await waitFor((c) => c.lastRunFailed === null && c.logsRecent.length === 0);
+      await env.store.sessions.put({
+        rootDeckId: deck.id,
+        schemaVersion: 1,
+        updatedAt: env.clock().toISOString(),
+        failedEver: [cards[0]!.id],
+      });
+      await waitFor((c) => c.lastRunFailed?.[0] === cards[0]!.id);
+
+      // a failed rating through the controller shows up in logsRecent
+      const c = createSessionController({
+        store: env.store,
+        rootDeckId: deck.id,
+        clock: env.clock,
+      });
+      await c.open();
+      await rateNow(env, c, 1);
+      await waitFor((x) => x.logsRecent.some((l) => l.rating === 1));
+      expect(emissions.at(-1)?.mistakesDays).toBe(3);
+    } finally {
+      sub.unsubscribe();
+    }
+  });
+});
