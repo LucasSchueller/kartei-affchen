@@ -18,7 +18,7 @@ export default defineConfig({
     ? {}
     : {
         webServer: {
-          command: `pnpm --filter @kartei/web exec vite preview --host 127.0.0.1 --port ${previewPort} --strictPort`,
+          command: `pnpm --filter @kartei/web exec vite preview --host 127.0.0.1 --port ${previewPort} --strictPort --bypass-lock`,
           url: `http://127.0.0.1:${previewPort}`,
           reuseExistingServer: !process.env['CI'],
         },
