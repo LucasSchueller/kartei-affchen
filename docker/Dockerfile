@@ -37,6 +37,7 @@ WORKDIR /app
 COPY --from=build --chown=node:node /out /app
 USER node
 ENV NODE_ENV=production \
+    NODE_OPTIONS=--max-old-space-size=512 \
     PORT=3000 \
     MEDIA_DIR=/data/media
 EXPOSE 3000

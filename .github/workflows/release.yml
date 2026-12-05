@@ -48,7 +48,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "26"   # ADR 0001: CI und Image auf aktueller LTS
+          node-version-file: .nvmrc
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -116,6 +116,8 @@ jobs:
 
       - name: Smoke-Test gegen das Image
         run: pnpm smoke --image kartei-affchen:ci
+        env:
+          E2E_EXPECT_VERSION: ${{ env.VERSION }}+${{ env.SHA7 }}
 
       # Ab hier nur Push auf main. Manuelle Laeufe pushen nie.
       - name: Login ghcr.io

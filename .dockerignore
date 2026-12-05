@@ -12,11 +12,11 @@ test-results
 docs
 private
 secrets
-.env
-.env.*
-!.env.example
-*.pem
-*.key
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
 *.apkg
 *.colpkg
 *.anki2
