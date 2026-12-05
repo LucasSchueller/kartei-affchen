@@ -97,6 +97,57 @@ const CASES: { name: string; cardId: string; steps: HistoryStep[] }[] = [
       ...steps(420, [[T('2026-01-03'), 3]]),
     ],
   },
+  {
+    name: 'rating, undo, new rating equals only the new rating',
+    cardId: uuid(0x1006),
+    steps: [
+      ...steps(500, [[T('2026-01-01'), 3]]),
+      ...steps(510, [[T('2026-01-01', '08:10'), 1]]),
+      {
+        id: uuid(520),
+        at: T('2026-01-01', '08:11'),
+        grade: 1,
+        snapshot: base,
+        kind: 'undo',
+        countedForFsrs: false,
+        undoes: uuid(510),
+      },
+      ...steps(530, [[T('2026-01-01', '08:12'), 3]]),
+    ],
+  },
+  {
+    name: 'undo of an unknown log and of an uncounted log change nothing',
+    cardId: uuid(0x1007),
+    steps: [
+      ...steps(600, [[T('2026-02-01'), 3]]),
+      {
+        id: uuid(610),
+        at: T('2026-02-01', '09:00'),
+        grade: 1,
+        snapshot: base,
+        countedForFsrs: false,
+      },
+      {
+        id: uuid(620),
+        at: T('2026-02-01', '09:01'),
+        grade: 1,
+        snapshot: base,
+        kind: 'undo',
+        countedForFsrs: false,
+        undoes: uuid(610),
+      },
+      {
+        id: uuid(621),
+        at: T('2026-02-01', '09:02'),
+        grade: 1,
+        snapshot: base,
+        kind: 'undo',
+        countedForFsrs: false,
+        undoes: uuid(0x9999),
+      },
+      ...steps(630, [[T('2026-02-03'), 3]]),
+    ],
+  },
 ];
 
 /** Builds all golden cases from scratch (incremental learning, recorded as logs). */

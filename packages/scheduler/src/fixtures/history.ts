@@ -1,5 +1,5 @@
 import type { CardSchedule, Id, IsoDateTime, ReviewLog, SchedulerSnapshot } from '@kartei/core';
-import { applyReview, initialSchedule, type Grade } from '../fsrs.js';
+import { applyReview, initialSchedule, recomputeSchedule, type Grade } from '../fsrs.js';
 
 export interface HistoryStep {
   id: Id;
@@ -8,6 +8,8 @@ export interface HistoryStep {
   snapshot: SchedulerSnapshot;
   kind?: string;
   countedForFsrs?: boolean;
+  /** With kind 'undo': id of the withdrawn log; the stored schedule is recomputed (ADR 0008). */
+  undoes?: Id;
 }
 
 export const DEVICE_ID = '00000000-0000-4000-8000-0000000000d1';
@@ -27,11 +29,11 @@ export async function simulate(
     const kind = s.kind ?? 'review';
     const counted = s.countedForFsrs ?? true;
     const before = schedule;
-    const after =
+    const plain =
       kind === 'review' && counted
         ? await applyReview({ cardId, before, grade: s.grade, at: s.at, snapshot: s.snapshot })
         : before;
-    logs.push({
+    const log: ReviewLog = {
       id: s.id,
       cardId,
       at: s.at,
@@ -41,11 +43,14 @@ export async function simulate(
       countedForFsrs: counted,
       kind,
       fsrsBefore: before,
-      fsrsAfter: after,
+      fsrsAfter: plain,
       scheduler: s.snapshot,
       deviceId: DEVICE_ID,
-    });
-    schedule = after;
+      ...(s.undoes === undefined ? {} : { undoes: s.undoes }),
+    };
+    if (kind === 'undo') log.fsrsAfter = await recomputeSchedule(cardId, [...logs, log]);
+    logs.push(log);
+    schedule = log.fsrsAfter;
   }
   return { logs, schedule };
 }
