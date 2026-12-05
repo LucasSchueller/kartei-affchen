@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test';
+
+test('create a card, edit it and see it in the list (offline-first, survives reload)', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'Neuer Stapel' }).click();
+  await page.getByRole('dialog').getByLabel('Name').fill('Anatomie');
+  await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('link', { name: 'Anatomie', exact: true }).click();
+
+  await page.getByRole('link', { name: 'Neue Karte' }).click();
+  await page.getByLabel('Vorderseite', { exact: true }).fill('Wo liegt der Sinusknoten?');
+  await page.getByLabel('Rückseite', { exact: true }).fill('Im **rechten Vorhof**');
+  await expect(page.getByTestId('preview-back').locator('strong')).toHaveText('rechten Vorhof');
+  await page.getByLabel(/Umkehrkarte/).check();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+
+  const list = page.getByTestId('note-list');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(list).toContainText('Wo liegt der Sinusknoten?');
+  await expect(list).toContainText('2 Karten');
+
+  await list.getByRole('link', { name: 'Wo liegt der Sinusknoten?' }).click();
+  await page.getByLabel('Vorderseite', { exact: true }).fill('Wo sitzt der Sinusknoten?');
+  await page.getByLabel(/Umkehrkarte/).uncheck();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+
+  await expect(list).toContainText('Wo sitzt der Sinusknoten?');
+  await expect(list).toContainText('1 Karte');
+
+  await page.reload();
+  await expect(page.getByTestId('note-list')).toContainText('Wo sitzt der Sinusknoten?');
+  expect(errors).toEqual([]);
+});

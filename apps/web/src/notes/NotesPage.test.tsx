@@ -1,0 +1,216 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { I18nextProvider } from 'react-i18next';
+import { createMemoryHistory } from '@tanstack/react-router';
+import type { Deck, KarteiStore } from '@kartei/core';
+import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { App } from '../App';
+import { initI18n } from '../i18n';
+import { AppRouter, createAppRouter } from '../router';
+import { StoreProvider } from '../store/StoreProvider';
+
+let restore: () => void;
+let store: KarteiStore;
+let deck: Deck;
+
+beforeEach(async () => {
+  restore = useIndexedDbGlobals(new IDBFactory(), IDBKeyRange);
+  store = await openDexieStore();
+  deck = await store.decks.create({ parentId: null, name: 'Anatomie' });
+});
+
+afterEach(() => {
+  store.close();
+  restore();
+});
+
+async function renderApp(path: string) {
+  const i18n = await initI18n();
+  const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }));
+  render(
+    <I18nextProvider i18n={i18n}>
+      <App>
+        <StoreProvider store={store}>
+          <AppRouter router={router} />
+        </StoreProvider>
+      </App>
+    </I18nextProvider>,
+  );
+  return { router };
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+async function fillNote(user: User, front: string, back: string) {
+  await user.type(await screen.findByLabelText('Vorderseite'), front);
+  await user.type(screen.getByLabelText('Rückseite'), back);
+}
+
+describe('notes', () => {
+  it('creates a note with one card and lists it with its summary', async () => {
+    const user = userEvent.setup();
+    await renderApp(`/decks/${deck.id}`);
+    expect(await screen.findByText('In diesem Stapel gibt es noch keine Karten.')).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Neue Karte' }));
+    await fillNote(user, 'Herzminutenvolumen\nzweite Zeile', 'HZV = HF x SV');
+    await user.type(screen.getByLabelText('Tags'), 'kreislauf, physiologie');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    const list = await screen.findByTestId('note-list');
+    const item = within(list).getByRole('listitem');
+    expect(within(item).getByRole('link')).toHaveTextContent('Herzminutenvolumen');
+    expect(item).toHaveTextContent('1 Karte');
+    expect(item).toHaveTextContent('kreislauf');
+    expect(item).toHaveTextContent('physiologie');
+
+    const notes = await store.notes.listByDecks([deck.id]);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({ type: 'basic', tags: ['kreislauf', 'physiologie'] });
+    expect(await store.cards.listByNotes([notes[0]!.id])).toHaveLength(1);
+  });
+
+  it('creates two cards with reverse and refuses an empty front', async () => {
+    const user = userEvent.setup();
+    await renderApp(`/decks/${deck.id}/notes/new`);
+    await user.click(await screen.findByLabelText(/Umkehrkarte/));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vorderseite');
+    expect(await store.notes.listByDecks([deck.id])).toHaveLength(0);
+
+    await fillNote(user, 'Front', 'Back');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByTestId('note-list');
+    const [note] = await store.notes.listByDecks([deck.id]);
+    expect(await store.cards.listByNotes([note!.id])).toHaveLength(2);
+    expect(screen.getByTestId('note-list')).toHaveTextContent('2 Karten');
+  });
+
+  it('shows a sanitized Markdown preview', async () => {
+    const user = userEvent.setup();
+    await renderApp(`/decks/${deck.id}/notes/new`);
+    await user.type(
+      await screen.findByLabelText('Vorderseite'),
+      '**fett** <script>window.x=1</script>',
+    );
+    const preview = within(screen.getByTestId('preview-front'));
+    expect(preview.getByText('fett').tagName).toBe('STRONG');
+    expect(screen.getByTestId('preview-front').querySelector('script')).toBeNull();
+  });
+
+  it('edits keeping card ids and schedule; unchecking reverse soft-deletes card 2', async () => {
+    const user = userEvent.setup();
+    const created = await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'Alt', back: 'B', reverse: true },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [
+        { ordinal: 1, key: 'fwd' },
+        { ordinal: 2, key: 'rev' },
+      ],
+    );
+    const fwd = created.cards.find((c) => c.ordinal === 1);
+    const rev = created.cards.find((c) => c.ordinal === 2);
+    const learned = { ...fwd!.schedule, reps: 3, stability: 12 };
+    await store.cards.setSchedule(fwd!.id, learned);
+
+    await renderApp(`/notes/${created.note.id}`);
+    const front = await screen.findByLabelText('Vorderseite');
+    expect(front).toHaveValue('Alt');
+    await user.clear(front);
+    await user.type(front, 'Neu');
+    await user.click(screen.getByLabelText(/Umkehrkarte/));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByTestId('note-list');
+
+    const cards = await store.cards.listByNotes([created.note.id]);
+    expect(cards.map((c) => c.id)).toEqual([fwd!.id]);
+    expect(cards[0]!.schedule).toMatchObject({ reps: 3, stability: 12 });
+    expect(await store.cards.get(rev!.id)).toBeUndefined();
+    expect((await store.notes.get(created.note.id))!.fields).toMatchObject({ front: 'Neu' });
+
+    // Re-enabling restores the very same second card.
+    await user.click(screen.getByRole('link', { name: 'Neu' }));
+    await user.click(await screen.findByLabelText(/Umkehrkarte/));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByTestId('note-list');
+    await waitFor(async () =>
+      expect((await store.cards.listByNotes([created.note.id])).map((c) => c.id).sort()).toEqual(
+        [fwd!.id, rev!.id].sort(),
+      ),
+    );
+  });
+
+  it('soft-deletes a note after confirmation', async () => {
+    const user = userEvent.setup();
+    await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'Weg', back: 'B', reverse: false },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: 'fwd' }],
+    );
+    await renderApp(`/decks/${deck.id}`);
+    await user.click(await screen.findByRole('button', { name: 'Weg löschen' }));
+    const dialog = screen.getByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.getByTestId('note-list')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Weg löschen' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Löschen' }),
+    );
+    expect(await screen.findByText('In diesem Stapel gibt es noch keine Karten.')).toBeVisible();
+    expect(await store.notes.listByDecks([deck.id])).toEqual([]);
+  });
+
+  it('lists sub-deck notes only when included', async () => {
+    const user = userEvent.setup();
+    const child = await store.decks.create({ parentId: deck.id, name: 'Herz' });
+    await store.notes.create(
+      {
+        deckId: child.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'Im Unterstapel', back: 'B', reverse: false },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: 'fwd' }],
+    );
+    await renderApp(`/decks/${deck.id}`);
+    expect(await screen.findByText('Im Unterstapel')).toBeVisible();
+    await user.click(screen.getByLabelText('Unterstapel einbeziehen'));
+    expect(await screen.findByText('In diesem Stapel gibt es noch keine Karten.')).toBeVisible();
+  });
+
+  it('shows a placeholder for unknown card types and keeps the data', async () => {
+    const note = await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'future',
+        typeVersion: 9,
+        fields: { x: 1 },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: '' }],
+    );
+    await renderApp(`/decks/${deck.id}`);
+    expect(await screen.findByText(/Unbekannter Kartentyp „future“/)).toBeVisible();
+    expect((await store.notes.get(note.note.id))!.fields).toEqual({ x: 1 });
+  });
+});

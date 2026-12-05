@@ -72,6 +72,12 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.3.1)
+      '@kartei/card-types':
+        specifier: workspace:*
+        version: link:../../packages/card-types
+      '@kartei/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@kartei/core':
         specifier: workspace:*
         version: link:../../packages/core
