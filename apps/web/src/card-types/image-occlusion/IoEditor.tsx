@@ -1,6 +1,7 @@
-import { useEffect, useId, useReducer, useRef } from 'react';
+import { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  imageOcclusionType,
   initialEditorState,
   ioEditorReducer,
   type IoEditorState,
@@ -12,12 +13,26 @@ import { ImageInput } from '../../media/ImageInput';
 import { useMediaUrls } from '../../media/urls';
 import type { EditorProps } from '../types';
 import { IoCanvas } from './editor/IoCanvas';
+import { IoReview } from './IoReview';
 
 const TOOLS: ReadonlyArray<{ tool: IoEditorState['tool']; icon: IconName; key: string }> = [
   { tool: 'select', icon: 'pointer', key: 'select' },
   { tool: 'rect', icon: 'square', key: 'rect' },
   { tool: 'ellipse', icon: 'circle', key: 'ellipse' },
+  { tool: 'polygon', icon: 'pentagon', key: 'polygon' },
+  { tool: 'pan', icon: 'hand', key: 'pan' },
 ];
+
+const SHORTCUTS: Readonly<Record<string, IoEditorState['tool']>> = {
+  v: 'select',
+  r: 'rect',
+  e: 'ellipse',
+  p: 'polygon',
+  h: 'pan',
+};
+
+const DEFAULT_COLOR = '#f59e0b';
+const DEFAULT_OPACITY = 0.6;
 
 const MODES: readonly IoFields['mode'][] = ['explore', 'guessOneHideAll', 'guessOneShowRest'];
 
@@ -54,14 +69,31 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !isTextTarget(e.target)) {
+      if (isTextTarget(e.target)) return;
+      const key = e.key.toLowerCase();
+      if (key === 'delete' || key === 'backspace') {
         e.preventDefault();
         dispatch({ type: 'delete' });
+      } else if (key === 'escape') {
+        dispatch({ type: 'polygonCancel' });
+      } else if (key === 'enter') {
+        dispatch({ type: 'polygonClose' });
+      } else if ((e.ctrlKey || e.metaKey) && key === 'g') {
+        e.preventDefault();
+        dispatch({ type: e.shiftKey ? 'ungroup' : 'group' });
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && SHORTCUTS[key]) {
+        dispatch({ type: 'setTool', tool: SHORTCUTS[key] });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  const [multi, setMulti] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [signal, setSignal] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [round, setRound] = useState(0);
 
   const mediaId = state.fields.image.mediaId;
   const urls = useMediaUrls(mediaId ? [mediaId] : []);
@@ -76,6 +108,36 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
 
   const only = state.selected.length === 1 ? state.selected[0] : undefined;
   const mask = state.fields.masks.find((m) => m.id === only);
+  const iconButton = (
+    key: string,
+    icon: IconName,
+    onClick: () => void,
+    opts: { disabled?: boolean; pressed?: boolean } = {},
+  ) => (
+    <button
+      type="button"
+      aria-label={t(`cardTypes.image-occlusion.${key}`)}
+      title={t(`cardTypes.image-occlusion.${key}`)}
+      disabled={opts.disabled ?? false}
+      {...(opts.pressed === undefined ? {} : { 'aria-pressed': opts.pressed })}
+      className={`ka-btn ka-btn--icon ${opts.pressed ? 'ka-btn--primary' : 'ka-btn--secondary'}`}
+      onClick={onClick}
+    >
+      <Icon name={icon} size={24} />
+    </button>
+  );
+
+  const selectedMasks = state.fields.masks.filter((m) => state.selected.includes(m.id));
+  const firstSelected = selectedMasks[0];
+  const canUngroup = selectedMasks.some((m) => m.group);
+  const styleDefaults = state.fields.style;
+  const setSelectedProps = (props: {
+    color?: string | undefined;
+    opacity?: number | undefined;
+  }) => {
+    for (const m of selectedMasks) dispatch({ type: 'setProps', id: m.id, props });
+  };
+  const previewCard = imageOcclusionType.generateCards(state.fields)[0];
   const modeChanged = initial.current.existing && state.fields.mode !== initial.current.mode;
 
   return (
@@ -93,81 +155,212 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
             aria-label={t('cardTypes.image-occlusion.tools.label')}
             className="flex flex-wrap items-center gap-2"
           >
-            {TOOLS.map(({ tool, icon, key }) => (
-              <button
-                key={tool}
-                type="button"
-                aria-pressed={state.tool === tool}
-                aria-label={t(`cardTypes.image-occlusion.tools.${key}`)}
-                title={t(`cardTypes.image-occlusion.tools.${key}`)}
-                className={`ka-btn ka-btn--icon ${state.tool === tool ? 'ka-btn--primary' : 'ka-btn--secondary'}`}
-                onClick={() => dispatch({ type: 'setTool', tool })}
-              >
-                <Icon name={icon} size={24} />
-              </button>
-            ))}
+            {preview
+              ? null
+              : TOOLS.map(({ tool, icon, key }) => (
+                  <button
+                    key={tool}
+                    type="button"
+                    aria-pressed={state.tool === tool}
+                    aria-label={t(`cardTypes.image-occlusion.tools.${key}`)}
+                    title={t(`cardTypes.image-occlusion.tools.${key}`)}
+                    className={`ka-btn ka-btn--icon ${state.tool === tool ? 'ka-btn--primary' : 'ka-btn--secondary'}`}
+                    onClick={() => dispatch({ type: 'setTool', tool })}
+                  >
+                    <Icon name={icon} size={24} />
+                  </button>
+                ))}
+            {preview ? null : (
+              <>
+                {iconButton('multi', 'check', () => setMulti((v) => !v), { pressed: multi })}
+                {iconButton('group', 'group', () => dispatch({ type: 'group' }), {
+                  disabled: state.selected.length < 2,
+                })}
+                {iconButton('ungroup', 'ungroup', () => dispatch({ type: 'ungroup' }), {
+                  disabled: !canUngroup,
+                })}
+                {iconButton('delete', 'trash', () => dispatch({ type: 'delete' }), {
+                  disabled: state.selected.length === 0,
+                })}
+              </>
+            )}
             <button
               type="button"
-              aria-label={t('cardTypes.image-occlusion.delete')}
-              title={t('cardTypes.image-occlusion.delete')}
-              disabled={state.selected.length === 0}
-              className="ka-btn ka-btn--icon ka-btn--secondary"
-              onClick={() => dispatch({ type: 'delete' })}
+              aria-pressed={preview}
+              disabled={previewCard === undefined}
+              className={`ka-btn ${preview ? 'ka-btn--primary' : 'ka-btn--secondary'} ml-auto`}
+              onClick={() => {
+                setPreview((v) => !v);
+                setRevealed(false);
+                setRound((n) => n + 1);
+              }}
             >
-              <Icon name="trash" size={24} />
+              <Icon name={preview ? 'eyeOff' : 'eye'} size={24} />
+              {t('cardTypes.image-occlusion.preview.toggle')}
             </button>
           </div>
-          <div className="flex flex-col gap-4 md:flex-row md:items-start">
-            <div className="min-w-0 flex-1">
-              <IoCanvas
-                imageUrl={imageUrl}
-                image={state.fields.image}
-                masks={state.fields.masks}
-                selected={state.selected}
-                tool={state.tool}
-                defaultColor={state.fields.style?.color}
-                defaultOpacity={state.fields.style?.opacity}
-                label={t('cardTypes.image-occlusion.canvas')}
-                onDraw={(shape, box) => dispatch({ type: 'addShape', shape, box })}
-                onSelect={(ids) => dispatch({ type: 'select', ids })}
-                onTransform={(maskId, box) => dispatch({ type: 'transform', id: maskId, box })}
+          {preview && previewCard ? (
+            <div className="flex flex-col gap-3">
+              <IoReview
+                key={round}
+                fields={state.fields}
+                card={previewCard}
+                mode="scheduled"
+                revealed={revealed}
+                revealSignal={signal}
+                onReveal={() => setRevealed(true)}
+                previousFailedSubItems={[]}
+                resolveMedia={urls.resolve}
               />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="ka-btn ka-btn--secondary"
+                  disabled={revealed}
+                  onClick={() => setSignal((n) => n + 1)}
+                >
+                  {t('cardTypes.image-occlusion.preview.reveal')}
+                </button>
+                <button
+                  type="button"
+                  className="ka-btn ka-btn--secondary"
+                  onClick={() => {
+                    setRevealed(false);
+                    setRound((n) => n + 1);
+                  }}
+                >
+                  {t('cardTypes.image-occlusion.preview.restart')}
+                </button>
+              </div>
             </div>
-            <div className="flex flex-col gap-3 md:w-72">
-              {mask ? (
-                <>
-                  <label htmlFor={`${id}-answer`} className="font-medium">
-                    {t('cardTypes.image-occlusion.answer')}
-                  </label>
-                  <input
-                    id={`${id}-answer`}
-                    className="ka-input"
-                    value={mask.answer ?? ''}
-                    onChange={(e) =>
-                      dispatch({
-                        type: 'setProps',
-                        id: mask.id,
-                        props: { answer: e.target.value },
-                      })
-                    }
-                  />
-                  <label htmlFor={`${id}-hint`} className="font-medium">
-                    {t('cardTypes.image-occlusion.hint')}
-                  </label>
-                  <input
-                    id={`${id}-hint`}
-                    className="ka-input"
-                    value={mask.hint ?? ''}
-                    onChange={(e) =>
-                      dispatch({ type: 'setProps', id: mask.id, props: { hint: e.target.value } })
-                    }
-                  />
-                </>
-              ) : (
-                <p className="text-secondary">{t('cardTypes.image-occlusion.pickField')}</p>
-              )}
+          ) : (
+            <div className="flex flex-col gap-4 md:flex-row md:items-start">
+              <div className="min-w-0 flex-1">
+                <IoCanvas
+                  imageUrl={imageUrl}
+                  image={state.fields.image}
+                  masks={state.fields.masks}
+                  selected={state.selected}
+                  tool={state.tool}
+                  draftPoints={state.draft?.points ?? []}
+                  multi={multi}
+                  defaultColor={styleDefaults?.color}
+                  defaultOpacity={styleDefaults?.opacity}
+                  label={t('cardTypes.image-occlusion.canvas')}
+                  onDraw={(shape, box) => dispatch({ type: 'addShape', shape, box })}
+                  onSelect={(ids, additive) => dispatch({ type: 'select', ids, additive })}
+                  onTransform={(maskId, box, points) =>
+                    dispatch({
+                      type: 'transform',
+                      id: maskId,
+                      box,
+                      ...(points ? { points } : {}),
+                    })
+                  }
+                  onPolygonPoint={(point) => dispatch({ type: 'polygonPoint', point })}
+                  onPolygonClose={() => dispatch({ type: 'polygonClose' })}
+                />
+                {state.tool === 'polygon' ? (
+                  <p className="text-secondary mt-1">
+                    {t('cardTypes.image-occlusion.polygonHint')}
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex flex-col gap-3 md:w-72">
+                {mask ? (
+                  <>
+                    <label htmlFor={`${id}-answer`} className="font-medium">
+                      {t('cardTypes.image-occlusion.answer')}
+                    </label>
+                    <input
+                      id={`${id}-answer`}
+                      className="ka-input"
+                      value={mask.answer ?? ''}
+                      onChange={(e) =>
+                        dispatch({
+                          type: 'setProps',
+                          id: mask.id,
+                          props: { answer: e.target.value },
+                        })
+                      }
+                    />
+                    <label htmlFor={`${id}-hint`} className="font-medium">
+                      {t('cardTypes.image-occlusion.hint')}
+                    </label>
+                    <input
+                      id={`${id}-hint`}
+                      className="ka-input"
+                      value={mask.hint ?? ''}
+                      onChange={(e) =>
+                        dispatch({
+                          type: 'setProps',
+                          id: mask.id,
+                          props: { hint: e.target.value },
+                        })
+                      }
+                    />
+                  </>
+                ) : (
+                  <p className="text-secondary">{t('cardTypes.image-occlusion.pickField')}</p>
+                )}
+                {firstSelected ? (
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className="font-medium">{t('cardTypes.image-occlusion.look')}</legend>
+                    <label htmlFor={`${id}-color`}>{t('cardTypes.image-occlusion.color')}</label>
+                    <input
+                      id={`${id}-color`}
+                      type="color"
+                      value={firstSelected.color ?? styleDefaults?.color ?? DEFAULT_COLOR}
+                      onChange={(e) => setSelectedProps({ color: e.target.value })}
+                    />
+                    <label htmlFor={`${id}-opacity`}>
+                      {t('cardTypes.image-occlusion.opacity')}
+                    </label>
+                    <input
+                      id={`${id}-opacity`}
+                      type="range"
+                      min={0.1}
+                      max={1}
+                      step={0.05}
+                      value={firstSelected.opacity ?? styleDefaults?.opacity ?? DEFAULT_OPACITY}
+                      onChange={(e) => setSelectedProps({ opacity: Number(e.target.value) })}
+                    />
+                    <button
+                      type="button"
+                      className="ka-btn ka-btn--secondary"
+                      onClick={() => setSelectedProps({ color: undefined, opacity: undefined })}
+                    >
+                      {t('cardTypes.image-occlusion.useDefault')}
+                    </button>
+                  </fieldset>
+                ) : null}
+              </div>
             </div>
-          </div>
+          )}
+          {preview ? null : (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="font-medium">{t('cardTypes.image-occlusion.noteStyle')}</legend>
+              <label htmlFor={`${id}-note-color`}>{t('cardTypes.image-occlusion.color')}</label>
+              <input
+                id={`${id}-note-color`}
+                type="color"
+                value={styleDefaults?.color ?? DEFAULT_COLOR}
+                onChange={(e) => dispatch({ type: 'setStyle', style: { color: e.target.value } })}
+              />
+              <label htmlFor={`${id}-note-opacity`}>{t('cardTypes.image-occlusion.opacity')}</label>
+              <input
+                id={`${id}-note-opacity`}
+                type="range"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={styleDefaults?.opacity ?? DEFAULT_OPACITY}
+                onChange={(e) =>
+                  dispatch({ type: 'setStyle', style: { opacity: Number(e.target.value) } })
+                }
+              />
+            </fieldset>
+          )}
           <div className="flex flex-col gap-2">
             <label htmlFor={`${id}-mode`} className="font-medium">
               {t('cardTypes.image-occlusion.mode.label')}

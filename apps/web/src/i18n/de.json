@@ -326,9 +326,31 @@
         "label": "Werkzeuge",
         "select": "Auswählen",
         "rect": "Rechteck",
-        "ellipse": "Ellipse"
+        "ellipse": "Ellipse",
+        "polygon": "Vieleck",
+        "pan": "Verschieben"
       },
       "delete": "Feld löschen",
+      "multi": "Mehrfachauswahl",
+      "group": "Felder gruppieren",
+      "ungroup": "Gruppe lösen",
+      "polygonHint": "Tippe die Eckpunkte. Zum Schließen auf den ersten Punkt oder doppelt tippen, Esc bricht ab.",
+      "look": "Darstellung",
+      "noteStyle": "Standard für alle Felder dieser Notiz",
+      "color": "Farbe",
+      "opacity": "Deckkraft",
+      "useDefault": "Standard verwenden",
+      "zoom": {
+        "label": "Zoom",
+        "in": "Vergrößern",
+        "out": "Verkleinern",
+        "reset": "Ganzes Bild"
+      },
+      "preview": {
+        "toggle": "Wie beim Lernen",
+        "reveal": "Aufdecken",
+        "restart": "Neu starten"
+      },
       "pickField": "Wähle ein Feld, um die Antwort einzutragen.",
       "answer": "Antwort",
       "hint": "Hinweis",
