@@ -4,7 +4,7 @@ Stand: 2026-12-05 · M0 wartet auf Release und Server, M1 begonnen
 
 ## Meilenstein
 M0 · Fundament und erster Deploy (Code fertig, wartet auf Release durch Lucas und DNS/Proxy)
-M1 · Lokaler Kern (begonnen: Architekt entwirft ADR 0005 bis 0007 und `docs/plan/m1.md` auf `docs/adr-m1`)
+M1 · Lokaler Kern (in Arbeit, Plan `docs/plan/m1.md`, ADR 0005 bis 0007). Phase 1 bis 3 auf `dev`: core (Schemas, Baum, Presets, Repository, Vertragstests), content, card-types, scheduler (FSRS-6, Neuberechnung, Lerntag, Limits), storage-dexie. Phase 4 läuft: A8 Web-Stapelbaum. Danach A9/A10 parallel, dann A11 und Opus-Review M1
 
 ## In Arbeit
 Plan M0 (Phasen, Aufträge A1 bis A7):
