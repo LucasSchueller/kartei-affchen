@@ -13,6 +13,8 @@ import {
   type MovePlan,
 } from './treeMoves';
 
+const NO_DECKS: readonly Deck[] = [];
+
 type Dialog =
   { kind: 'create'; parentId: Id | null } | { kind: 'edit'; id: Id } | { kind: 'delete'; id: Id };
 
@@ -23,7 +25,7 @@ export function DecksPage() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [error, setError] = useState(false);
 
-  const decks: readonly Deck[] = live.status === 'ready' ? live.value : [];
+  const decks = useMemo(() => (live.status === 'ready' ? live.value : NO_DECKS), [live]);
   const roots = useMemo(() => buildDeckTree(decks), [decks]);
   const byId = useMemo(() => new Map(decks.map((d) => [d.id, d])), [decks]);
 

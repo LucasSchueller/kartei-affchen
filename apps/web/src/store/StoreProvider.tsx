@@ -17,9 +17,11 @@ export function StoreProvider({ store: given, onVersionChange, children }: Store
   const { t } = useTranslation();
   const [opened, setOpened] = useState<KarteiStore | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (given) return;
+    setFailed(false);
     let cancelled = false;
     let current: KarteiStore | null = null;
     openDexieStore(onVersionChange ? { onVersionChange } : {}).then(
@@ -39,11 +41,22 @@ export function StoreProvider({ store: given, onVersionChange, children }: Store
       current?.close();
       setOpened(null);
     };
-  }, [given, onVersionChange]);
+  }, [given, onVersionChange, attempt]);
 
   const store = given ?? opened;
   if (failed) {
-    return <p role="alert">{t('store.error')}</p>;
+    return (
+      <div role="alert" className="flex items-center gap-3">
+        <span>{t('store.error')}</span>
+        <button
+          type="button"
+          onClick={() => setAttempt((n) => n + 1)}
+          className="rounded border border-stone-400 px-3 py-1"
+        >
+          {t('store.retry')}
+        </button>
+      </div>
+    );
   }
   if (!store) {
     return <p role="status">{t('store.loading')}</p>;

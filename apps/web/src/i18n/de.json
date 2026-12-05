@@ -15,7 +15,8 @@
   },
   "store": {
     "loading": "Wird geladen …",
-    "error": "Der lokale Speicher konnte nicht geöffnet werden."
+    "error": "Der lokale Speicher konnte nicht geöffnet werden.",
+    "retry": "Erneut versuchen"
   },
   "route": {
     "notFound": "Diese Seite gibt es nicht."
