@@ -242,6 +242,14 @@ describe('schemas', () => {
     expect(ExamSchema.safeParse({ ...exam, date: '2027-02-31' }).success).toBe(false);
   });
 
+  it('ReviewLog.response is optional, keeps unknown content and must be an object', () => {
+    const log = valid[6]![2]();
+    expect(ReviewLogSchema.safeParse(log).success).toBe(true);
+    const response = { picked: ['a'], future: { x: 1 } };
+    expect(parse(ReviewLogSchema, { ...log, response }).data?.['response']).toEqual(response);
+    expect(ReviewLogSchema.safeParse({ ...log, response: 'text' }).success).toBe(false);
+  });
+
   it('applies defaults for Deck.archived and ReviewLog.kind', () => {
     expect(DeckSchema.parse(valid[0]![2]()).archived).toBe(false);
     expect(ReviewLogSchema.parse(valid[6]![2]()).kind).toBe('review');

@@ -485,6 +485,76 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
       });
     });
 
+    describe('sources', () => {
+      const src = { short: 'NS', title: 'Notfallsanitaeter' };
+
+      it('creates, gets, lists, updates and keeps unknown fields', async () => {
+        const withUnknown = { ...src, future: { a: 1 } };
+        const s = await store.sources.create(withUnknown);
+        expect(s.deletedAt).toBeNull();
+        expect(await store.sources.get(s.id)).toEqual(s);
+        const u = await store.sources.update(s.id, { edition: '3', year: 2024 });
+        expect(u).toMatchObject({ short: 'NS', edition: '3', year: 2024, future: { a: 1 } });
+        expect(u.updatedAt >= s.updatedAt).toBe(true);
+        expect((await store.sources.list()).map((x) => x.id)).toEqual([s.id]);
+      });
+
+      it('soft delete hides the source from get and list', async () => {
+        const a = await store.sources.create(src);
+        const b = await store.sources.create({ ...src, short: 'SAA' });
+        await store.sources.softDelete(a.id);
+        expect(await store.sources.get(a.id)).toBeUndefined();
+        expect((await store.sources.list()).map((x) => x.id)).toEqual([b.id]);
+      });
+
+      it('rejects update and delete of an unknown source', async () => {
+        await expect(
+          (async () => store.sources.update(newId(), { title: 'x' }))(),
+        ).rejects.toBeDefined();
+        await expect((async () => store.sources.softDelete(newId()))()).rejects.toBeDefined();
+      });
+    });
+
+    describe('media', () => {
+      const meta = (id: string, extra: object = {}) => ({
+        id,
+        mime: 'image/webp',
+        hash: 'a'.repeat(64),
+        ...extra,
+      });
+      const blobOf = (text: string, type = 'image/webp') => new Blob([text], { type });
+
+      it('stores metadata and blob, getBlob returns size and type', async () => {
+        const id = newId();
+        const m = await store.media.put(
+          meta(id, { size: 5, originalName: 'a.png' }),
+          blobOf('hello'),
+        );
+        expect(m).toMatchObject({ id, size: 5, originalName: 'a.png', deletedAt: null });
+        expect(await store.media.get(id)).toEqual(m);
+        const blob = await store.media.getBlob(id);
+        expect(blob?.size).toBe(5);
+        expect(blob?.type).toBe('image/webp');
+        expect((await store.media.list()).map((x) => x.id)).toEqual([id]);
+      });
+
+      it('put is idempotent over id: first blob and record stay, result is identical', async () => {
+        const id = newId();
+        const first = await store.media.put(meta(id), blobOf('first'));
+        const second = await store.media.put(meta(id, { hash: 'b'.repeat(64) }), blobOf('other!!'));
+        expect(second).toEqual(first);
+        expect(await store.media.get(id)).toEqual(first);
+        expect((await store.media.getBlob(id))?.size).toBe(5);
+        expect(await store.media.list()).toHaveLength(1);
+      });
+
+      it('returns undefined for unknown ids', async () => {
+        const id = newId();
+        expect(await store.media.get(id)).toBeUndefined();
+        expect(await store.media.getBlob(id)).toBeUndefined();
+      });
+    });
+
     describe('onFatal', () => {
       it('returns an unsubscribe function', () => {
         const off = store.onFatal(() => undefined);

@@ -5,6 +5,8 @@ import {
   DeckSchema,
   NoteSchema,
   PresetSchema,
+  MediaSchema,
+  SourceSchema,
   KarteiError,
   ReviewLogSchema,
   StoredSessionSchema,
@@ -23,6 +25,8 @@ import {
   type CardSpec,
   type Deck,
   type Id,
+  type Media,
+  type Source,
   type KarteiStore,
   type Note,
   type Preset,
@@ -49,6 +53,11 @@ interface MetaRow {
   value: unknown;
 }
 
+interface MediaBlobRow {
+  id: string;
+  blob: Blob;
+}
+
 interface Parser<T> {
   parse(value: unknown): T;
 }
@@ -62,6 +71,9 @@ class KarteiDb extends Dexie {
   declare cards: Table<Card, string>;
   declare reviewLogs: Table<ReviewLog, string>;
   declare sessions: Table<StoredSession, string>;
+  declare sources: Table<Source, string>;
+  declare media: Table<Media, string>;
+  declare mediaBlobs: Table<MediaBlobRow, string>;
 }
 
 const NEW_SCHEDULE: CardSchedule = {
@@ -260,7 +272,18 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     db
       .transaction(
         'rw',
-        [db.meta, db.decks, db.presets, db.notes, db.cards, db.reviewLogs, db.sessions],
+        [
+          db.meta,
+          db.decks,
+          db.presets,
+          db.notes,
+          db.cards,
+          db.reviewLogs,
+          db.sessions,
+          db.sources,
+          db.media,
+          db.mediaBlobs,
+        ],
         fn,
       )
       .catch((e: unknown) => {
@@ -497,6 +520,49 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
       },
       delete: (rootDeckId) => db.sessions.delete(rootDeckId),
     },
+    sources: {
+      list: () => db.sources.toArray().then((rows) => rows.filter((s) => s.deletedAt === null)),
+      get: (id) => db.sources.get(id).then(alive),
+      create: (input) =>
+        rw(async () => {
+          const t = now();
+          const source = check(SourceSchema, {
+            ...input,
+            id: input.id ?? newId(),
+            createdAt: t,
+            updatedAt: t,
+            deletedAt: null,
+          });
+          await db.sources.add(source);
+          return source;
+        }),
+      update: (id, patch) => rw(() => patchEntity(db.sources, SourceSchema, id, patch)),
+      softDelete: (id) =>
+        rw(async () => {
+          await patchEntity(db.sources, SourceSchema, id, { deletedAt: now() });
+        }),
+    },
+    media: {
+      get: (id) => db.media.get(id).then(alive),
+      getBlob: (id) => db.mediaBlobs.get(id).then((row) => row?.blob),
+      list: () => db.media.toArray().then((rows) => rows.filter((m) => m.deletedAt === null)),
+      put: (meta, blob) =>
+        rw(async () => {
+          // idempotent over id: the first record and blob win, nothing is overwritten
+          const known = await db.media.get(meta.id);
+          if (known) return known;
+          const t = now();
+          const record = check(MediaSchema, {
+            ...meta,
+            createdAt: t,
+            updatedAt: t,
+            deletedAt: null,
+          });
+          await db.media.add(record);
+          await db.mediaBlobs.put({ id: record.id, blob });
+          return record;
+        }),
+    },
     settings: {
       getUser: () => ro(() => readUser()),
       updateUser: (patch) =>
@@ -543,6 +609,8 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     reviews: guarded(raw.reviews),
     settings: guarded(raw.settings),
     sessions: guarded(raw.sessions),
+    sources: guarded(raw.sources),
+    media: guarded(raw.media),
   };
   await store.settings.getDeviceId();
   return store;

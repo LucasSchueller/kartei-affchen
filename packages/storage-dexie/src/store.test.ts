@@ -583,6 +583,25 @@ describe('error translation', () => {
     }
   });
 
+  it('translates a quota error on media.put and writes nothing', async () => {
+    const idb = new IDBFactory();
+    const store = await open(idb);
+    const quota = Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError', inner: quota });
+    const id = newId();
+    const spy = vi.spyOn(Dexie.prototype, 'transaction').mockRejectedValue(abort);
+    try {
+      await expect(
+        store.media.put({ id, mime: 'image/webp', hash: 'a'.repeat(64) }, new Blob(['x'])),
+      ).rejects.toMatchObject({ code: 'storage_quota' });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await store.media.get(id)).toBeUndefined();
+    expect(await store.media.getBlob(id)).toBeUndefined();
+    store.close();
+  });
+
   it('translates invalid data to validation without leaking content, also outside rw', async () => {
     const idb = new IDBFactory();
     const store = await open(idb);
