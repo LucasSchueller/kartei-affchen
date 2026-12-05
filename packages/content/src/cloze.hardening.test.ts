@@ -103,31 +103,3 @@ describe('citation titles', () => {
     );
   });
 });
-
-describe('performance', () => {
-  const timed = (fn: () => void): number => {
-    const t = Date.now();
-    fn();
-    return Date.now() - t;
-  };
-  const inputs: Record<string, string> = {
-    'unclosed openers': '{{c1::'.repeat(20000),
-    'nested and closed': `${'{{c1::'.repeat(20000)}x${'}}'.repeat(20000)}`,
-    'code spans': '`a` '.repeat(20000),
-    'unmatched backticks': Array.from({ length: 20000 }, (_, i) => '`'.repeat((i % 50) + 1)).join(
-      ' ',
-    ),
-    'many clozes': '{{c1::a::b}} '.repeat(20000),
-    'clozes in code spans': '`{{c1::a}}` '.repeat(20000),
-  };
-  for (const [name, src] of Object.entries(inputs)) {
-    it(`tokenizes ${name} in linear time`, () => {
-      expect(timed(() => clozeNumbers(src))).toBeLessThan(200);
-      expect(timed(() => clozeToPlain(src))).toBeLessThan(200);
-    });
-  }
-  it('renders many clozes in one paragraph quickly', () => {
-    const src = '{{c1::a}} '.repeat(5000);
-    expect(timed(() => renderMarkdown(src, { cloze: hide }))).toBeLessThan(1500);
-  });
-});

@@ -10,9 +10,16 @@
     "package.json"
   ],
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
-    "typecheck": { "dependsOn": ["^build"] },
-    "lint": { "dependsOn": ["^build"] },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
     "//#typecheck:root": {},
     "//#lint:root": {},
     "test": {
@@ -51,6 +58,10 @@
         "ANKI_PRIVATE_FIXTURE",
         "CI"
       ]
+    },
+    "test:perf": {
+      "dependsOn": ["^build"],
+      "cache": false
     }
   }
 }
