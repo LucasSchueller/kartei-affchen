@@ -38,6 +38,8 @@ interface State {
   nonce: string;
   resolved: Map<string, string>;
   items: ClozeItem[];
+  info: WeakMap<object, Info>;
+  titles: Map<string, string>;
 }
 
 const CITATION_RE = /\[([^\s[\]\uE000-\uE0FF]+) (\d+[a-zA-Z]?(?:[-\u2013]\d+[a-zA-Z]?)?)\]/g;
@@ -58,7 +60,12 @@ function citations(children: RootContent[], st: State): RootContent[] {
       if (!found) continue;
       if (m.index > last) out.push({ type: 'text', value: child.value.slice(last, m.index) });
       const props: Record<string, string | string[]> = { className: ['beleg'] };
-      if (found.title) props.title = found.title;
+      if (found.title) {
+        // The title is attached after sanitizing, so `title` is never allowed on user spans.
+        const token = `${st.nonce}-t${st.titles.size}`;
+        st.titles.set(token, found.title);
+        props.dataBeleg = token;
+      }
       out.push({
         type: 'emphasis',
         data: { hName: 'span', hProperties: props },
@@ -72,62 +79,178 @@ function citations(children: RootContent[], st: State): RootContent[] {
   return out;
 }
 
-type Piece = RootContent | { marker: 'start' | 'end'; idx: number };
+interface Info {
+  starts: readonly number[];
+  ends: readonly number[];
+}
 
-function splitMarkers(children: RootContent[]): Piece[] {
+const NO_INFO: Info = { starts: [], ends: [] };
+
+/** Unresolved cloze markers inside a node (cached for processed parents). */
+function infoOf(node: RootContent, st: State): Info {
+  const cached = st.info.get(node);
+  if (cached) return cached;
+  if (node.type !== 'text' || !/[-]/.test(node.value)) return NO_INFO;
+  const starts: number[] = [];
+  const ends: number[] = [];
+  for (const m of node.value.matchAll(MARKER_RE)) {
+    (m[1] === '' ? starts : ends).push(Number(m[2]));
+  }
+  return { starts, ends };
+}
+
+interface Piece {
+  node?: RootContent;
+  marker?: 'start' | 'end';
+  idx: number;
+  info: Info;
+  dead: boolean;
+  repl?: RootContent[];
+}
+
+function splitMarkers(children: RootContent[], st: State): Piece[] {
   const out: Piece[] = [];
+  const node = (n: RootContent): void => {
+    out.push({ node: n, idx: -1, info: infoOf(n, st), dead: false });
+  };
   for (const child of children) {
-    if (child.type !== 'text' || !/[\uE000-\uE0FF]/.test(child.value)) {
-      out.push(child);
+    if (child.type !== 'text' || !/[-]/.test(child.value)) {
+      node(child);
       continue;
     }
     let last = 0;
     for (const m of child.value.matchAll(MARKER_RE)) {
-      if (m.index > last) out.push({ type: 'text', value: child.value.slice(last, m.index) });
-      out.push({ marker: m[1] === '\uE000' ? 'start' : 'end', idx: Number(m[2]) });
+      if (m.index > last) node({ type: 'text', value: child.value.slice(last, m.index) });
+      const idx = Number(m[2]);
+      const start = m[1] === '';
+      out.push({
+        marker: start ? 'start' : 'end',
+        idx,
+        info: start ? { starts: [idx], ends: [] } : { starts: [], ends: [idx] },
+        dead: false,
+      });
       last = m.index + m[0].length;
     }
-    if (last < child.value.length) out.push({ type: 'text', value: child.value.slice(last) });
+    if (last < child.value.length) node({ type: 'text', value: child.value.slice(last) });
   }
   return out;
 }
 
-/** Joins start and end markers among siblings into cloze nodes; unmatched markers vanish. */
-function mergeClozes(children: RootContent[], st: State): RootContent[] {
-  const pieces = splitMarkers(children);
-  const out: RootContent[] = [];
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (!p) continue;
-    if (!('marker' in p)) {
-      out.push(p);
-      continue;
+function hiddenText(item: ClozeItem): string {
+  const hint = item.hint?.trim();
+  return `[${hint ? hint : '…'}]`;
+}
+
+function clozeSpan(item: ClozeItem, state: 'hidden' | 'revealed', children: PhrasingContent[]) {
+  return {
+    type: 'emphasis' as const,
+    data: {
+      hName: 'span',
+      hProperties: { className: ['cloze', `cloze-${state}`], dataCloze: String(item.num) },
+    },
+    children,
+  };
+}
+
+const hiddenSpan = (item: ClozeItem): RootContent =>
+  clozeSpan(item, 'hidden', [{ type: 'text', value: hiddenText(item) }]);
+
+/**
+ * Joins start and end markers among siblings into cloze nodes. Markers that do
+ * not pair up here (the cloze crosses formatting boundaries) never expose the
+ * answer while hidden: the answer is removed and `[hint]` is shown instead.
+ * Unresolved markers stay in the tree so an ancestor can pair them.
+ */
+function mergeClozes(children: RootContent[], st: State): { children: RootContent[]; info: Info } {
+  const reveal = st.o.cloze?.reveal ?? false;
+  const pieces = splitMarkers(children, st);
+  const startAt = new Map<number, number>();
+  const endAt = new Map<number, number>();
+  pieces.forEach((p, k) => {
+    for (const n of p.info.starts) if (!startAt.has(n)) startAt.set(n, k);
+    for (const n of p.info.ends) if (!endAt.has(n)) endAt.set(n, k);
+  });
+  const resolved = new Set<number>();
+  const kill = (from: number, to: number): void => {
+    for (let k = from; k <= to && k < pieces.length; k++) (pieces[k] as Piece).dead = true;
+  };
+
+  for (const [idx, s] of startAt) {
+    const sp = pieces[s] as Piece;
+    const item = st.items[idx];
+    if (!item) continue;
+    const e = endAt.get(idx);
+    const ep = e === undefined ? undefined : (pieces[e] as Piece);
+    if (e !== undefined && ep && e > s) {
+      resolved.add(idx);
+      if (sp.marker === 'start' && ep.marker === 'end') {
+        if (reveal) {
+          const inner = pieces.slice(s + 1, e).flatMap((p) => (p.node && !p.dead ? [p.node] : []));
+          sp.repl = [clozeSpan(item, 'revealed', inner as PhrasingContent[])];
+        } else {
+          sp.repl = [hiddenSpan(item)];
+        }
+        kill(s + 1, e);
+      } else if (!reveal) {
+        if (sp.marker) sp.repl = [hiddenSpan(item)];
+        kill(s + 1, e);
+      }
+    } else if (!reveal) {
+      if (sp.marker) {
+        sp.repl = [hiddenSpan(item), { type: 'text', value: `${idx}` }];
+      }
+      kill(s + 1, pieces.length - 1);
     }
-    if (p.marker === 'end') continue;
-    const item = st.items[p.idx];
-    const endAt = pieces.findIndex(
-      (q, j) => j > i && 'marker' in q && q.marker === 'end' && q.idx === p.idx,
-    );
-    if (!item || endAt === -1) continue;
-    const inner = pieces.slice(i + 1, endAt).filter((q): q is RootContent => !('marker' in q));
-    const base = { className: ['cloze'], dataCloze: String(item.num) };
-    if (st.o.cloze?.reveal) {
-      out.push({
-        type: 'emphasis',
-        data: { hName: 'span', hProperties: { ...base, className: ['cloze', 'cloze-revealed'] } },
-        children: inner as PhrasingContent[],
-      });
-    } else {
-      const hint = item.hint?.trim();
-      out.push({
-        type: 'emphasis',
-        data: { hName: 'span', hProperties: { ...base, className: ['cloze', 'cloze-hidden'] } },
-        children: [{ type: 'text', value: `[${hint ? hint : '\u2026'}]` }],
-      });
-    }
-    i = endAt;
   }
-  return out;
+
+  const out: RootContent[] = [];
+  for (const p of pieces) {
+    if (p.dead) continue;
+    if (p.repl) out.push(...p.repl);
+    else if (p.node) out.push(p.node);
+    else if (!reveal && p.marker === 'end') out.push({ type: 'text', value: `${p.idx}` });
+  }
+  if (reveal) return { children: out, info: NO_INFO };
+  const starts = new Set<number>();
+  const ends = new Set<number>();
+  for (const n of out) {
+    const info = infoOf(n, st);
+    for (const x of info.starts) if (!resolved.has(x)) starts.add(x);
+    for (const x of info.ends) if (!resolved.has(x)) ends.add(x);
+  }
+  return { children: out, info: { starts: [...starts], ends: [...ends] } };
+}
+
+const PAIR_RE = /(\d+)([\s\S]*?)\1/g;
+
+/** Cleans a string attribute (alt, title, url, ...) of markers; hidden answers never survive. */
+function cleanAttr(value: string, st: State): string {
+  if (!/[-]/.test(value)) return value;
+  const reveal = st.o.cloze?.reveal ?? false;
+  let out = value.replace(PAIR_RE, (_m, idx: string, inner: string) => {
+    const item = st.items[Number(idx)];
+    return reveal || !item ? inner : hiddenText(item);
+  });
+  if (!reveal) {
+    out = out.replace(/\d+[\s\S]*$/, '…').replace(/^[\s\S]*\d+/, '…');
+  }
+  return stripReserved(out.replace(MARKER_RE, ''));
+}
+
+const ATTR_KEYS = ['alt', 'title', 'url', 'lang', 'meta', 'label', 'identifier'] as const;
+
+function cleanAttrs(node: RootContent, st: State): void {
+  const rec = node as unknown as Record<string, unknown>;
+  for (const k of ATTR_KEYS) {
+    const v = rec[k];
+    if (typeof v === 'string') rec[k] = cleanAttr(v, st);
+  }
+}
+
+/** Removes leftover markers from all text values. */
+function sweep(node: Nodes): void {
+  if (node.type === 'text') node.value = stripReserved(node.value.replace(MARKER_RE, ''));
+  if ('children' in node) for (const c of node.children) sweep(c);
 }
 
 /** Puts the original `{{cN::...}}` text back where markers ended up in code. */
@@ -149,6 +272,7 @@ function isSafeMediaUrl(url: string): boolean {
 function transform(parent: Parent, st: State, inLink = false): void {
   const { source, o } = st;
   parent.children = parent.children.map((child): RootContent => {
+    if (st.items.length > 0) cleanAttrs(child, st);
     if (child.type === 'code' || child.type === 'inlineCode') {
       return { ...child, value: restoreInCode(child.value, st) };
     }
@@ -166,7 +290,12 @@ function transform(parent: Parent, st: State, inLink = false): void {
         };
         return child;
       }
-      return { type: 'paragraph', children: [{ type: 'text', value: sliceSource(child, source) }] };
+      const para: Parent = {
+        type: 'paragraph',
+        children: [{ type: 'text', value: sliceSource(child, source) }],
+      };
+      transform(para, st);
+      return para as RootContent;
     }
     if (child.type === 'image' && child.url.startsWith(MEDIA_PREFIX)) {
       const url = o.resolveMedia?.(child.url.slice(MEDIA_PREFIX.length));
@@ -182,7 +311,11 @@ function transform(parent: Parent, st: State, inLink = false): void {
     return child;
   });
   if (!inLink) parent.children = citations(parent.children, st);
-  if (st.items.length > 0) parent.children = mergeClozes(parent.children, st);
+  if (st.items.length > 0) {
+    const merged = mergeClozes(parent.children, st);
+    parent.children = merged.children;
+    st.info.set(parent, merged.info);
+  }
 }
 
 const schema: Options = {
@@ -192,14 +325,24 @@ const schema: Options = {
     aside: [['className', 'box', 'box-merke', 'box-cave', 'box-vertiefung']],
     span: [
       ['className', 'cloze', 'cloze-hidden', 'cloze-revealed', 'beleg'],
-      ['dataCloze', /^\d{1,6}$/],
-      'title',
+      ['dataCloze', /^\d{1,3}$/],
+      ['dataBeleg', /^[a-z0-9-]{1,64}$/],
     ],
   },
   tagNames: [...(defaultSchema.tagNames ?? []), 'aside'],
 };
 
-function restoreMedia(node: HastNodes, resolved: Map<string, string>): void {
+function restoreMedia(
+  node: HastNodes,
+  resolved: Map<string, string>,
+  titles: Map<string, string>,
+): void {
+  if (node.type === 'element' && node.tagName === 'span' && 'dataBeleg' in node.properties) {
+    const token = node.properties.dataBeleg;
+    const title = typeof token === 'string' ? titles.get(token) : undefined;
+    delete node.properties.dataBeleg;
+    if (title !== undefined) node.properties.title = title;
+  }
   if (node.type === 'element' && node.tagName === 'img') {
     const src = node.properties.src;
     if (typeof src === 'string' && resolved.has(src)) {
@@ -208,7 +351,7 @@ function restoreMedia(node: HastNodes, resolved: Map<string, string>): void {
       delete node.properties.src;
     }
   }
-  if ('children' in node) for (const c of node.children) restoreMedia(c, resolved);
+  if ('children' in node) for (const c of node.children) restoreMedia(c, resolved, titles);
 }
 
 /**
@@ -226,10 +369,13 @@ export function renderMarkdown(input: string, o: RenderOptions = {}): string {
     nonce: `kmedia${Math.random().toString(36).slice(2)}`,
     resolved: new Map(),
     items: marked?.items ?? [],
+    info: new WeakMap(),
+    titles: new Map(),
   };
   transform(tree, st);
+  if (st.items.length > 0) sweep(tree);
   const hast = unified().use(remarkRehype).use(rehypeSanitize, schema).runSync(tree);
-  restoreMedia(hast, st.resolved);
+  restoreMedia(hast, st.resolved, st.titles);
   const html = String(unified().use(rehypeStringify).stringify(hast));
   // Markers that ended up in places we do not merge (URLs, attributes) must not leak.
   return o.cloze ? stripReserved(html) : html;

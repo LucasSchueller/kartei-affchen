@@ -1,19 +1,17 @@
 /**
  * Cloze deletions `{{cN::answer}}` and `{{cN::answer::hint}}` (ADR 0010, section 3).
  *
- * Detection happens on source level, before Markdown parsing. Code (fenced
- * blocks and inline code spans) is never scanned, so clozes in code stay
- * literal. Nested clozes are not supported: the outer one wins, the inner one
- * stays text. An unclosed `{{cN::` stays literal.
+ * Detection happens on source level, before Markdown parsing, in one linear
+ * pass. Code (fenced blocks and inline code spans) is never scanned, so clozes
+ * in code stay literal. Nested clozes are not supported: the outer one wins,
+ * the inner one stays text. An unclosed `{{cN::` stays literal. Cloze numbers
+ * are 1 to 999, anything else stays literal.
  */
 
 /** Which clozes are active (hidden or highlighted); `'all'` means every number. */
 export type ClozeActive = readonly number[] | 'all';
 
-/** First and last private-use characters we reserve for internal markers. */
-export const MARKER_FIRST = '';
-export const MARKER_LAST = '';
-/** Matches every reserved character; stripped from input before tokenizing. */
+/** Matches every reserved private-use character; stripped from input before tokenizing. */
 export const RESERVED_RE = /[-]/g;
 
 const START = '';
@@ -33,23 +31,21 @@ export interface ClozeItem {
 
 export type ClozeSegment = string | ClozeItem;
 
-const OPEN_RE = /^\{\{c(\d+)::/;
-
 type Range = readonly [number, number];
 
-/** Finds fenced code blocks and inline code spans (start inclusive, end exclusive). */
+/** Finds fenced code blocks and inline code spans (start inclusive, end exclusive), sorted. */
 function codeRanges(src: string): Range[] {
   const ranges: Range[] = [];
-  const lines = src.split('\n');
-  let offset = 0;
-  let fence: { ch: string; len: number; start: number } | undefined;
   const inlineAreas: Range[] = [];
+  let offset = 0;
+  let fence: { close: RegExp; start: number } | undefined;
   let areaStart = 0;
-  for (const line of lines) {
-    const lineEnd = offset + line.length;
+  while (offset <= src.length) {
+    let lineEnd = src.indexOf('\n', offset);
+    if (lineEnd === -1) lineEnd = src.length;
+    const line = src.slice(offset, lineEnd);
     if (fence) {
-      const close = new RegExp(`^ {0,3}${fence.ch === '`' ? '`' : '~'}{${fence.len},}\\s*$`);
-      if (close.test(line)) {
+      if (fence.close.test(line)) {
         ranges.push([fence.start, lineEnd]);
         fence = undefined;
         areaStart = lineEnd + 1;
@@ -58,7 +54,8 @@ function codeRanges(src: string): Range[] {
       const m = /^ {0,3}(`{3,}|~{3,})/.exec(line);
       if (m?.[1]) {
         inlineAreas.push([areaStart, offset]);
-        fence = { ch: m[1].charAt(0), len: m[1].length, start: offset };
+        const ch = m[1].charAt(0) === '`' ? '`' : '~';
+        fence = { close: new RegExp(`^ {0,3}${ch}{${m[1].length},}\\s*$`), start: offset };
       }
     }
     offset = lineEnd + 1;
@@ -68,21 +65,22 @@ function codeRanges(src: string): Range[] {
 
   for (const [a, b] of inlineAreas) {
     // Inline code never spans paragraphs.
+    const area = src.slice(a, b);
     const paraRe = /\n[ \t]*\n/g;
     let paraStart = a;
-    const area = src.slice(a, b);
-    const bounds: number[] = [];
-    for (let m = paraRe.exec(area); m; m = paraRe.exec(area)) bounds.push(a + m.index);
-    bounds.push(b);
-    for (const paraEnd of bounds) {
-      scanInline(src, paraStart, paraEnd, ranges);
-      paraStart = paraEnd;
+    for (let m = paraRe.exec(area); m; m = paraRe.exec(area)) {
+      scanInline(src, paraStart, a + m.index, ranges);
+      paraStart = a + m.index;
     }
+    scanInline(src, paraStart, b, ranges);
   }
   return ranges.sort((x, y) => x[0] - y[0]);
 }
 
+/** Pairs backtick runs of equal length (CommonMark code spans) in O(n log n). */
 function scanInline(src: string, from: number, to: number, out: Range[]): void {
+  const runs: Array<[number, number]> = [];
+  const byLen = new Map<number, number[]>();
   let i = from;
   while (i < to) {
     if (src[i] === '\\') {
@@ -94,83 +92,34 @@ function scanInline(src: string, from: number, to: number, out: Range[]): void {
       continue;
     }
     let n = 0;
-    while (src[i + n] === '`' && i + n < to) n++;
-    let j = i + n;
-    let found = -1;
-    while (j < to) {
-      if (src[j] !== '`') {
-        j++;
-        continue;
-      }
-      let k = 0;
-      while (src[j + k] === '`' && j + k < to) k++;
-      if (k === n) {
-        found = j + k;
-        break;
-      }
-      j += k;
+    while (i + n < to && src[i + n] === '`') n++;
+    const list = byLen.get(n) ?? [];
+    list.push(runs.length);
+    byLen.set(n, list);
+    runs.push([i, n]);
+    i += n;
+  }
+  let r = 0;
+  while (r < runs.length) {
+    const [pos, len] = runs[r] as [number, number];
+    const list = byLen.get(len) as number[];
+    // First run index in `list` greater than r.
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((list[mid] as number) > r) hi = mid;
+      else lo = mid + 1;
     }
-    if (found === -1) {
-      i += n;
+    const q = list[lo];
+    if (q === undefined) {
+      r++;
     } else {
-      out.push([i, found]);
-      i = found;
+      const [qpos] = runs[q] as [number, number];
+      out.push([pos, qpos + len]);
+      r = q + 1;
     }
   }
-}
-
-/** Splits `{{cN::` content into answer and optional hint (first `::` at depth 0, outside code). */
-function splitHint(
-  inner: string,
-  innerOffset: number,
-  ranges: readonly Range[],
-): { answer: string; hint: string | undefined } {
-  let depth = 0;
-  for (let i = 0; i < inner.length; i++) {
-    const abs = innerOffset + i;
-    const r = ranges.find(([a, b]) => abs >= a && abs < b);
-    if (r) {
-      i = r[1] - innerOffset - 1;
-      continue;
-    }
-    if (OPEN_RE.test(inner.slice(i))) {
-      depth++;
-      i += 2;
-    } else if (inner.startsWith('}}', i) && depth > 0) {
-      depth--;
-      i++;
-    } else if (depth === 0 && inner.startsWith('::', i)) {
-      return { answer: inner.slice(0, i), hint: inner.slice(i + 2) };
-    }
-  }
-  return { answer: inner, hint: undefined };
-}
-
-/** Finds the closing `}}` of the cloze opened at `from` (after `{{cN::`), or -1. */
-function findEnd(src: string, from: number, ranges: readonly Range[]): number {
-  let depth = 1;
-  let i = from;
-  while (i < src.length) {
-    const r = ranges.find(([a, b]) => i >= a && i < b);
-    if (r) {
-      i = r[1];
-      continue;
-    }
-    if (src.startsWith('\n', i) && /^\n[ \t]*\n/.test(src.slice(i))) return -1;
-    if (OPEN_RE.test(src.slice(i, i + 24))) {
-      depth++;
-      i += 2;
-      continue;
-    }
-    if (src.startsWith('}}', i)) {
-      depth--;
-      if (depth === 0) return i;
-      i += 2;
-      continue;
-    }
-    i++;
-  }
-  return -1;
 }
 
 /** Removes reserved private-use characters from input. */
@@ -178,43 +127,118 @@ export function stripReserved(source: string): string {
   return source.replace(RESERVED_RE, '');
 }
 
-/** Splits source into plain text and cloze items. Reserved characters are removed first. */
+interface Closed {
+  start: number;
+  bodyStart: number;
+  hintPos: number;
+  end: number;
+  num: number;
+}
+
+interface Frame {
+  start: number;
+  bodyStart: number;
+  hintPos: number;
+  num: number;
+  cands: Closed[];
+}
+
+/** Parses `{{cN::` at `i`; returns the number and length of the opener, or undefined. */
+function openAt(src: string, i: number): { num: number; len: number } | undefined {
+  if (src.charCodeAt(i + 2) !== 99 /* c */ || src[i] !== '{' || src[i + 1] !== '{')
+    return undefined;
+  let j = i + 3;
+  while (j < i + 7 && src.charCodeAt(j) >= 48 && src.charCodeAt(j) <= 57) j++;
+  const digits = j - (i + 3);
+  if (digits < 1 || digits > 3 || src[j] !== ':' || src[j + 1] !== ':') return undefined;
+  const num = Number(src.slice(i + 3, j));
+  if (num < 1 || num > 999) return undefined;
+  return { num, len: j + 2 - i };
+}
+
+/**
+ * Splits source into plain text and cloze items in one linear pass. Reserved
+ * characters are removed first.
+ */
 export function scanClozes(input: string): ClozeSegment[] {
   const src = stripReserved(input);
   const ranges = codeRanges(src);
-  const out: ClozeSegment[] = [];
-  let plainStart = 0;
+  const top: Closed[] = [];
+  const stack: Frame[] = [];
+  let rp = 0;
   let i = 0;
+
+  const abandon = (): void => {
+    // Unclosed openers stay literal; clozes closed inside them become top level.
+    for (const f of stack) for (const c of f.cands) top.push(c);
+    stack.length = 0;
+  };
+
   while (i < src.length) {
-    const r = ranges.find(([a, b]) => i >= a && i < b);
-    if (r) {
-      i = r[1];
+    while (rp < ranges.length && (ranges[rp] as Range)[1] <= i) rp++;
+    const range = ranges[rp];
+    if (range && range[0] <= i) {
+      i = range[1];
       continue;
     }
-    const m = src[i] === '{' ? OPEN_RE.exec(src.slice(i, i + 24)) : null;
-    if (m?.[1]) {
-      const bodyStart = i + m[0].length;
-      const end = findEnd(src, bodyStart, ranges);
-      if (end !== -1) {
-        const inner = src.slice(bodyStart, end);
-        const { answer, hint } = splitHint(inner, bodyStart, ranges);
-        if (i > plainStart) out.push(src.slice(plainStart, i));
-        out.push({
-          kind: 'cloze',
-          num: Number(m[1]),
-          answer,
-          hint,
-          openRaw: m[0],
-          closeRaw: hint === undefined ? '}}' : `::${hint}}}`,
+    const ch = src[i];
+    if (ch === '{') {
+      const open = openAt(src, i);
+      if (open) {
+        stack.push({
+          start: i,
+          bodyStart: i + open.len,
+          hintPos: -1,
+          num: open.num,
+          cands: [],
         });
-        i = end + 2;
-        plainStart = i;
+        i += open.len;
         continue;
       }
+    } else if (ch === '}' && src[i + 1] === '}' && stack.length > 0) {
+      const f = stack.pop() as Frame;
+      const closed: Closed = {
+        start: f.start,
+        bodyStart: f.bodyStart,
+        hintPos: f.hintPos,
+        end: i,
+        num: f.num,
+      };
+      const parent = stack[stack.length - 1];
+      if (parent) parent.cands.push(closed);
+      else top.push(closed);
+      i += 2;
+      continue;
+    } else if (ch === ':' && src[i + 1] === ':' && stack.length > 0) {
+      const f = stack[stack.length - 1] as Frame;
+      if (f.hintPos < 0) f.hintPos = i;
+      i += 2;
+      continue;
+    } else if (ch === '\n' && stack.length > 0) {
+      let j = i + 1;
+      while (src[j] === ' ' || src[j] === '\t') j++;
+      if (src[j] === '\n') abandon();
     }
     i++;
   }
-  if (plainStart < src.length) out.push(src.slice(plainStart));
+  abandon();
+
+  const out: ClozeSegment[] = [];
+  let pos = 0;
+  for (const c of top) {
+    if (c.start > pos) out.push(src.slice(pos, c.start));
+    const hint = c.hintPos < 0 ? undefined : src.slice(c.hintPos + 2, c.end);
+    out.push({
+      kind: 'cloze',
+      num: c.num,
+      answer: src.slice(c.bodyStart, c.hintPos < 0 ? c.end : c.hintPos),
+      hint,
+      openRaw: src.slice(c.start, c.bodyStart),
+      closeRaw: hint === undefined ? '}}' : `::${hint}}}`,
+    });
+    pos = c.end + 2;
+  }
+  if (pos < src.length) out.push(src.slice(pos));
   return out;
 }
 
@@ -297,5 +321,5 @@ export function markClozes(source: string, active: ClozeActive): MarkedSource {
   return { text, items };
 }
 
-export const MARKER_RE = /([])(\d+)/g;
+export const MARKER_RE = /([\uE000\uE002])(\d+)\uE001/g;
 export const MARKER_START = START;
