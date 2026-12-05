@@ -81,25 +81,28 @@ const maxPosition = (items: readonly { position: string }[]): string | null =>
  * `equals` read each; many keys are sorted and read as one range [min, max], then filtered.
  * A range never reads more than the whole table.
  */
-async function byIndex<T>(
-  table: Table<T, string>,
-  index: string,
-  keys: readonly string[],
-): Promise<T[]> {
+function byIndex<T>(table: Table<T, string>, index: string, keys: readonly string[]): Promise<T[]> {
   const unique = [...new Set(keys)].sort();
-  if (unique.length === 0) return [];
+  if (unique.length === 0) return Dexie.Promise.resolve([]);
   // Primary keys come from the index (observes the index range, so new rows are noticed), the
   // rows from `bulkGet` (observes exactly these primary keys, so edits that keep the indexed
   // value are noticed too). Never rely on an index read alone to see edits of the rows it returns.
-  let pks: string[];
-  if (unique.length <= 16) {
-    pks = (await Promise.all(unique.map((k) => table.where(index).equals(k).primaryKeys()))).flat();
-  } else {
-    pks = await table.where(index).between(unique[0]!, unique.at(-1)!, true, true).primaryKeys();
-  }
+  // Deliberately a Dexie promise chain: a native async function here would end the liveQuery
+  // zone for every read after the caller awaits it, so later reads would not be observed.
+  const primaryKeys: Promise<string[]> =
+    unique.length <= 16
+      ? Dexie.Promise.all(unique.map((k) => table.where(index).equals(k).primaryKeys())).then(
+          (lists) => lists.flat(),
+        )
+      : table.where(index).between(unique[0]!, unique.at(-1)!, true, true).primaryKeys();
   const wanted = new Set(unique);
-  const rows = (await table.bulkGet(pks)).filter((r): r is T => r !== undefined);
-  return rows.filter((row) => wanted.has((row as Record<string, string>)[index] as string));
+  return primaryKeys
+    .then((pks) => table.bulkGet(pks))
+    .then((rows) =>
+      rows
+        .filter((r): r is T => r !== undefined)
+        .filter((row) => wanted.has((row as Record<string, string>)[index] as string)),
+    );
 }
 
 /**

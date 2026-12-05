@@ -96,5 +96,56 @@
       "months": "{{count}} Mon.",
       "years": "{{count}} J."
     }
+  },
+  "cardTypes": {
+    "basic": {
+      "label": "Basis",
+      "front": "Vorderseite",
+      "back": "Rückseite",
+      "reverse": "Umkehrkarte (Rückseite nach Vorderseite)",
+      "preview": "Vorschau {{field}}"
+    }
+  },
+  "note": {
+    "new": "Neue Karte",
+    "newTitle": "Neue Karte",
+    "editTitle": "Karte bearbeiten",
+    "backToDeck": "Zurück zum Stapel",
+    "withChildren": "Unterstapel einbeziehen",
+    "empty": "In diesem Stapel gibt es noch keine Karten.",
+    "noSummary": "(ohne Text)",
+    "unknownType": "Unbekannter Kartentyp „{{type}}“. Die Daten bleiben erhalten.",
+    "tierLabel": "Ebene: {{tier}}",
+    "tier": "Ebene",
+    "tier_kern": "Kern",
+    "tier_vertiefung": "Vertiefung",
+    "tierKern": "Kern",
+    "tierVertiefung": "Vertiefung",
+    "cardCount_one": "{{count}} Karte",
+    "cardCount_other": "{{count}} Karten",
+    "tags": "Tags",
+    "tagsHint": "Mit Komma trennen",
+    "extra": "Zusatzinfo (nach dem Aufdecken)",
+    "annotation": "Eigene Anmerkung",
+    "frontRequired": "Die Vorderseite darf nicht leer sein.",
+    "saveError": "Die Änderung konnte nicht gespeichert werden.",
+    "notFound": "Diese Karte existiert nicht (mehr).",
+    "delete": "{{name}} löschen",
+    "deleteShort": "Löschen",
+    "deleteTitle": "Karte löschen?",
+    "deleteBody": "Die Karte und ihre Umkehrkarte werden gelöscht.",
+    "deleteConfirm": "Löschen",
+    "type": "Kartentyp",
+    "loadFailed": "Die gespeicherten Felder dieser Karte lassen sich nicht lesen. Zum Schutz der Daten ist Speichern gesperrt.",
+    "drag": "{{name}} verschieben",
+    "moveUp": "{{name}} nach oben",
+    "moveDown": "{{name}} nach unten",
+    "dnd": {
+      "instructions": "Mit Leertaste aufnehmen, mit den Pfeiltasten bewegen, mit Leertaste ablegen, mit Escape abbrechen.",
+      "start": "{{name}} aufgenommen.",
+      "over": "{{name}} liegt über {{target}}.",
+      "end": "{{name}} abgelegt.",
+      "cancel": "Verschieben von {{name}} abgebrochen."
+    }
   }
 }
