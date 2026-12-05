@@ -95,13 +95,14 @@ describe('snapshot round trip', () => {
     expect(r.session).toEqual(s);
   });
 
-  it('keeps unknown extra fields', () => {
+  it('carries unknown top-level fields through restore and save', () => {
     const snap = { ...toSnapshot(base(), meta()), future: { x: 1 } };
     const r = restoreSession(snap, ctx());
-    expect(r.kind).toBe('ok');
-    const again = toSnapshot(base(), meta());
-    expect((snap as Record<string, unknown>).future).toEqual({ x: 1 });
-    expect(again).not.toHaveProperty('future');
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    expect(r.extra).toEqual({ future: { x: 1 } });
+    const saved = toSnapshot(r.session, { ...meta(), extra: r.extra });
+    expect(saved).toHaveProperty('future', { x: 1 });
+    expect(saved.schemaVersion).toBe(1);
   });
 });
 
@@ -234,5 +235,68 @@ describe('deleted and changed cards', () => {
     if (r.kind !== 'ok') throw new Error('expected ok');
     expect(r.removed).toEqual([]);
     expect(replay(r.session).queue).toEqual([B, C, D]);
+  });
+
+  it('failedEver drops deleted cards and ignores a stale snapshot list', () => {
+    let s = base();
+    s = dispatch(s, rate(A, 1, true));
+    s = dispatch(s, rate(B, 2, true));
+    const r = restoreSession(
+      toSnapshot(s, meta([A, B, C])),
+      ctx({ liveCardIds: new Set([B, C, D]) }),
+    );
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    expect(r.failedEver).toEqual([B]);
+  });
+});
+
+describe('phantom ratings', () => {
+  it('a log of a card removed after its log was written adds no rate', () => {
+    let s = base();
+    s = dispatch(s, rate(A, 1));
+    s = dispatch(s, { type: 'remove', cardIds: [B], at: at(2) });
+    const logs = [log(1, A, 3), log(2, B, 3)]; // record() wrote the log, then reported 'gone'
+    const r = restoreSession(
+      toSnapshot(s, meta()),
+      ctx({ sessionLogs: logs, liveCardIds: new Set([A, C, D]) }),
+    );
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    expect(r.addedFromLogs).toBe(0);
+    expect(r.session.events).toEqual(s.events);
+    expect(undo(r.session)?.target.cardId).toBe(A);
+  });
+});
+
+describe('undo after a failed snapshot', () => {
+  it('two withdrawn ratings are both dropped, like two undo() calls', () => {
+    let s = base();
+    s = dispatch(s, rate(A, 1));
+    s = dispatch(s, rate(B, 2));
+    s = dispatch(s, rate(C, 3));
+    const logs = [
+      log(1, A, 3),
+      log(2, B, 3),
+      log(3, C, 3),
+      log(4, C, 3, { kind: 'undo', undoes: id(1003) }),
+      log(5, B, 3, { kind: 'undo', undoes: id(1002) }),
+    ];
+    const r = restoreSession(toSnapshot(s, meta()), ctx({ sessionLogs: logs }));
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    const expected = undo(undo(s)!.session)!.session.events;
+    expect(r.session.events).toEqual(expected);
+    expect(replay(r.session).current).toBe(B);
+  });
+  it('drops ticks and end after the withdrawn rating but keeps removes', () => {
+    let s = base();
+    s = dispatch(s, rate(A, 1));
+    s = dispatch(s, { type: 'remove', cardIds: [D], at: at(2) });
+    s = dispatch(s, { type: 'tick', at: at(3) });
+    const logs = [log(1, A, 3), log(4, A, 3, { kind: 'undo', undoes: id(1001) })];
+    const r = restoreSession(
+      toSnapshot(s, meta()),
+      ctx({ sessionLogs: logs, liveCardIds: new Set([A, B, C]) }),
+    );
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    expect(r.session.events).toEqual([{ type: 'remove', cardIds: [D], at: at(2) }]);
   });
 });

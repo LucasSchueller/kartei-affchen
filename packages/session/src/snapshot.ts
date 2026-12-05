@@ -58,6 +58,7 @@ export const SessionSnapshotSchema = z.looseObject({
   events: z.array(SessionEventSchema),
   failedEver: z.array(IdSchema),
 });
+const KNOWN_KEYS: ReadonlySet<string> = new Set(Object.keys(SessionSnapshotSchema.shape));
 export type SessionSnapshot = z.infer<typeof SessionSnapshotSchema>;
 
 export interface SnapshotMeta {
@@ -68,12 +69,15 @@ export interface SnapshotMeta {
   startedAt: IsoDateTime;
   updatedAt: IsoDateTime;
   failedEver: readonly Id[];
+  /** Unknown top-level fields carried over from `RestoreResult.extra`. */
+  extra?: Readonly<Record<string, unknown>>;
 }
 
 /** Plain JSON copy of the session plus metadata (ADR 0008 section 4). */
 export function toSnapshot(s: Session, meta: SnapshotMeta): SessionSnapshot {
   return JSON.parse(
     JSON.stringify({
+      ...meta.extra,
       schemaVersion: SESSION_SNAPSHOT_VERSION,
       id: meta.id,
       rootDeckId: meta.rootDeckId,
@@ -97,6 +101,10 @@ export type RestoreResult =
       startedAt: IsoDateTime;
       addedFromLogs: number;
       removed: readonly Id[];
+      /** Cards rated wrong at least once and still in the session (derived from the events). */
+      failedEver: readonly Id[];
+      /** Unknown top-level snapshot fields, to be passed back to `toSnapshot`. */
+      extra: Readonly<Record<string, unknown>>;
     }
   | { kind: 'discard'; reason: 'version' | 'invalid' | 'finished' | 'disabled' | 'otherDay' };
 
@@ -145,14 +153,26 @@ export function restoreSession(raw: unknown, ctx: RestoreContext): RestoreResult
   const missing = mine
     .filter((l) => l.kind === 'review' && !undone.has(l.id) && !known.has(l.id))
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1));
-  const added: SessionEvent[] = missing.map((l) => ({
-    type: 'rate',
-    cardId: l.cardId,
-    logId: l.id,
-    failed: l.rating === 1,
-    at: l.at,
-  }));
-  events = [...events, ...added];
+  // Only a log for the card that is current at that point can be a lost rating; anything else
+  // (e.g. a card removed after its log was written) is not appended, so no phantom `rate`.
+  const added: SessionEvent[] = [];
+  for (const l of missing) {
+    const candidate: Session = {
+      plan: snap.plan,
+      config: snap.config as Session['config'],
+      events,
+    };
+    if (replay(candidate).current !== l.cardId) continue;
+    const e: SessionEvent = {
+      type: 'rate',
+      cardId: l.cardId,
+      logId: l.id,
+      failed: l.rating === 1,
+      at: l.at,
+    };
+    added.push(e);
+    events = [...events, e];
+  }
 
   const session: Session = {
     plan: snap.plan,
@@ -169,8 +189,15 @@ export function restoreSession(raw: unknown, ctx: RestoreContext): RestoreResult
       ? { ...session, events: [...events, { type: 'remove', cardIds: gone, at: ctx.at }] }
       : session;
 
+  const removedAll = new Set(replay(finalSession).removed);
+  const failedEver = replay(finalSession).failedEver.filter((c) => !removedAll.has(c));
+  const extra: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(snap)) if (!KNOWN_KEYS.has(k)) extra[k] = v;
+
   return {
     kind: 'ok',
+    failedEver,
+    extra,
     id: snap.id,
     session: finalSession,
     startedAt: snap.startedAt,
