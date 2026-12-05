@@ -114,7 +114,7 @@ describe('study page session controller', () => {
     const user = userEvent.setup();
     expect(await screen.findByText('Frage A')).toBeInTheDocument();
     await user.keyboard(' ');
-    expect(await screen.findByRole('button', { name: /^Nicht gewusst/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Nochmal/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Gewusst/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Gut/ })).not.toBeInTheDocument();
     await user.keyboard('2');
@@ -146,7 +146,7 @@ describe('study page session controller', () => {
     await renderAt(`/study/${deck.id}`);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Aufdecken' }));
-    for (const name of ['Gar nicht', 'Kaum', 'Teilweise', 'Gut', 'Perfekt']) {
+    for (const name of ['Nochmal', 'Schwer', 'Unsicher', 'Gut', 'Leicht']) {
       expect(await screen.findByRole('button', { name: new RegExp(`^${name}`) })).toBeEnabled();
     }
   });

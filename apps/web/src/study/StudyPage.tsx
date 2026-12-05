@@ -2,6 +2,14 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useBlocker, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { renderMarkdown } from '@kartei/content';
+import {
+  Aeffchen,
+  Pill,
+  Progress as ProgressBar,
+  RatingButtonView,
+  RatingGroup,
+  ratingTones,
+} from '@kartei/ui';
 import { KarteiError, type ErrorCode } from '@kartei/core';
 import {
   createSessionController,
@@ -35,14 +43,14 @@ function CardView({ entry, revealed }: { entry: StudyEntry; revealed: boolean })
     return <p role="alert">{t('study.unsupported')}</p>;
   }
   return (
-    <div className="flex flex-col gap-3" data-testid="study-card">
-      <section aria-label={t('study.front')}>
+    <div className="flex flex-col gap-4" data-testid="study-card">
+      <section aria-label={t('study.front')} className="text-[22px] leading-snug font-semibold">
         <Markdown source={faces.front} />
       </section>
       {revealed && (
         <section
           aria-label={t('study.back')}
-          className="border-t border-stone-300 pt-3"
+          className="border-t border-line pt-4 text-secondary"
           data-testid="study-back"
         >
           <Markdown source={faces.back} />
@@ -78,7 +86,7 @@ function Notice({ notice }: { notice: SessionNotice | null }) {
   const { t } = useTranslation();
   if (!notice) return null;
   return (
-    <p role="status" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+    <p role="status" className="ka-notice ka-notice--warning">
       {t(`study.notice.${notice}`)}
     </p>
   );
@@ -101,9 +109,9 @@ function UndoButton({
       onClick={() => {
         void controller.undo().then(onUndone);
       }}
-      className="rounded border border-stone-400 px-3 py-1 hover:bg-stone-100 disabled:opacity-50"
+      className="ka-btn ka-btn--glass ka-btn--compact"
     >
-      {t('study.undo')} <kbd className="text-xs text-stone-500">{UNDO_KEY}</kbd>
+      {t('study.undo')} <kbd className="text-xs text-muted">{UNDO_KEY}</kbd>
     </button>
   );
 }
@@ -118,29 +126,29 @@ function RatingButtons({
   onRate: (value: number) => void;
 }) {
   const { t } = useTranslation();
+  const tones = ratingTones(buttons.length);
   return (
-    <div className="flex flex-wrap gap-2">
-      {buttons.map((button) => {
+    <RatingGroup count={buttons.length} label={t('study.rating.groupLabel')}>
+      {buttons.map((button, index) => {
         const interval = button.preview
           ? formatInterval(Date.parse(button.preview.due) - Date.now())
           : undefined;
         return (
-          <button
+          <RatingButtonView
             key={button.value}
-            type="button"
+            tone={tones[index] ?? 'neutral'}
+            name={t(button.labelKey)}
+            interval={
+              interval ? t(`study.interval.${interval.unit}`, { count: interval.count }) : ''
+            }
             disabled={blocked}
             onClick={() => onRate(button.value)}
-            className="flex min-w-24 flex-1 flex-col items-center rounded border border-stone-400 px-3 py-2 hover:bg-stone-100 disabled:opacity-50"
           >
-            <span className="font-medium">{t(button.labelKey)}</span>
-            <span className="text-sm text-stone-600">
-              {interval ? t(`study.interval.${interval.unit}`, { count: interval.count }) : ''}
-            </span>
-            <kbd className="text-xs text-stone-500">{button.key}</kbd>
-          </button>
+            <kbd className="sr-only">{button.key}</kbd>
+          </RatingButtonView>
         );
       })}
-    </div>
+    </RatingGroup>
   );
 }
 
@@ -149,7 +157,7 @@ function Progress({ state }: { state: Extract<ControllerState, { status: 'active
   // In failure rounds "5 of 5" would be wrong: show the round and the open failures instead.
   if (state.round > 0) {
     return (
-      <p className="text-sm text-stone-600" data-testid="study-progress">
+      <p className="text-sm font-medium" data-testid="study-progress">
         {t('study.round', { round: state.round })}
         {' · '}
         {t('study.openFailures', { count: state.openFailures })}
@@ -157,12 +165,19 @@ function Progress({ state }: { state: Extract<ControllerState, { status: 'active
     );
   }
   return (
-    <p className="text-sm text-stone-600" data-testid="study-progress">
-      {t('study.progress', {
-        position: Math.min(state.progress.done + 1, state.progress.total),
-        total: state.progress.total,
-      })}
-    </p>
+    <>
+      <p className="text-[15px] font-medium" data-testid="study-progress">
+        {t('study.progress', {
+          position: Math.min(state.progress.done + 1, state.progress.total),
+          total: state.progress.total,
+        })}
+      </p>
+      <ProgressBar
+        label={t('study.progressLabel')}
+        done={state.progress.done}
+        total={state.progress.total}
+      />
+    </>
   );
 }
 
@@ -194,7 +209,8 @@ function Waiting({
   }, [controller, dueAt, now]);
 
   return (
-    <div className="flex flex-col gap-3 rounded border border-stone-200 p-4">
+    <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
+      <Aeffchen mood="rest" size={140} label={t('aeffchen.rest')} />
       <p role="status">
         {t('study.nextCard', {
           interval: t(`study.interval.${interval.unit}`, { count: interval.count }),
@@ -204,7 +220,7 @@ function Waiting({
         {t('study.countdown', { time: clockText(dueAt - now) })}
       </p>
       {state.openFailures > 0 && (
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted">
           {t('study.openFailures', { count: state.openFailures })}
         </p>
       )}
@@ -300,7 +316,7 @@ function SessionView({
   return (
     <>
       {/* Always mounted so screen readers announce the text when it appears. */}
-      <p role="status" aria-live="polite" className="text-sm text-stone-600">
+      <p role="status" aria-live="polite" className="text-sm text-muted">
         {undone ? t('study.undone') : ''}
       </p>
       {state.status === 'loading' && <p role="status">{t('store.loading')}</p>}
@@ -312,11 +328,7 @@ function SessionView({
         />
       )}
       {state.status === 'resumeOffer' && (
-        <div
-          role="dialog"
-          aria-labelledby="study-resume-title"
-          className="flex flex-col gap-3 rounded border border-stone-300 bg-white p-4"
-        >
+        <div role="dialog" aria-labelledby="study-resume-title" className="ka-dialog max-w-none">
           <h3 id="study-resume-title" className="text-lg font-semibold">
             {t('study.resume.title')}
           </h3>
@@ -324,14 +336,14 @@ function SessionView({
             <button
               type="button"
               onClick={() => void controller.resume()}
-              className="rounded bg-amber-700 px-3 py-2 text-white hover:bg-amber-800"
+              className="ka-btn ka-btn--primary ka-btn--l"
             >
               {t('study.resume.continue', { position: state.position, total: state.total })}
             </button>
             <button
               type="button"
               onClick={() => void controller.restart()}
-              className="rounded border border-stone-400 px-3 py-2 hover:bg-stone-100"
+              className="ka-btn ka-btn--secondary"
             >
               {t('study.resume.restart')}
             </button>
@@ -339,8 +351,12 @@ function SessionView({
         </div>
       )}
       {state.status === 'finished' && (
-        <div role="status" className="flex flex-col gap-2 rounded border border-stone-200 p-4">
-          <h3 className="text-xl font-semibold">{t('study.doneTitle')}</h3>
+        <div
+          role="status"
+          className="ka-glass flex flex-col items-center gap-2 px-5 py-6 text-center"
+        >
+          <Aeffchen mood="celebrate" size={150} label={t('aeffchen.celebrate')} />
+          <h3 className="text-[32px] leading-tight font-semibold">{t('study.doneTitle')}</h3>
           <p>
             {state.rated === 0
               ? t('study.nothingDue')
@@ -377,12 +393,18 @@ function SessionView({
         </>
       )}
       {state.status === 'active' && (
-        <div
-          className="flex flex-col gap-4 rounded border border-l-8 border-stone-200 bg-white p-4"
-          style={{ borderLeftColor: state.entry.deck.color ?? color }}
-        >
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <Pill deckColor={state.entry.deck.color ?? color}>{state.entry.deck.name}</Pill>
+            <Aeffchen mood="focus" size={24} />
+          </div>
           <Progress state={state} />
-          <CardView entry={state.entry} revealed={state.revealed} />
+          <div
+            className="ka-glass flex flex-col gap-4 border-l-8 px-5 py-6"
+            style={{ borderLeftColor: state.entry.deck.color ?? color }}
+          >
+            <CardView entry={state.entry} revealed={state.revealed} />
+          </div>
           <Notice notice={state.notice} />
           {saveErrorObject && (
             <ErrorPanel
@@ -399,7 +421,7 @@ function SessionView({
                 setUndone(false);
                 controller.reveal();
               }}
-              className="rounded bg-amber-700 px-3 py-2 text-white hover:bg-amber-800"
+              className="ka-btn ka-btn--primary ka-btn--l"
             >
               {t('study.reveal')}
             </button>
@@ -420,7 +442,7 @@ function SessionView({
               onUndone={markUndone}
             />
           </div>
-          <p className="text-xs text-stone-500">{t('study.shortcuts')}</p>
+          <p className="text-xs text-muted">{t('study.shortcuts')}</p>
         </div>
       )}
     </>
@@ -463,19 +485,16 @@ export function StudyPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/decks" className="text-amber-800 underline">
+      <Link to="/decks" className="ka-link">
         {t('common.back')}
       </Link>
       {deck.status === 'ready' && !deckValue && <p>{t('deck.notFound')}</p>}
       {deckValue && (
-        <h2
-          className="rounded border-b-4 pb-1 text-2xl font-semibold"
-          style={{ borderBottomColor: color }}
-        >
+        <h2 className="border-b-4 pb-1 text-2xl font-semibold" style={{ borderBottomColor: color }}>
           {t('study.title', { name: deckValue.name })}
         </h2>
       )}
-      <nav aria-label={t('study.quick.label')} className="flex flex-wrap gap-3 text-sm">
+      <nav aria-label={t('study.quick.label')} className="ka-tabs">
         {SELECTIONS.map((choice) => (
           <Link
             key={choice.value ?? 'preset'}
@@ -483,11 +502,7 @@ export function StudyPage() {
             params={{ deckId }}
             search={choice.value ? { selection: choice.value } : {}}
             activeOptions={{ includeSearch: true }}
-            className={
-              choice.value === selection
-                ? 'font-semibold text-stone-900 underline'
-                : 'text-amber-800 underline'
-            }
+            className={choice.value === selection ? 'ka-tab active' : 'ka-tab'}
           >
             {t(choice.label)}
           </Link>

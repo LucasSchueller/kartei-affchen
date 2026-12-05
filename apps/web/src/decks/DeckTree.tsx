@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Pill } from '@kartei/ui';
 import { Link } from '@tanstack/react-router';
 import {
   DndContext,
@@ -45,8 +46,7 @@ export interface DeckTreeProps {
   counts?: ReadonlyMap<Id, { due: number; new: number }>;
 }
 
-const buttonClass =
-  'rounded border border-stone-300 px-2 py-0.5 text-sm hover:bg-stone-100 disabled:opacity-30';
+const buttonClass = 'ka-btn ka-btn--secondary ka-btn--compact';
 
 export function DeckTree(props: DeckTreeProps) {
   const { t } = useTranslation();
@@ -184,7 +184,7 @@ function DeckRow({
         borderLeftColor: deck.color ?? '#d6d3d1',
         opacity: isDragging ? 0.6 : 1,
       }}
-      className="flex flex-wrap items-center gap-2 rounded border border-l-8 border-stone-200 bg-white px-2 py-1"
+      className="ka-card flex flex-wrap items-center gap-2 border-l-8 px-3 py-2"
     >
       <button
         type="button"
@@ -206,14 +206,14 @@ function DeckRow({
       </Link>
       <span className="sr-only">{t('deck.level', { level: depth + 1 })}</span>
       {counts?.get(item.id) && (
-        <span className="text-sm text-stone-600" data-testid="deck-counts">
+        <Pill deckColor={deck.color} data-testid="deck-counts">
           {t('study.counts', { due: counts.get(item.id)?.due, new: counts.get(item.id)?.new })}
-        </span>
+        </Pill>
       )}
       <Link
         to="/study/$deckId"
         params={{ deckId: item.id }}
-        className={buttonClass}
+        className="ka-btn ka-btn--primary ka-btn--compact"
         aria-label={t('study.startDeck', { name })}
       >
         {t('study.start')}

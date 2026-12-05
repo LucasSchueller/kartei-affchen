@@ -7,11 +7,18 @@ function lightDark(light: string, dark: string): string {
 /**
  * Inline custom properties for an element that shows a deck colour (see `.ka-deck-dot` and
  * `.ka-pill--deck`). Both themes are encoded with `light-dark()`, so the element needs no
- * knowledge of the active theme.
+ * knowledge of the active theme. Invalid colours yield no variables.
  */
 export function deckStyleVars(hex: string): Record<string, string> {
-  const light: DeckColorStyle = deckColorStyle(hex, 'light');
-  const dark: DeckColorStyle = deckColorStyle(hex, 'dark');
+  let light: DeckColorStyle;
+  let dark: DeckColorStyle;
+  try {
+    light = deckColorStyle(hex, 'light');
+    dark = deckColorStyle(hex, 'dark');
+  } catch {
+    // Deck colours are user data; an unusable value falls back to the neutral defaults in CSS.
+    return {};
+  }
   return {
     '--ka-deck-color': light.color,
     '--ka-deck-tint': lightDark(light.tint, dark.tint),

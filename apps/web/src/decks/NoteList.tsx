@@ -36,8 +36,7 @@ export interface NoteListProps {
   onDelete: (note: Note) => void;
 }
 
-const buttonClass =
-  'rounded border border-stone-300 px-2 py-0.5 text-sm hover:bg-stone-100 disabled:opacity-30';
+const buttonClass = 'ka-btn ka-btn--secondary ka-btn--compact';
 
 export function NoteList(props: NoteListProps) {
   const { t } = useTranslation();
@@ -116,7 +115,7 @@ function NoteRow({
       ref={setNodeRef}
       data-note-id={note.id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className="flex flex-wrap items-center gap-2 rounded border border-stone-300 bg-white p-2"
+      className="ka-card flex flex-wrap items-center gap-2 p-3"
     >
       <button
         type="button"
@@ -149,21 +148,19 @@ function NoteRow({
       <Link
         to="/notes/$noteId"
         params={{ noteId: note.id }}
-        className="min-w-0 flex-1 font-medium text-amber-800 underline"
+        className="min-w-0 flex-1 font-medium ka-link"
       >
         {label}
       </Link>
       {note.deckId !== deckId && (
-        <span className="text-sm text-stone-600">{names.get(note.deckId) ?? ''}</span>
+        <span className="text-sm text-muted">{names.get(note.deckId) ?? ''}</span>
       )}
-      <span className="text-sm text-stone-600">
+      <span className="text-sm text-muted">
         {t('note.tierLabel', { tier: t(`note.tier_${note.tier}`) })}
       </span>
-      <span className="text-sm text-stone-600">
-        {t('note.cardCount', { count: item.cardCount })}
-      </span>
+      <span className="text-sm text-muted">{t('note.cardCount', { count: item.cardCount })}</span>
       {note.tags.map((tag) => (
-        <span key={tag} className="rounded bg-stone-200 px-2 text-sm">
+        <span key={tag} className="ka-pill">
           {tag}
         </span>
       ))}
@@ -171,7 +168,7 @@ function NoteRow({
         type="button"
         onClick={() => onDelete(note)}
         aria-label={t('note.delete', { name: item.summary ?? note.type })}
-        className="rounded border border-red-700 px-2 text-red-800"
+        className="ka-btn ka-btn--secondary ka-btn--compact text-danger"
       >
         {t('note.deleteShort')}
       </button>

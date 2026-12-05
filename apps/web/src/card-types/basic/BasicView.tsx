@@ -25,13 +25,13 @@ function BasicEditor({
             rows={3}
             value={fields[name]}
             onChange={(e) => onChange({ ...fields, [name]: e.target.value })}
-            className="rounded border border-stone-400 p-2"
+            className="ka-input"
           />
           <div
             data-testid={`preview-${name}`}
             role="group"
             aria-label={t('cardTypes.basic.preview', { field: t(`cardTypes.basic.${name}`) })}
-            className="rounded bg-stone-100 p-2"
+            className="ka-notice p-2"
           >
             <MarkdownPreview source={fields[name]} />
           </div>

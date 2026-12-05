@@ -25,23 +25,19 @@ export function ErrorPanel({ error, onRetry, lead }: ErrorPanelProps) {
     else onRetry();
   };
   return (
-    <div role="alert" className="flex flex-col gap-3 rounded border border-red-300 bg-red-50 p-4">
+    <div role="alert" className="ka-notice ka-notice--error gap-3 p-4">
       {lead && <p>{lead}</p>}
       <h2 className="text-lg font-semibold">{t(`errors.${code}.title`)}</h2>
       <p>{t(`errors.${code}.body`)}</p>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={act}
-          className="rounded bg-amber-700 px-3 py-1 text-white hover:bg-amber-800"
-        >
+        <button type="button" onClick={act} className="ka-btn ka-btn--primary">
           {t(`errors.${code}.action`)}
         </button>
         <button
           type="button"
           onClick={() => setShowReport((v) => !v)}
           aria-expanded={showReport}
-          className="rounded border border-stone-400 px-3 py-1"
+          className="ka-btn ka-btn--secondary"
         >
           {t('errorReport.show')}
         </button>

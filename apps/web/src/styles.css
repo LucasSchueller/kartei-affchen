@@ -1,1 +1,68 @@
 @import 'tailwindcss';
+@import '@kartei/ui/theme.css';
+@import '@kartei/ui/components.css';
+
+/*
+ * Lexend, self-hosted (SIL OFL 1.1, see packages/ui/fonts). One variable font file with the
+ * weights 300 to 600, Latin subset (covers German umlauts). No request to a font service.
+ */
+@font-face {
+  font-family: 'Lexend';
+  font-style: normal;
+  font-weight: 300 600;
+  font-display: swap;
+  src: url('/fonts/lexend-latin-wght.woff2') format('woff2');
+}
+
+/* Tailwind utilities on top of the design tokens (packages/ui is the single source). */
+@theme inline {
+  --font-sans: var(--ka-font-family);
+  --color-fg: var(--ka-text);
+  --color-secondary: var(--ka-text-secondary);
+  --color-muted: var(--ka-text-muted);
+  --color-disabled: var(--ka-text-disabled);
+  --color-primary: var(--ka-primary);
+  --color-primary-hover: var(--ka-primary-hover);
+  --color-primary-soft: var(--ka-primary-soft);
+  --color-on-primary: var(--ka-on-primary);
+  --color-surface: var(--ka-surface-solid);
+  --color-glass: var(--ka-surface-glass);
+  --color-line: var(--ka-border);
+  --color-line-subtle: var(--ka-border-subtle);
+  --color-track: var(--ka-track);
+  --color-danger: var(--ka-danger);
+  --color-danger-soft: var(--ka-danger-soft);
+  --color-warning: var(--ka-warning);
+  --color-warning-soft: var(--ka-warning-soft);
+  --color-success: var(--ka-success);
+  --color-success-soft: var(--ka-success-soft);
+  --radius-ka-s: var(--ka-radius-s);
+  --radius-ka-m: var(--ka-radius-m);
+  --radius-ka-l: var(--ka-radius-l);
+  --shadow-ka-1: var(--ka-shadow-1);
+  --shadow-ka-2: var(--ka-shadow-2);
+}
+
+@layer base {
+  html {
+    background: var(--ka-bg-bottom);
+  }
+  body {
+    min-height: 100vh;
+    margin: 0;
+    background: var(--ka-bg-gradient) fixed;
+    color: var(--ka-text);
+    font-family: var(--ka-font-family);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .markdown {
+    overflow-wrap: anywhere;
+  }
+}

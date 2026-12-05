@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KarteiError } from '@kartei/core';
+import { ThemeToggle } from './theme/ThemeToggle';
 
 export interface AppProps {
   /** Set when a new service worker is waiting; the user decides when to reload. */
@@ -29,37 +30,32 @@ export function App({
       ? 'update.available'
       : null;
   return (
-    <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 p-4">
-      <header className="flex flex-col">
-        <h1 className="text-3xl font-bold text-amber-800">{t('app.title')}</h1>
-        <p className="text-stone-700">{t('app.subtitle')}</p>
+    <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 px-5 pt-6 pb-8">
+      <header className="flex items-start justify-between gap-3">
+        <div className="flex flex-col">
+          <h1 className="text-[32px] leading-tight font-semibold">{t('app.title')}</h1>
+          <p className="text-secondary">{t('app.subtitle')}</p>
+        </div>
+        <ThemeToggle />
       </header>
       {fatal && (
-        <div role="status" className="flex flex-col gap-2 rounded-lg bg-amber-100 p-3">
+        <div role="status" className="flex flex-col gap-2 ka-notice">
           <strong>{t(`errors.${fatal.code}.title`)}</strong>
           <span>{t(`errors.${fatal.code}.body`)}</span>
           <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={reload}
-              className="rounded bg-amber-700 px-3 py-1 text-white hover:bg-amber-800"
-            >
+            <button type="button" onClick={reload} className="ka-btn ka-btn--primary">
               {t('update.reload')}
             </button>
-            <a href="/fehlerbericht" className="text-amber-800 underline">
+            <a href="/fehlerbericht" className="ka-link">
               {t('errorReport.show')}
             </a>
           </div>
         </div>
       )}
       {notice && !fatal && (
-        <div role="status" className="flex items-center gap-3 rounded-lg bg-amber-100 p-3">
+        <div role="status" className="flex items-center gap-3 ka-notice">
           <span>{t(notice)}</span>
-          <button
-            type="button"
-            onClick={reload}
-            className="rounded bg-amber-700 px-3 py-1 text-white hover:bg-amber-800"
-          >
+          <button type="button" onClick={reload} className="ka-btn ka-btn--primary">
             {t('update.reload')}
           </button>
         </div>

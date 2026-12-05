@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { buildDeckTree, type Deck, type Id } from '@kartei/core';
+import { Aeffchen } from '@kartei/ui';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
 import { logActionError } from '../errors/logAction';
@@ -96,24 +97,29 @@ export function DecksPage() {
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-2xl font-semibold">{t('deck.title')}</h2>
-        <Link to="/presets" className="text-amber-800 underline">
+        <Link to="/presets" className="ka-link">
           {t('presets.link')}
         </Link>
         <button
           type="button"
           onClick={() => setDialog({ kind: 'create', parentId: null })}
-          className="rounded bg-amber-700 px-3 py-1 text-white hover:bg-amber-800"
+          className="ka-btn ka-btn--primary"
         >
           {t('deck.new')}
         </button>
       </div>
       {error && (
-        <p role="alert" className="rounded bg-red-100 p-2 text-red-800">
+        <p role="alert" className="ka-notice ka-notice--error text-danger">
           {t('deck.error')}
         </p>
       )}
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
-      {live.status === 'ready' && roots.length === 0 && <p>{t('deck.empty')}</p>}
+      {live.status === 'ready' && roots.length === 0 && (
+        <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
+          <Aeffchen mood="curious" size={150} label={t('aeffchen.curious')} />
+          <p className="max-w-xs text-secondary">{t('deck.empty')}</p>
+        </div>
+      )}
       {roots.length > 0 && (
         <DeckTree
           roots={roots}
@@ -157,7 +163,7 @@ export function DecksPage() {
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="deck-delete-title"
-          className="flex flex-col gap-3 rounded-lg border border-red-300 bg-white p-4 shadow"
+          className="ka-dialog max-w-none"
         >
           <h2 id="deck-delete-title" className="text-lg font-semibold">
             {t('deck.deleteTitle', { name: deleting.name })}
@@ -168,7 +174,7 @@ export function DecksPage() {
               type="button"
               autoFocus
               onClick={() => setDialog(null)}
-              className="rounded border border-stone-400 px-3 py-1"
+              className="ka-btn ka-btn--secondary"
             >
               {t('common.cancel')}
             </button>
@@ -178,7 +184,7 @@ export function DecksPage() {
                 setDialog(null);
                 void run(() => store.decks.softDelete(deleting.id));
               }}
-              className="rounded bg-red-700 px-3 py-1 text-white"
+              className="ka-btn ka-btn--danger"
             >
               {t('deck.deleteConfirm')}
             </button>

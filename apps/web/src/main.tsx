@@ -9,8 +9,10 @@ import { initI18n } from './i18n';
 import { setupPwa, type PwaHandle } from './pwa';
 import { AppRouter, createAppRouter } from './router';
 import { StoreProvider } from './store/StoreProvider';
+import { initTheme } from './theme/ThemeToggle';
 import './styles.css';
 
+initTheme();
 installGlobalHandlers();
 const router = createAppRouter();
 

@@ -160,7 +160,7 @@
     },
     "rating": {
       "binary": {
-        "no": "Nicht gewusst",
+        "no": "Nochmal",
         "yes": "Gewusst"
       },
       "four": {
@@ -170,12 +170,13 @@
         "easy": "Leicht"
       },
       "confidence5": {
-        "none": "Gar nicht",
-        "barely": "Kaum",
-        "half": "Teilweise",
+        "none": "Nochmal",
+        "barely": "Schwer",
+        "half": "Unsicher",
         "good": "Gut",
-        "perfect": "Perfekt"
-      }
+        "perfect": "Leicht"
+      },
+      "groupLabel": "Wie gut wusstest du die Antwort?"
     },
     "progress": "Karte {{position}} von {{total}}",
     "round": "Fehlerrunde {{round}}",
@@ -203,7 +204,8 @@
       "all": "Ganzer Stapel",
       "mistakes": "Nur Fehler"
     },
-    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück."
+    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück.",
+    "progressLabel": "Fortschritt der Sitzung"
   },
   "cardTypes": {
     "basic": {
@@ -422,5 +424,19 @@
         "all": "Alle Vorkommen"
       }
     }
+  },
+  "theme": {
+    "system": "Automatisch",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "switchTo": "Darstellung wechseln zu: {{mode}}"
+  },
+  "aeffchen": {
+    "joy": "Das Äffchen sitzt auf einer Wolke und strahlt",
+    "encourage": "Das Äffchen sitzt auf einer Wolke und macht Mut",
+    "focus": "Das Äffchen sitzt konzentriert auf einer Wolke",
+    "rest": "Das Äffchen macht Pause auf seiner Wolke",
+    "celebrate": "Das Äffchen feiert auf seiner Wolke",
+    "curious": "Das Äffchen sitzt neugierig auf einer Wolke"
   }
 }
