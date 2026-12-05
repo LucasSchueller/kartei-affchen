@@ -104,8 +104,7 @@ export function CardStage({
   if (resolved.kind !== 'ok') {
     return <p role="alert">{t('study.unsupported')}</p>;
   }
-  const { view, fields, ref, faces } = resolved;
-  const Review = view?.Review;
+  const { Review, fields, ref, faces } = resolved;
   return (
     <div className="flex flex-col gap-6">
       {Review ? (

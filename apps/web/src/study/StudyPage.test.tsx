@@ -46,16 +46,28 @@ async function renderAt(path: string) {
 async function allCardsDeck(settings: Record<string, unknown> = {}) {
   const preset = await store.presets.create({
     name: 'Alle',
-    settings: { selection: 'all', order: 'fixed', ...settings },
+    settings: { selection: 'all', order: 'fixed', ratingScheme: 'four', ...settings },
   });
   const deck = await store.decks.create({ parentId: null, name: 'Reihe' });
   await store.decks.update(deck.id, { presetId: preset.id });
   return deck;
 }
 
+/** Studies with the four-button scheme (the app default is two buttons). */
+async function fourButtonDeck(name: string, color?: string) {
+  const preset = await store.presets.create({ name: 'Vier', settings: { ratingScheme: 'four' } });
+  const deck = await store.decks.create({
+    parentId: null,
+    name,
+    ...(color ? { color } : {}),
+  });
+  await store.decks.update(deck.id, { presetId: preset.id });
+  return deck;
+}
+
 describe('study page', () => {
   it('shows front, reveals the back and saves a rating via button', async () => {
-    const deck = await store.decks.create({ parentId: null, name: 'Anatomie', color: '#1d4ed8' });
+    const deck = await fourButtonDeck('Anatomie', '#1d4ed8');
     const { cards } = await addBasicNote(store, deck, 'Hauptstadt?', '**Berlin**');
     await renderAt(`/study/${deck.id}`);
 
@@ -78,7 +90,7 @@ describe('study page', () => {
   });
 
   it('supports keyboard shortcuts and swaps the faces of a reverse card', async () => {
-    const deck = await store.decks.create({ parentId: null, name: 'A' });
+    const deck = await fourButtonDeck('A');
     const { cards } = await addBasicNote(store, deck, 'Vorne', 'Hinten', true);
     const [fwd, rev] = [1, 2].map((o) => cards.find((c) => c.ordinal === o)!);
     await store.cards.update(fwd!.id, { suspended: true });
@@ -109,6 +121,18 @@ describe('study page', () => {
 });
 
 describe('study page session controller', () => {
+  it('offers two buttons by default (Nicht gewusst / Gewusst), without any preset', async () => {
+    const deck = await store.decks.create({ parentId: null, name: 'Standard' });
+    await addBasicNote(store, deck, 'Frage', 'Antwort');
+    await renderAt(`/study/${deck.id}`);
+    const user = userEvent.setup();
+    expect(await screen.findByText('Frage')).toBeInTheDocument();
+    await user.keyboard(' ');
+    expect(await screen.findByRole('button', { name: /^Nicht gewusst/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Gewusst/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Gut/ })).not.toBeInTheDocument();
+  });
+
   it('offers two buttons for the binary scheme and rates by key 1/2', async () => {
     const deck = await allCardsDeck({ ratingScheme: 'binary' });
     const { cards } = await addBasicNote(store, deck, 'Frage A', 'Antwort A');
@@ -117,7 +141,7 @@ describe('study page session controller', () => {
     const user = userEvent.setup();
     expect(await screen.findByText('Frage A')).toBeInTheDocument();
     await user.keyboard(' ');
-    expect(await screen.findByRole('button', { name: /^Nochmal/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Nicht gewusst/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Gewusst/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Gut/ })).not.toBeInTheDocument();
     await user.keyboard('2');

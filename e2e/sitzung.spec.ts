@@ -148,17 +148,17 @@ test('scenario 1: A-E, failure round B and D, D again, closing mid-round and reo
 
   const progress = page.getByTestId('study-progress');
   await expect(progress).toHaveText('Karte 1 von 5');
-  // Melli cannot do B and D ("Nochmal" = key 1).
-  await step(page, 'A', '3');
+  // Melli cannot do B and D ("Nicht gewusst" = key 1).
+  await step(page, 'A', '2');
   await step(page, 'B', '1');
   // Position = distinct cards rated + 1: check it while C is shown, then once D has appeared.
   await expect(page.getByTestId('study-card')).toContainText('C');
   await expect(progress).toHaveText('Karte 3 von 5');
-  await step(page, 'C', '3');
+  await step(page, 'C', '2');
   await expect(page.getByTestId('study-card')).toContainText('D');
   await expect(progress).toHaveText('Karte 4 von 5');
   await step(page, 'D', '1');
-  await step(page, 'E', '3');
+  await step(page, 'E', '2');
 
   // ADR 0013: a break screen comes before every failure round.
   await page.getByRole('button', { name: 'Weiter' }).click();
@@ -166,7 +166,7 @@ test('scenario 1: A-E, failure round B and D, D again, closing mid-round and reo
   await expect(progress).toContainText('Wiederholungsrunde 1');
   await expect(progress).toContainText('2 Fehler offen');
   await expect(progress).not.toContainText('von');
-  await step(page, 'B', '3');
+  await step(page, 'B', '2');
   await step(page, 'D', '1');
 
   await page.getByRole('button', { name: 'Weiter' }).click();
@@ -183,7 +183,7 @@ test('scenario 1: A-E, failure round B and D, D again, closing mid-round and reo
   await page.goto(`/study/${deckId}?selection=all`);
   const reopened = page.getByTestId('study-progress');
   await expect(reopened).toHaveText('Karte 1 von 5');
-  for (const front of ['A', 'B', 'C', 'D', 'E']) await step(page, front, '3');
+  for (const front of ['A', 'B', 'C', 'D', 'E']) await step(page, front, '2');
   await expect(page.getByText('Geschafft!')).toBeVisible();
 
   expect(errors).toEqual([]);
@@ -201,7 +201,7 @@ test('undo restores the previous card, also on the finished screen, and is annou
   await seedDeck(page, deckId, ['A', 'B']);
   await page.goto(`/study/${deckId}`);
 
-  await step(page, 'A', '3');
+  await step(page, 'A', '2');
   await expect(page.getByTestId('study-card')).toContainText('B');
   await page.keyboard.press('z');
   await expect(page.getByTestId('study-card')).toContainText('A');
@@ -211,8 +211,8 @@ test('undo restores the previous card, also on the finished screen, and is annou
   );
   expect(await countLogs(page, 'undo')).toBe(1);
 
-  await step(page, 'A', '3');
-  await step(page, 'B', '3');
+  await step(page, 'A', '2');
+  await step(page, 'B', '2');
   await expect(page.getByText('Geschafft!')).toBeVisible();
   await page.getByRole('button', { name: /^Rückgängig/ }).click();
   await expect(page.getByTestId('study-card')).toContainText('B');

@@ -53,7 +53,7 @@ it('updates the deck counters live after adding a card and after a review', asyn
   const session = createSessionController({ store, rootDeckId: deck.id });
   await session.open();
   session.reveal();
-  await session.rate(4);
+  await session.rate(2);
   session.dispose();
   expect((await store.cards.get(cards[0]!.id))!.schedule.reps).toBe(1);
   await waitFor(() => counts().toHaveTextContent('0 fällig · 0 neu'));

@@ -21,6 +21,11 @@ import { PresetPage } from './presets/PresetPage';
 import { PresetsPage } from './presets/PresetsPage';
 import { StudyPage } from './study/StudyPage';
 import { SourcesPage } from './sources/SourcesPage';
+import { ForgotPasswordPage } from './account/ForgotPasswordPage';
+import { InvitationPage } from './account/InvitationPage';
+import { ResetPasswordPage } from './account/ResetPasswordPage';
+import { guarded } from './account/guard';
+import { SignInPage } from './account/SignInPage';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -136,7 +141,23 @@ const presetRoute = createRoute({
   component: PresetPage,
 });
 
+const accountRoutes = (
+  [
+    ['/anmelden', SignInPage],
+    ['/einladung', InvitationPage],
+    ['/passwort-vergessen', ForgotPasswordPage],
+    ['/passwort-neu', ResetPasswordPage],
+  ] as const
+).map(([path, component]) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    component: withBoundary('account', guarded(component)),
+  }),
+);
+
 const routeTree = rootRoute.addChildren([
+  ...accountRoutes,
   errorReportRoute,
   indexRoute,
   decksRoute,

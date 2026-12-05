@@ -14,6 +14,8 @@ export type ResolvedCard =
       kind: 'ok';
       def: CardTypeDefinition<unknown>;
       view: CardTypeView<unknown> | undefined;
+      /** The type's own review component for this card, if it has one. */
+      Review: CardTypeView<unknown>['Review'];
       fields: unknown;
       ref: CardRef;
       /** Text faces for the default view; undefined when the type brings its own `Review`. */
@@ -43,14 +45,15 @@ export function resolveCard(entry: StudyEntry): ResolvedCard {
   if (!ref) return { kind: 'missingCard' };
   const view = viewFor(note.type);
   let faces: CardFaces | undefined;
-  if (!view?.Review) {
+  const Review = view?.Review && (view.usesReview?.(ref) ?? true) ? view.Review : undefined;
+  if (!Review) {
     try {
       faces = def.faces(fields, ref);
     } catch (error) {
       return { kind: 'invalidFields', error };
     }
   }
-  return { kind: 'ok', def, view, fields, ref, faces };
+  return { kind: 'ok', def, view, Review, fields, ref, faces };
 }
 
 /** Value of the rating button a suggestion points to (`fail`: grade 1, `pass`: first grade 3). */
