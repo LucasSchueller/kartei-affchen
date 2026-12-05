@@ -7,7 +7,7 @@ Was der Server braucht, um Kartei-Äffchen zu betreiben. Ausführliche Begründu
 | Dienst | Image | Intern | Speichergrenze | Volume |
 |---|---|---|---|---|
 | `kartei-app` | `ghcr.io/lucasschueller/kartei-affchen:latest` | http auf Port 3000 | 768 MB | `media` → `/data/media` |
-| `kartei-db` | `postgres:18` | Port 5432, nur im Compose-Netz | 1 GB | `pgdata` |
+| `kartei-db` | `postgres:18` | Port 5432, nur im Compose-Netz | 1 GB | `pgdata` → `/var/lib/postgresql` |
 
 Nur `kartei-app` wird vom Reverse Proxy angesprochen (`kartei.amoplex.de` → Port 3000, TLS am Proxy). Watchtower aktualisiert nur `kartei-app`.
 
@@ -29,17 +29,19 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 | Variable | Pflicht | Standard | Bedeutung |
 |---|---|---|---|
 | `PORT` | nein | `3000` | interner HTTP-Port |
-| `BASE_URL` | ja | | öffentliche Adresse, z. B. `https://kartei.amoplex.de` |
-| `DATABASE_URL` | ja | | Laufzeit-Rolle ohne Superuser und ohne `BYPASSRLS` |
+| `BASE_URL` | ab M5 | | öffentliche Adresse, z. B. `https://kartei.amoplex.de` |
+| `DATABASE_URL` | ja | | Laufzeit-Rolle `kartei_app` (Name fest), ohne Superuser und ohne `BYPASSRLS` |
 | `DATABASE_MIGRATION_URL` | ja | | Eigentümer-Rolle, nur für Migrationen beim Start |
-| `AUTH_SECRET` | ja | | mindestens 32 zufällige Bytes |
-| `TRUSTED_PROXIES` | ja | | IPs oder Netze, deren `X-Forwarded-For` vertraut wird |
+| `AUTH_SECRET` | ab M5 | | mindestens 32 zufällige Bytes |
+| `TRUSTED_PROXIES` | ja | | IPs oder CIDR-Netze, kommagetrennt, deren `X-Forwarded-For` vertraut wird |
 | `REGISTRATION_MODE` | nein | `invite` | `invite` oder `open` |
-| `ADMIN_EMAILS` | ja | | kommagetrennte Mailadressen mit Admin-Rechten |
-| `MEDIA_DIR` | nein | `/data/media` | Ablage der Mediendateien |
+| `ADMIN_EMAILS` | ab M5 | | kommagetrennte Mailadressen mit Admin-Rechten |
+| `MEDIA_DIR` | nein | `/data/media` | Ablage der Mediendateien, `/gesund` meldet den freien Platz dort |
 | `SMTP_URL` | nein | leer | ohne Wert zeigt der Admin-Bereich Einladungs- und Reset-Links zum Kopieren |
 | `MAIL_FROM` | wenn SMTP | | Absender, z. B. `Kartei-Äffchen <noreply@post.kartei.amoplex.de>` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | nein (ab v0.2) | | Login mit Google |
+
+Leere Werte (auch leere Secret-Dateien) gelten als nicht gesetzt. Optionale Variablen werden geprüft, sobald sie gesetzt sind. `APP_VERSION` setzt das Image selbst. Einzelheiten in `docs/adr/0003-server-konfiguration-gesundheit.md`.
 
 ## Datenbank-Rollen
 
