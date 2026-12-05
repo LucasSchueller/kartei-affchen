@@ -1,0 +1,262 @@
+import { readFileSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
+import { z } from 'zod';
+import { createTrustMatcher } from './ip.js';
+
+/** Every variable the server knows. Each one can also be given as `<NAME>_FILE`. */
+export const CONFIG_VARIABLES = [
+  'DATABASE_URL',
+  'DATABASE_MIGRATION_URL',
+  'TRUSTED_PROXIES',
+  'PORT',
+  'MEDIA_DIR',
+  'BASE_URL',
+  'AUTH_SECRET',
+  'REGISTRATION_MODE',
+  'ADMIN_EMAILS',
+  'SMTP_URL',
+  'MAIL_FROM',
+  'GOOGLE_CLIENT_ID',
+  'GOOGLE_CLIENT_SECRET',
+  'APP_VERSION',
+] as const;
+
+export const RUNTIME_DB_USER = 'kartei_app';
+
+export interface Config {
+  databaseUrl: string;
+  databaseMigrationUrl: string;
+  trustedProxies: string[];
+  port: number;
+  mediaDir: string;
+  baseUrl: string | undefined;
+  authSecret: string | undefined;
+  registrationMode: 'invite' | 'open';
+  adminEmails: string[] | undefined;
+  smtpUrl: string | undefined;
+  mailFrom: string | undefined;
+  google: { clientId: string; clientSecret: string } | undefined;
+  appVersion: string;
+}
+
+/** Thrown for any invalid configuration. Messages contain variable names and rules only, never values. */
+export class ConfigError extends Error {
+  constructor(readonly problems: readonly string[]) {
+    super(`Invalid configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+    this.name = 'ConfigError';
+  }
+}
+
+type RawValues = Partial<Record<(typeof CONFIG_VARIABLES)[number], string>>;
+
+/** Resolves `<NAME>` / `<NAME>_FILE`. Empty values count as unset. */
+function resolveVariables(env: NodeJS.ProcessEnv): { values: RawValues; problems: string[] } {
+  const values: RawValues = {};
+  const problems: string[] = [];
+  for (const name of CONFIG_VARIABLES) {
+    const direct = env[name];
+    const filePath = env[`${name}_FILE`];
+    const hasDirect = direct !== undefined && direct.trim() !== '';
+    const hasFile = filePath !== undefined && filePath.trim() !== '';
+    if (hasDirect && hasFile) {
+      problems.push(`${name} and ${name}_FILE are both set, use only one`);
+      continue;
+    }
+    if (hasFile) {
+      let content: string;
+      try {
+        content = readFileSync(filePath, 'utf8');
+      } catch {
+        problems.push(`${name}_FILE points to a file that does not exist or cannot be read`);
+        continue;
+      }
+      content = content.replace(/[\r\n]+$/, '');
+      if (content.trim() !== '') values[name] = content;
+    } else if (hasDirect) {
+      values[name] = direct;
+    }
+  }
+  return { values, problems };
+}
+
+const csv = (s: string): string[] =>
+  s
+    .split(',')
+    .map((x) => x.trim())
+    .filter((x) => x !== '');
+
+function parseUrl(s: string): URL | null {
+  try {
+    return new URL(s);
+  } catch {
+    return null;
+  }
+}
+
+const databaseUrl = (name: string, runtime: boolean) =>
+  z.string({ error: `${name} is required` }).superRefine((s, ctx) => {
+    const url = parseUrl(s);
+    if (!url || (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:')) {
+      ctx.addIssue({ code: 'custom', message: 'must be a postgres:// or postgresql:// URL' });
+      return;
+    }
+    const user = decodeURIComponent(url.username);
+    if (runtime && user !== RUNTIME_DB_USER) {
+      ctx.addIssue({ code: 'custom', message: `user must be "${RUNTIME_DB_USER}"` });
+    }
+    if (!runtime && (user === '' || user === RUNTIME_DB_USER)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `must name the owner role, not "${RUNTIME_DB_USER}"`,
+      });
+    }
+    if (runtime && url.password === '') {
+      ctx.addIssue({ code: 'custom', message: 'password must not be empty' });
+    }
+  });
+
+const optionalText = z.string().optional();
+
+const schema = z
+  .object({
+    DATABASE_URL: databaseUrl('DATABASE_URL', true),
+    DATABASE_MIGRATION_URL: databaseUrl('DATABASE_MIGRATION_URL', false),
+    TRUSTED_PROXIES: z.string({ error: 'TRUSTED_PROXIES is required' }).transform((s, ctx) => {
+      const entries = csv(s);
+      if (entries.length === 0) {
+        ctx.addIssue({ code: 'custom', message: 'needs at least one IP address or CIDR network' });
+        return z.NEVER;
+      }
+      try {
+        createTrustMatcher(entries);
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'contains an entry that is not a valid IPv4/IPv6 address or CIDR network',
+        });
+        return z.NEVER;
+      }
+      return entries;
+    }),
+    PORT: z
+      .string()
+      .optional()
+      .transform((s, ctx) => {
+        if (s === undefined) return 3000;
+        const n = Number(s);
+        if (!/^\d+$/.test(s.trim()) || n < 1 || n > 65535) {
+          ctx.addIssue({ code: 'custom', message: 'must be an integer from 1 to 65535' });
+          return z.NEVER;
+        }
+        return n;
+      }),
+    MEDIA_DIR: z
+      .string()
+      .optional()
+      .transform((s) => s ?? '/data/media')
+      .refine((s) => isAbsolute(s), { error: 'must be an absolute path' }),
+    BASE_URL: optionalText.transform((s, ctx) => {
+      if (s === undefined) return undefined;
+      const url = parseUrl(s);
+      const local = url?.protocol === 'http:' && url.hostname === 'localhost';
+      const ok =
+        url !== null &&
+        (url.protocol === 'https:' || local) &&
+        url.pathname === '/' &&
+        url.search === '' &&
+        url.hash === '' &&
+        url.username === '';
+      if (!ok || url === null) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'must be https://… or http://localhost…, without path',
+        });
+        return z.NEVER;
+      }
+      return url.origin;
+    }),
+    AUTH_SECRET: optionalText.refine((s) => s === undefined || s.length >= 32, {
+      error: 'must be at least 32 characters',
+    }),
+    REGISTRATION_MODE: z
+      .enum(['invite', 'open'], { error: 'must be "invite" or "open"' })
+      .default('invite'),
+    ADMIN_EMAILS: optionalText.transform((s, ctx) => {
+      if (s === undefined) return undefined;
+      const list = csv(s).map((e) => e.toLowerCase());
+      if (list.length === 0 || !list.every((e) => z.email().safeParse(e).success)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'must be a comma-separated list of valid email addresses',
+        });
+        return z.NEVER;
+      }
+      return list;
+    }),
+    SMTP_URL: optionalText.refine(
+      (s) => {
+        if (s === undefined) return true;
+        const url = parseUrl(s);
+        return url !== null && (url.protocol === 'smtp:' || url.protocol === 'smtps:');
+      },
+      { error: 'must be an smtp:// or smtps:// URL' },
+    ),
+    MAIL_FROM: optionalText,
+    GOOGLE_CLIENT_ID: optionalText,
+    GOOGLE_CLIENT_SECRET: optionalText,
+    APP_VERSION: z
+      .string()
+      .optional()
+      .transform((s) => s ?? '0.0.0-dev'),
+  })
+  .superRefine((v, ctx) => {
+    if (v.SMTP_URL !== undefined && v.MAIL_FROM === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_FROM'],
+        message: 'is required when SMTP_URL is set',
+      });
+    }
+    if ((v.GOOGLE_CLIENT_ID === undefined) !== (v.GOOGLE_CLIENT_SECRET === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_CLIENT_ID'],
+        message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together or not at all',
+      });
+    }
+  });
+
+/** Loads and validates the configuration. Throws {@link ConfigError}; the message never contains values. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const { values, problems } = resolveVariables(env);
+  if (problems.length > 0) throw new ConfigError(problems);
+
+  const parsed = schema.safeParse(values);
+  if (!parsed.success) {
+    throw new ConfigError(
+      parsed.error.issues.map((i) => {
+        const name = i.path.join('.');
+        return name === '' || i.message.startsWith(name) ? i.message : `${name}: ${i.message}`;
+      }),
+    );
+  }
+  const v = parsed.data;
+  return {
+    databaseUrl: v.DATABASE_URL,
+    databaseMigrationUrl: v.DATABASE_MIGRATION_URL,
+    trustedProxies: v.TRUSTED_PROXIES,
+    port: v.PORT,
+    mediaDir: v.MEDIA_DIR,
+    baseUrl: v.BASE_URL,
+    authSecret: v.AUTH_SECRET,
+    registrationMode: v.REGISTRATION_MODE,
+    adminEmails: v.ADMIN_EMAILS,
+    smtpUrl: v.SMTP_URL,
+    mailFrom: v.MAIL_FROM,
+    google:
+      v.GOOGLE_CLIENT_ID !== undefined && v.GOOGLE_CLIENT_SECRET !== undefined
+        ? { clientId: v.GOOGLE_CLIENT_ID, clientSecret: v.GOOGLE_CLIENT_SECRET }
+        : undefined,
+    appVersion: v.APP_VERSION,
+  };
+}
