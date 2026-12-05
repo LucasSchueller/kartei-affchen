@@ -62,6 +62,7 @@ Eskalation: Scheitert ein `implementer` zweimal an derselben Aufgabe, bekommt de
 2. Opus-Review des gesamten Diffs `main...dev`.
 3. Liegen neue Variablen, Secrets oder Proxy-Anforderungen an, muss die Server-Rückmeldung dazu vorliegen.
 4. Versionsnummer setzen (SemVer, `CHANGELOG.md` aus den Conventional Commits), `dev` nach `main` zusammenführen (Merge-Commit, kein Squash), annotierten Tag setzen (`git tag -a vX.Y.Z -m "vX.Y.Z"`) und beides in einem Schritt pushen (`git push --atomic origin main vX.Y.Z`). Ein Tag ohne `-a` käme mit `--follow-tags` nicht an, dann fehlt dem Migrationstest später der letzte Release.
+   **Freigabe durch Lucas:** Der Koordinator führt nie ohne ausdrückliche Freigabe nach `main` zusammen. Er meldet „Release vX.Y.Z bereit, freigeben?“ mit Ergebnis von `pnpm verify` und Urteil des Opus-Reviews. Erst nach Lucas' „ja“ im Chat: Release-Branch `release/vX.Y.Z` vom geprüften Stand pushen, Pull Request nach `main` per `gh api` anlegen, mit Merge-Commit zusammenführen (`gh api -X PUT …/pulls/<n>/merge -f merge_method=merge`), nach grünem Workflow annotierten Tag über `gh api …/git/tags` und `…/git/refs` setzen. Direkter Push auf `main` ist in Cloud-Sitzungen gesperrt. Die erlaubten Befehle stehen in `.claude/settings.json`.
 5. GitHub Actions testet einmal, baut und liefert aus. Nach einigen Minuten `https://kartei.amoplex.de/gesund` prüfen (Version muss stimmen).
 6. Schlägt der Workflow fehl, geht nichts live. Fehler auf einem Feature-Branch beheben, über `dev` erneut releasen. Nie direkt auf `main` reparieren.
 
