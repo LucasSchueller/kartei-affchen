@@ -42,6 +42,8 @@ Eskalation: Scheitert ein `implementer` zweimal an derselben Aufgabe, bekommt de
 6. **Nichts doppelt prüfen.** Was `test-runner` grün gemeldet hat, nicht noch einmal selbst laufen lassen.
 7. **Kontext pflegen.** An jedem Meilenstein-Ende `status.md` aktualisieren und dann `/compact` nutzen. Wissen gehört ins Second Brain, nicht in den Gesprächsverlauf.
 8. **Grenzen setzen.** `maxTurns` in den Agenten-Definitionen nicht erhöhen, ohne zu prüfen, warum ein Agent nicht fertig wird. Meist ist der Auftrag zu groß und muss geteilt werden.
+9. **Sparsam mit Zeit, Tokens und Action-Minuten (Lucas).** Reviews nur so tief wie das Risiko verlangt: Opus nur für Auth, Sync, Speicher, Sitzung, Sicherheit und Meilenstein-Ende, sonst Sonnet. Nachprüfungen nur nach blockierenden Befunden. Einen vollen Prüflauf pro Merge, nicht mehrere. GitHub Actions nur beim Release.
+10. **Tests decken echte Szenarien ab.** Jeder Test sichert ein Verhalten ab, das ein Nutzer, ein Import oder ein Fehlerfall wirklich auslöst, oder eine Regel aus Konzept und ADR. Keine Tests nur für Abdeckung, keine Dubletten, keine Tests von Bibliotheksverhalten. Das gehört in jeden Implementer-Auftrag und in jedes Review.
 
 ## 4 · Ablauf einer Aufgabe und eines Releases
 
