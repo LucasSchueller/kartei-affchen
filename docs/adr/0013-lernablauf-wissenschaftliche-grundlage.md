@@ -1,6 +1,6 @@
 # 0013 · Lernablauf: wissenschaftliche Grundlage, Lernschritte in der Sitzung, Fehlerrunden, „Nur Fehler“
 
-Status: vorgeschlagen (Entscheidungsvorlage für Lucas und Melli)
+Status: angenommen (Lucas, 2026-12-05: „mach alles wie empfohlen“)
 Datum: 2026-12-05
 Betrifft: `packages/session`, `packages/scheduler`, `packages/core` (Einstellungen), `packages/card-types` (Bewertungsvorschlag), `apps/web` (Lernansicht), ADR 0007, ADR 0008, ADR 0010, Konzept 4.2, 4.8, 12 (Szenarien 1 bis 6)
 
