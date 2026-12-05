@@ -28,7 +28,7 @@ Stand: 2026-12-05 · M3 Kartentypen in Arbeit (Welle 1), M4 Teilstände in Arbei
 * Vor M5: Mailanbieter melden.
 
 ## Offene Fragen
-* Siehe `offene-fragen.md`. Melli: sechs Fragen zu M3 (Auswahl bewerten, Multiple Choice, Erkunden, Fehlerrunde, Lückentext, Ebenen lernen) mit Annahmen aus dem Plan; dazu Lernschritte und Tagesbeginn aus M2.
+* Siehe `offene-fragen.md`. Melli (über Lucas, 2026-12-05): 14 Antworten übertragen, Folgen vermerkt. Offen: Umfang „Nur Fehler“ (Recherche), Auswahlfragen bewerten (a), „Nur Kern lernen“ (b). Lucas: Mailanbieter, Apple-Konto.
 
 ## Hinweise für M3 aus Reviews
 * `cardFaces.ts` über die Plugin-Schnittstelle führen statt über feste Basis-Felder.
