@@ -13,11 +13,21 @@
 - 2026-12-05 · Melli · Soll im Bildverdeckungs-Modus „Erkunden“ jedes Feld einzeln als nicht gewusst markiert werden können?
 - 2026-12-05 · Melli · Standardquelle für Glossar-Erklärungen?
 - 2026-12-05 · Melli · Läuft Anki während des Umstiegs parallel weiter oder gibt es einen Stichtag?
+- 2026-12-05 · Melli · (M3) Auswahlfragen: Soll die App nach „Prüfen“ selbst bewerten, oder reicht eine hervorgehobene Empfehlung, die du mit einem Tipp bestätigst? Annahme: Empfehlung, Bewertung bleibt bei dir.
+- 2026-12-05 · Melli · (M3) Multiple Choice: Zählt eine teilweise richtige Antwort als falsch? Annahme: ja, alles oder nichts; Empfehlung „Nochmal“.
+- 2026-12-05 · Melli · (M3) Bildverdeckung „Erkunden“: Ist „aufgedecktes Feld noch einmal antippen = nicht gewusst“ verständlich, und sollen markierte Felder automatisch „Nochmal“ empfehlen? Annahme: verständlich, keine automatische Empfehlung.
+- 2026-12-05 · Melli · (M3) Fehlerrunde bei Bildverdeckung: Nur die als falsch markierten Felder verdecken und den Rest zeigen? Annahme: ja.
+- 2026-12-05 · Melli · (M3) Lückentext „alle in einer Karte“: Lücken einzeln antippen und aufdecken wie bei der Bildverdeckung? Annahme: in M3 alle auf einmal, einzeln als späterer Wunsch.
+- 2026-12-05 · Melli · (M3) „Ebenen lernen“: Ist „nur Kern lernen“ als Filter der Sitzung gemeint, oder soll Vertiefung nur ausgeblendet angezeigt werden? Annahme: Filter der Sitzung und des Zählers.
 - 2026-12-05 · Lucas · Mailanbieter (Kriterien in Konzept 9.4), wird später entschieden.
 - 2026-12-05 · Lucas · Zeitpunkt für das Apple-Entwicklerkonto (spätestens M9).
 
 ## Beantwortet
 
+- 2026-12-05 · Lucas · `konva` und `react-konva` (MIT) als Abhängigkeiten nur im Editor-Chunk? Ja (Plan M3, Frage 7).
+- 2026-12-05 · Lucas · TipTap erst in M8, in M3 Markdown-Textfelder mit Werkzeugleiste? Ja (Plan M3, Frage 8, ADR 0010 Abschnitt 10).
+- 2026-12-05 · Lucas · Bilder höchstens 2560 px lange Kante, WebP 0,85 (Ausweichweg JPEG)? Ja (Plan M3, Frage 9).
+- 2026-12-05 · Lucas · Darf Melli vor M6 den Bildverdeckungs-Editor auf dem echten iPad testen? Ja (Plan M3, Frage 10).
 - 2026-12-05 · Sichtbarkeit des ghcr-Pakets? Öffentlich (Lucas). Nach dem ersten Push einmal in den Paket-Einstellungen umstellen, Watchtower braucht dann keinen Token.
 
 - 2026-12-05 · Mehrere Nutzer? Ja, Melli und eine Freundesgruppe, Registrierung nur per Einladung.
