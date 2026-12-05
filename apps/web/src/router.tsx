@@ -11,6 +11,8 @@ import { useTranslation } from 'react-i18next';
 import { DeckPage } from './decks/DeckPage';
 import { DecksPage } from './decks/DecksPage';
 import { EditNotePage, NewNotePage } from './notes/NoteEditorPage';
+import { PresetPage } from './presets/PresetPage';
+import { PresetsPage } from './presets/PresetsPage';
 import { StudyPage } from './study/StudyPage';
 
 function NotFound() {
@@ -59,6 +61,18 @@ const studyRoute = createRoute({
   component: StudyPage,
 });
 
+const presetsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/presets',
+  component: PresetsPage,
+});
+
+const presetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/presets/$presetId',
+  component: PresetPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   decksRoute,
@@ -66,6 +80,8 @@ const routeTree = rootRoute.addChildren([
   newNoteRoute,
   editNoteRoute,
   studyRoute,
+  presetsRoute,
+  presetRoute,
 ]);
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */
