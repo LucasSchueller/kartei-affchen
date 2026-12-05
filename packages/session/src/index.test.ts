@@ -58,6 +58,13 @@ function rate(s: Session, failed: boolean, sec: number): Session {
 
 /** Plays a whole session; `fails` says whether the n-th rating of a card fails. */
 function play(s: Session, fails: (card: string, attempt: number) => boolean): string[] {
+  return playSession(s, fails).seen;
+}
+
+function playSession(
+  s: Session,
+  fails: (card: string, attempt: number) => boolean,
+): { seen: string[]; session: Session } {
   const seen: string[] = [];
   let sec = 0;
   for (let guard = 0; guard < 500; guard++) {
@@ -71,7 +78,7 @@ function play(s: Session, fails: (card: string, attempt: number) => boolean): st
     seen.push(card);
     s = rate(s, fails(card, (st.attempts[card] ?? 0) + 1), (sec += 1));
   }
-  return seen;
+  return { seen, session: s };
 }
 
 describe('@kartei/session', () => {
@@ -234,7 +241,9 @@ describe('all failure strategies combined with max rounds', () => {
           const cards = Array.from({ length: size }, (_, i) => id(i + 1));
           const s = mk(cards, { failedHandling, maxRetryRounds, order, failedAfterN: n });
           let i = 0;
-          const seen = play(s, () => outcomes[i++] ?? false); // finite failures, then all correct
+          // finite failures, then all correct
+          const { seen, session } = playSession(s, () => outcomes[i++] ?? false);
+          expect(replay(session).status).toBe('finished');
           expect(new Set(seen)).toEqual(new Set(cards));
           if (maxRetryRounds !== null && failedHandling !== 'endOfRun') {
             for (const c of cards) {
@@ -245,6 +254,31 @@ describe('all failure strategies combined with max rounds', () => {
         },
       ),
     );
+  });
+  it.each([
+    ['afterNCards', { failedAfterN: 0 }],
+    ['endOfRun', {}],
+  ] as const)('endless failures with %s stay active and can be ended', (failedHandling, extra) => {
+    let s = mk([A, B], { failedHandling, maxRetryRounds: null, ...extra });
+    for (let i = 0; i < 200; i++) s = rate(s, true, i);
+    expect(replay(s).status).toBe('active');
+    expect(replay(s).current).not.toBeNull();
+    s = dispatch(s, { type: 'end', at: at(1000) });
+    expect(replay(s).status).toBe('finished');
+    expect(replay(s).current).toBeNull();
+  });
+  it('endless failures with learningSteps keep waiting; end finishes from waiting', () => {
+    let s = mk([A], { failedHandling: 'learningSteps', maxRetryRounds: null });
+    for (let i = 0; i < 200; i++) {
+      s = rate(s, true, i * 1000);
+      s = dispatch(s, { type: 'tick', at: replay(s).nextDueAt as string });
+    }
+    s = rate(s, true, 300_000);
+    expect(replay(s).status).toBe('waiting');
+    s = dispatch(s, { type: 'end', at: at(300_001) });
+    const st = replay(s);
+    expect(st.status).toBe('finished');
+    expect(st.current).toBeNull();
   });
   it('without failures every strategy shows each card exactly once', () => {
     for (const failedHandling of handlings) {
