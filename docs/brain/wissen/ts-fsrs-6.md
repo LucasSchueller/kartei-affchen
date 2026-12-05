@@ -8,3 +8,5 @@
 - `engines.node >= 24`: unter Node 22 nur eine pnpm-Warnung, Tests laufen.
 - Neue Golden-Vektoren: `pnpm --filter @kartei/scheduler make-golden`, nur bewusst bei ts-fsrs-Update oder Adapter-Version.
 - Optimierte Gewichte (`weightsId`) werden in M1 noch nicht aufgelöst, es gelten die Standardgewichte.
+- „Gleicher Tag“ (Kurzzeitformel von FSRS-6) bestimmt ts-fsrs über `dateChrono` ohne `fractionalDays` als **UTC-Kalendertag** (`dateDiffInDays` in `@open-spaced-repetition/srs-kit`), nicht über unseren Lerntag (`dayStartHour`, Ortszeit). In Deutschland wechselt der FSRS-Tag um 1 bzw. 2 Uhr Ortszeit. Relevant für Nachtlernen, siehe ADR 0013 Abschnitt 5.
+- FSRS-Lernschritte kommen aus `PresetSettings.learningSteps`, Wiederlernschritte sind fest `['10m']` (`packages/scheduler/src/fsrs.ts`). Dasselbe Feld speist bisher auch die sitzungslokalen Schritte der Engine (ADR 0013 trennt das).
