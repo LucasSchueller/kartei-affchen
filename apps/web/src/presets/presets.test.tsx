@@ -222,6 +222,46 @@ describe('deck settings', () => {
   });
 });
 
+describe('deck settings edge cases', () => {
+  it('lets an inherited filter be overridden although no filter is set', async () => {
+    const user = userEvent.setup();
+    const preset = await store.presets.create({ name: 'F', settings: { selection: 'filter' } });
+    const deck = await store.decks.create({ parentId: null, name: 'Eins' });
+    await store.decks.update(deck.id, { presetId: preset.id });
+    await renderApp(`/decks/${deck.id}`);
+    const tags = await screen.findByLabelText('Tags (mit Komma trennen)');
+    expect(tags).toBeDisabled();
+    await user.click(screen.getByLabelText('Filter für diesen Stapel überschreiben'));
+    await waitFor(async () =>
+      expect((await store.decks.get(deck.id))?.overrides).toEqual({ filter: {} }),
+    );
+    await waitFor(() => expect(tags).toBeEnabled());
+    await user.type(tags, 'herz, lunge');
+    await waitFor(async () =>
+      expect((await store.decks.get(deck.id))?.overrides).toEqual({
+        filter: { tags: ['herz', 'lunge'] },
+      }),
+    );
+  });
+
+  it('treats a deleted preset as inherit and makes it explicit on the next change', async () => {
+    const user = userEvent.setup();
+    const preset = await store.presets.create({ name: 'Weg', settings: {} });
+    const deck = await store.decks.create({ parentId: null, name: 'Eins' });
+    await store.decks.update(deck.id, { presetId: preset.id });
+    await store.presets.softDelete(preset.id);
+    await renderApp(`/decks/${deck.id}`);
+    const select = await screen.findByLabelText('Preset für diesen Stapel');
+    expect(select).toHaveDisplayValue('Gelöschtes Preset (wird wie erben behandelt)');
+    await user.click(screen.getByLabelText('Neue Karten pro Tag für diesen Stapel überschreiben'));
+    await waitFor(async () => {
+      const d = await store.decks.get(deck.id);
+      expect(d?.presetId).toBeNull();
+      expect(d?.overrides).toEqual({ newPerDay: 20 });
+    });
+  });
+});
+
 describe('presets pages', () => {
   it('creates a preset, edits a value, sets it as default and deletes it', async () => {
     const user = userEvent.setup();

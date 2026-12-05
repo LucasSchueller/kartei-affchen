@@ -140,6 +140,7 @@ export function SettingField({
               value={f.tags}
               disabled={disabled}
               onChange={(e) => change({ ...f, tags: e.target.value })}
+              {...aria}
               className={inputClass}
             />
           </label>
@@ -149,6 +150,7 @@ export function SettingField({
               value={f.cardTypes}
               disabled={disabled}
               onChange={(e) => change({ ...f, cardTypes: e.target.value })}
+              {...aria}
               className={inputClass}
             />
           </label>

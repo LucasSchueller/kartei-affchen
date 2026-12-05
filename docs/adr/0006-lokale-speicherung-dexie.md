@@ -17,20 +17,20 @@ Die Lernoberfläche arbeitet ohne Server (Regel 5). IndexedDB über Dexie ist ge
 **Schema Version 1** (alle Tabellen aus 0005, auch die nur vorbereiteten, damit M3/M4 keine Upgrades für leere Tabellen brauchen):
 
 ```ts
-meta:            'key'                         // deviceId, userSettings, lokale UI-Werte
-decks:           'id, parentId'
-presets:         'id'
-notes:           'id, deckId, externalId, *tags'
-cards:           'id, noteId, fsrs.due'
-reviewLogs:      'id, cardId, at, [cardId+at]'
-sources:         'id'
-links:           'id, fromNoteId'
-glossaries:      'id'
-glossaryEntries: 'id, glossaryId, term'
-exams:           'id, date'
-dayPlans:        'id, date'
-media:           'id, hash'
-mediaBlobs:      'id'                          // Blob getrennt von Metadaten
+meta: 'key'; // deviceId, userSettings, lokale UI-Werte
+decks: 'id, parentId';
+presets: 'id';
+notes: 'id, deckId, externalId, *tags';
+cards: 'id, noteId, fsrs.due';
+reviewLogs: 'id, cardId, at, [cardId+at]';
+sources: 'id';
+links: 'id, fromNoteId';
+glossaries: 'id';
+glossaryEntries: 'id, glossaryId, term';
+exams: 'id, date';
+dayPlans: 'id, date';
+media: 'id, hash';
+mediaBlobs: 'id'; // Blob getrennt von Metadaten
 ```
 
 Booleans und `null` sind keine IndexedDB-Schlüssel, deshalb werden `deletedAt`, `suspended` und `fsrs.state` nicht indiziert, sondern im Speicher gefiltert. Fällige Karten eines Teilbaums: Notizen per `deckId anyOf`, Karten per `noteId anyOf`, Filter in JS. Für erwartete Größen (bis etwa 20 000 Karten) reicht das. Ein Vitest-Test mit 5 000 Karten in fake-indexeddb hält die Abfrage unter 1 s (grobe Schranke gegen Rückschritte).
@@ -51,15 +51,15 @@ Booleans und `null` sind keine IndexedDB-Schlüssel, deshalb werden `deletedAt`,
 
 ## Alternativen
 
-* `deletedAt` als `''` oder Zahl speichern, um es indizieren zu können: verfälscht das Modell für einen Vorteil, den M1 nicht braucht.
-* `dexie-react-hooks` (`useLiveQuery`): bindet die Oberfläche an Dexie; der eigene Hook über `store.live` ist zehn Zeilen.
-* TanStack Query mit manueller Invalidierung für lokale Daten: doppelt zu `liveQuery`, keine Tab-übergreifenden Updates. TanStack Query bleibt für Server-Daten ab M5.
-* SQLite-WASM mit OPFS jetzt: mehr Gewicht und Worker-Aufwand, die Schnittstelle hält den Wechsel offen.
+- `deletedAt` als `''` oder Zahl speichern, um es indizieren zu können: verfälscht das Modell für einen Vorteil, den M1 nicht braucht.
+- `dexie-react-hooks` (`useLiveQuery`): bindet die Oberfläche an Dexie; der eigene Hook über `store.live` ist zehn Zeilen.
+- TanStack Query mit manueller Invalidierung für lokale Daten: doppelt zu `liveQuery`, keine Tab-übergreifenden Updates. TanStack Query bleibt für Server-Daten ab M5.
+- SQLite-WASM mit OPFS jetzt: mehr Gewicht und Worker-Aufwand, die Schnittstelle hält den Wechsel offen.
 
 ## Folgen
 
-* Wenn Abfragen nach Stapel messbar zu langsam werden: abgeleitetes, nur lokales `deckId` an der Karte mit Index `[deckId+fsrs.due]` (eigene Migration).
-* M7 ergänzt Tabellen für Ausgangswarteschlange, Cursor und Feld-Uhren als Schema-Version 2 ff.
+- Wenn Abfragen nach Stapel messbar zu langsam werden: abgeleitetes, nur lokales `deckId` an der Karte mit Index `[deckId+fsrs.due]` (eigene Migration).
+- M7 ergänzt Tabellen für Ausgangswarteschlange, Cursor und Feld-Uhren als Schema-Version 2 ff.
 
 ## Bekannte Grenze (Nachtrag M1)
 

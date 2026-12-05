@@ -7,7 +7,7 @@ import { SettingField } from './SettingField';
 import { FIELDS, GROUPS, describeSource } from './settingsMeta';
 
 /** Used when an override is switched on for a value that is unset (unlimited retry rounds). */
-const OVERRIDE_FALLBACK: Record<string, unknown> = { maxRetryRounds: 3 };
+const OVERRIDE_FALLBACK: Record<string, unknown> = { maxRetryRounds: 3, filter: {} };
 
 /** Preset choice and per-setting overrides of one deck, with the origin of every value. */
 export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
@@ -43,12 +43,16 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
     }
   }
 
+  const danglingPreset = deck.presetId !== null && !presets.has(deck.presetId);
+
   /** Writes the whole overrides object; only the given key differs from before. */
   function setOverride(key: string, value: unknown) {
     const next = { ...overrides };
     if (value === undefined) delete next[key];
     else next[key] = value;
-    void run(() => store.decks.update(deckId, { overrides: next }));
+    // A preset that was deleted counts as "inherit"; the next change makes that explicit.
+    const patch = danglingPreset ? { overrides: next, presetId: null } : { overrides: next };
+    void run(() => store.decks.update(deckId, patch));
   }
 
   return (
@@ -70,6 +74,9 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
           }
           className="w-72 rounded border border-stone-400 px-2 py-1"
         >
+          {danglingPreset && (
+            <option value={deck.presetId ?? ''}>{t('presets.deletedPreset')}</option>
+          )}
           <option value="">
             {deck.parentId === null ? t('presets.inheritDefault') : t('presets.inheritParent')}
           </option>

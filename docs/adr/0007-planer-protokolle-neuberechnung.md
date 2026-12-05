@@ -19,9 +19,16 @@ Geprüft am 2026-12-05 (`pnpm view`, Prototyp unter Node 22): `ts-fsrs` 6.0.1 is
 **Protokoll.** `ReviewLog` (Core-Schema): `id`, `cardId`, `at`, `rating: 1|2|3|4` (FSRS-Note; Umrechnung aus `ratingScheme` ab M2), `durationMs`, `mode`, `countedForFsrs`, `failedSubItems?`, `fsrsBefore`, `fsrsAfter` (je `CardSchedule`), `deviceId`, und neu `scheduler: SchedulerSnapshot`:
 
 ```ts
-type SchedulerSnapshot = { model: 'FSRS-6'; adapter: 1; desiredRetention: number;
-  learningSteps: string[]; relearningSteps: string[]; maximumInterval: number;
-  enableFuzz: boolean; weightsId: string | null };   // null = Standardgewichte
+type SchedulerSnapshot = {
+  model: 'FSRS-6';
+  adapter: 1;
+  desiredRetention: number;
+  learningSteps: string[];
+  relearningSteps: string[];
+  maximumInterval: number;
+  enableFuzz: boolean;
+  weightsId: string | null;
+}; // null = Standardgewichte
 ```
 
 Jedes Protokoll wird mit den Einstellungen nachgerechnet, die beim Lernen galten. Ändert Melli die Behaltensquote, wirkt das ab der nächsten Bewertung, wie in Anki ohne „Umplanen“. Optimierte Gewichte (später) liegen als unveränderliche Datensätze mit Inhalts-Hash als ID, das Protokoll verweist nur darauf.
@@ -36,15 +43,15 @@ Jedes Protokoll wird mit den Einstellungen nachgerechnet, die beim Lernen galten
 
 ## Alternativen
 
-* FSRS-7 (ts-fsrs-Standard): neuer, aber Gewichte nicht mit Anki-FSRS-6 austauschbar, Konzept nennt FSRS-6. Wechsel später per Neuberechnung aus vollständiger Historie möglich.
-* Eigenes RNG mit Seed aus Protokoll-ID über `createSchedulerFuzzingMiddleware({ rng })`: der Seed-String enthält nur Karten-ID und `reps`, die Protokoll-ID käme nur über einen Kunstgriff hinein, und die Vorschau bräuchte eine vorab vergebene Protokoll-ID.
-* ts-fsrs 5.x (alte API): veraltet, eigener Seed nur über interne Strategien.
-* Nachrechnen immer mit aktuellen Einstellungen: Abschlusskriterium wäre nach jeder Einstellungsänderung verletzt, und Geräte mit unterschiedlichem Sync-Stand rechneten verschieden.
-* Zeitzonen-abhängige Chronologie (`temporalInstantChrono`): Ergebnis hinge von der Gerätezone ab, Temporal fehlt in Node 22.
+- FSRS-7 (ts-fsrs-Standard): neuer, aber Gewichte nicht mit Anki-FSRS-6 austauschbar, Konzept nennt FSRS-6. Wechsel später per Neuberechnung aus vollständiger Historie möglich.
+- Eigenes RNG mit Seed aus Protokoll-ID über `createSchedulerFuzzingMiddleware({ rng })`: der Seed-String enthält nur Karten-ID und `reps`, die Protokoll-ID käme nur über einen Kunstgriff hinein, und die Vorschau bräuchte eine vorab vergebene Protokoll-ID.
+- ts-fsrs 5.x (alte API): veraltet, eigener Seed nur über interne Strategien.
+- Nachrechnen immer mit aktuellen Einstellungen: Abschlusskriterium wäre nach jeder Einstellungsänderung verletzt, und Geräte mit unterschiedlichem Sync-Stand rechneten verschieden.
+- Zeitzonen-abhängige Chronologie (`temporalInstantChrono`): Ergebnis hinge von der Gerätezone ab, Temporal fehlt in Node 22.
 
 ## Folgen
 
-* `Math.exp`/`Math.pow` sind in JavaScript-Engines nicht zwingend bitgleich (V8 vs. JavaScriptCore auf dem iPad). ts-fsrs rundet auf 8 Stellen, Abweichungen sind selten und betreffen nur die Anzeige eines Geräts, nie Protokolle. Ab M7 laufen die Golden-Vektoren zusätzlich in Playwright mit WebKit.
-* Rückgängig machen einer Bewertung, Zurücksetzen und manuelles Umplanen brauchen eigene Protokollarten (z. B. `kind: 'reset'`, Rating `Manual`), Entscheidung in M2.
-* `ReviewLog.kind` ist ein offener String (0005): Die Neuberechnung überspringt unbekannte Arten und lässt solche Protokolle unverändert erhalten.
-* Leech-Erkennung, Tagesbudget in Minuten, Dienstplan und Prüfungen bauen auf diesen Funktionen auf (M2, M6).
+- `Math.exp`/`Math.pow` sind in JavaScript-Engines nicht zwingend bitgleich (V8 vs. JavaScriptCore auf dem iPad). ts-fsrs rundet auf 8 Stellen, Abweichungen sind selten und betreffen nur die Anzeige eines Geräts, nie Protokolle. Ab M7 laufen die Golden-Vektoren zusätzlich in Playwright mit WebKit.
+- Rückgängig machen einer Bewertung, Zurücksetzen und manuelles Umplanen brauchen eigene Protokollarten (z. B. `kind: 'reset'`, Rating `Manual`), Entscheidung in M2.
+- `ReviewLog.kind` ist ein offener String (0005): Die Neuberechnung überspringt unbekannte Arten und lässt solche Protokolle unverändert erhalten.
+- Leech-Erkennung, Tagesbudget in Minuten, Dienstplan und Prüfungen bauen auf diesen Funktionen auf (M2, M6).

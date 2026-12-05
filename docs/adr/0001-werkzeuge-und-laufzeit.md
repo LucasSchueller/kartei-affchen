@@ -26,15 +26,15 @@ Konzept 8 nennt „Node.js (aktuelle LTS)“, Postgres mit Drizzle und Integrati
 
 ## Alternativen
 
-* Node 24 (Maintenance seit 2026-10-20) oder Node 22 im Image: ältere Linie ohne Vorteil, lokal ist 22 ohnehin über `@types/node` abgesichert.
-* Alpine (musl) oder Distroless: kleiner, aber musl-Probleme bei nativen Modulen bzw. keine Shell zur Fehlersuche. Der Größenunterschied spielt bei einem Container keine Rolle.
-* postgres.js: schneller und schlanker, aber Reservieren einer Verbindung und Pool-Semantik weniger vertraut, Better-Auth-Beispiele nutzen meist `pg`.
-* Testcontainers: startet Postgres selbst, kostet aber eine weitere Abhängigkeit und Startzeit pro Lauf. Compose lokal und Service-Container in CI reichen.
-* Bündeln des Servers mit esbuild: kleineres Image, aber zweite Build-Kette neben `tsc` und Sonderfälle für native Module ab M5.
+- Node 24 (Maintenance seit 2026-10-20) oder Node 22 im Image: ältere Linie ohne Vorteil, lokal ist 22 ohnehin über `@types/node` abgesichert.
+- Alpine (musl) oder Distroless: kleiner, aber musl-Probleme bei nativen Modulen bzw. keine Shell zur Fehlersuche. Der Größenunterschied spielt bei einem Container keine Rolle.
+- postgres.js: schneller und schlanker, aber Reservieren einer Verbindung und Pool-Semantik weniger vertraut, Better-Auth-Beispiele nutzen meist `pg`.
+- Testcontainers: startet Postgres selbst, kostet aber eine weitere Abhängigkeit und Startzeit pro Lauf. Compose lokal und Service-Container in CI reichen.
+- Bündeln des Servers mit esbuild: kleineres Image, aber zweite Build-Kette neben `tsc` und Sonderfälle für native Module ab M5.
 
 ## Folgen
 
-* `.nvmrc` mit `26` ist Pflicht, sonst nutzt CI eine falsche Version.
-* Wer lokal Node 26 installiert, verliert die Absicherung für 22 nicht, weil `@types/node` sie trägt.
-* Die Volume-Zeile in `docker/compose.example.yaml` wurde korrigiert, der Server-Koordinator muss sie übernehmen (Postgres startet sonst nicht).
-* Wechsel auf die nächste LTS (Node 28, Oktober 2028) als eigenes ADR.
+- `.nvmrc` mit `26` ist Pflicht, sonst nutzt CI eine falsche Version.
+- Wer lokal Node 26 installiert, verliert die Absicherung für 22 nicht, weil `@types/node` sie trägt.
+- Die Volume-Zeile in `docker/compose.example.yaml` wurde korrigiert, der Server-Koordinator muss sie übernehmen (Postgres startet sonst nicht).
+- Wechsel auf die nächste LTS (Node 28, Oktober 2028) als eigenes ADR.
