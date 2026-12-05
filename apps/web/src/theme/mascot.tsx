@@ -61,7 +61,7 @@ export function MascotToggle() {
         onChange={(e) => setEnabled(e.target.checked)}
         className="size-5 accent-[var(--ka-primary)]"
       />
-      {t('mascot.show')}
+      <span className="sr-only">{t('mascot.show')}</span>
     </label>
   );
 }

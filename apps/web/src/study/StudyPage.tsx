@@ -112,7 +112,7 @@ function UndoButton({
       className="ka-btn ka-btn--glass ka-btn--compact"
     >
       <Icon name="undo" size={16} />
-      {t('study.undo')} <kbd className="text-xs text-muted">{UNDO_KEY}</kbd>
+      {t('study.undo')} <kbd className="hidden text-xs text-muted md:inline">{UNDO_KEY}</kbd>
     </button>
   );
 }

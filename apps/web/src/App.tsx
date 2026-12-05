@@ -30,7 +30,7 @@ export function App({
       : null;
   return (
     <div className="mx-auto flex min-h-screen max-w-[640px] flex-col gap-6 px-6 pt-8 pb-32">
-      <header className="ka-app-header flex flex-col">
+      <header className="ka-app-header">
         <h1 className="text-base font-semibold text-secondary">{t('app.title')}</h1>
       </header>
       {fatal && (
