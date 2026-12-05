@@ -1,5 +1,6 @@
 import { basicType, createRegistry, parseFields } from '@kartei/card-types';
 import type { Card, Note } from '@kartei/core';
+import { logActionError } from '../errors/logAction';
 
 const registry = createRegistry([basicType]);
 
@@ -26,7 +27,8 @@ export function cardFaces(note: Note, card: Card): CardFaces | undefined {
     const front = text(fields['front']);
     const back = text(fields['back']);
     return key === 'rev' ? { front: back, back: front } : { front, back };
-  } catch {
+  } catch (err) {
+    logActionError('study', err);
     return undefined;
   }
 }

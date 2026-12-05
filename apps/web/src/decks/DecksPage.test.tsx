@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryHistory } from '@tanstack/react-router';
-import type { KarteiStore } from '@kartei/core';
+import { KarteiError, type KarteiStore } from '@kartei/core';
 import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
 import { initI18n } from '../i18n';
 import { AppRouter, createAppRouter } from '../router';
+import { ring } from '../errors/logger';
 import { StoreProvider } from '../store/StoreProvider';
 
 let restore: () => void;
@@ -157,6 +158,26 @@ describe('decks page', () => {
     await screen.findByRole('link', { name: 'K' });
     // the UI offers no such move: the parent cannot be indented below its own child
     expect(screen.getByRole('button', { name: 'P einrücken' })).toBeDisabled();
+  });
+
+  it('logs a failed action to the ring buffer and shows the error', async () => {
+    ring.clear();
+    store = {
+      ...store,
+      decks: {
+        ...store.decks,
+        create: () => Promise.reject(new KarteiError('storage_quota', 'full')),
+      },
+    };
+    const user = userEvent.setup();
+    await renderApp('/decks');
+    await user.click(await screen.findByRole('button', { name: 'Neuer Stapel' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Name'), 'A');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await screen.findByRole('alert');
+    const entry = ring.entries().find((e) => e.msg === 'action failed');
+    expect(entry?.fields).toMatchObject({ code: 'storage_quota', area: 'decks' });
   });
 
   it('soft-deletes after confirmation, including sub-decks', async () => {

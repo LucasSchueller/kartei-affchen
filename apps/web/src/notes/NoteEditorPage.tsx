@@ -5,6 +5,7 @@ import { generateCardsChecked, parseFields } from '@kartei/card-types';
 import type { Note, Tier } from '@kartei/core';
 import { cardTypeRegistry, viewFor } from '../card-types/registry';
 import { useStore } from '../store/StoreProvider';
+import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
 
 function parseTags(text: string): string[] {
@@ -38,7 +39,8 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
     if (!note) return { fields: def.emptyFields(), failed: false };
     try {
       return { fields: parseFields(def, note.fields, note.typeVersion), failed: false };
-    } catch {
+    } catch (err) {
+      logActionError('notes', err);
       return { fields: undefined, failed: true };
     }
   });
@@ -105,7 +107,8 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
         );
       }
       await navigate({ to: '/decks/$deckId', params: { deckId } });
-    } catch {
+    } catch (err) {
+      logActionError('notes', err);
       setError(true);
     }
   }

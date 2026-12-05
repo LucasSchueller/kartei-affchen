@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { Preset } from '@kartei/core';
 import { useStore } from '../store/StoreProvider';
+import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
 
 /** List of presets: create, soft-delete, choose the default preset. */
@@ -19,7 +20,8 @@ export function PresetsPage() {
     setError(false);
     try {
       await action();
-    } catch {
+    } catch (err) {
+      logActionError('presets', err);
       setError(true);
     }
   }

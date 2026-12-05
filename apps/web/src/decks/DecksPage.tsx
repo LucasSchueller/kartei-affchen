@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { buildDeckTree, type Deck, type Id } from '@kartei/core';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
+import { logActionError } from '../errors/logAction';
 import { loadStudyContext, deckCounts } from '@kartei/session';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
 import { DeckTree } from './DeckTree';
@@ -50,7 +51,8 @@ export function DecksPage() {
     setError(false);
     try {
       await action();
-    } catch {
+    } catch (err) {
+      logActionError('decks', err);
       setError(true);
     }
   }
