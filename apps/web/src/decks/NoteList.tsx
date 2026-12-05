@@ -17,6 +17,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Id, Note } from '@kartei/core';
+import { Icon } from '@kartei/ui';
 
 export interface NoteItem {
   note: Note;
@@ -125,7 +126,7 @@ function NoteRow({
         {...attributes}
         {...listeners}
       >
-        ⠿
+        <Icon name="grip" />
       </button>
       <button
         type="button"
@@ -134,7 +135,7 @@ function NoteRow({
         aria-label={t('note.moveUp', { name: label })}
         onClick={() => onMove(note.id, index - 1)}
       >
-        ↑
+        <Icon name="up" />
       </button>
       <button
         type="button"
@@ -143,7 +144,7 @@ function NoteRow({
         aria-label={t('note.moveDown', { name: label })}
         onClick={() => onMove(note.id, index + 1)}
       >
-        ↓
+        <Icon name="down" />
       </button>
       <Link
         to="/notes/$noteId"

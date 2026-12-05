@@ -48,7 +48,7 @@ export default tseslint.config(
     rules: {
       'react/jsx-no-literals': [
         'error',
-        { noStrings: false, allowedStrings: ['↑', '↓', '←', '→', '＋', '✎', '🗑', '⠿'] },
+        { noStrings: false },
       ],
       // `noAttributeStrings` has no allowlist (it would flag className, type, role ...), so
       // attributes that are shown or read aloud are checked by selector instead.

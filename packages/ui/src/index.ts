@@ -13,3 +13,4 @@ export {
   type AeffchenProps,
 } from './components/Aeffchen.js';
 export * from './components/index.js';
+export * from './components/Icon.js';

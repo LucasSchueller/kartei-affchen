@@ -130,6 +130,11 @@
     padding: 0 var(--ka-space-3);
     font-size: 14px;
   }
+  .ka-btn--icon {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
 
   .ka-link {
     color: var(--ka-primary);
@@ -282,6 +287,27 @@
   .ka-tabbar__item[aria-current='page'] {
     background: var(--ka-primary);
     color: var(--ka-on-primary);
+  }
+
+  /* Study focus mode: action dock fixed at the bottom, inside the safe area */
+  .ka-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ka-space-2);
+    box-sizing: border-box;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: var(--ka-space-3) var(--ka-space-4)
+      calc(var(--ka-space-3) + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, transparent, var(--ka-bg-bottom) 28%);
+  }
+  .ka-study-card {
+    min-height: 34vh;
   }
 
   /* Rating buttons */
