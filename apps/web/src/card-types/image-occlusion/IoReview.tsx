@@ -70,7 +70,6 @@ function pct(n: number): string {
 export function IoReview({
   fields,
   card,
-  mode,
   revealed,
   revealSignal,
   onReveal,
@@ -87,19 +86,21 @@ export function IoReview({
   const [state, dispatch] = useReducer(
     (s: ExploreState, e: ExploreEvent) => exploreReducer(s, e, ids),
     undefined,
-    () => initialExplore(ids, { mode, previousFailed: previousFailedSubItems }),
+    () => initialExplore(ids),
   );
 
-  // Marks go out before the reveal so the log of this rating contains them.
-  const revealedOnce = useRef(false);
+  // Marks go out before the reveal so the log of this rating contains them. Any marked field
+  // recommends "again" (Melli); marking or unmarking after the reveal updates the recommendation.
+  const sent = useRef<'fail' | 'none' | null>(null);
   useEffect(() => {
     if (!explore) return;
     onFailedSubItemsChange?.(state.failed);
-    if (state.complete && !revealed && !revealedOnce.current) {
-      revealedOnce.current = true;
-      onReveal();
+    const key = state.failed.length > 0 ? 'fail' : 'none';
+    if (state.complete && sent.current !== key) {
+      sent.current = key;
+      onReveal(key === 'fail' ? { suggested: 'fail' } : undefined);
     }
-  }, [explore, state, revealed, onReveal, onFailedSubItemsChange]);
+  }, [explore, state, onReveal, onFailedSubItemsChange]);
 
   const lastSignal = useRef(revealSignal);
   useEffect(() => {
