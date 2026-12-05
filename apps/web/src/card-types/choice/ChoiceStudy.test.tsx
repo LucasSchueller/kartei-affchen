@@ -58,7 +58,7 @@ describe('choice card in the study view', () => {
     expect(screen.queryByText('Darum nicht.')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Prüfen' }));
     expect(await screen.findByText('Darum nicht.')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /^Nochmal/ })).toHaveClass(
+    expect(await screen.findByRole('button', { name: /^Nicht gewusst/ })).toHaveClass(
       'ka-rate--recommended',
     );
     await user.keyboard('{Enter}');

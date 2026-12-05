@@ -71,7 +71,7 @@ describe('image occlusion in the study session', () => {
     await user.click(screen.getByRole('button', { name: 'Herz' }));
     await user.click(screen.getByRole('button', { name: 'Alle aufdecken' }));
     // Two buttons by default; the marked field recommends "not known".
-    const fail = await screen.findByRole('button', { name: 'Nicht gewusst' });
+    const fail = await screen.findByRole('button', { name: /^Nicht gewusst/ });
     expect(fail).toHaveClass('ka-rate--recommended');
     await user.click(fail);
     await waitFor(async () => expect(await store.reviews.listByCard(cards[0]!.id)).toHaveLength(1));
