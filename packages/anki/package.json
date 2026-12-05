@@ -19,6 +19,16 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run --root . --config ../../vitest.config.unit.ts --passWithNoTests",
-    "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests"
+    "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests",
+    "fixtures": "tsc -p tsconfig.build.json && node dist/testing/cli.js .fixtures"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "fzstd": "^0.1.1",
+    "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/sql.js": "^1.16.1"
   }
 }
