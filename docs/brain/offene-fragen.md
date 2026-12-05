@@ -1,0 +1,19 @@
+# Offene Fragen
+
+## Offen
+
+* 2026-12-05 · Melli · Mellis Sprach-Transkript bricht bei den Verknüpfungen ab. Welche Wünsche kamen danach noch?
+* 2026-12-05 · Melli · Hauptgerät zum Lernen (iPad, iPhone oder Laptop)?
+* 2026-12-05 · Melli · Reichen zwei Bewertungstasten (gekonnt, nicht gekonnt)?
+* 2026-12-05 · Melli · Soll im Bildverdeckungs-Modus „Erkunden“ jedes Feld einzeln als nicht gewusst markiert werden können?
+* 2026-12-05 · Melli · Standardquelle für Glossar-Erklärungen?
+* 2026-12-05 · Melli · Läuft Anki während des Umstiegs parallel weiter oder gibt es einen Stichtag?
+* 2026-12-05 · Lucas · Mailanbieter (Kriterien in Konzept 9.4), wird später entschieden.
+* 2026-12-05 · Lucas · Zeitpunkt für das Apple-Entwicklerkonto (spätestens M9).
+
+## Beantwortet
+
+* 2026-12-05 · Mehrere Nutzer? Ja, Melli und eine Freundesgruppe, Registrierung nur per Einladung.
+* 2026-12-05 · Login? E-Mail und Passwort, Passkeys, SSO mit Google (kostenlos) und Apple (mit Entwicklerkonto).
+* 2026-12-05 · Hosting? Eigener Root-Server, Postgres, eigenes Backend statt Supabase.
+* 2026-12-05 · Vermarktung? Später denkbar, nur im Hinterkopf behalten (Konzept 9.10).

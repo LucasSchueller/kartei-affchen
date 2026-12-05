@@ -36,3 +36,6 @@ pgdata/
 .vscode/*
 !.vscode/extensions.json
 *.log
+
+# Claude Code lokal
+.claude/settings.local.json
