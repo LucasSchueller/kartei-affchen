@@ -55,7 +55,7 @@ describe('effectiveLogs', () => {
     );
   });
 
-  it('rejects undo of an undo: the target undo stays in force, nothing returns', async () => {
+  it('has no effect on undo of an undo: the target undo stays in force, nothing returns', async () => {
     const logs = await build([rate(1, 0, 3), rate(2, 10, 1), undo(3, 11, 2), undo(4, 12, 3)]);
     expect(ids(effectiveLogs(logs))).toEqual([uuid(1)]);
   });
@@ -67,6 +67,13 @@ describe('effectiveLogs', () => {
     const bare = { ...rest, id: uuid(3) } as ReviewLog;
     expect(ids(effectiveLogs([...logs, bare]))).toEqual([uuid(1)]);
     expect(await recomputeSchedule(CARD, logs)).toEqual(logs[0]!.fsrsAfter);
+  });
+
+  it('an undo of card A has no effect on a log of card B', async () => {
+    const [a] = await build([rate(1, 0, 3)]);
+    const b = (await simulate(uuid(0xbeef), [rate(2, 1, 3)])).logs[0]!;
+    const foreign = { ...a!, id: uuid(3), kind: 'undo', countedForFsrs: false, undoes: b.id };
+    expect(ids(effectiveLogs([a!, b, foreign as ReviewLog]))).toEqual([uuid(1), uuid(2)]);
   });
 
   it('matches ids case-insensitively', async () => {

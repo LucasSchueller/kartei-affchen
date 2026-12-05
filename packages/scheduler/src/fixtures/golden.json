@@ -1882,5 +1882,120 @@
       "scheduledDays": 11,
       "learningStep": 0
     }
+  },
+  {
+    "name": "daily count: undone new card frees the allowance",
+    "cardId": "00000000-0000-4000-8000-000000001008",
+    "logs": [
+      {
+        "id": "00000000-0000-4000-8000-0000000002bc",
+        "cardId": "00000000-0000-4000-8000-000000001008",
+        "at": "2026-01-01T08:00:00.000Z",
+        "rating": 3,
+        "durationMs": 1000,
+        "mode": "scheduled",
+        "countedForFsrs": true,
+        "kind": "review",
+        "fsrsBefore": {
+          "due": "2000-01-01T00:00:00.000Z",
+          "lastReview": null,
+          "stability": 0,
+          "difficulty": 0,
+          "state": 0,
+          "status": "new",
+          "reps": 0,
+          "lapses": 0,
+          "scheduledDays": 0,
+          "learningStep": 0
+        },
+        "fsrsAfter": {
+          "due": "2026-01-01T08:10:00.000Z",
+          "lastReview": "2026-01-01T08:00:00.000Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "state": 1,
+          "status": "learning",
+          "reps": 1,
+          "lapses": 0,
+          "scheduledDays": 0,
+          "learningStep": 1
+        },
+        "scheduler": {
+          "model": "FSRS-6",
+          "adapter": 1,
+          "desiredRetention": 0.9,
+          "learningSteps": ["1m", "10m"],
+          "relearningSteps": ["10m"],
+          "maximumInterval": 36500,
+          "enableFuzz": true,
+          "weightsId": null
+        },
+        "deviceId": "00000000-0000-4000-8000-0000000000d1"
+      },
+      {
+        "id": "00000000-0000-4000-8000-0000000002c6",
+        "cardId": "00000000-0000-4000-8000-000000001008",
+        "at": "2026-01-01T08:01:00.000Z",
+        "rating": 3,
+        "durationMs": 1000,
+        "mode": "scheduled",
+        "countedForFsrs": false,
+        "kind": "undo",
+        "fsrsBefore": {
+          "due": "2026-01-01T08:10:00.000Z",
+          "lastReview": "2026-01-01T08:00:00.000Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "state": 1,
+          "status": "learning",
+          "reps": 1,
+          "lapses": 0,
+          "scheduledDays": 0,
+          "learningStep": 1
+        },
+        "fsrsAfter": {
+          "due": "2000-01-01T00:00:00.000Z",
+          "lastReview": null,
+          "stability": 0,
+          "difficulty": 0,
+          "state": 0,
+          "status": "new",
+          "reps": 0,
+          "lapses": 0,
+          "scheduledDays": 0,
+          "learningStep": 0
+        },
+        "scheduler": {
+          "model": "FSRS-6",
+          "adapter": 1,
+          "desiredRetention": 0.9,
+          "learningSteps": ["1m", "10m"],
+          "relearningSteps": ["10m"],
+          "maximumInterval": 36500,
+          "enableFuzz": true,
+          "weightsId": null
+        },
+        "deviceId": "00000000-0000-4000-8000-0000000000d1",
+        "undoes": "00000000-0000-4000-8000-0000000002bc"
+      }
+    ],
+    "expected": {
+      "due": "2000-01-01T00:00:00.000Z",
+      "lastReview": null,
+      "stability": 0,
+      "difficulty": 0,
+      "state": 0,
+      "status": "new",
+      "reps": 0,
+      "lapses": 0,
+      "scheduledDays": 0,
+      "learningStep": 0
+    },
+    "today": {
+      "day": "2026-01-01",
+      "timezone": "UTC",
+      "dayStartHour": 4,
+      "expected": null
+    }
   }
 ]
