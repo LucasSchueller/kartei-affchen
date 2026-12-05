@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useBlocker, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { renderMarkdown } from '@kartei/content';
 import {
   Icon,
   Progress as ProgressBar,
@@ -9,11 +8,12 @@ import {
   RatingGroup,
   ratingTones,
 } from '@kartei/ui';
-import { cardRefFor, parseFields, type CardFaces } from '@kartei/card-types';
-import { KarteiError, type Card, type ErrorCode, type Note } from '@kartei/core';
+import type { SuggestedRating } from '@kartei/card-types';
+import { KarteiError, type ErrorCode } from '@kartei/core';
 import {
   createSessionController,
   type ControllerState,
+  type RateDetail,
   type RatingButton,
   type SessionController,
   type SessionNotice,
@@ -24,58 +24,15 @@ import { Mascot } from '../theme/mascot';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
-import { cardTypeRegistry } from '../card-types/registry';
-import { logActionError } from '../errors/logAction';
+import type { RevealDetail } from '../card-types/types';
+import { CardStage } from './CardStage';
+import { recommendedValue, resolveCard } from './resolveCard';
 import { formatInterval } from './interval';
 import { useReportStudyRunning } from '../offline/studyGate';
 
 const UNDO_KEY = 'Z';
 
 type Selection = 'all' | 'mistakes' | undefined;
-
-function Markdown({ source }: { source: string }) {
-  const html = useMemo(() => renderMarkdown(source), [source]);
-  // renderMarkdown sanitizes its output (A6), so injecting it is safe here.
-  return <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />;
-}
-
-/** Faces of a card via its type definition; undefined for unknown types or invalid fields (the UI shows a notice). */
-function facesOf(note: Note, card: Card): CardFaces | undefined {
-  const def = cardTypeRegistry.get(note.type);
-  if (!def) return undefined;
-  try {
-    const fields = parseFields(def, note.fields, note.typeVersion);
-    const ref = cardRefFor(def, fields, card.ordinal) ?? { key: '', ordinal: card.ordinal };
-    return def.faces(fields, ref);
-  } catch (err) {
-    logActionError('study', err);
-    return undefined;
-  }
-}
-
-function CardView({ entry, revealed }: { entry: StudyEntry; revealed: boolean }) {
-  const { t } = useTranslation();
-  const faces = facesOf(entry.note, entry.card);
-  if (!faces) {
-    return <p role="alert">{t('study.unsupported')}</p>;
-  }
-  return (
-    <div className="flex flex-col gap-4" data-testid="study-card">
-      <section aria-label={t('study.front')} className="text-[26px] leading-snug font-semibold">
-        <Markdown source={faces.front} />
-      </section>
-      {revealed && (
-        <section
-          aria-label={t('study.back')}
-          className="border-t border-line pt-4 text-secondary"
-          data-testid="study-back"
-        >
-          <Markdown source={faces.back} />
-        </section>
-      )}
-    </div>
-  );
-}
 
 function codeError(code: ErrorCode): KarteiError {
   return new KarteiError(code, 'study session error');
@@ -137,16 +94,23 @@ function UndoButton({
 function RatingButtons({
   buttons,
   blocked,
+  recommended,
   onRate,
 }: {
   buttons: readonly RatingButton[];
   blocked: boolean;
+  recommended: number | undefined;
   onRate: (value: number) => void;
 }) {
   const { t } = useTranslation();
   const tones = ratingTones(buttons.length);
   return (
-    <RatingGroup count={buttons.length} label={t('study.rating.groupLabel')}>
+    <RatingGroup
+      count={buttons.length}
+      label={t('study.rating.groupLabel')}
+      recommended={recommended}
+      recommendedDescription={t('study.rating.recommended')}
+    >
       {buttons.map((button, index) => {
         const interval = button.preview
           ? formatInterval(Date.parse(button.preview.due) - Date.now())
@@ -154,6 +118,7 @@ function RatingButtons({
         return (
           <RatingButtonView
             key={button.value}
+            value={button.value}
             tone={tones[index] ?? 'neutral'}
             name={t(button.labelKey)}
             interval={
@@ -255,6 +220,171 @@ function Waiting({
   );
 }
 
+type ActiveState = Extract<ControllerState, { status: 'active' }>;
+
+let entryCounter = 0;
+const entryKeys = new WeakMap<StudyEntry, number>();
+
+/** Unique per displayed card (also when undo or a failure round shows the same card again). */
+function entryKey(entry: StudyEntry): string {
+  let n = entryKeys.get(entry);
+  if (n === undefined) {
+    n = ++entryCounter;
+    entryKeys.set(entry, n);
+  }
+  return `${entry.card.id}:${n}`;
+}
+
+/**
+ * The running card with its dock. Mounted with a key per showing, so everything the card type
+ * view reports (suggestion, response, marked sub-items, reveal signal) starts fresh.
+ */
+function ActiveSession({
+  controller,
+  state,
+  color,
+  saveErrorObject,
+  onAction,
+  onUndone,
+}: {
+  controller: SessionController;
+  state: ActiveState;
+  color: string | undefined;
+  saveErrorObject: KarteiError | null;
+  onAction: () => void;
+  onUndone: (done: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const { entry } = state;
+  const resolved = useMemo(() => resolveCard(entry), [entry]);
+  const [revealSignal, setRevealSignal] = useState(0);
+  const [suggested, setSuggested] = useState<SuggestedRating | undefined>(undefined);
+  // Refs are written before the controller call, so a fast key press already sees them.
+  const suggestedRef = useRef<SuggestedRating | undefined>(undefined);
+  const responseRef = useRef<Readonly<Record<string, unknown>> | undefined>(undefined);
+  const failedRef = useRef<readonly string[]>([]);
+  const saveError = state.saveError;
+  const view = resolved.kind === 'ok' ? resolved.view : undefined;
+  const ownReveal = resolved.kind === 'ok' && view?.Review !== undefined;
+
+  const onReveal = useCallback(
+    (detail?: RevealDetail) => {
+      suggestedRef.current = detail?.suggested;
+      responseRef.current = detail?.response;
+      setSuggested(detail?.suggested);
+      controller.reveal();
+    },
+    [controller],
+  );
+  const onFailedSubItemsChange = useCallback((ids: readonly string[]) => {
+    failedRef.current = ids;
+  }, []);
+
+  const rate = useCallback(
+    (value: number) => {
+      onAction();
+      const detail: RateDetail = {
+        ...(failedRef.current.length > 0 ? { failedSubItems: failedRef.current } : {}),
+        ...(responseRef.current ? { response: responseRef.current } : {}),
+      };
+      void controller.rate(value, detail);
+    },
+    [controller, onAction],
+  );
+
+  // The primary action: a type view with its own `Review` runs its reveal logic and calls
+  // `onReveal`; the default view is revealed directly.
+  const primary = useCallback(() => {
+    onAction();
+    if (ownReveal) setRevealSignal((n) => n + 1);
+    else controller.reveal();
+  }, [controller, onAction, ownReveal]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const target = e.target;
+      if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Reads the live state, not a render snapshot: effects may lag behind fast key presses.
+      const live = controller.getState();
+      if (live.status !== 'active') return;
+      if (e.key === ' ' || e.key === 'Enter') {
+        // A focused link, button or field handles its own activation.
+        if (target instanceof HTMLElement && target.closest('a, button, summary, [role="button"]'))
+          return;
+        e.preventDefault();
+        if (!live.revealed) {
+          primary();
+        } else if (e.key === 'Enter' && live.saveError === null) {
+          const value = recommendedValue(live.buttons, suggestedRef.current);
+          if (value !== undefined) rate(value);
+        }
+        return;
+      }
+      if (!live.revealed || live.saveError !== null) return;
+      const button = live.buttons.find((b) => b.key === e.key);
+      if (button) rate(button.value);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [controller, primary, rate]);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center justify-between gap-3">
+        <Progress state={state} />
+        <Mascot mood="focus" size={32} />
+      </div>
+      <div
+        className="ka-glass ka-study-card flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
+        style={{ borderLeftColor: entry.deck.color ?? color }}
+      >
+        <CardStage
+          entry={entry}
+          resolved={resolved}
+          mode={state.mode}
+          revealed={state.revealed}
+          revealSignal={revealSignal}
+          onReveal={onReveal}
+          onFailedSubItemsChange={onFailedSubItemsChange}
+        />
+      </div>
+      <Notice notice={state.notice} />
+      {saveErrorObject && (
+        <ErrorPanel
+          error={saveErrorObject}
+          lead={t('study.saveFailed')}
+          onRetry={() => void controller.retrySave()}
+        />
+      )}
+      {saveError !== null && <p className="text-sm">{t('study.saveBlocked')}</p>}
+      <p className="hidden text-xs text-muted md:block">{t('study.shortcuts')}</p>
+      <div aria-hidden="true" className="h-56" />
+      <div className="ka-dock" data-testid="study-dock">
+        {!state.revealed ? (
+          <button type="button" onClick={primary} className="ka-btn ka-btn--primary ka-btn--l">
+            {t(view?.revealLabelKey ?? 'study.reveal')}
+          </button>
+        ) : (
+          <RatingButtons
+            buttons={state.buttons}
+            blocked={saveError !== null}
+            recommended={recommendedValue(state.buttons, suggested)}
+            onRate={rate}
+          />
+        )}
+        <div className="flex justify-center">
+          <UndoButton
+            controller={controller}
+            disabled={!state.canUndo || saveError !== null}
+            onUndone={onUndone}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SessionView({
   controller,
   color,
@@ -306,22 +436,6 @@ function SessionView({
           }
         }
         return;
-      }
-      if (live.status !== 'active') return;
-      if (e.key === ' ' || e.key === 'Enter') {
-        // A focused link, button or field handles its own activation.
-        if (target instanceof HTMLElement && target.closest('a, button, summary, [role="button"]'))
-          return;
-        e.preventDefault();
-        setUndone(false);
-        controller.reveal();
-        return;
-      }
-      if (!live.revealed || live.saveError !== null) return;
-      const button = live.buttons.find((b) => b.key === e.key);
-      if (button) {
-        setUndone(false);
-        void controller.rate(button.value);
       }
     }
     window.addEventListener('keydown', onKey);
@@ -417,59 +531,15 @@ function SessionView({
         </>
       )}
       {state.status === 'active' && (
-        <div className="flex flex-col gap-6">
-          <div className="flex items-center justify-between gap-3">
-            <Progress state={state} />
-            <Mascot mood="focus" size={32} />
-          </div>
-          <div
-            className="ka-glass ka-study-card flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
-            style={{ borderLeftColor: state.entry.deck.color ?? color }}
-          >
-            <CardView entry={state.entry} revealed={state.revealed} />
-          </div>
-          <Notice notice={state.notice} />
-          {saveErrorObject && (
-            <ErrorPanel
-              error={saveErrorObject}
-              lead={t('study.saveFailed')}
-              onRetry={() => void controller.retrySave()}
-            />
-          )}
-          {saveError !== null && <p className="text-sm">{t('study.saveBlocked')}</p>}
-          <p className="hidden text-xs text-muted md:block">{t('study.shortcuts')}</p>
-          <div aria-hidden="true" className="h-56" />
-          <div className="ka-dock" data-testid="study-dock">
-            {!state.revealed ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setUndone(false);
-                  controller.reveal();
-                }}
-                className="ka-btn ka-btn--primary ka-btn--l"
-              >
-                {t('study.reveal')}
-              </button>
-            ) : (
-              <RatingButtons
-                buttons={state.buttons}
-                blocked={saveError !== null}
-                onRate={(value) => {
-                  setUndone(false);
-                  void controller.rate(value);
-                }}
-              />
-            )}
-            <div className="flex justify-center">
-              <UndoButton
-                controller={controller}
-                disabled={!state.canUndo || saveError !== null}
-                onUndone={markUndone}
-              />
-            </div>
-          </div>
-        </div>
+        <ActiveSession
+          key={entryKey(state.entry)}
+          controller={controller}
+          state={state}
+          color={color}
+          saveErrorObject={saveErrorObject}
+          onAction={() => setUndone(false)}
+          onUndone={markUndone}
+        />
       )}
     </>
   );
