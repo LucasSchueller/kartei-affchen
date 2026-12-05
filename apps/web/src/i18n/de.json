@@ -619,6 +619,64 @@
     "sources": "Quellen",
     "sourcesHint": "Bücher und Skripte, auf die Karten verweisen"
   },
+  "account": {
+    "backToSettings": "Zurück zu den Einstellungen",
+    "email": "E-Mail-Adresse",
+    "name": "Name",
+    "password": "Passwort",
+    "newPassword": "Neues Passwort",
+    "passwordHint": "Mindestens {{min}} Zeichen.",
+    "signedIn": "Angemeldet als {{name}}",
+    "signedInOffline": "Angemeldet als {{name}} (offline)",
+    "signOut": "Abmelden",
+    "unavailable": "Anmelden ist gerade nicht möglich. Lernen und Bearbeiten funktionieren ohne Netz weiter.",
+    "signIn": {
+      "title": "Anmelden",
+      "hint": "Optional. Zum Lernen brauchst du kein Konto.",
+      "submit": "Anmelden",
+      "forgot": "Passwort vergessen?"
+    },
+    "invitation": {
+      "title": "Einladung annehmen",
+      "checking": "Einladung wird geprüft …",
+      "intro": "Du wurdest mit {{email}} eingeladen. Lege Namen und Passwort fest.",
+      "submit": "Konto anlegen",
+      "done": "Dein Konto ist angelegt, du bist angemeldet.",
+      "installedHint": "Nutzt du die installierte App auf dem Home-Bildschirm, melde dich dort einmal mit deinen Daten an. Sie teilt sich die Anmeldung nicht mit dem Browser.",
+      "toDecks": "Zu den Stapeln"
+    },
+    "forgot": {
+      "title": "Passwort vergessen",
+      "intro": "Wir schicken dir einen Link zum Zurücksetzen, falls es zu dieser Adresse ein Konto gibt.",
+      "submit": "Link anfordern",
+      "sent": "Falls es zu dieser Adresse ein Konto gibt, ist eine Nachricht unterwegs. Der Link gilt 30 Minuten.",
+      "noMail": "Auf diesem Server werden keine E-Mails verschickt. Bitte wende dich an die Person, die dich eingeladen hat."
+    },
+    "reset": {
+      "title": "Neues Passwort festlegen",
+      "submit": "Passwort speichern",
+      "done": "Dein Passwort ist geändert. Alle Geräte sind abgemeldet, melde dich neu an."
+    },
+    "errors": {
+      "invalid_credentials": "E-Mail-Adresse oder Passwort stimmen nicht.",
+      "locked": "Zu viele Fehlversuche. Das Konto ist vorübergehend gesperrt.",
+      "lockedMinutes_one": "Zu viele Fehlversuche. Das Konto ist für etwa {{count}} Minute gesperrt.",
+      "lockedMinutes_other": "Zu viele Fehlversuche. Das Konto ist für etwa {{count}} Minuten gesperrt.",
+      "rate_limited": "Zu viele Anfragen. Bitte warte einen Moment.",
+      "rate_limitedMinutes_one": "Zu viele Anfragen. Bitte warte etwa {{count}} Minute.",
+      "rate_limitedMinutes_other": "Zu viele Anfragen. Bitte warte etwa {{count}} Minuten.",
+      "invitation_invalid": "Diese Einladung ist nicht gültig. Bitte öffne den Link noch einmal vollständig.",
+      "invitation_expired": "Diese Einladung ist abgelaufen. Bitte lass dir eine neue schicken.",
+      "invitation_used": "Diese Einladung wurde schon verwendet. Melde dich einfach an.",
+      "email_taken": "Zu dieser Adresse gibt es schon ein Konto.",
+      "weak_password": "Das Passwort ist zu schwach. Nimm mindestens 7 Zeichen.",
+      "token_invalid": "Dieser Link ist nicht mehr gültig. Bitte fordere einen neuen an.",
+      "mail_unavailable": "Die Nachricht konnte nicht verschickt werden.",
+      "auth_unconfigured": "Konten sind auf diesem Server noch nicht eingerichtet.",
+      "validation": "Bitte prüfe deine Eingaben.",
+      "unknown": "Das hat nicht geklappt. Bitte versuche es später noch einmal."
+    }
+  },
   "mascot": {
     "show": "Äffchen anzeigen"
   },
