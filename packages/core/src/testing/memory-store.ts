@@ -1,7 +1,9 @@
+import { KarteiError } from '../errors.js';
 import { cardIdFor, newId, nowIso } from '../ids.js';
 import { canMoveDeck, descendantIds, buildDeckTree } from '../tree.js';
 import { positionBetween } from '../positions.js';
 import {
+  reviewLogEquals,
   scheduleEquals,
   type CardSpec,
   type KarteiStore,
@@ -9,12 +11,13 @@ import {
 } from '../repository.js';
 import {
   DEFAULT_USER_SETTINGS,
+  StoredSessionSchema,
   type Card,
   type Deck,
   type Note,
   type Preset,
 } from '../schema/entities.js';
-import type { ReviewLog, UserSettings } from '../schema/entities.js';
+import type { ReviewLog, StoredSession, UserSettings } from '../schema/entities.js';
 import type { Id } from '../schema/common.js';
 
 const NEW_SCHEDULE = {
@@ -43,6 +46,8 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
   const notes = new Map<Id, Note>();
   const cards = new Map<Id, Card>();
   const logs = new Map<Id, ReviewLog>();
+  const sessions = new Map<Id, StoredSession>();
+  const fatal = new Set<(e: KarteiError) => void>();
   let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: nowIso(clock) };
   let deviceId: Id | undefined;
   const listeners = new Set<() => void>();
@@ -244,16 +249,53 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
             .filter((l) => l.at >= at)
             .sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1)),
         ),
+      listBySession: (sessionId) =>
+        Promise.resolve(
+          [...logs.values()]
+            .filter((l) => l.sessionId === sessionId)
+            .sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1)),
+        ),
       record: (log, after, expectedBefore) => {
-        const card = need(cards, log.cardId);
-        logs.set(log.id, log);
-        if (!scheduleEquals(card.schedule, expectedBefore)) {
-          changed();
-          return Promise.resolve('stale' as const);
+        const known = logs.get(log.id);
+        if (known && !reviewLogEquals(known, log)) {
+          return Promise.reject(
+            new KarteiError('conflict', 'review log id exists with different content'),
+          );
         }
-        cards.set(card.id, { ...card, schedule: after, updatedAt: now() });
+        const card = cards.get(log.cardId);
+        if (!card) return Promise.resolve('gone' as const);
+        const fresh = !logs.has(log.id);
+        if (fresh) logs.set(log.id, log);
+        const note = notes.get(card.noteId);
+        if (card.deletedAt !== null || !note || note.deletedAt !== null) {
+          if (fresh) changed();
+          return Promise.resolve('gone' as const);
+        }
+        if (scheduleEquals(card.schedule, expectedBefore)) {
+          cards.set(card.id, { ...card, schedule: after, updatedAt: now() });
+          changed();
+          return Promise.resolve('ok' as const);
+        }
+        if (fresh) changed();
+        // a retry after the state was already applied is not stale
+        const applied = !fresh && scheduleEquals(card.schedule, after);
+        return Promise.resolve(applied ? ('ok' as const) : ('stale' as const));
+      },
+    },
+    sessions: {
+      get: (id) => Promise.resolve(sessions.get(id)),
+      put: (r) => {
+        const parsed = StoredSessionSchema.safeParse(r);
+        if (!parsed.success) return Promise.reject(parsed.error);
+        const v = parsed.data;
+        sessions.set(v.rootDeckId, v);
         changed();
-        return Promise.resolve('ok' as const);
+        return Promise.resolve();
+      },
+      delete: (id) => {
+        sessions.delete(id);
+        changed();
+        return Promise.resolve();
       },
     },
     settings: {
@@ -278,6 +320,10 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         return { unsubscribe: () => void listeners.delete(run) };
       },
     }),
+    onFatal: (l) => {
+      fatal.add(l);
+      return () => void fatal.delete(l);
+    },
     close: () => listeners.clear(),
   };
   return store;

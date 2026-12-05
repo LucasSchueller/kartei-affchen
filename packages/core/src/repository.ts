@@ -1,3 +1,4 @@
+import type { KarteiError } from './errors.js';
 import type { Id, IsoDateTime } from './schema/common.js';
 import type {
   Card,
@@ -6,6 +7,7 @@ import type {
   Note,
   Preset,
   ReviewLog,
+  StoredSession,
   UserSettings,
 } from './schema/entities.js';
 
@@ -25,6 +27,24 @@ const SCHEDULE_FIELDS = [
 /** Equality used by `reviews.record` for `expectedBefore`: all known schedule fields. */
 export function scheduleEquals(a: CardSchedule, b: CardSchedule): boolean {
   return SCHEDULE_FIELDS.every((k) => a[k] === b[k]);
+}
+
+function canonical(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(
+      Object.entries(v as Record<string, unknown>)
+        .filter(([, x]) => x !== undefined)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([k, x]) => [k, canonical(x)]),
+    );
+  }
+  return v;
+}
+
+/** Deep equality of two review logs (key order and `undefined` fields do not matter). */
+export function reviewLogEquals(a: ReviewLog, b: ReviewLog): boolean {
+  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }
 
 /** Managed by the store: never part of an input or patch. */
@@ -105,6 +125,8 @@ export interface ReviewLogRepository {
   listByCard(cardId: Id): Promise<ReviewLog[]>;
   /** Logs with `at` >= atIso, ascending by (at, id). */
   listSince(atIso: IsoDateTime): Promise<ReviewLog[]>;
+  /** Logs of one study session, ascending by (at, id). */
+  listBySession(sessionId: Id): Promise<ReviewLog[]>;
   /**
    * Atomically appends the log (always: logs are the source of truth) and, if the stored
    * schedule still equals `expectedBefore` according to `scheduleEquals` (all known schedule
@@ -112,12 +134,26 @@ export interface ReviewLogRepository {
    * `after` and returns 'ok'. Otherwise the card stays unchanged and 'stale' is returned; the
    * caller then recomputes the schedule from all logs and writes it with `cards.setSchedule`.
    * Compare-and-set, so two tabs reviewing the same card cannot both overwrite the state.
+   *
+   * Idempotent over `log.id` (ADR 0008): a log that already exists with the same content is not
+   * appended again; the same id with different content writes nothing and throws
+   * `KarteiError('conflict')` (compare with `reviewLogEquals`). Never
+   * throws for a missing card: if the card exists (even soft-deleted) the log is appended, and
+   * 'gone' is returned if the card or its note is deleted; if the card does not exist at all,
+   * nothing is written and 'gone' is returned.
    */
   record(
     log: ReviewLog,
     after: CardSchedule,
     expectedBefore: CardSchedule,
-  ): Promise<'ok' | 'stale'>;
+  ): Promise<'ok' | 'stale' | 'gone'>;
+}
+
+/** One record per root deck, local only, not synced (ADR 0008). Unknown fields are preserved. */
+export interface SessionRepository {
+  get(rootDeckId: Id): Promise<StoredSession | undefined>;
+  put(record: StoredSession): Promise<void>;
+  delete(rootDeckId: Id): Promise<void>;
 }
 
 export interface SettingsRepository {
@@ -134,6 +170,9 @@ export interface KarteiStore {
   cards: CardRepository;
   reviews: ReviewLogRepository;
   settings: SettingsRepository;
+  sessions: SessionRepository;
+  /** Reports fatal storage errors (e.g. 'version_change'); returns the unsubscribe function. */
+  onFatal(listener: (e: KarteiError) => void): () => void;
   /** Re-runs the query after relevant writes (also from other tabs) and emits the result. */
   live<T>(query: () => Promise<T>): Subscribable<T>;
   close(): void;

@@ -46,6 +46,16 @@ export const MIGRATIONS: readonly Migration[] = [
     version: 2,
     stores: { cards: 'id, noteId, schedule.due, position' },
   },
+  {
+    // ADR 0008/0009: session id index on logs, local study sessions, error log (used from B11).
+    // Only tables and indexes are added; no data migration, older code keeps working.
+    version: 3,
+    stores: {
+      reviewLogs: 'id, cardId, at, [cardId+at], sessionId',
+      sessions: 'rootDeckId',
+      logs: '++seq',
+    },
+  },
 ];
 
 /** Registers all versions on a Dexie instance. */

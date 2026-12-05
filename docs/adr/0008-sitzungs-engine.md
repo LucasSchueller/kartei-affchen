@@ -118,3 +118,7 @@ Neue optionale Felder in `PresetSettingsSchema` mit Werten in `DEFAULT_SETTINGS`
 * `deckCounts` bleibt teuer (M1-Review), wird nur verlagert, Optimierung vor M4/M6.
 * `cardFaces.ts` über die Plugin-Schnittstelle bleibt bei M3.
 * Leech-Erkennung (später) kann `failedEver` und wirksame Protokolle nutzen.
+
+### Nachtrag (Review M2-B1)
+
+`reviews.record` mit bereits bekannter `log.id` und **anderem Inhalt** schreibt nichts und wirft `KarteiError('conflict')`; gleicher Inhalt (tiefer Vergleich, `reviewLogEquals`) bleibt idempotent `'ok'`.

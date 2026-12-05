@@ -76,3 +76,7 @@ function consoleSink(): LogSink;                                                
 * Dexie Version 3 bekommt zusätzlich die Tabelle `logs` (gleiche Version wie `sessions` aus 0008).
 * Der Ringpuffer kostet im Client einige zehn KB, auf dem Server nichts (kein Puffer).
 * `docs/fehler.md` beschreibt Codes, Meldungen und das Berichtsformat; Codes sind öffentliche Schnittstelle (Admin-Ansicht ab M5).
+
+### Nachtrag (Review M2-B1)
+
+Die Übersetzung der Dexie-Fehler gilt für alle Repository-Methoden (auch Lesezugriffe und `sessions`) und für Fehler in `live`. `AbortError` mit verschachteltem `QuotaExceededError` (`inner`/`cause`) wird zu `storage_quota`, Zod-Fehler werden zu `validation` ohne Feldinhalte. `reviews.record` wirft `conflict`, wenn eine bekannte `log.id` mit anderem Inhalt kommt (0008).

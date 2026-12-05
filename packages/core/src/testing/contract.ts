@@ -172,6 +172,72 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         expect(logs).toHaveLength(2);
         expect(logs.map((x) => x.fsrsAfter.reps).sort()).toEqual([after.reps, second.reps]);
       });
+
+      it('is idempotent over log.id: the same log is appended once', async () => {
+        const { card, before, after, log } = await setup();
+        const l = log(before, after);
+        expect(await store.reviews.record(l, after, before)).toBe('ok');
+        // retry after a failed follow-up: no second log, state stays, still 'ok'
+        expect(await store.reviews.record(l, after, before)).toBe('ok');
+        expect(await store.reviews.listByCard(card.id)).toHaveLength(1);
+        expect(scheduleEquals((await store.cards.get(card.id))!.schedule, after)).toBe(true);
+      });
+
+      it("throws 'conflict' and writes nothing for a known id with different content", async () => {
+        const { card, before, after, log } = await setup();
+        const l = log(before, after);
+        expect(await store.reviews.record(l, after, before)).toBe('ok');
+        const other: CardSchedule = { ...after, reps: after.reps + 1 };
+        const changed = { ...l, rating: 1 as const, fsrsAfter: other };
+        await expect(store.reviews.record(changed, other, after)).rejects.toMatchObject({
+          code: 'conflict',
+        });
+        expect(await store.reviews.listByCard(card.id)).toEqual([l]);
+        expect(scheduleEquals((await store.cards.get(card.id))!.schedule, after)).toBe(true);
+      });
+
+      it("keeps the log and returns 'gone' for a soft-deleted card", async () => {
+        const { card, before, after, log } = await setup();
+        const note = (await store.notes.get(card.noteId))!;
+        await store.notes.softDelete(note.id);
+        const l = log(before, after);
+        expect(await store.reviews.record(l, after, before)).toBe('gone');
+        expect((await store.reviews.listByCard(card.id)).map((x) => x.id)).toEqual([l.id]);
+        // idempotent here as well
+        expect(await store.reviews.record(l, after, before)).toBe('gone');
+        expect(await store.reviews.listByCard(card.id)).toHaveLength(1);
+      });
+
+      it("returns 'gone' without writing anything for an unknown card", async () => {
+        const { before, after, log } = await setup();
+        const l = { ...log(before, after), cardId: newId() };
+        expect(await store.reviews.record(l, after, before)).toBe('gone');
+        expect(await store.reviews.listByCard(l.cardId)).toEqual([]);
+        expect(await store.reviews.listSince('1970-01-01T00:00:00.000Z')).toEqual([]);
+      });
+
+      it('lists logs of a session ascending by (at, id) and preserves new fields', async () => {
+        const { card, before, after, log } = await setup();
+        const sid = newId();
+        const mk = (at: string, extra: object): ReviewLog => ({
+          ...log(before, after),
+          at,
+          ...extra,
+        });
+        const b = mk('2026-01-02T10:00:02.000Z', {
+          sessionId: sid,
+          answer: { scheme: 'four', value: 3 },
+        });
+        const a = mk('2026-01-02T10:00:01.000Z', { sessionId: sid });
+        const other = mk('2026-01-02T10:00:00.000Z', { sessionId: newId() });
+        const none = mk('2026-01-02T10:00:03.000Z', {});
+        for (const l of [b, a, other, none]) await store.reviews.record(l, after, before);
+        const got = await store.reviews.listBySession(sid);
+        expect(got.map((x) => x.id)).toEqual([a.id, b.id]);
+        expect(got[1]!.answer).toEqual({ scheme: 'four', value: 3 });
+        expect(await store.reviews.listBySession(newId())).toEqual([]);
+        expect(card.id).toBe(a.cardId);
+      });
     });
 
     describe('live', () => {
@@ -373,6 +439,57 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
           () => store.decks.move(b.id, a.id, 'a7'),
           (d) => d?.parentId === a.id && d.position === 'a7',
         );
+      });
+    });
+
+    describe('sessions', () => {
+      const rec = (rootDeckId: string, extra: object = {}) => ({
+        rootDeckId,
+        schemaVersion: 1,
+        updatedAt: '2026-01-02T10:00:00.000Z',
+        ...extra,
+      });
+
+      it('puts, gets, overwrites and deletes one record per root deck', async () => {
+        const root = newId();
+        expect(await store.sessions.get(root)).toBeUndefined();
+        await store.sessions.put(rec(root, { n: 1 }));
+        await store.sessions.put(rec(root, { n: 2 }));
+        expect(await store.sessions.get(root)).toMatchObject({ rootDeckId: root, n: 2 });
+        await store.sessions.delete(root);
+        expect(await store.sessions.get(root)).toBeUndefined();
+        await store.sessions.delete(root); // deleting a missing record is fine
+      });
+
+      it('preserves unknown extra fields', async () => {
+        const root = newId();
+        const record = rec(root, { events: [{ type: 'tick' }], future: { x: 1 } });
+        await store.sessions.put(record);
+        expect(await store.sessions.get(root)).toEqual(record);
+      });
+
+      it('keeps records of different root decks apart', async () => {
+        const a = newId();
+        const b = newId();
+        await store.sessions.put(rec(a));
+        await store.sessions.put(rec(b));
+        await store.sessions.delete(a);
+        expect(await store.sessions.get(a)).toBeUndefined();
+        expect(await store.sessions.get(b)).toBeDefined();
+      });
+
+      it('rejects an invalid envelope', async () => {
+        await expect(
+          store.sessions.put({ rootDeckId: newId(), schemaVersion: 0, updatedAt: 'x' }),
+        ).rejects.toBeDefined();
+      });
+    });
+
+    describe('onFatal', () => {
+      it('returns an unsubscribe function', () => {
+        const off = store.onFatal(() => undefined);
+        expect(typeof off).toBe('function');
+        off();
       });
     });
 
