@@ -33,4 +33,9 @@
 - 2026-12-05 · Mehrere Nutzer? Ja, Melli und eine Freundesgruppe, Registrierung nur per Einladung.
 - 2026-12-05 · Login? E-Mail und Passwort, Passkeys, SSO mit Google (kostenlos) und Apple (mit Entwicklerkonto).
 - 2026-12-05 · Hosting? Eigener Root-Server, Postgres, eigenes Backend statt Supabase.
+- 2026-12-05 · Lucas · Impressum und Datenschutzerklärung: Wer schreibt sie? Lucas selbst, wir liefern Vorlagen mit Platzhaltern als Arbeitspaket K11 in M5 (Plan M5, ADR 0012 Abschnitt 10). Vorlagen ins Repo, echte Texte nur als Dateien auf dem Server.
+- 2026-12-05 · Lucas · Konto löschen: Daten auf dem Gerät bleiben standardmäßig, Kästchen „Auch hier löschen“ aus? Ja (ADR 0012 Abschnitt 6).
+- 2026-12-05 · Lucas · 60 Tage Sitzungsdauer, Sperre ab 10 Fehlversuchen, höchstens 60 Minuten Sperrzeit? Ja (ADR 0012 Abschnitte 3 und 4).
+- 2026-12-05 · Lucas · Erster Admin: Der Server-Koordinator legt ihn per `docker exec … cli.js invite` an und gibt Lucas den Link? Ja (Plan M5, ADR 0012 Abschnitt 5, Entwurf 007).
+- 2026-12-05 · Lucas · Passwort-Mindestlänge 7 Zeichen? „7 reichen“. Im ADR vermerkt, dass NIST SP 800-63B mindestens 8 empfiehlt. Ausgleich: Argon2id, Rate Limits, Sperre, Prüfung gegen häufige Passwörter (Vorschlag, noch nicht beauftragt) (ADR 0012 Abschnitt 3, Plan M5 „Entschiedene Fragen“).
 - 2026-12-05 · Vermarktung? Später denkbar, nur im Hinterkopf behalten (Konzept 9.10).
