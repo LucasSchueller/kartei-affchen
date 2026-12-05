@@ -88,11 +88,17 @@ async function byIndex<T>(
 ): Promise<T[]> {
   const unique = [...new Set(keys)].sort();
   if (unique.length === 0) return [];
+  // Primary keys come from the index (observes the index range, so new rows are noticed), the
+  // rows from `bulkGet` (observes exactly these primary keys, so edits that keep the indexed
+  // value are noticed too). Never rely on an index read alone to see edits of the rows it returns.
+  let pks: string[];
   if (unique.length <= 16) {
-    return (await Promise.all(unique.map((k) => table.where(index).equals(k).toArray()))).flat();
+    pks = (await Promise.all(unique.map((k) => table.where(index).equals(k).primaryKeys()))).flat();
+  } else {
+    pks = await table.where(index).between(unique[0]!, unique.at(-1)!, true, true).primaryKeys();
   }
   const wanted = new Set(unique);
-  const rows = await table.where(index).between(unique[0]!, unique.at(-1)!, true, true).toArray();
+  const rows = (await table.bulkGet(pks)).filter((r): r is T => r !== undefined);
   return rows.filter((row) => wanted.has((row as Record<string, string>)[index] as string));
 }
 
