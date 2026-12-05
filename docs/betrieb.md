@@ -43,6 +43,15 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 
 Leere Werte (auch leere Secret-Dateien) gelten als nicht gesetzt. Optionale Variablen werden geprüft, sobald sie gesetzt sind. `APP_VERSION` setzt das Image selbst. Einzelheiten in `docs/adr/0003-server-konfiguration-gesundheit.md`.
 
+## Lokale Entwicklung und Prüfung
+
+* `docker/compose.dev.yaml`: Postgres 18 auf `127.0.0.1:54329` (Datenbank `kartei_dev`, Benutzer und Passwort `postgres`, nur lokal) und Mailpit (Weboberfläche `127.0.0.1:8025`, SMTP `1025`). Kein App-Container.
+* `pnpm verify` ([ADR 0004](adr/0004-ci-release-dateien.md)): Format, Lint, Typen, Unit-Tests, Integrationstests (inklusive Migrationstest), Build, danach Image bauen und Smoke-Test. Ist `TEST_DATABASE_URL` nicht gesetzt, startet das Skript Postgres aus `compose.dev.yaml`. `pnpm verify --no-docker` lässt Image und Smoke-Test aus.
+* `pnpm smoke` (`scripts/smoke.sh [--image <ref>]`): baut `kartei-affchen:local`, startet `docker/compose.ci.yaml` (App plus Postgres, Geheimnisse zufällig pro Lauf und als `_FILE`-Secrets), führt `pnpm test:e2e` mit `E2E_BASE_URL=http://127.0.0.1:3000` aus, startet die App ein zweites Mal (Migrationen erneut) und räumt auf.
+* Playwright braucht Chromium. Lokal vorhandener Browser: `PLAYWRIGHT_CHROMIUM_PATH=<Pfad zu chrome>`, sonst `pnpm exec playwright install chromium`.
+* Hinter einem TLS-abfangenden Proxy: `DOCKER_BUILD_ARGS="--network host --secret id=ca,src=<ca-bundle.crt>"` setzen (das Dockerfile liest das optionale Secret `ca`, es landet nicht im Image).
+* Einstieg des Images ist `node dist/main.js`. Beim Start laufen zuerst die Migrationen (`DATABASE_MIGRATION_URL`), erst danach lauscht der Server. Schlägt das fehl, endet der Prozess mit Code 1 und ohne Zugangsdaten im Log.
+
 ## Datenbank-Rollen
 
 * `kartei_owner` besitzt Schema und Tabellen und führt Migrationen aus.

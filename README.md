@@ -26,6 +26,17 @@ pnpm format           # Prettier schreiben
 pnpm format:check     # Prettier prüfen
 ```
 
+Lokale Datenbank und Prüfung (Docker nötig):
+
+```sh
+docker compose -f docker/compose.dev.yaml up -d --wait   # Postgres 18 (127.0.0.1:54329) und Mailpit (Web 127.0.0.1:8025)
+export TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54329/postgres
+pnpm test:integration
+pnpm verify           # alles wie im Release: Lint bis E2E, Image bauen, Smoke-Test gegen das Image
+pnpm verify --no-docker   # ohne Image und Smoke-Test (meldet das am Ende deutlich)
+pnpm smoke            # nur Image bauen und Smoke-Test
+```
+
 Struktur: `apps/` (web, server) und `packages/` (Fachlogik, siehe Konzept Abschnitt 10).
 
 Hinweis: Die Pakete teilen `tsconfig.base.json` (Node, ohne DOM). `apps/web` bekommt später eine eigene `tsconfig` mit DOM, JSX und Bundler-Auflösung.

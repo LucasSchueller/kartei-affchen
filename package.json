@@ -1,5 +1,6 @@
 {
   "name": "kartei-affchen",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.0",
@@ -15,6 +16,8 @@
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
     "test:e2e": "playwright test --pass-with-no-tests",
+    "verify": "scripts/verify.sh",
+    "smoke": "scripts/smoke.sh",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
