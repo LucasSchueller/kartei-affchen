@@ -276,6 +276,24 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         );
       });
 
+      it('reports cards.update and setSchedule after chained reads (notes, then cards)', async () => {
+        const { deck, card } = await seed();
+        const chained = async () => {
+          const notes = await store.notes.listByDecks([deck.id]);
+          return store.cards.listByNotes(notes.map((n) => n.id));
+        };
+        await expectsLive(
+          chained,
+          () => store.cards.update(card.id, { position: 'zz' }),
+          (cs) => cs[0]?.position === 'zz',
+        );
+        await expectsLive(
+          chained,
+          () => store.cards.setSchedule(card.id, { ...card.schedule, reps: 4 }),
+          (cs) => cs[0]?.schedule.reps === 4,
+        );
+      });
+
       it('reports cards.update and setSchedule on cards.get', async () => {
         const { card } = await seed();
         await expectsLive(
