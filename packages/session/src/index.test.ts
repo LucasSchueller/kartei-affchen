@@ -38,6 +38,7 @@ const baseConfig: SessionConfig = {
   countsForFsrs: true,
   ratingScheme: 'binary',
   resumeInterrupted: false,
+  tiers: ['kern', 'vertiefung'],
 };
 
 function mk(cards: string[], config: Partial<SessionConfig> = {}, seed = 7): Session {

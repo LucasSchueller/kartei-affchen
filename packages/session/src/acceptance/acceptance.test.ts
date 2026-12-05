@@ -16,8 +16,13 @@ import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createSessionController,
+  deckCounts,
   loadStudyContext,
+  selectCards,
+  sessionConfigFrom,
+  settingsOf,
   type ControllerState,
+  type RateDetail,
   type SessionController,
 } from '../index.js';
 
@@ -1083,6 +1088,317 @@ describe.each<EnvKind>(['memory', 'dexie'])('review fixes (%s store)', (kind) =>
     const mixed = controller(env, parent.id);
     await mixed.open();
     expect(await drain(env, mixed)).toEqual(['L1', 'H1', 'L2', 'H2']);
+  });
+});
+
+const MASKS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
+const DAY_MS = 86_400_000;
+
+async function addOcclusion(store: KarteiStore, deck: Deck): Promise<Card> {
+  const { cards } = await store.notes.create(
+    {
+      deckId: deck.id,
+      type: 'image-occlusion',
+      typeVersion: 1,
+      fields: {
+        image: 'media:00000000-0000-4000-8000-000000000001',
+        masks: MASKS.map((id, i) => ({ id, x: i / 6, y: 0, w: 0.1, h: 0.1, answer: `Feld ${i}` })),
+      },
+      tags: [],
+      tier: 'kern',
+      sources: [],
+    },
+    [{ ordinal: 1, key: 'all' }],
+  );
+  return cards[0] as Card;
+}
+
+function previousOf(state: ControllerState): readonly string[] {
+  if (state.status !== 'active') throw new Error(`not active: ${state.status}`);
+  return state.entry.previousFailedSubItems;
+}
+
+async function rateWith(
+  env: Env,
+  c: SessionController,
+  value: number,
+  detail?: RateDetail,
+): Promise<void> {
+  env.setNow(env.now() + 1000);
+  c.reveal();
+  await c.rate(value, detail);
+}
+
+describe.each<EnvKind>(['memory', 'dexie'])('M3 sub-items, details, tiers (%s store)', (kind) => {
+  async function occlusionEnv(extra: PartialPresetSettings = {}) {
+    const env = await makeEnv(kind);
+    const deck = await env.store.decks.create({
+      parentId: null,
+      name: 'IO',
+      overrides: { ...baseSettings, selection: 'due', ratingScheme: 'four', ...extra },
+    });
+    const card = await addOcclusion(env.store, deck);
+    return { env, deck, card };
+  }
+
+  it('scenario 6: marked sub-items reach the log and the next session, undo takes them back', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false });
+    const first = controller(env, deck.id);
+    await first.open();
+    expect(previousOf(first.getState())).toEqual([]);
+    await rateWith(env, first, 3, { failedSubItems: ['m1', 'm1'], response: { selected: ['a'] } });
+    first.dispose();
+    const logs = await env.store.reviews.listByCard(card.id);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({
+      failedSubItems: ['m1'],
+      response: { selected: ['a'] },
+      kind: 'review',
+    });
+
+    // next due day, database reopened
+    env.setNow(env.now() + 3 * DAY_MS);
+    await env.reopen();
+    const second = controller(env, deck.id);
+    await second.open();
+    expect(previousOf(second.getState())).toEqual(['m1']);
+
+    // a second rating marks other parts; undoing it brings the older marks back
+    await rateWith(env, second, 3, { failedSubItems: ['m2', 'm3'] });
+    const third = controller(env, deck.id);
+    env.setNow(env.now() + 60 * DAY_MS);
+    await third.open();
+    expect(previousOf(third.getState())).toEqual(['m2', 'm3']);
+    third.dispose();
+    expect(await second.undo()).toBe(true);
+    expect(previousOf(second.getState())).toEqual(['m1']);
+    second.dispose();
+  });
+
+  it('scenario 6: after undo of the only rating the new session has no marks', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false });
+    const first = controller(env, deck.id);
+    await first.open();
+    await rateWith(env, first, 3, { failedSubItems: ['m1'] });
+    expect(await first.undo()).toBe(true);
+    expect(previousOf(first.getState())).toEqual([]);
+    first.dispose();
+    const logs = await env.store.reviews.listByCard(card.id);
+    expect(logs.map((l) => l.kind).sort()).toEqual(['review', 'undo']);
+    env.setNow(env.now() + 3 * DAY_MS);
+    await env.reopen();
+    const next = controller(env, deck.id);
+    await next.open();
+    expect(previousOf(next.getState())).toEqual([]);
+  });
+
+  it('uses the last effective log regardless of countedForFsrs', async () => {
+    const { env, deck, card } = await occlusionEnv({
+      resumeInterrupted: false,
+      selection: 'all',
+      offScheduleRunsAffectFsrs: false,
+    });
+    const first = controller(env, deck.id);
+    await first.open();
+    await rateWith(env, first, 1, { failedSubItems: ['m4'] });
+    first.dispose();
+    const [stored] = await env.store.reviews.listByCard(card.id);
+    expect(stored?.countedForFsrs).toBe(false);
+    const next = controller(env, deck.id);
+    await next.open();
+    expect(previousOf(next.getState())).toEqual(['m4']);
+  });
+
+  it('empty marks are not stored; response alone is', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateWith(env, c, 3, { failedSubItems: [], response: { revealed: 6 } });
+    const [l] = await env.store.reviews.listByCard(card.id);
+    expect(l).not.toHaveProperty('failedSubItems');
+    expect(l).toMatchObject({ response: { revealed: 6 } });
+  });
+
+  it('a failing log read gives an empty list and a warning, the session goes on', async () => {
+    const { env, deck } = await occlusionEnv({ resumeInterrupted: false });
+    const warnings: string[] = [];
+    const logger: Logger = {
+      debug: () => undefined,
+      info: () => undefined,
+      warn: (m) => void warnings.push(m),
+      error: () => undefined,
+      child: () => logger,
+    };
+    const real = env.store;
+    const faulty: KarteiStore = {
+      ...real,
+      reviews: {
+        ...real.reviews,
+        listByCard: () => Promise.reject(new KarteiError('storage_unavailable', 'x')),
+      },
+    };
+    const c = createSessionController({
+      store: faulty,
+      rootDeckId: deck.id,
+      clock: env.clock,
+      logger,
+    });
+    await c.open();
+    expect(previousOf(c.getState())).toEqual([]);
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  it('a failed save and retrySave keep failedSubItems and response in the same log', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false });
+    const real = env.store;
+    const attempts: ReviewLog[] = [];
+    let failures = 1;
+    const faulty: KarteiStore = {
+      ...real,
+      reviews: {
+        ...real.reviews,
+        record: (log, after, before) => {
+          attempts.push(log);
+          if (failures-- > 0) return Promise.reject(new KarteiError('storage_quota', 'full'));
+          return real.reviews.record(log, after, before);
+        },
+      },
+    };
+    const c = createSessionController({ store: faulty, rootDeckId: deck.id, clock: env.clock });
+    await c.open();
+    await rateWith(env, c, 3, { failedSubItems: ['m2'], response: { n: 1 } });
+    expect(c.getState()).toMatchObject({ saveError: 'storage_quota' });
+    // a repeated key press with other details does not replace the pending log
+    await rateWith(env, c, 1, { failedSubItems: ['m5'] });
+    await c.retrySave();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toBe(attempts[0]);
+    const logs = await real.reviews.listByCard(card.id);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ failedSubItems: ['m2'], response: { n: 1 } });
+  });
+
+  describe('showTier', () => {
+    type TierList = ('kern' | 'vertiefung')[];
+
+    async function tierEnv(rootTiers: TierList) {
+      const env = await makeEnv(kind);
+      const deck = await env.store.decks.create({
+        parentId: null,
+        name: 'T',
+        overrides: { ...baseSettings, resumeInterrupted: false, showTier: rootTiers },
+      });
+      const mk = async (front: string, tier: 'kern' | 'vertiefung') => {
+        const { cards } = await env.store.notes.create(
+          {
+            deckId: deck.id,
+            type: 'basic',
+            typeVersion: 1,
+            fields: { front, back: 'x' },
+            tags: [],
+            tier,
+            sources: [],
+          },
+          [{ ordinal: 1, key: 'fwd' }],
+        );
+        return cards[0] as Card;
+      };
+      const core = await mk('core', 'kern');
+      const deep = await mk('deep', 'vertiefung');
+      return { env, deck, core, deep };
+    }
+
+    async function planFor(
+      env: Env,
+      deck: Deck,
+      selection: 'due' | 'all' | 'filter' | 'mistakes',
+    ): Promise<string[]> {
+      const ctx = await loadStudyContext(env.store, env.clock(), {
+        rootDeckId: deck.id,
+        mistakesDays: 7,
+      });
+      const settings = settingsOf(ctx).get(deck.id)!;
+      const config = sessionConfigFrom({
+        ...settings,
+        selection,
+        mistakesScope: 'days',
+        mistakesDays: 7,
+        filter: { tags: [] },
+      });
+      return selectCards(deck.id, ctx, config).map((c) => c.id);
+    }
+
+    it('tiers: kern leaves vertiefung notes out of due, all, filter, mistakes and deckCounts', async () => {
+      const { env, deck, core, deep } = await tierEnv(['kern', 'vertiefung']);
+      // a failed run of both cards, so that `mistakes` has content
+      const run = controller(env, deck.id);
+      await run.open();
+      await play(env, run, [1, 1]);
+      run.dispose();
+      env.setNow(env.now() + DAY_MS); // learning steps are over: both cards are due
+      for (const selection of ['due', 'all', 'filter', 'mistakes'] as const) {
+        expect((await planFor(env, deck, selection)).sort()).toEqual([core.id, deep.id].sort());
+      }
+      expect(deckCounts(await loadStudyContext(env.store, env.clock())).get(deck.id)).toEqual({
+        due: 2,
+        new: 0,
+      });
+
+      await env.store.decks.update(deck.id, {
+        overrides: { ...baseSettings, resumeInterrupted: false, showTier: ['kern'] },
+      });
+      for (const selection of ['due', 'all', 'filter', 'mistakes'] as const) {
+        expect(await planFor(env, deck, selection)).toEqual([core.id]);
+      }
+      expect(deckCounts(await loadStudyContext(env.store, env.clock())).get(deck.id)).toEqual({
+        due: 1,
+        new: 0,
+      });
+      // the controller takes the tiers from the root deck
+      const c = controller(env, deck.id);
+      await c.open();
+      expect(await drain(env, c)).toEqual(['core']);
+    });
+
+    it('deckCounts uses the showTier of the counted deck', async () => {
+      const { env, deck } = await tierEnv(['kern']);
+      const child = await env.store.decks.create({
+        parentId: deck.id,
+        name: 'Child',
+        overrides: { showTier: ['kern', 'vertiefung'] },
+      });
+      await addCards(env.store, child, ['c1']);
+      const counts = deckCounts(await loadStudyContext(env.store, env.clock()));
+      expect(counts.get(child.id)).toEqual({ due: 0, new: 1 });
+      expect(counts.get(deck.id)).toEqual({ due: 0, new: 2 });
+    });
+
+    it('a snapshot from before M3 (no tiers) is resumed with both tiers', async () => {
+      const { env, deck } = await tierEnv(['kern', 'vertiefung']);
+      await env.store.decks.update(deck.id, {
+        overrides: { ...baseSettings, showTier: ['kern', 'vertiefung'], resumeInterrupted: true },
+      });
+      const c = controller(env, deck.id);
+      await c.open();
+      await play(env, c, [2]);
+      c.dispose();
+      const stored = (await env.store.sessions.get(deck.id)) as unknown as {
+        config: Record<string, unknown>;
+      } & Record<string, unknown>;
+      expect(stored.config['tiers']).toEqual(['kern', 'vertiefung']);
+      delete stored.config['tiers'];
+      await env.store.sessions.put(stored as never);
+      const again = controller(env, deck.id);
+      await again.open();
+      expect(again.getState().status).toBe('resumeOffer');
+      await again.resume();
+      expect(again.getState().status).toBe('active');
+      expect(await drain(env, again)).toEqual(['deep']);
+      const after = (await env.store.sessions.get(deck.id)) as unknown as {
+        config: { tiers?: string[] };
+      };
+      expect(after.config.tiers).toEqual(['kern', 'vertiefung']);
+    });
   });
 });
 

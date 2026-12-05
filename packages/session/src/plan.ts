@@ -16,6 +16,7 @@ import {
   type PresetSettings,
   type ReviewLog,
   type SessionFilter,
+  type Tier,
   type UserSettings,
 } from '@kartei/core';
 import {
@@ -157,6 +158,7 @@ export function sessionConfigFrom(
     countsForFsrs: settings.selection === 'due' || settings.offScheduleRunsAffectFsrs,
     ratingScheme: settings.ratingScheme,
     resumeInterrupted: settings.resumeInterrupted,
+    tiers: [...settings.showTier],
     mistakesScope: settings.mistakesScope ?? 'lastRun',
     mistakesDays: settings.mistakesDays ?? 7,
     ...(settings.filter ? { filter: settings.filter } : {}),
@@ -246,7 +248,7 @@ interface Candidate {
  * then new cards by deck order and card position. Daily limits apply to reviews and new
  * cards via `mayTake`; learning steps are not limited. This is the selection `due`.
  */
-export function buildQueue(rootId: Id, c: StudyContext): Queue {
+export function buildQueue(rootId: Id, c: StudyContext, tiers?: readonly Tier[]): Queue {
   const p = prepare(c);
   const remaining = new Map<Id, DayCount>();
   for (const [id, r] of p.baseRemaining) remaining.set(id, { ...r });
@@ -270,6 +272,7 @@ export function buildQueue(rootId: Id, c: StudyContext): Queue {
   subtreeDecks(rootId, p).forEach((deckId, deckOrder) => {
     for (const card of p.cardsByDeck.get(deckId) ?? []) {
       if (card.suspended || isBuried(card, nowMs)) continue;
+      if (tiers && !tiers.includes(p.noteOfCard.get(card.id)!.tier)) continue;
       candidates.push({ card, deckId, deckOrder });
     }
   });
@@ -307,8 +310,10 @@ export function flattenQueue(q: Queue): Card[] {
 /** Counts shown per deck in the deck tree: due (learning + review) and new. */
 export function deckCounts(c: StudyContext): Map<Id, { due: number; new: number }> {
   const out = new Map<Id, { due: number; new: number }>();
+  const settings = settingsOf(c);
   for (const deck of c.decks) {
-    const q = buildQueue(deck.id, c);
+    // `showTier` of the counted deck, not of an ancestor (ADR 0010 section 8).
+    const q = buildQueue(deck.id, c, settings.get(deck.id)?.showTier);
     out.set(deck.id, { due: q.learning.length + q.review.length, new: q.new.length });
   }
   return out;
@@ -335,11 +340,15 @@ export function selectCards(
   filter: SessionFilter | undefined = config.filter,
 ): Card[] {
   const p = prepare(c);
-  if (config.selection === 'due') return flattenQueue(buildQueue(rootId, c));
+  if (config.selection === 'due') return flattenQueue(buildQueue(rootId, c, config.tiers));
 
   const pool: Card[] = [];
   for (const deckId of subtreeDecks(rootId, p)) {
-    for (const card of p.cardsByDeck.get(deckId) ?? []) if (!card.suspended) pool.push(card);
+    for (const card of p.cardsByDeck.get(deckId) ?? []) {
+      if (card.suspended) continue;
+      if (config.tiers && !config.tiers.includes(p.noteOfCard.get(card.id)!.tier)) continue;
+      pool.push(card);
+    }
   }
   switch (config.selection) {
     case 'all':

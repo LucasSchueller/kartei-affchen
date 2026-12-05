@@ -31,6 +31,7 @@ const config: SessionConfig = {
   countsForFsrs: true,
   ratingScheme: 'four',
   resumeInterrupted: true,
+  tiers: ['kern', 'vertiefung'],
 };
 
 const base = (events: Session['events'] = []): Session => ({
