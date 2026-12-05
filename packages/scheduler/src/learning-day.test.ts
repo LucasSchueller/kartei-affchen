@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, SchedulerSnapshotSchema, type ReviewLog } from '@kartei/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { studyDay } from './day.js';
 import {
   applyReview,
@@ -29,6 +29,15 @@ async function twoReviews(first: string, second: string, snapshot = daySnap) {
 }
 
 const MIN = 60_000;
+const plusDays = (day: string, n: number): string =>
+  new Date(Date.parse(`${day}T00:00:00.000Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const wallTime = (at: string): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Berlin',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(at));
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 /** Reference with plain UTC days: both instants on the same UTC day. */
@@ -143,13 +152,42 @@ describe('study day as day frame of ts-fsrs (ADR 0014)', () => {
     expect(prev[1]).toEqual(out);
   });
 
-  it('day-based intervals land on the study day count, independent of the clock hour', async () => {
-    const day1 = await twoReviews('2026-01-10T10:00:00.000Z', '2026-01-10T10:20:00.000Z');
-    const night = await twoReviews('2026-01-10T23:30:00.000Z', '2026-01-10T23:50:00.000Z');
-    expect(night.scheduledDays).toBe(day1.scheduledDays);
-    expect(Date.parse(night.due) - Date.parse('2026-01-10T23:50:00.000Z')).toBe(
-      night.scheduledDays * 86_400_000,
+  it('day-based intervals keep the study-day clock time across DST', async () => {
+    const answer = (at: string, stability: number) =>
+      applyReview({
+        cardId: CARD,
+        before: {
+          ...initialSchedule(),
+          state: 2,
+          status: 'review',
+          stability,
+          difficulty: 5,
+          reps: 3,
+          scheduledDays: 1,
+          lastReview: '2026-01-01T10:00:00.000Z',
+          due: '2026-01-02T10:00:00.000Z',
+        },
+        grade: 3,
+        at,
+        snapshot: { ...daySnap, enableFuzz: false },
+      });
+    // winter, no change: exactly N days of real time
+    const plain = await answer('2026-01-10T10:00:00.000Z', 5);
+    expect(Date.parse(plain.due) - Date.parse('2026-01-10T10:00:00.000Z')).toBe(
+      plain.scheduledDays * 86_400_000,
     );
+    // answer 28 Mar 03:30 CET (study day 27 Mar), spring forward before the due date
+    const springAt = '2026-03-28T02:30:00.000Z';
+    const spring = await answer(springAt, 28);
+    expect(spring.scheduledDays).toBeGreaterThan(7);
+    expect(studyDay(spring.due, BERLIN)).toBe(plusDays('2026-03-27', spring.scheduledDays));
+    expect(wallTime(spring.due)).toBe('03:30');
+    // answer 24 Oct 04:30 CEST (study day 24 Oct), fall back before the due date
+    const fallAt = '2026-10-24T02:30:00.000Z';
+    const fall = await answer(fallAt, 48);
+    expect(fall.scheduledDays).toBeGreaterThan(7);
+    expect(studyDay(fall.due, BERLIN)).toBe(plusDays('2026-10-24', fall.scheduledDays));
+    expect(wallTime(fall.due)).toBe('04:30');
   });
 
   it('recomputing from logs gives identical cards, in any order', async () => {
@@ -190,6 +228,21 @@ describe('snapshot adapter 2', () => {
     expect(daySnap).toMatchObject({ adapter: 2, timezone: 'Europe/Berlin', dayStartHour: 4 });
     expect(SchedulerSnapshotSchema.safeParse(daySnap).success).toBe(true);
     expect(utcSnap.adapter).toBe(1);
+  });
+
+  it('rejects an invalid IANA zone in the schema', () => {
+    const bad = { ...daySnap, timezone: 'Mars/Olympus' };
+    expect(SchedulerSnapshotSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('falls back to UTC days with a warning for an unknown zone', async () => {
+    const bad = { ...daySnap, timezone: 'Mars/Olympus' };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const a = '2026-01-14T23:30:00.000Z';
+    const b = '2026-01-15T00:30:00.000Z';
+    expect(key(await twoReviews(a, b, bad))).toEqual(key(await twoReviews(a, b, utcSnap)));
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('rejects an adapter 2 snapshot without a day frame', async () => {

@@ -7,7 +7,7 @@ import type {
   SchedulerSnapshot,
 } from '@kartei/core';
 import { DefaultScheduler, type StepUnit } from 'ts-fsrs';
-import { studyDayShiftMs, type DayOptions } from './day.js';
+import { fromStudyDayShifted, studyDayShiftMs, type DayOptions } from './day.js';
 import { effectiveLogs } from './undo.js';
 
 /** FSRS rating: 1 again, 2 hard, 3 good, 4 easy. */
@@ -104,10 +104,33 @@ function schedulerFor(s: SchedulerSnapshot): Promise<TsScheduler> {
  * Day frame of a snapshot: adapter 1 has none (ts-fsrs counts UTC days), adapter 2 maps
  * instants so that the UTC day equals the study day (ADR 0014).
  */
+const warnedZones = new Set<string>();
+
+/** The package has no DOM or Node typings, so the console is reached through globalThis. */
+function warn(message: string): void {
+  (globalThis as { console?: { warn(m: string): void } }).console?.warn(message);
+}
+
+function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function frameOf(s: SchedulerSnapshot): DayOptions | null {
   if (s.adapter !== 2) return null;
   if (typeof s.timezone !== 'string' || typeof s.dayStartHour !== 'number') {
     throw new RangeError('Scheduler snapshot adapter 2 needs timezone and dayStartHour');
+  }
+  if (!isValidTimeZone(s.timezone)) {
+    if (!warnedZones.has(s.timezone)) {
+      warnedZones.add(s.timezone);
+      warn(`Unknown time zone "${s.timezone}" in scheduler snapshot, counting UTC days`);
+    }
+    return null;
   }
   return { timezone: s.timezone, dayStartHour: s.dayStartHour };
 }
@@ -117,18 +140,23 @@ interface Shifter {
   now: number;
   /** Virtual instant of a past review. */
   past(iso: IsoDateTime): Date;
+  /** Real due date from the shifted one: day intervals keep the study-day clock time across DST. */
+  due(shifted: Date, scheduledDays: number): Date;
 }
 
 function shifterFor(s: SchedulerSnapshot, at: IsoDateTime): Shifter {
   const f = frameOf(s);
   const nowMs = Date.parse(at);
-  if (f === null) return { now: 0, past: (iso) => new Date(iso) };
+  if (f === null) return { now: 0, past: (iso) => new Date(iso), due: (d) => d };
+  const now0 = studyDayShiftMs(nowMs, f);
   return {
-    now: studyDayShiftMs(nowMs, f),
+    now: now0,
     past: (iso) => {
       const ms = Date.parse(iso);
       return new Date(ms + studyDayShiftMs(ms, f));
     },
+    due: (d, days) =>
+      days > 0 ? new Date(fromStudyDayShifted(d.getTime(), f)) : new Date(d.getTime() - now0),
   };
 }
 
@@ -150,7 +178,7 @@ function toTs(cardId: Id, c: CardSchedule, sh: Shifter): TsCard {
 
 function fromTs(c: TsCard, sh: Shifter, at: IsoDateTime): CardSchedule {
   return {
-    due: new Date(c.dueAt.getTime() - sh.now).toISOString(),
+    due: sh.due(c.dueAt, c.scheduledDays).toISOString(),
     // ts-fsrs stamps the (shifted) review time; the real one is `at`
     lastReview: c.lastReviewAt === null ? null : new Date(at).toISOString(),
     stability: c.stability,
