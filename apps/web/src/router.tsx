@@ -1,4 +1,5 @@
 import {
+  Link,
   Outlet,
   RouterProvider,
   createRootRoute,
@@ -8,6 +9,7 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { TabBar } from '@kartei/ui';
 import { DeckPage } from './decks/DeckPage';
 import { withBoundary } from './errors/withBoundary';
 import { ErrorReportPage } from './errors/ErrorReportView';
@@ -32,7 +34,28 @@ const bounded = {
   ErrorReportPage: withBoundary('report', ErrorReportPage),
 };
 
-const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
+/** Floating navigation to the areas that exist; the active one is marked with aria-current. */
+function RootLayout() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Outlet />
+      <TabBar label={t('nav.label')}>
+        <Link to="/decks" className="ka-tabbar__item">
+          {t('nav.decks')}
+        </Link>
+        <Link to="/presets" className="ka-tabbar__item">
+          {t('nav.presets')}
+        </Link>
+        <Link to="/fehlerbericht" className="ka-tabbar__item">
+          {t('nav.errorReport')}
+        </Link>
+      </TabBar>
+    </>
+  );
+}
+
+const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: NotFound });
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
