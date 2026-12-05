@@ -356,7 +356,7 @@ describe('migrations', () => {
 });
 
 describe('performance', () => {
-  it('loads 1000 cards of a subtree in under one second', async () => {
+  it('loads 5000 cards of a subtree in under one second', async () => {
     const idb = new IDBFactory();
     const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
     applyMigrations(raw);
@@ -375,7 +375,7 @@ describe('performance', () => {
     }));
     const notes: Note[] = [];
     const cards: Card[] = [];
-    for (let i = 0; i < 1000; i++) {
+    for (let i = 0; i < 5000; i++) {
       const noteId = newId();
       notes.push({ ...baseNote(deckId), id: noteId, createdAt: t, updatedAt: t, deletedAt: null });
       cards.push({
@@ -411,7 +411,7 @@ describe('performance', () => {
     const loadedNotes = await store.notes.listByDecks([deckId]);
     const loadedCards = await store.cards.listByNotes(loadedNotes.map((n) => n.id));
     const elapsed = performance.now() - start;
-    expect(loadedCards).toHaveLength(1000);
+    expect(loadedCards).toHaveLength(5000);
     expect(elapsed).toBeLessThan(1000);
     store.close();
   }, 30_000);

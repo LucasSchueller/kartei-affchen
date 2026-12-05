@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardIdFor, newId } from '../ids.js';
 import { scheduleEquals, type KarteiStore } from '../repository.js';
 import type { CardSchedule, ReviewLog } from '../schema/entities.js';
@@ -171,6 +171,48 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         const logs = await store.reviews.listByCard(card.id);
         expect(logs).toHaveLength(2);
         expect(logs.map((x) => x.fsrsAfter.reps).sort()).toEqual([after.reps, second.reps]);
+      });
+    });
+
+    describe('live', () => {
+      it('reports a log recorded with a stale schedule', async () => {
+        const d = await store.decks.create({ parentId: null, name: 'A' });
+        const { cards } = await store.notes.create(baseNote(d.id), [{ ordinal: 1, key: 'fwd' }]);
+        const card = cards[0]!;
+        const counts: number[] = [];
+        const sub = store
+          .live(() => store.reviews.listByCard(card.id))
+          .subscribe({ next: (logs) => counts.push(logs.length) });
+        const waitFor = (n: number) => vi.waitFor(() => expect(counts.at(-1)).toBe(n));
+        await waitFor(0);
+        const stored = { ...card.schedule, reps: 7 };
+        await store.cards.setSchedule(card.id, stored);
+        const log: ReviewLog = {
+          id: newId(),
+          cardId: card.id,
+          at: '2026-01-02T10:00:00.000Z',
+          rating: 3,
+          durationMs: 1,
+          mode: 'scheduled',
+          countedForFsrs: true,
+          kind: 'review',
+          fsrsBefore: card.schedule,
+          fsrsAfter: { ...card.schedule, reps: 1 },
+          scheduler: {
+            model: 'FSRS-6',
+            adapter: 1,
+            desiredRetention: 0.9,
+            learningSteps: [],
+            relearningSteps: [],
+            maximumInterval: 36500,
+            enableFuzz: false,
+            weightsId: null,
+          },
+          deviceId: newId(),
+        };
+        expect(await store.reviews.record(log, log.fsrsAfter, card.schedule)).toBe('stale');
+        await waitFor(1);
+        sub.unsubscribe();
       });
     });
 

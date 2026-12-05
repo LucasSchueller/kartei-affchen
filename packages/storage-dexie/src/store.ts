@@ -75,15 +75,25 @@ const DEVICE_KEY = 'deviceId';
 const maxPosition = (items: readonly { position: string }[]): string | null =>
   items.reduce<string | null>((m, x) => (m === null || x.position > m ? x.position : m), null);
 
-/** Rows whose indexed field is one of `keys` (one indexed `anyOf` read). */
+/**
+ * Rows whose indexed field is one of `keys`, always via `getAll`-style reads (fast in browsers
+ * and in fake-indexeddb, unlike `anyOf`, which walks a cursor per row): few keys use one
+ * `equals` read each; many keys are sorted and read as one range [min, max], then filtered.
+ * A range never reads more than the whole table.
+ */
 async function byIndex<T>(
   table: Table<T, string>,
   index: string,
   keys: readonly string[],
 ): Promise<T[]> {
-  const unique = [...new Set(keys)];
+  const unique = [...new Set(keys)].sort();
   if (unique.length === 0) return [];
-  return table.where(index).anyOf(unique).toArray();
+  if (unique.length <= 16) {
+    return (await Promise.all(unique.map((k) => table.where(index).equals(k).toArray()))).flat();
+  }
+  const wanted = new Set(unique);
+  const rows = await table.where(index).between(unique[0]!, unique.at(-1)!, true, true).toArray();
+  return rows.filter((row) => wanted.has((row as Record<string, string>)[index] as string));
 }
 
 /**
