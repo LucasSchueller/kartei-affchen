@@ -5,6 +5,7 @@ import { Icon } from '@kartei/ui';
 import { Mascot } from '../theme/mascot';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
+import { requestPersistence } from '../offline/persist';
 import { logActionError } from '../errors/logAction';
 import { loadStudyContext, deckCounts } from '@kartei/session';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
@@ -77,14 +78,16 @@ export function DecksPage() {
     setDialog(null);
     if (!current || current.kind === 'delete') return;
     if (current.kind === 'create') {
-      void run(() =>
-        store.decks.create({
+      void run(async () => {
+        await store.decks.create({
           parentId: current.parentId,
           name: value.name,
           ...(value.color ? { color: value.color } : {}),
           ...(value.icon ? { icon: value.icon } : {}),
-        }),
-      );
+        });
+        // The first data worth protecting exists: ask the browser not to evict it.
+        void requestPersistence();
+      });
     } else {
       const deck = byId.get(current.id);
       // Cleared color/icon are removed by writing undefined over the stored value.

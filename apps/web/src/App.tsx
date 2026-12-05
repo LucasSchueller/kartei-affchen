@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KarteiError } from '@kartei/core';
+import { InstallHint } from './offline/InstallHint';
+import { canOfferUpdate, useStudyRunning } from './offline/studyGate';
 
 export interface AppProps {
   /** Set when a new service worker is waiting; the user decides when to reload. */
@@ -22,10 +24,11 @@ export function App({
   children,
 }: AppProps) {
   const { t } = useTranslation();
+  const studyRunning = useStudyRunning();
   const reload = onReload ?? (() => window.location.reload());
   const notice = databaseChanged
     ? 'update.databaseChanged'
-    : updateReady
+    : canOfferUpdate(updateReady, studyRunning)
       ? 'update.available'
       : null;
   return (
@@ -55,6 +58,7 @@ export function App({
           </button>
         </div>
       )}
+      {!studyRunning && !fatal && !notice && <InstallHint />}
       <main className="flex-1">{children}</main>
     </div>
   );

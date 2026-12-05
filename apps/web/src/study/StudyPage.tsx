@@ -25,6 +25,7 @@ import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { cardFaces } from './cardFaces';
 import { formatInterval } from './interval';
+import { useReportStudyRunning } from '../offline/studyGate';
 
 const UNDO_KEY = 'Z';
 
@@ -251,6 +252,13 @@ function SessionView({
     () => controller.getState(),
   );
   const [undone, setUndone] = useState(false);
+  // Holds back update and install hints until the session is over (focus mode).
+  useReportStudyRunning(
+    state.status === 'loading' ||
+      state.status === 'active' ||
+      state.status === 'waiting' ||
+      state.status === 'resumeOffer',
+  );
 
   // Announce only if the undo was really executed and saved.
   const markUndone = (done: boolean): void => setUndone(done);
