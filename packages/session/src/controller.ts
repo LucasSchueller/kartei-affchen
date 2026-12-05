@@ -1,0 +1,680 @@
+import {
+  KarteiError,
+  isKarteiError,
+  newId,
+  toKarteiError,
+  type Card,
+  type CardSchedule,
+  type Deck,
+  type ErrorCode,
+  type Id,
+  type IsoDateTime,
+  type KarteiStore,
+  type Note,
+  type PresetSettings,
+  type ReviewLog,
+} from '@kartei/core';
+import type { Logger } from '@kartei/log';
+import {
+  applyReview,
+  previewReview,
+  recomputeSchedule,
+  snapshotFromSettings,
+  studyDay,
+  type Grade,
+} from '@kartei/scheduler';
+import { dispatch, replay, undo as undoEvent } from './engine.js';
+import {
+  dayOptionsOf,
+  buildSessionPlan,
+  loadStudyContext,
+  selectCards,
+  sessionConfigFrom,
+  settingsOf,
+  type StudyContext,
+} from './plan.js';
+import { isFailure, ratingOptions } from './rating.js';
+import { restoreSession, toSnapshot, type RestoreResult } from './snapshot.js';
+import type { ReviewMode, Session, SessionConfig, SessionEvent, SessionState } from './types.js';
+
+export interface SessionControllerOptions {
+  store: KarteiStore;
+  rootDeckId: Id;
+  clock?: () => Date;
+  random?: () => number;
+  logger?: Logger;
+}
+
+export interface StudyEntry {
+  card: Card;
+  note: Note;
+  deck: Deck;
+  settings: PresetSettings;
+}
+
+export interface RatingButton {
+  value: number;
+  grade: Grade;
+  labelKey: string;
+  key: string;
+  /** Schedule after this rating; null when the session does not count for FSRS or on failure. */
+  preview: CardSchedule | null;
+}
+
+export type SessionNotice = 'removedCard' | 'snapshotFailed';
+
+/** Fields every state with a running session carries (undo, save errors, hints). */
+interface Running {
+  canUndo: boolean;
+  /** Code of the last failed save; the same rating is repeated by `retrySave`. */
+  saveError: ErrorCode | null;
+  notice: SessionNotice | null;
+}
+
+export type ControllerState =
+  | { status: 'loading' }
+  | { status: 'error'; code: ErrorCode; retryable: boolean }
+  | { status: 'resumeOffer'; position: number; total: number; startedAt: IsoDateTime }
+  | ({
+      status: 'active';
+      entry: StudyEntry;
+      mode: ReviewMode;
+      revealed: boolean;
+      buttons: readonly RatingButton[];
+      /** done = distinct cards rated at least once, total = plan size minus removed cards. */
+      progress: { done: number; total: number };
+      /** 0 = first pass, n = n-th failure round (`endOfRun`). */
+      round: number;
+      /** Failed cards that still have to come back (queue, retry list, waiting). */
+      openFailures: number;
+    } & Running)
+  | ({ status: 'waiting'; nextDueAt: IsoDateTime; openFailures: number } & Running)
+  | ({ status: 'finished'; rated: number; failed: number } & Running);
+
+export interface SessionController {
+  getState(): ControllerState;
+  subscribe(l: () => void): () => void;
+  /** Loads, offers resuming an interrupted session, otherwise starts a new plan. */
+  open(): Promise<void>;
+  resume(): Promise<void>;
+  /** Starts a new plan (from the resume offer, the finished screen or any running session). */
+  restart(): Promise<void>;
+  reveal(): void;
+  rate(value: number): Promise<void>;
+  /** Repeats the pending save of the last rating or undo (same log, ADR 0009 section 2). */
+  retrySave(): Promise<void>;
+  undo(): Promise<void>;
+  /** Call when the wait of the `waiting` state is over (also harmless earlier). */
+  tick(): void;
+  end(): Promise<void>;
+  dispose(): void;
+}
+
+/** A log that is written but not yet fully applied; retried with the same log id. */
+interface Pending {
+  kind: 'rate' | 'undo';
+  log: ReviewLog;
+  before: CardSchedule;
+  after: CardSchedule;
+  /** Only counted ratings change the card state; others skip the compare-and-set repair. */
+  touchesSchedule: boolean;
+  /** record: log not stored yet; recompute: log stored, state must be recomputed; apply: done. */
+  stage: 'record' | 'recompute' | 'apply';
+  gone: boolean;
+  apply: (s: Session, gone: boolean) => Session;
+}
+
+interface SessionMeta {
+  id: Id;
+  startedAt: IsoDateTime;
+  studyDay: string;
+  extra: Readonly<Record<string, unknown>>;
+  /** failedEver of the previous run, kept until the first rating (see `createSessionController`). */
+  inheritedFailed: readonly Id[];
+}
+
+const NOOP_LOGGER: Logger = {
+  debug: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+  child: () => NOOP_LOGGER,
+};
+
+const settingsCache = new WeakMap<StudyContext, Map<Id, PresetSettings>>();
+function settingsFor(c: StudyContext): Map<Id, PresetSettings> {
+  let m = settingsCache.get(c);
+  if (!m) {
+    m = settingsOf(c);
+    settingsCache.set(c, m);
+  }
+  return m;
+}
+
+const sameId = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * Async session controller with the `useSyncExternalStore` contract (ADR 0008 section 1,
+ * ADR 0009 section 2). Order of writes per rating: log (with state compare-and-set), engine
+ * event, snapshot. A failed write keeps the rating as `pending` and repeats exactly this log.
+ *
+ * Decisions beyond the ADRs:
+ * - Interrupted sessions count for `mistakes` / `lastRun`: the snapshot's `failedEver` is read
+ *   whether the run was finished or abandoned. A new session inherits the previous list until
+ *   its first rating, so opening and leaving it unrated does not erase the list.
+ * - A snapshot without any rating is not offered for resuming (a new plan starts).
+ * - While a save is pending, `rate` repeats the pending log (the new value is ignored), and
+ *   `undo` and `end` are refused.
+ * - Undo of a rating that did not count for FSRS leaves the card state untouched.
+ * - Rating from a deleted card (`cards.get` empty) writes no log, it only removes the card.
+ * - Settings and decks come from the context loaded at `open`; card and note are re-read per card.
+ */
+export function createSessionController(o: SessionControllerOptions): SessionController {
+  const { store, rootDeckId } = o;
+  const clock = o.clock ?? (() => new Date());
+  const random = o.random ?? Math.random;
+  const log = o.logger ?? NOOP_LOGGER;
+  const listeners = new Set<() => void>();
+
+  let state: ControllerState = { status: 'loading' };
+  let disposed = false;
+  let busy = false;
+
+  let ctx: StudyContext | null = null;
+  let config: SessionConfig | null = null;
+  let offer: { restored: Extract<RestoreResult, { kind: 'ok' }>; studyDay: string } | null = null;
+  let session: Session | null = null;
+  let meta: SessionMeta | null = null;
+  let pending: Pending | null = null;
+  let saveError: ErrorCode | null = null;
+  let notice: SessionNotice | null = null;
+  let view: { entry: StudyEntry; buttons: readonly RatingButton[]; revealed: boolean } | null =
+    null;
+  let shownAt = 0;
+
+  const nowIso = (): IsoDateTime => clock().toISOString();
+
+  function set(next: ControllerState): void {
+    if (disposed) return;
+    state = next;
+    for (const l of [...listeners]) l();
+  }
+
+  function fail(e: unknown, op: string): void {
+    const ke = toKarteiError(e);
+    log.error('session operation failed', { op, code: ke.code, err: e });
+    set({ status: 'error', code: ke.code, retryable: ke.retryable });
+  }
+
+  /** Runs one exclusive operation; unexpected errors end in the `error` state. */
+  async function exclusive(op: string, fn: () => Promise<void>): Promise<void> {
+    if (busy || disposed) return;
+    busy = true;
+    try {
+      await fn();
+    } catch (e) {
+      fail(e, op);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function failedList(s: SessionState): Id[] {
+    if (s.rated === 0 && meta) return [...meta.inheritedFailed];
+    const removed = new Set(s.removed);
+    return s.failedEver.filter((id) => !removed.has(id));
+  }
+
+  function openFailuresOf(s: SessionState): number {
+    const ids = new Set<Id>([...s.queue, ...s.retry, ...s.waiting.map((w) => w.cardId)]);
+    let n = 0;
+    for (const id of ids) if ((s.attempts[id] ?? 0) > 0) n += 1;
+    return n;
+  }
+
+  function emit(): void {
+    if (!session) return;
+    const s = replay(session);
+    const running: Running = {
+      canUndo: pending === null && undoEvent(session) !== null,
+      saveError,
+      notice,
+    };
+    if (s.status === 'finished') {
+      set({ status: 'finished', rated: s.progress.done, failed: failedList(s).length, ...running });
+    } else if (s.status === 'waiting') {
+      set({
+        status: 'waiting',
+        nextDueAt: s.nextDueAt as IsoDateTime,
+        openFailures: openFailuresOf(s),
+        ...running,
+      });
+    } else if (view && s.current !== null && s.currentMode !== null) {
+      set({
+        status: 'active',
+        entry: view.entry,
+        mode: s.currentMode,
+        revealed: view.revealed,
+        buttons: view.buttons,
+        progress: s.progress,
+        round: s.round,
+        openFailures: openFailuresOf(s),
+        ...running,
+      });
+    }
+  }
+
+  /** Writes the snapshot. A failure is only a hint: the logs hold every rating (ADR 0009). */
+  async function persist(): Promise<void> {
+    if (!session || !meta) return;
+    const s = replay(session);
+    const at = nowIso();
+    try {
+      await store.sessions.put(
+        toSnapshot(session, {
+          id: meta.id,
+          rootDeckId,
+          status: s.status === 'finished' ? 'finished' : 'active',
+          studyDay: meta.studyDay,
+          startedAt: meta.startedAt,
+          updatedAt: at,
+          failedEver: failedList(s),
+          extra: { ...meta.extra, inheritedFailed: meta.inheritedFailed },
+        }),
+      );
+      if (notice === 'snapshotFailed') notice = null;
+    } catch (e) {
+      notice = 'snapshotFailed';
+      log.warn('session snapshot not saved', { code: toKarteiError(e).code, err: e });
+    }
+  }
+
+  async function loadEntry(id: Id): Promise<StudyEntry | undefined> {
+    if (!ctx) return undefined;
+    const card = await store.cards.get(id);
+    if (!card) return undefined;
+    const note = await store.notes.get(card.noteId);
+    if (!note) return undefined;
+    const deck = ctx.decks.find((d) => d.id === note.deckId);
+    const settings = deck && settingsFor(ctx).get(deck.id);
+    if (!deck || !settings) return undefined;
+    return { card, note, deck, settings };
+  }
+
+  async function makeButtons(entry: StudyEntry, cfg: SessionConfig): Promise<RatingButton[]> {
+    let previews: Record<Grade, CardSchedule> | null = null;
+    if (cfg.countsForFsrs) {
+      try {
+        previews = await previewReview({
+          cardId: entry.card.id,
+          before: entry.card.schedule,
+          at: nowIso(),
+          snapshot: snapshotFromSettings(entry.settings),
+        });
+      } catch (e) {
+        log.warn('rating preview failed', { code: toKarteiError(e).code, err: e });
+      }
+    }
+    return ratingOptions(cfg.ratingScheme).map((opt) => ({
+      value: opt.value,
+      grade: opt.grade,
+      labelKey: opt.labelKey,
+      key: opt.key,
+      preview: previews?.[opt.grade] ?? null,
+    }));
+  }
+
+  /** Shows whatever the engine state asks for; skips deleted cards and releases due waiters. */
+  async function present(): Promise<void> {
+    if (!session || !config) return;
+    view = null;
+    for (;;) {
+      const s = replay(session);
+      if (s.status === 'finished') return emit();
+      if (s.status === 'waiting') {
+        const next = s.nextDueAt as IsoDateTime;
+        if (next <= nowIso()) {
+          session = dispatch(session, { type: 'tick', at: nowIso() });
+          await persist();
+          continue;
+        }
+        return emit();
+      }
+      const id = s.current as Id;
+      const entry = await loadEntry(id);
+      if (!entry) {
+        session = dispatch(session, { type: 'remove', cardIds: [id], at: nowIso() });
+        notice = 'removedCard';
+        log.info('card removed from session', { cardId: id });
+        await persist();
+        continue;
+      }
+      view = { entry, buttons: await makeButtons(entry, config), revealed: false };
+      shownAt = clock().getTime();
+      return emit();
+    }
+  }
+
+  async function startNew(inherited: readonly Id[]): Promise<void> {
+    const first = await loadStudyContext(store, clock(), { rootDeckId });
+    const rootSettings = settingsOf(first).get(rootDeckId);
+    if (!rootSettings) throw new KarteiError('not_found', 'Root deck not found');
+    const cfg = sessionConfigFrom(rootSettings, (message) => log.warn(message));
+    ctx =
+      cfg.selection === 'mistakes' && cfg.mistakesScope === 'days'
+        ? await loadStudyContext(store, clock(), {
+            rootDeckId,
+            mistakesDays: cfg.mistakesDays ?? 7,
+          })
+        : first;
+    // The plan uses the failure list of the run being replaced (live values, not a stale snapshot).
+    ctx = { ...ctx, lastRunFailed: [...inherited] };
+    config = cfg;
+    const seed = Math.floor(random() * 0x100000000) >>> 0;
+    const plan = buildSessionPlan(rootDeckId, ctx, cfg, seed);
+    const at = nowIso();
+    session = { plan, config: cfg, events: [] };
+    meta = {
+      id: newId(),
+      startedAt: at,
+      studyDay: studyDay(at, dayOptionsOf(ctx)),
+      extra: {},
+      inheritedFailed: inherited,
+    };
+    pending = null;
+    saveError = null;
+    notice = null;
+    offer = null;
+    log.info('session started', {
+      sessionId: meta.id,
+      selection: cfg.selection,
+      cards: plan.cardIds.length,
+    });
+    await persist();
+    await present();
+  }
+
+  /** Finishes the pending write (record, repair, apply); false if it failed again. */
+  async function commit(): Promise<boolean> {
+    const p = pending;
+    if (!p || !session) return true;
+    try {
+      if (p.stage === 'record') {
+        const r = await store.reviews.record(p.log, p.after, p.before);
+        if (r === 'gone') p.gone = true;
+        p.stage = r === 'stale' && p.touchesSchedule ? 'recompute' : 'apply';
+        if (r === 'stale')
+          log.info('card changed elsewhere, recomputing', { cardId: p.log.cardId });
+      }
+      if (p.stage === 'recompute' && !p.gone) {
+        try {
+          const logs = await store.reviews.listByCard(p.log.cardId);
+          await store.cards.setSchedule(p.log.cardId, await recomputeSchedule(p.log.cardId, logs));
+        } catch (e) {
+          if (!isKarteiError(e) || (e.code !== 'not_found' && e.code !== 'gone')) throw e;
+          p.gone = true;
+        }
+        p.stage = 'apply';
+      }
+    } catch (e) {
+      const ke = toKarteiError(e);
+      saveError = ke.code;
+      log.warn('rating not saved', { code: ke.code, stage: p.stage, logId: p.log.id, err: e });
+      emit();
+      return false;
+    }
+    session = p.apply(session, p.gone);
+    if (p.gone) {
+      notice = 'removedCard';
+      log.info('card gone while saving', { cardId: p.log.cardId });
+    }
+    pending = null;
+    saveError = null;
+    await persist();
+    await present();
+    return true;
+  }
+
+  async function open(): Promise<void> {
+    set({ status: 'loading' });
+    session = null;
+    pending = null;
+    saveError = null;
+    notice = null;
+    offer = null;
+    const c = await loadStudyContext(store, clock(), { rootDeckId });
+    ctx = c;
+    const rootSettings = settingsOf(c).get(rootDeckId);
+    if (!rootSettings) throw new KarteiError('not_found', 'Root deck not found');
+    config = sessionConfigFrom(rootSettings, (message) => log.warn(message));
+    const stored = await store.sessions.get(rootDeckId);
+    if (stored) {
+      const id = stored['id'];
+      const at = nowIso();
+      const sessionLogs = typeof id === 'string' ? await store.reviews.listBySession(id) : [];
+      const live = new Set(
+        selectCards(rootDeckId, c, { ...config, selection: 'all' }).map((card) => card.id),
+      );
+      const day = studyDay(at, dayOptionsOf(c));
+      const r = restoreSession(stored, { studyDay: day, liveCardIds: live, sessionLogs, at });
+      if (r.kind === 'ok') {
+        const s = replay(r.session);
+        // Nothing rated yet (or already finished): nothing to resume.
+        if (s.status !== 'finished' && s.rated > 0) {
+          const studyDayOf = typeof stored['studyDay'] === 'string' ? stored['studyDay'] : day;
+          offer = { restored: r, studyDay: studyDayOf };
+          set({
+            status: 'resumeOffer',
+            position: Math.min(s.progress.done + 1, s.progress.total),
+            total: s.progress.total,
+            startedAt: r.startedAt,
+          });
+          log.info('resume offered', { sessionId: r.id, added: r.addedFromLogs });
+          return;
+        }
+      } else {
+        log.info('stored session discarded', { reason: r.reason });
+      }
+    }
+    await startNew(ctx.lastRunFailed ?? []);
+  }
+
+  return {
+    getState: () => state,
+    subscribe(l) {
+      listeners.add(l);
+      return () => {
+        listeners.delete(l);
+      };
+    },
+
+    open: () =>
+      exclusive('open', async () => {
+        if (pending) return;
+        await open();
+      }),
+
+    resume: () =>
+      exclusive('resume', async () => {
+        if (!offer || !ctx) return;
+        const { restored, studyDay: day } = offer;
+        session = restored.session;
+        config = restored.session.config;
+        meta = {
+          id: restored.id,
+          startedAt: restored.startedAt,
+          studyDay: day,
+          extra: restored.extra,
+          inheritedFailed: Array.isArray(restored.extra['inheritedFailed'])
+            ? restored.extra['inheritedFailed'].filter((x): x is string => typeof x === 'string')
+            : [],
+        };
+        offer = null;
+        log.info('session resumed', { sessionId: restored.id, removed: restored.removed.length });
+        await persist();
+        await present();
+      }),
+
+    restart: () =>
+      exclusive('restart', async () => {
+        // A pending write must be finished first: restarting would drop the unsaved rating or undo.
+        if (state.status === 'loading' || pending) return;
+        let inherited: readonly Id[] = [];
+        if (offer) inherited = offer.restored.failedEver;
+        else if (session) inherited = failedList(replay(session));
+        await startNew(inherited);
+      }),
+
+    reveal() {
+      if (state.status !== 'active' || state.revealed || !view) return;
+      view = { ...view, revealed: true };
+      emit();
+    },
+
+    rate: (value) =>
+      exclusive('rate', async () => {
+        if (state.status !== 'active' || !state.revealed || !session || !view || !config) return;
+        // Only `retrySave` repeats a pending log; a key press never replaces or confirms it.
+        if (pending) return;
+        const option = ratingOptions(config.ratingScheme).find((x) => x.value === value);
+        if (!option) {
+          log.warn('unknown rating value ignored', { value });
+          return;
+        }
+        if (notice === 'removedCard') notice = null;
+        const s = replay(session);
+        const cardId = s.current as Id;
+        const mode = s.currentMode as ReviewMode;
+        const card = await store.cards.get(cardId);
+        if (!card) {
+          session = dispatch(session, { type: 'remove', cardIds: [cardId], at: nowIso() });
+          notice = 'removedCard';
+          await persist();
+          await present();
+          return;
+        }
+        const at = clock();
+        const atIso = at.toISOString();
+        const entry = view.entry;
+        const before = card.schedule;
+        const snapshot = snapshotFromSettings(entry.settings);
+        const counts = config.countsForFsrs;
+        const after = counts
+          ? await applyReview({ cardId, before, grade: option.grade, at: atIso, snapshot })
+          : before;
+        const entryLog: ReviewLog = {
+          id: newId(),
+          cardId,
+          at: atIso,
+          rating: option.grade,
+          durationMs: Math.max(0, Math.round(at.getTime() - shownAt)),
+          mode,
+          countedForFsrs: counts,
+          kind: 'review',
+          sessionId: (meta as SessionMeta).id,
+          answer: { scheme: config.ratingScheme, value: option.value },
+          fsrsBefore: before,
+          fsrsAfter: after,
+          scheduler: snapshot,
+          deviceId: await store.settings.getDeviceId(),
+        };
+        const rate: SessionEvent = {
+          type: 'rate',
+          cardId,
+          logId: entryLog.id,
+          failed: isFailure(option.grade),
+          at: atIso,
+        };
+        pending = {
+          kind: 'rate',
+          log: entryLog,
+          before,
+          after,
+          touchesSchedule: counts,
+          stage: 'record',
+          gone: false,
+          apply: (cur, gone) =>
+            dispatch(cur, gone ? { type: 'remove', cardIds: [cardId], at: atIso } : rate),
+        };
+        await commit();
+      }),
+
+    retrySave: () =>
+      exclusive('retrySave', async () => {
+        if (pending) await commit();
+      }),
+
+    undo: () =>
+      exclusive('undo', async () => {
+        if (!session || !meta || !config || pending) return;
+        const r = undoEvent(session);
+        if (!r) return;
+        notice = notice === 'snapshotFailed' ? notice : null;
+        const { cardId, logId } = r.target;
+        const logs = await store.reviews.listByCard(cardId);
+        const target = logs.find((l) => sameId(l.id, logId));
+        if (!target) {
+          saveError = 'not_found';
+          log.warn('undo target log missing', { logId });
+          emit();
+          return;
+        }
+        const card = await store.cards.get(cardId);
+        const before = card?.schedule ?? target.fsrsAfter;
+        const atIso = nowIso();
+        const undoLog: ReviewLog = {
+          id: newId(),
+          cardId,
+          at: atIso,
+          rating: target.rating,
+          durationMs: 0,
+          mode: target.mode,
+          countedForFsrs: false,
+          kind: 'undo',
+          undoes: target.id,
+          sessionId: meta.id,
+          fsrsBefore: before,
+          fsrsAfter: before,
+          scheduler: target.scheduler,
+          deviceId: await store.settings.getDeviceId(),
+        };
+        // Always from the logs, never from `fsrsBefore`: another tab may have rated meanwhile.
+        const touches = target.countedForFsrs;
+        const after = touches ? await recomputeSchedule(cardId, [...logs, undoLog]) : before;
+        undoLog.fsrsAfter = after;
+        const restored = r.session;
+        pending = {
+          kind: 'undo',
+          log: undoLog,
+          before,
+          after,
+          touchesSchedule: touches,
+          stage: 'record',
+          gone: false,
+          apply: (_cur, gone) =>
+            gone ? dispatch(restored, { type: 'remove', cardIds: [cardId], at: atIso }) : restored,
+        };
+        await commit();
+      }),
+
+    tick() {
+      if (state.status !== 'waiting' || busy || disposed) return;
+      void exclusive('tick', present);
+    },
+
+    end: () =>
+      exclusive('end', async () => {
+        if (!session || (state.status !== 'active' && state.status !== 'waiting') || pending)
+          return;
+        session = dispatch(session, { type: 'end', at: nowIso() });
+        log.info('session ended', { sessionId: (meta as SessionMeta).id });
+        await persist();
+        emit();
+      }),
+
+    dispose() {
+      disposed = true;
+      listeners.clear();
+    },
+  };
+}

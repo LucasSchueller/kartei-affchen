@@ -16,17 +16,20 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p src/acceptance/tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run --root . --config ../../vitest.config.unit.ts --passWithNoTests",
     "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests"
   },
   "dependencies": {
     "@kartei/core": "workspace:*",
+    "@kartei/log": "workspace:*",
     "@kartei/scheduler": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@kartei/storage-dexie": "workspace:*",
+    "fake-indexeddb": "~6.2.9",
     "fast-check": "^4.11.0"
   }
 }
