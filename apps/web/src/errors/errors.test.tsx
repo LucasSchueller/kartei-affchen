@@ -232,7 +232,7 @@ describe('quota error while saving a rating', () => {
 
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
     await waitFor(async () => expect(await real.reviews.listByCard(card.id)).toHaveLength(1));
-    expect(ring.entries().some((e) => e.msg === 'saving the rating failed')).toBe(true);
+    expect(ring.entries().some((e) => e.msg === 'rating not saved')).toBe(true);
     real.close();
   });
 });

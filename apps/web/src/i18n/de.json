@@ -140,16 +140,10 @@
     "front": "Vorderseite",
     "back": "Rückseite",
     "reveal": "Aufdecken",
-    "again": "Nochmal",
-    "hard": "Schwer",
-    "good": "Gut",
-    "easy": "Leicht",
-    "remaining_one": "Noch {{count}} Karte",
-    "remaining_other": "Noch {{count}} Karten",
     "doneTitle": "Geschafft!",
     "doneBody_one": "{{count}} Karte gelernt.",
     "doneBody_other": "{{count}} Karten gelernt.",
-    "nextCard": "Nächste Karte in {{interval}}.",
+    "nextCard": "Nächste Karte in {{interval}}",
     "nothingDue": "Gerade ist nichts fällig.",
     "unsupported": "Dieser Kartentyp kann noch nicht gelernt werden.",
     "error": "Die Lernkarten konnten nicht geladen werden.",
@@ -163,7 +157,52 @@
       "days": "{{count}} T.",
       "months": "{{count}} Mon.",
       "years": "{{count}} J."
-    }
+    },
+    "rating": {
+      "binary": {
+        "no": "Nicht gewusst",
+        "yes": "Gewusst"
+      },
+      "four": {
+        "again": "Nochmal",
+        "hard": "Schwer",
+        "good": "Gut",
+        "easy": "Leicht"
+      },
+      "confidence5": {
+        "none": "Gar nicht",
+        "barely": "Kaum",
+        "half": "Teilweise",
+        "good": "Gut",
+        "perfect": "Perfekt"
+      }
+    },
+    "progress": "Karte {{position}} von {{total}}",
+    "round": "Fehlerrunde {{round}}",
+    "openFailures_one": "{{count}} Fehler offen",
+    "openFailures_other": "{{count}} Fehler offen",
+    "undo": "Rückgängig",
+    "undone": "Die letzte Bewertung wurde zurückgenommen.",
+    "resume": {
+      "title": "Unterbrochene Sitzung",
+      "continue": "Weitermachen bei Karte {{position}} von {{total}}",
+      "restart": "Neu beginnen"
+    },
+    "countdown": "Noch {{time}}",
+    "notice": {
+      "removedCard": "Eine Karte wurde gelöscht und aus der Sitzung entfernt.",
+      "snapshotFailed": "Der Zwischenstand konnte nicht gespeichert werden. Die Sitzung läuft weiter, lässt sich nach einer Unterbrechung aber nicht fortsetzen."
+    },
+    "saveBlocked": "Bewerten und Rückgängig sind gesperrt, bis das Speichern geklappt hat.",
+    "failedCount_one": "{{count}} Karte war zwischendurch falsch.",
+    "failedCount_other": "{{count}} Karten waren zwischendurch falsch.",
+    "quick": {
+      "label": "Auswahl",
+      "preset": "Nach Einstellungen",
+      "all": "Ganzer Stapel",
+      "mistakes": "Nur Fehler"
+    },
+    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück."
   },
   "cardTypes": {
     "basic": {

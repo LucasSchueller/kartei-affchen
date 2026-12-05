@@ -92,9 +92,10 @@ test('M1 criterion: decks, cards and learning state survive closing and reopenin
   await page.getByRole('link', { name: 'Anatomie lernen' }).click();
   await expect(page.getByTestId('study-card')).toBeVisible();
   await rateGood(page);
-  await expect(page.getByText('Noch 1 Karte')).toBeVisible();
+  await expect(page.getByTestId('study-progress')).toHaveText('Karte 2 von 2');
   await rateGood(page);
-  await expect(page.getByText(/Nächste Karte in \d+ Min\./)).toBeVisible();
+  await expect(page.getByText('Geschafft!')).toBeVisible();
+  await expect(page.getByText('2 Karten gelernt.')).toBeVisible();
   expect(await readAll(page, 'reviewLogs')).toHaveLength(2);
 
   // Really close the browser; only the profile directory remains.

@@ -101,7 +101,8 @@ test('study a card by keyboard, the rating is stored and survives a reload', asy
   await expect(page.getByTestId('study-back')).toContainText('Berlin');
   await expect(page.getByRole('button', { name: /^Gut.*Min\./ })).toBeVisible();
   await page.keyboard.press('3');
-  await expect(page.getByText(/Nächste Karte in \d+ Min\./)).toBeVisible();
+  await expect(page.getByText('Geschafft!')).toBeVisible();
+  await expect(page.getByText('1 Karte gelernt.')).toBeVisible();
 
   const logs = await readAll(page, 'reviewLogs');
   expect(logs).toHaveLength(1);
