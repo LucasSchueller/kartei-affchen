@@ -598,6 +598,13 @@ describe('error translation', () => {
     const err: unknown = await again.settings.getUser().catch((e: unknown) => e);
     expect(err).toMatchObject({ code: 'validation' });
     expect(String((err as Error).message)).not.toContain('secret');
+    // the Zod error (issues quote content) is not kept as cause; only counts remain
+    expect((err as { cause?: unknown }).cause).toBeUndefined();
+    expect((err as { details?: unknown }).details).toEqual({
+      issues: expect.any(Number) as number,
+      depth: 1,
+    });
+    expect(JSON.stringify((err as { details?: unknown }).details)).not.toContain('dayStartHour');
     again.close();
   });
 

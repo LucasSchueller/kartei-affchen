@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { renderMarkdown } from '@kartei/content';
 import type { PresetSettings } from '@kartei/core';
 import type { Grade } from '@kartei/scheduler';
+import { ErrorPanel } from '../errors/ErrorPanel';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { cardFaces } from './cardFaces';
@@ -135,7 +136,7 @@ export function StudyPage() {
         </h2>
       )}
       {state.status === 'loading' && <p role="status">{t('store.loading')}</p>}
-      {state.status === 'error' && <p role="alert">{t('study.error')}</p>}
+      {state.status === 'error' && <ErrorPanel error={state.error} lead={t('study.error')} />}
       {state.status === 'done' && (
         <div role="status" className="flex flex-col gap-2 rounded border border-stone-200 p-4">
           <h3 className="text-xl font-semibold">{t('study.doneTitle')}</h3>
@@ -158,7 +159,16 @@ export function StudyPage() {
             {t('study.remaining', { count: state.entries.length - state.index })}
           </p>
           <CardView entry={entry} revealed={state.revealed} />
-          {state.saveFailed && <p role="alert">{t('study.saveFailed')}</p>}
+          {state.saveFailed && (
+            <ErrorPanel
+              error={state.saveError}
+              lead={t('study.saveFailed')}
+              onRetry={() => {
+                const grade = state.saveGrade;
+                if (grade !== undefined) void session.rate(grade);
+              }}
+            />
+          )}
           {!state.revealed ? (
             <button
               type="button"

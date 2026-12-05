@@ -89,6 +89,27 @@ function errorNames(e: unknown): string[] {
   return names;
 }
 
+/**
+ * `validation` from a ZodError without the error itself as `cause`: issues can quote stored
+ * content and key names from user data. Only the number of issues and the deepest path stay.
+ */
+function validationError(e: unknown): KarteiError {
+  let issues: readonly { path?: readonly unknown[] }[] = [];
+  let cur: unknown = e;
+  for (let i = 0; i < 5 && cur && typeof cur === 'object'; i++) {
+    const o = cur as { name?: unknown; issues?: unknown; inner?: unknown; cause?: unknown };
+    if (o.name === 'ZodError' && Array.isArray(o.issues)) {
+      issues = o.issues as typeof issues;
+      break;
+    }
+    cur = o.inner ?? o.cause;
+  }
+  const depth = issues.reduce((m, x) => Math.max(m, x.path?.length ?? 0), 0);
+  return new KarteiError('validation', 'stored or given data is invalid', {
+    details: { issues: issues.length, depth },
+  });
+}
+
 /** Maps Dexie/IndexedDB failures to the error model of ADR 0009; other errors pass through. */
 export function translateError(e: unknown): unknown {
   if (e instanceof KarteiError) return e;
@@ -110,8 +131,7 @@ export function translateError(e: unknown): unknown {
     });
   }
   // never include the issues: they may quote stored content
-  if (has('ZodError'))
-    return new KarteiError('validation', 'stored or given data is invalid', { cause: e });
+  if (has('ZodError')) return validationError(e);
   return e;
 }
 

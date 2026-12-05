@@ -19,6 +19,7 @@
     "@kartei/card-types": "workspace:*",
     "@kartei/content": "workspace:*",
     "@kartei/core": "workspace:*",
+    "@kartei/log": "workspace:*",
     "@kartei/scheduler": "workspace:*",
     "@kartei/session": "workspace:*",
     "@kartei/storage-dexie": "workspace:*",

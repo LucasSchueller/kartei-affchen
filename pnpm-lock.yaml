@@ -84,6 +84,9 @@ importers:
       '@kartei/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kartei/log':
+        specifier: workspace:*
+        version: link:../../packages/log
       '@kartei/scheduler':
         specifier: workspace:*
         version: link:../../packages/scheduler

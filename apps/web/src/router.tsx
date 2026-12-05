@@ -9,6 +9,8 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DeckPage } from './decks/DeckPage';
+import { withBoundary } from './errors/withBoundary';
+import { ErrorReportPage } from './errors/ErrorReportView';
 import { DecksPage } from './decks/DecksPage';
 import { EditNotePage, NewNotePage } from './notes/NoteEditorPage';
 import { PresetPage } from './presets/PresetPage';
@@ -19,6 +21,16 @@ function NotFound() {
   const { t } = useTranslation();
   return <p>{t('route.notFound')}</p>;
 }
+
+// One error boundary per area (ADR 0009): a failing view does not take the navigation down.
+const bounded = {
+  DecksPage: withBoundary('decks', DecksPage),
+  DeckPage: withBoundary('editor', DeckPage),
+  NewNotePage: withBoundary('editor', NewNotePage),
+  EditNotePage: withBoundary('editor', EditNotePage),
+  StudyPage: withBoundary('study', StudyPage),
+  ErrorReportPage: withBoundary('report', ErrorReportPage),
+};
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
 
@@ -34,31 +46,37 @@ const indexRoute = createRoute({
 const decksRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/decks',
-  component: DecksPage,
+  component: bounded.DecksPage,
 });
 
 const deckRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/decks/$deckId',
-  component: DeckPage,
+  component: bounded.DeckPage,
 });
 
 const newNoteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/decks/$deckId/notes/new',
-  component: NewNotePage,
+  component: bounded.NewNotePage,
 });
 
 const editNoteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/notes/$noteId',
-  component: EditNotePage,
+  component: bounded.EditNotePage,
 });
 
 const studyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/study/$deckId',
-  component: StudyPage,
+  component: bounded.StudyPage,
+});
+
+const errorReportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/fehlerbericht',
+  component: bounded.ErrorReportPage,
 });
 
 const presetsRoute = createRoute({
@@ -74,6 +92,7 @@ const presetRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
+  errorReportRoute,
   indexRoute,
   decksRoute,
   deckRoute,

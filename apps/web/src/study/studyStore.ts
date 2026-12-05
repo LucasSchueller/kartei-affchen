@@ -1,5 +1,6 @@
 import {
   newId,
+  toKarteiError,
   type Card,
   type CardSchedule,
   type Deck,
@@ -17,6 +18,7 @@ import {
   type Grade,
 } from '@kartei/scheduler';
 import { buildQueue, flattenQueue, loadStudyContext, settingsOf } from '@kartei/session';
+import { logger } from '../errors/logger';
 
 export interface StudyEntry {
   card: Card;
@@ -27,7 +29,7 @@ export interface StudyEntry {
 
 export type StudyState =
   | { status: 'loading' }
-  | { status: 'error' }
+  | { status: 'error'; error?: unknown }
   | {
       status: 'active' | 'done' | 'waiting';
       entries: StudyEntry[];
@@ -44,6 +46,10 @@ export type StudyState =
       reviewed: number;
       /** Last save failed; the same card stays and can be rated again. */
       saveFailed: boolean;
+      /** The error of the failed save (shown with its code, e.g. `storage_quota`). */
+      saveError?: unknown;
+      /** Grade of the failed save, so "try again" repeats it. */
+      saveGrade?: Grade;
     };
 
 export interface StudyStore {
@@ -172,8 +178,9 @@ export function createStudyStore({
           if (note && deck && s) entries.push({ card, note, deck, settings: s });
         }
         show(entries, 0, 0, []);
-      } catch {
-        set({ status: 'error' });
+      } catch (e) {
+        logger.error('loading the study queue failed', { err: e, code: toKarteiError(e).code });
+        set({ status: 'error', error: e });
       }
     },
 
@@ -235,8 +242,10 @@ export function createStudyStore({
           ? [...current.waiting, { ...entry, card: { ...entry.card, schedule: saved } }]
           : current.waiting;
         show(current.entries, current.index + 1, current.reviewed + 1, waiting);
-      } catch {
-        set({ ...current, saveFailed: true });
+      } catch (e) {
+        // nothing was lost: the card stays and can be rated again (the log was not stored)
+        logger.error('saving the rating failed', { err: e, code: toKarteiError(e).code });
+        set({ ...current, saveFailed: true, saveError: e, saveGrade: grade });
       } finally {
         busy = false;
       }

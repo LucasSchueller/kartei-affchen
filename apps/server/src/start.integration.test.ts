@@ -22,7 +22,9 @@ describe('startServer against a real Postgres', () => {
     running = undefined;
   });
   afterAll(async () => {
-    await testDb.drop().catch(() => undefined);
+    await testDb.drop().catch((e: unknown) => {
+      console.warn('test database cleanup failed', e);
+    });
     rmSync(dir, { recursive: true, force: true });
   });
 
