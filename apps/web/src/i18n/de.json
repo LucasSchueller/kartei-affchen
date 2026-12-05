@@ -479,5 +479,20 @@
     "rest": "Das Äffchen macht Pause auf seiner Wolke",
     "celebrate": "Das Äffchen feiert auf seiner Wolke",
     "curious": "Das Äffchen sitzt neugierig auf einer Wolke"
+  },
+  "media": {
+    "insert": "Bild einfügen",
+    "camera": "Foto aufnehmen",
+    "paste": "Aus Zwischenablage",
+    "busy": "Bild wird verarbeitet …",
+    "missing": "Bild fehlt",
+    "error": {
+      "type": "Dieses Dateiformat wird nicht unterstützt. Erlaubt sind Fotos und Rastergrafiken (kein SVG).",
+      "size": "Die Datei ist größer als 30 MB.",
+      "decode": "Das Bild konnte nicht gelesen werden.",
+      "generic": "Das Bild konnte nicht gespeichert werden.",
+      "noClipboardImage": "In der Zwischenablage liegt kein Bild.",
+      "clipboard": "Die Zwischenablage ist nicht verfügbar."
+    }
   }
 }
