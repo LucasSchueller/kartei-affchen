@@ -1,6 +1,6 @@
 # 0005 · Datenmodell, IDs, Preset-Vererbung und Repository-Schnittstellen
 
-Status: vorgeschlagen
+Status: angenommen (2026-12-05, mit Nachträgen aus M1)
 Datum: 2026-12-05
 Betrifft: `packages/core`, `packages/card-types`, Konzept 3, 4.1, 4.3, 5, 6, 9.5, 10
 

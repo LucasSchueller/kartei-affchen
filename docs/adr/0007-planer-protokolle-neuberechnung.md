@@ -1,6 +1,6 @@
 # 0007 · Planer, Protokolle als Quelle der Wahrheit, deterministische Neuberechnung
 
-Status: vorgeschlagen
+Status: angenommen (2026-12-05, mit Nachträgen aus M1)
 Datum: 2026-12-05
 Betrifft: `packages/scheduler`, `packages/core` (`ReviewLog`, `CardSchedule`), Konzept 4.8, 9.5
 

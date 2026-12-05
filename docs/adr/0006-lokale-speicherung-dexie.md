@@ -1,6 +1,6 @@
 # 0006 · Lokale Speicherung mit Dexie
 
-Status: vorgeschlagen
+Status: angenommen (2026-12-05, mit Nachträgen aus M1)
 Datum: 2026-12-05
 Betrifft: `packages/storage-dexie`, `apps/web`, Konzept 8, 9.5, CLAUDE.md Regeln 4 und 5
 
