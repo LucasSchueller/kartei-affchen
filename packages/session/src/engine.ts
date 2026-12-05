@@ -1,12 +1,6 @@
-import type { Id, IsoDateTime } from '@kartei/core';
+import { KarteiError, type Id, type IsoDateTime } from '@kartei/core';
 import { createRng, deriveSeed, shuffle } from './rng.js';
-import {
-  SessionValidationError,
-  type ReviewMode,
-  type Session,
-  type SessionEvent,
-  type SessionState,
-} from './types.js';
+import { type ReviewMode, type Session, type SessionEvent, type SessionState } from './types.js';
 
 const UNIT_MS: Readonly<Record<string, number>> = {
   s: 1000,
@@ -176,7 +170,8 @@ export function dispatch(s: Session, e: SessionEvent): Session {
   if (e.type === 'rate') {
     const state = replay(s);
     if (state.current !== e.cardId) {
-      throw new SessionValidationError(
+      throw new KarteiError(
+        'validation',
         `Cannot rate ${e.cardId}: current card is ${state.current ?? 'none'}`,
       );
     }
