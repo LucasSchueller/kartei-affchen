@@ -169,8 +169,37 @@ describe('auth service on Postgres', () => {
     const b = await newUser();
     const list = await service.listSessions(meta(b.cookie));
     if (!list.ok) throw new Error('list failed');
-    await service.revokeSession(list.value[0]?.id ?? '', meta(a.cookie));
+    expect(await service.revokeSession(list.value[0]?.id ?? '', meta(a.cookie))).toMatchObject({
+      ok: false,
+      status: 404,
+    });
     expect(await service.me(meta(b.cookie))).not.toBeNull();
+    expect(await service.revokeSession('not-a-uuid', meta(a.cookie))).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    expect(await service.signOut(meta(null))).toMatchObject({ ok: false, status: 401 });
+  });
+
+  it('drops open reset tokens when the password changes', async () => {
+    const { email, cookie, user } = await newUser();
+    await service.createResetLink(email);
+    const count = async () =>
+      Number(
+        (
+          await admin.pool.query<{ n: string }>(
+            'SELECT count(*) AS n FROM auth_verification WHERE value = $1',
+            [user.id],
+          )
+        ).rows[0]?.n,
+      );
+    expect(await count()).toBe(1);
+    const res = await service.changePassword(
+      { currentPassword: PASSWORD, newPassword: 'another password 2' },
+      meta(cookie),
+    );
+    expect(res.ok).toBe(true);
+    expect(await count()).toBe(0);
   });
 
   it('signing out everywhere ends all sessions at once', async () => {
@@ -243,7 +272,9 @@ describe('auth service on Postgres', () => {
     const link = await service.createResetLink(email);
     expect(link).toMatch(/^http:\/\/localhost:3000\/passwort-neu#t=[\w-]+$/);
     const token = link?.split('#t=')[1] ?? '';
+    const secondToken = ((await service.createResetLink(email)) ?? '').split('#t=')[1] ?? '';
     seen.add(token);
+    seen.add(secondToken);
     const { rows } = await admin.pool.query<{ identifier: string }>(
       'SELECT identifier FROM auth_verification',
     );
@@ -263,9 +294,13 @@ describe('auth service on Postgres', () => {
       true,
     );
     expect(await service.me(meta(cookie))).toBeNull();
+    // A second link requested earlier is dead as well.
+    expect(
+      await service.resetPassword({ token: secondToken, newPassword: 'brand new password' }),
+    ).toMatchObject({ ok: false, error: 'token_invalid' });
     expect(await service.resetPassword({ token, newPassword: 'brand new password' })).toEqual({
       ok: false,
-      status: 400,
+      status: 410,
       error: 'token_invalid',
     });
     // The lock is gone although the clock did not move.
@@ -304,17 +339,27 @@ describe('auth service on Postgres', () => {
     mailEnabled = false;
   });
 
-  it('marks configured admin addresses case-insensitively', async () => {
-    const res = await service.register(
-      { email: 'ADMIN@example.org', name: 'Admin', password: PASSWORD },
-      meta(),
+  it('admin addresses need an invitation even in open mode', async () => {
+    const body = { email: 'ADMIN@example.org', name: 'Admin', password: PASSWORD };
+    expect(await service.register(body, meta())).toEqual({
+      ok: false,
+      status: 410,
+      error: 'invitation_invalid',
+    });
+    const wrong = await invitationContext.run(
+      { invitationId: 'x', email: 'other@example.org' },
+      () => service.register(body, meta()),
+    );
+    expect(wrong).toMatchObject({ ok: false, error: 'invitation_invalid' });
+    const res = await invitationContext.run({ invitationId: 'x', email: 'admin@example.org' }, () =>
+      service.register(body, meta()),
     );
     expect(res.ok && res.value.isAdmin).toBe(true);
-    const again = await service.register(
-      { email: 'admin@example.org', name: 'Admin', password: PASSWORD },
-      meta(),
+    const again = await invitationContext.run(
+      { invitationId: 'x', email: 'admin@example.org' },
+      () => service.register({ ...body, email: 'admin@example.org' }, meta()),
     );
-    expect(again).toMatchObject({ ok: false, error: 'email_taken' });
+    expect(again).toMatchObject({ ok: false, status: 409, error: 'email_taken' });
   });
 
   it('in invite mode a new user needs the invitation context', async () => {
@@ -326,6 +371,7 @@ describe('auth service on Postgres', () => {
       hasher,
       log,
       sendResetLink: null,
+      adminEmails: [],
       onPasswordReset: () => Promise.resolve(),
     });
     const body = { email: 'invited@example.org', name: 'I', password: PASSWORD };
@@ -367,6 +413,7 @@ describe('auth service on Postgres', () => {
       hasher,
       log,
       sendResetLink: null,
+      adminEmails: [],
       onPasswordReset: () => Promise.resolve(),
     });
     const tables = getAuthTables(auth.options);

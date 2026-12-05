@@ -23,7 +23,9 @@ export interface BetterAuthConfig {
   /** Delivers a reset link (mail). Not called while a link sink is active. */
   sendResetLink: ((to: { email: string; link: string }) => Promise<void>) | null;
   /** Called after a successful password reset. */
-  onPasswordReset: (email: string) => Promise<void>;
+  onPasswordReset: (user: { id: string; email: string }) => Promise<void>;
+  /** Lower-case addresses that need an invitation even in `open` mode. */
+  adminEmails: readonly string[];
 }
 
 /** The link users open: the token sits in the fragment, so no proxy log or server sees it. */
@@ -99,17 +101,23 @@ export function createBetterAuth(c: BetterAuthConfig) {
           }
         },
       },
-      sendResetPassword: async ({ user, token }) => {
+      sendResetPassword: ({ user, token }) => {
         const link = resetLink(c.baseUrl, token);
         const sink = linkSink.getStore();
         if (sink) {
           sink.link = link;
-          return;
+          return Promise.resolve();
         }
-        if (c.sendResetLink) await c.sendResetLink({ email: user.email, link });
+        // Not awaited: the answer time must not reveal whether an account exists.
+        if (c.sendResetLink) {
+          c.sendResetLink({ email: user.email, link }).catch(() => {
+            c.log.error('auth.mail_failed', { kind: 'reset' });
+          });
+        }
+        return Promise.resolve();
       },
       onPasswordReset: async ({ user }) => {
-        await c.onPasswordReset(user.email);
+        await c.onPasswordReset({ id: user.id, email: user.email });
       },
     },
     databaseHooks: {
@@ -117,9 +125,12 @@ export function createBetterAuth(c: BetterAuthConfig) {
         create: {
           // Gatekeeper for every way a user can come into existence (ADR 0012 section 5).
           before: (user) => {
-            if (c.registrationMode === 'open') return Promise.resolve({ data: user });
             const inv = invitationContext.getStore();
-            if (!inv || inv.email !== user.email) return Promise.resolve(false as const);
+            const invited = inv !== undefined && inv.email === user.email;
+            const needsInvitation =
+              c.registrationMode === 'invite' || c.adminEmails.includes(user.email);
+            if (!needsInvitation) return Promise.resolve({ data: user });
+            if (!invited) return Promise.resolve(false as const);
             return Promise.resolve({ data: { ...user, emailVerified: true } });
           },
         },

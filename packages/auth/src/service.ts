@@ -6,7 +6,7 @@ import { CLIENT_IP_HEADER, createBetterAuth } from './better-auth.js';
 import { ipRateKey } from './limits/ip.js';
 import { RULES } from './limits/rules.js';
 import { createAuthLimiter, type AuthLimiter } from './limits/store.js';
-import { linkSink } from './context.js';
+import { invitationContext, linkSink } from './context.js';
 import {
   checkPasswordPolicy,
   createPasswordHasher,
@@ -64,7 +64,8 @@ export type AuthErrorCode =
   | 'weak_password'
   | 'token_invalid'
   | 'mail_unavailable'
-  | 'validation';
+  | 'validation'
+  | 'not_found';
 
 export type AuthResult<T> =
   | { ok: true; value: T; setCookie: string[] }
@@ -79,7 +80,11 @@ export class AuthInternalError extends Error {
 }
 
 export interface AuthService {
-  /** Current session, or null. `setCookie` is non-empty when the sliding expiry renewed the cookie. */
+  /**
+   * Current session, or null. `setCookie` is non-empty when the sliding expiry renewed the cookie.
+   * The values are complete `Set-Cookie` lines and may only be emitted as `Set-Cookie` response
+   * headers, never in a body, a log line or a JSON field (they contain the session token).
+   */
   me(meta: RequestMeta): Promise<{ user: AuthUser; sessionId: string; setCookie: string[] } | null>;
   signIn(
     input: { email: string; password: string },
@@ -126,6 +131,7 @@ const ok = <T>(value: T, setCookie: string[] = []): AuthResult<T> => ({
   setCookie,
 });
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const normEmail = (email: string): string => email.trim().toLowerCase();
 
 function toHeaders(meta: RequestMeta): Headers {
@@ -159,8 +165,17 @@ export function createAuth(o: AuthOptions): AuthService {
     hasher,
     log,
     sendResetLink: o.sendResetLink ?? null,
-    onPasswordReset: (email) => limiter.reset(email),
+    adminEmails: o.adminEmails.map(normEmail),
+    onPasswordReset: async (user) => {
+      await limiter.reset(user.email);
+      await dropResetTokens(user.id);
+    },
   });
+
+  /** Open reset tokens are stored hashed with the user id as value; drop all of them. */
+  async function dropResetTokens(userId: string): Promise<void> {
+    await db.delete(schema.authVerification).where(eq(schema.authVerification.value, userId));
+  }
 
   const toUser = (u: { id: string; email: string; name: string }): AuthUser => ({
     id: u.id,
@@ -220,7 +235,7 @@ export function createAuth(o: AuthOptions): AuthService {
   }
 
   const policyProblem = (password: string) =>
-    checkPasswordPolicy(password) === null ? null : fail(400, 'weak_password');
+    checkPasswordPolicy(password) === null ? null : fail(422, 'weak_password');
 
   return {
     limiter,
@@ -259,7 +274,7 @@ export function createAuth(o: AuthOptions): AuthService {
             return fail(401, 'invalid_credentials');
           }
           if (err instanceof APIError && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
-            return fail(400, 'validation');
+            return fail(422, 'validation');
           }
           throw err;
         }
@@ -268,12 +283,13 @@ export function createAuth(o: AuthOptions): AuthService {
 
     signOut(meta) {
       return guarded(async () => {
+        if (!(await currentSession(meta))) return fail(401, 'unauthorized');
         try {
           const res = await auth.api.signOut({ headers: toHeaders(meta), returnHeaders: true });
           return ok(null, res.headers.getSetCookie());
         } catch (err) {
-          // Without a valid session there is nothing to end; the answer stays the same.
-          if (err instanceof APIError) return ok(null);
+          // Without a valid session there is nothing to end.
+          if (err instanceof APIError) return fail(401, 'unauthorized');
           throw err;
         }
       });
@@ -282,9 +298,12 @@ export function createAuth(o: AuthOptions): AuthService {
     register(input, meta) {
       return guarded(async () => {
         if (o.registrationMode === 'invite' || !input.email) {
-          return fail(403, 'invitation_invalid');
+          return fail(410, 'invitation_invalid');
         }
         const email = normEmail(input.email);
+        // Admin addresses are never open for self registration (ADR 0012 section 5).
+        const inv = invitationContext.getStore();
+        if (admins.has(email) && inv?.email !== email) return fail(410, 'invitation_invalid');
         const weak = policyProblem(input.password);
         if (weak) return weak;
         try {
@@ -299,7 +318,7 @@ export function createAuth(o: AuthOptions): AuthService {
             return fail(409, 'email_taken');
           }
           if (err instanceof APIError && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
-            return fail(400, 'validation');
+            return fail(422, 'validation');
           }
           throw err;
         }
@@ -333,12 +352,15 @@ export function createAuth(o: AuthOptions): AuthService {
       return guarded(async () => {
         const me = await currentSession(meta);
         if (!me) return fail(401, 'unauthorized');
-        if (id === me.sessionId) return fail(400, 'validation');
+        if (!UUID.test(id)) return fail(400, 'validation');
+        if (id === me.sessionId) return fail(422, 'validation');
         // Only the caller's own sessions; Better Auth has no secondary storage here, so the
         // row is the single source of truth and the delete takes effect at once.
-        await db
+        const deleted = await db
           .delete(schema.authSession)
-          .where(and(eq(schema.authSession.id, id), eq(schema.authSession.userId, me.user.id)));
+          .where(and(eq(schema.authSession.id, id), eq(schema.authSession.userId, me.user.id)))
+          .returning({ id: schema.authSession.id });
+        if (deleted.length === 0) return fail(404, 'not_found');
         return ok(null, me.setCookie);
       });
     },
@@ -384,14 +406,15 @@ export function createAuth(o: AuthOptions): AuthService {
             returnHeaders: true,
           });
           await limiter.reset(me.user.email);
+          await dropResetTokens(me.user.id);
           return ok(null, res.headers.getSetCookie());
         } catch (err) {
           if (err instanceof APIError && codeOf(err) === 'INVALID_PASSWORD') {
             await failedPassword(me.user.email, meta);
-            return fail(403, 'invalid_credentials');
+            return fail(401, 'invalid_credentials');
           }
           if (err instanceof APIError && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
-            return fail(400, 'validation');
+            return fail(422, 'validation');
           }
           throw err;
         }
@@ -435,7 +458,7 @@ export function createAuth(o: AuthOptions): AuthService {
           return ok(null);
         } catch (err) {
           if (err instanceof APIError && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
-            return fail(400, 'token_invalid');
+            return fail(410, 'token_invalid');
           }
           throw err;
         }
