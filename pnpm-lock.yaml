@@ -244,7 +244,18 @@ importers:
         specifier: ^4.23.15
         version: 4.23.15
 
-  packages/session: {}
+  packages/session:
+    dependencies:
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kartei/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
+    devDependencies:
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
 
   packages/stats: {}
 

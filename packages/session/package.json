@@ -20,5 +20,12 @@
     "lint": "eslint .",
     "test": "vitest run --root . --config ../../vitest.config.unit.ts --passWithNoTests",
     "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests"
+  },
+  "dependencies": {
+    "@kartei/core": "workspace:*",
+    "@kartei/scheduler": "workspace:*"
+  },
+  "devDependencies": {
+    "fast-check": "^4.11.0"
   }
 }
