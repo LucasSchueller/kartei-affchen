@@ -29,6 +29,24 @@ export function scheduleEquals(a: CardSchedule, b: CardSchedule): boolean {
   return SCHEDULE_FIELDS.every((k) => a[k] === b[k]);
 }
 
+function canonical(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(
+      Object.entries(v as Record<string, unknown>)
+        .filter(([, x]) => x !== undefined)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([k, x]) => [k, canonical(x)]),
+    );
+  }
+  return v;
+}
+
+/** Deep equality of two review logs (key order and `undefined` fields do not matter). */
+export function reviewLogEquals(a: ReviewLog, b: ReviewLog): boolean {
+  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+}
+
 /** Managed by the store: never part of an input or patch. */
 type Managed = 'id' | 'createdAt' | 'updatedAt' | 'deletedAt';
 
@@ -117,7 +135,9 @@ export interface ReviewLogRepository {
    * caller then recomputes the schedule from all logs and writes it with `cards.setSchedule`.
    * Compare-and-set, so two tabs reviewing the same card cannot both overwrite the state.
    *
-   * Idempotent over `log.id` (ADR 0008): a log that already exists is not appended again. Never
+   * Idempotent over `log.id` (ADR 0008): a log that already exists with the same content is not
+   * appended again; the same id with different content writes nothing and throws
+   * `KarteiError('conflict')` (compare with `reviewLogEquals`). Never
    * throws for a missing card: if the card exists (even soft-deleted) the log is appended, and
    * 'gone' is returned if the card or its note is deleted; if the card does not exist at all,
    * nothing is written and 'gone' is returned.

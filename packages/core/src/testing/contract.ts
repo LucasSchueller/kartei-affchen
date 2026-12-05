@@ -183,6 +183,19 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         expect(scheduleEquals((await store.cards.get(card.id))!.schedule, after)).toBe(true);
       });
 
+      it("throws 'conflict' and writes nothing for a known id with different content", async () => {
+        const { card, before, after, log } = await setup();
+        const l = log(before, after);
+        expect(await store.reviews.record(l, after, before)).toBe('ok');
+        const other: CardSchedule = { ...after, reps: after.reps + 1 };
+        const changed = { ...l, rating: 1 as const, fsrsAfter: other };
+        await expect(store.reviews.record(changed, other, after)).rejects.toMatchObject({
+          code: 'conflict',
+        });
+        expect(await store.reviews.listByCard(card.id)).toEqual([l]);
+        expect(scheduleEquals((await store.cards.get(card.id))!.schedule, after)).toBe(true);
+      });
+
       it("keeps the log and returns 'gone' for a soft-deleted card", async () => {
         const { card, before, after, log } = await setup();
         const note = (await store.notes.get(card.noteId))!;

@@ -1,8 +1,9 @@
-import type { KarteiError } from '../errors.js';
+import { KarteiError } from '../errors.js';
 import { cardIdFor, newId, nowIso } from '../ids.js';
 import { canMoveDeck, descendantIds, buildDeckTree } from '../tree.js';
 import { positionBetween } from '../positions.js';
 import {
+  reviewLogEquals,
   scheduleEquals,
   type CardSpec,
   type KarteiStore,
@@ -255,6 +256,12 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
             .sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1)),
         ),
       record: (log, after, expectedBefore) => {
+        const known = logs.get(log.id);
+        if (known && !reviewLogEquals(known, log)) {
+          return Promise.reject(
+            new KarteiError('conflict', 'review log id exists with different content'),
+          );
+        }
         const card = cards.get(log.cardId);
         if (!card) return Promise.resolve('gone' as const);
         const fresh = !logs.has(log.id);

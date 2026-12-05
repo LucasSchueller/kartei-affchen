@@ -1,6 +1,6 @@
 import { Dexie } from 'dexie';
 import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   cardIdFor,
   newId,
@@ -15,6 +15,7 @@ import {
   MIGRATIONS,
   applyMigrations,
   openDexieStore,
+  translateError,
   useIndexedDbGlobals,
   type Migration,
 } from './index.js';
@@ -543,4 +544,76 @@ describe('performance', () => {
     expect(elapsed).toBeLessThan(1000);
     store.close();
   }, 30_000);
+});
+
+describe('error translation', () => {
+  it('maps QuotaExceededError, also nested in an AbortError, to storage_quota', () => {
+    const quota = Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError', inner: quota });
+    const deeper = Object.assign(new Error('x'), { name: 'AbortError', inner: abort });
+    for (const e of [quota, abort, deeper]) {
+      expect(translateError(e)).toMatchObject({ code: 'storage_quota' });
+    }
+  });
+
+  it('maps open and version errors and leaves other errors alone', () => {
+    const named = (name: string) => Object.assign(new Error(name), { name });
+    expect(translateError(named('OpenFailedError'))).toMatchObject({ code: 'storage_unavailable' });
+    expect(translateError(named('VersionError'))).toMatchObject({
+      code: 'version_change',
+      retryable: true,
+    });
+    const plain = new Error('boom');
+    expect(translateError(plain)).toBe(plain);
+  });
+
+  it('translates a quota error raised inside a write transaction', async () => {
+    const idb = new IDBFactory();
+    const store = await open(idb);
+    const quota = Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError', inner: quota });
+    const spy = vi.spyOn(Dexie.prototype, 'transaction').mockRejectedValue(abort);
+    try {
+      await expect(store.decks.create({ parentId: null, name: 'A' })).rejects.toMatchObject({
+        code: 'storage_quota',
+      });
+    } finally {
+      spy.mockRestore();
+      store.close();
+    }
+  });
+
+  it('translates invalid data to validation without leaking content, also outside rw', async () => {
+    const idb = new IDBFactory();
+    const store = await open(idb);
+    await expect(
+      store.sessions.put({ rootDeckId: 'secret-content', schemaVersion: 0, updatedAt: 'x' }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    store.close();
+    const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+    applyMigrations(raw);
+    await raw.table('meta').put({ key: 'userSettings', value: { dayStartHour: 'secret' } });
+    raw.close();
+    const again = await open(idb);
+    const err: unknown = await again.settings.getUser().catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'validation' });
+    expect(String((err as Error).message)).not.toContain('secret');
+    again.close();
+  });
+
+  it('reports a blocked upgrade through onFatal', async () => {
+    const idb = new IDBFactory();
+    const old = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+    applyMigrations(
+      old,
+      MIGRATIONS.filter((m) => m.version <= 2),
+    );
+    old.on('versionchange', () => false); // an old tab that does not close
+    await old.open();
+    const seen: string[] = [];
+    const opening = open(idb, { onFatal: (e) => seen.push(e.code) });
+    await vi.waitFor(() => expect(seen).toContain('blocked'));
+    old.close();
+    (await opening).close();
+  });
 });
