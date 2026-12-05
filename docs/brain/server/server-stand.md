@@ -24,3 +24,4 @@ Bekannt aus `eingang/000-infrastruktur-uebergabe.md` und `eingang/003-antwort-er
 | Watchtower | `ghcr.io/nicholas-fedor/watchtower:1.23.0`, alle 5 Minuten, nur Container mit Label, `kartei-db` ausgenommen. Neue Pflichtvariablen mindestens einen Release vorher ankündigen |
 | Sichtbarkeit ghcr-Paket | öffentlich (Entscheidung Lucas 2026-12-05), Umstellung nach dem ersten Push |
 | Umgang mit Secrets | Dateien unter `./secrets`, über `<NAME>_FILE`, `smtp_url` als leere Datei |
+| Stand 2026-12-05 (004) | VM, Firewall, Compose, Secrets, Watchtower eingerichtet, `kartei-db` läuft mit Postgres 18.7. DNS und Proxy-Host für `kartei.amoplex.de` **noch offen**. App-Container wird nach `v0.0.1` einmal von Hand gestartet |

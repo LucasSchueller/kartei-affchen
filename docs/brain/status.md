@@ -16,7 +16,7 @@ Plan M0 (Phasen, Aufträge A1 bis A7):
 nichts
 
 ## Wartet auf Server
-* 002 beantwortet (003): Werte liegen vor, Server bereitet Compose, Secrets und Proxy vor. Offen: Bestätigung der Einrichtung, `/gesund` von außen nach `v0.0.1`.
+* 004: VM, Firewall, Compose, Secrets, Watchtower bereit, `kartei-db` läuft (Postgres 18.7). Release `v0.0.1` freigegeben, App-Container wird danach einmal von Hand gestartet. Offen: DNS und Proxy-Host für `kartei.amoplex.de`, `/gesund` von außen.
 * 001 lag dem Server-Koordinator nicht vor, die Fragen daraus sind über 002/003 beantwortet. Sicherung (Punkt 8) und spätere Punkte (9) in der nächsten Nachricht noch einmal nennen.
 
 ## Nächste Schritte
