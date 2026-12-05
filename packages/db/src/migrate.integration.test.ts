@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkDatabase, createDb, withUser } from './client.js';
+import { migrationsFolder } from './migrate.js';
 import { RLS_EXEMPT } from './rls.js';
 import { createTestDatabase, TEST_APP_PASSWORD, type TestDatabase } from './testing.js';
+
+const MIGRATION_COUNT = readdirSync(migrationsFolder).filter((f) => f.endsWith('.sql')).length;
 
 async function query<T extends pg.QueryResultRow>(
   url: string,
@@ -39,7 +42,7 @@ describe('runMigrations', () => {
       testDb.migrationUrl,
       'SELECT id, hash FROM drizzle.__drizzle_migrations',
     );
-    expect(first).toHaveLength(1);
+    expect(first).toHaveLength(MIGRATION_COUNT);
     await testDb.migrate();
     const second = await query(
       testDb.migrationUrl,
@@ -53,7 +56,7 @@ describe('runMigrations', () => {
     try {
       await Promise.all([other.migrate(), other.migrate()]);
       const rows = await query(other.migrationUrl, 'SELECT 1 FROM drizzle.__drizzle_migrations');
-      expect(rows).toHaveLength(1);
+      expect(rows).toHaveLength(MIGRATION_COUNT);
     } finally {
       await other.drop();
     }

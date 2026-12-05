@@ -7,29 +7,28 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrationsFolder } from './migrate.js';
 import { createTestDatabase, type TestDatabase } from './testing.js';
 
-// ADR 0002: base = highest tag v* reachable from HEAD but not pointing at HEAD.
-// Without such a tag (before v0.0.1) or without a migrations folder in it, the base is empty.
+// ADR 0002: base = highest local tag v* (by version) that does not point at HEAD. Release tags live
+// on main, so they need not be reachable from dev. Without any tag (fresh clone) the base is empty.
+// With tags but no usable base the suite fails instead of silently running against nothing.
 const git = (...args: string[]) =>
   execFileSync('git', args, { encoding: 'utf8', cwd: path.dirname(migrationsFolder) }).trim();
 
 const MIGRATIONS_PATH = 'packages/db/migrations';
-const tag = git(
-  'tag',
-  '--merged',
-  'HEAD',
-  '--no-contains',
-  'HEAD',
-  '--list',
-  'v*',
-  '--sort=-v:refname',
-)
-  .split('\n')
-  .find((t) => t !== '');
-const tagHasMigrations =
-  tag !== undefined &&
-  git('ls-tree', '--full-tree', '-r', '--name-only', tag, '--', MIGRATIONS_PATH) !== '';
-const baseTag = tagHasMigrations ? tag : undefined;
-const baseLabel = baseTag ?? 'empty (no release tag with migrations yet)';
+const splitLines = (out: string) => out.split('\n').filter((t) => t !== '');
+const atHead = new Set(splitLines(git('tag', '--points-at', 'HEAD', '--list', 'v*')));
+const tags = splitLines(git('tag', '--list', 'v*', '--sort=-v:refname'));
+const tag = tags.find((t) => !atHead.has(t));
+const baseTag = tag;
+if (tags.length > 0 && baseTag === undefined) {
+  throw new Error('Release tags exist but all point at HEAD: no base for the compatibility test');
+}
+if (
+  baseTag !== undefined &&
+  git('ls-tree', '--full-tree', '-r', '--name-only', baseTag, '--', MIGRATIONS_PATH) === ''
+) {
+  throw new Error(`Release tag ${baseTag} has no ${MIGRATIONS_PATH}: no usable base`);
+}
+const baseLabel = baseTag ?? 'empty (no release tag in this clone)';
 
 const sqlFiles = (dir: string) =>
   readdirSync(dir)
@@ -69,6 +68,30 @@ describe(`migration compatibility, base: ${baseLabel}`, () => {
       expect(res.rowCount).toBe(sqlFiles(migrationsFolder).length);
     } finally {
       await client.end();
+    }
+  });
+
+  it('lets the previous image start against the migrated database (rollback)', async () => {
+    if (baseFolder === undefined) return;
+    await testDb.migrate();
+    // The previous image runs its own migration folder: it must find nothing to do and still
+    // reach the runtime role, base-state functions and its tables.
+    await testDb.migrate({ migrationsFolder: baseFolder });
+    const client = new pg.Client({ connectionString: testDb.appUrl });
+    await client.connect();
+    try {
+      const res = await client.query('SELECT app_current_user_id() AS id');
+      expect(res.rows).toEqual([{ id: null }]);
+    } finally {
+      await client.end();
+    }
+    const admin = new pg.Client({ connectionString: testDb.migrationUrl });
+    await admin.connect();
+    try {
+      const res = await admin.query('SELECT 1 FROM drizzle.__drizzle_migrations');
+      expect(res.rowCount).toBe(sqlFiles(migrationsFolder).length);
+    } finally {
+      await admin.end();
     }
   });
 

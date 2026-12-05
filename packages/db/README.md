@@ -10,6 +10,7 @@ Datenbankzugriff, Migrationen und RLS-Grundgerüst. Verbindlich: `docs/adr/0002-
 - Das Passwort in `appUrl` darf nur druckbares ASCII enthalten (SASLprep ist nicht umgesetzt), sonst bricht `runMigrations` ab.
 - `checkDatabase(pool, timeoutMs = 2000)` liefert `{ ok }` für `/gesund`.
 - `ownedByUser(tabellenname)` und `RLS_EXEMPT` (`src/rls.ts`) für das RLS-Muster.
+- `schema` (`authUser`, `authSession`, `authAccount`, `authVerification`, `authInvitation`, `authRateLimit`, `authLockout`, `authDeletedUser`, `authSchema` für den Better-Auth-Drizzle-Adapter): Konten-Tabellen aus ADR 0012, Migration `0001_konten`. Alle stehen mit Begründung in `RLS_EXEMPT` (Zugriff nur aus `packages/auth`). Künftige Nutzertabellen verweisen mit `user_id uuid NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE` auf `auth_user` und bekommen `ownedByUser()`; ein Konto zu löschen kaskadiert auch über RLS hinweg, ohne `app.user_id`.
 - `@kartei/db/testing`: `createTestDatabase()` für Integrationstests.
 
 ## Migrationen erzeugen
