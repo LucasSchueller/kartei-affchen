@@ -122,3 +122,11 @@ Neue optionale Felder in `PresetSettingsSchema` mit Werten in `DEFAULT_SETTINGS`
 ### Nachtrag (Review M2-B1)
 
 `reviews.record` mit bereits bekannter `log.id` und **anderem Inhalt** schreibt nichts und wirft `KarteiError('conflict')`; gleicher Inhalt (tiefer Vergleich, `reviewLogEquals`) bleibt idempotent `'ok'`.
+
+### Nachtrag (Review M2-B6, Planer)
+
+* Archivierte Stapel samt Unterstapeln fehlen in Auswahl und Zählern (`deckCounts`, auch in den Zählern der Elternstapel).
+* Pausierte Karten fehlen bei `all`, `filter` und `mistakes` (wie bei `due`); zurückgestellte Karten (`buriedUntil`) sind dort enthalten, nur `due` überspringt sie.
+* „Letzte N Lerntage“ (`mistakesScope: 'days'`) schließt den heutigen Lerntag ein. Das Fenster kommt aus `config.mistakesDays`; die Option `mistakesDays` von `loadStudyContext` überschreibt es und bestimmt, wie viele Protokolle geladen werden. Fehlt beides, wirft `selectCards` `KarteiError('validation')`.
+* `dueKey` für `order: 'due'`: drei Klassen (Lernschritte, Wiederholungen, neue Karten), innerhalb der Klasse nach `due`, neue Karten gleichrangig (Gleichstand nach Gruppen- und Kartenreihenfolge). Bei `sequential` ordnet jede Gruppe für sich.
+* `sessionConfigFrom` fällt bei ausschließlich ungültigen `learningSteps` auf den Standard zurück und meldet das über den optionalen Callback `warn` (das Paket hat keine Logger-Abhängigkeit).

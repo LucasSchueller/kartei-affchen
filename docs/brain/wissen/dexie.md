@@ -12,3 +12,6 @@
 ## Leistungstest unter Last
 Der Test „5 000 Karten unter 1 s“ in `packages/storage-dexie` schlug einmal fehl, als vier Subagenten parallel bauten und testeten (CPU-Last). Einzeln lief er 4 von 4 Mal grün. Nicht abschwächen. Falls er in CI flackert: Ursache messen (Laufzeit-Verteilung) und erst dann mit Lucas über eine robustere Messung sprechen.
 * **Fehlerübersetzung in `guarded` (`store.ts`):** Ein Wrapper um Repository-Methoden darf Ergebnisse nur über `Dexie.Promise.resolve(r).then(...)` weiterreichen. Ein `.then` direkt auf dem nativen Promise einer `async`-Methode ließ die Web-Tests `useLive`/`DecksCounts`/`NotesPage` rot werden (Live-Abfragen aktualisierten sich nicht mehr).
+
+## deletedAt ist null
+* `deletedAt` und `buriedUntil`-artige Zeitstempel: `deletedAt` ist im Schema `nullable`, lebende Objekte haben `null`, nicht `undefined`. `=== undefined` filtert dann alles weg (in `packages/session/src/plan.ts` zuerst aufgefallen, alle Karten fehlten). Mit Wahrheitswert prüfen: `if (!x.deletedAt)`.

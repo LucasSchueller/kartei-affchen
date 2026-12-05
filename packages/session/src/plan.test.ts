@@ -465,6 +465,37 @@ describe('selection', () => {
   });
 });
 
+describe('sessionConfigFrom fallbacks and mistakes window', () => {
+  it('falls back to the default steps and warns if all learning steps are invalid', () => {
+    const warnings: string[] = [];
+    const c = sessionConfigFrom({ ...DEFAULT_SETTINGS, learningSteps: ['x', '0m'] }, (m) =>
+      warnings.push(m),
+    );
+    expect(c.learningStepsMs).toEqual([60_000, 600_000]);
+    expect(warnings).toHaveLength(1);
+    sessionConfigFrom(DEFAULT_SETTINGS, (m) => warnings.push(m));
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("derives the window of scope 'days' from the config and throws if there is none", async () => {
+    const deck = await mkDeck('A');
+    const old = await addCard(deck, 'old');
+    const recent = await addCard(deck, 'recent');
+    await addLog(old, '2030-06-01T10:00:00.000Z', 1);
+    await addLog(recent, '2030-06-14T10:00:00.000Z', 1);
+    const ctx = await ctxAt(NOW, { mistakesDays: 30 });
+    const c = cfg({ selection: 'mistakes', mistakesScope: 'days', mistakesDays: 7 });
+    // The loader option overrides the config window.
+    expect(ids(selectCards(deck.id, ctx, c, undefined)).sort()).toEqual([old.id, recent.id].sort());
+    const fromConfig: StudyContext = { ...ctx };
+    delete fromConfig.mistakesDays;
+    expect(ids(selectCards(deck.id, fromConfig, c, undefined))).toEqual([recent.id]);
+    const noDays = { ...c };
+    delete noDays.mistakesDays;
+    expect(() => selectCards(deck.id, fromConfig, noDays, undefined)).toThrow(/mistakesDays/);
+  });
+});
+
 describe('sessionConfigFrom', () => {
   it('counts for FSRS if due, or if the preset says so', () => {
     const s = DEFAULT_SETTINGS;

@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SETTINGS,
   buildDeckTree,
   compareByPosition,
   effectiveParents,
@@ -9,6 +10,7 @@ import {
   type Id,
   type IsoDateTime,
   type KarteiStore,
+  KarteiError,
   type Note,
   type Preset,
   type PresetSettings,
@@ -42,6 +44,8 @@ export interface StudyContext {
   logsRecent: ReviewLog[];
   /** Cards that failed in the last finished or aborted session of the root deck; null = none stored. */
   lastRunFailed: readonly Id[] | null;
+  /** Window (study days) the loader used for `logsRecent`; overrides `config.mistakesDays`. */
+  mistakesDays?: number;
   user: UserSettings;
   now: IsoDateTime;
   timezone: string;
@@ -66,7 +70,8 @@ function shiftDay(day: string, n: number): string {
 /**
  * Reads all data needed for planning. Works offline (local store only). Runs inside `live`
  * queries: keep it a plain await chain over store calls (docs/brain/wissen/dexie.md).
- * `o.rootDeckId` loads the failed cards of the last run, `o.mistakesDays` the recent logs.
+ * `o.rootDeckId` loads the failed cards of the last run, `o.mistakesDays` the recent logs
+ * (pass `config.mistakesDays`; the value also overrides the window used by `selectCards`).
  */
 export async function loadStudyContext(
   store: KarteiStore,
@@ -104,6 +109,7 @@ export async function loadStudyContext(
     logsToday,
     logsRecent,
     lastRunFailed,
+    ...(o.mistakesDays !== undefined ? { mistakesDays: o.mistakesDays } : {}),
     user,
     now: nowIso,
     timezone,
@@ -127,10 +133,18 @@ function stepMs(step: string): number | null {
 }
 
 /** Frozen session configuration from the resolved settings of the root deck (ADR 0008). */
-export function sessionConfigFrom(settings: PresetSettings): SessionConfig {
-  const steps = (settings.learningSteps ?? ['1m', '10m'])
+export function sessionConfigFrom(
+  settings: PresetSettings,
+  warn?: (message: string) => void,
+): SessionConfig {
+  const defaults = DEFAULT_SETTINGS.learningSteps ?? ['1m', '10m'];
+  let steps = (settings.learningSteps ?? defaults)
     .map(stepMs)
     .filter((x): x is number => x !== null);
+  if (steps.length === 0) {
+    warn?.('All learningSteps are invalid, falling back to the default steps');
+    steps = defaults.map(stepMs).filter((x): x is number => x !== null);
+  }
   return {
     selection: settings.selection,
     order: settings.order,
@@ -339,7 +353,15 @@ export function selectCards(
       if ((config.mistakesScope ?? 'lastRun') === 'lastRun') {
         for (const id of c.lastRunFailed ?? []) failed.add(id);
       } else {
-        for (const log of effectiveLogs(c.logsRecent)) if (log.rating === 1) failed.add(log.cardId);
+        const days = c.mistakesDays ?? config.mistakesDays;
+        if (days === undefined || !(days > 0)) {
+          throw new KarteiError('validation', "mistakesScope 'days' needs a positive mistakesDays");
+        }
+        const opts = dayOptionsOf(c);
+        const since = Date.parse(studyDayStart(shiftDay(studyDay(c.now, opts), days - 1), opts));
+        for (const log of effectiveLogs(c.logsRecent)) {
+          if (log.rating === 1 && Date.parse(log.at) >= since) failed.add(log.cardId);
+        }
       }
       return pool.filter((card) => failed.has(card.id));
     }
