@@ -20,5 +20,9 @@
     "lint": "eslint .",
     "test": "vitest run --root . --config ../../vitest.config.unit.ts --passWithNoTests",
     "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests"
+  },
+  "dependencies": {
+    "uuid": "^14.0.3",
+    "zod": "^4.6.7"
   }
 }

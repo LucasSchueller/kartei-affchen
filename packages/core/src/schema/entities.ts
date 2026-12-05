@@ -1,0 +1,213 @@
+import { z } from 'zod';
+import {
+  IdSchema,
+  IsoDateSchema,
+  IsoDateTimeSchema,
+  SourceRefSchema,
+  TierSchema,
+  timestampShape,
+} from './common.js';
+import { PartialPresetSettingsSchema } from './settings.js';
+
+export const DeckSchema = z.looseObject({
+  id: IdSchema,
+  parentId: IdSchema.nullable(),
+  name: z.string().min(1),
+  /** Fractional index, compare by code units. */
+  position: z.string().min(1),
+  color: z.string().optional(),
+  icon: z.string().optional(),
+  /** null = inherit from parent deck. */
+  presetId: IdSchema.nullable(),
+  overrides: PartialPresetSettingsSchema.optional(),
+  description: z.string().optional(),
+  ...timestampShape,
+});
+export type Deck = z.infer<typeof DeckSchema>;
+
+export const PresetSchema = z.looseObject({
+  id: IdSchema,
+  name: z.string().min(1),
+  settings: PartialPresetSettingsSchema,
+  ...timestampShape,
+});
+export type Preset = z.infer<typeof PresetSchema>;
+
+export const NoteSchema = z.looseObject({
+  id: IdSchema,
+  deckId: IdSchema,
+  type: z.string().min(1),
+  typeVersion: z.number().int().nonnegative(),
+  fields: z.record(z.string(), z.unknown()),
+  tags: z.array(z.string()),
+  tier: TierSchema,
+  sources: z.array(SourceRefSchema),
+  externalId: z.string().optional(),
+  license: z.string().optional(),
+  extra: z.string().optional(),
+  annotation: z.string().optional(),
+  ...timestampShape,
+});
+export type Note = z.infer<typeof NoteSchema>;
+
+/** ts-fsrs card without cardId, times as ISO strings (ADR 0007). */
+export const CardScheduleSchema = z.looseObject({
+  due: IsoDateTimeSchema,
+  lastReview: IsoDateTimeSchema.nullable(),
+  stability: z.number().nonnegative(),
+  difficulty: z.number().nonnegative(),
+  state: z.number().int().min(0).max(3),
+  status: z.enum(['new', 'learning', 'review']),
+  reps: z.number().int().nonnegative(),
+  lapses: z.number().int().nonnegative(),
+  scheduledDays: z.number().nonnegative(),
+  learningStep: z.number().int().nonnegative(),
+});
+export type CardSchedule = z.infer<typeof CardScheduleSchema>;
+
+export const CardSchema = z.looseObject({
+  id: IdSchema,
+  noteId: IdSchema,
+  ordinal: z.number().int().nonnegative(),
+  /** Fractional index, compare by code units. */
+  position: z.string().min(1),
+  schedule: CardScheduleSchema,
+  suspended: z.boolean(),
+  buriedUntil: IsoDateTimeSchema.optional(),
+  flags: z.array(z.string()).optional(),
+  subItems: z
+    .record(
+      z.string(),
+      z.object({
+        lastFailed: IsoDateTimeSchema.optional(),
+        failCount: z.number().int().nonnegative(),
+      }),
+    )
+    .optional(),
+  ...timestampShape,
+});
+export type Card = z.infer<typeof CardSchema>;
+
+export const SchedulerSnapshotSchema = z.looseObject({
+  model: z.literal('FSRS-6'),
+  adapter: z.literal(1),
+  desiredRetention: z.number().min(0.7).max(0.97),
+  learningSteps: z.array(z.string()),
+  relearningSteps: z.array(z.string()),
+  maximumInterval: z.number().int().positive(),
+  enableFuzz: z.boolean(),
+  /** null = default weights. */
+  weightsId: z.string().nullable(),
+});
+export type SchedulerSnapshot = z.infer<typeof SchedulerSnapshotSchema>;
+
+/** Immutable: only id and at, no updatedAt/deletedAt (ADR 0005). */
+export const ReviewLogSchema = z.looseObject({
+  id: IdSchema,
+  cardId: IdSchema,
+  at: IsoDateTimeSchema,
+  rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  durationMs: z.number().int().nonnegative(),
+  mode: z.enum(['scheduled', 'offSchedule', 'exam', 'retryRound']),
+  countedForFsrs: z.boolean(),
+  failedSubItems: z.array(z.string()).optional(),
+  fsrsBefore: CardScheduleSchema,
+  fsrsAfter: CardScheduleSchema,
+  scheduler: SchedulerSnapshotSchema,
+  deviceId: IdSchema,
+});
+export type ReviewLog = z.infer<typeof ReviewLogSchema>;
+
+export const UserSettingsSchema = z.looseObject({
+  dayStartHour: z.number().int().min(0).max(23),
+  /** null = device time zone. */
+  timezone: z.string().nullable(),
+  defaultPresetId: IdSchema.nullable(),
+  updatedAt: IsoDateTimeSchema,
+});
+export type UserSettings = z.infer<typeof UserSettingsSchema>;
+
+export const DEFAULT_USER_SETTINGS = {
+  dayStartHour: 4,
+  timezone: null,
+  defaultPresetId: null,
+} as const;
+
+export const SourceSchema = z.looseObject({
+  id: IdSchema,
+  short: z.string().min(1),
+  title: z.string(),
+  edition: z.string().optional(),
+  year: z.number().int().optional(),
+  pageOffset: z.number().int().optional(),
+  version: z.string().optional(),
+  license: z.string().optional(),
+  ...timestampShape,
+});
+export type Source = z.infer<typeof SourceSchema>;
+
+export const LinkSchema = z.looseObject({
+  id: IdSchema,
+  fromNoteId: IdSchema,
+  to: z.object({
+    noteId: IdSchema.optional(),
+    deckId: IdSchema.optional(),
+    tag: z.string().optional(),
+  }),
+  kind: z.string().min(1),
+  note: z.string().optional(),
+  ...timestampShape,
+});
+export type Link = z.infer<typeof LinkSchema>;
+
+export const GlossarySchema = z.looseObject({
+  id: IdSchema,
+  name: z.string().min(1),
+  description: z.string().optional(),
+  ...timestampShape,
+});
+export type Glossary = z.infer<typeof GlossarySchema>;
+
+export const GlossaryEntrySchema = z.looseObject({
+  id: IdSchema,
+  glossaryId: IdSchema,
+  term: z.string().min(1),
+  synonyms: z.array(z.string()),
+  latin: z.string().optional(),
+  short: z.string(),
+  long: z.string().optional(),
+  sources: z.array(SourceRefSchema),
+  image: IdSchema.optional(),
+  ...timestampShape,
+});
+export type GlossaryEntry = z.infer<typeof GlossaryEntrySchema>;
+
+export const ExamSchema = z.looseObject({
+  id: IdSchema,
+  name: z.string().min(1),
+  date: IsoDateSchema,
+  scope: z.object({ deckIds: z.array(IdSchema), query: z.string().optional() }),
+  targetRetention: z.number().min(0.7).max(0.99),
+  ...timestampShape,
+});
+export type Exam = z.infer<typeof ExamSchema>;
+
+export const DayPlanSchema = z.looseObject({
+  id: IdSchema,
+  date: IsoDateSchema,
+  kind: z.string().min(1),
+  minutes: z.number().nonnegative(),
+  ...timestampShape,
+});
+export type DayPlan = z.infer<typeof DayPlanSchema>;
+
+export const MediaSchema = z.looseObject({
+  id: IdSchema,
+  mime: z.string().min(1),
+  hash: z.string().min(1),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+  license: z.string().optional(),
+  ...timestampShape,
+});
+export type Media = z.infer<typeof MediaSchema>;
