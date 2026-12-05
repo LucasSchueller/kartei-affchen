@@ -239,3 +239,13 @@ Felder bleiben Markdown-Textfelder mit typbezogener Werkzeugleiste (Lücke, Bild
 
 - `media.put` auf eine weich gelöschte ID liefert den vorhandenen, gelöschten Datensatz unverändert zurück (idempotent über `id`); `media.get` blendet ihn aus. In M3 gibt es kein Löschen von Medien, der Fall tritt also erst mit Aufräumjob und Sync (M7) auf. Dort entscheiden: Wiederherstellen (`deletedAt` zurücksetzen) oder neue Kodierung ablehnen.
 - Der Kern kennt kein DOM: `MediaRepository` nimmt und liefert das minimale `BlobLike` (`size`, `type`, `arrayBuffer()`); Dexie und Web verwenden echte `Blob`s.
+
+## Nachtrag: Antworten Melli
+
+Mellis Antworten ersetzen die Annahmen aus `docs/brain/offene-fragen.md`:
+
+- **Bildverdeckung „Erkunden“:** Markierte Felder (nicht gewusst) empfehlen „Nochmal“ (`onReveal({ suggested: 'fail' })`, sobald mindestens ein Feld markiert ist, sonst keine Empfehlung; spätere Änderungen der Markierung aktualisieren sie). Die Bewertung bleibt bei Melli.
+- **Fehlerrunde der Bildverdeckung:** Alle Felder sind verdeckt; frühere Fehler bleiben dezent hervorgehoben. `initialExplore` hat deshalb keine Parameter für Modus und Vormarkierungen mehr.
+- **Lückentext „alle in einer Karte“:** Lücken lassen sich einzeln aufdecken (Tippen, Tab, Enter). `@kartei/content` bekam dafür `RenderOptions.cloze.revealed` und `data-cloze-index` (nur in diesem Modus, die übrige Ausgabe bleibt gleich). Neu: `CardTypeView.usesReview(card)`, damit nur die Karte `all` die eigene Ansicht nutzt, `c<N>` bleiben in der Textansicht.
+- **Bewertungsschema:** `DEFAULT_SETTINGS.ratingScheme` ist `binary` (2 Tasten). Gespeicherte Werte ändern wir nicht; Presets, die den Schlüssel nie gesetzt hatten, folgen aber dem neuen Standard. Vier Tasten und fünf Stufen bleiben pro Preset wählbar.
+- **Fehlerrunde beenden:** Geht jederzeit über „Zurück“. Der Snapshot hält die Fehlerliste, die Sitzung wird als unterbrochen angeboten und zählt für „Nur Fehler“ (Abnahmeszenario 4); dazu war keine Änderung nötig.

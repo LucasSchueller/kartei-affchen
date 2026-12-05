@@ -9,15 +9,10 @@
 - 2026-12-05 · Melli · Passt ein Tagesbeginn um 4 Uhr (Lerntag-Grenze für Fälligkeit und Tageslimits) zu Nacht- und Schichtdiensten? Einstellbar ist er ohnehin (ADR 0007).
 - 2026-12-05 · Melli · Mellis Sprach-Transkript bricht bei den Verknüpfungen ab. Welche Wünsche kamen danach noch?
 - 2026-12-05 · Melli · Hauptgerät zum Lernen (iPad, iPhone oder Laptop)?
-- 2026-12-05 · Melli · Reichen zwei Bewertungstasten (gekonnt, nicht gekonnt)?
-- 2026-12-05 · Melli · Soll im Bildverdeckungs-Modus „Erkunden“ jedes Feld einzeln als nicht gewusst markiert werden können?
 - 2026-12-05 · Melli · Standardquelle für Glossar-Erklärungen?
 - 2026-12-05 · Melli · Läuft Anki während des Umstiegs parallel weiter oder gibt es einen Stichtag?
 - 2026-12-05 · Melli · (M3) Auswahlfragen: Soll die App nach „Prüfen“ selbst bewerten, oder reicht eine hervorgehobene Empfehlung, die du mit einem Tipp bestätigst? Annahme: Empfehlung, Bewertung bleibt bei dir.
 - 2026-12-05 · Melli · (M3) Multiple Choice: Zählt eine teilweise richtige Antwort als falsch? Annahme: ja, alles oder nichts; Empfehlung „Nochmal“.
-- 2026-12-05 · Melli · (M3) Bildverdeckung „Erkunden“: Ist „aufgedecktes Feld noch einmal antippen = nicht gewusst“ verständlich, und sollen markierte Felder automatisch „Nochmal“ empfehlen? Annahme: verständlich, keine automatische Empfehlung.
-- 2026-12-05 · Melli · (M3) Fehlerrunde bei Bildverdeckung: Nur die als falsch markierten Felder verdecken und den Rest zeigen? Annahme: ja.
-- 2026-12-05 · Melli · (M3) Lückentext „alle in einer Karte“: Lücken einzeln antippen und aufdecken wie bei der Bildverdeckung? Annahme: in M3 alle auf einmal, einzeln als späterer Wunsch.
 - 2026-12-05 · Melli · (M3) „Ebenen lernen“: Ist „nur Kern lernen“ als Filter der Sitzung gemeint, oder soll Vertiefung nur ausgeblendet angezeigt werden? Annahme: Filter der Sitzung und des Zählers.
 - 2026-12-05 · Melli/Lucas · (M3) Lernkarten (Lernschritt, Neu-Lernen) einer ausgeblendeten Ebene bleiben unbegrenzt überfällig, bis die Ebene wieder sichtbar ist. Ist das gewollt? Annahme: ja.
 - 2026-12-05 · Lucas · Mailanbieter (Kriterien in Konzept 9.4), wird später entschieden.
@@ -25,6 +20,10 @@
 
 ## Beantwortet
 
+- 2026-12-05 · Melli · Zwei Bewertungstasten (gekonnt, nicht gewusst) reichen und sind der Standard; vier Tasten und fünf Stufen bleiben pro Preset wählbar (ADR 0010, Nachtrag „Antworten Melli“).
+- 2026-12-05 · Melli · Bildverdeckung „Erkunden“: jedes Feld einzeln als nicht gewusst markieren ist verständlich; markierte Felder empfehlen automatisch „Nochmal“.
+- 2026-12-05 · Melli · Fehlerrunde bei Bildverdeckung: alle Felder verdeckt, nicht nur die markierten; frühere Fehler bleiben dezent hervorgehoben.
+- 2026-12-05 · Melli · Lückentext „alle Lücken in einer Karte“: Lücken einzeln antippen und aufdecken, „Aufdecken“ öffnet alle.
 - 2026-12-05 · Lucas · `konva` und `react-konva` (MIT) als Abhängigkeiten nur im Editor-Chunk? Ja (Plan M3, Frage 7).
 - 2026-12-05 · Lucas · TipTap erst in M8, in M3 Markdown-Textfelder mit Werkzeugleiste? Ja (Plan M3, Frage 8, ADR 0010 Abschnitt 10).
 - 2026-12-05 · Lucas · Bilder höchstens 2560 px lange Kante, WebP 0,85 (Ausweichweg JPEG)? Ja (Plan M3, Frage 9).
