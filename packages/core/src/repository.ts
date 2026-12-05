@@ -1,0 +1,138 @@
+import type { Id, IsoDateTime } from './schema/common.js';
+import type {
+  Card,
+  CardSchedule,
+  Deck,
+  Note,
+  Preset,
+  ReviewLog,
+  UserSettings,
+} from './schema/entities.js';
+
+const SCHEDULE_FIELDS = [
+  'due',
+  'lastReview',
+  'stability',
+  'difficulty',
+  'state',
+  'status',
+  'reps',
+  'lapses',
+  'scheduledDays',
+  'learningStep',
+] as const satisfies readonly (keyof CardSchedule)[];
+
+/** Equality used by `reviews.record` for `expectedBefore`: all known schedule fields. */
+export function scheduleEquals(a: CardSchedule, b: CardSchedule): boolean {
+  return SCHEDULE_FIELDS.every((k) => a[k] === b[k]);
+}
+
+/** Managed by the store: never part of an input or patch. */
+type Managed = 'id' | 'createdAt' | 'updatedAt' | 'deletedAt';
+
+/** Fields to change; unknown fields of stored objects are preserved (ADR 0005). */
+export type Patch<T> = Partial<OmitKnown<T, Managed>>;
+
+/** Omit that keeps the known keys of loose (index-signature) schema types. */
+export type OmitKnown<T, K extends PropertyKey> = {
+  [P in keyof T as string extends P ? never : P extends K ? never : P]: T[P];
+};
+
+/** Input for creation; `id` optional (store generates a UUIDv7). */
+export type NewEntity<T, Optional extends keyof T = never> = OmitKnown<T, Managed | Optional> &
+  Partial<Pick<T, Optional>> & { id?: Id };
+
+export interface Subscribable<T> {
+  subscribe(o: { next(v: T): void; error?(e: unknown): void }): { unsubscribe(): void };
+}
+
+/** Card to keep for a note, from `generateCards` of the card type. */
+export interface CardSpec {
+  ordinal: number;
+  key: string;
+}
+
+/** Lists return live (not soft-deleted) objects; `get` returns undefined if missing or deleted. */
+export interface DeckRepository {
+  list(): Promise<Deck[]>;
+  get(id: Id): Promise<Deck | undefined>;
+  /** `position` optional: appended after the last sibling. */
+  create(input: NewEntity<Deck, 'position' | 'presetId' | 'archived'>): Promise<Deck>;
+  /** parentId and position change only via `move`. */
+  update(id: Id, patch: Omit<Patch<Deck>, 'parentId' | 'position'>): Promise<Deck>;
+  /** Changes parentId and position of exactly this deck; rejects moves into the own subtree. */
+  move(id: Id, parentId: Id | null, position: string): Promise<Deck>;
+  /** Cascades to sub-decks, notes and cards in one transaction. */
+  softDelete(id: Id): Promise<void>;
+}
+
+export interface PresetRepository {
+  list(): Promise<Preset[]>;
+  get(id: Id): Promise<Preset | undefined>;
+  create(input: NewEntity<Preset>): Promise<Preset>;
+  update(id: Id, patch: Patch<Preset>): Promise<Preset>;
+  softDelete(id: Id): Promise<void>;
+}
+
+export interface NoteWithCards {
+  note: Note;
+  cards: Card[];
+}
+
+export interface NoteRepository {
+  get(id: Id): Promise<Note | undefined>;
+  listByDecks(deckIds: readonly Id[]): Promise<Note[]>;
+  /** Creates the note and one card per spec (id = cardIdFor(noteId, key)). */
+  create(
+    input: NewEntity<Note, 'extra' | 'annotation'>,
+    cardSpecs: readonly CardSpec[],
+  ): Promise<NoteWithCards>;
+  /** Reconciles cards: creates new ones, soft-deletes dropped ones, restores reappearing ones. */
+  update(id: Id, patch: Patch<Note>, cardSpecs: readonly CardSpec[]): Promise<NoteWithCards>;
+  /** Cascades to the note's cards. */
+  softDelete(id: Id): Promise<void>;
+}
+
+export interface CardRepository {
+  get(id: Id): Promise<Card | undefined>;
+  listByNotes(noteIds: readonly Id[]): Promise<Card[]>;
+  /** Not for `schedule` (use setSchedule) or `noteId`/`ordinal`. */
+  update(id: Id, patch: Omit<Patch<Card>, 'schedule' | 'noteId' | 'ordinal'>): Promise<Card>;
+  setSchedule(id: Id, schedule: CardSchedule): Promise<Card>;
+}
+
+export interface ReviewLogRepository {
+  listByCard(cardId: Id): Promise<ReviewLog[]>;
+  /** Logs with `at` >= atIso, ascending by (at, id). */
+  listSince(atIso: IsoDateTime): Promise<ReviewLog[]>;
+  /**
+   * Atomically stores the log and sets the card schedule to `after`, if the stored schedule
+   * still equals `expectedBefore` according to `scheduleEquals` (all known schedule fields,
+   * times compared as strings; unknown fields are ignored); otherwise writes nothing and
+   * returns 'stale'. Compare-and-set, so two tabs reviewing the same card cannot both win.
+   */
+  record(
+    log: ReviewLog,
+    after: CardSchedule,
+    expectedBefore: CardSchedule,
+  ): Promise<'ok' | 'stale'>;
+}
+
+export interface SettingsRepository {
+  getUser(): Promise<UserSettings>;
+  updateUser(patch: Partial<Omit<UserSettings, 'updatedAt'>>): Promise<UserSettings>;
+  /** UUIDv7, created on first call and stored locally. */
+  getDeviceId(): Promise<Id>;
+}
+
+export interface KarteiStore {
+  decks: DeckRepository;
+  presets: PresetRepository;
+  notes: NoteRepository;
+  cards: CardRepository;
+  reviews: ReviewLogRepository;
+  settings: SettingsRepository;
+  /** Re-runs the query after relevant writes (also from other tabs) and emits the result. */
+  live<T>(query: () => Promise<T>): Subscribable<T>;
+  close(): void;
+}

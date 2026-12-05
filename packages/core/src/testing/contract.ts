@@ -1,0 +1,182 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { cardIdFor, newId } from '../ids.js';
+import { scheduleEquals, type KarteiStore } from '../repository.js';
+import type { CardSchedule, ReviewLog } from '../schema/entities.js';
+
+const baseNote = (deckId: string) => ({
+  deckId,
+  type: 'basic',
+  typeVersion: 1,
+  fields: { front: 'f', back: 'b' },
+  tags: [],
+  tier: 'kern' as const,
+  sources: [],
+});
+
+/**
+ * Contract tests every KarteiStore implementation must pass (Dexie in A7, SQLite later).
+ * `createStore` must return a fresh, empty store for every call.
+ */
+export function describeKarteiStoreContract(createStore: () => Promise<KarteiStore>): void {
+  describe('KarteiStore contract', () => {
+    let store: KarteiStore;
+    beforeEach(async () => {
+      store = await createStore();
+      return () => store.close();
+    });
+
+    describe('decks', () => {
+      it('creates, gets and lists decks with managed fields', async () => {
+        const d = await store.decks.create({ parentId: null, name: 'A' });
+        expect(d.deletedAt).toBeNull();
+        expect(d.position.length).toBeGreaterThan(0);
+        expect(await store.decks.get(d.id)).toEqual(d);
+        expect((await store.decks.list()).map((x) => x.id)).toEqual([d.id]);
+      });
+
+      it('update bumps updatedAt and keeps unrelated fields', async () => {
+        const d = await store.decks.create({ parentId: null, name: 'A', color: '#fff' });
+        const u = await store.decks.update(d.id, { name: 'B' });
+        expect(u.name).toBe('B');
+        expect(u.color).toBe('#fff');
+        expect(u.updatedAt >= d.updatedAt).toBe(true);
+      });
+
+      it('move changes exactly parentId and position of the moved deck', async () => {
+        const a = await store.decks.create({ parentId: null, name: 'A' });
+        const b = await store.decks.create({ parentId: null, name: 'B' });
+        const c = await store.decks.create({ parentId: a.id, name: 'C' });
+        const moved = await store.decks.move(c.id, b.id, 'a5');
+        expect(moved.parentId).toBe(b.id);
+        expect(moved.position).toBe('a5');
+        expect(moved.name).toBe('C');
+        expect(await store.decks.get(a.id)).toEqual(a);
+        expect(await store.decks.get(b.id)).toEqual(b);
+      });
+
+      it('move rejects the own subtree', async () => {
+        const a = await store.decks.create({ parentId: null, name: 'A' });
+        const b = await store.decks.create({ parentId: a.id, name: 'B' });
+        await expect(store.decks.move(a.id, b.id, 'a0')).rejects.toBeDefined();
+        await expect(store.decks.move(a.id, a.id, 'a0')).rejects.toBeDefined();
+        expect((await store.decks.get(a.id))?.parentId).toBeNull();
+      });
+
+      it('softDelete cascades to sub-decks, notes and cards and hides them', async () => {
+        const a = await store.decks.create({ parentId: null, name: 'A' });
+        const b = await store.decks.create({ parentId: a.id, name: 'B' });
+        const other = await store.decks.create({ parentId: null, name: 'Other' });
+        const n = await store.notes.create(baseNote(b.id), [{ ordinal: 1, key: 'fwd' }]);
+        const keep = await store.notes.create(baseNote(other.id), [{ ordinal: 1, key: 'fwd' }]);
+        await store.decks.softDelete(a.id);
+        expect(await store.decks.get(a.id)).toBeUndefined();
+        expect(await store.decks.get(b.id)).toBeUndefined();
+        expect((await store.decks.list()).map((x) => x.id)).toEqual([other.id]);
+        expect(await store.notes.get(n.note.id)).toBeUndefined();
+        expect(await store.notes.listByDecks([b.id])).toEqual([]);
+        expect(await store.cards.listByNotes([n.note.id])).toEqual([]);
+        expect(await store.cards.listByNotes([keep.note.id])).toHaveLength(1);
+      });
+    });
+
+    describe('notes and cards', () => {
+      it('create makes one card per spec with deterministic ids', async () => {
+        const d = await store.decks.create({ parentId: null, name: 'A' });
+        const { note, cards } = await store.notes.create(baseNote(d.id), [
+          { ordinal: 1, key: 'fwd' },
+          { ordinal: 2, key: 'rev' },
+        ]);
+        expect(cards.map((c) => c.id).sort()).toEqual(
+          [cardIdFor(note.id, 'fwd'), cardIdFor(note.id, 'rev')].sort(),
+        );
+        expect(await store.cards.listByNotes([note.id])).toHaveLength(2);
+      });
+
+      it('update drops, restores and adds cards while keeping ids', async () => {
+        const d = await store.decks.create({ parentId: null, name: 'A' });
+        const { note } = await store.notes.create(baseNote(d.id), [
+          { ordinal: 1, key: 'fwd' },
+          { ordinal: 2, key: 'rev' },
+        ]);
+        await store.notes.update(note.id, { tags: ['x'] }, [{ ordinal: 1, key: 'fwd' }]);
+        const afterDrop = await store.cards.listByNotes([note.id]);
+        expect(afterDrop.map((c) => c.id)).toEqual([cardIdFor(note.id, 'fwd')]);
+        const res = await store.notes.update(note.id, {}, [
+          { ordinal: 1, key: 'fwd' },
+          { ordinal: 2, key: 'rev' },
+        ]);
+        expect(res.note.tags).toEqual(['x']);
+        expect(await store.cards.listByNotes([note.id])).toHaveLength(2);
+      });
+    });
+
+    describe('reviews.record', () => {
+      async function setup() {
+        const d = await store.decks.create({ parentId: null, name: 'A' });
+        const { cards } = await store.notes.create(baseNote(d.id), [{ ordinal: 1, key: 'fwd' }]);
+        const card = cards[0]!;
+        const before = card.schedule;
+        const after: CardSchedule = {
+          ...before,
+          reps: before.reps + 1,
+          lastReview: '2026-01-02T10:00:00.000Z',
+          due: '2026-01-03T10:00:00.000Z',
+          status: 'review',
+          state: 2,
+        };
+        const log = (b: CardSchedule, a: CardSchedule): ReviewLog => ({
+          id: newId(),
+          cardId: card.id,
+          at: '2026-01-02T10:00:00.000Z',
+          rating: 3,
+          durationMs: 1000,
+          mode: 'scheduled',
+          countedForFsrs: true,
+          kind: 'review',
+          fsrsBefore: b,
+          fsrsAfter: a,
+          scheduler: {
+            model: 'FSRS-6',
+            adapter: 1,
+            desiredRetention: 0.9,
+            learningSteps: [],
+            relearningSteps: [],
+            maximumInterval: 36500,
+            enableFuzz: false,
+            weightsId: null,
+          },
+          deviceId: newId(),
+        });
+        return { card, before, after, log };
+      }
+
+      it("returns 'ok', stores log and schedule atomically", async () => {
+        const { card, before, after, log } = await setup();
+        const l = log(before, after);
+        expect(await store.reviews.record(l, after, before)).toBe('ok');
+        expect(scheduleEquals((await store.cards.get(card.id))!.schedule, after)).toBe(true);
+        expect((await store.reviews.listByCard(card.id)).map((x) => x.id)).toEqual([l.id]);
+        const since = await store.reviews.listSince('2026-01-01T00:00:00.000Z');
+        expect(since.map((x) => x.id)).toEqual([l.id]);
+        expect(await store.reviews.listSince('2026-01-03T00:00:00.000Z')).toEqual([]);
+      });
+
+      it("returns 'stale' and writes nothing if the schedule changed meanwhile", async () => {
+        const { card, before, after, log } = await setup();
+        expect(await store.reviews.record(log(before, after), after, before)).toBe('ok');
+        const second: CardSchedule = { ...after, reps: after.reps + 1 };
+        // expectedBefore is the old state, but the stored one already moved on
+        expect(await store.reviews.record(log(before, second), second, before)).toBe('stale');
+        expect(scheduleEquals((await store.cards.get(card.id))!.schedule, after)).toBe(true);
+        expect(await store.reviews.listByCard(card.id)).toHaveLength(1);
+      });
+    });
+
+    describe('settings', () => {
+      it('returns a stable device id', async () => {
+        const id = await store.settings.getDeviceId();
+        expect(await store.settings.getDeviceId()).toBe(id);
+      });
+    });
+  });
+}
