@@ -302,7 +302,6 @@ function SessionView({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // markUndone only reads the controller, which is the effect's single dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controller]);
 
   const errorCode = state.status === 'error' ? state.code : null;
