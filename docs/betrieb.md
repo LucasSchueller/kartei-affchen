@@ -11,6 +11,12 @@ Was der Server braucht, um Kartei-Äffchen zu betreiben. Ausführliche Begründu
 
 Nur `kartei-app` wird vom Reverse Proxy angesprochen (`kartei.amoplex.de` → Port 3000, TLS am Proxy). Watchtower aktualisiert nur `kartei-app`.
 
+## Image-Tags, Deployment und Rollback
+
+Der Workflow `.github/workflows/release.yml` läuft bei Push auf `main` und manuell. Er pusht nach grünem Smoke-Test genau das getestete Image mit drei Tags, `latest` zuletzt: `sha-<7 Zeichen>`, `<version>` (aus `package.json`) und `latest`. Watchtower beobachtet `latest`. Ein manueller Lauf pusht nie. Die Version in `/gesund` lautet `<version>+<sha7>`.
+
+Rollback: im Compose-File auf dem Server das Image von `:latest` auf ein älteres `:sha-<kurz>` (oder `:<version>`) setzen und `docker compose up -d kartei-app` ausführen. Das ist wegen „erweitern, dann aufräumen“ (ADR 0002) mit der migrierten Datenbank verträglich. Watchtower dabei für `kartei-app` pausieren, sonst holt es wieder `latest`. Danach den Fehler auf einem Feature-Branch beheben und über `dev` neu releasen.
+
 ## Pfade
 
 | Pfad | Zweck |
