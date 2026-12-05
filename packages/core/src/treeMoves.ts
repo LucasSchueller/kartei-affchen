@@ -1,4 +1,7 @@
-import { positionBetween, type Deck, type DeckTreeNode, type Id } from '@kartei/core';
+import { positionBetween } from './positions.js';
+import type { Id } from './schema/common.js';
+import type { Deck } from './schema/entities.js';
+import type { DeckTreeNode } from './tree.js';
 
 /** One visible row of the flattened (pre-order) deck tree. */
 export interface FlatItem {

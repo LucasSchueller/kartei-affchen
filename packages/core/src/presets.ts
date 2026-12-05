@@ -98,3 +98,54 @@ export function resolveAllSettings(
   for (const id of decks.keys()) result.set(id, finish(resolve(id)));
   return result;
 }
+
+/** Where an effective setting value comes from (ADR 0005). */
+export type SettingSource =
+  | { kind: 'default' }
+  | { kind: 'preset'; presetId: Id; viaDeckId: Id | null }
+  | { kind: 'override'; deckId: Id };
+
+/**
+ * Effective settings plus the origin of each value, following the rules of `resolveSettings`.
+ * `viaDeckId` is the ancestor deck whose preset applies (null for the default preset and
+ * for the target deck's own preset).
+ */
+export function explainSettings(
+  deckId: Id,
+  decks: ReadonlyMap<Id, Deck>,
+  presets: ReadonlyMap<Id, Preset>,
+  defaultPresetId: Id | null,
+): { [K in keyof PresetSettings]-?: { value: PresetSettings[K]; source: SettingSource } } {
+  const values = resolveSettings(deckId, decks, presets, defaultPresetId) as Record<
+    string,
+    unknown
+  >;
+  const chain: Deck[] = [];
+  let cur = decks.get(deckId);
+  while (cur) {
+    chain.push(cur);
+    const parentId = effectiveParentId(cur, decks);
+    cur = parentId === null ? undefined : decks.get(parentId);
+  }
+  const fromPreset = (preset: Preset, viaDeckId: Id | null): Map<string, SettingSource> => {
+    const m = new Map<string, SettingSource>();
+    for (const k of Object.keys(defined(preset.settings))) {
+      m.set(k, { kind: 'preset', presetId: preset.id, viaDeckId });
+    }
+    return m;
+  };
+  const dp = livePreset(presets, defaultPresetId);
+  let sources = dp ? fromPreset(dp, null) : new Map<string, SettingSource>();
+  for (const deck of chain.reverse()) {
+    const preset = livePreset(presets, deck.presetId);
+    sources = preset ? fromPreset(preset, deck.id === deckId ? null : deck.id) : new Map(sources);
+    for (const k of Object.keys(defined(deck.overrides))) {
+      sources.set(k, { kind: 'override', deckId: deck.id });
+    }
+  }
+  const out: Record<string, { value: unknown; source: SettingSource }> = {};
+  for (const [k, value] of Object.entries(values)) {
+    out[k] = { value, source: sources.get(k) ?? { kind: 'default' } };
+  }
+  return out as ReturnType<typeof explainSettings>;
+}

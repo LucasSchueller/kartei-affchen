@@ -12,7 +12,7 @@ import {
   positionForPlan,
   type KeyboardMove,
   type MovePlan,
-} from './treeMoves';
+} from '@kartei/core';
 
 function useMinute(): number {
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
