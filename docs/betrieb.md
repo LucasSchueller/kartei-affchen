@@ -1,0 +1,57 @@
+# Betrieb
+
+Was der Server braucht, um Kartei-Äffchen zu betreiben. Ausführliche Begründungen stehen in `docs/konzept.md` Abschnitt 9. Diese Datei wird bei jeder neuen Umgebungsvariable oder Betriebsänderung mitgepflegt.
+
+## Container
+
+| Dienst | Image | Intern | Speichergrenze | Volume |
+|---|---|---|---|---|
+| `kartei-app` | `ghcr.io/lucasschueller/kartei-affchen:latest` | http auf Port 3000 | 768 MB | `media` → `/data/media` |
+| `kartei-db` | `postgres:18` | Port 5432, nur im Compose-Netz | 1 GB | `pgdata` |
+
+Nur `kartei-app` wird vom Reverse Proxy angesprochen (`kartei.amoplex.de` → Port 3000, TLS am Proxy). Watchtower aktualisiert nur `kartei-app`.
+
+## Pfade
+
+| Pfad | Zweck |
+|---|---|
+| `/` | Web-App (PWA) |
+| `/api/*` | Schnittstellen (Auth, Sync, Medien, Export) |
+| `/gesund` | Gesundheitsprüfung, liefert Status, Datenbank erreichbar, freien Platz, Version |
+| `/.well-known/apple-app-site-association` | für Passkeys in der späteren iOS-App |
+
+Der Proxy muss große Uploads in Stücken zulassen (tus, Stücke von etwa 5 MB, Methode `PATCH` und `HEAD` auf `/api/media/upload`) und `X-Forwarded-For` sowie `X-Forwarded-Proto` setzen.
+
+## Umgebungsvariablen
+
+Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei gesetzt werden.
+
+| Variable | Pflicht | Standard | Bedeutung |
+|---|---|---|---|
+| `PORT` | nein | `3000` | interner HTTP-Port |
+| `BASE_URL` | ja | | öffentliche Adresse, z. B. `https://kartei.amoplex.de` |
+| `DATABASE_URL` | ja | | Laufzeit-Rolle ohne Superuser und ohne `BYPASSRLS` |
+| `DATABASE_MIGRATION_URL` | ja | | Eigentümer-Rolle, nur für Migrationen beim Start |
+| `AUTH_SECRET` | ja | | mindestens 32 zufällige Bytes |
+| `TRUSTED_PROXIES` | ja | | IPs oder Netze, deren `X-Forwarded-For` vertraut wird |
+| `REGISTRATION_MODE` | nein | `invite` | `invite` oder `open` |
+| `ADMIN_EMAILS` | ja | | kommagetrennte Mailadressen mit Admin-Rechten |
+| `MEDIA_DIR` | nein | `/data/media` | Ablage der Mediendateien |
+| `SMTP_URL` | nein | leer | ohne Wert zeigt der Admin-Bereich Einladungs- und Reset-Links zum Kopieren |
+| `MAIL_FROM` | wenn SMTP | | Absender, z. B. `Kartei-Äffchen <noreply@post.kartei.amoplex.de>` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | nein (ab v0.2) | | Login mit Google |
+
+## Datenbank-Rollen
+
+* `kartei_owner` besitzt Schema und Tabellen und führt Migrationen aus.
+* `kartei_app` ist die Laufzeit-Rolle mit Lese- und Schreibrechten, ohne `BYPASSRLS`. Row Level Security trennt die Nutzer.
+* Die App legt `kartei_app` bei der ersten Migration an, falls sie fehlt, und übernimmt Name und Passwort aus `DATABASE_URL`. Auf dem Server muss also nur `kartei_owner` über die Postgres-Umgebung angelegt werden.
+
+## Sicherung und Wiederherstellung
+
+* **Sichern:** zuerst `pg_dump` der Datenbank, danach den Medienordner kopieren. Mediendateien sind unveränderlich und nach ihrem SHA-256 benannt, deshalb ist diese Reihenfolge immer konsistent. Überzählige Dateien schaden nicht.
+* **Zurückspielen:** zuerst Medien, dann Datenbank. Danach erkennen die Geräte über `instance_id` und Server-Nummer einen älteren Stand und bieten die Wiederherstellung vom Gerät an (Konzept 9.5).
+
+## Ausfälle
+
+Der Server darf Stunden bis Tage ausfallen. Die Geräte arbeiten ohne Server weiter und gleichen danach automatisch ab.

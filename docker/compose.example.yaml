@@ -1,0 +1,87 @@
+# Beispiel für den Betrieb auf dem Server. Die verbindliche Datei pflegt der Server-Chat.
+# Werte in <spitzen Klammern> sind Platzhalter. Geheimnisse liegen als Dateien unter ./secrets.
+
+services:
+  app:
+    image: ghcr.io/lucasschueller/kartei-affchen:latest
+    container_name: kartei-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      BASE_URL: "https://kartei.amoplex.de"
+      TRUSTED_PROXIES: "<IP oder Netz des Reverse Proxy>"
+      REGISTRATION_MODE: "invite"
+      ADMIN_EMAILS: "<mailadresse von Lucas>"
+      MEDIA_DIR: "/data/media"
+      DATABASE_URL_FILE: "/run/secrets/database_url"
+      DATABASE_MIGRATION_URL_FILE: "/run/secrets/database_migration_url"
+      AUTH_SECRET_FILE: "/run/secrets/auth_secret"
+      # Leer lassen, solange kein Mailanbieter eingerichtet ist (Links werden dann im Admin-Bereich angezeigt)
+      SMTP_URL_FILE: "/run/secrets/smtp_url"
+      MAIL_FROM: "Kartei-Äffchen <noreply@post.kartei.amoplex.de>"
+      # Ab v0.2, nur wenn Login mit Google aktiv ist
+      # GOOGLE_CLIENT_ID: "<id>"
+      # GOOGLE_CLIENT_SECRET_FILE: "/run/secrets/google_client_secret"
+    secrets:
+      - database_url
+      - database_migration_url
+      - auth_secret
+      - smtp_url
+    volumes:
+      - media:/data/media
+    ports:
+      - "127.0.0.1:3000:3000"   # nur für den Reverse Proxy erreichbar
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/gesund"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
+  db:
+    image: postgres:18
+    container_name: kartei-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "kartei"
+      POSTGRES_USER: "kartei_owner"
+      POSTGRES_PASSWORD_FILE: "/run/secrets/postgres_password"
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "max_connections=30"
+    secrets:
+      - postgres_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kartei_owner -d kartei"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"   # Datenbank-Updates nur bewusst
+
+volumes:
+  media:
+  pgdata:
+
+secrets:
+  database_url:
+    file: ./secrets/database_url              # Laufzeit-Rolle ohne BYPASSRLS, z. B. postgres://kartei_app:…@db:5432/kartei
+  database_migration_url:
+    file: ./secrets/database_migration_url    # Eigentümer-Rolle für Migrationen
+  auth_secret:
+    file: ./secrets/auth_secret
+  smtp_url:
+    file: ./secrets/smtp_url
+  postgres_password:
+    file: ./secrets/postgres_password
