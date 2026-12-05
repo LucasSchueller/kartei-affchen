@@ -41,6 +41,11 @@ export const MIGRATIONS: readonly Migration[] = [
       mediaBlobs: 'id',
     },
   },
+  {
+    // new cards are appended after the last card position without scanning the table
+    version: 2,
+    stores: { cards: 'id, noteId, schedule.due, position' },
+  },
 ];
 
 /** Registers all versions on a Dexie instance. */

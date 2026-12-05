@@ -246,9 +246,9 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         ),
       record: (log, after, expectedBefore) => {
         const card = need(cards, log.cardId);
+        logs.set(log.id, log);
         if (!scheduleEquals(card.schedule, expectedBefore))
           return Promise.resolve('stale' as const);
-        logs.set(log.id, log);
         cards.set(card.id, { ...card, schedule: after, updatedAt: now() });
         changed();
         return Promise.resolve('ok' as const);

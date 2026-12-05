@@ -161,14 +161,16 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         expect(await store.reviews.listSince('2026-01-03T00:00:00.000Z')).toEqual([]);
       });
 
-      it("returns 'stale' and writes nothing if the schedule changed meanwhile", async () => {
+      it("returns 'stale', keeps the log and leaves the schedule if it changed meanwhile", async () => {
         const { card, before, after, log } = await setup();
         expect(await store.reviews.record(log(before, after), after, before)).toBe('ok');
         const second: CardSchedule = { ...after, reps: after.reps + 1 };
         // expectedBefore is the old state, but the stored one already moved on
         expect(await store.reviews.record(log(before, second), second, before)).toBe('stale');
         expect(scheduleEquals((await store.cards.get(card.id))!.schedule, after)).toBe(true);
-        expect(await store.reviews.listByCard(card.id)).toHaveLength(1);
+        const logs = await store.reviews.listByCard(card.id);
+        expect(logs).toHaveLength(2);
+        expect(logs.map((x) => x.fsrsAfter.reps).sort()).toEqual([after.reps, second.reps]);
       });
     });
 

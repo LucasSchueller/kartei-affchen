@@ -5,3 +5,4 @@ Eine Notiz pro Thema. Neue Notizen hier verlinken.
 * [Plattform-Grenzen iOS](ios-plattform.md)
 * [Anki-Paketformat](anki-format.md)
 * [Drizzle verpackt Postgres-Fehler](drizzle-pg-fehler.md)
+* [Dexie und fake-indexeddb](dexie.md)

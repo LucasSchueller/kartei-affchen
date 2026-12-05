@@ -75,11 +75,7 @@ const DEVICE_KEY = 'deviceId';
 const maxPosition = (items: readonly { position: string }[]): string | null =>
   items.reduce<string | null>((m, x) => (m === null || x.position > m ? x.position : m), null);
 
-/**
- * Rows whose indexed field is one of `keys`. Few keys use one indexed read each; many keys
- * (e.g. all notes of a big subtree) scan the table once, because `anyOf` and thousands of
- * single lookups are far slower than a scan (measured with fake-indexeddb, ADR 0006).
- */
+/** Rows whose indexed field is one of `keys` (one indexed `anyOf` read). */
 async function byIndex<T>(
   table: Table<T, string>,
   index: string,
@@ -87,23 +83,29 @@ async function byIndex<T>(
 ): Promise<T[]> {
   const unique = [...new Set(keys)];
   if (unique.length === 0) return [];
-  if (unique.length <= 16) {
-    return (await Promise.all(unique.map((k) => table.where(index).equals(k).toArray()))).flat();
-  }
-  const wanted = new Set(unique);
-  return table
-    .filter((row) => wanted.has((row as Record<string, string>)[index] as string))
-    .toArray();
+  return table.where(index).anyOf(unique).toArray();
+}
+
+/**
+ * Sets Dexie's global `indexedDB`/`IDBKeyRange` and returns a function that restores the old
+ * values. Needed in tests only: `liveQuery` ignores the per-instance option and does nothing
+ * without the global dependency. Call in `beforeAll`, restore in `afterAll`.
+ */
+export function useIndexedDbGlobals(idb: IDBFactory, keyRange: typeof IDBKeyRange): () => void {
+  const prev = {
+    indexedDB: Dexie.dependencies.indexedDB,
+    IDBKeyRange: Dexie.dependencies.IDBKeyRange,
+  };
+  Dexie.dependencies.indexedDB = idb;
+  Dexie.dependencies.IDBKeyRange = keyRange;
+  return () => {
+    Dexie.dependencies.indexedDB = prev.indexedDB;
+    Dexie.dependencies.IDBKeyRange = prev.IDBKeyRange;
+  };
 }
 
 /** Opens (and migrates) the local database and returns the store (ADR 0006). */
 export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<KarteiStore> {
-  // `liveQuery` only runs if Dexie's global dependency is set (it ignores the per-instance
-  // option); without a browser `indexedDB` (tests) fall back to the injected factory.
-  if (o.indexedDB && !Dexie.dependencies.indexedDB) {
-    Dexie.dependencies.indexedDB = o.indexedDB;
-    if (o.IDBKeyRange) Dexie.dependencies.IDBKeyRange = o.IDBKeyRange;
-  }
   const db = new KarteiDb(o.name ?? DB_NAME, {
     ...(o.indexedDB ? { indexedDB: o.indexedDB } : {}),
     ...(o.IDBKeyRange ? { IDBKeyRange: o.IDBKeyRange } : {}),
@@ -161,28 +163,20 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     const byId = new Map(existing.map((c) => [c.id, c]));
     const wanted = new Set<Id>();
     let tail: string | null = null;
-    let tailLoaded = false;
     for (const spec of specs) {
       const id = cardIdFor(note.id, spec.key);
       wanted.add(id);
       const cur = byId.get(id);
       if (cur) {
-        if (cur.deletedAt !== null) {
-          await db.cards.put(check(CardSchema, { ...cur, deletedAt: null, updatedAt: t }));
+        if (cur.deletedAt !== null || cur.ordinal !== spec.ordinal) {
+          await db.cards.put(
+            check(CardSchema, { ...cur, ordinal: spec.ordinal, deletedAt: null, updatedAt: t }),
+          );
         }
         continue;
       }
-      if (!tailLoaded) {
-        const siblings = await byIndex(db.notes, 'deckId', [note.deckId]);
-        tail = maxPosition(
-          await byIndex(
-            db.cards,
-            'noteId',
-            siblings.map((n) => n.id),
-          ),
-        );
-        tailLoaded = true;
-      }
+      // last position via the `position` index (schema version 2): no table scan
+      tail ??= (await db.cards.orderBy('position').last())?.position ?? null;
       tail = positionBetween(tail, null);
       await db.cards.add(
         check(CardSchema, {
@@ -335,8 +329,9 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         rw(async () => {
           const entry = check(ReviewLogSchema, log);
           const card = await need(db.cards, entry.cardId);
-          if (!scheduleEquals(card.schedule, expectedBefore)) return 'stale' as const;
+          // the log is the source of truth: always appended, even if the state is stale
           await db.reviewLogs.add(entry);
+          if (!scheduleEquals(card.schedule, expectedBefore)) return 'stale' as const;
           await db.cards.put(check(CardSchema, { ...card, schedule: after, updatedAt: now() }));
           return 'ok' as const;
         }),

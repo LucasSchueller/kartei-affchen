@@ -61,7 +61,7 @@ Methoden (Details im Plan): `create`, `get`, `list`, `update(id, patch)`, `softD
 
 **Nachtrag (Review A2).**
 * `decks.move(id, parentId, position)` ist bis M7 Last-Writer-Wins: Zwei Geräte, die offline denselben Stapel verschieben, überschreiben sich gegenseitig; Zyklen, die dabei entstehen können, fängt `buildDeckTree` ab (Wurzeln).
-* `reviews.record` vergleicht `expectedBefore` mit dem gespeicherten Lernstand über `scheduleEquals` (alle bekannten `CardSchedule`-Felder, unbekannte ignoriert) und schreibt bei Abweichung nichts (`'stale'`).
+* `reviews.record` vergleicht `expectedBefore` mit dem gespeicherten Lernstand über `scheduleEquals` (alle bekannten `CardSchedule`-Felder, unbekannte ignoriert) und hängt das Protokoll **immer** an (Protokolle sind die Quelle der Wahrheit). Bei Abweichung bleibt nur der Kartenzustand unverändert (`'stale'`), der Aufrufer rechnet aus allen Protokollen neu und setzt ihn mit `cards.setSchedule`.
 * Vertragstests für Speicher-Implementierungen: `describeKarteiStoreContract` aus `@kartei/core/testing` (mit Referenz-`createMemoryStore`).
 
 **Medien in M1.** Nur Schema `Media` und Dexie-Tabellen (`media`, `mediaBlobs`), keine Oberfläche. `packages/content` bekommt einen Resolver-Haken für `media:<id>`.

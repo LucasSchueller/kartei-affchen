@@ -10,19 +10,21 @@ const store = await openDexieStore({ name?, indexedDB?, IDBKeyRange?, now?, onVe
 
 * Standardname `kartei-affchen`. Beim ersten Öffnen entsteht die `deviceId` (UUIDv7, Tabelle `meta`).
 * `onVersionChange` meldet, dass ein anderer Tab die Datenbank hochgestuft hat oder das eigene Hochstufen blockiert ist. Die Verbindung wird geschlossen, die App zeigt „Neue Version, bitte neu laden“.
-* In Tests wird `new IDBFactory()` aus `fake-indexeddb` übergeben. Ohne Browser-`indexedDB` setzt `openDexieStore` zusätzlich `Dexie.dependencies.indexedDB`, weil `liveQuery` nur diese globale Einstellung beachtet.
+* In Tests wird `new IDBFactory()` aus `fake-indexeddb` übergeben. Ohne Browser-`indexedDB` setzt Tests rufen `useIndexedDbGlobals(idb, IDBKeyRange)` in `beforeAll` auf und die zurückgegebene Funktion in `afterAll`, weil `liveQuery` nur Dexies globale Einstellung beachtet.
 
 ## Schema und Migrationen
 
-`src/schema.ts` enthält die geordnete Liste `MIGRATIONS` (`{ version, stores, upgrade? }`). Version 1 legt alle Tabellen aus ADR 0006 an. Der Index auf Karten heißt `schedule.due` (das Feld heißt im Modell `schedule`, nicht `fsrs`). Freigegebene Einträge werden nie geändert; neue Versionen kommen hinten an. Ältere Programmstände öffnen eine neuere Datenbank weiter, deshalb nichts entfernen oder umbenennen, was das vorige Release liest.
+`src/schema.ts` enthält die geordnete Liste `MIGRATIONS` (`{ version, stores, upgrade? }`). Version 1 legt alle Tabellen aus ADR 0006 an. Version 2 ergänzt den Index `position` auf Karten. Der Index auf Karten heißt `schedule.due` (das Feld heißt im Modell `schedule`, nicht `fsrs`). Freigegebene Einträge werden nie geändert; neue Versionen kommen hinten an. Ältere Programmstände öffnen eine neuere Datenbank weiter, deshalb nichts entfernen oder umbenennen, was das vorige Release liest.
 
 ## Schreibweg
+
+`reviews.record` hängt das Protokoll immer an; bei `'stale'` bleibt nur der Kartenzustand unverändert.
 
 Jede Fachoperation läuft in genau einer `rw`-Transaktion über alle Daten-Tabellen. Geprüft wird beim Schreiben mit den Zod-Schemas aus `@kartei/core`; ein Fehler mitten in einer Operation (zum Beispiel ungültige Kartenvorgabe bei `notes.create`) rollt alles zurück. Innerhalb einer Transaktion wird nur auf Dexie gewartet.
 
 ## Abfragen
 
-Booleans und `null` sind keine IndexedDB-Schlüssel, `deletedAt` wird daher im Speicher gefiltert. `byIndex` liest bei bis zu 16 Schlüsseln je einen Indexzugriff, bei mehr Schlüsseln die Tabelle einmal (Dexie `anyOf` und tausende Einzelzugriffe sind in fake-indexeddb um Größenordnungen langsamer). 5 000 Karten eines Teilbaums laden in unter einer Sekunde (Test).
+Booleans und `null` sind keine IndexedDB-Schlüssel, `deletedAt` wird daher im Speicher gefiltert. `byIndex` nutzt `where(index).anyOf(keys)`. Neue Karten werden über den Index `position` (Schema-Version 2) hinter der letzten Karte eingefügt, ohne Tabellenscan. 1 000 Karten eines Teilbaums laden im Test unter einer Sekunde (fake-indexeddb ist bei `anyOf` mit vielen Treffern deutlich langsamer als ein Browser).
 
 ## Tests
 

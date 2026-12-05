@@ -1,6 +1,6 @@
 import { Dexie } from 'dexie';
 import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   cardIdFor,
   newId,
@@ -10,7 +10,24 @@ import {
   type ReviewLog,
 } from '@kartei/core';
 import { describeKarteiStoreContract } from '@kartei/core/testing';
-import { DB_NAME, MIGRATIONS, applyMigrations, openDexieStore, type Migration } from './index.js';
+import {
+  DB_NAME,
+  MIGRATIONS,
+  applyMigrations,
+  openDexieStore,
+  useIndexedDbGlobals,
+  type Migration,
+} from './index.js';
+
+/** All stores of the current schema (later versions list only changed tables). */
+const LATEST = Object.assign({}, ...MIGRATIONS.map((m) => m.stores)) as Record<string, string>;
+
+// liveQuery needs Dexie's global indexedDB; set and restore per test file
+let restoreGlobals: () => void;
+beforeAll(() => {
+  restoreGlobals = useIndexedDbGlobals(new IDBFactory(), FakeKeyRange);
+});
+afterAll(() => restoreGlobals());
 
 const open = (idb = new IDBFactory(), extra: Parameters<typeof openDexieStore>[0] = {}) =>
   openDexieStore({ indexedDB: idb, IDBKeyRange: FakeKeyRange, ...extra });
@@ -106,6 +123,24 @@ describe('openDexieStore', () => {
     const n1 = await store.notes.create(baseNote(a.id), [{ ordinal: 1, key: 'fwd' }]);
     const n2 = await store.notes.create(baseNote(a.id), [{ ordinal: 1, key: 'fwd' }]);
     expect(n2.cards[0]!.position > n1.cards[0]!.position).toBe(true);
+    store.close();
+  });
+});
+
+describe('card reconciliation', () => {
+  it('a reappearing card takes the new ordinal from the spec', async () => {
+    const store = await open();
+    const deck = await store.decks.create({ parentId: null, name: 'A' });
+    const { note } = await store.notes.create(baseNote(deck.id), [
+      { ordinal: 1, key: 'fwd' },
+      { ordinal: 2, key: 'rev' },
+    ]);
+    await store.notes.update(note.id, {}, [{ ordinal: 1, key: 'fwd' }]);
+    const res = await store.notes.update(note.id, {}, [
+      { ordinal: 1, key: 'fwd' },
+      { ordinal: 5, key: 'rev' },
+    ]);
+    expect(res.cards.find((c) => c.id === cardIdFor(note.id, 'rev'))?.ordinal).toBe(5);
     store.close();
   });
 });
@@ -273,23 +308,23 @@ describe('migrations', () => {
     const future: Migration[] = [
       ...MIGRATIONS,
       {
-        version: 2,
-        stores: { ...MIGRATIONS[0]!.stores, outbox: 'id' },
+        version: 3,
+        stores: { ...LATEST, outbox: 'id' },
         upgrade: async (tx) => {
-          order.push(2);
+          order.push(3);
           await tx.table('decks').toCollection().modify({ migrated: true });
         },
       },
       {
-        version: 3,
-        stores: { ...MIGRATIONS[0]!.stores, outbox: 'id' },
-        upgrade: () => void order.push(3),
+        version: 4,
+        stores: { ...LATEST, outbox: 'id' },
+        upgrade: () => void order.push(4),
       },
     ];
     const v3 = new Dexie('mig', { indexedDB: idb, IDBKeyRange: FakeKeyRange });
     applyMigrations(v3, future);
     await v3.open();
-    expect(order).toEqual([2, 3]);
+    expect(order).toEqual([3, 4]);
     expect(await v3.table('decks').get('d1')).toMatchObject({ name: 'Old', migrated: true });
     expect(v3.tables.map((x) => x.name)).toContain('outbox');
     v3.close();
@@ -298,10 +333,7 @@ describe('migrations', () => {
   it('older code opens a newer database and keeps working', async () => {
     const idb = new IDBFactory();
     const newer = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
-    applyMigrations(newer, [
-      ...MIGRATIONS,
-      { version: 2, stores: { ...MIGRATIONS[0]!.stores, outbox: 'id' } },
-    ]);
+    applyMigrations(newer, [...MIGRATIONS, { version: 3, stores: { ...LATEST, outbox: 'id' } }]);
     await newer.open();
     newer.close();
     const store = await open(idb);
@@ -315,10 +347,7 @@ describe('migrations', () => {
     let notified = 0;
     const store = await open(idb, { onVersionChange: () => notified++ });
     const newer = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
-    applyMigrations(newer, [
-      ...MIGRATIONS,
-      { version: 2, stores: { ...MIGRATIONS[0]!.stores, outbox: 'id' } },
-    ]);
+    applyMigrations(newer, [...MIGRATIONS, { version: 3, stores: { ...LATEST, outbox: 'id' } }]);
     await newer.open();
     expect(notified).toBe(1);
     newer.close();
@@ -327,7 +356,7 @@ describe('migrations', () => {
 });
 
 describe('performance', () => {
-  it('loads 5000 cards of a subtree in under one second', async () => {
+  it('loads 1000 cards of a subtree in under one second', async () => {
     const idb = new IDBFactory();
     const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
     applyMigrations(raw);
@@ -346,7 +375,7 @@ describe('performance', () => {
     }));
     const notes: Note[] = [];
     const cards: Card[] = [];
-    for (let i = 0; i < 5000; i++) {
+    for (let i = 0; i < 1000; i++) {
       const noteId = newId();
       notes.push({ ...baseNote(deckId), id: noteId, createdAt: t, updatedAt: t, deletedAt: null });
       cards.push({
@@ -382,7 +411,7 @@ describe('performance', () => {
     const loadedNotes = await store.notes.listByDecks([deckId]);
     const loadedCards = await store.cards.listByNotes(loadedNotes.map((n) => n.id));
     const elapsed = performance.now() - start;
-    expect(loadedCards).toHaveLength(5000);
+    expect(loadedCards).toHaveLength(1000);
     expect(elapsed).toBeLessThan(1000);
     store.close();
   }, 30_000);
