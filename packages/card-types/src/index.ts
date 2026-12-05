@@ -1,24 +1,11 @@
-import { z } from 'zod';
+import { basicType } from './basic/definition.js';
+import type { CardRef, CardSpec, CardTypeDefinition } from './types.js';
+
+export * from './types.js';
+export { basicFieldsSchema, type BasicFields } from './basic/schema.js';
+export { basicType } from './basic/definition.js';
 
 export const packageName = '@kartei/card-types';
-
-export interface CardSpec {
-  ordinal: number;
-  key: string;
-}
-
-/** Pure definition of a card type. Views (editor, review) live in the web app. */
-export interface CardTypeDefinition<F> {
-  id: string;
-  version: number;
-  /** i18n key of the type's display name. */
-  labelKey: string;
-  fieldsSchema: z.ZodType<F>;
-  emptyFields(): F;
-  generateCards(fields: F): CardSpec[];
-  summary(fields: F): string;
-  migrate?(old: unknown, fromVersion: number): F;
-}
 
 export interface CardTypeRegistry {
   get(id: string): CardTypeDefinition<unknown> | undefined;
@@ -58,28 +45,42 @@ export function generateCardsChecked<F>(def: CardTypeDefinition<F>, fields: F): 
   return specs;
 }
 
-export const basicFieldsSchema = z.looseObject({
-  front: z.string(),
-  back: z.string(),
-  reverse: z.boolean(),
-});
-
-export type BasicFields = z.infer<typeof basicFieldsSchema>;
-
-function firstLine(text: string): string {
-  return text.trim().split(/\r?\n/, 1)[0] ?? '';
+/** All built-in card types, in display order. */
+export function builtinCardTypes(): readonly CardTypeDefinition<unknown>[] {
+  return [basicType];
 }
 
-export const basicType: CardTypeDefinition<BasicFields> = {
-  id: 'basic',
-  version: 1,
-  labelKey: 'cardTypes.basic.label',
-  fieldsSchema: basicFieldsSchema,
-  emptyFields: () => ({ front: '', back: '', reverse: false }),
-  generateCards: (fields) => {
-    const cards: CardSpec[] = [{ ordinal: 1, key: 'fwd' }];
-    if (fields.reverse) cards.push({ ordinal: 2, key: 'rev' });
-    return cards;
-  },
-  summary: (fields) => firstLine(fields.front),
-};
+/** True if this app version can edit the note (its type version is not newer than the definition). */
+export function canEdit(def: CardTypeDefinition<unknown>, note: { typeVersion: number }): boolean {
+  return note.typeVersion <= def.version;
+}
+
+const MEDIA_REF = /media:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
+
+function scanStrings(value: unknown, out: string[]): void {
+  if (typeof value === 'string') {
+    for (const m of value.matchAll(MEDIA_REF)) out.push(m[1] as string);
+  } else if (Array.isArray(value)) {
+    for (const v of value) scanStrings(v, out);
+  } else if (value !== null && typeof value === 'object') {
+    for (const v of Object.values(value)) scanStrings(v, out);
+  }
+}
+
+/** `def.mediaIds` or a recursive scan of all strings for `media:<uuid>`; unique, in order of appearance. */
+export function collectMediaIds(def: CardTypeDefinition<unknown>, fields: unknown): string[] {
+  const ids: string[] = [];
+  if (def.mediaIds) ids.push(...def.mediaIds(fields));
+  else scanStrings(fields, ids);
+  return [...new Set(ids)];
+}
+
+/** Card ref of a stored card (key from `generateCards` by ordinal); undefined if it no longer exists in the fields. */
+export function cardRefFor(
+  def: CardTypeDefinition<unknown>,
+  fields: unknown,
+  ordinal: number,
+): CardRef | undefined {
+  const spec = def.generateCards(fields).find((s) => s.ordinal === ordinal);
+  return spec ? { key: spec.key, ordinal: spec.ordinal } : undefined;
+}

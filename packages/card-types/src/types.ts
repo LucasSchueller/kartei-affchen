@@ -1,0 +1,66 @@
+import type { z } from 'zod';
+
+/** Stored identity of a card inside a note: stable key plus its ordinal. */
+export interface CardRef {
+  key: string;
+  ordinal: number;
+}
+
+export interface CardSpec {
+  ordinal: number;
+  key: string;
+}
+
+/** Markdown of both sides with render hints; text fallback for every type. */
+export interface CardFaces {
+  front: string;
+  back: string;
+  /** Cloze rendering: which cloze numbers are active on this card. */
+  cloze?: { active: readonly number[] | 'all' };
+}
+
+/** Separately markable part of a card (image occlusion); ids go into `failedSubItems`. */
+export interface SubItem {
+  id: string;
+  label: string;
+}
+
+/** Semantic problem of a note's fields; `messageKey` is an i18n key. */
+export interface FieldIssue {
+  path: string;
+  messageKey: string;
+  params?: Record<string, string | number>;
+}
+
+export type SuggestedRating = 'fail' | 'pass';
+
+export interface GradeResult {
+  correct: boolean;
+  suggested: SuggestedRating;
+  detail?: Readonly<Record<string, unknown>>;
+}
+
+/** Pure definition of a card type. Views (editor, review) live in the web app. */
+export interface CardTypeDefinition<F> {
+  id: string;
+  version: number;
+  /** i18n key of the type's display name. */
+  labelKey: string;
+  /** Icon name from `@kartei/ui` `IconName` (plain string, no UI dependency). */
+  icon: string;
+  fieldsSchema: z.ZodType<F>;
+  emptyFields(): F;
+  generateCards(fields: F): CardSpec[];
+  summary(fields: F): string;
+  /** Text faces of one card (list preview, default review view, later Anki export). */
+  faces(fields: F, card: CardRef): CardFaces;
+  /** Semantic checks beyond the schema; an empty array means savable. */
+  validate(fields: F): FieldIssue[];
+  /** Media ids referenced by the note (default: `media:<id>` in all string fields). */
+  mediaIds?(fields: F): string[];
+  /** Separately markable parts of a card. */
+  subItems?(fields: F, card: CardRef): SubItem[];
+  /** Automatic check of an answer. */
+  grade?(fields: F, card: CardRef, response: unknown): GradeResult;
+  migrate?(old: unknown, fromVersion: number): F;
+}

@@ -9,7 +9,8 @@ import {
   RatingGroup,
   ratingTones,
 } from '@kartei/ui';
-import { KarteiError, type ErrorCode } from '@kartei/core';
+import { cardRefFor, parseFields, type CardFaces } from '@kartei/card-types';
+import { KarteiError, type Card, type ErrorCode, type Note } from '@kartei/core';
 import {
   createSessionController,
   type ControllerState,
@@ -23,7 +24,8 @@ import { Mascot } from '../theme/mascot';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
-import { cardFaces } from './cardFaces';
+import { cardTypeRegistry } from '../card-types/registry';
+import { logActionError } from '../errors/logAction';
 import { formatInterval } from './interval';
 import { useReportStudyRunning } from '../offline/studyGate';
 
@@ -37,9 +39,23 @@ function Markdown({ source }: { source: string }) {
   return <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
+/** Faces of a card via its type definition; undefined for unknown types or invalid fields (the UI shows a notice). */
+function facesOf(note: Note, card: Card): CardFaces | undefined {
+  const def = cardTypeRegistry.get(note.type);
+  if (!def) return undefined;
+  try {
+    const fields = parseFields(def, note.fields, note.typeVersion);
+    const ref = cardRefFor(def, fields, card.ordinal) ?? { key: '', ordinal: card.ordinal };
+    return def.faces(fields, ref);
+  } catch (err) {
+    logActionError('study', err);
+    return undefined;
+  }
+}
+
 function CardView({ entry, revealed }: { entry: StudyEntry; revealed: boolean }) {
   const { t } = useTranslation();
-  const faces = cardFaces(entry.note, entry.card);
+  const faces = facesOf(entry.note, entry.card);
   if (!faces) {
     return <p role="alert">{t('study.unsupported')}</p>;
   }
