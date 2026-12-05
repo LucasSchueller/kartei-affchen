@@ -55,12 +55,13 @@ Leere Werte (auch leere Secret-Dateien) gelten als nicht gesetzt. Optionale Vari
 Der Server schreibt JSON-Zeilen nach stdout (`docker logs kartei-app`), eine pro Ereignis:
 
 ```json
-{"t":"2026-12-05T12:00:00.000Z","level":"info","scope":"server","msg":"request","fields":{"reqId":"0194f0c2-7a3b-7c1d-8e2f-5a6b7c8d9e0f","method":"GET","route":"/api/x","status":404,"ms":3}}
+{"t":"2026-12-05T12:00:00.000Z","level":"info","scope":"server","msg":"request","fields":{"reqId":"0194f0c2-7a3b-7c1d-8e2f-5a6b7c8d9e0f","method":"GET","route":"/api/*","status":404,"ms":3}}
 ```
 
 * `fields.reqId` entspricht dem Antwort-Header `X-Request-Id`; Fehlerantworten (500) enthalten sie als `requestId`. Ein eingehender `X-Request-Id` (8 bis 128 Zeichen aus `A-Za-z0-9._-`) wird nur von Absendern aus `TRUSTED_PROXIES` übernommen, sonst vergibt der Server eine UUIDv7.
 * Protokolliert werden nie Query-Strings, Header, Cookies, Bodies oder Zugangsdaten (auch nicht in `DATABASE_URL`). `/gesund` erzeugt keine Zugriffszeilen.
-* Unerwartete Fehler erscheinen als `level":"error"` mit `err` (Name, gekürzte Meldung, Stack).
+* Unerwartete Fehler erscheinen mit `"level":"error"`, `"msg":"unhandled request error"` und dem Objekt `err` (`name`, gekürzte `message`, `stack`) auf oberster Ebene neben `fields`. `route` ist das Routenmuster (z. B. `/boom/:id`), bei unbekannten Pfaden der Pfad ohne Query.
+* Die Client-IP steht bewusst nicht im Zugriffslog.
 
 ## Lokale Entwicklung und Prüfung
 

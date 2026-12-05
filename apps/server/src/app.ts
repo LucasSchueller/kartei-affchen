@@ -1,5 +1,6 @@
 import type { Logger } from '@kartei/log';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { matchedRoutes } from 'hono/route';
 import { buildHealthReport, type CheckDatabase } from './health.js';
 import { clientIpMiddleware, type ProxyVariables, type RemoteAddressGetter } from './proxy.js';
 import { silentLogger } from './logging.js';
@@ -21,16 +22,27 @@ export interface AppDeps {
   getRemoteAddress?: RemoteAddressGetter;
   /** Structured logger (access log and unexpected errors). Defaults to a silent one. */
   log?: Logger;
+  /** Registers extra routes before the static catch-all (tests, later API modules). */
+  configure?: (app: Hono<AppEnv>) => void;
   /** Overrides the database timeout of `/gesund` (tests). */
   databaseTimeoutMs?: number;
 }
 
 export type AppEnv = { Variables: ProxyVariables & RequestIdVariables };
 
+/** Most specific matched route pattern that is not a bare wildcard, else the plain path. */
+function routeLabel(c: Context): string {
+  const patterns = matchedRoutes(c)
+    .map((r) => r.path)
+    .filter((p) => p !== '*' && p !== '/*');
+  return patterns[patterns.length - 1] ?? c.req.path;
+}
+
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   const log = deps.log ?? silentLogger();
+  // clientIpMiddleware stays although the access log omits the IP: M5 logs it deliberately for auth failures.
 
   app.use(requestIdMiddleware(deps.trustedProxies, deps.getRemoteAddress));
   app.use(async (c, next) => {
@@ -39,11 +51,14 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     if (c.req.path !== '/gesund') {
-      // Never the query string, headers or bodies (ADR 0009).
+      // Never the query string, headers or bodies (ADR 0009). The route pattern is
+      // logged where Hono knows one; the catch-all falls back to the plain path.
+      // From M5 on, routes with tokens in the path must be registered as patterns
+      // (`/invite/:token`), never matched by the catch-all, or the token would be logged.
       log.info('request', {
         reqId: c.get('reqId'),
         method: c.req.method,
-        route: c.req.path,
+        route: routeLabel(c),
         status: c.res.status,
         ms: Date.now() - started,
       });
@@ -64,6 +79,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     return c.json(report, report.status === 'ok' ? 200 : 503);
   });
 
+  deps.configure?.(app);
+
   app.all('/api', (c) => c.json({ error: 'not_found' }, 404));
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
 
@@ -74,7 +91,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     log.error('unhandled request error', {
       reqId: reqId ?? null,
       method: c.req.method,
-      route: c.req.path,
+      route: routeLabel(c),
       err,
     });
     return c.json({ error: 'internal_error', requestId: reqId ?? null }, 500);

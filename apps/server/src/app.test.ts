@@ -242,7 +242,7 @@ describe('access log and request ID', () => {
       level: 'info',
       msg: 'request',
       scope: 'server',
-      fields: { method: 'GET', route: '/api/x', status: 404 },
+      fields: { method: 'GET', route: '/api/*', status: 404 },
     });
     expect(typeof e?.fields['ms']).toBe('number');
     expect(e?.fields['reqId']).toBe(res.headers.get('x-request-id'));
@@ -340,11 +340,14 @@ describe('hardening', () => {
 
   it('answers unexpected errors with 500 { error, requestId } and logs the same ID without secrets', async () => {
     const { log, lines, entries } = capture();
-    const app = make({ log });
-    app.get('/boom', () => {
-      throw new Error('boom postgres://user:pw-secret@db/x?password=hunter2');
+    const app = make({
+      log,
+      configure: (a) =>
+        a.get('/boom/:id', () => {
+          throw new Error('boom postgres://user:pw-secret@db/x?password=hunter2');
+        }),
     });
-    const res = await app.request('/boom?token=zzz', {
+    const res = await app.request('/boom/42?token=zzz', {
       headers: { authorization: 'Bearer secret-token' },
     });
     expect(res.status).toBe(500);
@@ -354,7 +357,7 @@ describe('hardening', () => {
     const err = entries().find((e) => e.level === 'error');
     expect(err).toMatchObject({
       msg: 'unhandled request error',
-      fields: { reqId: body.requestId, route: '/boom', method: 'GET' },
+      fields: { reqId: body.requestId, route: '/boom/:id', method: 'GET' },
       err: { name: 'Error' },
     });
     expect(err?.err?.stack).toContain('at ');
