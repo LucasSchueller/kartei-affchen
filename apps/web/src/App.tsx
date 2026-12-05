@@ -29,10 +29,9 @@ export function App({
       ? 'update.available'
       : null;
   return (
-    <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 px-5 pt-6 pb-32">
-      <header className="flex flex-col">
-        <h1 className="text-xl leading-tight font-semibold">{t('app.title')}</h1>
-        <p className="text-sm text-secondary">{t('app.subtitle')}</p>
+    <div className="mx-auto flex min-h-screen max-w-[640px] flex-col gap-6 px-6 pt-8 pb-32">
+      <header className="ka-app-header flex flex-col">
+        <h1 className="text-base font-semibold text-secondary">{t('app.title')}</h1>
       </header>
       {fatal && (
         <div role="status" className="flex flex-col gap-2 ka-notice">

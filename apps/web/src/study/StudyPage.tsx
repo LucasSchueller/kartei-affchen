@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { renderMarkdown } from '@kartei/content';
 import {
   Icon,
-  Pill,
   Progress as ProgressBar,
   RatingButtonView,
   RatingGroup,
@@ -159,7 +158,7 @@ function Progress({ state }: { state: Extract<ControllerState, { status: 'active
   // In failure rounds "5 of 5" would be wrong: show the round and the open failures instead.
   if (state.round > 0) {
     return (
-      <p className="text-sm font-medium" data-testid="study-progress">
+      <p className="flex-1 text-sm font-medium" data-testid="study-progress">
         {t('study.round', { round: state.round })}
         {' · '}
         {t('study.openFailures', { count: state.openFailures })}
@@ -167,8 +166,8 @@ function Progress({ state }: { state: Extract<ControllerState, { status: 'active
     );
   }
   return (
-    <>
-      <p className="text-[15px] font-medium" data-testid="study-progress">
+    <div className="flex flex-1 flex-col gap-2">
+      <p className="text-sm font-medium text-secondary" data-testid="study-progress">
         {t('study.progress', {
           position: Math.min(state.progress.done + 1, state.progress.total),
           total: state.progress.total,
@@ -179,7 +178,7 @@ function Progress({ state }: { state: Extract<ControllerState, { status: 'active
         done={state.progress.done}
         total={state.progress.total}
       />
-    </>
+    </div>
   );
 }
 
@@ -394,12 +393,11 @@ function SessionView({
         </>
       )}
       {state.status === 'active' && (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
           <div className="flex items-center justify-between gap-3">
-            <Pill deckColor={state.entry.deck.color ?? color}>{state.entry.deck.name}</Pill>
-            <Mascot mood="focus" size={24} />
+            <Progress state={state} />
+            <Mascot mood="focus" size={32} />
           </div>
-          <Progress state={state} />
           <div
             className="ka-glass ka-study-card flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
             style={{ borderLeftColor: state.entry.deck.color ?? color }}
@@ -415,8 +413,8 @@ function SessionView({
             />
           )}
           {saveError !== null && <p className="text-sm">{t('study.saveBlocked')}</p>}
-          <p className="text-xs text-muted">{t('study.shortcuts')}</p>
-          <div aria-hidden="true" className="h-32" />
+          <p className="hidden text-xs text-muted md:block">{t('study.shortcuts')}</p>
+          <div aria-hidden="true" className="h-56" />
           <div className="ka-dock" data-testid="study-dock">
             {!state.revealed ? (
               <button
@@ -485,33 +483,68 @@ export function StudyPage() {
   }, [store, deckId, selection]);
 
   const deckValue = deck.status === 'ready' ? deck.value : undefined;
-  const color = deckValue?.color ?? '#d6d3d1';
+  // Focus mode: the app header is hidden by CSS while this page is mounted.
+  useEffect(() => {
+    document.documentElement.dataset['focus'] = 'study';
+    return () => {
+      delete document.documentElement.dataset['focus'];
+    };
+  }, []);
+
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <section className="flex flex-col gap-4">
-      <Link to="/decks" className="ka-link">
-        {t('common.back')}
-      </Link>
-      {deck.status === 'ready' && !deckValue && <p>{t('deck.notFound')}</p>}
-      {deckValue && (
-        <h2 className="border-b-4 pb-1 text-2xl font-semibold" style={{ borderBottomColor: color }}>
-          {t('study.title', { name: deckValue.name })}
-        </h2>
-      )}
-      <nav aria-label={t('study.quick.label')} className="ka-tabs">
-        {SELECTIONS.map((choice) => (
-          <Link
-            key={choice.value ?? 'preset'}
-            to="/study/$deckId"
-            params={{ deckId }}
-            search={choice.value ? { selection: choice.value } : {}}
-            activeOptions={{ includeSearch: true }}
-            className={choice.value === selection ? 'ka-tab active' : 'ka-tab'}
+    <section className="flex flex-col gap-6">
+      <div className="flex items-center gap-3">
+        <Link
+          to="/decks"
+          aria-label={t('common.back')}
+          className="ka-btn ka-btn--glass ka-btn--icon"
+        >
+          <Icon name="left" />
+        </Link>
+        {deckValue ? (
+          <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">
+            {t('study.title', { name: deckValue.name })}
+          </h2>
+        ) : (
+          <span className="flex-1" />
+        )}
+        <div
+          className="relative"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setMenuOpen(false);
+          }}
+        >
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-label={t('study.quick.label')}
+            className="ka-btn ka-btn--glass ka-btn--icon"
+            onClick={() => setMenuOpen((v) => !v)}
           >
-            {t(choice.label)}
-          </Link>
-        ))}
-      </nav>
+            <Icon name="sliders" />
+          </button>
+          {menuOpen && (
+            <nav aria-label={t('study.quick.label')} className="ka-menu">
+              {SELECTIONS.map((choice) => (
+                <Link
+                  key={choice.value ?? 'preset'}
+                  to="/study/$deckId"
+                  params={{ deckId }}
+                  search={choice.value ? { selection: choice.value } : {}}
+                  activeOptions={{ includeSearch: true }}
+                  className="ka-menu__item"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {t(choice.label)}
+                </Link>
+              ))}
+            </nav>
+          )}
+        </div>
+      </div>
+      {deck.status === 'ready' && !deckValue && <p>{t('deck.notFound')}</p>}
       {controller && <SessionView controller={controller} color={deckValue?.color} />}
     </section>
   );

@@ -11,7 +11,7 @@ Entwurf und Begründung: [Design-Canvas](https://claude.ai/artifact/VujLb3N8wG1z
 ## Dunkelmodus
 
 * Beide Paletten stehen in `tokens.ts` (`colors.light`, `colors.dark`).
-* Standard ist „Automatisch“ (Systemeinstellung). Der Umschalter in der Kopfzeile wechselt Automatisch, Hell, Dunkel und setzt `data-theme` am Wurzelelement; die Wahl liegt nur lokal (`localStorage`, Schlüssel `kartei.theme`, Logik in `packages/ui/src/theme.ts`).
+* Standard ist „Automatisch“ (Systemeinstellung). Der Umschalter auf der Einstellungsseite wechselt Automatisch, Hell, Dunkel und setzt `data-theme` am Wurzelelement; die Wahl liegt nur lokal (`localStorage`, Schlüssel `kartei.theme`, Logik in `packages/ui/src/theme.ts`).
 * Bei `prefers-reduced-transparency` und ohne `backdrop-filter` fallen Glasflächen auf die deckende Variante zurück.
 
 ## Stapelfarben-Regel
@@ -22,7 +22,13 @@ Stapelfarben sind Nutzerdaten. Die volle Farbe erscheint nur dort, wo kein Text 
 
 In `packages/ui/src/components/`, Stile in `components.css`: Button (primary, secondary, glass, danger), Notice, Pill, DeckDot, PillTabs, TabBar, RatingGroup mit RatingButtonView, Progress, Dialog und das Äffchen. Fokusring und Tastaturbedienung sind in `components.css` zentral geregelt.
 
-Die schwebende Tab-Leiste (`TabBar`) sitzt in der App-Shell (`apps/web/src/router.tsx`, Wurzelroute) mit den Zielen Stapel, Presets und Fehlerbericht. Sie ist ein `nav` mit Beschriftung, der aktive Eintrag trägt `aria-current="page"`.
+Die schwebende Tab-Leiste (`TabBar`) sitzt in der App-Shell (`apps/web/src/router.tsx`, Wurzelroute) mit den Zielen Stapel und Einstellungen. Sie ist ein `nav` mit Beschriftung, der aktive Eintrag trägt `aria-current="page"`. In der Lernansicht (Fokusmodus) ist sie ausgeblendet; dort liegen Aufdecken, Bewertung und Rückgängig in einer unten festen Leiste (`.ka-dock`, berücksichtigt `env(safe-area-inset-bottom)`).
+
+Einstellungen (`/einstellungen`): Darstellung (Theme), Äffchen anzeigen und die Einstiege zu Presets und Fehlerbericht. Die Stapelseite zeigt oben eine Begrüßung mit Äffchen und die Zahl der heute fälligen Karten. Stapelzeilen sind kompakt (Farbfläche, Name, „x fällig · y neu“, Lernen). Umsortieren, Einrücken, Unterstapel, Bearbeiten und Löschen erscheinen im Bearbeitungsmodus („Bearbeiten“ im Kopf).
+
+Icons kommen aus `lucide-react` (ISC-Lizenz, tree-shakeable), gekapselt in der Komponente `Icon` in `packages/ui` (Namen wie `stacks`, `edit`, `trash`; Aufrufer importieren Lucide nie direkt). Einheitlich Strichstärke 2, abgerundet, Größen 16, 24 oder 32. Icons sind rein dekorativ (`aria-hidden`), der Knopf trägt den zugänglichen Namen. Nie Zeichen wie ✎ oder 🗑.
+
+Entscheidung (ADR-Stil): Die zuerst selbst gezeichneten Icons wirkten uneinheitlich. Lucide liefert ein durchgängiges, modernes Set bei kleinem Bundle (nur genutzte Icons). Folge: eine zusätzliche Abhängigkeit in `packages/ui`; der Wrapper hält die Aufrufer stabil, ein späterer Wechsel betrifft nur eine Datei.
 
 ## Bewertungsstufen
 
@@ -32,8 +38,19 @@ Die fünfstufige Skala heißt: Nochmal, Schwer, Unsicher, Gut, Leicht (Texte in 
 
 * Statische Grafik ohne Animation (`Aeffchen`, Stimmungen joy, encourage, focus, rest, celebrate, curious). Sie ist sicher unter `prefers-reduced-motion`.
 * Es erscheint auf der Stapelseite im leeren Zustand, in der Lernansicht beim Warten auf die nächste Karte (rest), am Ende einer Sitzung (celebrate) und klein (24 px, focus) neben dem Stapelnamen während einer Karte. Entscheidung Lucas: auch klein in der Lernansicht, aber nie animiert, solange eine Karte offen ist.
-* Einstellung „Äffchen anzeigen“ (Kopfzeile, Kontrollkästchen), Standard an, lokal gespeichert (`kartei.mascot`, `packages/ui/src/mascot.ts`). Im Web immer `Mascot` aus `apps/web/src/theme/mascot.tsx` verwenden, nicht `Aeffchen` direkt, damit die Einstellung überall gilt.
+* Einstellung „Äffchen anzeigen“ (Einstellungsseite, Kontrollkästchen), Standard an, lokal gespeichert (`kartei.mascot`, `packages/ui/src/mascot.ts`). Im Web immer `Mascot` aus `apps/web/src/theme/mascot.tsx` verwenden, nicht `Aeffchen` direkt, damit die Einstellung überall gilt.
 
 ## Schrift und Lizenz
 
 Lexend wird lokal aus dem npm-Paket `@fontsource-variable/lexend` eingebunden, nur die Teilmenge Latin (deckt deutsche Umlaute ab). Es wird nichts von einem Schriftdienst geladen. Lexend steht unter der SIL Open Font License 1.1, der Lizenztext liegt im Paket (`@fontsource-variable/lexend/LICENSE`) und wird mit ausgeliefert, sofern das Paket verteilt wird. Der `@font-face` steht in `apps/web/src/styles.css`.
+
+## Weißraum und Ruhe
+
+Regeln, damit keine Ansicht überladen wirkt:
+
+* Abstände nur aus dem 4/8-Raster. Zwischen Abschnitten mindestens 24 bis 32 px, seitlicher Rand auf dem Handy mindestens 24 px.
+* Pro Ansicht genau eine gefüllte Hauptaktion (Stapelseite: „Neuer Stapel“; Lernansicht: Aufdecken bzw. die Bewertung). Sekundäres ist gedämpft: Text-Knopf („Bearbeiten“), Glas-Icon-Knopf („Lernen“ in der Stapelzeile, Zurück, Auswahl).
+* Keine doppelten Texte: Der App-Name steht einmal im Kopf; der Untertitel erscheint nur im leeren Startzustand.
+* Höchstens zwei Schriftgrößen-Ebenen pro Bereich, Sekundärtext in `text-secondary` bzw. `text-muted`.
+* Lernansicht: nur Zurück, Stapelname, Auswahlmenü (Icon `sliders`), Fortschritt, Karte und Bewertungsleiste. Das Äffchen ist klein (32 px). Der Tastaturhinweis erscheint erst ab Desktop-Breite. Unter der Karte steht ein Platzhalter in Höhe der Leiste, damit nichts verdeckt wird.
+* Inhaltsbreite höchstens 640 px, zentriert.

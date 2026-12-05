@@ -257,8 +257,10 @@ describe('study page session controller', () => {
     await renderAt(`/study/${deck.id}`);
     const user = userEvent.setup();
     expect(await screen.findByText('Gerade ist nichts fällig.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Auswahl' }));
     await user.click(screen.getByRole('link', { name: 'Ganzer Stapel' }));
     expect(await screen.findByText('Neue Frage')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Auswahl' }));
     expect(screen.getByRole('link', { name: 'Ganzer Stapel' })).toHaveAttribute(
       'aria-current',
       'page',

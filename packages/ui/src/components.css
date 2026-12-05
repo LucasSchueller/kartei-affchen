@@ -136,6 +136,17 @@
     padding: 0;
   }
 
+  .ka-btn-text {
+    min-height: var(--ka-size-touch-min);
+    padding: 0 var(--ka-space-2);
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
   .ka-link {
     color: var(--ka-primary);
     text-decoration: underline;
@@ -300,14 +311,49 @@
     flex-direction: column;
     gap: var(--ka-space-2);
     box-sizing: border-box;
-    max-width: 680px;
+    max-width: 640px;
     margin: 0 auto;
-    padding: var(--ka-space-3) var(--ka-space-4)
+    padding: var(--ka-space-3) var(--ka-space-6)
       calc(var(--ka-space-3) + env(safe-area-inset-bottom, 0px));
     background: linear-gradient(180deg, transparent, var(--ka-bg-bottom) 28%);
   }
+  :root[data-focus='study'] .ka-app-header {
+    display: none;
+  }
+  .ka-menu {
+    position: absolute;
+    top: calc(100% + var(--ka-space-2));
+    right: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    padding: var(--ka-space-2);
+    border: 1px solid var(--ka-border-subtle);
+    border-radius: var(--ka-radius-m, 16px);
+    background: var(--ka-surface-solid);
+    box-shadow: var(--ka-shadow-2);
+  }
+  .ka-menu__item {
+    display: flex;
+    align-items: center;
+    min-height: var(--ka-size-touch-min);
+    padding: 0 var(--ka-space-4);
+    border-radius: var(--ka-radius-s);
+    color: var(--ka-text);
+    text-decoration: none;
+  }
+  .ka-menu__item[aria-current='page'] {
+    background: var(--ka-primary-soft);
+    color: var(--ka-primary);
+    font-weight: 500;
+  }
+  .ka-menu__item:focus-visible {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: var(--ka-focus-offset);
+  }
   .ka-study-card {
-    min-height: 34vh;
+    min-height: 26vh;
   }
 
   /* Rating buttons */

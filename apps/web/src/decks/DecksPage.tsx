@@ -102,7 +102,7 @@ export function DecksPage() {
   const deleting = dialog?.kind === 'delete' ? byId.get(dialog.id) : undefined;
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-8">
       <div className="flex items-center gap-3">
         <Mascot mood="joy" size={88} label={t('aeffchen.joy')} />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -116,13 +116,13 @@ export function DecksPage() {
       </div>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xl font-semibold">{t('deck.title')}</h3>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-4">
           {roots.length > 0 && (
             <button
               type="button"
               aria-pressed={editMode}
               onClick={() => setEditMode((v) => !v)}
-              className="ka-btn ka-btn--glass ka-btn--compact"
+              className="ka-link ka-btn-text"
             >
               {editMode ? t('deck.editDone') : t('deck.editMode')}
             </button>
@@ -132,7 +132,7 @@ export function DecksPage() {
             onClick={() => setDialog({ kind: 'create', parentId: null })}
             className="ka-btn ka-btn--primary ka-btn--compact"
           >
-            <Icon name="plus" size={18} />
+            <Icon name="plus" size={16} />
             {t('deck.new')}
           </button>
         </div>
@@ -146,7 +146,8 @@ export function DecksPage() {
       {live.status === 'ready' && roots.length === 0 && (
         <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
           <Mascot mood="curious" size={150} label={t('aeffchen.curious')} />
-          <p className="max-w-xs text-secondary">{t('deck.empty')}</p>
+          <p className="max-w-xs text-secondary">{t('app.subtitle')}</p>
+          <p className="max-w-xs">{t('deck.empty')}</p>
         </div>
       )}
       {roots.length > 0 && (

@@ -118,7 +118,7 @@ export function DeckTree(props: DeckTreeProps) {
       }}
     >
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-        <ul className="flex flex-col gap-1" data-testid="deck-tree">
+        <ul className="flex flex-col gap-3" data-testid="deck-tree">
           {items.map((item) => (
             <DeckRow
               key={item.id}
@@ -187,7 +187,7 @@ function DeckRow({
         marginLeft: depth * INDENT_WIDTH,
         opacity: isDragging ? 0.6 : 1,
       }}
-      className="ka-card flex flex-wrap items-center gap-3 px-3 py-3"
+      className="ka-card flex flex-wrap items-center gap-4 px-4 py-4"
     >
       {editMode && (
         <button
@@ -212,7 +212,7 @@ function DeckRow({
         <Link
           to="/decks/$deckId"
           params={{ deckId: item.id }}
-          className="truncate text-lg font-medium hover:underline"
+          className="truncate font-medium hover:underline"
         >
           {name}
         </Link>
@@ -227,18 +227,18 @@ function DeckRow({
         <Link
           to="/study/$deckId"
           params={{ deckId: item.id }}
-          className="ka-btn ka-btn--primary ka-btn--compact"
+          className="ka-btn ka-btn--glass ka-btn--icon"
           aria-label={t('study.startDeck', { name })}
         >
-          {t('study.start')}
+          <Icon name="play" />
         </Link>
       )}
       {editMode && (
         <div className="flex basis-full flex-wrap gap-2">
           {move('up', 'up', 'deck.moveUp')}
           {move('down', 'down', 'deck.moveDown')}
-          {move('outdent', 'left', 'deck.outdent')}
-          {move('indent', 'right', 'deck.indent')}
+          {move('outdent', 'outdent', 'deck.outdent')}
+          {move('indent', 'indent', 'deck.indent')}
           <button
             type="button"
             className={buttonClass}

@@ -59,6 +59,7 @@ describe('decks page', () => {
   it('redirects / to /decks and shows the empty state', async () => {
     const { router } = await renderApp('/');
     expect(await screen.findByText('Noch keine Stapel. Lege den ersten an.')).toBeInTheDocument();
+    expect(screen.getByText('Karteikarten lernen, auch ohne Netz.')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/decks');
   });
 

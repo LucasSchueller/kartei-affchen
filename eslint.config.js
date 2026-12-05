@@ -46,10 +46,7 @@ export default tseslint.config(
     ignores: ['**/*.test.tsx'],
     plugins: { react },
     rules: {
-      'react/jsx-no-literals': [
-        'error',
-        { noStrings: false },
-      ],
+      'react/jsx-no-literals': ['error', { noStrings: false }],
       // `noAttributeStrings` has no allowlist (it would flag className, type, role ...), so
       // attributes that are shown or read aloud are checked by selector instead.
       'no-restricted-syntax': [

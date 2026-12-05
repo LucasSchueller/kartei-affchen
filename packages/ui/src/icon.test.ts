@@ -9,7 +9,7 @@ describe('Icon', () => {
       const html = renderToStaticMarkup(createElement(Icon, { name }));
       expect(html).toContain('aria-hidden="true"');
       expect(html).toContain('stroke="currentColor"');
-      expect(html).toMatch(/<path d="M/);
+      expect(html).toMatch(/<(path|line|polyline|rect|circle)\b/);
     }
   });
 });
