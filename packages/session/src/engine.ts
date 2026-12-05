@@ -20,7 +20,10 @@ export function stepToMs(step: string): number {
 
 interface Waiting {
   cardId: Id;
+  /** Released into the queue from this time on. */
   dueAt: IsoDateTime;
+  /** Shown from this time on when nothing else is left (learn ahead); never after `dueAt`. */
+  showAt: IsoDateTime;
   step: number;
 }
 
@@ -28,22 +31,42 @@ function addMs(at: IsoDateTime, ms: number): IsoDateTime {
   return new Date(Date.parse(at) + ms).toISOString();
 }
 
-/** Pure fold of the event list over the plan (ADR 0008 section 1). */
+/** Pure fold of the event list over the plan (ADR 0008 section 1, ADR 0013). */
 export function replay(s: Session): SessionState {
   const { plan, config } = s;
+  const stepsMs = config.sessionStepsMs ?? config.learningStepsMs;
+  const learnAhead = Math.max(0, config.learnAheadMs ?? 0);
   let queue: Id[] = [...new Set(plan.cardIds)];
   const planSize = queue.length;
   let retry: Id[] = [];
   let waiting: Waiting[] = [];
   const attempts: Record<Id, number> = {};
+  const failures: Record<Id, number> = {};
   const failedEver: Id[] = [];
   const learnStep = new Map<Id, number>();
   const removed = new Set<Id>();
+  const dismissed = new Set<Id>();
+  /** Cards whose last rating was a pass but whose FSRS step is not over. */
+  const stepCards = new Set<Id>();
+  /** FSRS due time (ms) of the last rating of a card, if it came back from a learning step. */
+  const returnAtMs = new Map<Id, number>();
   let round = 0;
   let rated = 0;
   let ended = false;
+  let now = Number.NEGATIVE_INFINITY;
 
-  const releaseDue = (at: IsoDateTime): void => {
+  const wait = (cardId: Id, dueMs: number, showMs: number, step: number): void => {
+    waiting.push({
+      cardId,
+      dueAt: new Date(dueMs).toISOString(),
+      showAt: new Date(showMs).toISOString(),
+      step,
+    });
+  };
+
+  const releaseDue = (): void => {
+    if (waiting.length === 0) return;
+    const at = new Date(now).toISOString();
     const due = waiting.filter((w) => w.dueAt <= at);
     if (due.length === 0) return;
     waiting = waiting.filter((w) => w.dueAt > at);
@@ -51,31 +74,69 @@ export function replay(s: Session): SessionState {
     queue.splice(Math.min(1, queue.length), 0, ...due.map((w) => w.cardId));
   };
 
+  /** Learn ahead: with nothing else left, waiting cards inside the window are shown now. */
+  const releaseAhead = (): void => {
+    if (queue.length > 0 || waiting.length === 0) return;
+    const at = new Date(now).toISOString();
+    const ahead = waiting.filter((w) => w.showAt <= at);
+    if (ahead.length === 0) return;
+    waiting = waiting.filter((w) => w.showAt > at);
+    ahead.sort((a, b) => (a.showAt < b.showAt ? -1 : a.showAt > b.showAt ? 1 : 0));
+    queue.push(...ahead.map((w) => w.cardId));
+  };
+
   const advanceRound = (): void => {
     if (config.failedHandling !== 'endOfRun') return;
     if (queue.length > 0 || waiting.length > 0 || retry.length === 0) return;
     round += 1;
-    queue =
+    const next =
       config.order === 'random' ? shuffle(retry, createRng(deriveSeed(plan.seed, round))) : retry;
     retry = [];
+    queue = [];
+    for (const id of next) {
+      const ra = returnAtMs.get(id);
+      // A step that ends later than the learn-ahead window waits instead of joining the round.
+      if (ra !== undefined && ra - learnAhead > now) wait(id, ra - learnAhead, ra - learnAhead, 0);
+      else queue.push(id);
+    }
+  };
+
+  const settle = (): void => {
+    releaseDue();
+    releaseAhead();
+    advanceRound();
   };
 
   for (const e of s.events) {
     if (ended) break;
+    if (e.type !== 'end') now = Math.max(now, Date.parse(e.at));
     switch (e.type) {
       case 'end':
         ended = true;
         break;
       case 'tick':
-        releaseDue(e.at);
         break;
+      case 'pull': {
+        if (waiting.length === 0) break;
+        const first = [...waiting].sort((a, b) => (a.showAt < b.showAt ? -1 : 1))[0] as Waiting;
+        waiting = waiting.filter((w) => w !== first);
+        queue.splice(Math.min(1, queue.length), 0, first.cardId);
+        break;
+      }
       case 'remove': {
         const gone = new Set(e.cardIds);
         for (const id of gone) if (plan.cardIds.includes(id)) removed.add(id);
         queue = queue.filter((id) => !gone.has(id));
         retry = retry.filter((id) => !gone.has(id));
         waiting = waiting.filter((w) => !gone.has(w.cardId));
-        releaseDue(e.at);
+        break;
+      }
+      case 'dismiss': {
+        if (!plan.cardIds.includes(e.cardId)) break;
+        dismissed.add(e.cardId);
+        queue = queue.filter((id) => id !== e.cardId);
+        retry = retry.filter((id) => id !== e.cardId);
+        waiting = waiting.filter((w) => w.cardId !== e.cardId);
         break;
       }
       case 'rate': {
@@ -84,9 +145,39 @@ export function replay(s: Session): SessionState {
         const n = (attempts[e.cardId] ?? 0) + 1;
         attempts[e.cardId] = n;
         rated += 1;
-        if (e.failed && !failedEver.includes(e.cardId)) failedEver.push(e.cardId);
+        if (e.failed) {
+          failures[e.cardId] = (failures[e.cardId] ?? 0) + 1;
+          if (!failedEver.includes(e.cardId)) failedEver.push(e.cardId);
+        }
+        stepCards.delete(e.cardId);
+        returnAtMs.delete(e.cardId);
         const max = config.maxRetryRounds;
         const repeatAllowed = max === null || n - 1 < max;
+        const returnMs = e.returnAt === undefined ? Number.NaN : Date.parse(e.returnAt);
+        if (!Number.isNaN(returnMs)) {
+          // FSRS keeps the card in a learning step that ends today: it comes back (ADR 0013
+          // section 1). `failedHandling` decides where; session-local steps do not apply.
+          returnAtMs.set(e.cardId, returnMs);
+          if (!e.failed) stepCards.add(e.cardId);
+          learnStep.delete(e.cardId);
+          switch (config.failedHandling) {
+            case 'endOfRun':
+              if (!retry.includes(e.cardId)) retry.push(e.cardId);
+              break;
+            case 'afterNCards':
+              if (returnMs - learnAhead > now) {
+                wait(e.cardId, returnMs - learnAhead, returnMs - learnAhead, 0);
+              } else {
+                queue.splice(Math.min(Math.max(0, config.failedAfterN), queue.length), 0, e.cardId);
+              }
+              break;
+            case 'learningSteps':
+            case 'none':
+              wait(e.cardId, returnMs, returnMs - learnAhead, 0);
+              break;
+          }
+          break;
+        }
         switch (config.failedHandling) {
           case 'endOfRun':
             if (e.failed && (max === null || round < max) && !retry.includes(e.cardId)) {
@@ -99,15 +190,15 @@ export function replay(s: Session): SessionState {
             }
             break;
           case 'learningSteps': {
-            const steps = config.learningStepsMs;
             const prev = learnStep.get(e.cardId);
             let next: number | null = null;
             if (e.failed) next = 0;
             else if (prev !== undefined) next = prev + 1;
-            const delay = next === null ? undefined : steps[next];
+            const delay = next === null ? undefined : stepsMs[next];
             if (next !== null && delay !== undefined && repeatAllowed) {
               learnStep.set(e.cardId, next);
-              waiting.push({ cardId: e.cardId, dueAt: addMs(e.at, delay), step: next });
+              const due = Date.parse(e.at) + delay;
+              wait(e.cardId, due, due, next);
             } else {
               learnStep.delete(e.cardId);
             }
@@ -116,11 +207,10 @@ export function replay(s: Session): SessionState {
           case 'none':
             break;
         }
-        releaseDue(e.at);
         break;
       }
     }
-    advanceRound();
+    settle();
   }
 
   const status: SessionState['status'] = ended
@@ -140,10 +230,13 @@ export function replay(s: Session): SessionState {
           ? 'scheduled'
           : 'offSchedule';
   }
-  const nextDueAt = waiting.reduce<IsoDateTime | null>(
-    (min, w) => (min === null || w.dueAt < min ? w.dueAt : min),
-    null,
-  );
+  // With cards in the queue only `dueAt` matters; when idle the learn-ahead time does.
+  const nextDueAt = waiting.reduce<IsoDateTime | null>((min, w) => {
+    const t = queue.length > 0 ? w.dueAt : w.showAt;
+    return min === null || t < min ? t : min;
+  }, null);
+  const outstanding = new Set<Id>([...queue, ...retry, ...waiting.map((w) => w.cardId)]);
+  const done = new Set<Id>([...Object.keys(attempts), ...dismissed]);
 
   return {
     status,
@@ -152,17 +245,25 @@ export function replay(s: Session): SessionState {
     round,
     queue,
     retry,
-    waiting,
+    waiting: waiting.map(({ cardId, dueAt, step }) => ({ cardId, dueAt, step })),
     nextDueAt,
     attempts,
+    failures,
     failedEver,
+    dismissed: [...dismissed],
+    pendingSteps: [...stepCards].filter((id) => outstanding.has(id)),
     rated,
     removed: [...removed],
     progress: {
-      done: Object.keys(attempts).filter((id) => !removed.has(id)).length,
+      done: [...done].filter((id) => !removed.has(id)).length,
       total: planSize - removed.size,
     },
   };
+}
+
+/** Events that depend on the clock: they are dropped by undo and recomputed. */
+export function isTimeEvent(e: SessionEvent): boolean {
+  return e.type === 'tick' || e.type === 'pull' || e.type === 'end';
 }
 
 /** Appends an event. A `rate` for any card other than the current one is rejected. */
@@ -180,7 +281,8 @@ export function dispatch(s: Session, e: SessionEvent): Session {
 }
 
 /**
- * Drops the last `rate` and every later `tick` and `end` (ADR 0008 sections 1 and 3); `remove` stays.
+ * Drops the last `rate` and every later `tick`, `pull` and `end` (ADR 0008 sections 1 and 3,
+ * ADR 0013); `remove` and `dismiss` stay.
  * Returns null when nothing was rated.
  */
 export function undo(s: Session): { session: Session; target: { cardId: Id; logId: Id } } | null {
@@ -194,7 +296,7 @@ export function undo(s: Session): { session: Session; target: { cardId: Id; logI
   if (idx < 0) return null;
   const target = s.events[idx] as Extract<SessionEvent, { type: 'rate' }>;
   const events = s.events.filter(
-    (e, i) => i < idx || (i > idx && e.type !== 'tick' && e.type !== 'end'),
+    (e, i) => i < idx || (i > idx && !isTimeEvent(e)),
   );
   return { session: { ...s, events }, target: { cardId: target.cardId, logId: target.logId } };
 }

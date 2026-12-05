@@ -7,7 +7,7 @@ import {
   type Tier,
 } from '@kartei/core';
 import { z } from 'zod';
-import { replay } from './engine.js';
+import { isTimeEvent, replay } from './engine.js';
 import type { Session, SessionEvent } from './types.js';
 
 export const SESSION_SNAPSHOT_VERSION = 1;
@@ -19,6 +19,9 @@ const SessionConfigSchema = z.looseObject({
   failedHandling: z.enum(['endOfRun', 'afterNCards', 'learningSteps', 'none']),
   failedAfterN: z.number().int().min(0),
   learningStepsMs: z.array(z.number().nonnegative()),
+  /** Added with ADR 0013; absent in older snapshots (`learningStepsMs` / 0). */
+  sessionStepsMs: z.array(z.number().nonnegative()).optional(),
+  learnAheadMs: z.number().nonnegative().optional(),
   maxRetryRounds: z.number().int().min(0).nullable(),
   countsForFsrs: z.boolean(),
   /** Open string: an unknown scheme (newer client) falls back to `four` in `ratingOptions`. */
@@ -41,7 +44,10 @@ const SessionEventSchema = z.discriminatedUnion('type', [
     logId: IdSchema,
     failed: z.boolean(),
     at: IsoDateTimeSchema,
+    returnAt: IsoDateTimeSchema.optional(),
   }),
+  z.looseObject({ type: z.literal('dismiss'), cardId: IdSchema, at: IsoDateTimeSchema }),
+  z.looseObject({ type: z.literal('pull'), at: IsoDateTimeSchema }),
   z.looseObject({ type: z.literal('remove'), cardIds: z.array(IdSchema), at: IsoDateTimeSchema }),
   z.looseObject({ type: z.literal('tick'), at: IsoDateTimeSchema }),
   z.looseObject({ type: z.literal('end'), at: IsoDateTimeSchema }),
@@ -158,7 +164,7 @@ export function restoreSession(raw: unknown, ctx: RestoreContext): RestoreResult
   for (const logId of undone) {
     const idx = events.findIndex((e) => e.type === 'rate' && e.logId === logId);
     if (idx < 0) continue;
-    events = events.filter((e, i) => i < idx || (i > idx && e.type !== 'tick' && e.type !== 'end'));
+    events = events.filter((e, i) => i < idx || (i > idx && !isTimeEvent(e)));
   }
 
   // Ratings that only exist as logs (crash between log and snapshot).
