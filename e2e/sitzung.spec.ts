@@ -151,8 +151,12 @@ test('scenario 1: A-E, failure round B and D, D again, closing mid-round and reo
   // Melli cannot do B and D ("Nochmal" = key 1).
   await step(page, 'A', '3');
   await step(page, 'B', '1');
-  await step(page, 'C', '3');
+  // Position = distinct cards rated + 1: check it while C is shown, then once D has appeared.
+  await expect(page.getByTestId('study-card')).toContainText('C');
   await expect(progress).toHaveText('Karte 3 von 5');
+  await step(page, 'C', '3');
+  await expect(page.getByTestId('study-card')).toContainText('D');
+  await expect(progress).toHaveText('Karte 4 von 5');
   await step(page, 'D', '1');
   await step(page, 'E', '3');
 
