@@ -40,4 +40,12 @@ Folgt mit Auftrag C6.
 
 ## Single/Multiple Choice (`choice`)
 
-Folgt mit Auftrag C7.
+Felder (Version 1): `{ question, kind: 'single' | 'multiple', negated, shuffle, options: [{ id, text, correct, explanation?, pinned? }] }`. Genau eine Karte mit dem Schlüssel `q` (`ordinal` 1); Optionen hinzufügen, ändern oder umsortieren lässt den Lernstand unberührt.
+
+* `correct` heißt „ist zu wählen“, auch bei `negated` (Verneinung, „Welche Aussage trifft nicht zu?“). `negated` ist nur Anzeige und ändert die Bewertung nie.
+* `grade`: `response` ist `{ selected: string[] }`. Single ist richtig, wenn genau die richtige Option gewählt ist; Multiple nur bei Mengengleichheit mit den richtigen (alles oder nichts). Teilweise richtig zählt als falsch. Leere, doppelte oder unbekannte Auswahl und jede andere Antwortform sind falsch. Das Ergebnis ist nur eine Empfehlung (`suggested`: `pass` oder `fail`), die App bewertet nicht selbst (ADR 0010). `detail` enthält `selected` und `invalid`.
+* `orderOptions(fields, rng)`: Fisher-Yates über die nicht festgehaltenen Optionen, `pinned` bleibt an seinem gespeicherten Index, `shuffle: false` liefert die gespeicherte Reihenfolge. `rng` liefert Werte in [0, 1) und wird injiziert; die Ansicht zieht den Seed einmal pro Anzeige.
+* `faces`: Vorderseite ist die Frage mit der Optionsliste, Rückseite markiert richtige Optionen (`- [x]`, sonst `- [ ]`) und hängt die Erklärung eingerückt an.
+* `validate` (Schlüssel `cardTypes.choice.validation.*`): `questionEmpty`, `tooFewOptions` (weniger als zwei), `noCorrect`, `singleNeedsOne` (Single mit mehr als einer richtigen), `optionEmpty` (Pfad `options.<i>.text`).
+
+Symbol: `listChecks`.
