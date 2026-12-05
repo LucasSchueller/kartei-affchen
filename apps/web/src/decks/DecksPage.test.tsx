@@ -48,6 +48,10 @@ async function createDeck(user: ReturnType<typeof userEvent.setup>, name: string
   await screen.findByRole('link', { name });
 }
 
+async function editMode(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+}
+
 const rows = () => within(screen.getByTestId('deck-tree')).getAllByRole('listitem');
 const names = () => rows().map((r) => within(r).getAllByRole('link')[0]!.textContent);
 
@@ -55,6 +59,7 @@ describe('decks page', () => {
   it('redirects / to /decks and shows the empty state', async () => {
     const { router } = await renderApp('/');
     expect(await screen.findByText('Noch keine Stapel. Lege den ersten an.')).toBeInTheDocument();
+    expect(screen.getByText('Karteikarten lernen, auch ohne Netz.')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/decks');
   });
 
@@ -64,6 +69,7 @@ describe('decks page', () => {
     await createDeck(user, 'Anatomie');
     await createDeck(user, 'Pharmakologie');
 
+    await editMode(user);
     await user.click(screen.getByRole('button', { name: 'Unterstapel zu Anatomie anlegen' }));
     const dialog = screen.getByRole('dialog', { name: 'Neuer Unterstapel' });
     await user.type(within(dialog).getByLabelText('Name'), 'Herz');
@@ -82,6 +88,7 @@ describe('decks page', () => {
     await renderApp('/decks');
     await createDeck(user, 'Anatomie');
 
+    await editMode(user);
     await user.click(screen.getByRole('button', { name: 'Anatomie bearbeiten' }));
     const dialog = screen.getByRole('dialog', { name: 'Stapel bearbeiten' });
     const name = within(dialog).getByLabelText('Name');
@@ -105,6 +112,7 @@ describe('decks page', () => {
     const user = userEvent.setup();
     await renderApp('/decks');
     await createDeck(user, 'Anatomie');
+    await editMode(user);
     await user.click(screen.getByRole('button', { name: 'Anatomie bearbeiten' }));
     await user.click(screen.getByRole('button', { name: 'Blau' }));
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -124,6 +132,7 @@ describe('decks page', () => {
     await createDeck(user, 'C');
     const before = new Map((await store.decks.list()).map((d) => [d.name, d.position]));
 
+    await editMode(user);
     const button = screen.getByRole('button', { name: 'C nach oben' });
     button.focus();
     await user.keyboard('{Enter}');
@@ -139,6 +148,7 @@ describe('decks page', () => {
     await renderApp('/decks');
     await createDeck(user, 'A');
     await createDeck(user, 'B');
+    await editMode(user);
     expect(screen.getByRole('button', { name: 'A einrücken' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'B einrücken' }));
@@ -157,6 +167,8 @@ describe('decks page', () => {
     await renderApp('/decks');
     await screen.findByRole('link', { name: 'K' });
     // the UI offers no such move: the parent cannot be indented below its own child
+    const user = userEvent.setup();
+    await editMode(user);
     expect(screen.getByRole('button', { name: 'P einrücken' })).toBeDisabled();
   });
 
@@ -184,6 +196,7 @@ describe('decks page', () => {
     const user = userEvent.setup();
     await renderApp('/decks');
     await createDeck(user, 'A');
+    await editMode(user);
     await user.click(screen.getByRole('button', { name: 'Unterstapel zu A anlegen' }));
     await user.type(screen.getByLabelText('Name'), 'A1');
     await user.click(screen.getByRole('button', { name: 'Speichern' }));

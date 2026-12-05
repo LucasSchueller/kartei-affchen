@@ -1,0 +1,46 @@
+import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { Icon } from '@kartei/ui';
+import { MascotToggle } from '../theme/mascot';
+import { ThemeToggle } from '../theme/ThemeToggle';
+
+/** Device-local settings plus the entry points to presets and the error report. */
+export function SettingsPage() {
+  const { t } = useTranslation();
+  return (
+    <section className="flex flex-col gap-5">
+      <h2 className="text-2xl font-semibold">{t('settings.title')}</h2>
+      <div className="ka-glass flex flex-col gap-4 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-medium">{t('settings.appearance')}</h3>
+          <ThemeToggle />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-medium">{t('settings.mascot')}</h3>
+          <MascotToggle />
+        </div>
+      </div>
+      <h3 className="text-lg font-semibold">{t('settings.more')}</h3>
+      <ul className="flex flex-col gap-2">
+        <li>
+          <Link to="/presets" className="ka-card flex items-center gap-3 p-4 no-underline">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium">{t('settings.presets')}</span>
+              <span className="text-sm text-muted">{t('settings.presetsHint')}</span>
+            </span>
+            <Icon name="chevron" />
+          </Link>
+        </li>
+        <li>
+          <Link to="/fehlerbericht" className="ka-card flex items-center gap-3 p-4 no-underline">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium">{t('settings.errorReport')}</span>
+              <span className="text-sm text-muted">{t('settings.errorReportHint')}</span>
+            </span>
+            <Icon name="chevron" />
+          </Link>
+        </li>
+      </ul>
+    </section>
+  );
+}

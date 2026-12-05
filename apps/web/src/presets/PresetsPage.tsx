@@ -47,13 +47,13 @@ export function PresetsPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/decks" className="text-amber-800 underline">
+      <Link to="/decks" className="ka-link">
         {t('common.back')}
       </Link>
       <h2 className="text-2xl font-semibold">{t('presets.title')}</h2>
-      <p className="text-stone-700">{t('presets.intro')}</p>
+      <p className="text-secondary">{t('presets.intro')}</p>
       {error && (
-        <p role="alert" className="rounded bg-red-100 p-2 text-red-800">
+        <p role="alert" className="ka-notice ka-notice--error text-danger">
           {t('presets.saveError')}
         </p>
       )}
@@ -64,7 +64,7 @@ export function PresetsPage() {
           onChange={(e) =>
             void run(() => store.settings.updateUser({ defaultPresetId: e.target.value || null }))
           }
-          className="w-64 rounded border border-stone-400 px-2 py-1"
+          className="ka-input w-64 max-w-full"
         >
           <option value="">{t('presets.noDefaultPreset')}</option>
           {list.map((p) => (
@@ -77,17 +77,9 @@ export function PresetsPage() {
       <form onSubmit={create} className="flex items-end gap-2">
         <label className="flex flex-col gap-1">
           <span>{t('presets.newName')}</span>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="rounded border border-stone-400 px-2 py-1"
-          />
+          <input value={name} onChange={(e) => setName(e.target.value)} className="ka-input" />
         </label>
-        <button
-          type="submit"
-          disabled={name.trim() === ''}
-          className="rounded bg-amber-700 px-3 py-1 text-white disabled:opacity-50"
-        >
+        <button type="submit" disabled={name.trim() === ''} className="ka-btn ka-btn--primary">
           {t('presets.create')}
         </button>
       </form>
@@ -95,24 +87,15 @@ export function PresetsPage() {
       {list.length > 0 && (
         <ul className="flex flex-col gap-2" aria-label={t('presets.listLabel')}>
           {list.map((p) => (
-            <li
-              key={p.id}
-              className="flex items-center justify-between gap-2 rounded border border-stone-300 p-2"
-            >
-              <Link
-                to="/presets/$presetId"
-                params={{ presetId: p.id }}
-                className="text-amber-800 underline"
-              >
+            <li key={p.id} className="ka-card flex items-center justify-between gap-2 p-3">
+              <Link to="/presets/$presetId" params={{ presetId: p.id }} className="ka-link">
                 {p.name}
               </Link>
-              {p.id === defaultId && (
-                <span className="rounded bg-amber-100 px-2 text-sm">{t('presets.isDefault')}</span>
-              )}
+              {p.id === defaultId && <span className="ka-pill">{t('presets.isDefault')}</span>}
               <button
                 type="button"
                 onClick={() => setDeleting(p)}
-                className="rounded border border-stone-400 px-2 py-1 text-sm"
+                className="ka-btn ka-btn--secondary ka-btn--compact"
               >
                 {t('presets.delete', { name: p.name })}
               </button>
@@ -125,7 +108,7 @@ export function PresetsPage() {
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="preset-delete-title"
-          className="flex flex-col gap-3 rounded-lg border border-red-300 bg-white p-4 shadow"
+          className="ka-dialog max-w-none"
         >
           <h3 id="preset-delete-title" className="text-lg font-semibold">
             {t('presets.deleteTitle', { name: deleting.name })}
@@ -136,14 +119,14 @@ export function PresetsPage() {
               type="button"
               autoFocus
               onClick={() => setDeleting(null)}
-              className="rounded border border-stone-400 px-3 py-1"
+              className="ka-btn ka-btn--secondary"
             >
               {t('common.cancel')}
             </button>
             <button
               type="button"
               onClick={() => confirmDelete(deleting)}
-              className="rounded bg-red-700 px-3 py-1 text-white"
+              className="ka-btn ka-btn--danger"
             >
               {t('presets.deleteConfirm')}
             </button>

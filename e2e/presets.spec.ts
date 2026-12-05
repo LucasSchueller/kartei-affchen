@@ -20,6 +20,7 @@ test('preset change reaches the sub-deck, override can be reset, all survives a 
 
   await page.goto('/decks');
   await createDeck(page, 'Anatomie');
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
   await page.getByRole('button', { name: 'Unterstapel zu Anatomie anlegen' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Herz');
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();

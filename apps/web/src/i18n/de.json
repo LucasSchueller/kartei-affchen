@@ -101,6 +101,12 @@
   },
   "deck": {
     "title": "Stapel",
+    "greeting": "Hallo!",
+    "dueToday_one": "{{count}} Karte heute fällig",
+    "dueToday_other": "{{count}} Karten heute fällig",
+    "dueNone": "Heute ist nichts fällig",
+    "editMode": "Bearbeiten",
+    "editDone": "Fertig",
     "new": "Neuer Stapel",
     "newTitle": "Neuer Stapel",
     "newChildTitle": "Neuer Unterstapel",
@@ -150,7 +156,7 @@
     "saveFailed": "Die Bewertung konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
     "start": "Lernen",
     "startDeck": "{{name}} lernen",
-    "counts": "{{due}} fällig, {{new}} neu",
+    "counts": "{{due}} fällig · {{new}} neu",
     "interval": {
       "minutes": "{{count}} Min.",
       "hours": "{{count}} Std.",
@@ -160,7 +166,7 @@
     },
     "rating": {
       "binary": {
-        "no": "Nicht gewusst",
+        "no": "Nochmal",
         "yes": "Gewusst"
       },
       "four": {
@@ -170,12 +176,13 @@
         "easy": "Leicht"
       },
       "confidence5": {
-        "none": "Gar nicht",
-        "barely": "Kaum",
-        "half": "Teilweise",
+        "none": "Nochmal",
+        "barely": "Schwer",
+        "half": "Unsicher",
         "good": "Gut",
-        "perfect": "Perfekt"
-      }
+        "perfect": "Leicht"
+      },
+      "groupLabel": "Wie gut wusstest du die Antwort?"
     },
     "progress": "Karte {{position}} von {{total}}",
     "round": "Fehlerrunde {{round}}",
@@ -203,7 +210,8 @@
       "all": "Ganzer Stapel",
       "mistakes": "Nur Fehler"
     },
-    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück."
+    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück.",
+    "progressLabel": "Fortschritt der Sitzung"
   },
   "cardTypes": {
     "basic": {
@@ -422,5 +430,37 @@
         "all": "Alle Vorkommen"
       }
     }
+  },
+  "nav": {
+    "label": "Hauptnavigation",
+    "decks": "Stapel",
+    "settings": "Einstellungen"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "appearance": "Darstellung",
+    "mascot": "Äffchen",
+    "more": "Mehr",
+    "presets": "Presets",
+    "presetsHint": "Lerneinstellungen für Stapel bündeln",
+    "errorReport": "Fehlerbericht",
+    "errorReportHint": "Fehler ansehen, kopieren oder herunterladen"
+  },
+  "mascot": {
+    "show": "Äffchen anzeigen"
+  },
+  "theme": {
+    "system": "Automatisch",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "switchTo": "Darstellung wechseln zu: {{mode}}"
+  },
+  "aeffchen": {
+    "joy": "Das Äffchen sitzt auf einer Wolke und strahlt",
+    "encourage": "Das Äffchen sitzt auf einer Wolke und macht Mut",
+    "focus": "Das Äffchen sitzt konzentriert auf einer Wolke",
+    "rest": "Das Äffchen macht Pause auf seiner Wolke",
+    "celebrate": "Das Äffchen feiert auf seiner Wolke",
+    "curious": "Das Äffchen sitzt neugierig auf einer Wolke"
   }
 }

@@ -50,7 +50,7 @@ export function PresetPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/presets" className="text-amber-800 underline">
+      <Link to="/presets" className="ka-link">
         {t('presets.backToList')}
       </Link>
       {live.status === 'ready' && !preset && <p>{t('presets.notFound')}</p>}
@@ -58,7 +58,7 @@ export function PresetPage() {
         <>
           <h2 className="text-2xl font-semibold">{preset.name}</h2>
           {error && (
-            <p role="alert" className="rounded bg-red-100 p-2 text-red-800">
+            <p role="alert" className="ka-notice ka-notice--error text-danger">
               {t('presets.saveError')}
             </p>
           )}
@@ -69,23 +69,23 @@ export function PresetPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 aria-invalid={name.trim() === ''}
-                className="rounded border border-stone-400 px-2 py-1"
+                className="ka-input"
               />
             </label>
             <button
               type="submit"
               disabled={name.trim() === ''}
-              className="rounded border border-stone-400 px-3 py-1 disabled:opacity-50"
+              className="ka-btn ka-btn--secondary"
             >
               {t('presets.rename')}
             </button>
           </form>
           {name.trim() === '' && (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-danger">
               {t('presets.error.nameRequired')}
             </p>
           )}
-          <p className="text-stone-700">{t('presets.unsetHint')}</p>
+          <p className="text-secondary">{t('presets.unsetHint')}</p>
           {GROUPS.map((group) => {
             const values: PresetSettings = {
               ...DEFAULT_SETTINGS,

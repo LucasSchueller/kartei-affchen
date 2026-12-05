@@ -15,10 +15,9 @@ async function renderApp(props: Parameters<typeof App>[0] = {}) {
 }
 
 describe('App', () => {
-  it('shows title and subtitle', async () => {
+  it('shows the title', async () => {
     await renderApp();
     expect(screen.getByRole('heading', { level: 1, name: 'Kartei-Äffchen' })).toBeInTheDocument();
-    expect(screen.getByText('Karteikarten lernen, auch ohne Netz.')).toBeInTheDocument();
   });
 
   it('hides the update prompt by default', async () => {

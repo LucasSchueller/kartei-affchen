@@ -97,7 +97,7 @@ describe('study page', () => {
     await addBasicNote(store, deck, 'a', 'b');
     await addBasicNote(store, deck, 'c', 'd');
     await renderAt('/decks');
-    expect(await screen.findByText('0 fällig, 2 neu')).toBeInTheDocument();
+    expect(await screen.findByText('0 fällig · 2 neu')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Anatomie lernen' })).toHaveAttribute(
       'href',
       `/study/${deck.id}`,
@@ -114,7 +114,7 @@ describe('study page session controller', () => {
     const user = userEvent.setup();
     expect(await screen.findByText('Frage A')).toBeInTheDocument();
     await user.keyboard(' ');
-    expect(await screen.findByRole('button', { name: /^Nicht gewusst/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Nochmal/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Gewusst/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Gut/ })).not.toBeInTheDocument();
     await user.keyboard('2');
@@ -146,7 +146,7 @@ describe('study page session controller', () => {
     await renderAt(`/study/${deck.id}`);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Aufdecken' }));
-    for (const name of ['Gar nicht', 'Kaum', 'Teilweise', 'Gut', 'Perfekt']) {
+    for (const name of ['Nochmal', 'Schwer', 'Unsicher', 'Gut', 'Leicht']) {
       expect(await screen.findByRole('button', { name: new RegExp(`^${name}`) })).toBeEnabled();
     }
   });
@@ -257,8 +257,10 @@ describe('study page session controller', () => {
     await renderAt(`/study/${deck.id}`);
     const user = userEvent.setup();
     expect(await screen.findByText('Gerade ist nichts fällig.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Auswahl' }));
     await user.click(screen.getByRole('link', { name: 'Ganzer Stapel' }));
     expect(await screen.findByText('Neue Frage')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Auswahl' }));
     expect(screen.getByRole('link', { name: 'Ganzer Stapel' })).toHaveAttribute(
       'aria-current',
       'page',

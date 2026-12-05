@@ -29,37 +29,28 @@ export function App({
       ? 'update.available'
       : null;
   return (
-    <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 p-4">
-      <header className="flex flex-col">
-        <h1 className="text-3xl font-bold text-amber-800">{t('app.title')}</h1>
-        <p className="text-stone-700">{t('app.subtitle')}</p>
+    <div className="mx-auto flex min-h-screen max-w-[640px] flex-col gap-6 px-6 pt-8 pb-32">
+      <header className="ka-app-header">
+        <h1 className="text-base font-semibold text-secondary">{t('app.title')}</h1>
       </header>
       {fatal && (
-        <div role="status" className="flex flex-col gap-2 rounded-lg bg-amber-100 p-3">
+        <div role="status" className="flex flex-col gap-2 ka-notice">
           <strong>{t(`errors.${fatal.code}.title`)}</strong>
           <span>{t(`errors.${fatal.code}.body`)}</span>
           <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={reload}
-              className="rounded bg-amber-700 px-3 py-1 text-white hover:bg-amber-800"
-            >
+            <button type="button" onClick={reload} className="ka-btn ka-btn--primary">
               {t('update.reload')}
             </button>
-            <a href="/fehlerbericht" className="text-amber-800 underline">
+            <a href="/fehlerbericht" className="ka-link">
               {t('errorReport.show')}
             </a>
           </div>
         </div>
       )}
       {notice && !fatal && (
-        <div role="status" className="flex items-center gap-3 rounded-lg bg-amber-100 p-3">
+        <div role="status" className="flex items-center gap-3 ka-notice">
           <span>{t(notice)}</span>
-          <button
-            type="button"
-            onClick={reload}
-            className="rounded bg-amber-700 px-3 py-1 text-white hover:bg-amber-800"
-          >
+          <button type="button" onClick={reload} className="ka-btn ka-btn--primary">
             {t('update.reload')}
           </button>
         </div>

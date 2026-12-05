@@ -11,3 +11,4 @@ docs
 .claude
 CLAUDE.md
 docker
+packages/ui/src/theme.css

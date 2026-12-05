@@ -52,32 +52,21 @@ export function ErrorReportView({ error }: { error?: unknown }) {
       <h2 id="error-report-title" className="text-xl font-semibold">
         {t('errorReport.title')}
       </h2>
-      <p className="text-stone-700">{t('errorReport.intro')}</p>
+      <p className="text-secondary">{t('errorReport.intro')}</p>
       {failed && <p role="alert">{t('errorReport.failed')}</p>}
       {json === null && !failed && <p role="status">{t('errorReport.loading')}</p>}
       {json !== null && (
         <>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={copy}
-              className="rounded border border-stone-400 px-3 py-1"
-            >
+            <button type="button" onClick={copy} className="ka-btn ka-btn--secondary">
               {t('errorReport.copy')}
             </button>
-            <button
-              type="button"
-              onClick={download}
-              className="rounded border border-stone-400 px-3 py-1"
-            >
+            <button type="button" onClick={download} className="ka-btn ka-btn--secondary">
               {t('errorReport.download')}
             </button>
           </div>
           {notice && <p role="status">{t(`errorReport.${notice}`)}</p>}
-          <pre
-            data-testid="error-report"
-            className="max-h-96 overflow-auto rounded bg-stone-100 p-3 text-xs"
-          >
+          <pre data-testid="error-report" className="ka-notice max-h-96 overflow-auto text-xs">
             {json}
           </pre>
         </>

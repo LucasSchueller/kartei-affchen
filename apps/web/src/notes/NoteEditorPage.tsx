@@ -57,7 +57,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   }
   if (initial.failed) {
     return (
-      <p role="alert" className="rounded bg-red-100 p-2 text-red-800">
+      <p role="alert" className="ka-notice ka-notice--error text-danger">
         {t('note.loadFailed')}
       </p>
     );
@@ -113,13 +113,13 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
     }
   }
 
-  const input = 'rounded border border-stone-400 p-2';
+  const input = 'ka-input';
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
-      <p className="text-stone-700">{t(def.labelKey)}</p>
+      <p className="text-secondary">{t(def.labelKey)}</p>
       <Editor fields={fields} onChange={setFields} />
       {invalid && (
-        <p role="alert" className="text-red-800">
+        <p role="alert" className="text-danger">
           {t('note.frontRequired')}
         </p>
       )}
@@ -158,19 +158,15 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
         />
       </label>
       {error && (
-        <p role="alert" className="rounded bg-red-100 p-2 text-red-800">
+        <p role="alert" className="ka-notice ka-notice--error text-danger">
           {t('note.saveError')}
         </p>
       )}
       <div className="flex gap-2">
-        <button type="submit" className="rounded bg-amber-700 px-3 py-1 text-white">
+        <button type="submit" className="ka-btn ka-btn--primary">
           {t('common.save')}
         </button>
-        <Link
-          to="/decks/$deckId"
-          params={{ deckId }}
-          className="rounded border border-stone-400 px-3 py-1"
-        >
+        <Link to="/decks/$deckId" params={{ deckId }} className="ka-btn ka-btn--secondary">
           {t('common.cancel')}
         </Link>
       </div>
@@ -186,18 +182,14 @@ export function NewNotePage() {
   const [typeId, setTypeId] = useState(() => types[0]?.id ?? '');
   return (
     <section className="flex flex-col gap-3">
-      <Link to="/decks/$deckId" params={{ deckId }} className="text-amber-800 underline">
+      <Link to="/decks/$deckId" params={{ deckId }} className="ka-link">
         {t('note.backToDeck')}
       </Link>
       <h2 className="text-2xl font-semibold">{t('note.newTitle')}</h2>
       {live.status === 'ready' && !live.value && <p>{t('deck.notFound')}</p>}
       <label className="flex flex-col gap-1">
         {t('note.type')}
-        <select
-          value={typeId}
-          onChange={(e) => setTypeId(e.target.value)}
-          className="rounded border border-stone-400 p-2"
-        >
+        <select value={typeId} onChange={(e) => setTypeId(e.target.value)} className="ka-input">
           {types.map((def) => (
             <option key={def.id} value={def.id}>
               {t(def.labelKey)}
@@ -221,15 +213,11 @@ export function EditNotePage() {
   return (
     <section className="flex flex-col gap-3">
       {note ? (
-        <Link
-          to="/decks/$deckId"
-          params={{ deckId: note.deckId }}
-          className="text-amber-800 underline"
-        >
+        <Link to="/decks/$deckId" params={{ deckId: note.deckId }} className="ka-link">
           {t('note.backToDeck')}
         </Link>
       ) : (
-        <Link to="/decks" className="text-amber-800 underline">
+        <Link to="/decks" className="ka-link">
           {t('common.back')}
         </Link>
       )}

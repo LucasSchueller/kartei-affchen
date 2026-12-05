@@ -63,7 +63,7 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
         {t('presets.deckSettings')}
       </h3>
       {error && (
-        <p role="alert" className="rounded bg-red-100 p-2 text-red-800">
+        <p role="alert" className="ka-notice ka-notice--error text-danger">
           {t('presets.saveError')}
         </p>
       )}
@@ -74,7 +74,7 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
           onChange={(e) =>
             void run(() => store.decks.update(deckId, { presetId: e.target.value || null }))
           }
-          className="w-72 rounded border border-stone-400 px-2 py-1"
+          className="ka-input w-72 max-w-full"
         >
           {danglingPreset && (
             <option value={deck.presetId ?? ''}>{t('presets.deletedPreset')}</option>
@@ -117,7 +117,7 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
                   required
                   onCommit={(v) => setOverride(def.key, v)}
                 >
-                  <p className="text-sm text-stone-600" data-testid={`source-${def.key}`}>
+                  <p className="text-sm text-muted" data-testid={`source-${def.key}`}>
                     {t('presets.source.label', { source: t(source.key, source.params) })}
                   </p>
                   <label className="flex items-center gap-2 text-sm">
