@@ -36,4 +36,48 @@ describe('renderMarkdown', () => {
     expect(renderMarkdown('![Alt](media:zz)', { resolveMedia: r })).toBe('<p>Alt</p>');
     expect(renderMarkdown('![Alt](media:a1)')).toBe('<p>Alt</p>');
   });
+
+  describe('XSS hardening', () => {
+    it('drops data: images', () => {
+      expect(renderMarkdown('![x](data:image/svg+xml;base64,AAAA)')).not.toContain('data:');
+      expect(renderMarkdown('<img src="data:text/html,<script>1</script>">')).not.toContain(
+        'data:',
+      );
+    });
+    it('drops entity-encoded javascript: links', () => {
+      const html = renderMarkdown(
+        '[a](&#106;avascript:alert(1))\n\n<a href="&#106;avascript:alert(1)">b</a>',
+      );
+      expect(html).not.toMatch(/javascript:/i);
+      expect(html).not.toContain('href="&');
+    });
+    it('drops javascript: reference definitions', () => {
+      const html = renderMarkdown('[a][r]\n\n[r]: javascript:alert(1)');
+      expect(html).not.toMatch(/javascript:/i);
+    });
+    it('drops svg with handlers and xlink:href', () => {
+      const html = renderMarkdown(
+        '<svg onload="alert(1)"><a xlink:href="javascript:alert(1)"><text>x</text></a></svg>',
+      );
+      expect(html).not.toMatch(/<svg|onload|xlink|javascript:/i);
+    });
+    it('rejects unsafe resolver URLs', () => {
+      for (const u of [
+        'javascript:alert(1)',
+        'data:text/html,x',
+        ' JavaScript:alert(1)',
+        '//evil.test/x.png',
+      ]) {
+        const html = renderMarkdown('![Alt](media:a)', { resolveMedia: () => u });
+        expect(html).toBe('<p>Alt</p>');
+      }
+    });
+    it('allows blob: only from the resolver', () => {
+      expect(renderMarkdown('![x](blob:http://x/abc)')).not.toContain('src');
+      expect(renderMarkdown('<img src="blob:http://x/abc">')).not.toContain('blob:');
+      expect(renderMarkdown('![x](#kmedia0-0)')).not.toContain('src');
+      const html = renderMarkdown('![x](media:a)', { resolveMedia: () => 'blob:http://x/abc' });
+      expect(html).toContain('src="blob:http://x/abc"');
+    });
+  });
 });

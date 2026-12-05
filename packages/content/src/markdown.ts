@@ -1,3 +1,4 @@
+import type { Nodes as HastNodes } from 'hast';
 import type { Parent, RootContent } from 'mdast';
 import rehypeSanitize, { type Options, defaultSchema } from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
@@ -22,7 +23,22 @@ function sliceSource(node: RootContent, source: string): string {
   return start === undefined || end === undefined ? '' : source.slice(start, end);
 }
 
-function transform(parent: Parent, source: string, o: RenderOptions): void {
+interface State {
+  source: string;
+  o: RenderOptions;
+  nonce: string;
+  resolved: Map<string, string>;
+}
+
+/** Accepts only http(s), blob: and relative URLs from the resolver. */
+function isSafeMediaUrl(url: string): boolean {
+  const m = /^\s*([a-z][a-z0-9+.-]*):/i.exec(url);
+  if (!m) return !/^\s*\/\//.test(url);
+  return ['http', 'https', 'blob'].includes((m[1] ?? '').toLowerCase());
+}
+
+function transform(parent: Parent, st: State): void {
+  const { source, o } = st;
   parent.children = parent.children.map((child): RootContent => {
     if (child.type === 'textDirective' || child.type === 'leafDirective') {
       // Not supported yet: keep the original text visible.
@@ -30,7 +46,7 @@ function transform(parent: Parent, source: string, o: RenderOptions): void {
     }
     if (child.type === 'containerDirective') {
       if (BOX_NAMES.has(child.name)) {
-        transform(child, source, o);
+        transform(child, st);
         child.data = {
           ...child.data,
           hName: 'aside',
@@ -42,28 +58,39 @@ function transform(parent: Parent, source: string, o: RenderOptions): void {
     }
     if (child.type === 'image' && child.url.startsWith(MEDIA_PREFIX)) {
       const url = o.resolveMedia?.(child.url.slice(MEDIA_PREFIX.length));
-      if (url === undefined) {
+      if (url === undefined || !isSafeMediaUrl(url)) {
         return { type: 'text', value: child.alt ?? '' };
       }
-      return { ...child, url };
+      // Placeholder survives sanitizing; the trusted URL is swapped in afterwards.
+      const token = `#${st.nonce}-${st.resolved.size}`;
+      st.resolved.set(token, url);
+      return { ...child, url: token };
     }
-    if ('children' in child) transform(child, source, o);
+    if ('children' in child) transform(child, st);
     return child;
   });
 }
 
 const schema: Options = {
   ...defaultSchema,
-  protocols: {
-    ...defaultSchema.protocols,
-    src: [...(defaultSchema.protocols?.src ?? []), 'blob'],
-  },
   attributes: {
     ...defaultSchema.attributes,
     aside: [['className', 'box', 'box-merke', 'box-cave', 'box-vertiefung']],
   },
   tagNames: [...(defaultSchema.tagNames ?? []), 'aside'],
 };
+
+function restoreMedia(node: HastNodes, resolved: Map<string, string>): void {
+  if (node.type === 'element' && node.tagName === 'img') {
+    const src = node.properties.src;
+    if (typeof src === 'string' && resolved.has(src)) {
+      node.properties.src = resolved.get(src);
+    } else if (typeof src === 'string' && src.startsWith('#')) {
+      delete node.properties.src;
+    }
+  }
+  if ('children' in node) for (const c of node.children) restoreMedia(c, resolved);
+}
 
 /**
  * Renders Markdown (GFM, boxes `:::merke|cave|vertiefung`, `media:<id>` images)
@@ -72,7 +99,14 @@ const schema: Options = {
  */
 export function renderMarkdown(source: string, o: RenderOptions = {}): string {
   const tree = unified().use(remarkParse).use(remarkGfm).use(remarkDirective).parse(source);
-  transform(tree, source, o);
+  const st: State = {
+    source,
+    o,
+    nonce: `kmedia${Math.random().toString(36).slice(2)}`,
+    resolved: new Map(),
+  };
+  transform(tree, st);
   const hast = unified().use(remarkRehype).use(rehypeSanitize, schema).runSync(tree);
+  restoreMedia(hast, st.resolved);
   return String(unified().use(rehypeStringify).stringify(hast));
 }
