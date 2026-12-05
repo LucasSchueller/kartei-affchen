@@ -263,7 +263,10 @@
         "single": "Alle Lücken in einer Karte"
       },
       "allCard": "Alle Lücken",
-      "previewCard": "Vorschau Karte {{label}}"
+      "previewCard": "Vorschau Karte {{label}}",
+      "validation": {
+        "noCloze": "Der Text braucht mindestens eine Lücke, zum Beispiel {{c1::Antwort}}."
+      }
     },
     "choice": {
       "label": "Auswahl",
@@ -292,7 +295,14 @@
       "wrong": "Falsch",
       "doesNotApply": "Trifft nicht zu (richtige Wahl)",
       "applies": "Trifft zu (falsche Wahl)",
-      "chosen": "gewählt"
+      "chosen": "gewählt",
+      "validation": {
+        "questionEmpty": "Die Frage darf nicht leer sein.",
+        "tooFewOptions": "Mindestens zwei Antwortmöglichkeiten sind nötig.",
+        "noCorrect": "Mindestens eine Antwort muss als richtig markiert sein.",
+        "singleNeedsOne": "Bei einer Frage mit einer Antwort darf genau eine Antwort richtig sein.",
+        "optionEmpty": "Der Text dieser Antwort darf nicht leer sein."
+      }
     },
     "image-occlusion": {
       "review": {
@@ -371,7 +381,24 @@
       "over": "{{name}} liegt über {{target}}.",
       "end": "{{name}} abgelegt.",
       "cancel": "Verschieben von {{name}} abgebrochen."
-    }
+    },
+    "validation": {
+      "blocked": "Speichern ist noch nicht möglich. Bitte die markierten Angaben prüfen.",
+      "frontEmpty": "Die Vorderseite darf nicht leer sein.",
+      "imageMissing": "Bitte ein Bild hinzufügen.",
+      "masksMissing": "Bitte mindestens ein Feld zeichnen, das verdeckt werden soll.",
+      "maskOutOfRange": "Ein Feld liegt außerhalb des Bildes.",
+      "polygonPoints": "Ein Vieleck braucht mindestens drei Punkte."
+    },
+    "more": "Mehr",
+    "generates_one": "Erzeugt {{count}} Karte",
+    "generates_other": "Erzeugt {{count}} Karten",
+    "newerVersion": "Diese Karte wurde in einer neueren App-Version angelegt und lässt sich hier nur ansehen. Bitte die App aktualisieren, um sie zu bearbeiten.",
+    "noEditor": "Für den Kartentyp „{{type}}“ gibt es noch keinen Editor.",
+    "dropTitle": "Karten mit Lernstand entfallen",
+    "dropBody_one": "{{count}} Karte mit Lernstand wird ausgeblendet. Der Lernstand kommt zurück, sobald die Karte wieder entsteht.",
+    "dropBody_other": "{{count}} Karten mit Lernstand werden ausgeblendet. Der Lernstand kommt zurück, sobald die Karten wieder entstehen.",
+    "dropConfirm": "Trotzdem speichern"
   },
   "presets": {
     "title": "Presets",

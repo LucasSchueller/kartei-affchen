@@ -1,12 +1,20 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { generateCardsChecked, parseFields } from '@kartei/card-types';
+import { canEdit, generateCardsChecked, parseFields, type FieldIssue } from '@kartei/card-types';
+import { Dialog, ICON_NAMES, Icon, type IconName } from '@kartei/ui';
 import type { Note, Tier } from '@kartei/core';
 import { cardTypeRegistry, viewFor } from '../card-types/registry';
 import { useStore } from '../store/StoreProvider';
 import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
+import { droppedCardsWithLogs } from './reconcile';
+
+const NO_ISSUES: readonly FieldIssue[] = [];
+
+function iconFor(name: string): IconName {
+  return (ICON_NAMES as readonly string[]).includes(name) ? (name as IconName) : 'fileText';
+}
 
 function parseTags(text: string): string[] {
   return [
@@ -50,9 +58,25 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   const [extra, setExtra] = useState(note?.extra ?? '');
   const [annotation, setAnnotation] = useState(note?.annotation ?? '');
   const [error, setError] = useState(false);
-  const [invalid, setInvalid] = useState(false);
+  // Issues appear after the first save attempt and then follow every edit.
+  const [attempted, setAttempted] = useState(false);
+  const [dropping, setDropping] = useState(0);
 
-  if (!def || !view) {
+  const checked = useMemo(() => {
+    if (!def) return undefined;
+    const parsed = def.fieldsSchema.safeParse(fields);
+    if (!parsed.success) return undefined;
+    let cards: number | undefined;
+    try {
+      cards = generateCardsChecked(def, parsed.data).length;
+    } catch (err) {
+      logActionError('notes', err);
+    }
+    return { issues: def.validate(parsed.data), cards };
+  }, [def, fields]);
+  const issues = attempted && checked ? checked.issues : NO_ISSUES;
+
+  if (!def) {
     return <p role="status">{t('note.unknownType', { type: typeId })}</p>;
   }
   if (initial.failed) {
@@ -62,18 +86,29 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
       </p>
     );
   }
+  if (note && !canEdit(def, note)) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p role="status" className="ka-notice">
+          {t('note.newerVersion')}
+        </p>
+        <p>{def.summary(initial.fields)}</p>
+      </div>
+    );
+  }
+  if (!view) {
+    return (
+      <p role="status" className="ka-notice">
+        {t('note.noEditor', { type: t(def.labelKey) })}
+      </p>
+    );
+  }
   const { Editor } = view;
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function save() {
     if (!def) return;
     setError(false);
-    const first = (fields as { front?: unknown } | undefined)?.front;
-    if (typeof first === 'string' && first.trim() === '') {
-      setInvalid(true);
-      return;
-    }
-    setInvalid(false);
+    setDropping(0);
     try {
       const parsed = parseFields(def, fields, def.version);
       const specs = generateCardsChecked(def, parsed);
@@ -113,54 +148,110 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
     }
   }
 
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!def) return;
+    setAttempted(true);
+    if (checked && checked.issues.length > 0) return;
+    if (!note) return void save();
+    try {
+      const parsed = parseFields(def, fields, def.version);
+      const lost = await droppedCardsWithLogs(store, note.id, generateCardsChecked(def, parsed));
+      if (lost.length > 0) {
+        setDropping(lost.length);
+        return;
+      }
+    } catch (err) {
+      logActionError('notes', err);
+      setError(true);
+      return;
+    }
+    await save();
+  }
+
   const input = 'ka-input';
   return (
-    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
-      <p className="text-secondary">{t(def.labelKey)}</p>
-      <Editor fields={fields} onChange={setFields} />
-      {invalid && (
-        <p role="alert" className="text-danger">
-          {t('note.frontRequired')}
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
+      <p className="flex items-center gap-2 text-secondary">
+        <Icon name={iconFor(def.icon)} size={18} />
+        {t(def.labelKey)}
+      </p>
+      <Editor fields={fields} onChange={setFields} issues={issues} />
+      {checked?.cards !== undefined && (
+        <p className="text-secondary" data-testid="card-count">
+          {t('note.generates', { count: checked.cards })}
         </p>
       )}
-      <label className="flex flex-col gap-1">
-        {t('note.tags')}
-        <input
-          value={tags}
-          onChange={(e) => setTags(e.target.value)}
-          placeholder={t('note.tagsHint')}
-          className={input}
-        />
-      </label>
-      <label className="flex flex-col gap-1">
-        {t('note.tier')}
-        <select value={tier} onChange={(e) => setTier(e.target.value as Tier)} className={input}>
-          <option value="kern">{t('note.tierKern')}</option>
-          <option value="vertiefung">{t('note.tierVertiefung')}</option>
-        </select>
-      </label>
-      <label className="flex flex-col gap-1">
-        {t('note.extra')}
-        <textarea
-          rows={2}
-          value={extra}
-          onChange={(e) => setExtra(e.target.value)}
-          className={input}
-        />
-      </label>
-      <label className="flex flex-col gap-1">
-        {t('note.annotation')}
-        <textarea
-          rows={2}
-          value={annotation}
-          onChange={(e) => setAnnotation(e.target.value)}
-          className={input}
-        />
-      </label>
+      {issues.length > 0 && <p className="text-danger">{t('note.validation.blocked')}</p>}
+      <details className="flex flex-col gap-3">
+        <summary className="cursor-pointer font-medium">{t('note.more')}</summary>
+        <div className="mt-3 flex flex-col gap-3">
+          <label className="flex flex-col gap-1">
+            {t('note.tags')}
+            <input
+              value={tags}
+              onChange={(e) => setTags(e.target.value)}
+              placeholder={t('note.tagsHint')}
+              className={input}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            {t('note.tier')}
+            <select
+              value={tier}
+              onChange={(e) => setTier(e.target.value as Tier)}
+              className={input}
+            >
+              <option value="kern">{t('note.tierKern')}</option>
+              <option value="vertiefung">{t('note.tierVertiefung')}</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            {t('note.extra')}
+            <textarea
+              rows={2}
+              value={extra}
+              onChange={(e) => setExtra(e.target.value)}
+              className={input}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            {t('note.annotation')}
+            <textarea
+              rows={2}
+              value={annotation}
+              onChange={(e) => setAnnotation(e.target.value)}
+              className={input}
+            />
+          </label>
+          {/* Slot for the source references (C16). */}
+          <section data-slot="sources" />
+        </div>
+      </details>
       {error && (
         <p role="alert" className="ka-notice ka-notice--error text-danger">
           {t('note.saveError')}
         </p>
+      )}
+      {dropping > 0 && (
+        <Dialog role="alertdialog" labelledBy="note-drop-title" className="max-w-none">
+          <h3 id="note-drop-title" className="font-semibold">
+            {t('note.dropTitle')}
+          </h3>
+          <p>{t('note.dropBody', { count: dropping })}</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => void save()} className="ka-btn ka-btn--danger">
+              {t('note.dropConfirm')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDropping(0)}
+              className="ka-btn ka-btn--secondary"
+            >
+              {t('common.cancel')}
+            </button>
+          </div>
+        </Dialog>
       )}
       <div className="flex gap-2">
         <button type="submit" className="ka-btn ka-btn--primary">
@@ -187,16 +278,26 @@ export function NewNotePage() {
       </Link>
       <h2 className="text-2xl font-semibold">{t('note.newTitle')}</h2>
       {live.status === 'ready' && !live.value && <p>{t('deck.notFound')}</p>}
-      <label className="flex flex-col gap-1">
-        {t('note.type')}
-        <select value={typeId} onChange={(e) => setTypeId(e.target.value)} className="ka-input">
-          {types.map((def) => (
-            <option key={def.id} value={def.id}>
-              {t(def.labelKey)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div
+        role="radiogroup"
+        aria-label={t('note.type')}
+        className="ka-tabs"
+        style={{ gridAutoFlow: 'row', gridTemplateColumns: 'repeat(auto-fit, minmax(9rem, 1fr))' }}
+      >
+        {types.map((def) => (
+          <button
+            key={def.id}
+            type="button"
+            role="radio"
+            aria-checked={def.id === typeId}
+            onClick={() => setTypeId(def.id)}
+            className={`ka-tab gap-2${def.id === typeId ? ' active' : ''}`}
+          >
+            <Icon name={iconFor(def.icon)} size={18} />
+            {t(def.labelKey)}
+          </button>
+        ))}
+      </div>
       {live.status === 'ready' && live.value && (
         <NoteForm key={typeId} deckId={deckId} note={undefined} typeId={typeId} />
       )}

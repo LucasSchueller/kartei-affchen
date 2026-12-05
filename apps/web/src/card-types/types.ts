@@ -26,8 +26,8 @@ export interface ReviewProps<F> {
 export interface EditorProps<F> {
   fields: F;
   onChange: (fields: F) => void;
-  /** Semantic issues from `def.validate`; the editor shell passes them from C11 on. */
-  issues?: readonly FieldIssue[];
+  /** Semantic issues from `def.validate`. */
+  issues: readonly FieldIssue[];
 }
 
 /** Editor and review components of a card type (ADR 0010 section 2). */
