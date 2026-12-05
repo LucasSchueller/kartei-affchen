@@ -122,6 +122,8 @@ export const ReviewLogSchema = z.looseObject({
   sessionId: IdSchema.optional(),
   /** Raw key of the rating scheme, for statistics. */
   answer: z.looseObject({ scheme: z.string().min(1), value: z.number() }).optional(),
+  /** Card-type specific answer detail (ADR 0010); opaque to the core. */
+  response: z.looseObject({}).optional(),
   /** Only for kind 'undo': id of the withdrawn log. */
   undoes: IdSchema.optional(),
   fsrsBefore: CardScheduleSchema,
@@ -234,6 +236,10 @@ export const MediaSchema = z.looseObject({
   hash: z.string().min(1),
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
+  /** Size in bytes of the stored blob (ADR 0010). */
+  size: z.number().int().nonnegative().optional(),
+  /** Original file name, for display in the editor only. */
+  originalName: z.string().optional(),
   license: z.string().optional(),
   ...timestampShape,
 });

@@ -1,5 +1,9 @@
 import { Dexie } from 'dexie';
-import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
+import {
+  IDBFactory,
+  IDBKeyRange as FakeKeyRange,
+  IDBObjectStore as FakeObjectStore,
+} from 'fake-indexeddb';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   cardIdFor,
@@ -581,6 +585,54 @@ describe('error translation', () => {
       spy.mockRestore();
       store.close();
     }
+  });
+
+  it('translates a quota error on media.put and writes nothing', async () => {
+    const idb = new IDBFactory();
+    const store = await open(idb);
+    const quota = Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError', inner: quota });
+    const id = newId();
+    const spy = vi.spyOn(Dexie.prototype, 'transaction').mockRejectedValue(abort);
+    try {
+      await expect(
+        store.media.put({ id, mime: 'image/webp', hash: 'a'.repeat(64) }, new Blob(['x'])),
+      ).rejects.toMatchObject({ code: 'storage_quota' });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await store.media.get(id)).toBeUndefined();
+    expect(await store.media.getBlob(id)).toBeUndefined();
+    store.close();
+  });
+
+  it('media.put is atomic: a failing blob write leaves neither metadata nor blob', async () => {
+    const idb = new IDBFactory();
+    const store = await open(idb);
+    // fail the blob write inside the transaction, after the metadata was added
+    const proto = FakeObjectStore.prototype as { put: (...a: unknown[]) => unknown };
+    const original = proto.put;
+    let blocked = 0;
+    proto.put = function (this: { name: string }, ...args: unknown[]): unknown {
+      if (this.name === 'mediaBlobs') {
+        blocked++;
+        throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+      }
+      return original.apply(this, args);
+    };
+    const id = newId();
+    try {
+      await expect(
+        store.media.put({ id, mime: 'image/webp', hash: 'a'.repeat(64) }, new Blob(['x'])),
+      ).rejects.toMatchObject({ code: 'storage_quota' });
+      expect(blocked).toBe(1);
+    } finally {
+      proto.put = original;
+    }
+    expect(await store.media.get(id)).toBeUndefined();
+    expect(await store.media.getBlob(id)).toBeUndefined();
+    expect(await store.media.list()).toEqual([]);
+    store.close();
   });
 
   it('translates invalid data to validation without leaking content, also outside rw', async () => {
