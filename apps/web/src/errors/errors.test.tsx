@@ -3,7 +3,15 @@ import { configure, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
-import { createMemoryHistory } from '@tanstack/react-router';
+import {
+  Outlet,
+  RouterProvider,
+  useRouterState,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router';
 import { KarteiError, type KarteiStore } from '@kartei/core';
 import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +21,7 @@ import { AppRouter, createAppRouter } from '../router';
 import { StoreProvider } from '../store/StoreProvider';
 import { addBasicNote } from '../study/testUtils';
 import { ErrorBoundary } from './ErrorBoundary';
+import { withBoundary } from './withBoundary';
 import { installGlobalHandlers } from './globalHandlers';
 import { createLogMirror } from './idbLog';
 import { logger, ring } from './logger';
@@ -225,5 +234,51 @@ describe('quota error while saving a rating', () => {
     await waitFor(async () => expect(await real.reviews.listByCard(card.id)).toHaveLength(1));
     expect(ring.entries().some((e) => e.msg === 'saving the rating failed')).toBe(true);
     real.close();
+  });
+});
+
+describe('boundary per route', () => {
+  it('resets when the route changes (/study/A to /study/B)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    function Page() {
+      const id = useRouterState({ select: (st) => st.location.pathname.split('/').at(-1) });
+      if (id === 'A') throw new Error('broken A');
+      return <p>{`Seite ${String(id)}`}</p>;
+    }
+    const root = createRootRoute({ component: Outlet });
+    const route = createRoute({
+      getParentRoute: () => root,
+      path: '/study/$deckId',
+      component: withBoundary('study', Page),
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([route]),
+      history: createMemoryHistory({ initialEntries: ['/study/A'] }),
+    });
+    await withI18n(<RouterProvider router={router} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Etwas ist schiefgelaufen');
+    await router.navigate({ href: '/study/B' });
+    expect(await screen.findByText('Seite B')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  }, 20000);
+});
+
+describe('log mirror while opening', () => {
+  it('keeps entries written during the open and flushes them in order', async () => {
+    const store = await openDexieStore();
+    const mirror = createLogMirror({ idb, capacity: 50 });
+    const e = (i: number) => ({
+      t: new Date(1_700_000_000_000 + i).toISOString(),
+      level: 'info' as const,
+      scope: 'web',
+      msg: `e${String(i)}`,
+      fields: {},
+    });
+    const attaching = mirror.attach([e(0)]);
+    mirror.write(e(1));
+    mirror.write(e(2));
+    await attaching;
+    expect((await mirror.readAll()).map((x) => x.msg)).toEqual(['e0', 'e1', 'e2']);
+    store.close();
   });
 });

@@ -69,6 +69,9 @@ export function createLogMirror(
   let db: IDBDatabase | null = null;
   let failed = 0;
   let sinceTrim = 0;
+  let opening = false;
+  // entries written while the database is being opened; flushed after the pending ones
+  let buffered: LogEntry[] = [];
   let queue: Promise<void> = Promise.resolve();
 
   const enqueue = (job: (conn: IDBDatabase) => Promise<void>): Promise<void> => {
@@ -110,16 +113,27 @@ export function createLogMirror(
   return {
     write(e) {
       if (db) void enqueue((conn) => add(conn, [e]));
+      else if (opening) {
+        buffered.push(e);
+        if (buffered.length > capacity) buffered = buffered.slice(-capacity);
+      }
     },
     async attach(pending) {
       const idb = o.idb ?? (typeof indexedDB === 'undefined' ? undefined : indexedDB);
-      if (!idb || db) return;
+      if (!idb || db || opening) return;
+      opening = true;
       const conn = await openExisting(idb, name);
-      if (!conn) return;
+      opening = false;
+      if (!conn) {
+        buffered = [];
+        return;
+      }
       db = conn;
+      const early = buffered;
+      buffered = [];
       await enqueue(async (c) => {
         await trim(c);
-        await add(c, pending);
+        await add(c, [...pending, ...early]);
         await trim(c);
       });
     },

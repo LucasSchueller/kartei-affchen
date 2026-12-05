@@ -76,11 +76,11 @@ export async function startServer(
           });
           if ('closeIdleConnections' in server) server.closeIdleConnections();
         });
-        await pool.end().catch(() => undefined);
+        await pool.end().catch(() => log.warn('closing the database pool failed'));
       },
     };
   } catch (err) {
-    await pool.end().catch(() => undefined);
+    await pool.end().catch(() => log.warn('closing the database pool failed'));
     throw err;
   }
 }

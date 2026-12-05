@@ -33,16 +33,6 @@ export default tseslint.config(
     },
   },
   {
-    // TEMPORARY (M2-B11): existing `.catch(() => undefined)` outside the B11 scope. Remove this
-    // block once the sites log (B12 for the server, coordinator for packages/db).
-    files: [
-      'apps/server/src/start.ts',
-      'apps/server/src/start.integration.test.ts',
-      'packages/db/src/migrate.ts',
-    ],
-    rules: { 'no-restricted-syntax': 'off' },
-  },
-  {
     files: ['apps/web/**/*.tsx', 'apps/web/**/*.ts'],
     plugins: { 'react-hooks': reactHooks },
     rules: {
