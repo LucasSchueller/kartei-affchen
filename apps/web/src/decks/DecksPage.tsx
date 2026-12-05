@@ -28,9 +28,7 @@ function useMinute(): number {
 const NO_DECKS: readonly Deck[] = [];
 
 type Dialog =
-  | { kind: 'create'; parentId: Id | null }
-  | { kind: 'edit'; id: Id }
-  | { kind: 'delete'; id: Id };
+  { kind: 'create'; parentId: Id | null } | { kind: 'edit'; id: Id } | { kind: 'delete'; id: Id };
 
 export function DecksPage() {
   const { t } = useTranslation();
