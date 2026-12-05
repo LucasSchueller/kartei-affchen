@@ -1,5 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2023", "DOM"], "noEmit": true },
-  "include": ["src"]
+  "compilerOptions": { "noEmit": true },
+  "include": ["src"],
+  "exclude": ["src/acceptance"]
 }

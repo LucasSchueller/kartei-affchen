@@ -279,7 +279,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
           startedAt: meta.startedAt,
           updatedAt: at,
           failedEver: failedList(s),
-          extra: meta.extra,
+          extra: { ...meta.extra, inheritedFailed: meta.inheritedFailed },
         }),
       );
       if (notice === 'snapshotFailed') notice = null;
@@ -367,6 +367,8 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
             mistakesDays: cfg.mistakesDays ?? 7,
           })
         : first;
+    // The plan uses the failure list of the run being replaced (live values, not a stale snapshot).
+    ctx = { ...ctx, lastRunFailed: [...inherited] };
     config = cfg;
     const seed = Math.floor(random() * 0x100000000) >>> 0;
     const plan = buildSessionPlan(rootDeckId, ctx, cfg, seed);
@@ -486,7 +488,11 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       };
     },
 
-    open: () => exclusive('open', open),
+    open: () =>
+      exclusive('open', async () => {
+        if (pending) return;
+        await open();
+      }),
 
     resume: () =>
       exclusive('resume', async () => {
@@ -499,7 +505,9 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
           startedAt: restored.startedAt,
           studyDay: day,
           extra: restored.extra,
-          inheritedFailed: [],
+          inheritedFailed: Array.isArray(restored.extra['inheritedFailed'])
+            ? restored.extra['inheritedFailed'].filter((x): x is string => typeof x === 'string')
+            : [],
         };
         offer = null;
         log.info('session resumed', { sessionId: restored.id, removed: restored.removed.length });
@@ -509,7 +517,8 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
 
     restart: () =>
       exclusive('restart', async () => {
-        if (state.status === 'loading') return;
+        // A pending write must be finished first: restarting would drop the unsaved rating or undo.
+        if (state.status === 'loading' || pending) return;
         let inherited: readonly Id[] = [];
         if (offer) inherited = offer.restored.failedEver;
         else if (session) inherited = failedList(replay(session));
@@ -525,11 +534,8 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     rate: (value) =>
       exclusive('rate', async () => {
         if (state.status !== 'active' || !state.revealed || !session || !view || !config) return;
-        // A failed save is retried as it was: a new rating value never replaces a pending log.
-        if (pending) {
-          await commit();
-          return;
-        }
+        // Only `retrySave` repeats a pending log; a key press never replaces or confirms it.
+        if (pending) return;
         const option = ratingOptions(config.ratingScheme).find((x) => x.value === value);
         if (!option) {
           log.warn('unknown rating value ignored', { value });
