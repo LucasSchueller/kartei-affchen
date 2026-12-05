@@ -17,6 +17,8 @@ import {
 import type { Logger } from '@kartei/log';
 import {
   applyReview,
+  compareLogs,
+  effectiveLogs,
   previewReview,
   recomputeSchedule,
   snapshotFromSettings,
@@ -52,6 +54,14 @@ export interface StudyEntry {
   note: Note;
   deck: Deck;
   settings: PresetSettings;
+  /** Sub-items marked in the last effective log of the card (undone ratings do not count). */
+  previousFailedSubItems: readonly string[];
+}
+
+/** What a card type view reports with a rating (ADR 0010 section 2). */
+export interface RateDetail {
+  failedSubItems?: readonly string[];
+  response?: Readonly<Record<string, unknown>>;
 }
 
 export interface RatingButton {
@@ -102,7 +112,7 @@ export interface SessionController {
   /** Starts a new plan (from the resume offer, the finished screen or any running session). */
   restart(): Promise<void>;
   reveal(): void;
-  rate(value: number): Promise<void>;
+  rate(value: number, detail?: RateDetail): Promise<void>;
   /** Repeats the pending save of the last rating or undo (same log, ADR 0009 section 2). */
   retrySave(): Promise<void>;
   /** Resolves to true only if the undo was executed and saved. */
@@ -308,7 +318,26 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     const deck = ctx.decks.find((d) => d.id === note.deckId);
     const settings = deck && settingsFor(ctx).get(deck.id);
     if (!deck || !settings) return undefined;
-    return { card, note, deck, settings };
+    return { card, note, deck, settings, previousFailedSubItems: await previousFailed(id) };
+  }
+
+  /** Marks of the last effective log; a failed read must never stop the session. */
+  async function previousFailed(cardId: Id): Promise<readonly string[]> {
+    try {
+      const logs = effectiveLogs(await store.reviews.listByCard(cardId));
+      let last: ReviewLog | undefined;
+      for (const l of logs) {
+        if (!last || compareLogs(l, last) > 0) last = l;
+      }
+      return last?.failedSubItems ?? [];
+    } catch (e) {
+      log.warn('previous sub-item marks not loaded', {
+        cardId,
+        code: toKarteiError(e).code,
+        err: e,
+      });
+      return [];
+    }
   }
 
   async function makeButtons(entry: StudyEntry, cfg: SessionConfig): Promise<RatingButton[]> {
@@ -476,7 +505,12 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       const at = nowIso();
       const sessionLogs = typeof id === 'string' ? await store.reviews.listBySession(id) : [];
       const live = new Set(
-        selectCards(rootDeckId, c, { ...config, selection: 'all' }).map((card) => card.id),
+        // Both tiers: a resumed session keeps the tiers it started with, whatever `showTier` says now.
+        selectCards(rootDeckId, c, {
+          ...config,
+          selection: 'all',
+          tiers: ['kern', 'vertiefung'],
+        }).map((card) => card.id),
       );
       const day = studyDay(at, dayOptionsOf(c));
       const r = restoreSession(stored, { studyDay: day, liveCardIds: live, sessionLogs, at });
@@ -554,7 +588,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       emit();
     },
 
-    rate: (value) =>
+    rate: (value, detail) =>
       exclusive('rate', async () => {
         if (state.status !== 'active' || !state.revealed || !session || !view || !config) return;
         // Only `retrySave` repeats a pending log; a key press never replaces or confirms it.
@@ -585,6 +619,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         const after = counts
           ? await applyReview({ cardId, before, grade: option.grade, at: atIso, snapshot })
           : before;
+        const failedSubItems = [...new Set(detail?.failedSubItems ?? [])];
         const entryLog: ReviewLog = {
           id: newId(),
           cardId,
@@ -596,6 +631,8 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
           kind: 'review',
           sessionId: (meta as SessionMeta).id,
           answer: { scheme: config.ratingScheme, value: option.value },
+          ...(failedSubItems.length > 0 ? { failedSubItems } : {}),
+          ...(detail?.response ? { response: { ...detail.response } } : {}),
           fsrsBefore: before,
           fsrsAfter: after,
           scheduler: snapshot,

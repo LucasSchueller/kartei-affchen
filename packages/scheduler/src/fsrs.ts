@@ -162,7 +162,8 @@ export async function previewReview(
   return out;
 }
 
-function compareLogs(a: ReviewLog, b: ReviewLog): number {
+/** Order of logs by (at, id), ids compared case-insensitively. */
+export function compareLogs(a: ReviewLog, b: ReviewLog): number {
   const d = Date.parse(a.at) - Date.parse(b.at);
   if (d !== 0) return d;
   const ia = a.id.toLowerCase();
