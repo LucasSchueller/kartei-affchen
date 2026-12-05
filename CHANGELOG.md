@@ -2,6 +2,25 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## 0.0.2 · 2026-12-05
+
+Meilenstein M1 (Lokaler Kern): Stapel und Basis-Karten lokal anlegen und mit FSRS lernen, ganz ohne Server.
+
+### Features
+
+- `packages/core`: Zod-Schemas aller Entitäten, UUIDv7 und deterministische Karten-IDs (UUIDv5), Stapelbaum mit fraktionalen Positionen, Preset-Vererbung, Repository-Schnittstellen mit Vertragstests.
+- `packages/scheduler`: FSRS-6 über `ts-fsrs`, deterministische Neuberechnung des Kartenzustands aus Protokollen, Lerntag mit Zeitzone und Tagesbeginn, Tageslimits pro Teilbaum.
+- `packages/storage-dexie`: lokale Datenbank (IndexedDB) mit Migrationen, Transaktionen und Live-Abfragen.
+- `packages/card-types`: Plugin-Registry und Kartentyp „Basis“ mit optionaler Umkehrkarte.
+- `packages/content`: Markdown-Renderer mit Kästen, Medienverweisen und XSS-Bereinigung.
+- Web-App: Stapelbaum mit Farben, Verschachteln und Sortieren per Ziehen und Tastatur, Kartenliste mit Editor, Lernansicht mit Bewertung, Anzeige fällig/neu.
+
+### Qualität
+
+- Protokolle gehen nie verloren, auch bei zwei offenen Tabs.
+- E2E-Test: Daten und Lernstand überstehen das Schließen und Neuöffnen des Browsers.
+- Lint-Regeln gegen fest eingetragene Oberflächentexte und für React-Hooks.
+
 ## 0.0.1 · 2026-12-05
 
 Erster Release, Meilenstein M0 (Fundament und erster Deploy).
