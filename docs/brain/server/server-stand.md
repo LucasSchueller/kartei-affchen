@@ -17,5 +17,5 @@ Bekannt aus `eingang/000-infrastruktur-uebergabe.md` (2026-12-05). Unbestätigte
 | Ausfälle | Stunden bis Tage möglich (geplanter Umbau) |
 | Sicherungen | vorerst nur im selben Rechenzentrum |
 | `TRUSTED_PROXIES` | **offen**, Rückmeldung auf 001 steht aus |
-| Sichtbarkeit ghcr-Paket | **offen** |
+| Sichtbarkeit ghcr-Paket | öffentlich (Entscheidung Lucas 2026-12-05), Umstellung nach dem ersten Push |
 | Umgang mit Secrets | **offen**, App erwartet Dateien (`<NAME>_FILE`) |
