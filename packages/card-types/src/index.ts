@@ -1,5 +1,6 @@
 import { basicType } from './basic/definition.js';
 import { choiceType } from './choice/definition.js';
+import { imageOcclusionType } from './image-occlusion/definition.js';
 import type { CardRef, CardSpec, CardTypeDefinition } from './types.js';
 
 export * from './types.js';
@@ -12,6 +13,7 @@ export {
   type ChoiceOption,
 } from './choice/schema.js';
 export { choiceType, orderOptions } from './choice/definition.js';
+export * from './image-occlusion/index.js';
 
 export const packageName = '@kartei/card-types';
 
@@ -55,7 +57,7 @@ export function generateCardsChecked<F>(def: CardTypeDefinition<F>, fields: F): 
 
 /** All built-in card types, in display order. */
 export function builtinCardTypes(): readonly CardTypeDefinition<unknown>[] {
-  return [basicType, choiceType];
+  return [basicType, choiceType, imageOcclusionType];
 }
 
 /** True if this app version can edit the note (its type version is not newer than the definition). */
