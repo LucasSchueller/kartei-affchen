@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
+import type { Level } from '@kartei/log';
 import { z } from 'zod';
 import { createTrustMatcher } from './ip.js';
 
@@ -19,6 +20,7 @@ export const CONFIG_VARIABLES = [
   'GOOGLE_CLIENT_ID',
   'GOOGLE_CLIENT_SECRET',
   'APP_VERSION',
+  'LOG_LEVEL',
 ] as const;
 
 export const RUNTIME_DB_USER = 'kartei_app';
@@ -37,6 +39,7 @@ export interface Config {
   mailFrom: string | undefined;
   google: { clientId: string; clientSecret: string } | undefined;
   appVersion: string;
+  logLevel: Level;
 }
 
 /** Thrown for any invalid configuration. Messages contain variable names and rules only, never values. */
@@ -208,6 +211,11 @@ const schema = z
       .string()
       .optional()
       .transform((s) => s ?? '0.0.0-dev'),
+    LOG_LEVEL: z
+      .enum(['debug', 'info', 'warn', 'error'], {
+        error: 'must be one of "debug", "info", "warn", "error"',
+      })
+      .default('info'),
   })
   .superRefine((v, ctx) => {
     if (v.SMTP_URL !== undefined && v.MAIL_FROM === undefined) {
@@ -258,5 +266,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         ? { clientId: v.GOOGLE_CLIENT_ID, clientSecret: v.GOOGLE_CLIENT_SECRET }
         : undefined,
     appVersion: v.APP_VERSION,
+    logLevel: v.LOG_LEVEL,
   };
 }

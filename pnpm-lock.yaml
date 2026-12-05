@@ -50,6 +50,9 @@ importers:
       '@kartei/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@kartei/log':
+        specifier: workspace:*
+        version: link:../../packages/log
       hono:
         specifier: ^4.13.23
         version: 4.13.23
