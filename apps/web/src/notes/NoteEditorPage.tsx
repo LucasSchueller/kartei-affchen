@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { canEdit, generateCardsChecked, parseFields, type FieldIssue } from '@kartei/card-types';
 import { Dialog, ICON_NAMES, Icon, type IconName } from '@kartei/ui';
-import type { Note, Tier } from '@kartei/core';
+import type { Note, SourceRef, Tier } from '@kartei/core';
+import { SourceRefsEditor } from '../sources/SourceRefsEditor';
 import { cardTypeRegistry, viewFor } from '../card-types/registry';
 import { useStore } from '../store/StoreProvider';
 import { logActionError } from '../errors/logAction';
@@ -57,6 +58,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   const [tier, setTier] = useState<Tier>(note?.tier ?? 'kern');
   const [extra, setExtra] = useState(note?.extra ?? '');
   const [annotation, setAnnotation] = useState(note?.annotation ?? '');
+  const [refs, setRefs] = useState<SourceRef[]>(() => [...(note?.sources ?? [])]);
   const [error, setError] = useState(false);
   // Issues appear after the first save attempt and then follow every edit.
   const [attempted, setAttempted] = useState(false);
@@ -120,6 +122,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
             typeVersion: def.version,
             tags: parseTags(tags),
             tier,
+            sources: refs,
             extra,
             annotation,
           },
@@ -134,7 +137,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
             fields: parsed as Record<string, unknown>,
             tags: parseTags(tags),
             tier,
-            sources: [],
+            sources: refs,
             ...(extra ? { extra } : {}),
             ...(annotation ? { annotation } : {}),
           },
@@ -224,8 +227,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
               className={input}
             />
           </label>
-          {/* Slot for the source references (C16). */}
-          <section data-slot="sources" />
+          <SourceRefsEditor value={refs} onChange={setRefs} />
         </div>
       </details>
       {error && (

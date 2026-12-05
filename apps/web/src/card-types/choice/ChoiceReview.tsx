@@ -4,6 +4,7 @@ import { renderMarkdown } from '@kartei/content';
 import { choiceType, orderOptions, type ChoiceFields } from '@kartei/card-types';
 import { createRng } from '@kartei/session';
 import { Icon, Pill } from '@kartei/ui';
+import { useResolveSource } from '../../sources/inline';
 import type { ReviewProps } from '../types';
 
 function Markdown({
@@ -13,7 +14,11 @@ function Markdown({
   source: string;
   resolveMedia: ReviewProps<unknown>['resolveMedia'];
 }) {
-  const html = useMemo(() => renderMarkdown(source, { resolveMedia }), [source, resolveMedia]);
+  const resolveSource = useResolveSource();
+  const html = useMemo(
+    () => renderMarkdown(source, { resolveMedia, resolveSource }),
+    [source, resolveMedia, resolveSource],
+  );
   // renderMarkdown sanitizes its output, so injecting it is safe here.
   return <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />;
 }

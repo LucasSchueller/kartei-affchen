@@ -530,6 +530,13 @@
     border-bottom: 2px dashed var(--ka-primary);
     padding: 0 var(--ka-space-1);
   }
+  /* Inline citation `[NS 529]` (rendered by @kartei/content): small and grey */
+  .beleg {
+    color: var(--ka-text-muted, var(--ka-text-secondary));
+    font-size: 0.85em;
+    font-style: normal;
+    white-space: nowrap;
+  }
   .cloze-revealed {
     background: var(--ka-primary-soft);
     color: var(--ka-text);
