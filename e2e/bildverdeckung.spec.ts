@@ -51,7 +51,7 @@ test('scenario 6: six fields, reveal 4, 1, 6, mark 1, rest, one rating, field 1 
   await expect(page.getByTestId('note-list')).toContainText('Antwort 1, Antwort 2, Antwort 3, Antwort 4, Antwort 5, Antwort 6');
 
   // Learn: explore mode (default), fields start covered.
-  await page.goto(`/study/${deckId}?selection=all`);
+  await page.goto(`/study/${deckId}`);
   const field = (n: number, state = 'verdeckt') => page.getByRole('button', { name: `Feld ${n}, ${state}` });
   for (const n of [1, 2, 3, 4, 5, 6]) await expect(field(n)).toBeVisible();
 
@@ -84,7 +84,7 @@ test('scenario 6: six fields, reveal 4, 1, 6, mark 1, rest, one rating, field 1 
 
   // A day later field 1 stands out, the others do not.
   await page.clock.install({ time: Date.now() + 24 * 3600 * 1000 });
-  await page.goto(`/study/${deckId}?selection=all`);
+  await page.goto(`/study/${deckId}`);
   await expect(field(1, 'verdeckt, beim letzten Mal nicht gewusst')).toBeVisible();
   for (const n of [2, 3, 4, 5, 6]) await expect(field(n)).toBeVisible();
   await expect(page.locator('.io-field--previous')).toHaveCount(1);
@@ -142,7 +142,7 @@ test('a polygon and a group: grouped fields open together when learning', async 
   await expect(page.getByTestId('note-list')).toContainText('Links, Mitte, Rechts');
 
   // Learning: three masks make two fields; one tap on the group opens both shapes.
-  await page.goto(`/study/${deckId}?selection=all`);
+  await page.goto(`/study/${deckId}`);
   const fields = page.locator('g[data-field]');
   await expect(fields).toHaveCount(2);
   const group = fields.first();
