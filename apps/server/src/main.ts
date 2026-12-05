@@ -1,8 +1,6 @@
-import { serve } from '@hono/node-server';
-import { createApp } from './app.js';
 import { ConfigError, loadConfig, type Config } from './config.js';
 import { ensureMediaDir } from './media-dir.js';
-import { defaultWebRoot } from './web-root.js';
+import { startServer, type RunningServer } from './start.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -17,21 +15,19 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const app = createApp({
-    // TODO: wire to packages/db (SELECT 1 on the runtime pool) in the follow-up task.
-    checkDatabase: () => Promise.resolve({ ok: true }),
-    trustedProxies: config.trustedProxies,
-    mediaDir: config.mediaDir,
-    version: config.appVersion,
-    webRoot: defaultWebRoot(),
-    accessLog: (line) => {
-      console.log(line);
-    },
-  });
-
-  const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
-    console.log(`kartei-affchen ${config.appVersion} listening on port ${String(info.port)}`);
-  });
+  let running: RunningServer;
+  try {
+    running = await startServer(config, {
+      accessLog: (line) => {
+        console.log(line);
+      },
+    });
+  } catch (err) {
+    // MigrationError messages carry only the step and the Postgres code, never URLs.
+    console.error(err instanceof Error ? err.message : 'startup failed');
+    process.exit(1);
+  }
+  console.log(`kartei-affchen ${config.appVersion} listening on port ${String(running.port)}`);
 
   let closing = false;
   const shutdown = (signal: string): void => {
@@ -43,11 +39,9 @@ async function main(): Promise<void> {
       process.exit(1);
     }, SHUTDOWN_TIMEOUT_MS);
     timer.unref();
-    server.close(() => {
-      // Database pool is closed here once packages/db is wired in.
+    void running.close().then(() => {
       process.exit(0);
     });
-    if ('closeIdleConnections' in server) server.closeIdleConnections();
   };
   process.on('SIGTERM', () => {
     shutdown('SIGTERM');
