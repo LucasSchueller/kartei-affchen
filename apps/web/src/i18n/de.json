@@ -8,6 +8,22 @@
     "reload": "Neu laden",
     "databaseChanged": "Die lokale Datenbank wurde in einem anderen Tab aktualisiert. Bitte neu laden."
   },
+  "install": {
+    "title": "Zum Home-Bildschirm hinzufügen",
+    "body": "Tippe in Safari auf Teilen und dann auf „Zum Home-Bildschirm“. So bleiben deine Karten sicher auf diesem Gerät.",
+    "dismiss": "Hinweis schließen"
+  },
+  "persist": {
+    "unknown": "Wird geprüft",
+    "unknownHint": "Der Speicherstatus wird gelesen.",
+    "persisted": "Geschützt",
+    "persistedHint": "Der Browser löscht deine Karten nicht von allein.",
+    "denied": "Nicht geschützt",
+    "deniedHint": "Der Browser darf Daten bei Platzmangel löschen. Installiere die App und lege ein Backup an.",
+    "unsupported": "Nicht verfügbar",
+    "unsupportedHint": "Dieser Browser kann den Speicher nicht schützen.",
+    "ask": "Schutz anfragen"
+  },
   "common": {
     "cancel": "Abbrechen",
     "save": "Speichern",
@@ -439,6 +455,7 @@
   "settings": {
     "title": "Einstellungen",
     "appearance": "Darstellung",
+    "storage": "Speicher",
     "mascot": "Äffchen",
     "more": "Mehr",
     "presets": "Presets",

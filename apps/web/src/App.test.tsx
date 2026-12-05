@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { initI18n } from './i18n';
+import { beginStudy } from './offline/studyGate';
 
 async function renderApp(props: Parameters<typeof App>[0] = {}) {
   const i18n = await initI18n();
@@ -30,5 +31,19 @@ describe('App', () => {
     await renderApp({ updateReady: true, onReload });
     await userEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
     expect(onReload).toHaveBeenCalledOnce();
+  });
+});
+
+describe('App update gate', () => {
+  it('holds the update prompt back while a study session runs and shows it afterwards', async () => {
+    await renderApp({ updateReady: true });
+    expect(screen.getByRole('button', { name: 'Neu laden' })).toBeInTheDocument();
+    let end = () => {};
+    act(() => {
+      end = beginStudy();
+    });
+    expect(screen.queryByRole('button', { name: 'Neu laden' })).not.toBeInTheDocument();
+    act(() => end());
+    expect(screen.getByRole('button', { name: 'Neu laden' })).toBeInTheDocument();
   });
 });

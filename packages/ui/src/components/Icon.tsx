@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   Trash2,
   Undo2,
+  X,
   type LucideProps,
 } from 'lucide-react';
 
@@ -37,6 +38,7 @@ const ICONS = {
   chevron: ChevronRight,
   play: Play,
   sliders: SlidersHorizontal,
+  close: X,
 } as const satisfies Record<string, ComponentType<LucideProps>>;
 
 export type IconName = keyof typeof ICONS;
