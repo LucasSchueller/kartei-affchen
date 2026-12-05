@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { explainSettings, type Deck, type Id, type Preset, type SettingSource } from '@kartei/core';
 import { useStore } from '../store/StoreProvider';
+import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
 import { FIELDS, GROUPS, describeSource } from './settingsMeta';
@@ -38,7 +39,8 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
     setError(false);
     try {
       await action();
-    } catch {
+    } catch (err) {
+      logActionError('presets', err);
       setError(true);
     }
   }

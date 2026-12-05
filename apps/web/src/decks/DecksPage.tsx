@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { buildDeckTree, type Deck, type Id } from '@kartei/core';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
+import { logActionError } from '../errors/logAction';
 import { loadStudyContext, deckCounts } from '@kartei/session';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
 import { DeckTree } from './DeckTree';
@@ -27,7 +28,9 @@ function useMinute(): number {
 const NO_DECKS: readonly Deck[] = [];
 
 type Dialog =
-  { kind: 'create'; parentId: Id | null } | { kind: 'edit'; id: Id } | { kind: 'delete'; id: Id };
+  | { kind: 'create'; parentId: Id | null }
+  | { kind: 'edit'; id: Id }
+  | { kind: 'delete'; id: Id };
 
 export function DecksPage() {
   const { t } = useTranslation();
@@ -50,7 +53,8 @@ export function DecksPage() {
     setError(false);
     try {
       await action();
-    } catch {
+    } catch (err) {
+      logActionError('decks', err);
       setError(true);
     }
   }

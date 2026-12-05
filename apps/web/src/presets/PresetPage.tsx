@@ -3,6 +3,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_SETTINGS, type PartialPresetSettings, type PresetSettings } from '@kartei/core';
 import { useStore } from '../store/StoreProvider';
+import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
 import { FIELDS, GROUPS } from './settingsMeta';
@@ -26,7 +27,8 @@ export function PresetPage() {
     setError(false);
     try {
       await action();
-    } catch {
+    } catch (err) {
+      logActionError('presets', err);
       setError(true);
     }
   }
