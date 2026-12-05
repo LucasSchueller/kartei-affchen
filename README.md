@@ -27,3 +27,5 @@ pnpm format:check     # Prettier prüfen
 ```
 
 Struktur: `apps/` (web, server) und `packages/` (Fachlogik, siehe Konzept Abschnitt 10).
+
+Hinweis: Die Pakete teilen `tsconfig.base.json` (Node, ohne DOM). `apps/web` bekommt später eine eigene `tsconfig` mit DOM, JSX und Bundler-Auflösung.

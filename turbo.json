@@ -1,14 +1,53 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "tsconfig.base.json",
+    "tsconfig.json",
+    "eslint.config.js",
+    "vitest.config*.ts",
+    "playwright.config.ts",
+    ".nvmrc",
+    "package.json"
+  ],
   "tasks": {
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
     "typecheck": { "dependsOn": ["^build"] },
     "lint": { "dependsOn": ["^build"] },
-    "test": { "dependsOn": ["^build"] },
+    "//#typecheck:root": {},
+    "//#lint:root": {},
+    "test": {
+      "dependsOn": ["^build"],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DATABASE_MIGRATION_URL",
+        "*_FILE",
+        "PG*",
+        "ANKI_PRIVATE_FIXTURE",
+        "CI"
+      ]
+    },
     "test:integration": {
       "dependsOn": ["^build"],
       "cache": false,
-      "env": ["DATABASE_URL", "DATABASE_MIGRATION_URL"]
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DATABASE_MIGRATION_URL",
+        "*_FILE",
+        "PG*",
+        "ANKI_PRIVATE_FIXTURE",
+        "CI"
+      ]
+    },
+    "test:e2e": {
+      "cache": false,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DATABASE_MIGRATION_URL",
+        "*_FILE",
+        "PG*",
+        "ANKI_PRIVATE_FIXTURE",
+        "CI"
+      ]
     }
   }
 }
