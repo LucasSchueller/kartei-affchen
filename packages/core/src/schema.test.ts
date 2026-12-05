@@ -397,9 +397,23 @@ describe('ADR 0008 model extensions', () => {
     expect(DEFAULT_SETTINGS).toMatchObject({
       mistakesScope: 'lastRun',
       mistakesDays: 7,
-      failedAfterN: 5,
+      failedAfterN: 10,
       learningSteps: ['1m', '10m'],
+      learnAhead: '20m',
+      orderDue: { order: 'due', subdeckMode: 'mixed' },
+      offScheduleRunsAffectFsrs: true,
     });
+    // sessionSteps has no default: a missing value falls back to learningSteps (ADR 0013).
+    expect(DEFAULT_SETTINGS.sessionSteps).toBeUndefined();
+  });
+
+  it('validates the ADR 0013 settings', () => {
+    const ok = (x: object) => PartialPresetSettingsSchema.safeParse(x).success;
+    expect(ok({ learnAhead: '20m', sessionSteps: ['1m', '10m'] })).toBe(true);
+    expect(ok({ learnAhead: '0m' })).toBe(false);
+    expect(ok({ sessionSteps: ['x'] })).toBe(false);
+    expect(ok({ orderDue: { order: 'fixed', subdeckMode: 'sequential' } })).toBe(true);
+    expect(ok({ orderDue: { order: 'x', subdeckMode: 'mixed' } })).toBe(false);
   });
 
   it('StoredSessionSchema keeps unknown fields and requires the envelope', () => {

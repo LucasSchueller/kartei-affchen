@@ -133,26 +133,41 @@ function stepMs(step: string): number | null {
   return m ? Number(m[1]) * UNIT_MS[m[2] as keyof typeof UNIT_MS] : null;
 }
 
-/** Frozen session configuration from the resolved settings of the root deck (ADR 0008). */
+/** Steps from this length on get a warning: FSRS plans worse with long steps (ADR 0013). */
+const LONG_STEP_MS = 12 * 3_600_000;
+
+/**
+ * Frozen session configuration from the resolved settings of the root deck (ADR 0008, 0013).
+ * `warn` is called for unusable or very long steps.
+ */
 export function sessionConfigFrom(
   settings: PresetSettings,
   warn?: (message: string) => void,
 ): SessionConfig {
   const defaults = DEFAULT_SETTINGS.learningSteps ?? ['1m', '10m'];
-  let steps = (settings.learningSteps ?? defaults)
-    .map(stepMs)
-    .filter((x): x is number => x !== null);
+  const parse = (raw: readonly string[]): number[] =>
+    raw.map(stepMs).filter((x): x is number => x !== null);
+  const fsrsSteps = parse(settings.learningSteps ?? defaults);
+  let steps = parse(settings.sessionSteps ?? settings.learningSteps ?? defaults);
   if (steps.length === 0) {
-    warn?.('All learningSteps are invalid, falling back to the default steps');
-    steps = defaults.map(stepMs).filter((x): x is number => x !== null);
+    warn?.('All session steps are invalid, falling back to the default steps');
+    steps = parse(defaults);
   }
+  if ([...fsrsSteps, ...steps].some((ms) => ms >= LONG_STEP_MS)) {
+    warn?.('A learning step is 12 hours or longer; FSRS plans better with short steps');
+  }
+  const learnAhead = stepMs(settings.learnAhead ?? DEFAULT_SETTINGS.learnAhead ?? '20m');
+  // Cards that are not due are one list: `orderDue` replaces `order` and `subdeckMode` there.
+  const dueOrder = settings.selection === 'due' ? settings.orderDue : undefined;
   return {
     selection: settings.selection,
-    order: settings.order,
-    subdeckMode: settings.subdeckMode,
+    order: dueOrder?.order ?? settings.order,
+    subdeckMode: dueOrder?.subdeckMode ?? settings.subdeckMode,
     failedHandling: settings.failedHandling,
-    failedAfterN: settings.failedAfterN ?? 5,
+    failedAfterN: settings.failedAfterN ?? DEFAULT_SETTINGS.failedAfterN ?? 10,
     learningStepsMs: steps,
+    sessionStepsMs: steps,
+    learnAheadMs: learnAhead ?? 1_200_000,
     maxRetryRounds: settings.maxRetryRounds ?? null,
     // Off-schedule runs only count for FSRS if the preset says so (ADR 0008 section 2).
     countsForFsrs: settings.selection === 'due' || settings.offScheduleRunsAffectFsrs,

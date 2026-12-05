@@ -144,7 +144,7 @@ test('scenario 1: A-E, failure round B and D, D again, closing mid-round and reo
 
   const deckId = await createDeck(page, 'Reihe');
   await seedDeck(page, deckId, ['A', 'B', 'C', 'D', 'E']);
-  await page.goto(`/study/${deckId}`);
+  await page.goto(`/study/${deckId}?selection=all`);
 
   const progress = page.getByTestId('study-progress');
   await expect(progress).toHaveText('Karte 1 von 5');
@@ -160,6 +160,8 @@ test('scenario 1: A-E, failure round B and D, D again, closing mid-round and reo
   await step(page, 'D', '1');
   await step(page, 'E', '2');
 
+  // ADR 0013: a break screen comes before every failure round.
+  await page.getByRole('button', { name: 'Weiter' }).click();
   // Failure round 1: B and D; in rounds the progress shows open failures, never "5 of 5".
   await expect(progress).toContainText('Fehlerrunde 1');
   await expect(progress).toContainText('2 Fehler offen');
@@ -167,6 +169,7 @@ test('scenario 1: A-E, failure round B and D, D again, closing mid-round and reo
   await step(page, 'B', '2');
   await step(page, 'D', '1');
 
+  await page.getByRole('button', { name: 'Weiter' }).click();
   // D failed again: it follows once more (round 2), closing the browser in the middle of it.
   await expect(progress).toContainText('Fehlerrunde 2');
   await expect(progress).toContainText('1 Fehler offen');
@@ -177,7 +180,7 @@ test('scenario 1: A-E, failure round B and D, D again, closing mid-round and reo
   context = await launch(dir, baseURL);
   page = await context.newPage();
   collectErrors(page, errors);
-  await page.goto(`/study/${deckId}`);
+  await page.goto(`/study/${deckId}?selection=all`);
   const reopened = page.getByTestId('study-progress');
   await expect(reopened).toHaveText('Karte 1 von 5');
   for (const front of ['A', 'B', 'C', 'D', 'E']) await step(page, front, '2');

@@ -160,3 +160,13 @@ Die wissenschaftliche Begründung, Quellen und die vollständige Änderungsliste
 * **Fehlerrunde abbrechen:** Vor jeder Runde ein Zwischenbildschirm („Weiter“ oder „Für heute fertig“ = `end`), dazu das neue Ereignis `dismiss { cardId, at }` („für heute raus“, angeboten nach drei Fehlern derselben Karte in der Sitzung). `dismiss` bleibt beim Rückgängig erhalten, `pull` wird wie `tick` verworfen. Runden bleiben ohne Obergrenze, Kriterium ein richtiger Abruf je Runde.
 * **„Nur Fehler“** bleibt `failedEver`: jede Karte, die in der letzten Sitzung mindestens einmal Note 1 bekam, auch wenn sie später gekonnt wurde. Lernschritt-Rückkehrer sind keine Fehler, entlassene Karten (`dismiss`) bleiben in der Liste.
 * **Zur Entscheidung durch Lucas und Melli** (0013 Abschnitte 4, 6, 7): Standard `offScheduleRunsAffectFsrs: true`, `ratingScheme: 'binary'`, `failedAfterN: 10`, eigene Reihenfolge für `selection: 'due'` (`orderDue`).
+
+### Nachtrag (Umsetzung ADR 0013)
+
+Umgesetzt in `packages/session`:
+
+* **Ereignisse:** `rate` hat optional `returnAt` (FSRS-Fälligkeit eines Lernschritts, der vor dem nächsten Lerntag endet; gesetzt nur bei `selection: 'due'` und gezählter Bewertung). Neu: `dismiss { cardId, at }` und `pull { at }`. Undo verwirft `tick`, `pull` und `end` nach der zurückgenommenen Bewertung, `remove` und `dismiss` bleiben. Der Snapshot (`schemaVersion` 1) nimmt die Felder optional auf, ein älterer Client verwirft einen Snapshot mit unbekanntem Ereignistyp und beginnt neu.
+* **Konfiguration:** `learnAheadMs` (Standard 1 200 000) und `sessionStepsMs` (Rückfall `learningStepsMs`), beide optional. Die Zeitzone der Sitzung steht im Snapshot unter `timezone` (zusätzliches Feld, unbekannte Felder bleiben erhalten) und wird zusammen mit `dayStartHour` an `snapshotFromSettings` übergeben.
+* **Zustand:** `failures` (Fehler je Karte), `dismissed`, `pendingSteps`. `progress.done` zählt entlassene Karten mit. `retry` enthält zuerst die Fehler, dann die Lernschritt-Rückkehrer.
+* **Regeln:** `maxRetryRounds` begrenzt weiter die Fehler, Lernschritt-Rückkehrer sind ausgenommen. Bei `learningSteps` und `none` wartet die Karte bis `returnAt`, mit leerer Warteschlange wird sie ab `returnAt − learnAhead` gezeigt. Bei `endOfRun` und `afterNCards` liegt die früheste Anzeige bei `returnAt − learnAhead`.
+* **Controller:** neue Befehle `pull()`, `dismiss()` (ab drei Fehlern, `canDismiss`) und `continueRound()`, neuer Zustand `roundBreak`; `openFailures` und `openSteps` getrennt. Beim Fortsetzen erscheint der Zwischenbildschirm der laufenden Runde nicht erneut. Eine nur aus Protokollen wiederhergestellte Bewertung trägt kein `returnAt`.

@@ -95,6 +95,8 @@ test('M1 criterion: decks, cards and learning state survive closing and reopenin
   await rateGood(page);
   await expect(page.getByTestId('study-progress')).toHaveText('Karte 2 von 2');
   await rateGood(page);
+  // ADR 0013: both cards return in a round; end it for today.
+  await page.getByRole('button', { name: 'Für heute fertig' }).click();
   await expect(page.getByText('Geschafft!')).toBeVisible();
   await expect(page.getByText('2 Karten gelernt.')).toBeVisible();
   expect(await readAll(page, 'reviewLogs')).toHaveLength(2);

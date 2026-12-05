@@ -183,7 +183,7 @@
     "rating": {
       "binary": {
         "no": "Nicht gewusst",
-        "yes": "Gewusst"
+        "yes": "Gewusst (vollständig)"
       },
       "four": {
         "again": "Nochmal",
@@ -199,7 +199,8 @@
         "perfect": "Leicht"
       },
       "groupLabel": "Wie gut wusstest du die Antwort?",
-      "recommended": "Empfohlen"
+      "recommended": "Empfohlen",
+      "partialHint": "Teilweise gewusst zählt als nicht gewusst."
     },
     "progress": "Karte {{position}} von {{total}}",
     "round": "Fehlerrunde {{round}}",
@@ -241,7 +242,25 @@
     },
     "progressLabel": "Fortschritt der Sitzung",
     "check": "Prüfen",
-    "revealAll": "Alle aufdecken"
+    "revealAll": "Alle aufdecken",
+    "openSteps_one": "{{count}} Lernschritt offen",
+    "openSteps_other": "{{count}} Lernschritte offen",
+    "wait": {
+      "pull": "Jetzt trotzdem wiederholen",
+      "end": "Für heute beenden"
+    },
+    "roundBreak": {
+      "title_one": "Runde {{round}}: {{count}} Karte",
+      "title_other": "Runde {{round}}: {{count}} Karten",
+      "hint": "Du kannst jetzt aufhören. Die Karten, die du nicht wusstest, bleiben für „Nur Fehler“ erhalten.",
+      "continue": "Weiter",
+      "done": "Für heute fertig"
+    },
+    "dismiss": {
+      "hint": "Morgen noch einmal lernen bringt mehr.",
+      "action": "Für heute raus"
+    },
+    "roundRepeat": "Wiederholungsrunde {{round}}"
   },
   "cardTypes": {
     "basic": {
@@ -305,7 +324,8 @@
         "noCorrect": "Mindestens eine Antwort muss als richtig markiert sein.",
         "singleNeedsOne": "Bei einer Frage mit einer Antwort darf genau eine Antwort richtig sein.",
         "optionEmpty": "Der Text dieser Antwort darf nicht leer sein."
-      }
+      },
+      "guessHint": "Geraten? Dann zählt die Frage als nicht gewusst."
     },
     "image-occlusion": {
       "review": {
@@ -517,8 +537,8 @@
         "label": "Wiederholung nach so vielen Karten"
       },
       "learningSteps": {
-        "label": "Lernschritte",
-        "hint": "Zahl und Einheit, mit Komma getrennt, zum Beispiel 1m, 10m (m, h, d)."
+        "label": "Lernschritte (FSRS)",
+        "hint": "Zahl und Einheit, mit Komma getrennt, zum Beispiel 1m, 10m (m, h, d). Schritte ab 12 Stunden verschlechtern die Planung."
       },
       "mistakesScope": {
         "label": "Fehler aus"
@@ -563,6 +583,18 @@
       },
       "buryRelated": {
         "label": "Verwandte Karten am selben Tag zurückstellen"
+      },
+      "sessionSteps": {
+        "label": "Lernschritte in der Sitzung",
+        "hint": "Nur für „Mit Lernschritten“. Leer lassen, dann gelten die Lernschritte oben."
+      },
+      "learnAhead": {
+        "label": "Vorziehen bis",
+        "hint": "Ist sonst nichts mehr zu tun, werden Lernkarten bis zu dieser Zeit früher gezeigt, zum Beispiel 20m."
+      },
+      "orderDue": {
+        "label": "Reihenfolge bei fälligen Karten",
+        "hint": "Gilt nur für „Fällige Karten“. Gemischt nach Fälligkeit hilft beim täglichen Lernen, weil ähnliche Karten nicht in Blöcken kommen. Ganze Durchgänge behalten die Reihenfolge oben."
       }
     },
     "option": {
@@ -601,6 +633,15 @@
         "off": "Aus",
         "first": "Erstes Vorkommen",
         "all": "Alle Vorkommen"
+      },
+      "orderDue": {
+        "due-mixed": "Nach Fälligkeit, gemischt",
+        "due-sequential": "Nach Fälligkeit, Unterstapel nacheinander",
+        "fixed-sequential": "Feste Reihenfolge, nacheinander",
+        "fixed-mixed": "Feste Reihenfolge, gemischt",
+        "random-mixed": "Zufällig, gemischt",
+        "random-sequential": "Zufällig, Unterstapel nacheinander",
+        "interleaved-mixed": "Abwechselnd gemischt"
       }
     }
   },

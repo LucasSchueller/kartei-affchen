@@ -82,6 +82,8 @@ test('with /api blocked: create a deck, study a card, no error shown, settings s
   await expect(page.getByTestId('study-back')).toContainText('Antwort');
   // Default rating scheme is two buttons (Melli): key 2 = "Gewusst".
   await page.keyboard.press('2');
+  // ADR 0013: the new card comes back in a learning step; end the round for today.
+  await page.getByRole('button', { name: 'Für heute fertig' }).click();
   await expect(page.getByText('Geschafft!')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 

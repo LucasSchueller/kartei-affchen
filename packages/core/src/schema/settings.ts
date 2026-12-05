@@ -19,6 +19,20 @@ export const PresetSettingsSchema = z.looseObject({
   filter: SessionFilterSchema.optional(),
   failedAfterN: z.number().int().positive().optional(),
   learningSteps: z.array(z.string().regex(/^[1-9]\d*[mhd]$/)).optional(),
+  /** Session-local steps of `failedHandling: 'learningSteps'`; missing = `learningSteps` (ADR 0013). */
+  sessionSteps: z.array(z.string().regex(/^[1-9]\d*[mhd]$/)).optional(),
+  /** Learning cards due within this time are shown early when nothing else is left (ADR 0013). */
+  learnAhead: z
+    .string()
+    .regex(/^[1-9]\d*[mhd]$/)
+    .optional(),
+  /** Order and sub-deck mode used instead of `order` / `subdeckMode` for `selection: 'due'`. */
+  orderDue: z
+    .looseObject({
+      order: z.enum(['fixed', 'random', 'interleaved', 'due']),
+      subdeckMode: z.enum(['sequential', 'mixed']),
+    })
+    .optional(),
   maxRetryRounds: z.number().int().nonnegative().optional(),
   offScheduleRunsAffectFsrs: z.boolean(),
   resumeInterrupted: z.boolean(),
@@ -49,11 +63,13 @@ export const DEFAULT_SETTINGS: PresetSettings = {
   order: 'fixed',
   subdeckMode: 'sequential',
   failedHandling: 'endOfRun',
-  failedAfterN: 5,
+  failedAfterN: 10,
   learningSteps: ['1m', '10m'],
+  learnAhead: '20m',
+  orderDue: { order: 'due', subdeckMode: 'mixed' },
   mistakesScope: 'lastRun',
   mistakesDays: 7,
-  offScheduleRunsAffectFsrs: false,
+  offScheduleRunsAffectFsrs: true,
   resumeInterrupted: true,
   // Two buttons (known / not known) by default, Melli's answer; four and confidence5 stay selectable.
   ratingScheme: 'binary',

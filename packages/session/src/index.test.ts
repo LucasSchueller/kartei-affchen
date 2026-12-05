@@ -494,3 +494,177 @@ describe('arrangeCards (order x subdeckMode)', () => {
     expect(arrangeCards([], 'fixed', 'mixed', 1)).toEqual([]);
   });
 });
+
+describe('ADR 0013: learning steps in the session', () => {
+  const MIN = 60;
+  const ahead = { learnAheadMs: 20 * 60_000 };
+  /** Rates the current card with an FSRS step that ends `afterSec` seconds after `sec`. */
+  function rateStep(s: Session, failed: boolean, sec: number, afterSec: number): Session {
+    const cur = replay(s).current as string;
+    return dispatch(s, {
+      type: 'rate',
+      cardId: cur,
+      logId: id(2000 + logN++),
+      failed,
+      at: at(sec),
+      returnAt: at(sec + afterSec),
+    });
+  }
+
+  it('endOfRun: a passed card with a short step comes back in the next round, not as a failure', () => {
+    let s = mk([A, B, C], { selection: 'due', ...ahead });
+    s = rateStep(s, false, 1, 10 * MIN);
+    s = rate(s, true, 2);
+    s = rate(s, false, 3);
+    const st = replay(s);
+    expect(st.round).toBe(1);
+    expect(st.queue).toEqual([B, A]);
+    expect(st.pendingSteps).toEqual([A]);
+    expect(st.failedEver).toEqual([B]);
+    expect(st.status).toBe('active');
+  });
+
+  it('a step inside learnAhead is shown at once, one outside makes the session wait', () => {
+    let s = mk([A], { selection: 'due', ...ahead });
+    s = rateStep(s, false, 1, 10 * MIN);
+    expect(replay(s)).toMatchObject({ status: 'active', current: A, round: 1 });
+    let far = mk([A], { selection: 'due', ...ahead });
+    far = rateStep(far, false, 1, 60 * MIN);
+    const st = replay(far);
+    expect(st.status).toBe('waiting');
+    expect(st.nextDueAt).toBe(at(1 + 40 * MIN));
+    expect(replay(dispatch(far, { type: 'tick', at: at(1 + 40 * MIN) })).current).toBe(A);
+  });
+
+  it('pull shows the earliest waiting card now and undo drops it like a tick', () => {
+    let s = mk([A, B], { selection: 'due', ...ahead });
+    s = rateStep(s, false, 1, 60 * MIN);
+    s = rateStep(s, false, 2, 90 * MIN);
+    expect(replay(s).status).toBe('waiting');
+    const pulled = dispatch(s, { type: 'pull', at: at(3) });
+    expect(replay(pulled).current).toBe(A);
+    const back = undo(pulled);
+    expect(back?.session.events.some((e) => e.type === 'pull')).toBe(false);
+    expect(back?.target.cardId).toBe(B);
+  });
+
+  it('afterNCards puts the card after N cards, or waits when it is not inside the window', () => {
+    let s = mk([A, B, C, D], { selection: 'due', failedHandling: 'afterNCards', ...ahead });
+    s = rateStep(s, false, 1, 10 * MIN);
+    expect(replay(s).queue).toEqual([B, C, A, D]);
+    let later = mk([A, B], { selection: 'due', failedHandling: 'afterNCards', ...ahead });
+    later = rateStep(later, false, 1, 60 * MIN);
+    const st = replay(later);
+    expect(st.queue).toEqual([B]);
+    expect(st.waiting).toHaveLength(1);
+  });
+
+  it('learningSteps and none wait for the FSRS time, session steps do not apply', () => {
+    for (const failedHandling of ['learningSteps', 'none'] as const) {
+      let s = mk([A, B], { selection: 'due', failedHandling, ...ahead });
+      s = rateStep(s, true, 1, 30 * MIN);
+      let st = replay(s);
+      expect(st.waiting).toEqual([{ cardId: A, dueAt: at(1 + 30 * MIN), step: 0 }]);
+      // Queue not empty: only the due time releases the card.
+      s = dispatch(s, { type: 'tick', at: at(2 + 20 * MIN) });
+      expect(replay(s).queue).toEqual([B]);
+      // Queue empty: learn ahead shows it 20 minutes early.
+      s = rate(s, false, 2 + 20 * MIN + 1);
+      st = replay(s);
+      expect(st.current).toBe(A);
+    }
+  });
+
+  it('maxRetryRounds does not count step returners', () => {
+    let s = mk([A], { selection: 'due', maxRetryRounds: 0, ...ahead });
+    s = rateStep(s, false, 1, 10 * MIN);
+    expect(replay(s).current).toBe(A);
+    s = rate(s, false, 2);
+    expect(replay(s).status).toBe('finished');
+  });
+
+  it('a card that is rated again loses its pending step', () => {
+    let s = mk([A], { selection: 'due', ...ahead });
+    s = rateStep(s, false, 1, 10 * MIN);
+    s = rateStep(s, false, 2, 20 * MIN);
+    expect(replay(s).pendingSteps).toEqual([A]);
+    s = rate(s, false, 3);
+    expect(replay(s).pendingSteps).toEqual([]);
+  });
+
+  it('endOfRun: failures come before step returners in the next round', () => {
+    let s = mk([A, B, C], { selection: 'due', ...ahead });
+    s = rateStep(s, false, 1, 10 * MIN);
+    s = rateStep(s, true, 2, 1 * MIN);
+    s = rateStep(s, false, 3, 10 * MIN);
+    expect(replay(s).queue).toEqual([B, A, C]);
+  });
+
+  it('maxRetryRounds still limits failures under due, only step returners are exempt', () => {
+    let s = mk([A, B], { selection: 'due', maxRetryRounds: 1, ...ahead });
+    s = rateStep(s, true, 1, MIN);
+    s = rateStep(s, false, 2, 10 * MIN);
+    // Round 1: A (failure) and B (step).
+    expect(replay(s).queue).toEqual([A, B]);
+    s = rateStep(s, true, 3, MIN); // A fails again: max reached, no further round
+    s = rateStep(s, false, 4, 10 * MIN); // B is only a step returner: comes back
+    const st = replay(s);
+    expect(st.round).toBe(2);
+    expect(st.queue).toEqual([B]);
+    s = rate(s, false, 5);
+    expect(replay(s).status).toBe('finished');
+  });
+
+  it('afterNCards: maxRetryRounds 0 stops failures but not step returners', () => {
+    let s = mk([A, B, C], {
+      selection: 'due',
+      failedHandling: 'afterNCards',
+      maxRetryRounds: 0,
+      ...ahead,
+    });
+    s = rateStep(s, true, 1, MIN);
+    expect(replay(s).queue).toEqual([B, C]);
+    s = rateStep(s, false, 2, 10 * MIN);
+    expect(replay(s).queue).toEqual([C, B]);
+  });
+
+  it('configs without learnAheadMs have no learn-ahead window: the card waits for its time', () => {
+    let s = mk([A], { selection: 'due' });
+    s = rateStep(s, false, 1, 10 * MIN);
+    expect(replay(s)).toMatchObject({ status: 'waiting', nextDueAt: at(1 + 10 * MIN) });
+  });
+});
+
+describe('ADR 0013: dismiss', () => {
+  it('removes the card everywhere but keeps it as progress and in failedEver', () => {
+    let s = mk([A, B]);
+    s = rate(s, true, 1);
+    s = rate(s, true, 2);
+    s = dispatch(s, { type: 'dismiss', cardId: A, at: at(3) });
+    const st = replay(s);
+    expect(st.dismissed).toEqual([A]);
+    expect(st.failedEver).toEqual([A, B]);
+    expect(st.queue).not.toContain(A);
+    expect(st.retry).not.toContain(A);
+    expect(st.progress).toEqual({ done: 2, total: 2 });
+    expect(st.failures[A]).toBe(1);
+  });
+
+  it('counts failures per card and survives undo', () => {
+    let s = mk([A], { failedHandling: 'afterNCards', failedAfterN: 0 });
+    for (let i = 1; i <= 3; i++) s = rate(s, true, i);
+    expect(replay(s).failures[A]).toBe(3);
+    s = dispatch(s, { type: 'dismiss', cardId: A, at: at(4) });
+    expect(replay(s).status).toBe('finished');
+    const r = undo(s);
+    expect(r?.session.events.some((e) => e.type === 'dismiss')).toBe(true);
+    expect(replay(r!.session).failures[A]).toBe(2);
+    // The dismissed card is gone, so nothing is left to rate.
+    expect(replay(r!.session).status).toBe('finished');
+  });
+
+  it('ignores a card that is not in the plan', () => {
+    const s = dispatch(mk([A]), { type: 'dismiss', cardId: B, at: at(1) });
+    expect(replay(s).dismissed).toEqual([]);
+  });
+});

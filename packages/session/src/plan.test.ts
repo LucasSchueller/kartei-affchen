@@ -9,7 +9,7 @@ import {
 } from '@kartei/core';
 import { createMemoryStore } from '@kartei/core/testing';
 import { snapshotFromSettings } from '@kartei/scheduler';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildQueue,
   buildSessionPlan,
@@ -306,7 +306,12 @@ describe('order', () => {
   it('random + sequential only shuffles inside the groups', async () => {
     const { root, a, b } = await tree();
     const ctx = await ctxAt();
-    const p = buildSessionPlan(root.id, ctx, cfg({ selection: 'all', order: 'random' }), 7);
+    const p = buildSessionPlan(
+      root.id,
+      ctx,
+      cfg({ selection: 'all', order: 'random', subdeckMode: 'sequential' }),
+      7,
+    );
     expect(p.cardIds.slice(0, 8).every((id) => p.deckOf[id] === a.id)).toBe(true);
     expect(p.cardIds.slice(8).every((id) => p.deckOf[id] === b.id)).toBe(true);
     const mixed = buildSessionPlan(
@@ -498,7 +503,8 @@ describe('sessionConfigFrom fallbacks and mistakes window', () => {
 
 describe('sessionConfigFrom', () => {
   it('counts for FSRS if due, or if the preset says so', () => {
-    const s = DEFAULT_SETTINGS;
+    // ADR 0013: the default is `true`; these cases state the opt-out explicitly.
+    const s = { ...DEFAULT_SETTINGS, offScheduleRunsAffectFsrs: false };
     expect(sessionConfigFrom({ ...s, selection: 'due' }).countsForFsrs).toBe(true);
     expect(
       sessionConfigFrom({ ...s, selection: 'due', offScheduleRunsAffectFsrs: true }).countsForFsrs,
@@ -514,8 +520,47 @@ describe('sessionConfigFrom', () => {
     const c = sessionConfigFrom({ ...DEFAULT_SETTINGS, learningSteps: ['30m', '2h', '1d'] });
     expect(c.learningStepsMs).toEqual([1_800_000, 7_200_000, 86_400_000]);
     expect(c.maxRetryRounds).toBeNull();
-    expect(c.failedAfterN).toBe(5);
+    expect(c.failedAfterN).toBe(10);
     expect(sessionConfigFrom({ ...DEFAULT_SETTINGS, maxRetryRounds: 0 }).maxRetryRounds).toBe(0);
+  });
+
+  it('counts off-schedule runs for FSRS by default (ADR 0013)', () => {
+    expect(sessionConfigFrom({ ...DEFAULT_SETTINGS, selection: 'all' }).countsForFsrs).toBe(true);
+  });
+
+  it('orderDue replaces order and subdeckMode only for selection due', () => {
+    const own = { order: 'fixed', subdeckMode: 'sequential' } as const;
+    const base = { ...DEFAULT_SETTINGS, order: 'random', subdeckMode: 'sequential' } as const;
+    const due = sessionConfigFrom({ ...base, selection: 'due' });
+    expect([due.order, due.subdeckMode]).toEqual(['due', 'mixed']);
+    const custom = sessionConfigFrom({ ...base, selection: 'due', orderDue: own });
+    expect([custom.order, custom.subdeckMode]).toEqual(['fixed', 'sequential']);
+    const all = sessionConfigFrom({ ...base, selection: 'all' });
+    expect([all.order, all.subdeckMode]).toEqual(['random', 'sequential']);
+  });
+
+  it('sessionSteps fall back to learningSteps, learnAhead has a default (ADR 0013)', () => {
+    const fallback = sessionConfigFrom({ ...DEFAULT_SETTINGS, learningSteps: ['5m'] });
+    expect(fallback.sessionStepsMs).toEqual([300_000]);
+    expect(fallback.learnAheadMs).toBe(1_200_000);
+    const own = sessionConfigFrom({
+      ...DEFAULT_SETTINGS,
+      learningSteps: ['5m'],
+      sessionSteps: ['2m', '20m'],
+      learnAhead: '5m',
+    });
+    expect(own.sessionStepsMs).toEqual([120_000, 1_200_000]);
+    expect(own.learnAheadMs).toBe(300_000);
+  });
+
+  it('warns about steps of 12 hours or longer, but keeps them', () => {
+    const warn = vi.fn();
+    const c = sessionConfigFrom({ ...DEFAULT_SETTINGS, learningSteps: ['1m', '1d'] }, warn);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(c.learningStepsMs).toEqual([60_000, 86_400_000]);
+    const quiet = vi.fn();
+    sessionConfigFrom({ ...DEFAULT_SETTINGS, learningSteps: ['1m', '11h'] }, quiet);
+    expect(quiet).not.toHaveBeenCalled();
   });
 
   it('uses the resolved settings of a deck', async () => {

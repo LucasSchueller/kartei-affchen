@@ -101,6 +101,8 @@ test('study a card by keyboard, the rating is stored and survives a reload', asy
   await expect(page.getByTestId('study-back')).toContainText('Berlin');
   await expect(page.getByRole('button', { name: /^Gewusst.*Min\./ })).toBeVisible();
   await page.keyboard.press('2');
+  // ADR 0013: the new card is in a learning step and comes back, so the round break appears.
+  await page.getByRole('button', { name: 'Für heute fertig' }).click();
   await expect(page.getByText('Geschafft!')).toBeVisible();
   await expect(page.getByText('1 Karte gelernt.')).toBeVisible();
 

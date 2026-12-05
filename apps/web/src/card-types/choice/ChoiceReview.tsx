@@ -80,6 +80,10 @@ function ChoiceReviewInner({
     return () => window.removeEventListener('keydown', onKey);
   }, [revealed, options]);
 
+  // A right answer may be a lucky guess: remind to rate it as not known then (ADR 0013 section 8).
+  const answeredRight =
+    revealed && choiceType.grade?.(fields, card, { selected: [...selected] })?.suggested !== 'fail';
+
   const name = `choice-${card.key}-${seed}`;
   return (
     <div className="flex flex-col gap-4" data-testid="choice-card">
@@ -167,6 +171,11 @@ function ChoiceReviewInner({
           );
         })}
       </div>
+      {answeredRight && (
+        <p className="text-sm text-muted" data-testid="choice-guess-hint">
+          {t('cardTypes.choice.guessHint')}
+        </p>
+      )}
     </div>
   );
 }

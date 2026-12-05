@@ -68,4 +68,61 @@ describe('choice card in the study view', () => {
       }),
     );
   });
+
+  it('reminds to rate a lucky guess only after a right answer', async () => {
+    for (const pick of ['Richtige Option', 'Falsche Option']) {
+      const store = createMemoryStore();
+      const preset = await store.presets.create({
+        name: 'Alle',
+        settings: { selection: 'all', order: 'fixed' },
+      });
+      const deck = await store.decks.create({ parentId: null, name: 'Reihe' });
+      await store.decks.update(deck.id, { presetId: preset.id });
+      await store.notes.create(
+        {
+          deckId: deck.id,
+          type: 'choice',
+          typeVersion: 1,
+          fields: {
+            question: 'Wähle',
+            kind: 'single',
+            negated: false,
+            shuffle: false,
+            options: [
+              { id: 'a', text: 'Richtige Option', correct: true },
+              { id: 'b', text: 'Falsche Option', correct: false },
+            ],
+          },
+          tags: [],
+          tier: 'kern',
+          sources: [],
+        },
+        choiceType.generateCards({ ...choiceType.emptyFields() }),
+      );
+      const i18n = await initI18n();
+      const router = createAppRouter(
+        createMemoryHistory({ initialEntries: [`/study/${deck.id}`] }),
+      );
+      const { unmount } = render(
+        <I18nextProvider i18n={i18n}>
+          <App>
+            <StoreProvider store={store}>
+              <AppRouter router={router} />
+            </StoreProvider>
+          </App>
+        </I18nextProvider>,
+      );
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('radio', { name: new RegExp(pick) }));
+      expect(screen.queryByTestId('choice-guess-hint')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Prüfen' }));
+      await screen.findAllByTestId('choice-option');
+      await waitFor(() =>
+        pick === 'Richtige Option'
+          ? expect(screen.getByTestId('choice-guess-hint')).toHaveTextContent('Geraten?')
+          : expect(screen.queryByTestId('choice-guess-hint')).not.toBeInTheDocument(),
+      );
+      unmount();
+    }
+  });
 });

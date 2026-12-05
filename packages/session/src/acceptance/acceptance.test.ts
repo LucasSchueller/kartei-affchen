@@ -141,11 +141,17 @@ function frontOf(state: ControllerState): string {
   return String(state.entry.note.fields['front']);
 }
 
-/** Reveals, advances the clock and rates the current card. */
-async function rateNow(env: Env, c: SessionController, value: number): Promise<void> {
+/** Reveals, advances the clock and rates the current card; stops at a round break. */
+async function rateRaw(env: Env, c: SessionController, value: number): Promise<void> {
   env.setNow(env.now() + 1000);
   c.reveal();
   await c.rate(value);
+}
+
+/** Like `rateRaw`, but confirms the break before a failure round (ADR 0013), as the scenarios expect. */
+async function rateNow(env: Env, c: SessionController, value: number): Promise<void> {
+  await rateRaw(env, c, value);
+  if (c.getState().status === 'roundBreak') await c.continueRound();
 }
 
 /** Rates the shown cards with the given values (1 = failed with `binary`), returns the fronts. */
@@ -1508,5 +1514,188 @@ describe('loadStudyContext under live (Dexie zone rule)', () => {
     } finally {
       sub.unsubscribe();
     }
+  });
+});
+
+describe.each<EnvKind>(['memory', 'dexie'])('ADR 0013 learning flow (%s store)', (kind) => {
+  const dueSettings: PartialPresetSettings = {
+    selection: 'due',
+    order: 'fixed',
+    resumeInterrupted: true,
+  };
+  const MIN = 60_000;
+
+  it('scenario 1b: with selection due, passed new cards come back after their FSRS step', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E'], {
+      ...dueSettings,
+      resumeInterrupted: false,
+    });
+    const c = controller(env, deck.id);
+    await c.open();
+    // First pass: B and D fail, A, C and E are known.
+    const first: string[] = [];
+    for (const v of [2, 1, 2, 1, 2]) {
+      first.push(frontOf(c.getState()));
+      await rateRaw(env, c, v);
+    }
+    expect(first).toEqual(['A', 'B', 'C', 'D', 'E']);
+    // Every card is in a learning step, so every card comes back: the failures first (B, D),
+    // then the passed cards in order of appearance (A, C, E).
+    const st = c.getState();
+    expect(st).toMatchObject({ status: 'roundBreak', round: 1, count: 5 });
+    if (st.status !== 'roundBreak') return;
+    expect(st.openFailures).toBe(2);
+    expect(st.openSteps).toBe(3);
+    await c.continueRound();
+    const rounds: Record<number, string[]> = {};
+    for (;;) {
+      const s = c.getState();
+      if (s.status !== 'active') break;
+      (rounds[s.round] ??= []).push(frontOf(s));
+      await rateNow(env, c, 2);
+    }
+    expect(rounds[1]).toEqual(['B', 'D', 'A', 'C', 'E']);
+    // In round 1 every card is rated "known" again: A, C and E leave their learning step, B and D
+    // (which started with a failure) are one step behind and come back once more.
+    expect(rounds[2]).toEqual(['B', 'D']);
+    expect(rounds[3]).toBeUndefined();
+    // Learn-ahead (20 minutes) means the 10-minute steps never made the session wait.
+    expect(c.getState()).toMatchObject({ status: 'finished', failed: 2 });
+    // Counted for FSRS: the logs of the passed card A are a chain of FSRS ratings.
+    const logsA = await env.store.reviews.listByCard(cards[0]!.id);
+    expect(logsA.length).toBeGreaterThanOrEqual(2);
+    expect(logsA.every((l) => l.countedForFsrs)).toBe(true);
+    expect(logsA.map((l) => l.mode)[0]).toBe('scheduled');
+    expect(logsA.map((l) => l.mode)[1]).toBe('retryRound');
+    c.dispose();
+  });
+
+  it('a step outside learnAhead shows the waiting screen; "show anyway" and time both release it', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A'], { ...dueSettings, learnAhead: '1m' });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateRaw(env, c, 2); // new card, Good: next step in 10 minutes
+    expect(c.getState().status).toBe('roundBreak');
+    await c.continueRound();
+    const waiting = c.getState();
+    expect(waiting.status).toBe('waiting');
+    if (waiting.status !== 'waiting') return;
+    expect(waiting.openSteps).toBe(1);
+    expect(waiting.openFailures).toBe(0);
+    await c.pull();
+    expect(frontOf(c.getState())).toBe('A');
+    // The same thing without "show anyway": the clock reaches the learn-ahead time.
+    const env2 = await makeEnv(kind);
+    const { deck: deck2 } = await makeDeck(env2.store, ['A'], { ...dueSettings, learnAhead: '1m' });
+    const d = controller(env2, deck2.id);
+    await d.open();
+    await rateRaw(env2, d, 2);
+    await d.continueRound();
+    expect(d.getState().status).toBe('waiting');
+    env2.setNow(env2.now() + 9 * MIN + 30_000);
+    d.tick();
+    await vi.waitFor(() => expect(d.getState().status).toBe('active'));
+    c.dispose();
+    d.dispose();
+  });
+
+  it('"done for today" on the break screen ends the session and keeps the failure list', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B', 'C'], {
+      selection: 'all',
+      resumeInterrupted: false,
+    });
+    const c = controller(env, deck.id);
+    await c.open();
+    const d = c;
+    for (const v of [1, 2, 1]) await rateRaw(env, d, v);
+    expect(d.getState()).toMatchObject({ status: 'roundBreak', round: 1, count: 2 });
+    await d.end();
+    expect(d.getState()).toMatchObject({ status: 'finished', failed: 2 });
+    d.dispose();
+    const mistakes = createSessionController({
+      store: env.store,
+      rootDeckId: deck.id,
+      clock: env.clock,
+      selection: 'mistakes',
+    });
+    await mistakes.open();
+    expect(await drain(env, mistakes)).toEqual(['A', 'C']);
+  });
+
+  it('after three failures of one card "done for today" takes it out and it stays in the list', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B'], {
+      selection: 'all',
+      resumeInterrupted: false,
+    });
+    const c = controller(env, deck.id);
+    await c.open();
+    await play(env, c, [1, 2]); // A fails, B known; round 1 shows A again
+    await play(env, c, [1]);
+    expect(frontOf(c.getState())).toBe('A');
+    expect(c.getState()).toMatchObject({ canDismiss: false, failuresOfCurrent: 2 });
+    await play(env, c, [1]);
+    const s = c.getState();
+    expect(s).toMatchObject({ status: 'active', canDismiss: true, failuresOfCurrent: 3 });
+    await c.dismiss();
+    expect(c.getState()).toMatchObject({ status: 'finished', failed: 1 });
+    c.dispose();
+  });
+
+  it('scenario 4 with a waiting card: resuming 15 minutes later shows the card at once', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B'], { ...dueSettings, learnAhead: '1m' });
+    const c = controller(env, deck.id);
+    await c.open();
+    for (const v of [2, 2]) await rateRaw(env, c, v); // both in a 10-minute step
+    expect(c.getState().status).toBe('roundBreak');
+    await c.continueRound();
+    expect(c.getState().status).toBe('waiting');
+    c.dispose();
+    env.setNow(env.now() + 15 * MIN);
+    const again = controller(env, deck.id);
+    await again.open();
+    expect(again.getState().status).toBe('resumeOffer');
+    await again.resume();
+    expect(again.getState().status).toBe('active');
+    expect(frontOf(again.getState())).toBe('A');
+    again.dispose();
+  });
+
+  it('a rating shortly after midnight belongs to the previous study day; the zone is stored', async () => {
+    const env = await makeEnv(kind);
+    await env.store.settings.updateUser({ timezone: 'Europe/Berlin', dayStartHour: 4 });
+    // 22:30 UTC = 00:30 in Berlin (summer time): still the study day of June 15.
+    env.setNow(Date.parse('2030-06-15T22:30:00.000Z'));
+    const { deck, cards } = await makeDeck(env.store, ['A'], { ...dueSettings });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateNow(env, c, 2);
+    const logs = await env.store.reviews.listByCard(cards[0]!.id);
+    expect(logs[0]!.scheduler).toMatchObject({
+      adapter: 2,
+      timezone: 'Europe/Berlin',
+      dayStartHour: 4,
+    });
+    const stored = await env.store.sessions.get(deck.id);
+    expect(stored).toMatchObject({ studyDay: '2030-06-15', timezone: 'Europe/Berlin' });
+    c.dispose();
+  });
+
+  it('scenario 5 counterpart: without a value off-schedule runs count for FSRS (new default)', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A'], {
+      ratingScheme: 'four',
+      offScheduleRunsAffectFsrs: undefined,
+    });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateNow(env, c, 3);
+    const logs = await env.store.reviews.listByCard(cards[0]!.id);
+    expect(logs.every((l) => l.countedForFsrs)).toBe(true);
+    c.dispose();
   });
 });

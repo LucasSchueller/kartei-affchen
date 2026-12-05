@@ -7,8 +7,13 @@ import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
 import { FIELDS, GROUPS, describeSource } from './settingsMeta';
 
-/** Used when an override is switched on for a value that is unset (unlimited retry rounds). */
-const OVERRIDE_FALLBACK: Record<string, unknown> = { maxRetryRounds: 3, filter: {} };
+/** Used when an override is switched on for a value that is unset (unlimited retry rounds, steps that follow `learningSteps`). */
+const OVERRIDE_FALLBACK: Record<string, unknown> = {
+  maxRetryRounds: 3,
+  filter: {},
+  sessionSteps: ['1m', '10m'],
+  orderDue: { order: 'due', subdeckMode: 'mixed' },
+};
 
 /** Preset choice and per-setting overrides of one deck, with the origin of every value. */
 export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
