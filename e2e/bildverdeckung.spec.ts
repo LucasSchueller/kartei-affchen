@@ -1,0 +1,156 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  canvasPoint,
+  collectErrors,
+  createDeck,
+  drag,
+  isTouch,
+  openNewNote,
+  readLogs,
+  tap,
+  tapAt,
+  uploadImage,
+} from './helpers';
+
+/** Six boxes in a 3 x 2 grid, relative to the picture (the top right corner holds the zoom buttons). */
+const GRID = [
+  [0.05, 0.32, 0.3, 0.56],
+  [0.37, 0.32, 0.62, 0.56],
+  [0.69, 0.32, 0.94, 0.56],
+  [0.05, 0.66, 0.3, 0.92],
+  [0.37, 0.66, 0.62, 0.92],
+  [0.69, 0.66, 0.94, 0.92],
+] as const;
+
+async function drawGrid(page: Page, touch: boolean): Promise<void> {
+  for (const [i, [x0, y0, x1, y1]] of GRID.entries()) {
+    await page.getByRole('button', { name: 'Rechteck' }).click();
+    await drag(page, touch, await canvasPoint(page, x0, y0), await canvasPoint(page, x1, y1));
+    // The new field is selected: its answer goes in right away. An empty input is the new
+    // field; before that the input still belongs to the previous one.
+    const answer = page.getByLabel('Antwort', { exact: true });
+    await expect(answer).toHaveValue('');
+    await answer.fill(`Antwort ${i + 1}`);
+  }
+}
+
+test('scenario 6: six fields, reveal 4, 1, 6, mark 1, rest, one rating, field 1 stands out next time', async ({
+  page,
+}, testInfo) => {
+  const touch = isTouch(testInfo);
+  const errors: string[] = [];
+  collectErrors(page, errors);
+
+  const deckId = await createDeck(page, 'Herz');
+  await openNewNote(page, deckId, 'Bildverdeckung');
+  await uploadImage(page);
+  await expect(page.getByTestId('io-canvas')).toBeVisible();
+  await drawGrid(page, touch);
+  await expect(page.getByTestId('card-count')).toHaveText('Erzeugt 1 Karte');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByTestId('note-list')).toContainText('Antwort 1, Antwort 2, Antwort 3, Antwort 4, Antwort 5, Antwort 6');
+
+  // Learn: explore mode (default), fields start covered.
+  await page.goto(`/study/${deckId}?selection=all`);
+  const field = (n: number, state = 'verdeckt') => page.getByRole('button', { name: `Feld ${n}, ${state}` });
+  for (const n of [1, 2, 3, 4, 5, 6]) await expect(field(n)).toBeVisible();
+
+  for (const n of [4, 1, 6]) {
+    await tap(field(n), touch);
+    await expect(page.getByRole('button', { name: `Antwort ${n}`, exact: true })).toBeVisible();
+  }
+  // Tapping an open field again marks it as not known (Melli, question 3).
+  await tap(page.getByRole('button', { name: 'Antwort 1', exact: true }), touch);
+  await expect(page.getByRole('button', { name: 'Antwort 1, nicht gewusst' })).toBeVisible();
+  await expect(page.getByTestId('io-mark')).toHaveCount(1);
+
+  // Reveal the rest; a marked field recommends "not known".
+  await tap(page.getByRole('button', { name: 'Alle aufdecken' }), touch);
+  for (const n of [2, 3, 5]) {
+    await expect(page.getByRole('button', { name: `Antwort ${n}`, exact: true })).toBeVisible();
+  }
+  const dock = page.getByTestId('study-dock');
+  await expect(dock.getByRole('button', { name: /Nicht gewusst/ })).toHaveAttribute('aria-description', 'Empfohlen');
+  await page.keyboard.press('1');
+
+  // One rating, with field 1 as the failed sub item.
+  await expect.poll(async () => (await readLogs(page)).length).toBe(1);
+  const [log] = await readLogs(page);
+  expect(log?.failedSubItems).toHaveLength(1);
+
+  // ADR 0013: the failed card comes back; end the session for today.
+  await page.getByRole('button', { name: 'Für heute fertig' }).click();
+  await expect(page.getByText('Geschafft!')).toBeVisible();
+
+  // A day later field 1 stands out, the others do not.
+  await page.clock.install({ time: Date.now() + 24 * 3600 * 1000 });
+  await page.goto(`/study/${deckId}?selection=all`);
+  await expect(field(1, 'verdeckt, beim letzten Mal nicht gewusst')).toBeVisible();
+  for (const n of [2, 3, 4, 5, 6]) await expect(field(n)).toBeVisible();
+  await expect(page.locator('.io-field--previous')).toHaveCount(1);
+
+  expect(await readLogs(page)).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('a polygon and a group: grouped fields open together when learning', async ({
+  page,
+}, testInfo) => {
+  const touch = isTouch(testInfo);
+  const errors: string[] = [];
+  collectErrors(page, errors);
+
+  const deckId = await createDeck(page, 'Gruppen');
+  await openNewNote(page, deckId, 'Bildverdeckung');
+  await uploadImage(page);
+  await expect(page.getByTestId('io-canvas')).toBeVisible();
+
+  const answer = page.getByLabel('Antwort', { exact: true });
+  await page.getByRole('button', { name: 'Rechteck' }).click();
+  await drag(page, touch, await canvasPoint(page, 0.05, 0.66), await canvasPoint(page, 0.3, 0.92));
+  await expect(answer).toHaveValue('');
+  await answer.fill('Links');
+
+  // Polygon: four taps, closed by tapping the first point again.
+  await page.getByRole('button', { name: 'Vieleck' }).click();
+  const corners = [
+    await canvasPoint(page, 0.4, 0.32),
+    await canvasPoint(page, 0.6, 0.32),
+    await canvasPoint(page, 0.6, 0.56),
+    await canvasPoint(page, 0.4, 0.56),
+  ];
+  for (const corner of corners) await tapAt(page, touch, corner);
+  await tapAt(page, touch, corners[0]!);
+  await expect(answer).toHaveValue('');
+  await answer.fill('Mitte');
+
+  await page.getByRole('button', { name: 'Rechteck' }).click();
+  await drag(page, touch, await canvasPoint(page, 0.69, 0.66), await canvasPoint(page, 0.94, 0.92));
+  await expect(answer).toHaveValue('');
+  await answer.fill('Rechts');
+
+  // Select the rectangle and the polygon (multi select works without a Shift key) and group.
+  await page.getByRole('button', { name: 'Auswählen' }).click();
+  await page.getByRole('button', { name: 'Mehrfachauswahl' }).click();
+  // The last drawn field is still selected: tapping it again takes it out.
+  await tapAt(page, touch, await canvasPoint(page, 0.815, 0.79));
+  await tapAt(page, touch, await canvasPoint(page, 0.17, 0.79));
+  await tapAt(page, touch, await canvasPoint(page, 0.5, 0.44));
+  await page.getByRole('button', { name: 'Felder gruppieren' }).click();
+  await expect(page.getByRole('button', { name: 'Gruppe lösen' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByTestId('note-list')).toContainText('Links, Mitte, Rechts');
+
+  // Learning: three masks make two fields; one tap on the group opens both shapes.
+  await page.goto(`/study/${deckId}?selection=all`);
+  const fields = page.locator('g[data-field]');
+  await expect(fields).toHaveCount(2);
+  const group = fields.first();
+  await expect(group.locator('.io-shape')).toHaveCount(2);
+  await tap(group.locator('.io-shape').first(), touch);
+  await expect(group).toHaveClass(/io-field--open/);
+  await expect(fields.nth(1)).toHaveClass(/io-field--hidden/);
+  await expect(page.getByRole('button', { name: 'Links', exact: true })).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
