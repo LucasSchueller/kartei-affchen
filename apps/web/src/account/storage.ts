@@ -44,3 +44,23 @@ export function clearCopy(): void {
     logger.warn('account copy not removed', { err: e });
   }
 }
+
+const KNOWN_KEY = 'kartei.accountsKnown';
+
+/** True once this server has answered with a valid auth response (no personal data stored). */
+export function readAccountsKnown(): boolean {
+  try {
+    return localStorage.getItem(KNOWN_KEY) === '1';
+  } catch (e) {
+    logger.warn('accounts flag not readable', { err: e });
+    return false;
+  }
+}
+
+export function markAccountsKnown(): void {
+  try {
+    localStorage.setItem(KNOWN_KEY, '1');
+  } catch (e) {
+    logger.warn('accounts flag not saved', { err: e });
+  }
+}

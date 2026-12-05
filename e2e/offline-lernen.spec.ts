@@ -60,6 +60,8 @@ async function seedCard(page: Page, deckId: string, front: string, back: string)
 test('with /api blocked: create a deck, study a card, no error shown, settings say sign-in is not possible', async ({
   page,
 }) => {
+  // This server has offered accounts before, so the calm hint is shown (otherwise nothing).
+  await page.addInitScript(() => localStorage.setItem('kartei.accountsKnown', '1'));
   await page.route('**/api/**', (route) => route.abort('connectionrefused'));
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

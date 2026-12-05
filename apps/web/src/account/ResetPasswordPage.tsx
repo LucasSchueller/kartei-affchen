@@ -18,10 +18,16 @@ export function ResetPasswordPage() {
   );
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (token === null) return;
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setPasswordError(t('account.errors.passwordTooShort', { min: MIN_PASSWORD_LENGTH }));
+      return;
+    }
+    setPasswordError(null);
     setBusy(true);
     setMessage(null);
     const result = await api.resetPassword(token, password);
@@ -50,8 +56,8 @@ export function ResetPasswordPage() {
               hint={t('account.passwordHint', { min: MIN_PASSWORD_LENGTH })}
               type="password"
               autoComplete="new-password"
+              error={passwordError}
               required
-              minLength={MIN_PASSWORD_LENGTH}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />

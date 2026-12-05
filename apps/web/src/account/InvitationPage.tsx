@@ -28,6 +28,7 @@ export function InvitationPage() {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   useEffect(() => {
     if (token === null) return;
@@ -48,6 +49,11 @@ export function InvitationPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (token === null) return;
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setPasswordError(t('account.errors.passwordTooShort', { min: MIN_PASSWORD_LENGTH }));
+      return;
+    }
+    setPasswordError(null);
     setBusy(true);
     setMessage(null);
     const result = await api.register(token, name.trim(), password);
@@ -85,8 +91,8 @@ export function InvitationPage() {
             hint={t('account.passwordHint', { min: MIN_PASSWORD_LENGTH })}
             type="password"
             autoComplete="new-password"
+            error={passwordError}
             required
-            minLength={MIN_PASSWORD_LENGTH}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />

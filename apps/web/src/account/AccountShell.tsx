@@ -23,18 +23,31 @@ export function Field({
   id,
   label,
   hint,
+  error,
   ...input
 }: {
   id: string;
   label: string;
   hint?: string;
+  error?: string | null;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="font-medium">
         {label}
       </label>
-      <input id={id} className="ka-input" {...input} />
+      <input
+        id={id}
+        className="ka-input"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        {...input}
+      />
+      {error && (
+        <span id={`${id}-error`} role="alert" className="text-sm">
+          {error}
+        </span>
+      )}
       {hint && <span className="text-sm text-muted">{hint}</span>}
     </div>
   );

@@ -2,12 +2,13 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import { useAccount } from './useAccount';
+import { accountsHidden } from './visibility';
 
 /** Account entry in the settings: status, sign-in link or sign-out. Calm, never blocking. */
 export function AccountSection() {
   const { t } = useTranslation();
   const { state, signOut } = useAccount();
-  if (state.status === 'unknown') return null;
+  if (state.status === 'unknown' || accountsHidden(state)) return null;
 
   if (state.status === 'signedIn') {
     return (

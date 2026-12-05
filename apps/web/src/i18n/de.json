@@ -669,6 +669,7 @@
       "invitation_expired": "Diese Einladung ist abgelaufen. Bitte lass dir eine neue schicken.",
       "invitation_used": "Diese Einladung wurde schon verwendet. Melde dich einfach an.",
       "email_taken": "Zu dieser Adresse gibt es schon ein Konto.",
+      "passwordTooShort": "Das Passwort braucht mindestens {{min}} Zeichen.",
       "weak_password": "Das Passwort ist zu schwach. Nimm mindestens 7 Zeichen.",
       "token_invalid": "Dieser Link ist nicht mehr gültig. Bitte fordere einen neuen an.",
       "mail_unavailable": "Die Nachricht konnte nicht verschickt werden.",

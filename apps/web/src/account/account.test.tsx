@@ -105,6 +105,7 @@ describe('sign in', () => {
   });
 
   it('says the server is not reachable instead of failing, and the app stays usable', async () => {
+    localStorage.setItem('kartei.accountsKnown', '1'); // this server has offered accounts before
     const { fetchFn } = fakeServer(null);
     await renderAt('/einstellungen', fetchFn);
     expect(await screen.findByText(/Anmelden ist gerade nicht möglich/)).toBeInTheDocument();
@@ -114,14 +115,22 @@ describe('sign in', () => {
     expect(screen.getByText('Presets')).toBeInTheDocument();
   });
 
-  it('tells that accounts are not set up when the server answers auth_unconfigured', async () => {
-    const { fetchFn } = fakeServer({
-      'GET /api/auth/me': () => json(503, { error: 'auth_unconfigured' }),
-    });
+  it('offers no dead entry while the server has no accounts: no section, routes lead to settings', async () => {
+    // Without auth routes the host answers index.html with 200 (v0.0.4 before K5).
+    const html = () => new Response('<!doctype html>', { status: 200 });
+    const { fetchFn } = fakeServer({ 'GET /api/auth/me': html });
+    await renderAt('/anmelden', fetchFn);
+    expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument();
+    expect(screen.queryByText(/Anmelden/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/nicht eingerichtet/)).not.toBeInTheDocument();
+  });
+
+  it('hides the entry too when the server is unreachable and never offered accounts', async () => {
+    const { fetchFn } = fakeServer(null);
     await renderAt('/einstellungen', fetchFn);
-    expect(
-      await screen.findByText('Konten sind auf diesem Server noch nicht eingerichtet.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Presets')).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(/Anmelden/)).not.toBeInTheDocument();
   });
 });
 
@@ -198,6 +207,24 @@ describe('invitation', () => {
     });
   });
 
+  it('rejects a too short password at the field before registering', async () => {
+    window.history.replaceState(null, '', '/einladung#t=tok123');
+    const { fetchFn, calls } = fakeServer({
+      'GET /api/auth/me': () => json(200, { user: null, server }),
+      'POST /api/auth/invitation/check': () =>
+        json(200, { email: 'melli@example.test', expiresAt: '2026-12-12T00:00:00Z' }),
+    });
+    await renderAt('/einladung', fetchFn);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Name'), 'Melli');
+    await user.type(screen.getByLabelText('Passwort'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Konto anlegen' }));
+    expect(
+      await screen.findByText('Das Passwort braucht mindestens 7 Zeichen.'),
+    ).toBeInTheDocument();
+    expect(calls.some((c) => c.key === 'POST /api/auth/register')).toBe(false);
+  });
+
   it('explains an expired invitation', async () => {
     window.history.replaceState(null, '', '/einladung#t=alt');
     const { fetchFn } = fakeServer({
@@ -210,6 +237,21 @@ describe('invitation', () => {
 });
 
 describe('password', () => {
+  it('rejects a too short password at the field before asking the server', async () => {
+    window.history.replaceState(null, '', '/passwort-neu#t=reset9');
+    const { fetchFn, calls } = fakeServer({
+      'GET /api/auth/me': () => json(200, { user: null, server }),
+    });
+    await renderAt('/passwort-neu', fetchFn);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Neues Passwort'), 'kurz');
+    await user.click(screen.getByRole('button', { name: 'Passwort speichern' }));
+    expect(
+      await screen.findByText('Das Passwort braucht mindestens 7 Zeichen.'),
+    ).toBeInTheDocument();
+    expect(calls.some((c) => c.key === 'POST /api/auth/password/reset')).toBe(false);
+  });
+
   it('requests a reset link and answers the same way for every address', async () => {
     const { fetchFn, calls } = fakeServer({
       'GET /api/auth/me': () => json(200, { user: null, server }),

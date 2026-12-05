@@ -65,9 +65,9 @@ async function call<T>(
     });
     const json: unknown = response.status === 204 ? null : await response.json().catch(() => null);
     if (response.ok) {
-      // A static host answers unknown paths with index.html (200): not our server, so "offline".
+      // A host without auth routes answers unknown paths with index.html (200): reachable, but no accounts.
       if (expectJson && (json === null || typeof json !== 'object')) {
-        return { ok: false, kind: 'network' };
+        return { ok: false, kind: 'http', status: response.status, error: 'auth_unconfigured' };
       }
       return { ok: true, data: json as T };
     }

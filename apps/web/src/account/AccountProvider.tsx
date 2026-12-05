@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createAuthApi, type AuthUser, type FetchLike } from './api';
 import { AccountContext, type AccountState } from './context';
-import { clearCopy, readCopy, writeCopy } from './storage';
+import { clearCopy, markAccountsKnown, readCopy, writeCopy } from './storage';
 
 /**
  * Holds the account state. The server is asked at start, when the network returns and when the
@@ -24,6 +24,7 @@ export function AccountProvider({
     if (mine !== generation.current) return; // a newer check or a sign-in/out won
     const copy = readCopy();
     if (result.ok) {
+      markAccountsKnown();
       const { user, server } = result.data;
       if (user) {
         const checkedAt = new Date().toISOString();
@@ -39,7 +40,10 @@ export function AccountProvider({
     ) {
       clearCopy();
       setState({ status: 'signedOut', server: null });
-    } else if (result.kind === 'http' && result.error === 'auth_unconfigured') {
+    } else if (
+      result.kind === 'http' &&
+      (result.error === 'auth_unconfigured' || result.status === 404)
+    ) {
       clearCopy();
       setState({ status: 'signedOut', server: null, reason: 'unconfigured' });
     } else if (copy) {

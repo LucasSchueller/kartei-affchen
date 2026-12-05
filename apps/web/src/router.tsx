@@ -24,6 +24,7 @@ import { SourcesPage } from './sources/SourcesPage';
 import { ForgotPasswordPage } from './account/ForgotPasswordPage';
 import { InvitationPage } from './account/InvitationPage';
 import { ResetPasswordPage } from './account/ResetPasswordPage';
+import { guarded } from './account/guard';
 import { SignInPage } from './account/SignInPage';
 
 function NotFound() {
@@ -151,7 +152,7 @@ const accountRoutes = (
   createRoute({
     getParentRoute: () => rootRoute,
     path,
-    component: withBoundary('account', component),
+    component: withBoundary('account', guarded(component)),
   }),
 );
 
