@@ -3,6 +3,7 @@ import { Link, useBlocker, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { renderMarkdown } from '@kartei/content';
 import {
+  Icon,
   Pill,
   Progress as ProgressBar,
   RatingButtonView,
@@ -44,7 +45,7 @@ function CardView({ entry, revealed }: { entry: StudyEntry; revealed: boolean })
   }
   return (
     <div className="flex flex-col gap-4" data-testid="study-card">
-      <section aria-label={t('study.front')} className="text-[22px] leading-snug font-semibold">
+      <section aria-label={t('study.front')} className="text-[26px] leading-snug font-semibold">
         <Markdown source={faces.front} />
       </section>
       {revealed && (
@@ -111,6 +112,7 @@ function UndoButton({
       }}
       className="ka-btn ka-btn--glass ka-btn--compact"
     >
+      <Icon name="undo" size={16} />
       {t('study.undo')} <kbd className="text-xs text-muted">{UNDO_KEY}</kbd>
     </button>
   );
@@ -399,7 +401,7 @@ function SessionView({
           </div>
           <Progress state={state} />
           <div
-            className="ka-glass flex flex-col gap-4 border-l-8 px-5 py-6"
+            className="ka-glass ka-study-card flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
             style={{ borderLeftColor: state.entry.deck.color ?? color }}
           >
             <CardView entry={state.entry} revealed={state.revealed} />
@@ -413,35 +415,38 @@ function SessionView({
             />
           )}
           {saveError !== null && <p className="text-sm">{t('study.saveBlocked')}</p>}
-          {!state.revealed ? (
-            <button
-              type="button"
-              onClick={() => {
-                setUndone(false);
-                controller.reveal();
-              }}
-              className="ka-btn ka-btn--primary ka-btn--l"
-            >
-              {t('study.reveal')}
-            </button>
-          ) : (
-            <RatingButtons
-              buttons={state.buttons}
-              blocked={saveError !== null}
-              onRate={(value) => {
-                setUndone(false);
-                void controller.rate(value);
-              }}
-            />
-          )}
-          <div>
-            <UndoButton
-              controller={controller}
-              disabled={!state.canUndo || saveError !== null}
-              onUndone={markUndone}
-            />
-          </div>
           <p className="text-xs text-muted">{t('study.shortcuts')}</p>
+          <div aria-hidden="true" className="h-32" />
+          <div className="ka-dock" data-testid="study-dock">
+            {!state.revealed ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setUndone(false);
+                  controller.reveal();
+                }}
+                className="ka-btn ka-btn--primary ka-btn--l"
+              >
+                {t('study.reveal')}
+              </button>
+            ) : (
+              <RatingButtons
+                buttons={state.buttons}
+                blocked={saveError !== null}
+                onRate={(value) => {
+                  setUndone(false);
+                  void controller.rate(value);
+                }}
+              />
+            )}
+            <div className="flex justify-center">
+              <UndoButton
+                controller={controller}
+                disabled={!state.canUndo || saveError !== null}
+                onUndone={markUndone}
+              />
+            </div>
+          </div>
         </div>
       )}
     </>

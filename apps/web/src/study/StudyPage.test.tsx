@@ -97,7 +97,7 @@ describe('study page', () => {
     await addBasicNote(store, deck, 'a', 'b');
     await addBasicNote(store, deck, 'c', 'd');
     await renderAt('/decks');
-    expect(await screen.findByText('0 fällig, 2 neu')).toBeInTheDocument();
+    expect(await screen.findByText('0 fällig · 2 neu')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Anatomie lernen' })).toHaveAttribute(
       'href',
       `/study/${deck.id}`,
