@@ -19,11 +19,32 @@ export const CONFIG_VARIABLES = [
   'MAIL_FROM',
   'GOOGLE_CLIENT_ID',
   'GOOGLE_CLIENT_SECRET',
+  'LEGAL_IMPRINT',
+  'LEGAL_PRIVACY',
   'APP_VERSION',
   'LOG_LEVEL',
 ] as const;
 
 export const RUNTIME_DB_USER = 'kartei_app';
+
+/** Longest accepted legal text in bytes (`LEGAL_IMPRINT`, `LEGAL_PRIVACY`). */
+export const LEGAL_MAX_BYTES = 64 * 1024;
+
+/** Options of {@link loadConfig}. */
+export interface LoadConfigOptions {
+  /**
+   * Stage 2 of ADR 0012: `BASE_URL`, `AUTH_SECRET` and `ADMIN_EMAILS` become mandatory.
+   * Default `false`: without them accounts stay off and the app still starts.
+   */
+  requireAuth?: boolean;
+}
+
+/** Account settings, present only if `BASE_URL`, `AUTH_SECRET` and `ADMIN_EMAILS` are all set. */
+export interface AuthConfig {
+  baseUrl: string;
+  secret: string;
+  adminEmails: string[];
+}
 
 export interface Config {
   databaseUrl: string;
@@ -31,13 +52,18 @@ export interface Config {
   trustedProxies: string[];
   port: number;
   mediaDir: string;
+  /** Public origin from `BASE_URL`, also set if accounts are off. */
   baseUrl: string | undefined;
-  authSecret: string | undefined;
+  /** `null` while one of the three account variables is missing (accounts off). */
+  auth: AuthConfig | null;
+  /** Names of the account variables that are missing (empty if `auth` is set). */
+  authMissing: string[];
   registrationMode: 'invite' | 'open';
-  adminEmails: string[] | undefined;
   smtpUrl: string | undefined;
   mailFrom: string | undefined;
   google: { clientId: string; clientSecret: string } | undefined;
+  /** Operator texts (Markdown) for the legal pages; `null` if not provided. */
+  legal: { imprint: string | null; privacy: string | null };
   appVersion: string;
   logLevel: Level;
 }
@@ -119,6 +145,13 @@ const databaseUrl = (name: string, runtime: boolean) =>
   });
 
 const optionalText = z.string().optional();
+
+const legalText = z
+  .string()
+  .optional()
+  .refine((s) => s === undefined || Buffer.byteLength(s, 'utf8') <= LEGAL_MAX_BYTES, {
+    error: `must be at most ${LEGAL_MAX_BYTES / 1024} KB`,
+  });
 
 const schema = z
   .object({
@@ -207,6 +240,8 @@ const schema = z
     MAIL_FROM: optionalText,
     GOOGLE_CLIENT_ID: optionalText,
     GOOGLE_CLIENT_SECRET: optionalText,
+    LEGAL_IMPRINT: legalText,
+    LEGAL_PRIVACY: legalText,
     APP_VERSION: z
       .string()
       .optional()
@@ -235,7 +270,10 @@ const schema = z
   });
 
 /** Loads and validates the configuration. Throws {@link ConfigError}; the message never contains values. */
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+export function loadConfig(
+  env: NodeJS.ProcessEnv = process.env,
+  options: LoadConfigOptions = {},
+): Config {
   const { values, problems } = resolveVariables(env);
   if (problems.length > 0) throw new ConfigError(problems);
 
@@ -249,6 +287,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     );
   }
   const v = parsed.data;
+  const authMissing = [
+    v.BASE_URL === undefined ? 'BASE_URL' : null,
+    v.AUTH_SECRET === undefined ? 'AUTH_SECRET' : null,
+    v.ADMIN_EMAILS === undefined ? 'ADMIN_EMAILS' : null,
+  ].filter((n): n is string => n !== null);
+  if (options.requireAuth === true && authMissing.length > 0) {
+    throw new ConfigError(authMissing.map((n) => `${n} is required`));
+  }
+  const auth: AuthConfig | null =
+    v.BASE_URL !== undefined && v.AUTH_SECRET !== undefined && v.ADMIN_EMAILS !== undefined
+      ? { baseUrl: v.BASE_URL, secret: v.AUTH_SECRET, adminEmails: v.ADMIN_EMAILS }
+      : null;
   return {
     databaseUrl: v.DATABASE_URL,
     databaseMigrationUrl: v.DATABASE_MIGRATION_URL,
@@ -256,16 +306,40 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: v.PORT,
     mediaDir: v.MEDIA_DIR,
     baseUrl: v.BASE_URL,
-    authSecret: v.AUTH_SECRET,
+    auth,
+    authMissing,
     registrationMode: v.REGISTRATION_MODE,
-    adminEmails: v.ADMIN_EMAILS,
     smtpUrl: v.SMTP_URL,
     mailFrom: v.MAIL_FROM,
     google:
       v.GOOGLE_CLIENT_ID !== undefined && v.GOOGLE_CLIENT_SECRET !== undefined
         ? { clientId: v.GOOGLE_CLIENT_ID, clientSecret: v.GOOGLE_CLIENT_SECRET }
         : undefined,
+    legal: { imprint: v.LEGAL_IMPRINT ?? null, privacy: v.LEGAL_PRIVACY ?? null },
     appVersion: v.APP_VERSION,
     logLevel: v.LOG_LEVEL,
   };
+}
+
+/**
+ * Operator hints for the start log, each `"<code>: <detail>"` or just `"<code>"`.
+ * Names only, never values.
+ */
+export function configWarnings(c: Config): string[] {
+  const out: string[] = [];
+  if (c.auth === null) out.push(`auth.disabled: ${c.authMissing.join(', ')} missing`);
+  if (
+    c.baseUrl?.startsWith('https:') === true &&
+    (c.legal.imprint === null || c.legal.privacy === null)
+  ) {
+    const missing = [
+      c.legal.imprint === null ? 'LEGAL_IMPRINT' : null,
+      c.legal.privacy === null ? 'LEGAL_PRIVACY' : null,
+    ].filter((n) => n !== null);
+    out.push(`legal.missing: ${missing.join(', ')}`);
+  }
+  if (c.registrationMode === 'open' && c.smtpUrl === undefined) {
+    out.push('registration.open_without_mail: addresses are not verified without SMTP_URL');
+  }
+  return out;
 }
