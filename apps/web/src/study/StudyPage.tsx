@@ -52,6 +52,18 @@ function CardView({ entry, revealed }: { entry: StudyEntry; revealed: boolean })
   );
 }
 
+function WaitingNotice({ nextDue }: { nextDue: number }) {
+  const { t } = useTranslation();
+  const interval = formatInterval(nextDue - Date.now());
+  return (
+    <p role="status" className="rounded border border-stone-200 p-4">
+      {t('study.nextCard', {
+        interval: t(`study.interval.${interval.unit}`, { count: interval.count }),
+      })}
+    </p>
+  );
+}
+
 export function StudyPage() {
   const { t } = useTranslation();
   const { deckId } = useParams({ from: '/study/$deckId' });
@@ -66,6 +78,15 @@ export function StudyPage() {
     (listener) => session.subscribe(listener),
     () => session.getState(),
   );
+
+  const nextDue = state.status === 'waiting' ? state.nextDue : null;
+  useEffect(() => {
+    if (nextDue === null) return;
+    // Wake up when the learning step ends (capped so a long timer cannot overflow).
+    const wait = Math.min(Math.max(0, nextDue - Date.now()) + 50, 2_000_000_000);
+    const id = window.setTimeout(() => session.tick(), wait);
+    return () => window.clearTimeout(id);
+  }, [session, nextDue]);
 
   const entry = state.status === 'active' ? state.entries[state.index] : undefined;
   const scheme = entry?.settings.ratingScheme;
@@ -124,6 +145,9 @@ export function StudyPage() {
               : t('study.doneBody', { count: state.reviewed })}
           </p>
         </div>
+      )}
+      {state.status === 'waiting' && state.nextDue !== null && (
+        <WaitingNotice nextDue={state.nextDue} />
       )}
       {state.status === 'active' && entry && (
         <div

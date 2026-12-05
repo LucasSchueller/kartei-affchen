@@ -81,6 +81,7 @@
     "doneTitle": "Geschafft!",
     "doneBody_one": "{{count}} Karte gelernt.",
     "doneBody_other": "{{count}} Karten gelernt.",
+    "nextCard": "Nächste Karte in {{interval}}.",
     "nothingDue": "Gerade ist nichts fällig.",
     "unsupported": "Dieser Kartentyp kann noch nicht gelernt werden.",
     "error": "Die Lernkarten konnten nicht geladen werden.",

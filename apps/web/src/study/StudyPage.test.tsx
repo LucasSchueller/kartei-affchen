@@ -55,7 +55,7 @@ describe('study page', () => {
     expect(await screen.findByRole('button', { name: /Gut.*Min\./ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Gut/ }));
 
-    expect(await screen.findByText('Geschafft!')).toBeInTheDocument();
+    expect(await screen.findByText(/Nächste Karte in \d+ Min\./)).toBeInTheDocument();
     const logs = await store.reviews.listByCard(cards[0]!.id);
     expect(logs).toHaveLength(1);
     expect(logs[0]!.rating).toBe(3);
@@ -73,15 +73,10 @@ describe('study page', () => {
     await user.keyboard('1');
     expect(screen.queryByTestId('study-back')).not.toBeInTheDocument();
     await user.keyboard(' ');
-    await screen.findByTestId('study-back');
-    await user.keyboard('1');
-    await waitFor(() => expect(screen.queryByTestId('study-back')).not.toBeInTheDocument());
-    await user.keyboard(' ');
     expect(within(await screen.findByTestId('study-back')).getByText('Vorne')).toBeInTheDocument();
     await user.keyboard('4');
-    await waitFor(async () => expect(await store.reviews.listByCard(rev!.id)).toHaveLength(2));
-    const ratings = (await store.reviews.listByCard(rev!.id)).map((l) => l.rating);
-    expect(ratings.sort()).toEqual([1, 4]);
+    await waitFor(async () => expect(await store.reviews.listByCard(rev!.id)).toHaveLength(1));
+    expect((await store.reviews.listByCard(rev!.id))[0]!.rating).toBe(4);
   });
 
   it('shows the due and new counts in the deck tree with a study link', async () => {

@@ -62,6 +62,37 @@ describe('buildQueue', () => {
     expect(deckCounts(ctx).get(parent.id)).toEqual({ due: 0, new: 2 });
   });
 
+  it('applies the parent limit when studying the parent over cards in a child', async () => {
+    const parent = await store.decks.create({ parentId: null, name: 'P' });
+    await store.decks.update(parent.id, { overrides: { newPerDay: 2 } });
+    const child = await store.decks.create({ parentId: parent.id, name: 'C' });
+    await store.decks.update(child.id, { overrides: { newPerDay: 10 } });
+    for (let i = 0; i < 4; i++) await addBasicNote(store, child, `c${i}`, 'x');
+    const ctx = await loadStudyContext(store, NOW);
+    expect(buildQueue(parent.id, ctx).new).toHaveLength(2);
+    expect(buildQueue(child.id, ctx).new).toHaveLength(4);
+  });
+
+  it('decides due-ness of day-based cards by the study day (dayStartHour)', async () => {
+    const deck = await store.decks.create({ parentId: null, name: 'A' });
+    await store.settings.updateUser({ timezone: 'UTC', dayStartHour: 4 });
+    const n = await addBasicNote(store, deck, 'r', 'r');
+    const card = n.cards[0]!;
+    await store.cards.setSchedule(card.id, {
+      ...card.schedule,
+      state: 2,
+      status: 'review',
+      due: '2030-06-15T05:00:00.000Z',
+      lastReview: '2030-06-12T05:00:00.000Z',
+      scheduledDays: 3,
+      reps: 2,
+    });
+    const before = await loadStudyContext(store, new Date('2030-06-15T03:00:00.000Z'));
+    expect(buildQueue(deck.id, before).review).toHaveLength(0); // still study day 06-14
+    const after = await loadStudyContext(store, new Date('2030-06-15T04:00:00.000Z'));
+    expect(buildQueue(deck.id, after).review).toHaveLength(1); // study day 06-15 starts
+  });
+
   it('skips suspended cards', async () => {
     const deck = await store.decks.create({ parentId: null, name: 'A' });
     const n = await addBasicNote(store, deck, 'a', 'b', true);

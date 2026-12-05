@@ -102,13 +102,15 @@ export function buildQueue(rootId: Id, c: StudyContext): Queue {
   const today = countToday(c.logsToday, deckOfCard, studyDay(c.now, opts), opts);
   const remaining = remainingLimits(tree, settingsOf(c), today);
 
-  // Takes one allowance from the deck and all its ancestors (a limit covers the subtree).
+  // Takes one allowance from the deck and its ancestors up to the studied deck: limits above
+  // it are not part of this session.
   const take = (deckId: Id, kind: 'new' | 'review'): boolean => {
     if (!mayTake(deckId, rootId, kind, remaining, parentOf)) return false;
     let cur: Id | null = deckId;
     for (let n = 0; cur !== null && n <= c.decks.length; n++) {
       const r: DayCount | undefined = remaining.get(cur);
       if (r) r[kind] -= 1;
+      if (cur === rootId) break;
       cur = parentOf(cur);
     }
     return true;
