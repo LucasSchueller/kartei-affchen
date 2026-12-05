@@ -1,4 +1,4 @@
-import type { Id, IsoDateTime } from '@kartei/core';
+import type { Id, IsoDateTime, SessionFilter } from '@kartei/core';
 import type { RatingScheme } from './rating.js';
 
 export type Selection = 'due' | 'all' | 'mistakes' | 'filter';
@@ -18,6 +18,12 @@ export interface SessionConfig {
   countsForFsrs: boolean;
   ratingScheme: RatingScheme;
   resumeInterrupted: boolean;
+  /** Only for `selection: 'mistakes'` (ADR 0008 section 2). Default 'lastRun'. */
+  mistakesScope?: 'lastRun' | 'days';
+  /** Study days looked back for mistakesScope 'days'. Default 7. */
+  mistakesDays?: number;
+  /** Only for `selection: 'filter'`. */
+  filter?: SessionFilter;
 }
 
 export interface SessionPlan {
