@@ -13,6 +13,8 @@ import { withBoundary } from './errors/withBoundary';
 import { ErrorReportPage } from './errors/ErrorReportView';
 import { DecksPage } from './decks/DecksPage';
 import { EditNotePage, NewNotePage } from './notes/NoteEditorPage';
+import { PresetPage } from './presets/PresetPage';
+import { PresetsPage } from './presets/PresetsPage';
 import { StudyPage } from './study/StudyPage';
 
 function NotFound() {
@@ -77,6 +79,18 @@ const errorReportRoute = createRoute({
   component: bounded.ErrorReportPage,
 });
 
+const presetsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/presets',
+  component: PresetsPage,
+});
+
+const presetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/presets/$presetId',
+  component: PresetPage,
+});
+
 const routeTree = rootRoute.addChildren([
   errorReportRoute,
   indexRoute,
@@ -85,6 +99,8 @@ const routeTree = rootRoute.addChildren([
   newNoteRoute,
   editNoteRoute,
   studyRoute,
+  presetsRoute,
+  presetRoute,
 ]);
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */

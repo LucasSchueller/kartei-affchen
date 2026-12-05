@@ -1,8 +1,8 @@
+import { KarteiError } from '@kartei/core';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   RATING_SCHEMES,
-  SessionValidationError,
   arrangeCards,
   createRng,
   deriveSeed,
@@ -367,7 +367,7 @@ describe('dispatch, modes, end', () => {
     const s = mk([A, B]);
     expect(() =>
       dispatch(s, { type: 'rate', cardId: B, logId: id(1), failed: false, at: at(0) }),
-    ).toThrow(SessionValidationError);
+    ).toThrow(KarteiError);
   });
   it('currentMode follows selection and attempts', () => {
     expect(replay(mk([A], { selection: 'due' })).currentMode).toBe('scheduled');

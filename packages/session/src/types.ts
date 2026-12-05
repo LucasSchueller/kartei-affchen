@@ -58,12 +58,3 @@ export interface SessionState {
   /** done = distinct cards rated at least once; total = plan size minus removed. */
   progress: { done: number; total: number };
 }
-
-/** Thrown for invalid events. Mirrors KarteiError('validation') until core provides it. */
-export class SessionValidationError extends Error {
-  readonly code = 'validation' as const;
-  constructor(message: string) {
-    super(message);
-    this.name = 'SessionValidationError';
-  }
-}

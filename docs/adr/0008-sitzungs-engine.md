@@ -27,27 +27,29 @@ Ereignisse der Engine: `rate { cardId, logId, failed, at }`, `remove { cardIds, 
 Die Einstellungen der Sitzung kommen aus dem **aufgelösten Preset des Stapels, auf dem die Sitzung gestartet wird** (Wurzel der Sitzung). Pro Karte gelten weiter die Einstellungen ihres eigenen Stapels für FSRS (`desiredRetention`, Schritte, Snapshot nach 0007) und die Tageslimits jedes Stapels im Pfad (0007).
 
 **Auswahl.**
-* `due`: wie M1 (fällig nach `isDue`, Lernschritt-Karten, neue Karten bis Tageslimit, `mayTake` pro Stapel im Pfad). Nur hier gelten Tageslimits.
-* `all`: alle nicht gelöschten Karten im Teilbaum, ohne Limits.
-* `mistakes`: `mistakesScope: 'lastRun'` = Karten, die in der zuletzt beendeten oder abgebrochenen Sitzung dieses Wurzelstapels mindestens einmal falsch waren (aus dem Sitzungsdatensatz, siehe 4); `'days'` = Karten mit mindestens einem wirksamen Protokoll mit Note 1 in den letzten `mistakesDays` Lerntagen.
-* `filter`: strukturierter Filter `SessionFilter { tags?: string[]; tiers?: Tier[]; cardTypes?: string[] }` (UND zwischen Feldern, ODER innerhalb). Die Volltextsuche kommt später und ersetzt den Filter nicht, sie ergänzt ihn um `query?`.
+
+- `due`: wie M1 (fällig nach `isDue`, Lernschritt-Karten, neue Karten bis Tageslimit, `mayTake` pro Stapel im Pfad). Nur hier gelten Tageslimits.
+- `all`: alle nicht gelöschten Karten im Teilbaum, ohne Limits.
+- `mistakes`: `mistakesScope: 'lastRun'` = Karten, die in der zuletzt beendeten oder abgebrochenen Sitzung dieses Wurzelstapels mindestens einmal falsch waren (aus dem Sitzungsdatensatz, siehe 4); `'days'` = Karten mit mindestens einem wirksamen Protokoll mit Note 1 in den letzten `mistakesDays` Lerntagen.
+- `filter`: strukturierter Filter `SessionFilter { tags?: string[]; tiers?: Tier[]; cardTypes?: string[] }` (UND zwischen Feldern, ODER innerhalb). Die Volltextsuche kommt später und ersetzt den Filter nicht, sie ergänzt ihn um `query?`.
 
 **Reihenfolge und Unterstapel.** Gruppen sind die Stapel des Teilbaums in Vorordnung (eigene Karten eines Stapels vor seinen Unterstapeln, Geschwister nach `(position, id)`), Karten in einer Gruppe nach `(position, id)` (Code-Unit-Vergleich, 0005).
 
-| `order` | `subdeckMode: 'sequential'` | `subdeckMode: 'mixed'` |
-|---|---|---|
-| `fixed` | Gruppen nacheinander, Karten in fester Reihenfolge | Rundlauf über die Gruppen (je eine Karte, erschöpfte Gruppen fallen heraus) |
-| `random` | Gruppen nacheinander, jede Gruppe gemischt | alle Karten gemeinsam gemischt |
-| `due` | wie M1: Lernschritt-Karten nach `due`, dann Wiederholungen nach `due`, dann neue nach Position, jeweils je Gruppe | eine gemeinsame Sortierung nach Fälligkeit über alle Gruppen (kein Rundlauf; Schlüssel liefert der Planer, Gleichstand nach Gruppen- und Kartenreihenfolge) |
-| `interleaved` | wie `fixed` + `mixed` (bleibt als Wert erhalten, ist ein Kurzname) | wie `fixed` + `mixed` |
+| `order`       | `subdeckMode: 'sequential'`                                                                                       | `subdeckMode: 'mixed'`                                                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixed`       | Gruppen nacheinander, Karten in fester Reihenfolge                                                                | Rundlauf über die Gruppen (je eine Karte, erschöpfte Gruppen fallen heraus)                                                                                 |
+| `random`      | Gruppen nacheinander, jede Gruppe gemischt                                                                        | alle Karten gemeinsam gemischt                                                                                                                              |
+| `due`         | wie M1: Lernschritt-Karten nach `due`, dann Wiederholungen nach `due`, dann neue nach Position, jeweils je Gruppe | eine gemeinsame Sortierung nach Fälligkeit über alle Gruppen (kein Rundlauf; Schlüssel liefert der Planer, Gleichstand nach Gruppen- und Kartenreihenfolge) |
+| `interleaved` | wie `fixed` + `mixed` (bleibt als Wert erhalten, ist ein Kurzname)                                                | wie `fixed` + `mixed`                                                                                                                                       |
 
 Szenario 1 und 3 folgen daraus direkt. Neu öffnen erzeugt einen neuen Plan, also wieder A, B, C, D, E bzw. einen neuen Seed bei `random` (Szenario 2).
 
 **Umgang mit Fehlern.** „Falsch“ heißt: FSRS-Note 1 nach Abbildung des Bewertungsschemas (Abschnitt 6).
-* `endOfRun`: Fehler eines Durchgangs sammeln sich in `retry` (Reihenfolge des Auftretens). Ist der Durchgang leer und `retry` nicht, beginnt Runde `round + 1` mit genau diesen Karten; bei `order: 'random'` gemischt mit Seed `hash(seed, round)`. Abbruch, wenn `round` die Höchstzahl erreicht hat.
-* `afterNCards`: die Karte wird an Index `min(N, Restlänge)` der verbleibenden Warteschlange eingefügt (`failedAfterN`, Standard 5).
-* `learningSteps`: sitzungslokale Schritte aus `learningSteps` (Standard `['1m', '10m']`, Anki-Semantik): falsch → Wartezeit `steps[0]`; richtig in einer Wiederholung mit weiteren Schritten → nächster Schritt; nach dem letzten Schritt fertig. Wartende Karten kommen zurück, sobald `dueAt <= at` eines beliebigen Ereignisses mit Zeitpunkt (`tick`, `rate`, `remove`); sie werden hinter der nächsten Karte der Warteschlange eingefügt (Index 1, nach `dueAt` sortiert), nie vor ihr, damit die angezeigte Karte nicht wechselt; ist die Warteschlange leer, wird die Karte sofort aktuell. Wird nur noch gewartet, ist der Status `waiting` mit `nextDueAt`. Die Engine rechnet die Zeit selbst aus den Schritten, unabhängig davon, ob FSRS zählt.
-* `none`: keine Wiederholung in der Sitzung.
+
+- `endOfRun`: Fehler eines Durchgangs sammeln sich in `retry` (Reihenfolge des Auftretens). Ist der Durchgang leer und `retry` nicht, beginnt Runde `round + 1` mit genau diesen Karten; bei `order: 'random'` gemischt mit Seed `hash(seed, round)`. Abbruch, wenn `round` die Höchstzahl erreicht hat.
+- `afterNCards`: die Karte wird an Index `min(N, Restlänge)` der verbleibenden Warteschlange eingefügt (`failedAfterN`, Standard 5).
+- `learningSteps`: sitzungslokale Schritte aus `learningSteps` (Standard `['1m', '10m']`, Anki-Semantik): falsch → Wartezeit `steps[0]`; richtig in einer Wiederholung mit weiteren Schritten → nächster Schritt; nach dem letzten Schritt fertig. Wartende Karten kommen zurück, sobald `dueAt <= at` eines beliebigen Ereignisses mit Zeitpunkt (`tick`, `rate`, `remove`); sie werden hinter der nächsten Karte der Warteschlange eingefügt (Index 1, nach `dueAt` sortiert), nie vor ihr, damit die angezeigte Karte nicht wechselt; ist die Warteschlange leer, wird die Karte sofort aktuell. Wird nur noch gewartet, ist der Status `waiting` mit `nextDueAt`. Die Engine rechnet die Zeit selbst aus den Schritten, unabhängig davon, ob FSRS zählt.
+- `none`: keine Wiederholung in der Sitzung.
 
 **Höchstzahl Runden** `maxRetryRounds`: bei `endOfRun` Zahl der Fehlerrunden, bei `afterNCards` und `learningSteps` Zahl der Wiederholungen pro Karte. Fehlt der Wert, gilt: unbegrenzt, bis alles gekonnt ist (Mellis Wunsch); die Sitzung lässt sich jederzeit beenden. `0` bedeutet keine Wiederholung.
 
@@ -79,19 +81,19 @@ Verworfen (neuer Start, nie Fehler) wird ein Snapshot, wenn `schemaVersion` unbe
 
 ### 5 · Repository-Änderungen
 
-* `reviews.record` gibt `'ok' | 'stale' | 'gone'` zurück und wirft nicht mehr bei gelöschter oder fehlender Karte: Existiert die Karte (auch weich gelöscht), wird das Protokoll angehängt und `'gone'` gemeldet, wenn sie oder ihre Notiz gelöscht ist; existiert sie gar nicht, wird nichts geschrieben und `'gone'` gemeldet. Der Controller entfernt die Karte dann aus der Sitzung.
-* `reviews.record` ist **idempotent über `log.id`**: Existiert das Protokoll schon, wird es nicht erneut angehängt (Wiederholen nach einem Schreibfehler).
-* `reviews.listBySession(sessionId)` (Dexie-Index `sessionId` in Version 3: `reviewLogs: 'id, cardId, at, [cardId+at], sessionId'`).
-* `sessions` wie oben. Vertragstests in `describeKarteiStoreContract`.
+- `reviews.record` gibt `'ok' | 'stale' | 'gone'` zurück und wirft nicht mehr bei gelöschter oder fehlender Karte: Existiert die Karte (auch weich gelöscht), wird das Protokoll angehängt und `'gone'` gemeldet, wenn sie oder ihre Notiz gelöscht ist; existiert sie gar nicht, wird nichts geschrieben und `'gone'` gemeldet. Der Controller entfernt die Karte dann aus der Sitzung.
+- `reviews.record` ist **idempotent über `log.id`**: Existiert das Protokoll schon, wird es nicht erneut angehängt (Wiederholen nach einem Schreibfehler).
+- `reviews.listBySession(sessionId)` (Dexie-Index `sessionId` in Version 3: `reviewLogs: 'id, cardId, at, [cardId+at], sessionId'`).
+- `sessions` wie oben. Vertragstests in `describeKarteiStoreContract`.
 
 ### 6 · Bewertungsschemata
 
 `RATING_SCHEMES` in `packages/session`, je Option `{ value, grade, labelKey, key }`:
 
-| Schema | Tasten (Wert → FSRS-Note) |
-|---|---|
-| `binary` | 1 Nicht gewusst → 1, 2 Gewusst → 3 |
-| `four` | 1 Nochmal → 1, 2 Schwer → 2, 3 Gut → 3, 4 Einfach → 4 |
+| Schema        | Tasten (Wert → FSRS-Note)                                             |
+| ------------- | --------------------------------------------------------------------- |
+| `binary`      | 1 Nicht gewusst → 1, 2 Gewusst → 3                                    |
+| `four`        | 1 Nochmal → 1, 2 Schwer → 2, 3 Gut → 3, 4 Einfach → 4                 |
 | `confidence5` | 1 Gar nicht → 1, 2 Kaum → 1, 3 Halbwegs → 2, 4 Gut → 3, 5 Perfekt → 4 |
 
 Unbekanntes Schema (neuerer Client) fällt auf `four` zurück. Die Vorschau auf den Knöpfen kommt aus `previewReview` über die Abbildung, bei `countedForFsrs: false` ohne Intervallanzeige. Tastatur: Ziffern 1 bis n, Leertaste deckt auf, `Z` macht rückgängig.
@@ -102,23 +104,27 @@ Neue optionale Felder in `PresetSettingsSchema` mit Werten in `DEFAULT_SETTINGS`
 
 ## Alternativen
 
-* **Engine mit veränderlichem Zustand und Rückgängig-Stapel aus Kopien:** mehr Speicher, Persistenz müsste den Stapel mitschreiben. Die Ereignisfaltung macht Rückgängig, Wiederaufnahme und Tests mit einem Mechanismus ab.
-* **Engine ruft FSRS selbst:** `ts-fsrs` ist hier asynchron (0007), die Engine wäre nicht mehr synchron und schwerer zu testen. Die Engine braucht nur „falsch ja/nein“ und Zeitpunkte.
-* **Rückgängig durch Löschen des Protokolls:** widerspricht 0005/0007 und bricht den Sync (ein gelöschtes Protokoll käme vom anderen Gerät zurück).
-* **Rückgängig als `manual`-Protokoll mit gesetztem Zustand:** würde die Neuberechnung an einen gespeicherten Zustand binden statt an die Protokolle; zwei Geräte rechneten unterschiedlich.
-* **Sitzungsstand in `meta` oder `localStorage`:** kein Index, Größenlimit, keine Transaktion mit Dexie. Eine eigene Tabelle ist billig.
-* **Sitzung synchronisieren:** Konzept will die Fehlerrunde pro Sitzung; über Geräte fortsetzen ist ein späterer Wunsch, dann eigenes ADR.
-* **Fällige Karten in einem Durchgang außer der Reihe immer zählen lassen:** wörtlich widerspricht das Szenario 5; als offene Frage an Melli vorgemerkt.
+- **Engine mit veränderlichem Zustand und Rückgängig-Stapel aus Kopien:** mehr Speicher, Persistenz müsste den Stapel mitschreiben. Die Ereignisfaltung macht Rückgängig, Wiederaufnahme und Tests mit einem Mechanismus ab.
+- **Engine ruft FSRS selbst:** `ts-fsrs` ist hier asynchron (0007), die Engine wäre nicht mehr synchron und schwerer zu testen. Die Engine braucht nur „falsch ja/nein“ und Zeitpunkte.
+- **Rückgängig durch Löschen des Protokolls:** widerspricht 0005/0007 und bricht den Sync (ein gelöschtes Protokoll käme vom anderen Gerät zurück).
+- **Rückgängig als `manual`-Protokoll mit gesetztem Zustand:** würde die Neuberechnung an einen gespeicherten Zustand binden statt an die Protokolle; zwei Geräte rechneten unterschiedlich.
+- **Sitzungsstand in `meta` oder `localStorage`:** kein Index, Größenlimit, keine Transaktion mit Dexie. Eine eigene Tabelle ist billig.
+- **Sitzung synchronisieren:** Konzept will die Fehlerrunde pro Sitzung; über Geräte fortsetzen ist ein späterer Wunsch, dann eigenes ADR.
+- **Fällige Karten in einem Durchgang außer der Reihe immer zählen lassen:** wörtlich widerspricht das Szenario 5; als offene Frage an Melli vorgemerkt.
 
 ## Folgen
 
-* Ältere Clients (offener Tab mit M1-Code) kennen `kind: 'undo'` nicht und würden bei einer Neuberechnung die zurückgenommene Bewertung mitzählen. Vor M7 gibt es nur ein Gerät, und die PWA aktualisiert sich beim nächsten Laden; ab M7 verlangt der Sync eine Mindest-Client-Version (dort festhalten).
-* Golden-Vektoren aus 0007 bleiben gültig, sie enthalten nur `review`-Protokolle. Neue Vektoren mit `undo` kommen dazu.
-* Ein Plan für einen großen Stapel (2 000 Karten) belegt im Snapshot etwa 80 KB IDs; jede Bewertung schreibt den Snapshot neu. Messen in M6; bei Bedarf Ereignisse anhängen statt Snapshot neu schreiben.
-* `deckCounts` bleibt teuer (M1-Review), wird nur verlagert, Optimierung vor M4/M6.
-* `cardFaces.ts` über die Plugin-Schnittstelle bleibt bei M3.
-* Leech-Erkennung (später) kann `failedEver` und wirksame Protokolle nutzen.
+- Ältere Clients (offener Tab mit M1-Code) kennen `kind: 'undo'` nicht und würden bei einer Neuberechnung die zurückgenommene Bewertung mitzählen. Vor M7 gibt es nur ein Gerät, und die PWA aktualisiert sich beim nächsten Laden; ab M7 verlangt der Sync eine Mindest-Client-Version (dort festhalten).
+- Golden-Vektoren aus 0007 bleiben gültig, sie enthalten nur `review`-Protokolle. Neue Vektoren mit `undo` kommen dazu.
+- Ein Plan für einen großen Stapel (2 000 Karten) belegt im Snapshot etwa 80 KB IDs; jede Bewertung schreibt den Snapshot neu. Messen in M6; bei Bedarf Ereignisse anhängen statt Snapshot neu schreiben.
+- `deckCounts` bleibt teuer (M1-Review), wird nur verlagert, Optimierung vor M4/M6.
+- `cardFaces.ts` über die Plugin-Schnittstelle bleibt bei M3.
+- Leech-Erkennung (später) kann `failedEver` und wirksame Protokolle nutzen.
 
 ### Nachtrag (Review M2-B1)
 
 `reviews.record` mit bereits bekannter `log.id` und **anderem Inhalt** schreibt nichts und wirft `KarteiError('conflict')`; gleicher Inhalt (tiefer Vergleich, `reviewLogEquals`) bleibt idempotent `'ok'`.
+
+### Nachtrag (Review M2-B10)
+
+Die Einstellungsoberfläche (`apps/web/src/presets/`) speichert gültige Eingaben sofort, ohne Speichern-Knopf; ungültige Werte bleiben im Feld und werden nicht geschrieben. Schaltet man am Stapel einen Override für einen ungesetzten Wert ein, startet er mit einem Wert: `maxRetryRounds` mit 3, `filter` mit `{}`. Ein Stapel, dessen Preset gelöscht wurde, wird wie „erben“ behandelt; die Oberfläche zeigt das an und setzt `presetId` bei der nächsten Änderung auf `null`.

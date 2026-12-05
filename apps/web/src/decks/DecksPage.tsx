@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { buildDeckTree, type Deck, type Id } from '@kartei/core';
 import { useLive } from '../store/useLive';
@@ -93,6 +94,9 @@ export function DecksPage() {
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-2xl font-semibold">{t('deck.title')}</h2>
+        <Link to="/presets" className="text-amber-800 underline">
+          {t('presets.link')}
+        </Link>
         <button
           type="button"
           onClick={() => setDialog({ kind: 'create', parentId: null })}

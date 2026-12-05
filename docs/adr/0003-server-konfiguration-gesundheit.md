@@ -14,21 +14,21 @@ M0 braucht nur Datenbank, Proxy-Vertrauen und Auslieferung. Die übrigen Variabl
 
 **Variablen ab M0.**
 
-| Variable | M0 | Standard | Regel |
-|---|---|---|---|
-| `DATABASE_URL` | Pflicht | | `postgres://` oder `postgresql://`, Benutzer `kartei_app`, Passwort nicht leer |
-| `DATABASE_MIGRATION_URL` | Pflicht | | wie oben, Benutzer ungleich `kartei_app` |
-| `TRUSTED_PROXIES` | Pflicht | | Kommaliste aus IPv4/IPv6-Adressen oder CIDR, mindestens ein Eintrag |
-| `PORT` | optional | `3000` | 1 bis 65535 |
-| `MEDIA_DIR` | optional | `/data/media` | absoluter Pfad, wird beim Start angelegt, muss beschreibbar sein |
-| `BASE_URL` | optional (Pflicht ab M5) | | `https://…` oder `http://localhost…`, ohne Pfad |
-| `AUTH_SECRET` | optional (Pflicht ab M5) | | mindestens 32 Zeichen |
-| `REGISTRATION_MODE` | optional | `invite` | `invite` oder `open` |
-| `ADMIN_EMAILS` | optional (Pflicht ab M5) | | Kommaliste gültiger Adressen |
-| `SMTP_URL` | optional | | `smtp://` oder `smtps://` |
-| `MAIL_FROM` | Pflicht, wenn `SMTP_URL` | | |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional (ab v0.2) | | nur beide oder keine |
-| `APP_VERSION` | vom Image gesetzt | `0.0.0-dev` | nicht von Hand setzen |
+| Variable                                   | M0                       | Standard      | Regel                                                                          |
+| ------------------------------------------ | ------------------------ | ------------- | ------------------------------------------------------------------------------ |
+| `DATABASE_URL`                             | Pflicht                  |               | `postgres://` oder `postgresql://`, Benutzer `kartei_app`, Passwort nicht leer |
+| `DATABASE_MIGRATION_URL`                   | Pflicht                  |               | wie oben, Benutzer ungleich `kartei_app`                                       |
+| `TRUSTED_PROXIES`                          | Pflicht                  |               | Kommaliste aus IPv4/IPv6-Adressen oder CIDR, mindestens ein Eintrag            |
+| `PORT`                                     | optional                 | `3000`        | 1 bis 65535                                                                    |
+| `MEDIA_DIR`                                | optional                 | `/data/media` | absoluter Pfad, wird beim Start angelegt, muss beschreibbar sein               |
+| `BASE_URL`                                 | optional (Pflicht ab M5) |               | `https://…` oder `http://localhost…`, ohne Pfad                                |
+| `AUTH_SECRET`                              | optional (Pflicht ab M5) |               | mindestens 32 Zeichen                                                          |
+| `REGISTRATION_MODE`                        | optional                 | `invite`      | `invite` oder `open`                                                           |
+| `ADMIN_EMAILS`                             | optional (Pflicht ab M5) |               | Kommaliste gültiger Adressen                                                   |
+| `SMTP_URL`                                 | optional                 |               | `smtp://` oder `smtps://`                                                      |
+| `MAIL_FROM`                                | Pflicht, wenn `SMTP_URL` |               |                                                                                |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional (ab v0.2)       |               | nur beide oder keine                                                           |
+| `APP_VERSION`                              | vom Image gesetzt        | `0.0.0-dev`   | nicht von Hand setzen                                                          |
 
 Optionale Variablen werden schon in M0 auf Format geprüft, wenn sie gesetzt sind. `docs/betrieb.md` bekommt eine Spalte „Pflicht ab“.
 
@@ -47,10 +47,10 @@ Unit-Tests decken die Fälle ab: nicht vertraut mit gefälschtem Header, eine un
 { "status": "ok", "database": "ok", "diskFreeBytes": 52613349376, "version": "0.0.1+3f2a9c1" }
 ```
 
-* `database`: `SELECT 1` über den Laufzeit-Pool mit 2 s Zeitlimit, `"ok"` oder `"error"`.
-* `diskFreeBytes`: `fs.statfs(MEDIA_DIR)`, `bavail * bsize`, `null` wenn nicht lesbar (ändert den Status nicht).
-* HTTP 200 mit `status: "ok"`, wenn die Datenbank antwortet, sonst HTTP 503 mit `status: "error"`.
-* Keine weiteren Felder, keine Fehlertexte.
+- `database`: `SELECT 1` über den Laufzeit-Pool mit 2 s Zeitlimit, `"ok"` oder `"error"`.
+- `diskFreeBytes`: `fs.statfs(MEDIA_DIR)`, `bavail * bsize`, `null` wenn nicht lesbar (ändert den Status nicht).
+- HTTP 200 mit `status: "ok"`, wenn die Datenbank antwortet, sonst HTTP 503 mit `status: "error"`.
+- Keine weiteren Felder, keine Fehlertexte.
 
 Healthcheck im Container: `dist/healthcheck.js` ruft `http://127.0.0.1:${PORT}/gesund` mit 3 s Zeitlimit auf und endet mit 0 nur bei 200. Das Dockerfile setzt `HEALTHCHECK` damit, `compose.example.yaml` nutzt denselben Befehl (das Image hat kein `wget`).
 
@@ -63,11 +63,11 @@ Healthcheck im Container: `dist/healthcheck.js` ruft `http://127.0.0.1:${PORT}/g
 
 Cache-Header:
 
-| Pfad | `Cache-Control` |
-|---|---|
-| `/assets/*` (Vite, Hash im Namen) | `public, max-age=31536000, immutable` |
-| `index.html`, SPA-Fallback, `sw.js`, `registerSW.js`, `workbox-*.js`, `manifest.webmanifest` | `no-cache` |
-| übrige Dateien (Icons, Favicon) | `public, max-age=86400` |
+| Pfad                                                                                         | `Cache-Control`                       |
+| -------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `/assets/*` (Vite, Hash im Namen)                                                            | `public, max-age=31536000, immutable` |
+| `index.html`, SPA-Fallback, `sw.js`, `registerSW.js`, `workbox-*.js`, `manifest.webmanifest` | `no-cache`                            |
+| übrige Dateien (Icons, Favicon)                                                              | `public, max-age=86400`               |
 
 Für `no-cache`-Antworten setzt der Server ein ETag (Hono `etag()`), damit der Browser mit 304 auskommt. Dazu kommen `X-Content-Type-Options: nosniff` und `Referrer-Policy: strict-origin-when-cross-origin` für alle Antworten. CSP folgt mit M5.
 
@@ -75,12 +75,12 @@ Für `no-cache`-Antworten setzt der Server ein ETag (Hono `etag()`), damit der B
 
 ## Alternativen
 
-* Alle Variablen aus `docs/betrieb.md` schon in M0 als Pflicht: blockiert den ersten Deploy, falls der Server einen Wert noch nicht hat, ohne dass M0 ihn nutzt.
-* `TRUSTED_PROXIES` optional mit „keinem Proxy vertrauen“: führt ab M5 unbemerkt dazu, dass alle Nutzer eine Rate-Limit-IP teilen.
-* Linkester Eintrag aus `X-Forwarded-For`: vom Client fälschbar.
-* `wget` oder `curl` ins Image: zusätzliches Paket nur für den Healthcheck.
+- Alle Variablen aus `docs/betrieb.md` schon in M0 als Pflicht: blockiert den ersten Deploy, falls der Server einen Wert noch nicht hat, ohne dass M0 ihn nutzt.
+- `TRUSTED_PROXIES` optional mit „keinem Proxy vertrauen“: führt ab M5 unbemerkt dazu, dass alle Nutzer eine Rate-Limit-IP teilen.
+- Linkester Eintrag aus `X-Forwarded-For`: vom Client fälschbar.
+- `wget` oder `curl` ins Image: zusätzliches Paket nur für den Healthcheck.
 
 ## Folgen
 
-* Beim Wechsel einer Variable auf Pflicht (M5) bekommt der Server-Koordinator vorher eine Nachricht, sonst startet das neue Image nicht.
-* Eine Kompression gibt es in M0 nicht. Ob der Proxy komprimiert, klärt die Server-Rückmeldung, sonst später vorkomprimierte Dateien.
+- Beim Wechsel einer Variable auf Pflicht (M5) bekommt der Server-Koordinator vorher eine Nachricht, sonst startet das neue Image nicht.
+- Eine Kompression gibt es in M0 nicht. Ob der Proxy komprimiert, klärt die Server-Rückmeldung, sonst später vorkomprimierte Dateien.

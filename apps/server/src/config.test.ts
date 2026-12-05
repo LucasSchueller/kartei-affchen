@@ -160,6 +160,20 @@ describe('loadConfig', () => {
     expect(problems({ ...base, GOOGLE_CLIENT_SECRET: 'id' })).toHaveLength(1);
   });
 
+  it('defaults LOG_LEVEL to info and accepts the four levels', () => {
+    expect(loadConfig({ ...base }).logLevel).toBe('info');
+    for (const level of ['debug', 'info', 'warn', 'error'] as const) {
+      expect(loadConfig({ ...base, LOG_LEVEL: level }).logLevel).toBe(level);
+    }
+  });
+
+  it('rejects an invalid LOG_LEVEL naming the variable but not the value', () => {
+    const p = problems({ ...base, LOG_LEVEL: 'verbose-xyz' });
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('LOG_LEVEL');
+    expect(p.join('\n')).not.toContain('verbose-xyz');
+  });
+
   it('never leaks values in error messages', () => {
     const secret = 'topsecret-value-123';
     const p = problems({

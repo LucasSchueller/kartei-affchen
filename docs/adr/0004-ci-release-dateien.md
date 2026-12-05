@@ -12,19 +12,19 @@ Ein einziger Workflow, nur bei Push auf `main` und manuell, ein Job, Caches, Pus
 
 **Dateien.**
 
-| Datei | Zweck |
-|---|---|
-| `.nvmrc` | `26` (0001) |
-| `docker/Dockerfile` | mehrstufig: `deps` (`pnpm fetch`), `build`, `runtime` |
-| `.dockerignore` | `node_modules`, `**/dist`, `.git`, `.turbo`, `docs`, `private`, `secrets`, Test-Ausgaben |
-| `docker/compose.dev.yaml` | `db` (`postgres:18`, `127.0.0.1:54329`, DB `kartei_dev`, Benutzer `postgres`/`postgres`, Volume auf `/var/lib/postgresql`) und `mailpit` (`127.0.0.1:8025`, SMTP `1025`), kein App-Container |
-| `docker/compose.ci.yaml` | `app` (Image aus `${APP_IMAGE:-kartei-affchen:local}`, `127.0.0.1:3000`) und `db` (`postgres:18`, `tmpfs` auf `/var/lib/postgresql`). Secrets über Compose-`secrets` mit Quelle `environment`, damit der `_FILE`-Weg getestet wird |
-| `docker/compose.example.yaml` | Beispiel für den Server (bleibt) |
-| `apps/server/.env.example` | Werte für `pnpm dev` gegen `compose.dev.yaml`, geladen mit `node --env-file-if-exists=.env` |
-| `scripts/verify.sh` | komplette lokale Prüfung (`pnpm verify`) |
-| `scripts/smoke.sh` | Image bauen oder übernehmen, Compose starten, E2E, aufräumen (`pnpm smoke`) |
-| `e2e/smoke.spec.ts` | Playwright-Smoke-Test (Wurzel-`playwright.config.ts`, nur Chromium, `baseURL` aus `E2E_BASE_URL`, Standard `http://127.0.0.1:3000`) |
-| `.github/workflows/release.yml` | der einzige Workflow |
+| Datei                           | Zweck                                                                                                                                                                                                                              |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.nvmrc`                        | `26` (0001)                                                                                                                                                                                                                        |
+| `docker/Dockerfile`             | mehrstufig: `deps` (`pnpm fetch`), `build`, `runtime`                                                                                                                                                                              |
+| `.dockerignore`                 | `node_modules`, `**/dist`, `.git`, `.turbo`, `docs`, `private`, `secrets`, Test-Ausgaben                                                                                                                                           |
+| `docker/compose.dev.yaml`       | `db` (`postgres:18`, `127.0.0.1:54329`, DB `kartei_dev`, Benutzer `postgres`/`postgres`, Volume auf `/var/lib/postgresql`) und `mailpit` (`127.0.0.1:8025`, SMTP `1025`), kein App-Container                                       |
+| `docker/compose.ci.yaml`        | `app` (Image aus `${APP_IMAGE:-kartei-affchen:local}`, `127.0.0.1:3000`) und `db` (`postgres:18`, `tmpfs` auf `/var/lib/postgresql`). Secrets über Compose-`secrets` mit Quelle `environment`, damit der `_FILE`-Weg getestet wird |
+| `docker/compose.example.yaml`   | Beispiel für den Server (bleibt)                                                                                                                                                                                                   |
+| `apps/server/.env.example`      | Werte für `pnpm dev` gegen `compose.dev.yaml`, geladen mit `node --env-file-if-exists=.env`                                                                                                                                        |
+| `scripts/verify.sh`             | komplette lokale Prüfung (`pnpm verify`)                                                                                                                                                                                           |
+| `scripts/smoke.sh`              | Image bauen oder übernehmen, Compose starten, E2E, aufräumen (`pnpm smoke`)                                                                                                                                                        |
+| `e2e/smoke.spec.ts`             | Playwright-Smoke-Test (Wurzel-`playwright.config.ts`, nur Chromium, `baseURL` aus `E2E_BASE_URL`, Standard `http://127.0.0.1:3000`)                                                                                                |
+| `.github/workflows/release.yml` | der einzige Workflow                                                                                                                                                                                                               |
 
 **Dockerfile.** `deps`: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` kopieren, pnpm installieren, `pnpm fetch` mit `--mount=type=cache,target=/pnpm/store`. `build`: Quellen kopieren, `pnpm install --offline --frozen-lockfile`, Build, `pnpm deploy` nach `/out`, Web-App nach `/out/public`. `runtime`: `node:26-trixie-slim`, `/data/media` anlegen und `node` gehören lassen (neue benannte Volumes übernehmen das), `COPY --chown=node:node /out /app`, `USER node`, `EXPOSE 3000`, `HEALTHCHECK CMD ["node","dist/healthcheck.js"]`, zuletzt `ARG APP_VERSION`/`APP_REVISION`, `ENV`, Labels, `CMD ["node","dist/index.js"]`.
 
@@ -67,13 +67,13 @@ Ein Job `release` auf `ubuntu-24.04`, `timeout-minutes: 30`, Service `postgres:1
 
 ## Alternativen
 
-* Mehrere Jobs (Test, Build, Push): doppeltes Setup und mehr Actions-Zeit.
-* Image nach dem Smoke-Test neu bauen und pushen: wäre aus dem Cache schnell, aber nicht bitgleich mit dem getesteten Image.
-* Versions-Tag aus dem Git-Tag statt aus `package.json`: hängt davon ab, dass der Tag vor dem Workflow-Start auf GitHub liegt.
-* E2E gegen `vite preview` statt gegen das Image: prüft weder Server noch Migrationen.
+- Mehrere Jobs (Test, Build, Push): doppeltes Setup und mehr Actions-Zeit.
+- Image nach dem Smoke-Test neu bauen und pushen: wäre aus dem Cache schnell, aber nicht bitgleich mit dem getesteten Image.
+- Versions-Tag aus dem Git-Tag statt aus `package.json`: hängt davon ab, dass der Tag vor dem Workflow-Start auf GitHub liegt.
+- E2E gegen `vite preview` statt gegen das Image: prüft weder Server noch Migrationen.
 
 ## Folgen
 
-* Release-Ablauf: `version` in `package.json` setzen, `CHANGELOG.md`, Merge nach `main`, Tag `vX.Y.Z`, `git push --follow-tags`. Ein Push auf `main` ohne Versionssprung scheitert, sobald der alte Tag existiert.
-* `/gesund` zeigt nach dem Deploy `X.Y.Z+<sha7>`, damit lässt sich Schritt 5 des Release-Ablaufs prüfen.
-* Das ghcr-Paket wird über das Label `org.opencontainers.image.source` mit dem Repo verknüpft. Sichtbarkeit setzt Lucas nach dem ersten Push.
+- Release-Ablauf: `version` in `package.json` setzen, `CHANGELOG.md`, Merge nach `main`, Tag `vX.Y.Z`, `git push --follow-tags`. Ein Push auf `main` ohne Versionssprung scheitert, sobald der alte Tag existiert.
+- `/gesund` zeigt nach dem Deploy `X.Y.Z+<sha7>`, damit lässt sich Schritt 5 des Release-Ablaufs prüfen.
+- Das ghcr-Paket wird über das Label `org.opencontainers.image.source` mit dem Repo verknüpft. Sichtbarkeit setzt Lucas nach dem ersten Push.

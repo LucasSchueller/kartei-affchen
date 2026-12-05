@@ -11,6 +11,7 @@ import {
   snapshotFromSettings,
   type Grade,
 } from './fsrs.js';
+import { countToday } from './day.js';
 import { buildGolden, type GoldenCase } from './fixtures/golden-cases.js';
 import { simulate, type HistoryStep } from './fixtures/history.js';
 
@@ -264,6 +265,18 @@ describe('golden vectors', () => {
     expect(golden.length).toBeGreaterThan(0);
     for (const c of golden) {
       expect(await recomputeSchedule(c.cardId, c.logs), c.name).toEqual(c.expected);
+    }
+  });
+
+  it('daily counts from the stored logs give the stored expectation', () => {
+    const withToday = golden.filter((c) => c.today);
+    expect(withToday.length).toBeGreaterThan(0);
+    for (const c of withToday) {
+      const t = c.today!;
+      const o = { timezone: t.timezone, dayStartHour: t.dayStartHour };
+      expect(countToday(c.logs, () => 'deck', t.day, o).get('deck') ?? null, c.name).toEqual(
+        t.expected,
+      );
     }
   });
 

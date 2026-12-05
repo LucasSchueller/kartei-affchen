@@ -215,5 +215,172 @@
       "end": "{{name}} abgelegt.",
       "cancel": "Verschieben von {{name}} abgebrochen."
     }
+  },
+  "presets": {
+    "title": "Presets",
+    "link": "Presets",
+    "intro": "Ein Preset bündelt Einstellungen für das Lernen. Stapel erben es von ihrem Elternstapel und können einzelne Werte überschreiben.",
+    "listLabel": "Presets",
+    "empty": "Noch keine Presets.",
+    "newName": "Name des neuen Presets",
+    "create": "Preset anlegen",
+    "defaultPreset": "Standard-Preset",
+    "noDefaultPreset": "Keines (eingebaute Werte)",
+    "isDefault": "Standard",
+    "delete": "{{name}} löschen",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "deleteBody": "Stapel, die dieses Preset nutzen, behandeln es danach wie „erben“: Sie übernehmen die Werte vom Elternstapel oder vom Standard.",
+    "deletedPreset": "Gelöschtes Preset (wird wie erben behandelt)",
+    "deleteConfirm": "Löschen",
+    "backToList": "Zurück zu den Presets",
+    "notFound": "Dieses Preset existiert nicht (mehr).",
+    "name": "Name",
+    "rename": "Umbenennen",
+    "saveError": "Die Änderung konnte nicht gespeichert werden.",
+    "unsetHint": "Nicht gesetzte Werte zeigen den eingebauten Standard.",
+    "deckSettings": "Lerneinstellungen",
+    "deckPreset": "Preset für diesen Stapel",
+    "inheritParent": "Vom Elternstapel erben",
+    "inheritDefault": "Vom Standard erben",
+    "group": {
+      "session": "Sitzung",
+      "rating": "Bewertung",
+      "planning": "Planung",
+      "display": "Anzeige"
+    },
+    "tier": {
+      "kern": "Kern",
+      "vertiefung": "Vertiefung"
+    },
+    "filter": {
+      "tags": "Tags (mit Komma trennen)",
+      "cardTypes": "Kartentypen (mit Komma trennen)"
+    },
+    "override": {
+      "switch": "Für diesen Stapel überschreiben",
+      "switchFor": "{{field}} für diesen Stapel überschreiben"
+    },
+    "source": {
+      "label": "Herkunft: {{source}}",
+      "default": "vom Standard",
+      "defaultPreset": "vom Standard-Preset „{{preset}}“",
+      "inherited": "geerbt von Stapel „{{deck}}“ (Preset „{{preset}}“)",
+      "own": "eigenes Preset „{{preset}}“",
+      "overrideHere": "für diesen Stapel überschrieben",
+      "overrideAncestor": "geerbt von Stapel „{{deck}}“ (dort überschrieben)"
+    },
+    "error": {
+      "required": "Bitte einen Wert eingeben.",
+      "int": "Bitte eine ganze Zahl eingeben.",
+      "positive": "Bitte eine Zahl größer als 0 eingeben.",
+      "retention": "Die Behaltensquote muss zwischen 70 und 97 Prozent liegen.",
+      "steps": "Lernschritte bestehen aus Zahl und Einheit, zum Beispiel 1m, 10m, 1d (m = Minuten, h = Stunden, d = Tage).",
+      "stepsEmpty": "Mindestens ein Lernschritt ist nötig.",
+      "invalid": "Dieser Wert ist nicht erlaubt.",
+      "nameRequired": "Der Name darf nicht leer sein."
+    },
+    "field": {
+      "selection": {
+        "label": "Auswahl der Karten"
+      },
+      "order": {
+        "label": "Reihenfolge"
+      },
+      "subdeckMode": {
+        "label": "Unterstapel"
+      },
+      "failedHandling": {
+        "label": "Umgang mit Fehlern"
+      },
+      "failedAfterN": {
+        "label": "Wiederholung nach so vielen Karten"
+      },
+      "learningSteps": {
+        "label": "Lernschritte",
+        "hint": "Zahl und Einheit, mit Komma getrennt, zum Beispiel 1m, 10m (m, h, d)."
+      },
+      "mistakesScope": {
+        "label": "Fehler aus"
+      },
+      "mistakesDays": {
+        "label": "Fehler der letzten Tage"
+      },
+      "filter": {
+        "label": "Filter"
+      },
+      "maxRetryRounds": {
+        "label": "Höchstzahl Runden",
+        "hint": "Leer lassen für unbegrenzt, bis alles gekonnt ist. 0 bedeutet keine Wiederholung."
+      },
+      "offScheduleRunsAffectFsrs": {
+        "label": "Läufe außerhalb des Plans zählen für FSRS"
+      },
+      "resumeInterrupted": {
+        "label": "Unterbrochene Sitzung fortsetzen"
+      },
+      "ratingScheme": {
+        "label": "Bewertungsschema"
+      },
+      "desiredRetention": {
+        "label": "Gewünschte Behaltensquote in Prozent",
+        "hint": "Zwischen 70 und 97."
+      },
+      "newPerDay": {
+        "label": "Neue Karten pro Tag"
+      },
+      "reviewLimitPerDay": {
+        "label": "Wiederholungen pro Tag (Höchstzahl)"
+      },
+      "showTier": {
+        "label": "Angezeigte Ebenen"
+      },
+      "autoLinkGlossary": {
+        "label": "Glossar automatisch verlinken"
+      },
+      "studyLinkedOnFail": {
+        "label": "Verknüpfte Karten bei Fehlern mitlernen"
+      },
+      "buryRelated": {
+        "label": "Verwandte Karten am selben Tag zurückstellen"
+      }
+    },
+    "option": {
+      "selection": {
+        "due": "Fällige Karten",
+        "all": "Alle Karten",
+        "mistakes": "Fehlerkarten",
+        "filter": "Nach Filter"
+      },
+      "order": {
+        "fixed": "Feste Reihenfolge",
+        "random": "Zufällig",
+        "interleaved": "Abwechselnd gemischt",
+        "due": "Nach Fälligkeit"
+      },
+      "subdeckMode": {
+        "sequential": "Nacheinander",
+        "mixed": "Gemischt"
+      },
+      "failedHandling": {
+        "endOfRun": "Am Ende des Durchgangs",
+        "afterNCards": "Nach einigen Karten",
+        "learningSteps": "Mit Lernschritten",
+        "none": "Nicht wiederholen"
+      },
+      "mistakesScope": {
+        "lastRun": "Letzter Durchgang",
+        "days": "Letzte Tage"
+      },
+      "ratingScheme": {
+        "binary": "Gekonnt / nicht gekonnt",
+        "four": "Vier Stufen",
+        "confidence5": "Sicherheit in fünf Stufen"
+      },
+      "autoLinkGlossary": {
+        "off": "Aus",
+        "first": "Erstes Vorkommen",
+        "all": "Alle Vorkommen"
+      }
+    }
   }
 }
