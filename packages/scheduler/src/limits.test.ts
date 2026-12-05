@@ -38,6 +38,10 @@ const s = (n: number, r: number): PresetSettings => ({
   reviewLimitPerDay: r,
 });
 
+/** Settings for every deck in the tree; defaults are generous. */
+const full = (over: Record<string, PresetSettings>): Map<string, PresetSettings> =>
+  new Map(decks.map((d) => [d.id, over[d.id] ?? s(1000, 1000)]));
+
 describe('remainingLimits', () => {
   const settings = new Map<string, PresetSettings>([
     ['P', s(5, 100)],
@@ -61,23 +65,21 @@ describe('remainingLimits', () => {
     expect(r.get('Other')).toEqual({ new: 1, review: 1 });
   });
 
-  it('floors at zero and omits decks without settings', () => {
-    const r = remainingLimits(
-      tree,
-      new Map([['P', s(2, 2)]]),
-      new Map([['G', { new: 9, review: 9 }]]),
-    );
+  it('floors at zero', () => {
+    const r = remainingLimits(tree, full({ P: s(2, 2) }), new Map([['G', { new: 9, review: 9 }]]));
     expect(r.get('P')).toEqual({ new: 0, review: 0 });
-    expect(r.has('C1')).toBe(false);
+  });
+
+  it('throws when a deck in the tree has no settings', () => {
+    expect(() => remainingLimits(tree, new Map([['P', s(2, 2)]]), new Map())).toThrow(
+      /C1|G|C2|Other/,
+    );
   });
 });
 
 describe('mayTake', () => {
   it('parent limit 5 and child limit 10 allow at most 5 new cards through the parent', () => {
-    const settings = new Map<string, PresetSettings>([
-      ['P', s(5, 100)],
-      ['C1', s(10, 100)],
-    ]);
+    const settings = full({ P: s(5, 100), C1: s(10, 100) });
     let today = new Map<string, { new: number; review: number }>();
     let taken = 0;
     for (let i = 0; i < 20; i++) {
@@ -90,10 +92,7 @@ describe('mayTake', () => {
   });
 
   it('studying the child directly is bound only by the chain from child to chosen root', () => {
-    const settings = new Map<string, PresetSettings>([
-      ['P', s(0, 100)],
-      ['C1', s(10, 100)],
-    ]);
+    const settings = full({ P: s(0, 100), C1: s(10, 100) });
     const remaining = remainingLimits(tree, settings, new Map());
     expect(mayTake('C1', 'C1', 'new', remaining, parentOf)).toBe(true);
     expect(mayTake('C1', 'P', 'new', remaining, parentOf)).toBe(false);

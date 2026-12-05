@@ -4,7 +4,7 @@ import type { DayCount } from './day.js';
 /**
  * Remaining daily allowance per deck. A deck's limit applies to its whole subtree, so
  * remaining = limit minus everything taken today in the subtree, floored at 0.
- * Decks without settings are left out (no limit).
+ * Throws if a deck in the tree has no settings (callers pass resolveAllSettings for all decks).
  */
 export function remainingLimits(
   tree: DeckTreeNode[],
@@ -21,12 +21,11 @@ export function remainingLimits(
       sum.review += c.review;
     }
     const s = settings.get(node.deck.id);
-    if (s) {
-      out.set(node.deck.id, {
-        new: Math.max(0, s.newPerDay - sum.new),
-        review: Math.max(0, s.reviewLimitPerDay - sum.review),
-      });
-    }
+    if (!s) throw new Error(`Missing settings for deck ${node.deck.id}`);
+    out.set(node.deck.id, {
+      new: Math.max(0, s.newPerDay - sum.new),
+      review: Math.max(0, s.reviewLimitPerDay - sum.review),
+    });
     return sum;
   };
   for (const root of tree) visit(root);

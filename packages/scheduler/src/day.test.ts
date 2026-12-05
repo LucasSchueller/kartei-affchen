@@ -160,9 +160,28 @@ describe('countToday', () => {
         log(8, 'b4', 2),
       ],
       deckOf,
+      '2026-01-13',
+      berlin,
     );
     expect(m.get('A')).toEqual({ new: 2, review: 1 });
     expect(m.get('B')).toEqual({ new: 0, review: 1 });
     expect(m.size).toBe(2);
+  });
+
+  it('skips logs of other study days', () => {
+    // 2026-01-13T02:59Z is 03:59 Berlin = still study day 12th; 10:00Z is the 13th.
+    const early = { ...log(1, 'a1', 0), at: '2026-01-13T02:59:00.000Z' };
+    const yesterday = { ...log(2, 'a2', 0), at: '2026-01-12T10:00:00.000Z' };
+    const m = countToday([early, yesterday, log(3, 'a3', 0)], () => 'A', '2026-01-13', berlin);
+    expect(m.get('A')).toEqual({ new: 1, review: 0 });
+  });
+});
+
+describe('dayStartHour validation', () => {
+  it.each([-1, 24, 3.5, Number.NaN])('rejects %s', (h) => {
+    const o = { timezone: 'Europe/Berlin', dayStartHour: h };
+    expect(() => studyDay('2026-01-13T10:00:00.000Z', o)).toThrow(RangeError);
+    expect(() => studyDayStart('2026-01-13', o)).toThrow(RangeError);
+    expect(() => countToday([], () => undefined, '2026-01-13', o)).toThrow(RangeError);
   });
 });

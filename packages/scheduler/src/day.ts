@@ -63,8 +63,15 @@ function offsetAt(ms: number, timezone: string): number {
   return wallAsUtc(wallOf(ms, timezone)) - Math.floor(ms / 1000) * 1000;
 }
 
+function assertDayOptions(o: DayOptions): void {
+  if (!Number.isInteger(o.dayStartHour) || o.dayStartHour < 0 || o.dayStartHour > 23) {
+    throw new RangeError(`dayStartHour must be an integer 0..23, got ${o.dayStartHour}`);
+  }
+}
+
 /** Study day (YYYY-MM-DD) an instant belongs to: local time before dayStartHour counts as the previous day. */
 export function studyDay(at: IsoDateTime, o: DayOptions): string {
+  assertDayOptions(o);
   const ms = Date.parse(at);
   if (Number.isNaN(ms)) throw new RangeError(`Invalid instant: ${at}`);
   const w = wallOf(ms, o.timezone);
@@ -78,6 +85,7 @@ export function studyDay(at: IsoDateTime, o: DayOptions): string {
  * In a spring-forward gap the first instant after the gap is used; in a repeated hour the earlier one.
  */
 export function studyDayStart(day: string, o: DayOptions): IsoDateTime {
+  assertDayOptions(o);
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!match) throw new RangeError(`Invalid study day: ${day}`);
   const wall = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), o.dayStartHour);
@@ -103,15 +111,20 @@ export function isDue(s: CardSchedule, now: IsoDateTime, o: DayOptions): boolean
 }
 
 /**
- * Counts new and review answers per deck from the logs of one study day (caller filters by day).
+ * Counts new and review answers per deck from the logs that fall on the given study day
+ * (logs of other days are skipped, so callers cannot forget to filter).
  * Learning-step answers do not count (ADR 0007).
  */
 export function countToday(
   logs: readonly ReviewLog[],
   deckOfCard: (cardId: Id) => Id | undefined,
+  day: string,
+  o: DayOptions,
 ): Map<Id, DayCount> {
+  assertDayOptions(o);
   const out = new Map<Id, DayCount>();
   for (const log of logs) {
+    if (studyDay(log.at, o) !== day) continue;
     if (!log.countedForFsrs) continue;
     const kind = log.fsrsBefore.state === 0 ? 'new' : log.fsrsBefore.state === 2 ? 'review' : null;
     if (kind === null) continue;
