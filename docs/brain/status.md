@@ -1,9 +1,10 @@
 # Status
 
-Stand: 2026-12-05 · M0 in Arbeit
+Stand: 2026-12-05 · M0 wartet auf Release und Server, M1 begonnen
 
 ## Meilenstein
-M0 · Fundament und erster Deploy (in Arbeit), siehe `docs/meilensteine.md`
+M0 · Fundament und erster Deploy (Code fertig, wartet auf Release durch Lucas und DNS/Proxy)
+M1 · Lokaler Kern (begonnen: Architekt entwirft ADR 0005 bis 0007 und `docs/plan/m1.md` auf `docs/adr-m1`)
 
 ## In Arbeit
 Plan M0 (Phasen, Aufträge A1 bis A7):
@@ -23,7 +24,7 @@ Plan M0 (Phasen, Aufträge A1 bis A7):
 1. Lucas: `dev` nach `main` (Merge-Commit) und Tag `v0.0.1` pushen.
 2. Workflow-Lauf beobachten, danach ghcr-Paket auf öffentlich stellen (einmalig).
 3. Server-Nachricht 005: Release ist draußen, App-Container starten, Sicherung (001 Punkt 8) und spätere Punkte (001 Punkt 9) nachreichen.
-4. Abschlusskriterium roter Test: Test-Branch mit absichtlich rotem Test, manueller Lauf per `workflow_dispatch`, kein Image.
+4. Abschlusskriterium roter Test: Branch `test/ci-red-check` ist gepusht (roter Test in `packages/core`). Nach dem Release startet Lucas den Workflow `release` manuell auf diesem Branch (geht erst, wenn der Workflow auf `main` liegt). Erwartet: Abbruch bei Unit-Tests, kein Image. Danach Branch löschen.
 5. Nach DNS und Proxy-Host: `https://kartei.amoplex.de/gesund` von außen prüfen, dann M0 abschließen.
 
 ## Letzter Release
