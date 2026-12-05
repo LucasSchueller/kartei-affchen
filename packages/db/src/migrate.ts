@@ -70,6 +70,10 @@ function parseAppUrl(appUrl: string): string {
   }
   const password = decodeURIComponent(url.password);
   if (password === '') throw new Error('DATABASE_URL must contain a password');
+  // SASLprep (RFC 4013) is not implemented; non-ASCII would yield a wrong verifier.
+  if (!/^[\x21-\x7e]+$/.test(password)) {
+    throw new Error('DATABASE_URL password must consist of printable ASCII characters only');
+  }
   return password;
 }
 

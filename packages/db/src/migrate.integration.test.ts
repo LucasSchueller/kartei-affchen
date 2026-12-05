@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -96,6 +99,58 @@ describe('runMigrations', () => {
     await expect(query(testDb.appUrl, 'SELECT 1')).resolves.toBeDefined();
   });
 
+  it('rejects non-ASCII passwords without echoing them', async () => {
+    const u = new URL(testDb.appUrl);
+    u.password = encodeURIComponent('pässwörd');
+    const err = await testDb.migrate({ appUrl: u.toString() }).catch((e: unknown) => e as Error);
+    expect((err as Error).message).toMatch(/step "config"/);
+    expect((err as Error).message).not.toContain('pässwörd');
+  });
+
+  it('releases the lock and leaves no partial migration after a failure', async () => {
+    const fresh = await createTestDatabase();
+    const broken = mkdtempSync(path.join(tmpdir(), 'kartei-broken-'));
+    try {
+      mkdirSync(path.join(broken, 'meta'));
+      writeFileSync(
+        path.join(broken, 'meta', '_journal.json'),
+        JSON.stringify({
+          version: '7',
+          dialect: 'postgresql',
+          entries: [{ idx: 0, version: '7', when: 1, tag: '0000_bad', breakpoints: true }],
+        }),
+      );
+      writeFileSync(
+        path.join(broken, '0000_bad.sql'),
+        'CREATE TABLE half_done (id int);--> statement-breakpoint\nSELECT FROM FROM nowhere;',
+      );
+      await expect(fresh.migrate({ migrationsFolder: broken })).rejects.toThrow(/step "migrate"/);
+    } finally {
+      rmSync(broken, { recursive: true, force: true });
+    }
+    const locks = await query(
+      fresh.migrationUrl,
+      "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND objid = 727100001",
+    );
+    expect(locks).toHaveLength(0);
+    await fresh.migrate();
+    const half = await query(fresh.migrationUrl, "SELECT to_regclass('public.half_done') AS t");
+    expect(half[0]).toEqual({ t: null });
+    await fresh.drop();
+  });
+
+  it('refuses TEST_DATABASE_URL with query parameters', async () => {
+    const saved = process.env['TEST_DATABASE_URL'];
+    process.env['TEST_DATABASE_URL'] =
+      'postgres://postgres:x@127.0.0.1:5432/postgres?host=db.example.com';
+    try {
+      await expect(createTestDatabase()).rejects.toThrow(/query parameters/);
+    } finally {
+      if (saved === undefined) delete process.env['TEST_DATABASE_URL'];
+      else process.env['TEST_DATABASE_URL'] = saved;
+    }
+  });
+
   it('fails clearly without leaking secrets', async () => {
     const wrongUser = new URL(testDb.appUrl);
     wrongUser.username = 'someone_else';
@@ -155,6 +210,21 @@ describe('row level security and withUser', () => {
       "SELECT NULLIF(current_setting('app.user_id', true), '') AS v",
     );
     expect(after?.v).toBeNull();
+  });
+
+  it('does not leak app.user_id to the next user of the same connection', async () => {
+    const single = createDb(testDb.appUrl, 1);
+    try {
+      await withUser(single.db, userA, async (tx) => (await tx.execute(sql`SELECT 1`)).rows);
+      const res = await single.db.execute<{ v: string | null }>(
+        sql`SELECT NULLIF(current_setting('app.user_id', true), '') AS v`,
+      );
+      expect(res.rows[0]?.v).toBeNull();
+      const rows = await single.db.execute(sql`SELECT * FROM probe`);
+      expect(rows.rows).toHaveLength(0);
+    } finally {
+      await single.pool.end();
+    }
   });
 
   it('rejects non-UUID user ids', async () => {

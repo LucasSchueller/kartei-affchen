@@ -24,6 +24,10 @@ export interface TestDatabase {
  */
 export async function createTestDatabase(): Promise<TestDatabase> {
   const adminUrl = new URL(process.env['TEST_DATABASE_URL'] ?? DEFAULT_URL);
+  // Query parameters such as host= or hostaddr= can redirect the connection elsewhere.
+  if (adminUrl.search !== '') {
+    throw new Error('TEST_DATABASE_URL must not contain query parameters');
+  }
   if (!LOCAL_HOSTS.has(adminUrl.hostname)) {
     throw new Error('TEST_DATABASE_URL must point to 127.0.0.1, localhost or ::1');
   }

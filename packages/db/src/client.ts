@@ -10,8 +10,8 @@ const MAX_CONNECTIONS = 10;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Runtime pool (role kartei_app, max 10 connections) and Drizzle instance. */
-export function createDb(appUrl: string): { pool: pg.Pool; db: Db } {
-  const pool = new pg.Pool({ connectionString: appUrl, max: MAX_CONNECTIONS });
+export function createDb(appUrl: string, max: number = MAX_CONNECTIONS): { pool: pg.Pool; db: Db } {
+  const pool = new pg.Pool({ connectionString: appUrl, max });
   // An idle client failing (e.g. Postgres restart) must not crash the process.
   pool.on('error', () => undefined);
   return { pool, db: drizzle(pool, { schema }) };
