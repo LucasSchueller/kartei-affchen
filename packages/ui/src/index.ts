@@ -5,6 +5,7 @@ export { cssVar, themeCss, varName } from './css.js';
 export * from './deckColor.js';
 export { deckStyleVars } from './deckStyle.js';
 export * from './theme.js';
+export * from './mascot.js';
 export {
   AEFFCHEN_MOODS,
   Aeffchen,

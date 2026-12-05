@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KarteiError } from '@kartei/core';
+import { MascotToggle } from './theme/mascot';
 import { ThemeToggle } from './theme/ThemeToggle';
 
 export interface AppProps {
@@ -30,13 +31,16 @@ export function App({
       ? 'update.available'
       : null;
   return (
-    <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 px-5 pt-6 pb-8">
+    <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 px-5 pt-6 pb-32">
       <header className="flex items-start justify-between gap-3">
         <div className="flex flex-col">
           <h1 className="text-[32px] leading-tight font-semibold">{t('app.title')}</h1>
           <p className="text-secondary">{t('app.subtitle')}</p>
         </div>
-        <ThemeToggle />
+        <div className="flex flex-col items-end gap-2">
+          <ThemeToggle />
+          <MascotToggle />
+        </div>
       </header>
       {fatal && (
         <div role="status" className="flex flex-col gap-2 ka-notice">

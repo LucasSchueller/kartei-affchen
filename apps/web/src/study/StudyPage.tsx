@@ -3,7 +3,6 @@ import { Link, useBlocker, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { renderMarkdown } from '@kartei/content';
 import {
-  Aeffchen,
   Pill,
   Progress as ProgressBar,
   RatingButtonView,
@@ -20,6 +19,7 @@ import {
   type StudyEntry,
 } from '@kartei/session';
 import { ErrorPanel } from '../errors/ErrorPanel';
+import { Mascot } from '../theme/mascot';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
@@ -210,7 +210,7 @@ function Waiting({
 
   return (
     <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
-      <Aeffchen mood="rest" size={140} label={t('aeffchen.rest')} />
+      <Mascot mood="rest" size={140} label={t('aeffchen.rest')} />
       <p role="status">
         {t('study.nextCard', {
           interval: t(`study.interval.${interval.unit}`, { count: interval.count }),
@@ -354,7 +354,7 @@ function SessionView({
           role="status"
           className="ka-glass flex flex-col items-center gap-2 px-5 py-6 text-center"
         >
-          <Aeffchen mood="celebrate" size={150} label={t('aeffchen.celebrate')} />
+          <Mascot mood="celebrate" size={150} label={t('aeffchen.celebrate')} />
           <h3 className="text-[32px] leading-tight font-semibold">{t('study.doneTitle')}</h3>
           <p>
             {state.rated === 0
@@ -395,7 +395,7 @@ function SessionView({
         <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
             <Pill deckColor={state.entry.deck.color ?? color}>{state.entry.deck.name}</Pill>
-            <Aeffchen mood="focus" size={24} />
+            <Mascot mood="focus" size={24} />
           </div>
           <Progress state={state} />
           <div

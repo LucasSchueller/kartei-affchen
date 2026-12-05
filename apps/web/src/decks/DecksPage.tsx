@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { buildDeckTree, type Deck, type Id } from '@kartei/core';
-import { Aeffchen } from '@kartei/ui';
+import { Mascot } from '../theme/mascot';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
 import { logActionError } from '../errors/logAction';
@@ -116,7 +116,7 @@ export function DecksPage() {
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
       {live.status === 'ready' && roots.length === 0 && (
         <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
-          <Aeffchen mood="curious" size={150} label={t('aeffchen.curious')} />
+          <Mascot mood="curious" size={150} label={t('aeffchen.curious')} />
           <p className="max-w-xs text-secondary">{t('deck.empty')}</p>
         </div>
       )}

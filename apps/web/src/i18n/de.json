@@ -425,6 +425,15 @@
       }
     }
   },
+  "nav": {
+    "label": "Hauptnavigation",
+    "decks": "Stapel",
+    "presets": "Presets",
+    "errorReport": "Fehlerbericht"
+  },
+  "mascot": {
+    "show": "Äffchen anzeigen"
+  },
   "theme": {
     "system": "Automatisch",
     "light": "Hell",
