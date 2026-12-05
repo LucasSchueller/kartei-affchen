@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useBlocker, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { renderMarkdown } from '@kartei/content';
 import { KarteiError, type ErrorCode } from '@kartei/core';
@@ -91,7 +91,7 @@ function UndoButton({
 }: {
   controller: SessionController;
   disabled: boolean;
-  onUndone: () => void;
+  onUndone: (done: boolean) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -173,7 +173,7 @@ function Waiting({
 }: {
   state: Extract<ControllerState, { status: 'waiting' }>;
   controller: SessionController;
-  onUndone: () => void;
+  onUndone: (done: boolean) => void;
 }) {
   const { t } = useTranslation();
   const dueAt = Date.parse(state.nextDueAt);
@@ -187,6 +187,11 @@ function Waiting({
     const id = window.setTimeout(() => controller.tick(), wait);
     return () => window.clearTimeout(id);
   }, [controller, dueAt]);
+
+  useEffect(() => {
+    // Safety net: the screen never stays at 0:00 (a tick may have arrived during another save).
+    if (now >= dueAt) controller.tick();
+  }, [controller, dueAt, now]);
 
   return (
     <div className="flex flex-col gap-3 rounded border border-stone-200 p-4">
@@ -230,14 +235,20 @@ function SessionView({
   );
   const [undone, setUndone] = useState(false);
 
-  const markUndone = (): void => {
-    // Announce only if the undo really went through (no save error afterwards).
+  // Announce only if the undo was really executed and saved.
+  const markUndone = (done: boolean): void => setUndone(done);
+
+  const hasUnsaved = (): boolean => {
     const live = controller.getState();
-    setUndone(
+    return (
       (live.status === 'active' || live.status === 'waiting' || live.status === 'finished') &&
-        live.saveError === null,
+      live.saveError !== null
     );
   };
+  useBlocker({
+    shouldBlockFn: () => hasUnsaved() && !window.confirm(t('study.leaveUnsaved')),
+    enableBeforeUnload: hasUnsaved,
+  });
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -257,8 +268,9 @@ function SessionView({
       }
       if (live.status !== 'active') return;
       if (e.key === ' ' || e.key === 'Enter') {
-        // A focused button handles its own activation.
-        if (target instanceof HTMLElement && target.tagName === 'BUTTON') return;
+        // A focused link, button or field handles its own activation.
+        if (target instanceof HTMLElement && target.closest('a, button, summary, [role="button"]'))
+          return;
         e.preventDefault();
         setUndone(false);
         controller.reveal();

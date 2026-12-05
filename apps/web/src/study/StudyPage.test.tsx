@@ -1,4 +1,4 @@
-import { configure, render, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -6,7 +6,7 @@ import { createMemoryHistory } from '@tanstack/react-router';
 import type { KarteiStore } from '@kartei/core';
 import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
 import { KarteiError } from '@kartei/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { initI18n } from '../i18n';
 import { AppRouter, createAppRouter } from '../router';
@@ -294,5 +294,61 @@ describe('study page session controller', () => {
     const logs = await store.reviews.listByCard(cards[0]!.id);
     expect(logs).toHaveLength(1);
     expect(logs[0]!.rating).toBe(3);
+  });
+
+  it('Enter on a focused link follows the link instead of revealing the card', async () => {
+    const deck = await allCardsDeck();
+    await addBasicNote(store, deck, 'Frage A', 'Antwort A');
+    await renderAt(`/study/${deck.id}`);
+    const user = userEvent.setup();
+    expect(await screen.findByText('Frage A')).toBeInTheDocument();
+    screen.getByRole('link', { name: 'Zurück zu den Stapeln' }).focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('button', { name: 'Neuer Stapel' })).toBeInTheDocument();
+  });
+
+  it('asks before leaving with an unsaved rating', async () => {
+    const deck = await allCardsDeck();
+    await addBasicNote(store, deck, 'Frage A', 'Antwort A');
+    store.reviews.record = () => Promise.reject(new KarteiError('storage_quota', 'full'));
+    await renderAt(`/study/${deck.id}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Aufdecken' }));
+    await user.keyboard('3');
+    await screen.findByText('Der Speicher ist voll');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await user.click(screen.getByRole('link', { name: 'Zurück zu den Stapeln' }));
+    expect(confirm).toHaveBeenCalledWith(
+      'Die Bewertung ist noch nicht gespeichert. Seite trotzdem verlassen?',
+    );
+    expect(screen.getByText('Frage A')).toBeInTheDocument();
+    confirm.mockReturnValue(true);
+    await user.click(screen.getByRole('link', { name: 'Zurück zu den Stapeln' }));
+    expect(await screen.findByRole('button', { name: 'Neuer Stapel' })).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  it('leaves the waiting screen by itself when the step is over (fake clock)', async () => {
+    const deck = await allCardsDeck({ failedHandling: 'learningSteps', learningSteps: ['1m'] });
+    await addBasicNote(store, deck, 'Lernschritt', 'Antwort');
+    // Fake timers from the start (so the page's timers are fake), time still flows normally.
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
+    try {
+      await renderAt(`/study/${deck.id}`);
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      await user.click(await screen.findByRole('button', { name: 'Aufdecken' }));
+      await user.keyboard('1');
+      expect(await screen.findByTestId('study-countdown')).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(62_000);
+      });
+      expect(await screen.findByText('Lernschritt')).toBeInTheDocument();
+      expect(screen.queryByTestId('study-countdown')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

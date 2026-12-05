@@ -105,7 +105,8 @@ export interface SessionController {
   rate(value: number): Promise<void>;
   /** Repeats the pending save of the last rating or undo (same log, ADR 0009 section 2). */
   retrySave(): Promise<void>;
-  undo(): Promise<void>;
+  /** Resolves to true only if the undo was executed and saved. */
+  undo(): Promise<boolean>;
   /** Call when the wait of the `waiting` state is over (also harmless earlier). */
   tick(): void;
   end(): Promise<void>;
@@ -181,6 +182,8 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
   let state: ControllerState = { status: 'loading' };
   let disposed = false;
   let busy = false;
+  let tickWanted = false;
+  let committing = false;
 
   let ctx: StudyContext | null = null;
   let config: SessionConfig | null = null;
@@ -218,6 +221,10 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       fail(e, op);
     } finally {
       busy = false;
+      if (tickWanted && !disposed) {
+        tickWanted = false;
+        if (state.status === 'waiting') void exclusive('tick', present);
+      }
     }
   }
 
@@ -268,7 +275,8 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
 
   /** Writes the snapshot. A failure is only a hint: the logs hold every rating (ADR 0009). */
   async function persist(): Promise<void> {
-    if (!session || !meta) return;
+    // After dispose only a rating that is already being saved is finished (ADR 0008).
+    if (!session || !meta || (disposed && !committing)) return;
     const s = replay(session);
     const at = nowIso();
     try {
@@ -402,6 +410,15 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
 
   /** Finishes the pending write (record, repair, apply); false if it failed again. */
   async function commit(): Promise<boolean> {
+    committing = true;
+    try {
+      return await commitPending();
+    } finally {
+      committing = false;
+    }
+  }
+
+  async function commitPending(): Promise<boolean> {
     const p = pending;
     if (!p || !session) return true;
     try {
@@ -610,8 +627,9 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         if (pending) await commit();
       }),
 
-    undo: () =>
-      exclusive('undo', async () => {
+    async undo() {
+      let done = false;
+      await exclusive('undo', async () => {
         if (!session || !meta || !config || pending) return;
         const r = undoEvent(session);
         if (!r) return;
@@ -660,12 +678,16 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
           apply: (_cur, gone) =>
             gone ? dispatch(restored, { type: 'remove', cardIds: [cardId], at: atIso }) : restored,
         };
-        await commit();
-      }),
+        done = await commit();
+      });
+      return done;
+    },
 
     tick() {
-      if (state.status !== 'waiting' || busy || disposed) return;
-      void exclusive('tick', present);
+      if (state.status !== 'waiting' || disposed) return;
+      // A tick during another operation is not lost: it runs right after it.
+      if (busy) tickWanted = true;
+      else void exclusive('tick', present);
     },
 
     end: () =>

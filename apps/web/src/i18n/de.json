@@ -193,6 +193,7 @@
       "removedCard": "Eine Karte wurde gelöscht und aus der Sitzung entfernt.",
       "snapshotFailed": "Der Zwischenstand konnte nicht gespeichert werden. Die Sitzung läuft weiter, lässt sich nach einer Unterbrechung aber nicht fortsetzen."
     },
+    "leaveUnsaved": "Die Bewertung ist noch nicht gespeichert. Seite trotzdem verlassen?",
     "saveBlocked": "Bewerten und Rückgängig sind gesperrt, bis das Speichern geklappt hat.",
     "failedCount_one": "{{count}} Karte war zwischendurch falsch.",
     "failedCount_other": "{{count}} Karten waren zwischendurch falsch.",
