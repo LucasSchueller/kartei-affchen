@@ -1,0 +1,125 @@
+import type { CardSchedule, Id, IsoDateTime, ReviewLog } from '@kartei/core';
+
+export interface DayOptions {
+  /** IANA time zone, e.g. Europe/Berlin. */
+  timezone: string;
+  /** Hour (0..23) at which a new study day begins in local time. */
+  dayStartHour: number;
+}
+
+export type DayCount = { new: number; review: number };
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatter(timezone: string): Intl.DateTimeFormat {
+  let f = formatters.get(timezone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+    formatters.set(timezone, f);
+  }
+  return f;
+}
+
+interface Wall {
+  y: number;
+  m: number;
+  d: number;
+  h: number;
+  min: number;
+  s: number;
+}
+
+function wallOf(ms: number, timezone: string): Wall {
+  const v: Record<string, number> = {};
+  for (const p of formatter(timezone).formatToParts(new Date(ms))) {
+    if (p.type !== 'literal') v[p.type] = Number(p.value);
+  }
+  return { y: v.year!, m: v.month!, d: v.day!, h: v.hour!, min: v.minute!, s: v.second! };
+}
+
+function wallAsUtc(w: Wall): number {
+  return Date.UTC(w.y, w.m - 1, w.d, w.h, w.min, w.s);
+}
+
+function pad(n: number, w = 2): string {
+  return String(n).padStart(w, '0');
+}
+
+function fmtDay(y: number, m: number, d: number): string {
+  return `${pad(y, 4)}-${pad(m)}-${pad(d)}`;
+}
+
+/** UTC offset in ms of the zone at the given instant. */
+function offsetAt(ms: number, timezone: string): number {
+  return wallAsUtc(wallOf(ms, timezone)) - Math.floor(ms / 1000) * 1000;
+}
+
+/** Study day (YYYY-MM-DD) an instant belongs to: local time before dayStartHour counts as the previous day. */
+export function studyDay(at: IsoDateTime, o: DayOptions): string {
+  const ms = Date.parse(at);
+  if (Number.isNaN(ms)) throw new RangeError(`Invalid instant: ${at}`);
+  const w = wallOf(ms, o.timezone);
+  if (w.h >= o.dayStartHour) return fmtDay(w.y, w.m, w.d);
+  const prev = new Date(Date.UTC(w.y, w.m - 1, w.d - 1));
+  return fmtDay(prev.getUTCFullYear(), prev.getUTCMonth() + 1, prev.getUTCDate());
+}
+
+/**
+ * First instant of a study day: local `dayStartHour:00` on that date.
+ * In a spring-forward gap the first instant after the gap is used; in a repeated hour the earlier one.
+ */
+export function studyDayStart(day: string, o: DayOptions): IsoDateTime {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) throw new RangeError(`Invalid study day: ${day}`);
+  const wall = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), o.dayStartHour);
+  // Offsets a day before and after bracket any transition, so both readings of a repeated hour are tried.
+  const offsets = new Set([
+    offsetAt(wall - 86_400_000, o.timezone),
+    offsetAt(wall + 86_400_000, o.timezone),
+  ]);
+  const candidates = [...offsets].map((off) => wall - off);
+  const exact = candidates.filter((t) => wallAsUtc(wallOf(t, o.timezone)) === wall);
+  const t = exact.length > 0 ? Math.min(...exact) : Math.max(...candidates);
+  return new Date(t).toISOString();
+}
+
+/**
+ * Whether a card is due now. Learning steps (scheduledDays 0) are due from the exact `due`;
+ * day-based cards from the start of the study day containing `due`. New cards are never due.
+ */
+export function isDue(s: CardSchedule, now: IsoDateTime, o: DayOptions): boolean {
+  if (s.status === 'new' || s.state === 0) return false;
+  if (s.scheduledDays === 0) return Date.parse(s.due) <= Date.parse(now);
+  return studyDay(s.due, o) <= studyDay(now, o);
+}
+
+/**
+ * Counts new and review answers per deck from the logs of one study day (caller filters by day).
+ * Learning-step answers do not count (ADR 0007).
+ */
+export function countToday(
+  logs: readonly ReviewLog[],
+  deckOfCard: (cardId: Id) => Id | undefined,
+): Map<Id, DayCount> {
+  const out = new Map<Id, DayCount>();
+  for (const log of logs) {
+    if (!log.countedForFsrs) continue;
+    const kind = log.fsrsBefore.state === 0 ? 'new' : log.fsrsBefore.state === 2 ? 'review' : null;
+    if (kind === null) continue;
+    const deckId = deckOfCard(log.cardId);
+    if (deckId === undefined) continue;
+    const c = out.get(deckId) ?? { new: 0, review: 0 };
+    c[kind] += 1;
+    out.set(deckId, c);
+  }
+  return out;
+}
