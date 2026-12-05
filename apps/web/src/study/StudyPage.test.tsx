@@ -67,6 +67,9 @@ describe('study page', () => {
     expect(await screen.findByRole('button', { name: /Gut.*Min\./ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Gut/ }));
 
+    // ADR 0013: a new card in a learning step comes back, so a round starts with a break screen.
+    expect(await screen.findByText('Runde 1: 1 Karte')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Für heute fertig' }));
     expect(await screen.findByText('Geschafft!')).toBeInTheDocument();
     expect(screen.getByText('1 Karte gelernt.')).toBeInTheDocument();
     const logs = await store.reviews.listByCard(cards[0]!.id);
@@ -233,9 +236,12 @@ describe('study page session controller', () => {
     expect(await screen.findByText('Frage B')).toBeInTheDocument();
     expect(screen.getByTestId('study-progress')).toHaveTextContent('Karte 2 von 2');
     await user.keyboard(' 3');
+    // The break screen comes before every failure round (ADR 0013).
+    expect(await screen.findByText('Runde 1: 1 Karte')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Weiter' }));
     expect(await screen.findByText('Frage A')).toBeInTheDocument();
     const progress = screen.getByTestId('study-progress');
-    expect(progress).toHaveTextContent('Fehlerrunde 1');
+    expect(progress).toHaveTextContent('Wiederholungsrunde 1');
     expect(progress).toHaveTextContent('1 Fehler offen');
     expect(progress).not.toHaveTextContent(' von ');
   });

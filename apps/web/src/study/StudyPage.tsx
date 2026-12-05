@@ -135,6 +135,15 @@ function RatingButtons({
   );
 }
 
+/** Open failures and open learning steps, counted separately (ADR 0013 section 1). */
+function OpenCounts({ failures, steps }: { failures: number; steps: number }) {
+  const { t } = useTranslation();
+  const parts: string[] = [];
+  if (failures > 0 || steps === 0) parts.push(t('study.openFailures', { count: failures }));
+  if (steps > 0) parts.push(t('study.openSteps', { count: steps }));
+  return <>{parts.join(' · ')}</>;
+}
+
 function Progress({ state }: { state: Extract<ControllerState, { status: 'active' }> }) {
   const { t } = useTranslation();
   // In failure rounds "5 of 5" would be wrong: show the round and the open failures instead.
@@ -143,7 +152,7 @@ function Progress({ state }: { state: Extract<ControllerState, { status: 'active
       <p className="flex-1 text-sm font-medium" data-testid="study-progress">
         {t('study.round', { round: state.round })}
         {' · '}
-        {t('study.openFailures', { count: state.openFailures })}
+        <OpenCounts failures={state.openFailures} steps={state.openSteps} />
       </p>
     );
   }
@@ -202,14 +211,84 @@ function Waiting({
       <p className="font-mono" data-testid="study-countdown">
         {t('study.countdown', { time: clockText(dueAt - now) })}
       </p>
-      {state.openFailures > 0 && (
+      {state.openFailures + state.openSteps > 0 && (
         <p className="text-sm text-muted">
-          {t('study.openFailures', { count: state.openFailures })}
+          <OpenCounts failures={state.openFailures} steps={state.openSteps} />
         </p>
       )}
       <Notice notice={state.notice} />
       {blocked && <p className="text-sm">{t('study.saveBlocked')}</p>}
-      <div>
+      <div className="flex flex-wrap justify-center gap-2">
+        <button
+          type="button"
+          disabled={blocked}
+          onClick={() => void controller.pull()}
+          className="ka-btn ka-btn--primary"
+        >
+          {t('study.wait.pull')}
+        </button>
+        <button
+          type="button"
+          disabled={blocked}
+          onClick={() => void controller.end()}
+          className="ka-btn ka-btn--secondary"
+        >
+          {t('study.wait.end')}
+        </button>
+        <UndoButton
+          controller={controller}
+          disabled={!state.canUndo || blocked}
+          onUndone={onUndone}
+        />
+      </div>
+    </div>
+  );
+}
+
+function RoundBreak({
+  state,
+  controller,
+  onUndone,
+}: {
+  state: Extract<ControllerState, { status: 'roundBreak' }>;
+  controller: SessionController;
+  onUndone: (done: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const blocked = state.saveError !== null;
+  return (
+    <div
+      role="dialog"
+      aria-labelledby="study-round-title"
+      className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center"
+    >
+      <Mascot mood="rest" size={120} label={t('aeffchen.rest')} />
+      <h3 id="study-round-title" className="text-lg font-semibold">
+        {t('study.roundBreak.title', { round: state.round, count: state.count })}
+      </h3>
+      <p className="text-sm text-muted">
+        <OpenCounts failures={state.openFailures} steps={state.openSteps} />
+      </p>
+      <p className="text-sm text-muted">{t('study.roundBreak.hint')}</p>
+      <Notice notice={state.notice} />
+      {blocked && <p className="text-sm">{t('study.saveBlocked')}</p>}
+      <div className="flex flex-wrap justify-center gap-2">
+        <button
+          type="button"
+          disabled={blocked}
+          onClick={() => void controller.continueRound()}
+          className="ka-btn ka-btn--primary ka-btn--l"
+        >
+          {t('study.roundBreak.continue')}
+        </button>
+        <button
+          type="button"
+          disabled={blocked}
+          onClick={() => void controller.end()}
+          className="ka-btn ka-btn--secondary"
+        >
+          {t('study.roundBreak.done')}
+        </button>
         <UndoButton
           controller={controller}
           disabled={!state.canUndo || blocked}
@@ -358,6 +437,19 @@ function ActiveSession({
         />
       )}
       {saveError !== null && <p className="text-sm">{t('study.saveBlocked')}</p>}
+      {state.canDismiss && (
+        <div className="flex flex-col items-center gap-1 text-center">
+          <p className="text-sm text-muted">{t('study.dismiss.hint')}</p>
+          <button
+            type="button"
+            disabled={saveError !== null}
+            onClick={() => void controller.dismiss()}
+            className="ka-btn ka-btn--glass ka-btn--compact"
+          >
+            {t('study.dismiss.action')}
+          </button>
+        </div>
+      )}
       <p className="hidden text-xs text-muted md:block">{t('study.shortcuts')}</p>
       <div aria-hidden="true" className="h-56" />
       <div className="ka-dock" data-testid="study-dock">
@@ -403,6 +495,7 @@ function SessionView({
     state.status === 'loading' ||
       state.status === 'active' ||
       state.status === 'waiting' ||
+      state.status === 'roundBreak' ||
       state.status === 'resumeOffer',
   );
 
@@ -412,7 +505,10 @@ function SessionView({
   const hasUnsaved = (): boolean => {
     const live = controller.getState();
     return (
-      (live.status === 'active' || live.status === 'waiting' || live.status === 'finished') &&
+      (live.status === 'active' ||
+        live.status === 'waiting' ||
+        live.status === 'roundBreak' ||
+        live.status === 'finished') &&
       live.saveError !== null
     );
   };
@@ -429,7 +525,12 @@ function SessionView({
       // Reads the live state, not a render snapshot: effects may lag behind fast key presses.
       const live = controller.getState();
       if (e.key === 'z' || e.key === 'Z') {
-        if (live.status === 'active' || live.status === 'waiting' || live.status === 'finished') {
+        if (
+          live.status === 'active' ||
+          live.status === 'waiting' ||
+          live.status === 'roundBreak' ||
+          live.status === 'finished'
+        ) {
           if (live.canUndo && live.saveError === null) {
             e.preventDefault();
             void controller.undo().then(markUndone);
@@ -445,7 +546,10 @@ function SessionView({
 
   const errorCode = state.status === 'error' ? state.code : null;
   const saveError =
-    state.status === 'active' || state.status === 'waiting' || state.status === 'finished'
+    state.status === 'active' ||
+    state.status === 'waiting' ||
+    state.status === 'roundBreak' ||
+    state.status === 'finished'
       ? state.saveError
       : null;
   const errorObject = useMemo(() => (errorCode ? codeError(errorCode) : null), [errorCode]);
@@ -528,6 +632,18 @@ function SessionView({
             />
           )}
           <Waiting state={state} controller={controller} onUndone={markUndone} />
+        </>
+      )}
+      {state.status === 'roundBreak' && (
+        <>
+          {saveError && saveErrorObject && (
+            <ErrorPanel
+              error={saveErrorObject}
+              lead={t('study.saveFailed')}
+              onRetry={() => void controller.retrySave()}
+            />
+          )}
+          <RoundBreak state={state} controller={controller} onUndone={markUndone} />
         </>
       )}
       {state.status === 'active' && (

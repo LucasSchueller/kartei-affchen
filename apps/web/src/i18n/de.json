@@ -202,7 +202,7 @@
       "recommended": "Empfohlen"
     },
     "progress": "Karte {{position}} von {{total}}",
-    "round": "Fehlerrunde {{round}}",
+    "round": "Wiederholungsrunde {{round}}",
     "openFailures_one": "{{count}} Fehler offen",
     "openFailures_other": "{{count}} Fehler offen",
     "undo": "Rückgängig",
@@ -241,7 +241,24 @@
     },
     "progressLabel": "Fortschritt der Sitzung",
     "check": "Prüfen",
-    "revealAll": "Alle aufdecken"
+    "revealAll": "Alle aufdecken",
+    "openSteps_one": "{{count}} Lernschritt offen",
+    "openSteps_other": "{{count}} Lernschritte offen",
+    "wait": {
+      "pull": "Jetzt trotzdem wiederholen",
+      "end": "Für heute beenden"
+    },
+    "roundBreak": {
+      "title_one": "Runde {{round}}: {{count}} Karte",
+      "title_other": "Runde {{round}}: {{count}} Karten",
+      "hint": "Du kannst jetzt aufhören. Die Karten, die du nicht wusstest, bleiben für „Nur Fehler“ erhalten.",
+      "continue": "Weiter",
+      "done": "Für heute fertig"
+    },
+    "dismiss": {
+      "hint": "Morgen noch einmal lernen bringt mehr.",
+      "action": "Für heute raus"
+    }
   },
   "cardTypes": {
     "basic": {
@@ -514,8 +531,8 @@
         "label": "Wiederholung nach so vielen Karten"
       },
       "learningSteps": {
-        "label": "Lernschritte",
-        "hint": "Zahl und Einheit, mit Komma getrennt, zum Beispiel 1m, 10m (m, h, d)."
+        "label": "Lernschritte (FSRS)",
+        "hint": "Zahl und Einheit, mit Komma getrennt, zum Beispiel 1m, 10m (m, h, d). Schritte ab 12 Stunden verschlechtern die Planung."
       },
       "mistakesScope": {
         "label": "Fehler aus"
@@ -560,6 +577,14 @@
       },
       "buryRelated": {
         "label": "Verwandte Karten am selben Tag zurückstellen"
+      },
+      "sessionSteps": {
+        "label": "Lernschritte in der Sitzung",
+        "hint": "Nur für „Mit Lernschritten“. Leer lassen, dann gelten die Lernschritte oben."
+      },
+      "learnAhead": {
+        "label": "Vorziehen bis",
+        "hint": "Ist sonst nichts mehr zu tun, werden Lernkarten bis zu dieser Zeit früher gezeigt, zum Beispiel 20m."
       }
     },
     "option": {
