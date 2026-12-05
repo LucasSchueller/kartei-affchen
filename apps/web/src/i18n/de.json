@@ -5,6 +5,66 @@
   },
   "update": {
     "available": "Eine neue Version ist bereit.",
-    "reload": "Neu laden"
+    "reload": "Neu laden",
+    "databaseChanged": "Die lokale Datenbank wurde in einem anderen Tab aktualisiert. Bitte neu laden."
+  },
+  "common": {
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "back": "Zurück zu den Stapeln"
+  },
+  "store": {
+    "loading": "Wird geladen …",
+    "error": "Der lokale Speicher konnte nicht geöffnet werden.",
+    "retry": "Erneut versuchen"
+  },
+  "route": {
+    "notFound": "Diese Seite gibt es nicht."
+  },
+  "color": {
+    "amber": "Bernstein",
+    "red": "Rot",
+    "green": "Grün",
+    "teal": "Petrol",
+    "blue": "Blau",
+    "violet": "Violett",
+    "pink": "Rosa",
+    "gray": "Grau"
+  },
+  "deck": {
+    "title": "Stapel",
+    "new": "Neuer Stapel",
+    "newTitle": "Neuer Stapel",
+    "newChildTitle": "Neuer Unterstapel",
+    "editTitle": "Stapel bearbeiten",
+    "empty": "Noch keine Stapel. Lege den ersten an.",
+    "error": "Die Änderung konnte nicht gespeichert werden.",
+    "name": "Name",
+    "color": "Farbe",
+    "colorHex": "Eigene Farbe (Hex)",
+    "colorHexPlaceholder": "#rrggbb",
+    "colorInvalid": "Bitte einen Hex-Wert wie #1d4ed8 eingeben.",
+    "noColor": "Keine Farbe",
+    "icon": "Symbol",
+    "level": "Ebene {{level}}",
+    "drag": "{{name}} verschieben",
+    "moveUp": "{{name}} nach oben",
+    "moveDown": "{{name}} nach unten",
+    "outdent": "{{name}} ausrücken",
+    "indent": "{{name}} einrücken",
+    "addChild": "Unterstapel zu {{name}} anlegen",
+    "edit": "{{name}} bearbeiten",
+    "delete": "{{name}} löschen",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "deleteBody": "Der Stapel, seine Unterstapel und alle Karten darin werden gelöscht.",
+    "deleteConfirm": "Löschen",
+    "notFound": "Dieser Stapel existiert nicht (mehr).",
+    "dnd": {
+      "instructions": "Mit Leertaste aufnehmen, mit den Pfeiltasten bewegen, mit Leertaste ablegen, mit Escape abbrechen.",
+      "start": "{{name}} aufgenommen.",
+      "over": "{{name}} liegt über {{target}}.",
+      "end": "{{name}} abgelegt.",
+      "cancel": "Verschieben von {{name}} abgebrochen."
+    }
   }
 }
