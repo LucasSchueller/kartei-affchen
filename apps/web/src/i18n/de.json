@@ -101,6 +101,12 @@
   },
   "deck": {
     "title": "Stapel",
+    "greeting": "Hallo!",
+    "dueToday_one": "{{count}} Karte heute fällig",
+    "dueToday_other": "{{count}} Karten heute fällig",
+    "dueNone": "Heute ist nichts fällig",
+    "editMode": "Bearbeiten",
+    "editDone": "Fertig",
     "new": "Neuer Stapel",
     "newTitle": "Neuer Stapel",
     "newChildTitle": "Neuer Unterstapel",
@@ -150,7 +156,7 @@
     "saveFailed": "Die Bewertung konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
     "start": "Lernen",
     "startDeck": "{{name}} lernen",
-    "counts": "{{due}} fällig, {{new}} neu",
+    "counts": "{{due}} fällig · {{new}} neu",
     "interval": {
       "minutes": "{{count}} Min.",
       "hours": "{{count}} Std.",
@@ -428,8 +434,17 @@
   "nav": {
     "label": "Hauptnavigation",
     "decks": "Stapel",
+    "settings": "Einstellungen"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "appearance": "Darstellung",
+    "mascot": "Äffchen",
+    "more": "Mehr",
     "presets": "Presets",
-    "errorReport": "Fehlerbericht"
+    "presetsHint": "Lerneinstellungen für Stapel bündeln",
+    "errorReport": "Fehlerbericht",
+    "errorReportHint": "Fehler ansehen, kopieren oder herunterladen"
   },
   "mascot": {
     "show": "Äffchen anzeigen"

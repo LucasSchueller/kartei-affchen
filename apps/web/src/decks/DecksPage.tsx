@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { buildDeckTree, type Deck, type Id } from '@kartei/core';
+import { Icon } from '@kartei/ui';
 import { Mascot } from '../theme/mascot';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
@@ -43,9 +43,17 @@ export function DecksPage() {
   const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [minute]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [error, setError] = useState(false);
+  const [editMode, setEditMode] = useState(false);
 
   const decks = useMemo(() => (live.status === 'ready' ? live.value : NO_DECKS), [live]);
   const roots = useMemo(() => buildDeckTree(decks), [decks]);
+  const dueToday = useMemo(
+    () =>
+      counts.status === 'ready'
+        ? roots.reduce((sum, root) => sum + (counts.value.get(root.deck.id)?.due ?? 0), 0)
+        : 0,
+    [counts, roots],
+  );
   const byId = useMemo(() => new Map(decks.map((d) => [d.id, d])), [decks]);
 
   async function run(action: () => Promise<unknown>) {
@@ -95,18 +103,39 @@ export function DecksPage() {
 
   return (
     <section className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <Mascot mood="joy" size={88} label={t('aeffchen.joy')} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h2 className="text-2xl font-semibold">{t('deck.greeting')}</h2>
+          {counts.status === 'ready' && (
+            <p className="text-secondary" data-testid="due-today">
+              {dueToday === 0 ? t('deck.dueNone') : t('deck.dueToday', { count: dueToday })}
+            </p>
+          )}
+        </div>
+      </div>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-2xl font-semibold">{t('deck.title')}</h2>
-        <Link to="/presets" className="ka-link">
-          {t('presets.link')}
-        </Link>
-        <button
-          type="button"
-          onClick={() => setDialog({ kind: 'create', parentId: null })}
-          className="ka-btn ka-btn--primary"
-        >
-          {t('deck.new')}
-        </button>
+        <h3 className="text-xl font-semibold">{t('deck.title')}</h3>
+        <div className="flex gap-2">
+          {roots.length > 0 && (
+            <button
+              type="button"
+              aria-pressed={editMode}
+              onClick={() => setEditMode((v) => !v)}
+              className="ka-btn ka-btn--glass ka-btn--compact"
+            >
+              {editMode ? t('deck.editDone') : t('deck.editMode')}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setDialog({ kind: 'create', parentId: null })}
+            className="ka-btn ka-btn--primary ka-btn--compact"
+          >
+            <Icon name="plus" size={18} />
+            {t('deck.new')}
+          </button>
+        </div>
       </div>
       {error && (
         <p role="alert" className="ka-notice ka-notice--error text-danger">
@@ -123,6 +152,7 @@ export function DecksPage() {
       {roots.length > 0 && (
         <DeckTree
           roots={roots}
+          editMode={editMode}
           {...(counts.status === 'ready' ? { counts: counts.value } : {})}
           onMove={move}
           onKeyboardMove={(id: Id, action: KeyboardMove) => {

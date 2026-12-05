@@ -24,6 +24,7 @@ test('create decks, nest them and keep the tree after a reload (offline-first)',
   await createDeck(page, 'Pharmakologie');
 
   // Sub-deck via the add button.
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
   await page.getByRole('button', { name: 'Unterstapel zu Anatomie anlegen' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Herz');
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();

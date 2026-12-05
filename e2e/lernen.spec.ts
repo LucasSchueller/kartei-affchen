@@ -91,7 +91,7 @@ test('study a card by keyboard, the rating is stored and survives a reload', asy
 
   await seedCard(page, deckId, 'Hauptstadt von Deutschland?', '**Berlin**');
   await page.reload();
-  await expect(page.getByText('0 fällig, 1 neu')).toBeVisible();
+  await expect(page.getByText('0 fällig · 1 neu')).toBeVisible();
 
   await page.getByRole('link', { name: 'Anatomie lernen' }).click();
   await expect(page).toHaveURL(new RegExp(`/study/${deckId}$`));

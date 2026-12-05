@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pill } from '@kartei/ui';
+import { Icon, deckStyleVars, type IconName } from '@kartei/ui';
 import { Link } from '@tanstack/react-router';
 import {
   DndContext,
@@ -42,11 +42,13 @@ export interface DeckTreeProps {
   onAddChild: (id: Id) => void;
   onEdit: (id: Id) => void;
   onDelete: (id: Id) => void;
+  /** Edit mode shows handle, move, add, edit and delete controls; otherwise only learning. */
+  editMode: boolean;
   /** Due and new cards per deck (subtree); hidden while missing. */
   counts?: ReadonlyMap<Id, { due: number; new: number }>;
 }
 
-const buttonClass = 'ka-btn ka-btn--secondary ka-btn--compact';
+const buttonClass = 'ka-btn ka-btn--secondary ka-btn--compact ka-btn--icon';
 
 export function DeckTree(props: DeckTreeProps) {
   const { t } = useTranslation();
@@ -139,6 +141,7 @@ interface DeckRowProps extends DeckTreeProps {
 function DeckRow({
   item,
   depth,
+  editMode,
   onKeyboardMove,
   canKeyboardMove,
   onAddChild,
@@ -158,7 +161,8 @@ function DeckRow({
   } = useSortable({ id: item.id });
   const { deck } = item;
   const name = deck.name;
-  function move(action: KeyboardMove, glyph: string, label: string) {
+  const count = counts?.get(item.id);
+  function move(action: KeyboardMove, icon: IconName, label: string) {
     return (
       <button
         type="button"
@@ -167,7 +171,7 @@ function DeckRow({
         aria-label={t(label, { name })}
         onClick={() => onKeyboardMove(item.id, action)}
       >
-        {glyph}
+        <Icon name={icon} />
       </button>
     );
   }
@@ -181,71 +185,86 @@ function DeckRow({
         transform: CSS.Translate.toString(transform),
         transition,
         marginLeft: depth * INDENT_WIDTH,
-        borderLeftColor: deck.color ?? '#d6d3d1',
         opacity: isDragging ? 0.6 : 1,
       }}
-      className="ka-card flex flex-wrap items-center gap-2 border-l-8 px-3 py-2"
+      className="ka-card flex flex-wrap items-center gap-3 px-3 py-3"
     >
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        className={`${buttonClass} cursor-grab touch-none`}
-        aria-label={t('deck.drag', { name })}
-        {...attributes}
-        {...listeners}
-      >
-        ⠿
-      </button>
-      {deck.icon && <span aria-hidden="true">{deck.icon}</span>}
-      <Link
-        to="/decks/$deckId"
-        params={{ deckId: item.id }}
-        className="min-w-0 flex-[1_1_10rem] truncate font-medium hover:underline"
-      >
-        {name}
-      </Link>
-      <span className="sr-only">{t('deck.level', { level: depth + 1 })}</span>
-      {counts?.get(item.id) && (
-        <Pill deckColor={deck.color} data-testid="deck-counts">
-          {t('study.counts', { due: counts.get(item.id)?.due, new: counts.get(item.id)?.new })}
-        </Pill>
+      {editMode && (
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          className={`${buttonClass} cursor-grab touch-none`}
+          aria-label={t('deck.drag', { name })}
+          {...attributes}
+          {...listeners}
+        >
+          <Icon name="grip" />
+        </button>
       )}
-      <Link
-        to="/study/$deckId"
-        params={{ deckId: item.id }}
-        className="ka-btn ka-btn--primary ka-btn--compact"
-        aria-label={t('study.startDeck', { name })}
+      <span
+        aria-hidden="true"
+        className="ka-deck-dot flex size-10 items-center justify-center text-[var(--ka-on-primary)]"
+        style={deck.color ? deckStyleVars(deck.color) : undefined}
       >
-        {t('study.start')}
-      </Link>
-      {move('up', '↑', 'deck.moveUp')}
-      {move('down', '↓', 'deck.moveDown')}
-      {move('outdent', '←', 'deck.outdent')}
-      {move('indent', '→', 'deck.indent')}
-      <button
-        type="button"
-        className={buttonClass}
-        aria-label={t('deck.addChild', { name })}
-        onClick={() => onAddChild(item.id)}
-      >
-        ＋
-      </button>
-      <button
-        type="button"
-        className={buttonClass}
-        aria-label={t('deck.edit', { name })}
-        onClick={() => onEdit(item.id)}
-      >
-        ✎
-      </button>
-      <button
-        type="button"
-        className={buttonClass}
-        aria-label={t('deck.delete', { name })}
-        onClick={() => onDelete(item.id)}
-      >
-        🗑
-      </button>
+        {deck.icon ?? <Icon name="stacks" />}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Link
+          to="/decks/$deckId"
+          params={{ deckId: item.id }}
+          className="truncate text-lg font-medium hover:underline"
+        >
+          {name}
+        </Link>
+        <span className="sr-only">{t('deck.level', { level: depth + 1 })}</span>
+        {count && (
+          <span className="text-sm text-muted" data-testid="deck-counts">
+            {t('study.counts', { due: count.due, new: count.new })}
+          </span>
+        )}
+      </div>
+      {!editMode && (
+        <Link
+          to="/study/$deckId"
+          params={{ deckId: item.id }}
+          className="ka-btn ka-btn--primary ka-btn--compact"
+          aria-label={t('study.startDeck', { name })}
+        >
+          {t('study.start')}
+        </Link>
+      )}
+      {editMode && (
+        <div className="flex basis-full flex-wrap gap-2">
+          {move('up', 'up', 'deck.moveUp')}
+          {move('down', 'down', 'deck.moveDown')}
+          {move('outdent', 'left', 'deck.outdent')}
+          {move('indent', 'right', 'deck.indent')}
+          <button
+            type="button"
+            className={buttonClass}
+            aria-label={t('deck.addChild', { name })}
+            onClick={() => onAddChild(item.id)}
+          >
+            <Icon name="plus" />
+          </button>
+          <button
+            type="button"
+            className={buttonClass}
+            aria-label={t('deck.edit', { name })}
+            onClick={() => onEdit(item.id)}
+          >
+            <Icon name="edit" />
+          </button>
+          <button
+            type="button"
+            className={buttonClass}
+            aria-label={t('deck.delete', { name })}
+            onClick={() => onDelete(item.id)}
+          >
+            <Icon name="trash" />
+          </button>
+        </div>
+      )}
     </li>
   );
 }
