@@ -10,6 +10,7 @@ import {
 export type FieldKey =
   | 'selection'
   | 'order'
+  | 'orderDue'
   | 'subdeckMode'
   | 'failedHandling'
   | 'failedAfterN'
@@ -32,7 +33,16 @@ export type FieldKey =
   | 'buryRelated';
 
 export type FieldKind =
-  'enum' | 'bool' | 'int' | 'optInt' | 'percent' | 'steps' | 'step' | 'tiers' | 'filter';
+  | 'enum'
+  | 'orderDue'
+  | 'bool'
+  | 'int'
+  | 'optInt'
+  | 'percent'
+  | 'steps'
+  | 'step'
+  | 'tiers'
+  | 'filter';
 export type GroupKey = 'session' | 'rating' | 'planning' | 'display';
 
 export interface FieldDef {
@@ -45,6 +55,17 @@ export interface FieldDef {
   /** Hidden when the dependent choice does not apply (Konzept 4.2). */
   visible?: (s: Partial<PresetSettings>) => boolean;
 }
+
+/** `order-subdeckMode` pairs offered for due cards (ADR 0013 section 7). */
+export const ORDER_DUE_OPTIONS = [
+  'due-mixed',
+  'due-sequential',
+  'fixed-sequential',
+  'fixed-mixed',
+  'random-mixed',
+  'random-sequential',
+  'interleaved-mixed',
+] as const;
 
 export const FIELDS: readonly FieldDef[] = [
   {
@@ -74,6 +95,13 @@ export const FIELDS: readonly FieldDef[] = [
     options: ['fixed', 'random', 'interleaved', 'due'],
   },
   { key: 'subdeckMode', group: 'session', kind: 'enum', options: ['sequential', 'mixed'] },
+  {
+    key: 'orderDue',
+    group: 'session',
+    kind: 'orderDue',
+    options: ORDER_DUE_OPTIONS,
+    visible: (s) => s.selection === 'due',
+  },
   {
     key: 'failedHandling',
     group: 'session',
@@ -146,6 +174,10 @@ export function toDraft(def: FieldDef, value: unknown): Draft {
       return value === true;
     case 'enum':
       return typeof value === 'string' ? value : '';
+    case 'orderDue': {
+      const v = value as { order?: string; subdeckMode?: string } | undefined;
+      return v?.order && v.subdeckMode ? `${v.order}-${v.subdeckMode}` : '';
+    }
     case 'int':
     case 'optInt':
       return typeof value === 'number' ? String(value) : '';
@@ -211,6 +243,11 @@ export function parseDraft(def: FieldDef, draft: Draft, allowEmpty = true): Pars
       if (steps.length === 0) return fail('stepsEmpty');
       if (!steps.every((s) => /^[1-9]\d*[mhd]$/.test(s))) return fail('steps');
       value = steps;
+      break;
+    }
+    case 'orderDue': {
+      const [order, subdeckMode] = draftText(draft).split('-');
+      value = { order, subdeckMode };
       break;
     }
     case 'step': {

@@ -78,6 +78,7 @@ export function SettingField({
   let control: ReactNode;
   switch (def.kind) {
     case 'enum':
+    case 'orderDue':
       control = (
         <select
           id={id}

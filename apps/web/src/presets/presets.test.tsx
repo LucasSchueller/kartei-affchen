@@ -19,6 +19,14 @@ const def = (key: string) => {
 };
 
 describe('parseDraft', () => {
+  it('maps the order for due cards to order and subdeckMode', () => {
+    expect(parseDraft(def('orderDue'), 'fixed-sequential')).toEqual({
+      ok: true,
+      value: { order: 'fixed', subdeckMode: 'sequential' },
+    });
+    expect(parseDraft(def('orderDue'), 'zigzag-mixed').ok).toBe(false);
+  });
+
   it('accepts valid learning steps and rejects malformed ones', () => {
     expect(parseDraft(def('learningSteps'), '1m, 10m, 1d')).toEqual({
       ok: true,
