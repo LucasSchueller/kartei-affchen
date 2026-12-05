@@ -1,0 +1,56 @@
+# Smoke-Test des Images (ADR 0004): App aus lokalem Image plus Postgres, nichts bleibt erhalten.
+# Gestartet von scripts/smoke.sh, das die Passwörter zufällig als Umgebungsvariablen setzt:
+#   SMOKE_OWNER_PASSWORD, SMOKE_DATABASE_URL, SMOKE_DATABASE_MIGRATION_URL, SMOKE_AUTH_SECRET
+# Die Geheimnisse gelangen als Compose-Secrets (Quelle: Umgebungsvariable) in /run/secrets,
+# damit der _FILE-Weg der Konfiguration mitgetestet wird. Nichts davon ist committet.
+
+name: kartei-smoke
+
+services:
+  app:
+    image: ${APP_IMAGE:-kartei-affchen:local}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      BASE_URL: "http://localhost:3000"
+      TRUSTED_PROXIES: "127.0.0.1"
+      MEDIA_DIR: "/data/media"
+      DATABASE_URL_FILE: /run/secrets/database_url
+      DATABASE_MIGRATION_URL_FILE: /run/secrets/database_migration_url
+      AUTH_SECRET_FILE: /run/secrets/auth_secret
+    secrets:
+      - database_url
+      - database_migration_url
+      - auth_secret
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "dist/healthcheck.js"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: kartei
+      POSTGRES_USER: kartei_owner
+      POSTGRES_PASSWORD: ${SMOKE_OWNER_PASSWORD:?set by scripts/smoke.sh}
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kartei_owner -d kartei"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+secrets:
+  database_url:
+    environment: SMOKE_DATABASE_URL
+  database_migration_url:
+    environment: SMOKE_DATABASE_MIGRATION_URL
+  auth_secret:
+    environment: SMOKE_AUTH_SECRET
