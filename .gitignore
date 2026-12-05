@@ -1,0 +1,41 @@
+# Abhängigkeiten und Builds
+node_modules/
+dist/
+build/
+.turbo/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Umgebung und Geheimnisse
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Private Testdaten (nie committen, siehe CLAUDE.md)
+private/
+*.apkg
+*.colpkg
+*.anki2
+*.anki21
+*.anki21b
+*.lernpaket
+
+# Laufzeitdaten lokal
+data/
+media/
+pgdata/
+
+# Editor und System
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
+
+# Claude Code lokal
+.claude/settings.local.json
