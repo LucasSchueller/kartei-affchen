@@ -26,8 +26,10 @@ export const clozeType: CardTypeDefinition<ClozeFields> = {
   // Both sides carry the full text; `cloze.active` tells the renderer which clozes are hidden
   // on the front and revealed on the back. `single` (key `all`) reveals all clozes together.
   faces: (fields, card) => {
+    // Orphaned cards (key no longer generated) hide every cloze, so nothing is revealed.
     const m = NUMBERED_KEY.exec(card.key);
-    const active = m ? [Number(m[1])] : ('all' as const);
+    const known = generate(fields).some((s) => s.key === card.key);
+    const active = m && known ? [Number(m[1])] : ('all' as const);
     return { front: fields.text, back: fields.text, cloze: { active } };
   },
   validate: (fields) => {

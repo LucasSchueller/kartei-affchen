@@ -66,6 +66,15 @@ describe('cloze faces', () => {
       cloze: { active: [2] },
     });
   });
+  it('hides all clozes for an orphaned key such as a removed c2', () => {
+    const orphan = f('{{c1::x}} {{c3::y}}');
+    expect(clozeType.faces(orphan, { key: 'c2', ordinal: 2 }).cloze).toEqual({ active: 'all' });
+    expect(clozeType.faces(orphan, { key: 'bogus', ordinal: 9 }).cloze).toEqual({ active: 'all' });
+  });
+  it('ignores cloze numbers outside 1..999 in generateCards', () => {
+    expect(keys(f('{{c0::x}} {{c1000::y}} {{c1::z}}'))).toEqual(['c1']);
+    expect(keys(f('{{c0::x}} {{c1000::y}}'))).toEqual([]);
+  });
   it('activates all clozes for the single card', () => {
     expect(clozeType.faces(f(fields.text, 'single'), { key: 'all', ordinal: 1 }).cloze).toEqual({
       active: 'all',
