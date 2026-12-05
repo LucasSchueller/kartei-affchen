@@ -60,3 +60,7 @@ Booleans und `null` sind keine IndexedDB-Schlüssel, deshalb werden `deletedAt`,
 
 * Wenn Abfragen nach Stapel messbar zu langsam werden: abgeleitetes, nur lokales `deckId` an der Karte mit Index `[deckId+fsrs.due]` (eigene Migration).
 * M7 ergänzt Tabellen für Ausgangswarteschlange, Cursor und Feld-Uhren als Schema-Version 2 ff.
+
+## Bekannte Grenze (Nachtrag M1)
+
+`byIndex` liest ab 17 Schlüsseln einen sortierten Bereich `[min, max]` und filtert danach. Bei UUIDv7-Notiz-IDs umfasst der Bereich alle Karten aus der Zeitspanne, in der die Notizen des Teilbaums angelegt wurden. Bei gemischter Pflege mehrerer Stapel ist das praktisch ein Volltabellen-Scan (geschätzt 100 bis 300 ms bei 20 000 Karten), korrekt bleibt es durch das Filtern. `live`-Abos über diesen Bereich lösen bei fremden Kartenänderungen öfter neu aus. Ausweg, sobald es spürbar wird: lokales `deckId` an der Karte mit Index `[deckId+schedule.due]`.
