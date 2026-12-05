@@ -143,6 +143,40 @@ describe('study page session controller', () => {
     expect(screen.getByRole('button', { name: /^Rückgängig/ })).toBeEnabled();
   });
 
+  it('waiting screen: "show anyway" shows the card, "done for today" ends the session', async () => {
+    const make = async () => {
+      const deck = await allCardsDeck({ failedHandling: 'learningSteps', learningSteps: ['30m'] });
+      await addBasicNote(store, deck, 'Lernschritt', 'Antwort');
+      return deck;
+    };
+    const user = userEvent.setup();
+    const deck = await make();
+    await renderAt(`/study/${deck.id}`);
+    await user.click(await screen.findByRole('button', { name: 'Aufdecken' }));
+    await user.keyboard('1');
+    await user.click(await screen.findByRole('button', { name: 'Jetzt trotzdem wiederholen' }));
+    expect(await screen.findByText('Lernschritt')).toBeInTheDocument();
+    await user.keyboard(' 1');
+    await user.click(await screen.findByRole('button', { name: 'Für heute beenden' }));
+    expect(await screen.findByText('Geschafft!')).toBeInTheDocument();
+  });
+
+  it('offers "Für heute raus" after three failures of one card', async () => {
+    const deck = await allCardsDeck({ failedHandling: 'afterNCards', failedAfterN: 1 });
+    await addBasicNote(store, deck, 'Schwer', 'Antwort');
+    await renderAt(`/study/${deck.id}`);
+    const user = userEvent.setup();
+    expect(await screen.findByText('Schwer')).toBeInTheDocument();
+    for (let i = 0; i < 2; i++) {
+      await user.keyboard(' 1');
+      await waitFor(() => expect(screen.queryByTestId('study-back')).not.toBeInTheDocument());
+    }
+    expect(screen.queryByRole('button', { name: 'Für heute raus' })).not.toBeInTheDocument();
+    await user.keyboard(' 1');
+    await user.click(await screen.findByRole('button', { name: 'Für heute raus' }));
+    expect(await screen.findByText('Geschafft!')).toBeInTheDocument();
+  });
+
   it('offers five buttons for the confidence scheme', async () => {
     const deck = await allCardsDeck({ ratingScheme: 'confidence5' });
     await addBasicNote(store, deck, 'Frage', 'Antwort');

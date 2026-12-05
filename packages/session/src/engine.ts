@@ -291,8 +291,6 @@ export function undo(s: Session): { session: Session; target: { cardId: Id; logI
   }
   if (idx < 0) return null;
   const target = s.events[idx] as Extract<SessionEvent, { type: 'rate' }>;
-  const events = s.events.filter(
-    (e, i) => i < idx || (i > idx && !isTimeEvent(e)),
-  );
+  const events = s.events.filter((e, i) => i < idx || (i > idx && !isTimeEvent(e)));
   return { session: { ...s, events }, target: { cardId: target.cardId, logId: target.logId } };
 }
