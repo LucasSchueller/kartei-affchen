@@ -696,8 +696,9 @@ describe.each<EnvKind>(['memory', 'dexie'])('controller behaviour (%s store)', (
       reviews: {
         ...env.store.reviews,
         listByCard: async (id) => {
-          if (gated) await gate;
-          return env.store.reviews.listByCard(id);
+          if (!gated) return env.store.reviews.listByCard(id);
+          await gate;
+          return []; // undo target log "missing": the undo ends without a state change
         },
       },
     };
@@ -706,11 +707,12 @@ describe.each<EnvKind>(['memory', 'dexie'])('controller behaviour (%s store)', (
     await rateNow(env, c, 1);
     expect(c.getState().status).toBe('waiting');
     gated = true;
-    const undoing = c.undo(); // busy until the gate opens
+    const undoing = c.undo(); // busy until the gate opens; leaves the waiting state as it was
     env.setNow(env.now() + 61_000);
     c.tick(); // arrives while busy
     release();
-    expect(await undoing).toBe(true);
+    expect(await undoing).toBe(false);
+    // No further tick: the caught-up one must release the card.
     await vi.waitFor(() => expect(c.getState().status).toBe('active'));
     expect(frontOf(c.getState())).toBe('A');
   });
