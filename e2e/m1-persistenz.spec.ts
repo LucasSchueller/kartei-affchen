@@ -3,10 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
 
-const baseURL = 'http://127.0.0.1:4173';
 const chromiumPath = process.env['PLAYWRIGHT_CHROMIUM_PATH'];
 
-async function launch(userDataDir: string): Promise<BrowserContext> {
+async function launch(userDataDir: string, baseURL: string): Promise<BrowserContext> {
   return chromium.launchPersistentContext(userDataDir, {
     baseURL,
     ...(chromiumPath ? { executablePath: chromiumPath } : {}),
@@ -76,9 +75,10 @@ test.afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-test('M1 criterion: decks, cards and learning state survive closing and reopening the browser', async () => {
+test('M1 criterion: decks, cards and learning state survive closing and reopening the browser', async ({}, testInfo) => {
+  const baseURL = testInfo.project.use.baseURL!;
   const errors: string[] = [];
-  let context = await launch(dir);
+  let context = await launch(dir, baseURL);
   let page = await context.newPage();
   collectErrors(page, errors);
 
@@ -100,7 +100,7 @@ test('M1 criterion: decks, cards and learning state survive closing and reopenin
   // Really close the browser; only the profile directory remains.
   await context.close();
 
-  context = await launch(dir);
+  context = await launch(dir, baseURL);
   page = await context.newPage();
   collectErrors(page, errors);
   await page.goto('/decks');
@@ -135,9 +135,10 @@ test('M1 criterion: decks, cards and learning state survive closing and reopenin
   await context.close();
 });
 
-test('two tabs rate in parallel and no review log is lost', async () => {
+test('two tabs rate in parallel and no review log is lost', async ({}, testInfo) => {
+  const baseURL = testInfo.project.use.baseURL!;
   const errors: string[] = [];
-  const context = await launch(dir);
+  const context = await launch(dir, baseURL);
   const first = await context.newPage();
   collectErrors(first, errors);
   await setUp(first);
