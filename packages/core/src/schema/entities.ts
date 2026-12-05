@@ -12,6 +12,8 @@ import { PartialPresetSettingsSchema } from './settings.js';
 export const DeckSchema = z.looseObject({
   id: IdSchema,
   parentId: IdSchema.nullable(),
+  /** Hidden from the default tree, kept for history. */
+  archived: z.boolean().default(false),
   name: z.string().min(1),
   /** Fractional index, compare by code units. */
   position: z.string().min(1),
@@ -78,7 +80,7 @@ export const CardSchema = z.looseObject({
   subItems: z
     .record(
       z.string(),
-      z.object({
+      z.looseObject({
         lastFailed: IsoDateTimeSchema.optional(),
         failCount: z.number().int().nonnegative(),
       }),
@@ -110,6 +112,8 @@ export const ReviewLogSchema = z.looseObject({
   durationMs: z.number().int().nonnegative(),
   mode: z.enum(['scheduled', 'offSchedule', 'exam', 'retryRound']),
   countedForFsrs: z.boolean(),
+  /** 'review' = normal rating; 'manual' and 'reset' are reserved (ADR 0007). */
+  kind: z.enum(['review', 'manual', 'reset']).default('review'),
   failedSubItems: z.array(z.string()).optional(),
   fsrsBefore: CardScheduleSchema,
   fsrsAfter: CardScheduleSchema,
@@ -149,11 +153,15 @@ export type Source = z.infer<typeof SourceSchema>;
 export const LinkSchema = z.looseObject({
   id: IdSchema,
   fromNoteId: IdSchema,
-  to: z.object({
-    noteId: IdSchema.optional(),
-    deckId: IdSchema.optional(),
-    tag: z.string().optional(),
-  }),
+  to: z
+    .looseObject({
+      noteId: IdSchema.optional(),
+      deckId: IdSchema.optional(),
+      tag: z.string().optional(),
+    })
+    .refine((t) => t.noteId !== undefined || t.deckId !== undefined || t.tag !== undefined, {
+      message: 'link target needs noteId, deckId or tag',
+    }),
   kind: z.string().min(1),
   note: z.string().optional(),
   ...timestampShape,
@@ -164,6 +172,8 @@ export const GlossarySchema = z.looseObject({
   id: IdSchema,
   name: z.string().min(1),
   description: z.string().optional(),
+  /** Optional default source for entries of this glossary. */
+  defaultSourceId: IdSchema.optional(),
   ...timestampShape,
 });
 export type Glossary = z.infer<typeof GlossarySchema>;
@@ -186,7 +196,7 @@ export const ExamSchema = z.looseObject({
   id: IdSchema,
   name: z.string().min(1),
   date: IsoDateSchema,
-  scope: z.object({ deckIds: z.array(IdSchema), query: z.string().optional() }),
+  scope: z.looseObject({ deckIds: z.array(IdSchema), query: z.string().optional() }),
   targetRetention: z.number().min(0.7).max(0.99),
   ...timestampShape,
 });

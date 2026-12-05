@@ -61,6 +61,11 @@ Methoden (Details im Plan): `create`, `get`, `list`, `update(id, patch)`, `softD
 
 **Medien in M1.** Nur Schema `Media` und Dexie-Tabellen (`media`, `mediaBlobs`), keine Oberfläche. `packages/content` bekommt einen Resolver-Haken für `media:<id>`.
 
+**Nachtrag (Review A1).**
+* `DayPlan.id` ist deterministisch: `dayPlanIdFor(date)` = UUIDv5(Datum, fester Namespace). Zwei Geräte, die offline denselben Tag planen, erzeugen dieselbe ID statt Duplikate.
+* `ReviewLog.kind` (`'review' | 'manual' | 'reset'`, Standard `'review'`) bereitet die Protokollarten aus 0007 vor. `Deck.archived` (Standard `false`) und `Glossary.defaultSourceId` (optional) sind neu.
+* Alle verschachtelten Objekte sind ebenfalls `looseObject`; `Link.to` verlangt mindestens ein Ziel. Zeitpunkte und Lerntage werden als echte Kalenderdaten geprüft (nur UTC, genau drei Millisekundenstellen).
+
 ## Alternativen
 
 * Per-Feld-HLC schon in M1 speichern: kostet jede Schreiboperation, bringt ohne zweites Gerät keinen Informationsgewinn.

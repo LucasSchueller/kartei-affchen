@@ -18,6 +18,7 @@ import {
   SourceSchema,
   UserSettingsSchema,
   cardIdFor,
+  dayPlanIdFor,
   newId,
   nowIso,
   toJsonSchemas,
@@ -190,6 +191,67 @@ describe('schemas', () => {
     );
   });
 
+  it('keeps unknown fields in nested objects', () => {
+    const x = { future: 1 };
+    const link = LinkSchema.parse({
+      id: newId(),
+      fromNoteId: newId(),
+      to: { tag: 't', ...x },
+      kind: 'see',
+      ...ts,
+    });
+    expect((link.to as Record<string, unknown>)['future']).toBe(1);
+    const exam = ExamSchema.parse({
+      ...valid[13]![2](),
+      scope: { deckIds: [], ...x },
+    });
+    expect((exam.scope as Record<string, unknown>)['future']).toBe(1);
+    const settings = PresetSettingsSchema.parse({
+      ...DEFAULT_SETTINGS,
+      timer: { pomodoroWork: 25, pomodoroBreak: 5, ...x },
+    });
+    expect((settings.timer as Record<string, unknown>)['future']).toBe(1);
+    const card = CardSchema.parse({
+      ...valid[4]![2](),
+      subItems: { a: { failCount: 1, ...x } },
+    });
+    expect((card.subItems?.['a'] as Record<string, unknown>)['future']).toBe(1);
+  });
+
+  it('Link.to needs at least one target', () => {
+    const link = { id: newId(), fromNoteId: newId(), kind: 'see', ...ts };
+    expect(LinkSchema.safeParse({ ...link, to: {} }).success).toBe(false);
+    expect(LinkSchema.safeParse({ ...link, to: { deckId: newId() } }).success).toBe(true);
+  });
+
+  it('validates real calendar dates and UTC-only timestamps', () => {
+    const deck = valid[0]![2]();
+    expect(DeckSchema.safeParse({ ...deck, createdAt: '2026-02-30T10:00:00.000Z' }).success).toBe(
+      false,
+    );
+    expect(
+      DeckSchema.safeParse({ ...deck, createdAt: '2026-12-05T10:00:00.000+01:00' }).success,
+    ).toBe(false);
+    expect(DeckSchema.safeParse({ ...deck, createdAt: '2026-12-05T10:00:00Z' }).success).toBe(
+      false,
+    );
+    const exam = valid[13]![2]();
+    expect(ExamSchema.safeParse({ ...exam, date: '2027-02-31' }).success).toBe(false);
+  });
+
+  it('applies defaults for Deck.archived and ReviewLog.kind', () => {
+    expect(DeckSchema.parse(valid[0]![2]()).archived).toBe(false);
+    expect(ReviewLogSchema.parse(valid[6]![2]()).kind).toBe('review');
+    expect(ReviewLogSchema.safeParse({ ...valid[6]![2](), kind: 'reset' }).success).toBe(true);
+    expect(ReviewLogSchema.safeParse({ ...valid[6]![2](), kind: 'x' }).success).toBe(false);
+  });
+
+  it('Glossary accepts an optional default source', () => {
+    expect(GlossarySchema.safeParse({ ...valid[11]![2](), defaultSourceId: newId() }).success).toBe(
+      true,
+    );
+  });
+
   it('ReviewLog has no updatedAt/deletedAt', () => {
     expect(ReviewLogSchema.shape).not.toHaveProperty('updatedAt');
     expect(ReviewLogSchema.shape).not.toHaveProperty('deletedAt');
@@ -210,6 +272,18 @@ describe('ids and time', () => {
     expect(cardIdFor(note, 'c1')).not.toBe(cardIdFor(note, 'c2'));
     expect(cardIdFor(note, 'c1')).not.toBe(cardIdFor(newId(), 'c1'));
     expect(cardIdFor(note, '0')[14]).toBe('5');
+  });
+
+  it('cardIdFor matches a fixed reference value', () => {
+    expect(cardIdFor('0190a000-0000-7000-8000-000000000000', 'c1')).toBe(
+      '818daf9f-4774-5571-bbd6-134adabb44da',
+    );
+  });
+
+  it('dayPlanIdFor is stable per date and differs between dates', () => {
+    expect(dayPlanIdFor('2027-01-31')).toBe(dayPlanIdFor('2027-01-31'));
+    expect(dayPlanIdFor('2027-01-31')).not.toBe(dayPlanIdFor('2027-02-01'));
+    expect(dayPlanIdFor('2027-01-31')[14]).toBe('5');
   });
 
   it('nowIso formats with ms and accepts a clock', () => {

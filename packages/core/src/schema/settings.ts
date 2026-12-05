@@ -22,7 +22,7 @@ export const PresetSettingsSchema = z.looseObject({
   studyLinkedOnFail: z.boolean(),
   buryRelated: z.boolean(),
   timer: z
-    .object({ pomodoroWork: z.number().positive(), pomodoroBreak: z.number().positive() })
+    .looseObject({ pomodoroWork: z.number().positive(), pomodoroBreak: z.number().positive() })
     .nullable(),
   fsrsParams: z.array(z.number()).optional(),
 });
