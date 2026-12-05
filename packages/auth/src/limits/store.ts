@@ -44,7 +44,7 @@ export function createAuthLimiter(o: { db: Db; secret: string; now?: () => Date 
 
     async hit(rule, rawKey) {
       // The rule name in the key keeps counters of different rules apart.
-      const rowKey = `${rule.name}:${hmacHex(key, rawKey)}`;
+      const rowKey = `${rule.name}:${hmacHex(key, rawKey.trim().toLowerCase())}`;
       const res = await db.execute<{ hits: number; retry: number }>(sql`
         INSERT INTO auth_rate_limit AS r (key, window_start, hits)
         VALUES (${rowKey}, now(), 1)

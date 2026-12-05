@@ -8,7 +8,8 @@ export const PASSWORD_MAX = 128;
 export type PasswordProblem = 'too_short' | 'too_long' | 'common';
 
 /** Checks a new password against the length limits and the embedded list of common passwords. */
-export function checkPasswordPolicy(password: string): PasswordProblem | null {
+export function checkPasswordPolicy(rawPassword: string): PasswordProblem | null {
+  const password = rawPassword.normalize('NFC');
   const length = [...password].length;
   if (length < PASSWORD_MIN) return 'too_short';
   if (length > PASSWORD_MAX) return 'too_long';
@@ -42,13 +43,32 @@ const nativeCore: HashCore = {
   verify: (hash, password) => argonVerify(hash, password),
 };
 
+/** Thrown when too many hash operations are waiting; callers map it to a 429 style answer. */
+export class PasswordBusyError extends Error {
+  readonly code = 'busy';
+  constructor() {
+    super('password hasher is busy');
+    this.name = 'PasswordBusyError';
+  }
+}
+
 export function createPasswordHasher(
-  o: { concurrency?: number; params?: Argon2Params; core?: HashCore } = {},
+  o: {
+    concurrency?: number;
+    /** Maximum number of waiting operations; more are rejected at once. */
+    maxQueue?: number;
+    /** Maximum wait for a free slot in ms. */
+    maxWaitMs?: number;
+    params?: Argon2Params;
+    core?: HashCore;
+  } = {},
 ): PasswordHasher {
   const concurrency = o.concurrency ?? 2;
   if (!Number.isInteger(concurrency) || concurrency < 1) {
     throw new Error('concurrency must be a positive integer');
   }
+  const maxQueue = o.maxQueue ?? 32;
+  const maxWaitMs = o.maxWaitMs ?? 10_000;
   const params = o.params ?? ARGON2_PARAMS;
   const core = o.core ?? nativeCore;
 
@@ -57,7 +77,19 @@ export function createPasswordHasher(
   async function limited<T>(fn: () => Promise<T>): Promise<T> {
     // A finishing task hands its slot directly to the next waiter, so `active` stays accurate.
     if (active >= concurrency) {
-      await new Promise<void>((resolve) => waiting.push(resolve));
+      if (waiting.length >= maxQueue) throw new PasswordBusyError();
+      await new Promise<void>((resolve, reject) => {
+        const wake = (): void => {
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(() => {
+          const i = waiting.indexOf(wake);
+          if (i >= 0) waiting.splice(i, 1);
+          reject(new PasswordBusyError());
+        }, maxWaitMs);
+        waiting.push(wake);
+      });
     } else {
       active += 1;
     }
@@ -71,19 +103,22 @@ export function createPasswordHasher(
   }
 
   return {
-    async hash(password) {
+    async hash(rawPassword) {
+      const password = rawPassword.normalize('NFC');
       const length = [...password].length;
       if (length < PASSWORD_MIN || length > PASSWORD_MAX) {
         throw new RangeError(`password must have ${PASSWORD_MIN} to ${PASSWORD_MAX} characters`);
       }
       return limited(() => core.hash(password, params));
     },
-    async verify(hash, password) {
+    async verify(hash, rawPassword) {
+      const password = rawPassword.normalize('NFC');
       // Overlong input is rejected without Argon2 cost (cheap DoS guard).
       if ([...password].length > PASSWORD_MAX) return false;
       try {
         return await limited(() => core.verify(hash, password));
-      } catch {
+      } catch (err) {
+        if (err instanceof PasswordBusyError) throw err;
         // A malformed hash string counts as a failed check.
         return false;
       }

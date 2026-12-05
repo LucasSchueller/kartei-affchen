@@ -37,6 +37,14 @@ describe('auth limiter on Postgres', () => {
     }
   });
 
+  it('counts address keys case- and whitespace-insensitively', async () => {
+    const rule = RULES.forgotAccount; // 3 per hour
+    await limiter.hit(rule, 'A@x.org');
+    await limiter.hit(rule, ' a@x.org');
+    await limiter.hit(rule, 'a@X.ORG ');
+    expect((await limiter.hit(rule, 'a@x.org')).allowed).toBe(false);
+  });
+
   it('starts a new window after expiry', async () => {
     const rule = RULES.forgotIp; // 5 per hour
     for (let i = 0; i < 6; i++) await limiter.hit(rule, '203.0.113.7');

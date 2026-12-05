@@ -4,6 +4,7 @@ import {
   createPasswordHasher,
   PASSWORD_MAX,
   PASSWORD_MIN,
+  PasswordBusyError,
   type HashCore,
 } from './password.js';
 
@@ -75,5 +76,61 @@ describe('checkPasswordPolicy', () => {
     expect(checkPasswordPolicy('x'.repeat(PASSWORD_MAX + 1))).toBe('too_long');
     expect(checkPasswordPolicy('Password123')).toBe('common');
     expect(checkPasswordPolicy('12345678')).toBe('common');
+  });
+});
+
+describe('password hasher under load and normalization', () => {
+  it('rejects a flood beyond the queue limit and works normally afterwards', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const core: HashCore = {
+      hash: () => Promise.resolve('h'),
+      verify: async () => {
+        await gate;
+        return true;
+      },
+    };
+    const h = createPasswordHasher({ core, concurrency: 1, maxQueue: 2, maxWaitMs: 5000 });
+    const calls = Array.from({ length: 6 }, () =>
+      h.verify('h', 'longenough').then(
+        () => 'ok',
+        (e: unknown) => (e instanceof PasswordBusyError ? 'busy' : 'other'),
+      ),
+    );
+    // 1 running + 2 queued are accepted, the other 3 are rejected immediately
+    await new Promise((r) => setTimeout(r, 20));
+    release();
+    const results = await Promise.all(calls);
+    expect(results.filter((r) => r === 'busy')).toHaveLength(3);
+    expect(results.filter((r) => r === 'ok')).toHaveLength(3);
+    expect(await h.verify('h', 'longenough')).toBe(true);
+  });
+
+  it('rejects waiters after the wait limit', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const core: HashCore = {
+      hash: () => Promise.resolve('h'),
+      verify: async () => {
+        await gate;
+        return true;
+      },
+    };
+    const h = createPasswordHasher({ core, concurrency: 1, maxWaitMs: 20 });
+    const first = h.verify('h', 'longenough');
+    await expect(h.verify('h', 'longenough')).rejects.toBeInstanceOf(PasswordBusyError);
+    release();
+    expect(await first).toBe(true);
+    expect(await h.verify('h', 'longenough')).toBe(true);
+  });
+
+  it('treats NFC and NFD forms of the same password as equal', async () => {
+    const hasher = createPasswordHasher({ params: { memoryCost: 8, timeCost: 1, parallelism: 1 } });
+    const nfc = 'Gr\u00fc\u00dfe-M\u00e4use';
+    const nfd = nfc.normalize('NFD');
+    expect(nfd).not.toBe(nfc);
+    const hash = await hasher.hash(nfd);
+    expect(await hasher.verify(hash, nfc)).toBe(true);
+    expect(checkPasswordPolicy(nfd)).toBe(checkPasswordPolicy(nfc));
   });
 });
