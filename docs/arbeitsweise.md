@@ -11,7 +11,7 @@ Der Koordinator plant, verteilt, prüft und dokumentiert. Er schreibt selbst nur
 - das Second Brain in `docs/brain/` jederzeit den aktuellen Stand zeigt,
 - der Server-Koordinator rechtzeitig weiß, was der Server liefern muss (Abschnitt 6).
 
-Lucas ist Auftraggeber und Bote zwischen den beiden Koordinatoren. Fragen an Lucas sammeln sich in `docs/brain/offene-fragen.md` und werden gebündelt gestellt, nicht einzeln zwischendurch.
+Lucas ist Auftraggeber und Bote zwischen den beiden Koordinatoren. Befehle, die Lucas selbst ausführen soll, immer für PowerShell schreiben (Windows; keine Bash-Syntax wie `&&`, `\`-Zeilenfortsetzung oder `export`). Fragen an Lucas sammeln sich in `docs/brain/offene-fragen.md` und werden gebündelt gestellt, nicht einzeln zwischendurch.
 
 ## 2 · Modellwahl
 
