@@ -177,7 +177,8 @@ export function ioEditorReducer(
           for (const key of Object.keys(a.props) as Array<keyof typeof a.props>) {
             const value = a.props[key];
             if (value === undefined) delete next[key];
-            else Object.assign(next, { [key]: key === 'opacity' ? clamp01(value as number) : value });
+            else
+              Object.assign(next, { [key]: key === 'opacity' ? clamp01(value as number) : value });
           }
           return next;
         }),
