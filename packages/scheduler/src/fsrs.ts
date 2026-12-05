@@ -87,13 +87,17 @@ function schedulerFor(s: SchedulerSnapshot): Promise<TsScheduler> {
       enableFuzz: s.enableFuzz,
     });
     schedulerCache.set(key, p);
+    // never keep a rejected promise, the next call must retry
+    p.catch(() => {
+      if (schedulerCache.get(key) === p) schedulerCache.delete(key);
+    });
   }
   return p;
 }
 
 function toTs(cardId: Id, c: CardSchedule): TsCard {
   return {
-    cardId,
+    cardId: cardId.toLowerCase(),
     dueAt: new Date(c.due),
     lastReviewAt: c.lastReview === null ? null : new Date(c.lastReview),
     stability: c.stability,
@@ -160,7 +164,9 @@ export async function previewReview(
 function compareLogs(a: ReviewLog, b: ReviewLog): number {
   const d = Date.parse(a.at) - Date.parse(b.at);
   if (d !== 0) return d;
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  const ia = a.id.toLowerCase();
+  const ib = b.id.toLowerCase();
+  return ia < ib ? -1 : ia > ib ? 1 : 0;
 }
 
 /**
@@ -173,7 +179,10 @@ export async function recomputeSchedule(
   logs: readonly ReviewLog[],
 ): Promise<CardSchedule> {
   const relevant = logs
-    .filter((l) => l.cardId === cardId && l.countedForFsrs && l.kind === 'review')
+    .filter(
+      (l) =>
+        l.cardId.toLowerCase() === cardId.toLowerCase() && l.countedForFsrs && l.kind === 'review',
+    )
     .sort(compareLogs);
   let state = initialSchedule();
   for (const log of relevant) {

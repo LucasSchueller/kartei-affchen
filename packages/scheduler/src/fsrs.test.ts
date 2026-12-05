@@ -224,6 +224,37 @@ describe('M1 criterion: incremental state == recomputed state', () => {
   });
 });
 
+describe('model and id normalization', () => {
+  it('computes FSRS-6 (default weights w[2] and initial difficulty after first Good)', async () => {
+    const s = await applyReview({
+      cardId: CARD,
+      before: initialSchedule(),
+      grade: 3,
+      at: '2026-01-01T08:00:00.000Z',
+      snapshot: base,
+    });
+    expect(s.stability).toBe(2.3065);
+    expect(s.difficulty).toBe(2.11810397);
+  });
+
+  it('treats upper-case ids like lower-case ids', async () => {
+    const lower = uuid(0xabcdef);
+    const upper = lower.toUpperCase();
+    const { logs, schedule } = await simulate(lower, longHistory());
+    const first = await applyReview({
+      cardId: upper,
+      before: initialSchedule(),
+      grade: 3,
+      at: '2026-01-01T08:00:00.000Z',
+      snapshot: base,
+    });
+    expect(first).toEqual(logs[0]!.fsrsAfter);
+    const upperLogs = logs.map((l) => ({ ...l, id: l.id.toUpperCase(), cardId: upper }));
+    expect(await recomputeSchedule(lower, upperLogs)).toEqual(schedule);
+    expect(await recomputeSchedule(upper, logs)).toEqual(schedule);
+  });
+});
+
 describe('golden vectors', () => {
   const golden = JSON.parse(
     readFileSync(new URL('./fixtures/golden.json', import.meta.url), 'utf8'),
