@@ -1,4 +1,11 @@
-import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+  type HTMLAttributes,
+  type ReactNode,
+} from 'react';
 import { deckStyleVars } from '../deckStyle.js';
 
 /** Joins class names, skipping falsy values. */
@@ -162,9 +169,25 @@ export function ratingTones(count: number): readonly RatingTone[] {
   }
 }
 
-export interface RatingButtonViewProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface RatingGroupContextValue {
+  recommended: number | undefined;
+  recommendedDescription: string | undefined;
+}
+
+/** Passes the recommended rating from the group to its buttons. */
+const RatingGroupContext = createContext<RatingGroupContextValue>({
+  recommended: undefined,
+  recommendedDescription: undefined,
+});
+
+export interface RatingButtonViewProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'value'
+> {
   tone: RatingTone;
   name: string;
+  /** Rating value; compared with the `recommended` value of the enclosing group. */
+  value?: number | undefined;
   /** Interval preview such as "10 Min."; may be empty. */
   interval?: string;
   children?: ReactNode;
@@ -173,14 +196,29 @@ export interface RatingButtonViewProps extends ButtonHTMLAttributes<HTMLButtonEl
 export function RatingButtonView({
   tone,
   name,
+  value,
   interval,
   className,
   children,
   type = 'button',
   ...rest
 }: RatingButtonViewProps) {
+  const group = useContext(RatingGroupContext);
+  const isRecommended = value !== undefined && group.recommended === value;
+  const description = isRecommended ? group.recommendedDescription : undefined;
   return (
-    <button type={type} className={cx('ka-rate', `ka-rate--${tone}`, className)} {...rest}>
+    <button
+      type={type}
+      value={value}
+      className={cx(
+        'ka-rate',
+        `ka-rate--${tone}`,
+        isRecommended && 'ka-rate--recommended',
+        className,
+      )}
+      aria-description={description}
+      {...rest}
+    >
       <span>{name}</span>
       {interval ? <span className="ka-rate__interval">{interval}</span> : null}
       {children}
@@ -191,17 +229,33 @@ export function RatingButtonView({
 export interface RatingGroupProps extends HTMLAttributes<HTMLDivElement> {
   count: number;
   label: string;
+  /** Rating value to highlight; the button with this `value` gets the recommended ring. */
+  recommended?: number | undefined;
+  /** Accessible description of the recommended button (from i18n). */
+  recommendedDescription?: string | undefined;
 }
 
-export function RatingGroup({ count, label, className, ...rest }: RatingGroupProps) {
+export function RatingGroup({
+  count,
+  label,
+  recommended,
+  recommendedDescription,
+  className,
+  children,
+  ...rest
+}: RatingGroupProps) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      data-count={count}
-      className={cx('ka-rates', className)}
-      {...rest}
-    />
+    <RatingGroupContext.Provider value={{ recommended, recommendedDescription }}>
+      <div
+        role="group"
+        aria-label={label}
+        data-count={count}
+        className={cx('ka-rates', className)}
+        {...rest}
+      >
+        {children}
+      </div>
+    </RatingGroupContext.Provider>
   );
 }
 
