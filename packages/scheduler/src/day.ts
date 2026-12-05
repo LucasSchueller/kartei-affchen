@@ -1,4 +1,5 @@
 import type { CardSchedule, Id, IsoDateTime, ReviewLog } from '@kartei/core';
+import { effectiveLogs } from './undo.js';
 
 export interface DayOptions {
   /** IANA time zone, e.g. Europe/Berlin. */
@@ -123,7 +124,7 @@ export function countToday(
 ): Map<Id, DayCount> {
   assertDayOptions(o);
   const out = new Map<Id, DayCount>();
-  for (const log of logs) {
+  for (const log of effectiveLogs(logs)) {
     if (studyDay(log.at, o) !== day) continue;
     if (!log.countedForFsrs) continue;
     const kind = log.fsrsBefore.state === 0 ? 'new' : log.fsrsBefore.state === 2 ? 'review' : null;

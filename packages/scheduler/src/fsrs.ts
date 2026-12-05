@@ -7,6 +7,7 @@ import type {
   SchedulerSnapshot,
 } from '@kartei/core';
 import { DefaultScheduler, type StepUnit } from 'ts-fsrs';
+import { effectiveLogs } from './undo.js';
 
 /** FSRS rating: 1 again, 2 hard, 3 good, 4 easy. */
 export type Grade = 1 | 2 | 3 | 4;
@@ -170,7 +171,7 @@ function compareLogs(a: ReviewLog, b: ReviewLog): number {
 }
 
 /**
- * Rebuilds a card's schedule from its logs (ADR 0007): only logs of this card with
+ * Rebuilds a card's schedule from its logs (ADR 0007): only effective logs (ADR 0008, not withdrawn by an 'undo') of this card with
  * `kind: 'review'` and `countedForFsrs`, sorted by (at, id), each applied with the
  * snapshot stored in the log. Unknown kinds are skipped, not an error.
  */
@@ -178,11 +179,8 @@ export async function recomputeSchedule(
   cardId: Id,
   logs: readonly ReviewLog[],
 ): Promise<CardSchedule> {
-  const relevant = logs
-    .filter(
-      (l) =>
-        l.cardId.toLowerCase() === cardId.toLowerCase() && l.countedForFsrs && l.kind === 'review',
-    )
+  const relevant = effectiveLogs(logs)
+    .filter((l) => l.cardId.toLowerCase() === cardId.toLowerCase() && l.countedForFsrs)
     .sort(compareLogs);
   let state = initialSchedule();
   for (const log of relevant) {
