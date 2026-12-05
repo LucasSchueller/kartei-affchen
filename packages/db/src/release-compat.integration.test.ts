@@ -72,6 +72,30 @@ describe(`migration compatibility, base: ${baseLabel}`, () => {
     }
   });
 
+  it('lets the previous image start against the migrated database (rollback)', async () => {
+    if (baseFolder === undefined) return;
+    await testDb.migrate();
+    // The previous image runs its own migration folder: it must find nothing to do and still
+    // reach the runtime role, base-state functions and its tables.
+    await testDb.migrate({ migrationsFolder: baseFolder });
+    const client = new pg.Client({ connectionString: testDb.appUrl });
+    await client.connect();
+    try {
+      const res = await client.query('SELECT app_current_user_id() AS id');
+      expect(res.rows).toEqual([{ id: null }]);
+    } finally {
+      await client.end();
+    }
+    const admin = new pg.Client({ connectionString: testDb.migrationUrl });
+    await admin.connect();
+    try {
+      const res = await admin.query('SELECT 1 FROM drizzle.__drizzle_migrations');
+      expect(res.rowCount).toBe(sqlFiles(migrationsFolder).length);
+    } finally {
+      await admin.end();
+    }
+  });
+
   it('keeps every released migration file unchanged', () => {
     if (baseFolder === undefined) return;
     for (const file of sqlFiles(baseFolder)) {
