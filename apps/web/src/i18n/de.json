@@ -198,7 +198,8 @@
         "good": "Gut",
         "perfect": "Leicht"
       },
-      "groupLabel": "Wie gut wusstest du die Antwort?"
+      "groupLabel": "Wie gut wusstest du die Antwort?",
+      "recommended": "Empfohlen"
     },
     "progress": "Karte {{position}} von {{total}}",
     "round": "Fehlerrunde {{round}}",
@@ -227,6 +228,17 @@
       "mistakes": "Nur Fehler"
     },
     "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück.",
+    "extras": {
+      "label": "Zusatzinformationen zur Karte"
+    },
+    "evidence": {
+      "withPage": "{{source}} S. {{page}}",
+      "removed": "Quelle entfernt",
+      "removedWithPage": "Quelle entfernt, S. {{page}}"
+    },
+    "tier": {
+      "vertiefung": "Vertiefung"
+    },
     "progressLabel": "Fortschritt der Sitzung"
   },
   "cardTypes": {
@@ -396,7 +408,7 @@
         "label": "Wiederholungen pro Tag (Höchstzahl)"
       },
       "showTier": {
-        "label": "Angezeigte Ebenen"
+        "label": "Ebenen lernen"
       },
       "autoLinkGlossary": {
         "label": "Glossar automatisch verlinken"

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { BasicFields } from '@kartei/card-types';
 import { MarkdownImageInput } from '../../media/MarkdownImageInput';
 import { MarkdownPreview } from '../MarkdownPreview';
-import type { CardTypeView } from '../registry';
+import type { CardTypeView } from '../types';
 
 function BasicEditor({
   fields,

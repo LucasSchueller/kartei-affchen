@@ -108,7 +108,7 @@ export const FIELDS: readonly FieldDef[] = [
   { key: 'desiredRetention', group: 'rating', kind: 'percent' },
   { key: 'newPerDay', group: 'planning', kind: 'int', allowZero: true },
   { key: 'reviewLimitPerDay', group: 'planning', kind: 'int', allowZero: true },
-  { key: 'showTier', group: 'display', kind: 'tiers' },
+  { key: 'showTier', group: 'session', kind: 'tiers' },
   { key: 'autoLinkGlossary', group: 'display', kind: 'enum', options: ['off', 'first', 'all'] },
   { key: 'studyLinkedOnFail', group: 'display', kind: 'bool' },
   { key: 'buryRelated', group: 'display', kind: 'bool' },
