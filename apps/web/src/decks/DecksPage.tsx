@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buildDeckTree, type Deck, type Id } from '@kartei/core';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
+import { loadStudyContext, deckCounts } from '../study/queue';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
 import { DeckTree } from './DeckTree';
 import {
@@ -13,6 +14,15 @@ import {
   type MovePlan,
 } from './treeMoves';
 
+function useMinute(): number {
+  const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
+  useEffect(() => {
+    const id = window.setInterval(() => setMinute(Math.floor(Date.now() / 60_000)), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return minute;
+}
+
 const NO_DECKS: readonly Deck[] = [];
 
 type Dialog =
@@ -22,6 +32,12 @@ export function DecksPage() {
   const { t } = useTranslation();
   const store = useStore();
   const live = useLive((s) => s.decks.list(), []);
+  // `live` re-runs the query after writes (cards, logs, decks). Passing time alone changes
+  // what is due (learning steps, day change), so the query also re-runs every minute.
+  const minute = useMinute();
+  // `minute` only triggers the re-run; the query itself reads the clock.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [minute]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [error, setError] = useState(false);
 
@@ -95,6 +111,7 @@ export function DecksPage() {
       {roots.length > 0 && (
         <DeckTree
           roots={roots}
+          {...(counts.status === 'ready' ? { counts: counts.value } : {})}
           onMove={move}
           onKeyboardMove={(id: Id, action: KeyboardMove) => {
             const plan = planKeyboardMove(roots, id, action);
