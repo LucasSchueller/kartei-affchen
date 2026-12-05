@@ -15,17 +15,17 @@ export interface ReviewProps<F> {
   revealed: boolean;
   /** Increments when the user triggers the primary action (dock button or space). */
   revealSignal: number;
-  onReveal(detail?: RevealDetail): void;
+  onReveal: (detail?: RevealDetail) => void;
   /** Sub-items marked as not known in this showing (image occlusion). */
-  onFailedSubItemsChange?(ids: readonly string[]): void;
+  onFailedSubItemsChange?: (ids: readonly string[]) => void;
   /** Sub-items marked as not known in the latest effective log of this card. */
   previousFailedSubItems: readonly string[];
-  resolveMedia(id: string): string | undefined;
+  resolveMedia: (id: string) => string | undefined;
 }
 
 export interface EditorProps<F> {
   fields: F;
-  onChange(fields: F): void;
+  onChange: (fields: F) => void;
   /** Semantic issues from `def.validate`; the editor shell passes them from C11 on. */
   issues?: readonly FieldIssue[];
 }
