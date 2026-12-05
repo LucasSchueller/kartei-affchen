@@ -214,8 +214,8 @@ describe('buildErrorReport', () => {
       'query',
     );
     const key = fc
-      .tuple(fc.string({ maxLength: 4 }), blocked, fc.string({ maxLength: 4 }), fc.boolean())
-      .map(([p, b, s, up]) => `${p}${up ? b.toUpperCase() : b}${s}`);
+      .tuple(fc.string({ maxLength: 4 }), blocked, fc.boolean())
+      .map(([p, b, up]) => `${p}.${up ? b.toUpperCase() : b}`);
     fc.assert(
       fc.property(fc.array(key, { minLength: 1, maxLength: 5 }), fc.boolean(), (keys, nest) => {
         const secret = 'ZQXSECRETVALUE9';
@@ -230,5 +230,129 @@ describe('buildErrorReport', () => {
         expect(JSON.stringify(r)).not.toContain(secret);
       }),
     );
+  });
+});
+
+describe('hardening', () => {
+  it('stack keeps only frames, never the header with the message', () => {
+    const e = new Error('m');
+    e.stack = 'Error: LEARNCONTENT\n    at f (file.js:1:1)\n    at g (file.js:2:2)';
+    const s = serializeError(e);
+    expect(s.stack).toBe('    at f (file.js:1:1)\n    at g (file.js:2:2)');
+    const huge = new Error('x');
+    huge.stack = `Error: x\n${'    at a (b.js:1:1)\n'.repeat(500)}`;
+    expect(serializeError(huge).stack?.length).toBeLessThanOrEqual(2001);
+    const { ring, log } = setup();
+    const outer = new Error('o', { cause: e });
+    log.info('x', { outer } as never);
+    expect(JSON.stringify(ring.entries())).not.toContain('LEARNCONTENT');
+    const r = buildErrorReport({
+      entries: [
+        {
+          t: 't',
+          level: 'error',
+          scope: 's',
+          msg: 'm',
+          fields: {},
+          err: { name: 'E', message: 'm', stack: 'E: LEARNCONTENT\n    at z (z.js:1:1)' },
+        },
+      ],
+      env,
+    });
+    expect(JSON.stringify(r)).not.toContain('LEARNCONTENT');
+    expect(r.log[0]?.err?.stack).toBe('    at z (z.js:1:1)');
+  });
+
+  it('removes credentials up to the last @ of the authority', () => {
+    const { ring, log } = setup();
+    log.info('x', { h: 'go https://u:p@ss@host/x?a=b@c and ftp://x:y@h' });
+    const s = JSON.stringify(ring.entries());
+    expect(s).not.toMatch(/ss@|u:p|x:y/);
+    expect(s).toContain('host/x');
+  });
+
+  it('hides sensitive query parameters inside strings', () => {
+    const { ring, log } = setup();
+    log.info('x', { h: 'https://h/p?id=7&token=ABC123&api_key=KEY1&sig=S1&code=C1#f' });
+    const s = JSON.stringify(ring.entries());
+    for (const v of ['ABC123', 'KEY1', 'S1', 'C1']) expect(s).not.toContain(v);
+    expect(s).toContain('id=7');
+  });
+
+  it('logger never throws on hostile values', () => {
+    const { ring, log } = setup();
+    const getter = {
+      get boom(): string {
+        throw new Error('nope');
+      },
+      ok: 1,
+    };
+    const proxy = new Proxy(
+      {},
+      {
+        ownKeys() {
+          throw new Error('nope');
+        },
+      },
+    );
+    const err = new Error('x');
+    Object.defineProperty(err, 'message', {
+      get() {
+        throw new Error('nope');
+      },
+    });
+    expect(() => {
+      log.info('x', { getter, proxy } as never);
+      log.error('y', { err });
+      log.error('z', { err: proxy });
+    }).not.toThrow();
+    const entries = ring.entries();
+    expect(entries).toHaveLength(3);
+    expect(JSON.stringify(entries[0])).toContain('[unserializable]');
+  });
+
+  it('matches content keys by word, secrets by part', () => {
+    for (const k of [
+      'answer',
+      'cardAnswer',
+      'front_text',
+      'userEmail',
+      'apiKey',
+      'api_key',
+      'sessionId',
+      'Authorization',
+      'x-cookie',
+    ]) {
+      expect(DEFAULT_REDACT(k), k).toBe(true);
+    }
+    for (const k of ['answerCount', 'cardId', 'code', 'ms', 'feedback', 'context']) {
+      expect(DEFAULT_REDACT(k), k).toBe(false);
+    }
+  });
+
+  it('bounds strings, arrays, objects', () => {
+    const { ring, log } = setup();
+    const big: Record<string, number> = {};
+    for (let i = 0; i < 200; i++) big[`k${i}`] = i;
+    log.info('x', {
+      s: 'a'.repeat(100000),
+      arr: Array.from({ length: 1000 }, (_, i) => i),
+      big,
+    } as never);
+    const f = ring.entries()[0]?.fields as Record<string, unknown>;
+    expect((f.s as string).length).toBeLessThanOrEqual(1001);
+    expect((f.arr as unknown[]).length).toBe(51);
+    expect(Object.keys(f.big as object).length).toBe(51);
+  });
+
+  it('report uses the supplied redact predicate', () => {
+    const r = buildErrorReport({
+      entries: [
+        { t: 't', level: 'info', scope: 's', msg: 'm', fields: { custom: 'V', front: 'F' } },
+      ],
+      env,
+      redact: (k) => k === 'custom',
+    });
+    expect(r.log[0]?.fields).toEqual({ custom: '[redacted]', front: 'F' });
   });
 });

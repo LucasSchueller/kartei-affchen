@@ -1,4 +1,4 @@
-import { DEFAULT_REDACT, sanitizeValue, serializeError } from './sanitize.js';
+import { DEFAULT_REDACT, sanitizeStack, sanitizeValue, serializeError } from './sanitize.js';
 import type { Fields, LogEntry, SerializedError } from './types.js';
 
 export interface ReportEnv {
@@ -29,8 +29,10 @@ export function buildErrorReport(i: {
   entries: readonly LogEntry[];
   env: ReportEnv;
   clock?: () => Date;
+  /** Same predicate as the logger's; defaults to `DEFAULT_REDACT`. */
+  redact?: (key: string) => boolean;
 }): ErrorReport {
-  const clean = <T>(v: T): T => sanitizeValue(v, DEFAULT_REDACT) as T;
+  const clean = <T>(v: T): T => sanitizeValue(v, i.redact ?? DEFAULT_REDACT) as T;
   const log = i.entries.map((e): LogEntry => {
     const out: LogEntry = {
       t: e.t,
@@ -39,7 +41,15 @@ export function buildErrorReport(i: {
       msg: clean(e.msg),
       fields: clean<Fields>(e.fields),
     };
-    if (e.err) out.err = clean(e.err);
+    if (e.err) {
+      const err = clean(e.err);
+      if (typeof err.stack === 'string') {
+        const stack = sanitizeStack(err.stack);
+        if (stack) err.stack = stack;
+        else delete err.stack;
+      }
+      out.err = err;
+    }
     return out;
   });
   return {

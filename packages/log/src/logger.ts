@@ -22,7 +22,7 @@ function build(o: LoggerOptions, scope: string, bound: Record<string, unknown>):
   const clock = o.clock ?? (() => new Date());
   const min = ORDER[o.level];
 
-  const emit = (level: Level, msg: string, f?: Record<string, unknown>): void => {
+  const emitUnsafe = (level: Level, msg: string, f?: Record<string, unknown>): void => {
     if (ORDER[level] < min) return;
     const { err, ...rest } = { ...bound, ...f } as Record<string, unknown>;
     const fields: Record<string, unknown> = {};
@@ -44,6 +44,15 @@ function build(o: LoggerOptions, scope: string, bound: Record<string, unknown>):
         // A broken sink must never break the app; the other sinks still get the entry.
         continue;
       }
+    }
+  };
+
+  // Logging must never throw into the caller, whatever the fields contain.
+  const emit = (level: Level, msg: string, f?: Record<string, unknown>): void => {
+    try {
+      emitUnsafe(level, msg, f);
+    } catch {
+      return;
     }
   };
 
