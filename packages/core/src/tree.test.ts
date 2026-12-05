@@ -116,6 +116,23 @@ describe('positionBetween', () => {
     for (let i = 1; i < keys.length; i++) expect(keys[i - 1]! < keys[i]!).toBe(true);
     expect(keys.every((k) => k < upper)).toBe(true);
   });
+  it('does not throw for invalid foreign keys', () => {
+    for (const bad of ['', '!', 'zz zz', 'a', '0']) {
+      expect(() => positionBetween(bad, null)).not.toThrow();
+      expect(() => positionBetween(null, bad)).not.toThrow();
+      expect(() => positionBetween(bad, 'a1')).not.toThrow();
+    }
+    expect(positionBetween('!', null)).toBe(positionBetween(null, null));
+    const changes = reorder(
+      [
+        { id: id('a'), position: '!' },
+        { id: id('b'), position: 'a1' },
+      ],
+      id('b'),
+      0,
+    );
+    expect(changes.length).toBeGreaterThan(0);
+  });
   it('does not throw for tied or reversed keys', () => {
     expect(positionBetween('a1', 'a1') > 'a1').toBe(true);
     expect(positionBetween('a2', 'a1') > 'a2').toBe(true);

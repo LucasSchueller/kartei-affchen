@@ -59,6 +59,11 @@ interface KarteiStore {
 
 Methoden (Details im Plan): `create`, `get`, `list`, `update(id, patch)`, `softDelete(id)` (Stapel: kaskadiert auf Unterstapel, Notizen, Karten in einer Transaktion), `notes.create(note, cardSpecs)`, `notes.update(id, patch, cardSpecs)` (Karten abgleichen: neue anlegen, entfallene weich löschen, wieder auftauchende zurückholen), `reviews.record(log, after, expectedBefore)`. Geprüft wird beim Schreiben mit Zod, nicht beim Lesen.
 
+**Nachtrag (Review A2).**
+* `decks.move(id, parentId, position)` ist bis M7 Last-Writer-Wins: Zwei Geräte, die offline denselben Stapel verschieben, überschreiben sich gegenseitig; Zyklen, die dabei entstehen können, fängt `buildDeckTree` ab (Wurzeln).
+* `reviews.record` vergleicht `expectedBefore` mit dem gespeicherten Lernstand über `scheduleEquals` (alle bekannten `CardSchedule`-Felder, unbekannte ignoriert) und schreibt bei Abweichung nichts (`'stale'`).
+* Vertragstests für Speicher-Implementierungen: `describeKarteiStoreContract` aus `@kartei/core/testing` (mit Referenz-`createMemoryStore`).
+
 **Medien in M1.** Nur Schema `Media` und Dexie-Tabellen (`media`, `mediaBlobs`), keine Oberfläche. `packages/content` bekommt einen Resolver-Haken für `media:<id>`.
 
 **Nachtrag (Review A1).**

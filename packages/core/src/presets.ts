@@ -38,8 +38,19 @@ function applyDeck(
   return { ...start, ...defined(deck.overrides) };
 }
 
+/** Deep copy of plain data (settings are JSON-like), so results never share arrays with defaults. */
+function deepCopy<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((v: unknown) => deepCopy(v)) as T;
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = deepCopy(v);
+    return out as T;
+  }
+  return value;
+}
+
 function finish(s: Record<string, unknown>): PresetSettings {
-  return JSON.parse(JSON.stringify(s)) as PresetSettings; // plain JSON data, detaches shared arrays
+  return deepCopy(s) as PresetSettings;
 }
 
 /**

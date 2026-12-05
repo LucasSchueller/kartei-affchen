@@ -18,12 +18,25 @@ export function compareByPosition(a: Positioned, b: Positioned): number {
 /**
  * Fractional index strictly between two keys (null = open end).
  * If the keys are not strictly ascending (tie after sync), the key is placed after `before`.
+ * Invalid keys never throw; they are treated like a missing neighbour.
  */
 export function positionBetween(before: string | null, after: string | null): string {
-  if (before !== null && after !== null && before >= after) {
-    return generateKeyBetween(before, null);
+  const lo = validKey(before);
+  const hi = validKey(after);
+  if (lo !== null && hi !== null && lo >= hi) return generateKeyBetween(lo, null);
+  return generateKeyBetween(lo, hi);
+}
+
+/** Foreign keys (e.g. from sync) may not be valid fractional indexes: treat them as absent. */
+function validKey(key: string | null): string | null {
+  if (key === null) return null;
+  try {
+    generateKeyBetween(key, null);
+    generateKeyBetween(null, key);
+    return key;
+  } catch {
+    return null;
   }
-  return generateKeyBetween(before, after);
 }
 
 /**

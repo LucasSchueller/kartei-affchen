@@ -9,14 +9,37 @@ import type {
   UserSettings,
 } from './schema/entities.js';
 
+const SCHEDULE_FIELDS = [
+  'due',
+  'lastReview',
+  'stability',
+  'difficulty',
+  'state',
+  'status',
+  'reps',
+  'lapses',
+  'scheduledDays',
+  'learningStep',
+] as const satisfies readonly (keyof CardSchedule)[];
+
+/** Equality used by `reviews.record` for `expectedBefore`: all known schedule fields. */
+export function scheduleEquals(a: CardSchedule, b: CardSchedule): boolean {
+  return SCHEDULE_FIELDS.every((k) => a[k] === b[k]);
+}
+
 /** Managed by the store: never part of an input or patch. */
 type Managed = 'id' | 'createdAt' | 'updatedAt' | 'deletedAt';
 
 /** Fields to change; unknown fields of stored objects are preserved (ADR 0005). */
-export type Patch<T> = Partial<Omit<T, Managed>>;
+export type Patch<T> = Partial<OmitKnown<T, Managed>>;
+
+/** Omit that keeps the known keys of loose (index-signature) schema types. */
+export type OmitKnown<T, K extends PropertyKey> = {
+  [P in keyof T as string extends P ? never : P extends K ? never : P]: T[P];
+};
 
 /** Input for creation; `id` optional (store generates a UUIDv7). */
-export type NewEntity<T, Optional extends keyof T = never> = Omit<T, Managed | Optional> &
+export type NewEntity<T, Optional extends keyof T = never> = OmitKnown<T, Managed | Optional> &
   Partial<Pick<T, Optional>> & { id?: Id };
 
 export interface Subscribable<T> {
@@ -84,7 +107,9 @@ export interface ReviewLogRepository {
   listSince(atIso: IsoDateTime): Promise<ReviewLog[]>;
   /**
    * Atomically stores the log and sets the card schedule to `after`, if the stored schedule
-   * still equals `expectedBefore`; otherwise writes nothing and returns 'stale'.
+   * still equals `expectedBefore` according to `scheduleEquals` (all known schedule fields,
+   * times compared as strings; unknown fields are ignored); otherwise writes nothing and
+   * returns 'stale'. Compare-and-set, so two tabs reviewing the same card cannot both win.
    */
   record(
     log: ReviewLog,
