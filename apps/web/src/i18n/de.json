@@ -248,6 +248,20 @@
       "back": "Rückseite",
       "reverse": "Umkehrkarte (Rückseite nach Vorderseite)",
       "preview": "Vorschau {{field}}"
+    },
+    "cloze": {
+      "label": "Lückentext",
+      "text": "Text mit Lücken",
+      "insert": "Lücke",
+      "insertSame": "Gleiche Lücke",
+      "help": "Text markieren und „Lücke“ wählen (Strg/Cmd+Umschalt+C, mit Alt gleiche Nummer). Mit Hinweis: {{example}}",
+      "mode": "Karten",
+      "modes": {
+        "perCloze": "Eine Karte pro Lücke",
+        "single": "Alle Lücken in einer Karte"
+      },
+      "allCard": "Alle Lücken",
+      "previewCard": "Vorschau Karte {{label}}"
     }
   },
   "note": {
