@@ -84,7 +84,7 @@ const TAG_RE = /<\/?[a-z][a-z0-9]*(?:\s[^<>]*)?\/?>/gi;
 
 /** Escapes Markdown syntax and flattens lines so math cannot form images, links, boxes or blocks. */
 function escapeMath(s: string): string {
-  return s.replace(/\s*\n\s*/g, ' ').replace(/[[\]!:`*_~|<>#&]/g, '\\$&');
+  return s.replace(/\s*\n\s*/g, ' ').replace(/[\\[\]!:`*_~|<>#&]/g, '\\$&');
 }
 
 function decodeBasic(s: string): string {

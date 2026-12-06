@@ -158,6 +158,8 @@ describe('htmlToMarkdown: clozes, math and reserved syntax', () => {
       '\\[[a](media:secret)\\]',
       '\\(\n\n:::merke\nboo\n:::\n\\)',
       '\\(<br><br>:::merke<br>boo<br>:::\\)',
+      // A backslash before a bracket must not cancel the escaping.
+      '\\(\\[t\\](https://x)\\)',
     ]) {
       const out = md(html);
       const rendered = renderMarkdown(out);
