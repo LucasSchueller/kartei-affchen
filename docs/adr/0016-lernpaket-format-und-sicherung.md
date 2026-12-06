@@ -186,6 +186,9 @@ export interface ExportReader {
 - **`ifSourceChanged`:** Der Import-Kern setzt bei Notizen mit dieser Regel `note.import.importedAt` auf den Zeitpunkt des Schreibens und setzt `updatedAt` gleich. Ist `updatedAt` später größer, wurde lokal bearbeitet; dann zählt eine Änderung der Quelle (`import.ankiModified`) als Konflikt, die lokale Fassung bleibt.
 - **Stapel, Presets, Quellen** bestehender Datensätze regelt `ImportBundle.structureUpdate` (`never` = Standard, lokal bleibt; `always`; `ifNewer`). Weich gelöschte bleiben gelöscht. Dafür hat der `ImportWriter` `findPresets`, `findSources` und `lastCardPosition`.
 - **Neue Karten** ohne Position aus der Datei kommen in Bundle-Reihenfolge hinter die größte vorhandene Kartenposition. Nur neue Karten verbrauchen eine Position, damit ein fortgesetzter Lauf dasselbe Ergebnis hat.
+- **Teilen (`kind: 'share'`):** Protokolle und Zustand aus der Datei gelten nur für Karten, die in diesem Lauf neu entstehen, und berühren nie vorhandene Karten (gezählt als verworfen). Bei Sicherungen und Anki gilt die Vereinigung.
+- **Protokoll-IDs** gelten global: Eine ID, die schon für eine andere Karte existiert, wird verworfen, bevor der Zustand berechnet wird (`ImportWriter.findLogIds`).
+- **Gelöschter Stapel:** Neue Notizen für einen lokal gelöschten Stapel werden übersprungen (`skippedDeckDeleted`), der Stapel bleibt gelöscht. Eine Notiz-ID, die im Bundle doppelt vorkommt, wird nur einmal verarbeitet.
 - **`annotation`** (eigene Anmerkung) wird nie überschrieben, auch nicht bei `always`.
 - **Medien** sieht der Import-Kern nicht; die Zahlen im Bericht liefert der Ablauf (F11).
 

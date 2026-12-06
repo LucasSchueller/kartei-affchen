@@ -320,7 +320,7 @@ describe('applyImport (ADR 0016 section 5)', () => {
       mk(c.id, '2030-01-10T09:00:00.000Z', 2),
       mk(c.id, '2030-02-20T09:00:00.000Z', 4),
     ]);
-    const b = bundle([{ ...clozeNote(noteId, THREE), cards: file, logs }]);
+    const b = bundle([{ ...clozeNote(noteId, THREE), cards: file, logs }], { kind: 'backup' });
     const report = await applyImport(b, store.importWriter, opts());
     expect(report.logs).toEqual({ added: 6, existing: 0, discarded: 0 });
     for (const c of await cardsOf(store, noteId)) {
@@ -398,6 +398,18 @@ describe('applyImport (ADR 0016 section 5)', () => {
     expect(rest.aborted).toBe(false);
     expect(rest.notes).toMatchObject({ created: 1, unchanged: 4 });
     expect(await dump(store)).toBe(await dump(full));
+    const positions = async (st: KarteiStore) =>
+      (await st.exportReader.pageNotes(null, 100)).length === 5
+        ? (
+            await st.exportReader.listCardsByNotes(
+              (await st.exportReader.pageNotes(null, 100)).map((n) => n.id),
+            )
+          )
+            .map((c) => [c.id, c.position])
+            .sort()
+        : [];
+    expect(await positions(store)).toEqual(await positions(full));
+    expect(new Set((await positions(full)).map((p) => p[1])).size).toBe(5);
   });
 
   it('a local preset survives a reimport; new cards come after the existing ones', async () => {
@@ -429,6 +441,112 @@ describe('applyImport (ADR 0016 section 5)', () => {
       .sort()
       .pop()!;
     for (const c of await cardsOf(store, noteB)) expect(c.position > oldMax).toBe(true);
+  });
+
+  it('a share never touches the learning state of existing cards; a note in a deleted deck is skipped', async () => {
+    const { store, noteId } = await seeded();
+    const cards = await cardsOf(store, noteId);
+    const stateBefore = await dump(store);
+    const log: BundleLog = {
+      id: newId(),
+      cardId: cards[0]!.id,
+      at: '2030-02-25T09:00:00.000Z',
+      rating: 1,
+      durationMs: 0,
+      mode: 'scheduled',
+      countedForFsrs: true,
+      kind: 'review',
+      deviceId: '99999999-9999-4999-8999-999999999999',
+    };
+    const file: BundleCard[] = [{ id: cards[0]!.id, key: 'c1', ordinal: 1 }];
+    const r = await applyImport(
+      bundle([{ ...clozeNote(noteId, THREE), cards: file, logs: [log] }]),
+      store.importWriter,
+      opts(),
+    );
+    expect(r.logs).toEqual({ added: 0, existing: 0, discarded: 1 });
+    expect(await dump(store)).toBe(stateBefore);
+
+    // Kardio: the deck was deleted locally, new notes for it are skipped
+    await store.decks.softDelete(DECK);
+    const r2 = await applyImport(
+      bundle([clozeNote(newId(), TWO, 'always', { externalId: 'kardio' })], { decks: [] }),
+      store.importWriter,
+      opts(),
+    );
+    expect(r2.notes).toMatchObject({ created: 0, skippedDeckDeleted: 1 });
+    expect(await store.exportReader.pageNotes(null, 100)).toHaveLength(1);
+    expect((await store.exportReader.listDecks())[0]?.deletedAt).not.toBeNull();
+  });
+
+  it('a log id that exists for another card is discarded, so schedule equals recompute of the stored logs', async () => {
+    const { store, noteId } = await seeded();
+    const [c1, c2] = await cardsOf(store, noteId);
+    const other = (await store.importWriter.listLogsByCards([c2!.id]))[0]!;
+    const colliding: BundleLog = {
+      id: other.id,
+      cardId: c1!.id,
+      at: '2030-02-25T09:00:00.000Z',
+      rating: 4,
+      durationMs: 0,
+      mode: 'scheduled',
+      countedForFsrs: true,
+      kind: 'review',
+      deviceId: '99999999-9999-4999-8999-999999999999',
+    };
+    const foreign: BundleLog = { ...colliding, id: newId(), cardId: newId() };
+    const file: BundleCard[] = [{ id: c1!.id, key: 'c1', ordinal: 1 }];
+    const r = await applyImport(
+      bundle([{ ...clozeNote(noteId, THREE), cards: file, logs: [colliding, foreign] }], {
+        kind: 'backup',
+      }),
+      store.importWriter,
+      opts(),
+    );
+    expect(r.logs).toEqual({ added: 0, existing: 0, discarded: 2 });
+    const card = (await cardsOf(store, noteId))[0]!;
+    expect(card.schedule).toEqual(
+      await recomputeSchedule(card.id, await store.importWriter.listLogsByCards([card.id])),
+    );
+  });
+
+  it('a note id twice in one bundle is processed once, the copy counts as invalid', async () => {
+    const store = newStore();
+    const id = newId();
+    const r = await applyImport(
+      bundle([clozeNote(id, TWO), clozeNote(id, THREE)]),
+      store.importWriter,
+      opts(),
+    );
+    expect(r.notes).toMatchObject({ created: 1, skippedInvalid: 1 });
+    expect(await cardsOf(store, id)).toHaveLength(2);
+  });
+
+  it('structureUpdate ifNewer takes a newer preset and keeps an older one', async () => {
+    const store = newStore();
+    const preset = {
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'v1',
+      settings: {},
+      createdAt: T0,
+      updatedAt: '2030-02-01T00:00:00.000Z',
+      deletedAt: null,
+    };
+    await applyImport(bundle([], { presets: [preset] }), store.importWriter, opts());
+    const older = { ...preset, name: 'alt', updatedAt: '2030-01-01T00:00:00.000Z' };
+    await applyImport(
+      bundle([], { presets: [older], structureUpdate: 'ifNewer' }),
+      store.importWriter,
+      opts(),
+    );
+    expect((await store.presets.get(preset.id))?.name).toBe('v1');
+    const newer = { ...preset, name: 'neu', updatedAt: '2030-04-01T00:00:00.000Z' };
+    await applyImport(
+      bundle([], { presets: [newer], structureUpdate: 'ifNewer' }),
+      store.importWriter,
+      opts(),
+    );
+    expect((await store.presets.get(preset.id))?.name).toBe('neu');
   });
 
   it('applies settings only on request', async () => {

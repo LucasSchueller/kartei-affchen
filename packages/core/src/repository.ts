@@ -217,6 +217,8 @@ export interface ImportWriter {
   /** Presets and sources with these ids, including soft-deleted ones. */
   findPresets(ids: readonly Id[]): Promise<Preset[]>;
   findSources(ids: readonly Id[]): Promise<Source[]>;
+  /** Which of these log ids exist already (for any card). */
+  findLogIds(ids: readonly Id[]): Promise<Id[]>;
   /** Largest card position of all cards (soft-deleted included), null if there are none. */
   lastCardPosition(): Promise<string | null>;
   listCardsByNotes(noteIds: readonly Id[]): Promise<Card[]>;

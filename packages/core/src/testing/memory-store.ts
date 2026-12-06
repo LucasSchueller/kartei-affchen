@@ -375,6 +375,7 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
       findDecks: (ids) => Promise.resolve(ids.flatMap((id) => decks.get(id) ?? [])),
       findPresets: (ids) => Promise.resolve(ids.flatMap((id) => presets.get(id) ?? [])),
       findSources: (ids) => Promise.resolve(ids.flatMap((id) => sources.get(id) ?? [])),
+      findLogIds: (ids) => Promise.resolve(ids.filter((id) => logs.has(id))),
       lastCardPosition: () =>
         Promise.resolve(
           [...cards.values()]

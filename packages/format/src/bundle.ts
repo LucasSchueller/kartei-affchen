@@ -95,6 +95,8 @@ export interface ImportReport {
     skippedDeleted: number;
     /** Unknown deck or fields that do not fit the card type. */
     skippedInvalid: number;
+    /** The note's deck was deleted locally and stays deleted. */
+    skippedDeckDeleted: number;
     /** Both sides changed: the local version stays. */
     conflicts: number;
   };

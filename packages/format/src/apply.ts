@@ -59,7 +59,6 @@ interface Ctx {
   decks: Map<Id, Deck>;
   block: Block;
   counters: Counters;
-  restoredDecks: Set<Id>;
   nextPosition(): string;
 }
 
@@ -183,6 +182,7 @@ export async function applyImport(
       unchanged: 0,
       skippedDeleted: 0,
       skippedInvalid: 0,
+      skippedDeckDeleted: 0,
       conflicts: 0,
     },
     cards: { created: 0, restored: 0, removed: 0 },
@@ -222,7 +222,8 @@ export async function applyImport(
   // so an aborted and resumed run ends with the same positions as an uninterrupted one.
   let lastPosition: string | null = await w.lastCardPosition();
   const nextPosition = (): string => (lastPosition = positionBetween(lastPosition, null));
-  const restoredDecks = new Set<Id>();
+  const seenNoteIds = new Set<Id>();
+  const logOwner = new Map<Id, Id>();
 
   const total = bundle.notes.length;
   for (let start = 0; start < total; start += batchSize) {
@@ -239,6 +240,7 @@ export async function applyImport(
         unchanged: 0,
         skippedDeleted: 0,
         skippedInvalid: 0,
+        skippedDeckDeleted: 0,
         conflicts: 0,
       },
       cards: { created: 0, restored: 0, removed: 0 },
@@ -269,7 +271,6 @@ export async function applyImport(
         decks,
         block,
         counters,
-        restoredDecks,
         nextPosition,
       });
     }
@@ -288,6 +289,7 @@ export async function applyImport(
       'unchanged',
       'skippedDeleted',
       'skippedInvalid',
+      'skippedDeckDeleted',
       'conflicts',
     ] as const) {
       report.notes[k] += counters.notes[k];
@@ -309,6 +311,11 @@ export async function applyImport(
       live.find((n) => n.id === input.id);
     const specsOfFile = specsFor(o.registry, input, bn.cards);
     const c = ctx.counters;
+    if (seenNoteIds.has(input.id)) {
+      c.notes.skippedInvalid++;
+      return;
+    }
+    seenNoteIds.add(input.id);
 
     if (!local) {
       const goneLocally =
@@ -327,7 +334,10 @@ export async function applyImport(
         c.notes.skippedInvalid++;
         return;
       }
-      restoreDeck(deck, ctx);
+      if (deck.deletedAt !== null) {
+        c.notes.skippedDeckDeleted++;
+        return;
+      }
       const t = stamp();
       const meta = importMeta(input);
       const note: Note = {
@@ -399,12 +409,6 @@ export async function applyImport(
     await reconcileCards(bn, next, ctx.cardsByNote.get(local.id) ?? [], desired, fileNewer, ctx);
   }
 
-  function restoreDeck(deck: Deck, ctx: Ctx): void {
-    if (deck.deletedAt === null || ctx.restoredDecks.has(deck.id)) return;
-    ctx.restoredDecks.add(deck.id);
-    ctx.block.decks.push({ ...deck, deletedAt: null, updatedAt: stamp() });
-  }
-
   async function reconcileCards(
     bn: BundleNote,
     note: Note,
@@ -440,6 +444,15 @@ export async function applyImport(
     }
     const stored =
       incoming.size > 0 ? await w.listLogsByCards([...incoming.keys()]) : ([] as ReviewLog[]);
+    // A log id that exists for another card must not count for this one (ids are global).
+    const storedIds = new Set(stored.map((l) => l.id));
+    const foreign = new Set(
+      incoming.size > 0
+        ? await w.findLogIds(
+            [...incoming.values()].flat().flatMap((l) => (storedIds.has(l.id) ? [] : [l.id])),
+          )
+        : [],
+    );
 
     const deckId = note.deckId;
     for (const spec of specs) {
@@ -483,16 +496,26 @@ export async function applyImport(
       }
 
       const logsIn = incoming.get(id);
-      if (logsIn) {
+      // A share never changes the learning state of an existing card (ADR 0016 section 5).
+      if (logsIn && ex && bundle.kind === 'share') c.logs.discarded += logsIn.length;
+      else if (logsIn) {
         const mine = stored.filter((l) => l.cardId === id);
         const known = new Set(mine.map((l) => l.id));
         const seen = new Set<string>();
         const fresh = logsIn.filter((l) => {
-          if (known.has(l.id) || seen.has(l.id)) return false;
+          if (known.has(l.id)) {
+            c.logs.existing++;
+            return false;
+          }
+          const owner = logOwner.get(l.id);
+          if (foreign.has(l.id) || (owner !== undefined && owner !== id) || seen.has(l.id)) {
+            c.logs.discarded++;
+            return false;
+          }
           seen.add(l.id);
+          logOwner.set(l.id, id);
           return true;
         });
-        c.logs.existing += logsIn.length - fresh.length;
         if (fresh.length > 0) {
           const snapshot = snapshotFromSettings(o.settingsFor(deckId), null, o.dayFrame);
           const done = await completeLogs(

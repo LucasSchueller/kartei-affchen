@@ -668,6 +668,7 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         expect(await w.findDecks([deck.id, newId()])).toEqual([deck]);
         expect(await w.findPresets([newId()])).toEqual([]);
         expect(await w.findSources([newId()])).toEqual([]);
+        expect(await w.findLogIds([log.id, newId()])).toEqual([log.id]);
         expect(await w.lastCardPosition()).toBe(
           [goneCard, liveCard]
             .map((c) => c.position)

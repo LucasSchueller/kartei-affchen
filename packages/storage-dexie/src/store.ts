@@ -639,6 +639,8 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
       db.presets.bulkGet([...ids]).then((rows) => rows.filter((p): p is Preset => p !== undefined)),
     findSources: (ids) =>
       db.sources.bulkGet([...ids]).then((rows) => rows.filter((s): s is Source => s !== undefined)),
+    findLogIds: async (ids) =>
+      (await db.reviewLogs.bulkGet([...ids])).flatMap((l) => (l ? [l.id] : [])),
     lastCardPosition: async () => (await db.cards.orderBy('position').last())?.position ?? null,
     listCardsByNotes: (noteIds) => byEquals(db.cards, 'noteId', noteIds),
     listLogsByCards: (cardIds) => byEquals(db.reviewLogs, 'cardId', cardIds),
