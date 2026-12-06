@@ -2,6 +2,31 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## 0.0.5 · 2026-12-06
+
+Meilenstein M5 (Konten). Konten bleiben nach dem Update ausgeschaltet, bis der Betrieb `ACCOUNTS_ENABLED=true` setzt.
+
+### Features
+
+- Konten mit E-Mail und Passwort (Argon2id, Mindestlänge 7, Prüfung gegen häufige Passwörter), Sitzungen 60 Tage gleitend, Abmelden auf allen Geräten, Sitzungsliste.
+- Einladungen an eine Adresse gebunden, 7 Tage, einmalig; Admin-Adressen nur per Einladung.
+- Schutz gegen Passwort-Raten: Zähler pro IP und Konto, wachsende Sperre bis höchstens 60 Minuten.
+- Konto löschen inklusive Medien auf dem Server; Daten auf dem Gerät bleiben, außer „Auch hier löschen“ ist angekreuzt.
+- Admin-Bereich: Einladungen, Nutzerliste, Reset-Links, Sitzungen beenden, Entsperren; alle Admin-Aktionen werden protokolliert.
+- Kommandozeile im Container: `node dist/cli.js invite|reset-link|unlock <adresse>`.
+- Seiten für Impressum und Datenschutz aus `LEGAL_IMPRINT_FILE` und `LEGAL_PRIVACY_FILE`.
+- Lernen bleibt ohne Konto vollständig nutzbar.
+
+### Betrieb
+
+- Neue optionale Variable `ACCOUNTS_ENABLED` (Standard aus). `/gesund` meldet `accounts`.
+- Keine Migration in diesem Release.
+- Release-Prüfung startet zusätzlich das vorige Image gegen die neue Datenbank (Abnahmeszenario 14).
+
+### Behoben
+
+- Zod löste im Browser eine CSP-Meldung aus (jetzt ohne `eval`).
+
 ## 0.0.4 · 2026-12-05
 
 Meilenstein M3 (Kartentypen) plus Designsprache B, PWA-Verbesserungen und Lernablauf nach wissenschaftlicher Grundlage.

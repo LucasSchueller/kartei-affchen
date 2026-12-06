@@ -4,6 +4,7 @@ import { toKarteiError, type KarteiError, type KarteiStore } from '@kartei/core'
 import { openDexieStore } from '@kartei/storage-dexie';
 import { ErrorPanel } from '../errors/ErrorPanel';
 import { setLastError } from '../errors/lastError';
+import { listenForWipe } from '../account/localData';
 import { attachLogMirror, logger } from '../errors/logger';
 
 const StoreContext = createContext<KarteiStore | null>(null);
@@ -37,6 +38,10 @@ export function StoreProvider({
       onFatal?.(e);
     });
   }, [given, onFatal]);
+
+  // Another tab wipes the local database after an account deletion: let go of it, reload after.
+  const live = given ?? opened;
+  useEffect(() => (live ? listenForWipe(live) : undefined), [live]);
 
   useEffect(() => {
     if (given) return;

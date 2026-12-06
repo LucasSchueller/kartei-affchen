@@ -48,23 +48,41 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 | Variable | Pflicht | Standard | Bedeutung |
 |---|---|---|---|
 | `PORT` | nein | `3000` | interner HTTP-Port |
-| `BASE_URL` | ab M5 | | öffentliche Adresse, z. B. `https://kartei.amoplex.de` |
+| `BASE_URL` | Stufe 2 (siehe unten) | | öffentliche Adresse, z. B. `https://kartei.amoplex.de` |
 | `DATABASE_URL` | ja | | Laufzeit-Rolle `kartei_app` (Name fest), ohne Superuser und ohne `BYPASSRLS` |
 | `DATABASE_MIGRATION_URL` | ja | | Eigentümer-Rolle, nur für Migrationen beim Start |
-| `AUTH_SECRET` | ab M5 | | mindestens 32 zufällige Bytes |
+| `AUTH_SECRET` | Stufe 2 | | Geheimnis (auch `AUTH_SECRET_FILE`), mindestens 32 zufällige Zeichen. Signiert die Sitzungs-Cookies und liefert den Schlüssel für Zähler und Sperren, siehe Abschnitt „Konten“ |
 | `TRUSTED_PROXIES` | ja | | IPs oder CIDR-Netze, kommagetrennt, deren `X-Forwarded-For` vertraut wird. Auf dem Server nur die IP des Proxys |
 | `LOG_LEVEL` | nein | `info` | `debug`, `info`, `warn` oder `error`; ungültige Werte verhindern den Start. Mit `warn` entfallen die Zugriffszeilen |
+| `ACCOUNTS_ENABLED` | nein | `false` | `true` schaltet Konten ein, aber nur zusammen mit `BASE_URL`, `AUTH_SECRET` und `ADMIN_EMAILS`. Sonst antworten `/api/auth/*` und `/api/admin/*` mit 503 `auth_unconfigured`, und `/gesund` meldet `accounts: false`. Kein Geheimnis. Siehe [Konten](konten.md) |
 | `REGISTRATION_MODE` | nein | `invite` | `invite` oder `open` |
-| `ADMIN_EMAILS` | ab M5 | | kommagetrennte Mailadressen mit Admin-Rechten |
+| `ADMIN_EMAILS` | Stufe 2 | | kommagetrennte Mailadressen mit Admin-Rechten |
 | `MEDIA_DIR` | nein | `/data/media` | Ablage der Mediendateien, `/gesund` meldet den freien Platz dort |
-| `SMTP_URL` | nein | leer | ohne Wert zeigt der Admin-Bereich Einladungs- und Reset-Links zum Kopieren |
+| `SMTP_URL` | nein | leer | Geheimnis (auch `SMTP_URL_FILE`). Ohne Wert zeigt der Admin-Bereich Einladungs- und Reset-Links zum Kopieren |
 | `MAIL_FROM` | wenn SMTP | | Absender, z. B. `Kartei-Äffchen <noreply@post.kartei.amoplex.de>` |
 | `LEGAL_IMPRINT`, `LEGAL_PRIVACY` | nein | leer | Markdown-Texte für Impressum und Datenschutz, höchstens 64 KB je Text; auf dem Server als `LEGAL_IMPRINT_FILE` und `LEGAL_PRIVACY_FILE` (in `compose.example.yaml` auskommentiert: erst aktivieren, wenn die Dateien existieren, sonst startet der Stack nicht). Fehlen sie bei `https://`-`BASE_URL`, warnt der Start mit `legal.missing` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | nein (ab v0.2) | | Login mit Google |
 
 Leere Werte (auch leere Secret-Dateien) gelten als nicht gesetzt. Optionale Variablen werden geprüft, sobald sie gesetzt sind. `APP_VERSION` setzt das Image selbst. Einzelheiten in `docs/adr/0003-server-konfiguration-gesundheit.md`.
 
-**Konten in zwei Stufen** ([ADR 0012](adr/0012-konten-und-anmeldung.md)): Fehlt eine der drei Variablen `BASE_URL`, `AUTH_SECRET`, `ADMIN_EMAILS`, startet die App trotzdem und schreibt `warn auth.disabled` mit den fehlenden Namen (nie Werten). Konten sind dann aus. Erst ein späteres, vorher angekündigtes Release macht die drei zur Startbedingung. Weitere Hinweise beim Start (`warn`, nur Namen): `legal.missing`, `registration.open_without_mail` (`REGISTRATION_MODE=open` ohne `SMTP_URL`).
+**Pflicht in zwei Stufen:** „Stufe 1“ gilt ab dem ersten Release mit Konten: die Variablen sind optional, ohne sie (oder ohne `ACCOUNTS_ENABLED=true`) bleiben Konten aus. „Stufe 2“ ist ein eigenes, vorher angekündigtes Release (K9b), das `BASE_URL`, `AUTH_SECRET` und `ADMIN_EMAILS` zur Startbedingung macht.
+
+**Konten in zwei Stufen** ([ADR 0012](adr/0012-konten-und-anmeldung.md)): Fehlt eine der drei Variablen `BASE_URL`, `AUTH_SECRET`, `ADMIN_EMAILS`, startet die App trotzdem und schreibt `warn auth.disabled` mit den fehlenden Namen (nie Werten). Konten sind dann aus. Auch bei vollständigen Variablen bleiben sie aus, solange `ACCOUNTS_ENABLED=true` fehlt (`warn accounts.off`): ein Release schaltet Konten erst nach ausdrücklicher Freigabe ein. Erst ein späteres, vorher angekündigtes Release macht die drei zur Startbedingung. Weitere Hinweise beim Start (`warn`, nur Namen): `legal.missing`, `registration.open_without_mail` (`REGISTRATION_MODE=open` ohne `SMTP_URL`).
+
+**Erster Admin und Notfälle per Kommandozeile** (siehe [Konten](konten.md)): Mit gesetzten `BASE_URL`, `AUTH_SECRET` und `ADMIN_EMAILS` und einmal gestartetem Server (Datenbank migriert) legt `docker exec <container> node dist/cli.js invite <email>` eine Einladung an und druckt nur den Link; das geht auch, solange `ACCOUNTS_ENABLED` noch fehlt. Ebenso `reset-link <email>` (Link zum Zurücksetzen ohne Mail) und `unlock <email>` (Sperre aufheben). Der Wartungslauf (abgelaufene Sitzungen, Zähler, Medienreste) startet automatisch bei aktiven Konten.
+
+## Konten
+
+Ausführlich in [Konten](konten.md), Entscheidungen in [ADR 0012](adr/0012-konten-und-anmeldung.md). Hier nur, was der Betreiber tun muss.
+
+* **Konten live schalten.** `BASE_URL`, `AUTH_SECRET` und `ADMIN_EMAILS` setzen und `ACCOUNTS_ENABLED=true`, dann den Container neu erstellen (`docker compose up -d kartei-app`). Zurück geht es mit `ACCOUNTS_ENABLED=false`: die Routen antworten wieder mit 503, die Daten bleiben erhalten. Prüfen: `/gesund` zeigt `"accounts":true`.
+* **Erster Admin.** Nach dem ersten Start (Datenbank migriert) und mit `ADMIN_EMAILS` gesetzt: `docker exec kartei-app node dist/cli.js invite <adresse>`. Die Adresse muss in `ADMIN_EMAILS` stehen. Der Befehl druckt nur den Einladungslink (7 Tage gültig), den der Betreiber weitergibt. Das geht schon, bevor `ACCOUNTS_ENABLED=true` gesetzt ist. Weitere Personen lädt der Admin in der Web-App unter Einstellungen, Verwaltung ein.
+* **Entsperren.** Nach 10 Fehlversuchen sperrt der Server das Konto (höchstens 60 Minuten, hebt sich selbst auf). Sofort aufheben: Admin-Bereich („Entsperren“) oder `docker exec kartei-app node dist/cli.js unlock <adresse>`.
+* **Passwort zurücksetzen ohne Mail.** Ohne `SMTP_URL` verschickt der Server nichts. Der Admin erzeugt im Admin-Bereich einen Reset-Link („Reset-Link“) und gibt ihn weiter, für Admin-Konten (sie lassen sich nicht über die Web-App zurücksetzen) per `docker exec kartei-app node dist/cli.js reset-link <adresse>`. Der Link gilt 30 Minuten und beendet beim Einlösen alle Sitzungen.
+* **`AUTH_SECRET` wechseln.** Alle Personen sind danach abgemeldet (die Cookies sind mit dem Geheimnis signiert), und alle Zähler und Sperren fangen neu an (ihre Schlüssel stammen aus dem Geheimnis). Passwörter, Konten, offene Einladungen und lokale Daten auf den Geräten bleiben unberührt. Ein zu kurzes oder fehlendes Geheimnis schaltet Konten ab (`warn auth.disabled`).
+* **Sicherungen enthalten jetzt Passwort-Hashes (Argon2id) und Sitzungen.** Sie sind wie die Datenbank selbst zu schützen: unverschlüsselt nur im selben Rechenzentrum (siehe Sicherung). Wer eine Sicherung zurückspielt, stellt auch den damaligen Stand der Konten und Sitzungen wieder her: nach dem Löschen eines Kontos würde eine ältere Sicherung es zurückbringen.
+* **Rechtstexte.** Impressum und Datenschutzerklärung liegen als Dateien nur auf dem Server (`LEGAL_IMPRINT_FILE`, `LEGAL_PRIVACY_FILE`). Vorlagen unter `docs/vorlagen/`.
+* **Prüfung vor jedem Release.** Der Smoke-Test (`pnpm smoke`, in CI im Workflow) startet das Image mit `ACCOUNTS_ENABLED=true`, legt den ersten Admin per `docker exec … cli.js invite` an und spielt im Browser den ganzen Ablauf durch (Einladung, Registrierung, Abmelden, Sitzungsliste, Konto löschen), ohne Konsolenfehler und ohne Verletzung der Content-Security-Policy. Danach startet er das vorige Release gegen dieselbe Datenbank (Rollback-Prüfung, ADR 0004 Nachtrag).
 
 ## Sicherheit der Schnittstelle
 

@@ -55,6 +55,17 @@ export function SettingsPage() {
           </Link>
         </li>
       </ul>
+      <h3 className="text-lg font-semibold">{t('settings.legal')}</h3>
+      <ul className="flex flex-col gap-2">
+        {(['impressum', 'datenschutz'] as const).map((page) => (
+          <li key={page}>
+            <Link to={`/${page}`} className="ka-card flex items-center gap-3 p-4 no-underline">
+              <span className="min-w-0 flex-1 font-medium">{t(`settings.${page}`)}</span>
+              <Icon name="chevron" />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -43,6 +43,37 @@ describe('startServer against a real Postgres', () => {
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
 
+  it('registers the account routes only with ACCOUNTS_ENABLED and a complete configuration', async () => {
+    const auth = {
+      BASE_URL: 'http://localhost:3000',
+      AUTH_SECRET: 'z'.repeat(32),
+      ADMIN_EMAILS: 'admin@example.org',
+    };
+    const me = async (r: RunningServer) => {
+      const res = await fetch(`http://127.0.0.1:${String(r.port)}/api/auth/me`);
+      return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    };
+    // Variables complete but not switched on: off, answered with 503 instead of a 404.
+    running = await startServer(config(auth), { port: 0 });
+    expect((await health(running)).body['accounts']).toBe(false);
+    expect(await me(running)).toEqual({ status: 503, body: { error: 'auth_unconfigured' } });
+    await running.close();
+    // Switched on but incomplete: still off.
+    running = await startServer(config({ ACCOUNTS_ENABLED: 'true', BASE_URL: auth.BASE_URL }), {
+      port: 0,
+    });
+    expect((await health(running)).body['accounts']).toBe(false);
+    expect((await me(running)).status).toBe(503);
+    await running.close();
+    // Both: on.
+    running = await startServer(config({ ...auth, ACCOUNTS_ENABLED: 'true' }), { port: 0 });
+    expect((await health(running)).body['accounts']).toBe(true);
+    expect(await me(running)).toMatchObject({
+      status: 200,
+      body: { user: null, server: { registrationMode: 'invite', mail: false } },
+    });
+  });
+
   it('migrates before listening, reports the database as ok, and 503 once it is gone', async () => {
     running = await startServer(config(), { port: 0, databaseTimeoutMs: 3000 });
 

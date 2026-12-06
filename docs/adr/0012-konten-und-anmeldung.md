@@ -178,3 +178,9 @@ Antworten JSON, Fehler einheitlich `{ "error": <code>, "retryAfterSeconds"?: num
 ## Nachtrag (K4): Content-Security-Policy
 
 Die Richtlinie in Abschnitt 7 ist um `'wasm-unsafe-eval'` in `script-src` ergänzt, weil sql.js im Anki-Import WebAssembly kompiliert (ohne die Direktive schlägt das in Browsern mit CSP fehl). `unsafe-eval` bleibt verboten. `blob:` bei `img-src` (Bilder als Object-URLs) und `worker-src` stand bereits dort. Zusätzlich steht `media-src 'self' blob:` für Audio und Video aus Object-URLs. Ein Test liefert die gebaute Web-App aus und prüft diese Direktiven. Die CSRF-Prüfung nimmt je Pfadpräfix eine Positivliste für `Content-Type` an (Standard JSON, `/api/media/upload` für tus ab M7 `application/offset+octet-stream`).
+
+## Nachtrag (K6): Admin-Protokoll und Admin-Konten
+
+* Admin-Aktionen (Einladung anlegen, erneuern, widerrufen, Reset-Link, Sitzungen beenden, Entsperren) schreiben eine Logzeile `admin.*` mit `{ actorId, targetId }` (`actorId` ist `null` bei der Kommandozeile). Nie Adresse, Link oder Token.
+* Über die API darf ein Admin keinen Reset-Link für ein anderes Admin-Konto erzeugen (403 `forbidden`). Ein gestohlener Admin-Zugang soll sich nicht auf weitere Admins ausweiten lassen. Admin-Konten setzt der Betreiber nur per `docker exec … node dist/cli.js reset-link <email>` zurück.
+* `unlockUser` und `createInvitation` gibt es zusätzlich in der Kommandozeile (auch ohne `ACCOUNTS_ENABLED`); `AdminService` in `packages/auth` bekam dafür `listUsers`, `resetLinkFor`, `revokeUserSessions`, `unlockUser`.

@@ -13,6 +13,7 @@ export const CONFIG_VARIABLES = [
   'MEDIA_DIR',
   'BASE_URL',
   'AUTH_SECRET',
+  'ACCOUNTS_ENABLED',
   'REGISTRATION_MODE',
   'ADMIN_EMAILS',
   'SMTP_URL',
@@ -56,6 +57,11 @@ export interface Config {
   baseUrl: string | undefined;
   /** `null` while one of the three account variables is missing (accounts off). */
   auth: AuthConfig | null;
+  /**
+   * `ACCOUNTS_ENABLED=true`. The routes are only registered if this is set and `auth` is not
+   * null, so a server that already has the account variables stays off until released.
+   */
+  accountsEnabled: boolean;
   /** Names of the account variables that are missing (empty if `auth` is set). */
   authMissing: string[];
   registrationMode: 'invite' | 'open';
@@ -214,6 +220,17 @@ const schema = z
     AUTH_SECRET: optionalText.refine((s) => s === undefined || s.length >= 32, {
       error: 'must be at least 32 characters',
     }),
+    ACCOUNTS_ENABLED: z
+      .string()
+      .optional()
+      .transform((s, ctx) => {
+        if (s === undefined) return false;
+        const v = s.trim().toLowerCase();
+        if (v === 'true') return true;
+        if (v === 'false') return false;
+        ctx.addIssue({ code: 'custom', message: 'must be "true" or "false"' });
+        return z.NEVER;
+      }),
     REGISTRATION_MODE: z
       .enum(['invite', 'open'], { error: 'must be "invite" or "open"' })
       .default('invite'),
@@ -307,6 +324,7 @@ export function loadConfig(
     mediaDir: v.MEDIA_DIR,
     baseUrl: v.BASE_URL,
     auth,
+    accountsEnabled: v.ACCOUNTS_ENABLED,
     authMissing,
     registrationMode: v.REGISTRATION_MODE,
     smtpUrl: v.SMTP_URL,
@@ -328,6 +346,8 @@ export function loadConfig(
 export function configWarnings(c: Config): string[] {
   const out: string[] = [];
   if (c.auth === null) out.push(`auth.disabled: ${c.authMissing.join(', ')} missing`);
+  else if (!c.accountsEnabled)
+    out.push('accounts.off: set ACCOUNTS_ENABLED=true to switch them on');
   if (
     c.baseUrl?.startsWith('https:') === true &&
     (c.legal.imprint === null || c.legal.privacy === null)

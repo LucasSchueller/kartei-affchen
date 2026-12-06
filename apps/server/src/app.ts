@@ -30,8 +30,10 @@ export interface AppDeps {
   /** Registers extra routes before the static catch-all (tests, later API modules). */
   configure?: (app: Hono<AppEnv>) => void;
   /**
-   * True once the auth routes are registered and auth is configured (K5). `/gesund` reports it
-   * so the web app only asks `/api/auth/me` on servers that have it. Defaults to false.
+   * True once the auth routes are registered by `configure` (`ACCOUNTS_ENABLED` and a complete
+   * auth configuration). `/gesund` reports it so the web app only asks `/api/auth/me` on servers
+   * that have it. Defaults to false; then `/api/auth/*` and `/api/admin/*` answer 503
+   * `auth_unconfigured`.
    */
   accounts?: boolean;
   /** Overrides the database timeout of `/gesund` (tests). */
@@ -108,6 +110,14 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   });
 
   deps.configure?.(app);
+
+  if (deps.accounts !== true) {
+    // Accounts are off: answer clearly instead of a 404 (the web app asks /gesund first).
+    // After `configure`, so routes registered there still win.
+    app.all('/api/auth/*', (c) => c.json({ error: 'auth_unconfigured' }, 503));
+    app.all('/api/admin', (c) => c.json({ error: 'auth_unconfigured' }, 503));
+    app.all('/api/admin/*', (c) => c.json({ error: 'auth_unconfigured' }, 503));
+  }
 
   app.all('/api', (c) => c.json({ error: 'not_found' }, 404));
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));

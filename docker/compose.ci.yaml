@@ -16,6 +16,10 @@ services:
       PORT: "3000"
       BASE_URL: "http://localhost:3000"
       TRUSTED_PROXIES: "127.0.0.1"
+      # Konten sind im Smoke-Lauf an; produktiv schaltet sie erst ACCOUNTS_ENABLED=true ein.
+      # admin@example.test wird per dist/cli.js eingeladen und ist der erste Admin des Laufs.
+      ACCOUNTS_ENABLED: "true"
+      ADMIN_EMAILS: "admin@example.test"
       MEDIA_DIR: "/data/media"
       DATABASE_URL_FILE: /run/secrets/database_url
       DATABASE_MIGRATION_URL_FILE: /run/secrets/database_migration_url

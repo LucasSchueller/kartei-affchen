@@ -1,0 +1,5 @@
+# Override für scripts/smoke.sh: App wie auf dem Live-Server, Konten-Schalter nicht gesetzt.
+services:
+  app:
+    environment:
+      ACCOUNTS_ENABLED: !reset null
