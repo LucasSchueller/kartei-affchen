@@ -95,7 +95,7 @@ function bundle(notes: BundleNote[], over: Partial<ImportBundle> = {}): ImportBu
     presets: [],
     sources: [],
     decks: [deck()],
-    deckUpdate: 'always',
+    structureUpdate: 'always',
     notes,
     unsupported: {},
     ...over,
@@ -398,6 +398,37 @@ describe('applyImport (ADR 0016 section 5)', () => {
     expect(rest.aborted).toBe(false);
     expect(rest.notes).toMatchObject({ created: 1, unchanged: 4 });
     expect(await dump(store)).toBe(await dump(full));
+  });
+
+  it('a local preset survives a reimport; new cards come after the existing ones', async () => {
+    const store = newStore();
+    const preset = {
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Lokal',
+      settings: {},
+      createdAt: T0,
+      updatedAt: T0,
+      deletedAt: null,
+    };
+    const noteA = newId();
+    const b1 = bundle([clozeNote(noteA, TWO)], { presets: [preset], structureUpdate: 'never' });
+    await applyImport(b1, store.importWriter, opts());
+    await store.presets.update(preset.id, { name: 'Meine Fassung' });
+    const noteB = newId();
+    const b2 = bundle(
+      [clozeNote(noteA, TWO), clozeNote(noteB, TWO, 'always', { externalId: 'other' })],
+      {
+        presets: [{ ...preset, name: 'Datei', updatedAt: '2031-01-01T00:00:00.000Z' }],
+        structureUpdate: 'never',
+      },
+    );
+    await applyImport(b2, store.importWriter, opts());
+    expect((await store.presets.get(preset.id))?.name).toBe('Meine Fassung');
+    const oldMax = (await cardsOf(store, noteA))
+      .map((c) => c.position)
+      .sort()
+      .pop()!;
+    for (const c of await cardsOf(store, noteB)) expect(c.position > oldMax).toBe(true);
   });
 
   it('applies settings only on request', async () => {

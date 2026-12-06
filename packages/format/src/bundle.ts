@@ -69,11 +69,11 @@ export interface ImportBundle {
   /** Parents before children. */
   decks: Deck[];
   /**
-   * What happens to decks that exist already: 'never' keeps them (default, Anki), 'always' takes
-   * name, colour, icon, description and overrides, 'ifNewer' only if the file's deck is newer.
-   * Parent and position of existing decks always stay.
+   * What happens to decks, presets and sources that exist already: 'never' keeps them (default, Anki), 'always' takes
+   * name, colour, icon, description and overrides (presets and sources: the whole record), 'ifNewer'
+   * only if the file's record is newer. Parent and position of existing decks always stay.
    */
-  deckUpdate?: 'never' | 'always' | 'ifNewer';
+  structureUpdate?: 'never' | 'always' | 'ifNewer';
   notes: BundleNote[];
   settings?: Partial<UserSettings>;
   unsupported: Record<string, number>;

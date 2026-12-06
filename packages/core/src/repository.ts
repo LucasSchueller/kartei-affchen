@@ -214,6 +214,11 @@ export interface ImportWriter {
   /** Notes with one of these external ids or ids (indexed lookups, no table scan). */
   findNotes(q: { externalIds: readonly string[]; ids: readonly Id[] }): Promise<Note[]>;
   findDecks(ids: readonly Id[]): Promise<Deck[]>;
+  /** Presets and sources with these ids, including soft-deleted ones. */
+  findPresets(ids: readonly Id[]): Promise<Preset[]>;
+  findSources(ids: readonly Id[]): Promise<Source[]>;
+  /** Largest card position of all cards (soft-deleted included), null if there are none. */
+  lastCardPosition(): Promise<string | null>;
   listCardsByNotes(noteIds: readonly Id[]): Promise<Card[]>;
   listLogsByCards(cardIds: readonly Id[]): Promise<ReviewLog[]>;
   /**

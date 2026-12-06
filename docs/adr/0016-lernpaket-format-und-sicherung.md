@@ -181,6 +181,14 @@ export interface ExportReader {
 - **Schreiben über die bestehenden Repositories:** zu langsam (ADR 0015 Alternativen) und ohne Möglichkeit, Zeitstempel und weich gelöschte Karten aus einer Sicherung zu übernehmen.
 - **Zustand aus `cards.jsonl` übernehmen:** widerspräche „Protokolle sind die Quelle der Wahrheit“ (ADR 0007).
 
+## Ergänzung zu Abschnitt 5 (Umsetzung F5)
+
+- **`ifSourceChanged`:** Der Import-Kern setzt bei Notizen mit dieser Regel `note.import.importedAt` auf den Zeitpunkt des Schreibens und setzt `updatedAt` gleich. Ist `updatedAt` später größer, wurde lokal bearbeitet; dann zählt eine Änderung der Quelle (`import.ankiModified`) als Konflikt, die lokale Fassung bleibt.
+- **Stapel, Presets, Quellen** bestehender Datensätze regelt `ImportBundle.structureUpdate` (`never` = Standard, lokal bleibt; `always`; `ifNewer`). Weich gelöschte bleiben gelöscht. Dafür hat der `ImportWriter` `findPresets`, `findSources` und `lastCardPosition`.
+- **Neue Karten** ohne Position aus der Datei kommen in Bundle-Reihenfolge hinter die größte vorhandene Kartenposition. Nur neue Karten verbrauchen eine Position, damit ein fortgesetzter Lauf dasselbe Ergebnis hat.
+- **`annotation`** (eigene Anmerkung) wird nie überschrieben, auch nicht bei `always`.
+- **Medien** sieht der Import-Kern nicht; die Zahlen im Bericht liefert der Ablauf (F11).
+
 ## Folgen
 
 - Kein neuer Dienst, keine Server-Änderung, keine Umgebungsvariable, keine Dexie-Version.

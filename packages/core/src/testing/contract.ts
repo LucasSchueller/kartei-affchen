@@ -666,6 +666,14 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
           (await w.findNotes({ externalIds: ['ext-live'], ids: [live.id, newId()] })).length,
         ).toBe(1);
         expect(await w.findDecks([deck.id, newId()])).toEqual([deck]);
+        expect(await w.findPresets([newId()])).toEqual([]);
+        expect(await w.findSources([newId()])).toEqual([]);
+        expect(await w.lastCardPosition()).toBe(
+          [goneCard, liveCard]
+            .map((c) => c.position)
+            .sort()
+            .pop(),
+        );
         expect(
           (await w.listCardsByNotes([gone.id, live.id])).sort((a, b) => (a.id < b.id ? -1 : 1)),
         ).toEqual([goneCard, liveCard].sort((a, b) => (a.id < b.id ? -1 : 1)));

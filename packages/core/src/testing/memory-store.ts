@@ -373,6 +373,15 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         );
       },
       findDecks: (ids) => Promise.resolve(ids.flatMap((id) => decks.get(id) ?? [])),
+      findPresets: (ids) => Promise.resolve(ids.flatMap((id) => presets.get(id) ?? [])),
+      findSources: (ids) => Promise.resolve(ids.flatMap((id) => sources.get(id) ?? [])),
+      lastCardPosition: () =>
+        Promise.resolve(
+          [...cards.values()]
+            .map((c) => c.position)
+            .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+            .pop() ?? null,
+        ),
       listCardsByNotes: (noteIds) => {
         const want = new Set(noteIds);
         return Promise.resolve([...cards.values()].filter((c) => want.has(c.noteId)));

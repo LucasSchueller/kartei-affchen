@@ -203,13 +203,24 @@ export async function applyImport(
       updatedAt: stamp(),
     };
   }
-  if (bundle.presets.length > 0) head.presets = bundle.presets;
-  if (bundle.sources.length > 0) head.sources = bundle.sources;
+  const rule = bundle.structureUpdate ?? 'never';
+  const presets = takeNew(
+    bundle.presets,
+    await w.findPresets(bundle.presets.map((p) => p.id)),
+    rule,
+  );
+  const sources = takeNew(
+    bundle.sources,
+    await w.findSources(bundle.sources.map((p) => p.id)),
+    rule,
+  );
+  if (presets.length > 0) head.presets = presets;
+  if (sources.length > 0) head.sources = sources;
   if (Object.keys(head).length > 0) await w.commit(head);
 
-  // Positions of new cards follow the bundle order whether or not a card is new, so an aborted
-  // and resumed run assigns the same positions as an uninterrupted one.
-  let lastPosition: string | null = null;
+  // New cards go behind the existing ones, in bundle order. Only new cards consume a position,
+  // so an aborted and resumed run ends with the same positions as an uninterrupted one.
+  let lastPosition: string | null = await w.lastCardPosition();
   const nextPosition = (): string => (lastPosition = positionBetween(lastPosition, null));
   const restoredDecks = new Set<Id>();
 
@@ -297,9 +308,6 @@ export async function applyImport(
       (ext === undefined ? undefined : live.find((n) => n.externalId === ext)) ??
       live.find((n) => n.id === input.id);
     const specsOfFile = specsFor(o.registry, input, bn.cards);
-    // positions are consumed per card of the file, keyed by card key
-    const fileSpecs = specsOfFile ?? [];
-    const positions = new Map(fileSpecs.map((s) => [s.key, ctx.nextPosition()]));
     const c = ctx.counters;
 
     if (!local) {
@@ -331,7 +339,7 @@ export async function applyImport(
       };
       ctx.block.notes.push(note);
       c.notes.created++;
-      await reconcileCards(bn, note, undefined, specsOfFile, positions, false, ctx);
+      await reconcileCards(bn, note, undefined, specsOfFile, false, ctx);
       return;
     }
 
@@ -388,15 +396,7 @@ export async function applyImport(
     const desired = specsFor(o.registry, next, bn.cards);
     const fileNewer =
       bn.update === 'ifNewer' && inputUpdated > local.updatedAt && (bn.cards?.length ?? 0) > 0;
-    await reconcileCards(
-      bn,
-      next,
-      ctx.cardsByNote.get(local.id) ?? [],
-      desired,
-      positions,
-      fileNewer,
-      ctx,
-    );
+    await reconcileCards(bn, next, ctx.cardsByNote.get(local.id) ?? [], desired, fileNewer, ctx);
   }
 
   function restoreDeck(deck: Deck, ctx: Ctx): void {
@@ -410,7 +410,6 @@ export async function applyImport(
     note: Note,
     existing: readonly Card[] | undefined,
     desired: CardSpec[] | null,
-    positions: Map<string, string>,
     takeFileValues: boolean,
     ctx: Ctx,
   ): Promise<void> {
@@ -454,7 +453,7 @@ export async function applyImport(
           id,
           noteId,
           ordinal: spec.ordinal,
-          position: fc?.position ?? positions.get(spec.key) ?? ctx.nextPosition(),
+          position: fc?.position ?? ctx.nextPosition(),
           schedule: fc?.schedule ?? initialSchedule(),
           suspended: fc?.suspended ?? false,
           ...(fc?.buriedUntil !== undefined ? { buriedUntil: fc.buriedUntil } : {}),
@@ -534,7 +533,7 @@ async function prepareDecks(
   const existing = new Map(
     (await w.findDecks(bundle.decks.map((d) => d.id))).map((d) => [d.id, d]),
   );
-  const rule = bundle.deckUpdate ?? 'never';
+  const rule = bundle.structureUpdate ?? 'never';
   const out: Deck[] = [];
   for (const d of bundle.decks) {
     const ex = existing.get(d.id);
@@ -564,4 +563,20 @@ async function prepareDecks(
   }
   if (out.length > 0) head.decks = out;
   return head;
+}
+
+/** Presets or sources to write: new ones, and existing live ones per rule; local ones otherwise stay. */
+function takeNew<T extends { id: Id; updatedAt: IsoDateTime; deletedAt: IsoDateTime | null }>(
+  fromFile: readonly T[],
+  local: readonly T[],
+  rule: 'never' | 'always' | 'ifNewer',
+): T[] {
+  const byId = new Map(local.map((x) => [x.id, x]));
+  return fromFile.filter((x) => {
+    const ex = byId.get(x.id);
+    if (!ex) return true;
+    if (ex.deletedAt !== null || rule === 'never') return false;
+    if (stable(ex) === stable(x)) return false;
+    return rule === 'always' || x.updatedAt > ex.updatedAt;
+  });
 }
