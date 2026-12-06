@@ -47,6 +47,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@kartei/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@kartei/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -63,6 +66,9 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(@types/sql.js@1.16.1)(kysely@0.29.9)(pg@8.23.1)(sql.js@1.17.0)
 
   apps/web:
     dependencies:

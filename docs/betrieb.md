@@ -54,6 +54,7 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 | `AUTH_SECRET` | ab M5 | | mindestens 32 zufällige Bytes |
 | `TRUSTED_PROXIES` | ja | | IPs oder CIDR-Netze, kommagetrennt, deren `X-Forwarded-For` vertraut wird. Auf dem Server nur die IP des Proxys |
 | `LOG_LEVEL` | nein | `info` | `debug`, `info`, `warn` oder `error`; ungültige Werte verhindern den Start. Mit `warn` entfallen die Zugriffszeilen |
+| `ACCOUNTS_ENABLED` | nein | `false` | `true` schaltet Konten ein, aber nur zusammen mit `BASE_URL`, `AUTH_SECRET` und `ADMIN_EMAILS`. Sonst antworten `/api/auth/*` und `/api/admin/*` mit 503 `auth_unconfigured`, und `/gesund` meldet `accounts: false`. Kein Geheimnis. Siehe [Konten](konten.md) |
 | `REGISTRATION_MODE` | nein | `invite` | `invite` oder `open` |
 | `ADMIN_EMAILS` | ab M5 | | kommagetrennte Mailadressen mit Admin-Rechten |
 | `MEDIA_DIR` | nein | `/data/media` | Ablage der Mediendateien, `/gesund` meldet den freien Platz dort |
@@ -64,7 +65,7 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 
 Leere Werte (auch leere Secret-Dateien) gelten als nicht gesetzt. Optionale Variablen werden geprüft, sobald sie gesetzt sind. `APP_VERSION` setzt das Image selbst. Einzelheiten in `docs/adr/0003-server-konfiguration-gesundheit.md`.
 
-**Konten in zwei Stufen** ([ADR 0012](adr/0012-konten-und-anmeldung.md)): Fehlt eine der drei Variablen `BASE_URL`, `AUTH_SECRET`, `ADMIN_EMAILS`, startet die App trotzdem und schreibt `warn auth.disabled` mit den fehlenden Namen (nie Werten). Konten sind dann aus. Erst ein späteres, vorher angekündigtes Release macht die drei zur Startbedingung. Weitere Hinweise beim Start (`warn`, nur Namen): `legal.missing`, `registration.open_without_mail` (`REGISTRATION_MODE=open` ohne `SMTP_URL`).
+**Konten in zwei Stufen** ([ADR 0012](adr/0012-konten-und-anmeldung.md)): Fehlt eine der drei Variablen `BASE_URL`, `AUTH_SECRET`, `ADMIN_EMAILS`, startet die App trotzdem und schreibt `warn auth.disabled` mit den fehlenden Namen (nie Werten). Konten sind dann aus. Auch bei vollständigen Variablen bleiben sie aus, solange `ACCOUNTS_ENABLED=true` fehlt (`warn accounts.off`): ein Release schaltet Konten erst nach ausdrücklicher Freigabe ein. Erst ein späteres, vorher angekündigtes Release macht die drei zur Startbedingung. Weitere Hinweise beim Start (`warn`, nur Namen): `legal.missing`, `registration.open_without_mail` (`REGISTRATION_MODE=open` ohne `SMTP_URL`).
 
 ## Sicherheit der Schnittstelle
 

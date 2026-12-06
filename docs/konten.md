@@ -1,0 +1,62 @@
+# Konten, Anmeldung und Schnittstelle
+
+Verbindlich bleibt [ADR 0012](adr/0012-konten-und-anmeldung.md). Diese Seite beschreibt, was der Server ab M5 tatsächlich anbietet: Schalter, Schnittstelle `/api/auth/*`, Abläufe und Grenzen. Die Admin-Routen (`/api/admin/*`) und die Kommandozeile kommen mit K6 und werden hier ergänzt.
+
+## Konten ein- und ausschalten
+
+Konten sind **standardmäßig aus**. Der Server registriert die Routen nur, wenn beides gilt:
+
+1. `ACCOUNTS_ENABLED=true` ist gesetzt (Standard: aus, `false` oder leer).
+2. `BASE_URL`, `AUTH_SECRET` und `ADMIN_EMAILS` sind alle gesetzt.
+
+Sonst antworten `/api/auth/*` und `/api/admin/*` mit **503** `{ "error": "auth_unconfigured" }` und `/gesund` meldet `"accounts": false`. Die Web-App fragt vor `/api/auth/me` zuerst `/gesund` und sieht dadurch keine Fehlermeldung in der Browser-Konsole. Sind die drei Variablen vollständig, der Schalter aber aus, steht beim Start `warn accounts.off`. Fehlt etwas, steht wie bisher `warn auth.disabled` mit den Namen.
+
+Der Schalter erlaubt, ein Release auszuliefern, ohne dass Konten live gehen, auch wenn der Server die Variablen schon gesetzt hat. `ACCOUNTS_ENABLED` ist kein Geheimnis und wird von Release zu Release bewusst auf `true` gestellt.
+
+## Allgemeine Regeln
+
+* Alle Anfragen mit Body: `Content-Type: application/json`, höchstens 16 KB, `Origin` gleich `BASE_URL` (sonst 403 `csrf`, 415, 413).
+* Bodies werden strikt geprüft (unbekannte Felder, falsche Typen, kaputtes JSON): 422 `validation`.
+* Fehler: `{ "error": <Code>, "retryAfterSeconds"?: number }`, bei 429 zusätzlich der Header `Retry-After`.
+* Die Sitzung steckt im Cookie `kartei.session_token` (mit `https://`-`BASE_URL` `__Secure-` davor), `HttpOnly`, `SameSite=Lax`. Das Token steht **nur** im `Set-Cookie`-Header, nie in Body oder Log. Eine gleitende Verlängerung schickt bei Bedarf ein neues `Set-Cookie` auch bei `GET /api/auth/me`.
+* Grenzen pro IP (Fenster fest, Zähler in Postgres, IPv6 als /64): Anmelden 20 in 10 min, Registrieren und Einladung prüfen 10 in 1 h, „Passwort vergessen“ 5 in 1 h, alle übrigen Routen 120 in 1 min. Über der Grenze: 429 `rate_limited`. Die IP kommt nur über `TRUSTED_PROXIES` (ADR 0003), ein gefälschtes `X-Forwarded-For` eines nicht vertrauten Absenders zählt nicht.
+* Pro Konto: ab 10 Fehlversuchen in Folge Sperre (5, 10, 20, 40, höchstens 60 min), Antwort 429 `locked` mit `Retry-After`. Ein belegter Passwort-Hasher (Warteschlange voll) ergibt 429 `rate_limited`.
+* `User = { id, email, name, isAdmin }`. `isAdmin` folgt aus `ADMIN_EMAILS`.
+
+## Routen
+
+| Methode und Pfad | Sitzung | Body | Erfolg | Fehler |
+|---|---|---|---|---|
+| `GET /api/auth/me` | optional | | 200 `{ user: User \| null, server: { registrationMode: 'invite' \| 'open', mail: boolean } }` | 503 `auth_unconfigured` |
+| `POST /api/auth/sign-in` | | `{ email, password }` | 200 `{ user }` + Cookie | 401 `invalid_credentials`, 429 `locked` / `rate_limited` |
+| `POST /api/auth/sign-out` | ja | | 204, Cookie gelöscht | 401 `unauthorized` |
+| `POST /api/auth/invitation/check` | | `{ token }` | 200 `{ email, expiresAt }` | 410 `invitation_invalid` / `_expired` / `_used`, 429 |
+| `POST /api/auth/register` | | `{ token, name, password }` (Modus `open`: `{ email, name, password }`) | 201 `{ user }` + Cookie | 410 wie oben, 409 `email_taken`, 422 `weak_password`, 429 |
+| `GET /api/auth/sessions` | ja | | 200 `{ sessions: { id, createdAt, lastActiveAt, expiresAt, device, current }[] }` | 401 |
+| `DELETE /api/auth/sessions/:id` | ja | | 204 (nur eigene, nicht die aktuelle Sitzung) | 401, 404, 400 (keine UUID), 422 (aktuelle Sitzung) |
+| `POST /api/auth/sessions/revoke-all` | ja | `{ includeCurrent: boolean }` | 204 (bei `true` Cookie gelöscht) | 401 |
+| `POST /api/auth/password/change` | ja | `{ currentPassword, newPassword }` | 204, andere Sitzungen beendet, neues Cookie | 401 `invalid_credentials`, 422 `weak_password`, 429 `locked` |
+| `POST /api/auth/password/forgot` | | `{ email }` | 202 immer, gleiche Antwort für bekannte und unbekannte Adressen | 429 |
+| `POST /api/auth/password/reset` | | `{ token, newPassword }` | 204, alle Sitzungen beendet, Sperre aufgehoben | 410 `token_invalid`, 422 `weak_password` |
+| `PATCH /api/auth/profile` | ja | `{ name }` (1 bis 100 Zeichen) | 200 `{ user }` | 401, 422 |
+| `POST /api/auth/delete-account` | ja | `{ password }` | 204, Cookie gelöscht | 401 `invalid_credentials`, 429 `locked` |
+
+`device` ist `{ browser: string | null, system: string | null }` aus dem User-Agent (z. B. `Safari`, `iPhone`; `null` wenn unbekannt), die Web-App übersetzt es („Safari auf iPhone“). `lastActiveAt` ist grob: der Wert ändert sich nur bei der gleitenden Verlängerung der Sitzung (höchstens einmal pro Tag). Namen dürfen keine Steuerzeichen enthalten (422 `validation`). iPadOS meldet sich als Mac, das ist hingenommen. Session-Tokens verlassen den Server nie, die Liste nutzt `auth_session.id`. Ein Passwort braucht 7 bis 128 Zeichen und darf nicht in der Liste häufiger Passwörter stehen (`weak_password`).
+
+## Abläufe
+
+**Einladung.** Ein Admin legt eine Einladung für eine Adresse an (7 Tage, einmal verwendbar, widerrufbar, erneuerbar). Mit `SMTP_URL` geht sie per Mail, ohne zeigt der Admin-Bereich den Link einmal zum Kopieren. Der Link steht im Fragment (`/einladung#t=<token>`), die Web-App prüft ihn mit `invitation/check` und schickt das Token bei `register` im Body. Die Adresse stammt aus der Einladung, nicht aus dem Formular. Scheitert die Registrierung (schwaches Passwort), bleibt die Einladung gültig. Admin-Adressen können sich nie ohne Einladung selbst registrieren. Den ersten Admin legt der Server-Koordinator mit der Kommandozeile an (K6).
+
+**Passwort vergessen.** `password/forgot` antwortet immer 202. Mit `SMTP_URL` geht der Link (`/passwort-neu#t=<token>`, 30 Minuten, einmal verwendbar) per Mail an bekannte Adressen, ohne tut der Server nichts, und ein Admin erzeugt den Link (K6). `password/reset` beendet alle Sitzungen und hebt die Sperre auf.
+
+**Konto löschen.** `delete-account` mit Passwort (ein falsches zählt für die Sperre). Konto, Sitzungen und alle Nutzerdaten werden entfernt, das Medienverzeichnis des Nutzers folgt (Wartungslauf holt Fehlschläge nach). Daten auf dem Gerät bleiben, solange der Nutzer nicht ausdrücklich „Auch hier löschen“ wählt.
+
+**Offline.** Keine Funktion der Lernoberfläche setzt ein Konto voraus. 401 heißt nur „abgemeldet“, lokale Daten bleiben unberührt (ADR 0012 Abschnitt 9).
+
+## Für Routen mit Nutzerdaten
+
+`apps/server/src/auth/require-user.ts`: `requireUser(auth)` (401), `requireAdmin(auth)` (401, 403 `forbidden`) und `userTx(c, db, fn)`, das `fn` in einer Transaktion mit gesetztem `app.user_id` ausführt. Nutzerdaten werden nur darüber gelesen, damit die Zeilensicherheit (RLS) greift.
+
+## Prüfung im Image
+
+`pnpm smoke` prüft, dass `@node-rs/argon2` im Image läuft (Hash und Verify mit Argon2id) und dass Konten ohne `ACCOUNTS_ENABLED` auf 503 `auth_unconfigured` stehen.

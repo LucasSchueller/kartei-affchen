@@ -1,7 +1,9 @@
 import { serve } from '@hono/node-server';
+import { createAuth, createSmtpMailer, type AuthService } from '@kartei/auth';
 import { checkDatabase, createDb, runMigrations } from '@kartei/db';
 import type { Logger } from '@kartei/log';
 import { createApp } from './app.js';
+import { createAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
 import { migrationLogger, silentLogger } from './logging.js';
 import { defaultWebRoot } from './web-root.js';
@@ -45,7 +47,23 @@ export async function startServer(
       : { connectTimeoutMs: options.migrationConnectTimeoutMs }),
   });
 
-  const { pool } = createDb(config.databaseUrl);
+  const { pool, db } = createDb(config.databaseUrl);
+  // Accounts need the explicit switch and the complete configuration (ADR 0012, stage 1).
+  const authConfig = config.accountsEnabled ? config.auth : null;
+  const auth: AuthService | null =
+    authConfig === null
+      ? null
+      : createAuth({
+          db,
+          baseUrl: authConfig.baseUrl,
+          secret: authConfig.secret,
+          registrationMode: config.registrationMode,
+          adminEmails: authConfig.adminEmails,
+          log: log.child({ scope: 'auth' }),
+          mediaDir: config.mediaDir,
+          // Empty SMTP_URL: disabled mailer, the admin gets copyable links.
+          mailer: createSmtpMailer(config.smtpUrl, config.mailFrom ?? ''),
+        });
   const app = createApp({
     checkDatabase: () => checkDatabase(pool),
     trustedProxies: config.trustedProxies,
@@ -54,6 +72,20 @@ export async function startServer(
     version: config.appVersion,
     webRoot: options.webRoot ?? defaultWebRoot(),
     log,
+    accounts: auth !== null,
+    ...(auth === null
+      ? {}
+      : {
+          configure: (a) => {
+            a.route(
+              '/',
+              createAuthRoutes(auth, {
+                registrationMode: config.registrationMode,
+                mail: config.smtpUrl !== undefined,
+              }),
+            );
+          },
+        }),
     ...(options.databaseTimeoutMs === undefined
       ? {}
       : { databaseTimeoutMs: options.databaseTimeoutMs }),

@@ -145,6 +145,24 @@ describe('auth service on Postgres', () => {
     expect((await signIn(email)).ok).toBe(true);
   });
 
+  it('updates the display name, rejects empty and over-long names and anonymous calls', async () => {
+    const { cookie, user } = await newUser();
+    const res = await service.updateProfile('  Neuer Name ', meta(cookie));
+    expect(res.ok && res.value).toEqual({ ...user, name: 'Neuer Name' });
+    expect((await service.me(meta(cookie)))?.user.name).toBe('Neuer Name');
+    expect(await service.updateProfile('   ', meta(cookie))).toMatchObject({ status: 422 });
+    expect(await service.updateProfile('x'.repeat(101), meta(cookie))).toMatchObject({
+      status: 422,
+    });
+    expect(await service.updateProfile('Na\nme', meta(cookie))).toMatchObject({ status: 422 });
+    expect(await service.updateProfile('Name', meta())).toMatchObject({ status: 401 });
+    const bad = await service.register(
+      { email: 'ctrl@example.org', name: 'A\u0000B', password: PASSWORD },
+      meta(),
+    );
+    expect(bad).toMatchObject({ ok: false, status: 422, error: 'validation' });
+  });
+
   it('lists sessions without tokens and revokes single and all other sessions', async () => {
     const { email, cookie } = await newUser();
     const second = await signIn(email, PASSWORD, '198.51.100.9');
@@ -155,6 +173,7 @@ describe('auth service on Postgres', () => {
     if (!list.ok) return;
     expect(list.value.filter((s) => s.current)).toHaveLength(1);
     expect(JSON.stringify(list.value)).not.toContain('token');
+    expect(list.value.every((s) => !Number.isNaN(Date.parse(s.lastActiveAt)))).toBe(true);
     expect(list.value.some((s) => s.ipAddress === '198.51.100.9')).toBe(true);
 
     const other = list.value.find((s) => !s.current);

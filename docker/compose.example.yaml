@@ -14,6 +14,8 @@ services:
       BASE_URL: "https://kartei.amoplex.de"
       TRUSTED_PROXIES: "<IP des Reverse Proxy>"   # Absender-IP, wie sie beim Container ankommt
       LOG_LEVEL: "info"   # debug | info | warn | error, Ausgabe als JSON-Zeilen
+      # Konten sind aus, bis das hier ausdrücklich auf "true" steht (und BASE_URL, AUTH_SECRET, ADMIN_EMAILS gesetzt sind)
+      ACCOUNTS_ENABLED: "false"
       REGISTRATION_MODE: "invite"
       ADMIN_EMAILS: "<mailadresse von Lucas>"
       MEDIA_DIR: "/data/media"
