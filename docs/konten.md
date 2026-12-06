@@ -64,7 +64,7 @@ Alle `/api/admin/*` verlangen eine Sitzung eines Admins (`ADMIN_EMAILS`): 401 oh
 | `POST /api/admin/invitations/:id/renew` | 200 wie oben | 404, 410, 409 |
 | `DELETE /api/admin/invitations/:id` | 204 | 404 |
 | `GET /api/admin/users` | 200 `{ users: { id, email, name, createdAt, sessions, lastActiveAt, locked }[] }` | |
-| `POST /api/admin/users/:id/reset-link` | 200 `{ link, mailed }` | 404 |
+| `POST /api/admin/users/:id/reset-link` | 200 `{ link, mailed }` | 404, 403 `forbidden` für Admin-Konten (nur per Kommandozeile) |
 | `POST /api/admin/users/:id/revoke-sessions` | 204 | 404 |
 | `POST /api/admin/users/:id/unlock` | 204 | 404 |
 

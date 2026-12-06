@@ -23,6 +23,7 @@ describe('/api/admin and /api/legal without a mailer', () => {
   beforeAll(async () => {
     h = await createHarness({
       mail: 'none',
+      adminEmails: ['admin@example.org', 'admin2@example.org'],
       legal: { imprint: '# Impressum\n\nText', privacy: null },
     });
     admin = await signInAdmin(h);
@@ -31,16 +32,52 @@ describe('/api/admin and /api/legal without a mailer', () => {
     await h.close();
   });
 
-  it('is open to admins only: 401 without a session, 403 for other users', async () => {
+  it('every admin route answers 401 without a session and 403 for other users', async () => {
     const user = await h.newAccount('someone@example.org');
-    const targets: Array<[string, string]> = [
+    const targets: Array<[string, string, unknown?]> = [
       ['GET', '/api/admin/invitations'],
+      ['POST', '/api/admin/invitations', { email: 'x@example.org' }],
+      ['POST', `/api/admin/invitations/${UNKNOWN}/renew`],
+      ['DELETE', `/api/admin/invitations/${UNKNOWN}`],
       ['GET', '/api/admin/users'],
+      ['POST', `/api/admin/users/${UNKNOWN}/reset-link`],
+      ['POST', `/api/admin/users/${UNKNOWN}/revoke-sessions`],
       ['POST', `/api/admin/users/${UNKNOWN}/unlock`],
     ];
-    for (const [method, path] of targets) {
-      expect((await h.call(method, path)).status).toBe(401);
-      expect((await h.call(method, path, { cookie: user.cookie })).status).toBe(403);
+    for (const [method, path, body] of targets) {
+      const opts = body === undefined ? {} : { body };
+      expect([path, (await h.call(method, path, opts)).status]).toEqual([path, 401]);
+      expect([path, (await h.call(method, path, { ...opts, cookie: user.cookie })).status]).toEqual(
+        [path, 403],
+      );
+    }
+  });
+
+  it('refuses reset links for admin accounts and logs admin actions without addresses', async () => {
+    const inv = await h.auth.admin.createInvitation('admin2@example.org', null);
+    if (!inv.ok || inv.value.link === null) throw new Error('no invitation link');
+    const reg = await h.call('POST', '/api/auth/register', {
+      body: { token: fragmentToken(inv.value.link), name: 'Admin2', password: PASSWORD },
+    });
+    const admin2 = (reg.json['user'] as { id: string }).id;
+    const denied = await h.call('POST', `/api/admin/users/${admin2}/reset-link`, { cookie: admin });
+    expect([denied.status, denied.json['error']]).toEqual([403, 'forbidden']);
+    expect(h.logs.join('\n')).not.toContain('admin.reset_link');
+
+    const user = await h.newAccount('logged@example.org');
+    const ok = await h.call('POST', `/api/admin/users/${user.id}/reset-link`, { cookie: admin });
+    expect(ok.status).toBe(200);
+    await h.call('POST', `/api/admin/users/${user.id}/unlock`, { cookie: admin });
+    await h.call('POST', `/api/admin/users/${user.id}/revoke-sessions`, { cookie: admin });
+    const lines = h.logs.filter((l) => l.includes('admin.'));
+    const resetLine = lines.find((l) => l.includes('admin.reset_link')) ?? '';
+    expect(resetLine).toContain(user.id);
+    expect(resetLine).toContain('actorId');
+    expect(lines.some((l) => l.includes('admin.unlock'))).toBe(true);
+    expect(lines.some((l) => l.includes('admin.revoke_sessions'))).toBe(true);
+    for (const l of lines) {
+      expect(l).not.toContain('example.org');
+      expect(l).not.toContain('#t=');
     }
   });
 

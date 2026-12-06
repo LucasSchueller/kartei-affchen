@@ -57,7 +57,7 @@ export async function runCli(argv: readonly string[], deps: CliDeps): Promise<nu
     deps.out(link);
     return 0;
   }
-  if (!(await deps.auth.admin.unlockUser({ email }))) {
+  if (!(await deps.auth.admin.unlockUser({ email }, null))) {
     deps.err('no account for this address');
     return 1;
   }

@@ -127,17 +127,25 @@ export interface AdminUserView {
 
 export interface AdminService {
   listUsers(): Promise<AdminUserView[]>;
-  /** Reset link for an account: mailed if a mail sender exists (then `link` is null). Null if unknown. */
-  resetLinkFor(id: string): Promise<{ link: string | null; mailed: boolean } | null>;
+  /**
+   * Reset link for an account: mailed if a mail sender exists (then `link` is null). Null if
+   * unknown, `'forbidden'` for admin accounts (those are reset with the command line only).
+   * Admin actions are logged with `{ actorId, targetId }` (null actor: command line), never
+   * addresses, links or tokens.
+   */
+  resetLinkFor(
+    id: string,
+    actorId: string | null,
+  ): Promise<{ link: string | null; mailed: boolean } | 'forbidden' | null>;
   /** Ends all sessions of the account; false if it does not exist. */
-  revokeUserSessions(id: string): Promise<boolean>;
+  revokeUserSessions(id: string, actorId: string | null): Promise<boolean>;
   /** Lifts the sign-in lock of the account (by id or address); false if it does not exist. */
-  unlockUser(target: { id: string } | { email: string }): Promise<boolean>;
+  unlockUser(target: { id: string } | { email: string }, actorId: string | null): Promise<boolean>;
   listInvitations(): Promise<InvitationView[]>;
   createInvitation(email: string, createdBy: string | null): Promise<AuthResult<InvitationOutcome>>;
-  renewInvitation(id: string): Promise<AuthResult<InvitationOutcome>>;
+  renewInvitation(id: string, actorId?: string | null): Promise<AuthResult<InvitationOutcome>>;
   /** False when the invitation does not exist or is already used or revoked. */
-  revokeInvitation(id: string): Promise<boolean>;
+  revokeInvitation(id: string, actorId?: string | null): Promise<boolean>;
 }
 
 export interface AuthService {
@@ -453,9 +461,11 @@ export function createAuth(o: AuthOptions): AuthService {
       );
     },
 
-    async resetLinkFor(id) {
+    async resetLinkFor(id, actorId) {
       const user = await findUser({ id });
       if (!user) return null;
+      if (admins.has(normEmail(user.email))) return 'forbidden';
+      log.info('admin.reset_link', { actorId, targetId: user.id });
       const link = await service.createResetLink(user.email);
       if (link === null) return null;
       if (sendResetLink) {
@@ -469,16 +479,18 @@ export function createAuth(o: AuthOptions): AuthService {
       return { link, mailed: false };
     },
 
-    async revokeUserSessions(id) {
+    async revokeUserSessions(id, actorId) {
       const user = await findUser({ id });
       if (!user) return false;
+      log.info('admin.revoke_sessions', { actorId, targetId: user.id });
       await db.delete(schema.authSession).where(eq(schema.authSession.userId, user.id));
       return true;
     },
 
-    async unlockUser(target) {
+    async unlockUser(target, actorId) {
       const user = await findUser(target);
       if (!user) return false;
+      log.info('admin.unlock', { actorId, targetId: user.id });
       await limiter.reset(user.email);
       return true;
     },
@@ -491,11 +503,15 @@ export function createAuth(o: AuthOptions): AuthService {
         if (email.length > 254 || !EMAIL.test(email)) return fail(422, 'validation');
         const created = await invitations.create(email, createdBy);
         if (created === 'taken') return fail(409, 'email_taken');
+        log.info('admin.invitation_create', {
+          actorId: createdBy,
+          targetId: created.invitation.id,
+        });
         return deliverInvitation(created.invitation, created.token);
       });
     },
 
-    renewInvitation(id) {
+    renewInvitation(id, actorId) {
       return guarded(async () => {
         if (!UUID.test(id)) return fail(404, 'not_found');
         const renewed = await invitations.renew(id);
@@ -503,12 +519,18 @@ export function createAuth(o: AuthOptions): AuthService {
         if (renewed === 'used') return fail(410, 'invitation_used');
         if (renewed === 'revoked') return fail(410, 'invitation_invalid');
         if (renewed === 'taken') return fail(409, 'email_taken');
+        log.info('admin.invitation_renew', {
+          actorId: actorId ?? null,
+          targetId: renewed.invitation.id,
+        });
         return deliverInvitation(renewed.invitation, renewed.token);
       });
     },
 
-    async revokeInvitation(id) {
-      return UUID.test(id) && (await invitations.revoke(id));
+    async revokeInvitation(id, actorId) {
+      const revoked = UUID.test(id) && (await invitations.revoke(id));
+      if (revoked) log.info('admin.invitation_revoke', { actorId: actorId ?? null, targetId: id });
+      return revoked;
     },
   };
 
