@@ -298,7 +298,24 @@ importers:
         specifier: 0.29.9
         version: 0.29.9
 
-  packages/format: {}
+  packages/format:
+    dependencies:
+      '@kartei/card-types':
+        specifier: workspace:*
+        version: link:../card-types
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../core
+      uuid:
+        specifier: ^14.0.3
+        version: 14.0.3
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
 
   packages/glossary: {}
 
