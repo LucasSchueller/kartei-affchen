@@ -15,6 +15,8 @@ const KNOWN = new Set([
   'mail_unavailable',
   'auth_unconfigured',
   'validation',
+  'forbidden',
+  'unauthorized',
 ]);
 
 /**

@@ -12,18 +12,36 @@ export function AccountSection() {
 
   if (state.status === 'signedIn') {
     return (
-      <div className="ka-glass flex items-center justify-between gap-3 p-4">
-        <span className="flex min-w-0 flex-col">
-          <span className="font-medium">
-            {t(state.offline ? 'account.signedInOffline' : 'account.signedIn', {
-              name: state.user.name,
-            })}
+      <div className="flex flex-col gap-2">
+        <div className="ka-glass flex items-center justify-between gap-3 p-4">
+          <span className="flex min-w-0 flex-col">
+            <span className="font-medium">
+              {t(state.offline ? 'account.signedInOffline' : 'account.signedIn', {
+                name: state.user.name,
+              })}
+            </span>
+            <span className="text-sm text-muted">{state.user.email}</span>
           </span>
-          <span className="text-sm text-muted">{state.user.email}</span>
-        </span>
-        <button type="button" className="ka-btn ka-btn--secondary" onClick={() => void signOut()}>
-          {t('account.signOut')}
-        </button>
+          <button type="button" className="ka-btn ka-btn--secondary" onClick={() => void signOut()}>
+            {t('account.signOut')}
+          </button>
+        </div>
+        <Link to="/konto" className="ka-card flex items-center gap-3 p-4 no-underline">
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-medium">{t('account.manage')}</span>
+            <span className="text-sm text-muted">{t('account.manageHint')}</span>
+          </span>
+          <Icon name="chevron" />
+        </Link>
+        {state.user.isAdmin && (
+          <Link to="/admin" className="ka-card flex items-center gap-3 p-4 no-underline">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium">{t('account.adminLink')}</span>
+              <span className="text-sm text-muted">{t('account.adminHint')}</span>
+            </span>
+            <Icon name="chevron" />
+          </Link>
+        )}
       </div>
     );
   }

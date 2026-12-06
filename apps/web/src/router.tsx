@@ -26,6 +26,9 @@ import { InvitationPage } from './account/InvitationPage';
 import { ResetPasswordPage } from './account/ResetPasswordPage';
 import { guarded } from './account/guard';
 import { SignInPage } from './account/SignInPage';
+import { AccountSettings } from './account/AccountSettings';
+import { AdminPage } from './admin/AdminPage';
+import { LegalPage } from './legal/LegalPage';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -156,8 +159,37 @@ const accountRoutes = (
   }),
 );
 
+const accountManageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/konto',
+  component: withBoundary('account', guarded(AccountSettings)),
+});
+
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin',
+  component: withBoundary('admin', AdminPage),
+});
+
+// Legal texts are always reachable, with or without accounts (guarded() is not applied).
+const legalRoutes = (
+  [
+    ['/impressum', 'impressum'],
+    ['/datenschutz', 'datenschutz'],
+  ] as const
+).map(([path, page]) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    component: withBoundary('legal', () => <LegalPage page={page} />),
+  }),
+);
+
 const routeTree = rootRoute.addChildren([
   ...accountRoutes,
+  accountManageRoute,
+  adminRoute,
+  ...legalRoutes,
   errorReportRoute,
   indexRoute,
   decksRoute,
