@@ -41,3 +41,24 @@ describe('lint rules against silent catches (ADR 0009)', () => {
     expect(await lint('p.catch((e) => log(e));\n')).toEqual([]);
   });
 });
+
+describe('lint rule keeping the auth tables private (ADR 0012)', () => {
+  it('flags schema.auth* and imported auth tables outside packages/auth', async () => {
+    const msgs = await lint('db.select().from(schema.authUser);\n', 'apps/server/src/snippet.js');
+    expect(msgs.join()).toContain('private to packages/auth');
+    const imp = await lint(
+      "import { authUser } from '@kartei/db';\n",
+      'apps/server/src/snippet.js',
+    );
+    expect(imp.join()).toContain('private to packages/auth');
+  });
+
+  it('allows them inside packages/auth and other schema tables elsewhere', async () => {
+    expect(
+      await lint('db.select().from(schema.authUser);\n', 'packages/auth/src/snippet.js'),
+    ).toEqual([]);
+    expect(await lint('db.select().from(schema.cards);\n', 'apps/server/src/snippet.js')).toEqual(
+      [],
+    );
+  });
+});

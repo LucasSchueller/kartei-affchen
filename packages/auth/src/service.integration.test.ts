@@ -76,6 +76,7 @@ describe('auth service on Postgres', () => {
       secret: 'test-secret',
       registrationMode: 'open',
       adminEmails: ['Admin@Example.org'],
+      mediaDir: '/nonexistent/kartei-media',
       log,
       now: () => clock,
       hasher,
@@ -398,6 +399,7 @@ describe('auth service on Postgres', () => {
       secret: 'test-secret',
       registrationMode: 'invite',
       adminEmails: [],
+      mediaDir: '/nonexistent/kartei-media',
       log,
       hasher,
     }).register({ email: 'x@example.org', name: 'X', password: PASSWORD }, meta());

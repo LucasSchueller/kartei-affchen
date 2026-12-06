@@ -16,6 +16,18 @@ export const SILENT_CATCH = [
   "CallExpression[callee.property.name='catch'][arguments.length=1] > ArrowFunctionExpression[params.length=0][body.type='UnaryExpression'][body.operator='void']",
 ].map((selector) => ({ selector, message: SILENT_MESSAGE }));
 
+// ADR 0012: only packages/auth (and packages/db, which defines them) touch the auth_* tables.
+export const AUTH_TABLES = [
+  {
+    selector: "MemberExpression[object.name='schema'][property.name=/^auth[A-Z]/]",
+    message: 'The auth_* tables are private to packages/auth (ADR 0012): use the AuthService.',
+  },
+  {
+    selector: 'ImportSpecifier[imported.name=/^auth[A-Z]/]',
+    message: 'The auth_* tables are private to packages/auth (ADR 0012): use the AuthService.',
+  },
+];
+
 export default tseslint.config(
   { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', '**/.turbo/**', 'private/**'] },
   ...tseslint.configs.recommendedTypeChecked,
@@ -31,6 +43,11 @@ export default tseslint.config(
       'no-empty': ['error', { allowEmptyCatch: false }],
       'no-restricted-syntax': ['error', ...SILENT_CATCH],
     },
+  },
+  {
+    files: ['apps/**/*', 'packages/**/*'],
+    ignores: ['packages/auth/**', 'packages/db/**'],
+    rules: { 'no-restricted-syntax': ['error', ...SILENT_CATCH, ...AUTH_TABLES] },
   },
   {
     files: ['apps/web/**/*.tsx', 'apps/web/**/*.ts'],
@@ -52,6 +69,7 @@ export default tseslint.config(
       'no-restricted-syntax': [
         'error',
         ...SILENT_CATCH,
+        ...AUTH_TABLES,
         ...[
           `JSXAttribute[name.name=${TEXT_ATTRS}] > Literal`,
           `JSXAttribute[name.name=${TEXT_ATTRS}] > JSXExpressionContainer > Literal`,

@@ -26,6 +26,9 @@ export interface BetterAuthConfig {
   onPasswordReset: (user: { id: string; email: string }) => Promise<void>;
   /** Lower-case addresses that need an invitation even in `open` mode. */
   adminEmails: readonly string[];
+  /** Account deletion hooks (ADR 0012 section 6). */
+  beforeDelete?: (user: { id: string; email: string }) => Promise<void>;
+  afterDelete?: (user: { id: string; email: string }) => Promise<void>;
 }
 
 /** The link users open: the token sits in the fragment, so no proxy log or server sees it. */
@@ -75,7 +78,18 @@ export function createBetterAuth(c: BetterAuthConfig) {
       cookieCache: { enabled: false },
     },
     verification: { storeIdentifier: 'hashed' },
-    user: { changeEmail: { enabled: false } },
+    user: {
+      changeEmail: { enabled: false },
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (user) => {
+          await c.beforeDelete?.({ id: user.id, email: user.email });
+        },
+        afterDelete: async (user) => {
+          await c.afterDelete?.({ id: user.id, email: user.email });
+        },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,
