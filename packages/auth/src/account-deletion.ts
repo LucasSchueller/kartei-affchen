@@ -4,6 +4,9 @@ import { eq } from 'drizzle-orm';
 import { schema, type Db } from '@kartei/db';
 import type { Logger } from '@kartei/log';
 
+/** A tombstone of a still existing account may be an unfinished deletion for this long. */
+export const TOMBSTONE_GRACE_MS = 60 * 60 * 1000;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface AccountDeletion {
@@ -72,8 +75,16 @@ export function createAccountDeletion(o: {
             .select({ id: schema.authUser.id })
             .from(schema.authUser)
             .where(eq(schema.authUser.id, t.userId));
-          // An account that still exists means the deletion never happened: keep the media.
-          if (!account) await removeMedia(t.userId);
+          if (account) {
+            // The deletion may be running right now (tombstone first, account second). Only
+            // after the grace period is the tombstone stale; the media is kept either way.
+            if (o.now().getTime() - t.deletedAt.getTime() > TOMBSTONE_GRACE_MS) {
+              await dropTombstone(t.userId);
+              handled++;
+            }
+            continue;
+          }
+          await removeMedia(t.userId);
           await dropTombstone(t.userId);
           handled++;
         } catch (err) {

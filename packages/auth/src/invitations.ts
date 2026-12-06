@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import { newId } from '@kartei/core';
 import { schema, type Db } from '@kartei/db';
 
@@ -36,8 +36,15 @@ export interface InvitationStore {
     email: string,
     createdBy: string | null,
   ): Promise<{ invitation: InvitationView; token: string } | 'taken'>;
-  /** New token and 7 new days for an unused invitation; `used` or `not_found` otherwise. */
-  renew(id: string): Promise<{ invitation: InvitationView; token: string } | 'used' | 'not_found'>;
+  /**
+   * New token and 7 new days for an unused, unrevoked invitation. Revoked invitations stay
+   * revoked; `taken` when an account or another open invitation for the address exists.
+   */
+  renew(
+    id: string,
+  ): Promise<
+    { invitation: InvitationView; token: string } | 'used' | 'revoked' | 'taken' | 'not_found'
+  >;
   revoke(id: string): Promise<boolean>;
   check(token: string): Promise<{ email: string; expiresAt: string } | InvitationProblem>;
   /** Marks the invitation used; exactly one of several concurrent callers wins. */
@@ -130,19 +137,51 @@ export function createInvitationStore(o: { db: Db; now: () => Date }): Invitatio
       });
     },
 
-    async renew(id) {
-      const token = newToken();
-      const [row] = await db
-        .update(schema.authInvitation)
-        .set({ tokenHash: hashToken(token), expiresAt: expiry(), revokedAt: null })
-        .where(and(eq(schema.authInvitation.id, id), isNull(schema.authInvitation.usedAt)))
-        .returning();
-      if (row) return { invitation: view(row), token };
-      const [existing] = await db
-        .select({ id: schema.authInvitation.id })
-        .from(schema.authInvitation)
-        .where(eq(schema.authInvitation.id, id));
-      return existing ? 'used' : 'not_found';
+    renew(id) {
+      return db.transaction(async (tx) => {
+        const [current] = await tx
+          .select()
+          .from(schema.authInvitation)
+          .where(eq(schema.authInvitation.id, id));
+        if (!current) return 'not_found' as const;
+        // Same lock as `create`, so renewing cannot race with a new invitation for the address.
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext(${`invitation:${current.email}`}))`,
+        );
+        const [row] = await tx
+          .select()
+          .from(schema.authInvitation)
+          .where(eq(schema.authInvitation.id, id));
+        if (!row) return 'not_found' as const;
+        if (row.usedAt) return 'used' as const;
+        if (row.revokedAt) return 'revoked' as const;
+        const [account] = await tx
+          .select({ id: schema.authUser.id })
+          .from(schema.authUser)
+          .where(eq(schema.authUser.email, row.email));
+        if (account) return 'taken' as const;
+        const others = await tx
+          .select({ id: schema.authInvitation.id })
+          .from(schema.authInvitation)
+          .where(
+            and(
+              eq(schema.authInvitation.email, row.email),
+              ne(schema.authInvitation.id, id),
+              isNull(schema.authInvitation.usedAt),
+              isNull(schema.authInvitation.revokedAt),
+              gt(schema.authInvitation.expiresAt, o.now()),
+            ),
+          );
+        if (others.length > 0) return 'taken' as const;
+        const token = newToken();
+        const [updated] = await tx
+          .update(schema.authInvitation)
+          .set({ tokenHash: hashToken(token), expiresAt: expiry() })
+          .where(eq(schema.authInvitation.id, id))
+          .returning();
+        if (!updated) return 'not_found' as const;
+        return { invitation: view(updated), token };
+      });
     },
 
     async revoke(id) {

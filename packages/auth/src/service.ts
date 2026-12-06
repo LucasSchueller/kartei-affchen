@@ -1,6 +1,6 @@
 import { APIError } from 'better-auth/api';
 import { and, eq, lt, ne, or, sql } from 'drizzle-orm';
-import { schema, type Db } from '@kartei/db';
+import { schema, type Db, type Tx } from '@kartei/db';
 import type { Logger } from '@kartei/log';
 import { CLIENT_IP_HEADER, createBetterAuth } from './better-auth.js';
 import { ipRateKey } from './limits/ip.js';
@@ -179,7 +179,8 @@ const ok = <T>(value: T, setCookie: string[] = []): AuthResult<T> => ({
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const normEmail = (email: string): string => email.trim().toLowerCase();
+// NFC first, so composed and decomposed spellings of one address are the same account.
+const normEmail = (email: string): string => email.normalize('NFC').trim().toLowerCase();
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAINTENANCE_LOCK = 727100002;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -194,7 +195,23 @@ function toHeaders(meta: RequestMeta): Headers {
   return h;
 }
 
-const codeOf = (err: APIError): string => {
+interface ApiErrorLike {
+  statusCode: number;
+  body?: unknown;
+}
+
+/**
+ * Better Auth's input validation throws an error class from its router library, which is not
+ * `instanceof` the exported `APIError`; recognise both by shape.
+ */
+const isApiError = (err: unknown): err is ApiErrorLike =>
+  err instanceof APIError ||
+  (err instanceof Error &&
+    err.name === 'APIError' &&
+    'statusCode' in err &&
+    typeof err.statusCode === 'number');
+
+const codeOf = (err: ApiErrorLike): string => {
   const body = err.body as { code?: unknown } | undefined;
   return typeof body?.code === 'string' ? body.code : '';
 };
@@ -261,7 +278,7 @@ export function createAuth(o: AuthOptions): AuthService {
       return await fn();
     } catch (err) {
       if (err instanceof PasswordBusyError) return fail(429, 'rate_limited', 5);
-      if (err instanceof APIError) {
+      if (isApiError(err)) {
         if (codeOf(err) === 'HASHER_BUSY') return fail(429, 'rate_limited', 5);
       }
       // Drizzle errors carry SQL and parameters (addresses, hashes): log the type only.
@@ -330,10 +347,10 @@ export function createAuth(o: AuthOptions): AuthService {
       });
       return ok(toUser(res.response.user), res.headers.getSetCookie());
     } catch (err) {
-      if (err instanceof APIError && codeOf(err).startsWith('USER_ALREADY_EXISTS')) {
+      if (isApiError(err) && codeOf(err).startsWith('USER_ALREADY_EXISTS')) {
         return fail(409, 'email_taken');
       }
-      if (err instanceof APIError && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
+      if (isApiError(err) && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
         return fail(422, 'validation');
       }
       throw err;
@@ -378,6 +395,8 @@ export function createAuth(o: AuthOptions): AuthService {
         const renewed = await invitations.renew(id);
         if (renewed === 'not_found') return fail(404, 'not_found');
         if (renewed === 'used') return fail(410, 'invitation_used');
+        if (renewed === 'revoked') return fail(410, 'invitation_invalid');
+        if (renewed === 'taken') return fail(409, 'email_taken');
         return deliverInvitation(renewed.invitation, renewed.token);
       });
     },
@@ -387,7 +406,7 @@ export function createAuth(o: AuthOptions): AuthService {
     },
   };
 
-  async function purge(): Promise<Omit<MaintenanceReport, 'skipped'>> {
+  async function purge(db: Tx): Promise<Omit<MaintenanceReport, 'skipped' | 'media'>> {
     const t = now();
     const ago = (days: number): Date => new Date(t.getTime() - days * DAY_MS);
     const sessions = await db
@@ -421,14 +440,12 @@ export function createAuth(o: AuthOptions): AuthService {
             < ${cutoff.toISOString()}::timestamptz`,
       )
       .returning({ id: schema.authInvitation.id });
-    const media = await deletion.sweepMedia();
     return {
       sessions: sessions.length,
       verifications: verifications.length,
       rateLimits: rateLimits.length,
       lockouts: lockouts.length,
       invitations: oldInvitations.length,
-      media,
     };
   }
 
@@ -465,11 +482,11 @@ export function createAuth(o: AuthOptions): AuthService {
           await limiter.reset(email);
           return ok(toUser(res.response.user), res.headers.getSetCookie());
         } catch (err) {
-          if (err instanceof APIError && err.statusCode === 401) {
+          if (isApiError(err) && err.statusCode === 401) {
             await failedPassword(email, meta);
             return fail(401, 'invalid_credentials');
           }
-          if (err instanceof APIError && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
+          if (isApiError(err) && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
             return fail(422, 'validation');
           }
           throw err;
@@ -485,7 +502,7 @@ export function createAuth(o: AuthOptions): AuthService {
           return ok(null, res.headers.getSetCookie());
         } catch (err) {
           // Without a valid session there is nothing to end.
-          if (err instanceof APIError) return fail(401, 'unauthorized');
+          if (isApiError(err)) return fail(401, 'unauthorized');
           throw err;
         }
       });
@@ -602,11 +619,11 @@ export function createAuth(o: AuthOptions): AuthService {
           await dropResetTokens(me.user.id);
           return ok(null, res.headers.getSetCookie());
         } catch (err) {
-          if (err instanceof APIError && codeOf(err) === 'INVALID_PASSWORD') {
+          if (isApiError(err) && codeOf(err) === 'INVALID_PASSWORD') {
             await failedPassword(me.user.email, meta);
             return fail(401, 'invalid_credentials');
           }
-          if (err instanceof APIError && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
+          if (isApiError(err) && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
             return fail(422, 'validation');
           }
           throw err;
@@ -650,7 +667,7 @@ export function createAuth(o: AuthOptions): AuthService {
           });
           return ok(null);
         } catch (err) {
-          if (err instanceof APIError && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
+          if (isApiError(err) && err.statusCode === 400 && codeOf(err) !== 'HASHER_BUSY') {
             return fail(410, 'token_invalid');
           }
           throw err;
@@ -684,7 +701,7 @@ export function createAuth(o: AuthOptions): AuthService {
           });
           return ok(null, res.headers.getSetCookie());
         } catch (err) {
-          if (err instanceof APIError && codeOf(err) === 'INVALID_PASSWORD') {
+          if (isApiError(err) && codeOf(err) === 'INVALID_PASSWORD') {
             await failedPassword(me.user.email, meta);
             return fail(401, 'invalid_credentials');
           }
@@ -703,14 +720,16 @@ export function createAuth(o: AuthOptions): AuthService {
         media: 0,
       };
       try {
-        // The lock lives as long as this transaction; the work itself runs on other connections.
-        return await db.transaction(async (tx) => {
+        // The lock covers only the database part, on this one connection. Removing media
+        // folders happens afterwards: it is idempotent, so a parallel run does no harm.
+        const purged = await db.transaction(async (tx) => {
           const res = await tx.execute<{ locked: boolean }>(
             sql`SELECT pg_try_advisory_xact_lock(${MAINTENANCE_LOCK}) AS locked`,
           );
-          if (!res.rows[0]?.locked) return { skipped: true, ...empty };
-          return { skipped: false, ...(await purge()) };
+          return res.rows[0]?.locked ? await purge(tx) : null;
         });
+        if (!purged) return { skipped: true, ...empty };
+        return { skipped: false, ...purged, media: await deletion.sweepMedia() };
       } catch (err) {
         log.error('auth.maintenance_failed', { name: err instanceof Error ? err.name : 'unknown' });
         throw new AuthInternalError();

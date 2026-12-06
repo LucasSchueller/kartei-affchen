@@ -337,14 +337,98 @@ describe('invitations and account deletion on Postgres', () => {
       expect(await readdir(mediaDir)).toContain(a.user.id);
 
       const report = await invite.maintenance();
-      expect(report).toMatchObject({ skipped: false, media: 2 });
+      expect(report).toMatchObject({ skipped: false, media: 1 });
       const folders = await readdir(mediaDir);
       expect(folders).not.toContain(a.user.id);
       expect(folders).toContain(stranger);
       expect(folders).toContain(alive.user.id);
+      // The tombstone of the existing account may be an unfinished deletion: kept for an hour.
+      expect(await count('SELECT 1 FROM auth_deleted_user')).toBe(1);
+
+      clock = new Date(clock.getTime() + 2 * 60 * 60 * 1000);
+      try {
+        expect(await invite.maintenance()).toMatchObject({ skipped: false, media: 1 });
+      } finally {
+        clock = new Date(clock.getTime() - 2 * 60 * 60 * 1000);
+      }
       expect(await count('SELECT 1 FROM auth_deleted_user')).toBe(0);
+      expect(await readdir(mediaDir)).toContain(alive.user.id);
     });
   });
+
+  it('does not renew revoked invitations or ones whose address is taken meanwhile', async () => {
+    const revoked = await invitation('revived@example.org');
+    await invite.admin.revokeInvitation(revoked.invitation.id);
+    expect(await invite.admin.renewInvitation(revoked.invitation.id)).toMatchObject({
+      ok: false,
+      error: 'invitation_invalid',
+    });
+    expect(await invite.checkInvitation(revoked.token)).toMatchObject({ ok: false });
+
+    const stale = await invitation('clash@example.org');
+    await invite.admin.revokeInvitation(stale.invitation.id);
+    await invitation('clash@example.org'); // a newer open invitation for the same address
+    const old = await invitation('clash2@example.org');
+    clock = new Date(clock.getTime() + 8 * DAY);
+    try {
+      await invitation('clash2@example.org'); // the old one expired, a fresh one is open
+      expect(await invite.admin.renewInvitation(old.invitation.id)).toMatchObject({
+        ok: false,
+        status: 409,
+        error: 'email_taken',
+      });
+    } finally {
+      clock = new Date(clock.getTime() - 8 * DAY);
+    }
+
+    const accountless = await invitation('later@example.org');
+    await admin.pool.query(
+      "INSERT INTO auth_user (id, name, email, email_verified) VALUES ('018f2222-2222-7222-8222-222222222222', 'X', 'later@example.org', true)",
+    );
+    expect(await invite.admin.renewInvitation(accountless.invitation.id)).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+  });
+
+  it('treats composed and decomposed spellings of an address as one', async () => {
+    const composed = 'jos\u00e9@example.org';
+    const decomposed = 'jose\u0301@example.org';
+    const inv = await invitation(composed);
+    expect(inv.invitation.email).toBe(composed);
+    expect(await invite.admin.createInvitation(decomposed, null)).toMatchObject({
+      ok: false,
+      error: 'email_taken',
+    });
+    // Better Auth rejects non-ASCII addresses; that must be a 422 and leave the invitation open.
+    expect(
+      await invite.register({ token: inv.token, name: 'J', password: PASSWORD }, meta()),
+    ).toMatchObject({ ok: false, status: 422, error: 'validation' });
+    expect(must(await invite.checkInvitation(inv.token)).value.email).toBe(composed);
+    expect(await invite.signIn({ email: decomposed, password: PASSWORD }, meta())).toMatchObject({
+      ok: false,
+      error: 'validation',
+    });
+  });
+
+  it('runs maintenance on a single pooled connection (no second connection during the lock)', async () => {
+    const tiny = createDb(testDb.appUrl, 1);
+    try {
+      const svc = createAuth({
+        db: tiny.db,
+        baseUrl: BASE,
+        secret: 'test-secret',
+        registrationMode: 'invite',
+        adminEmails: [],
+        mediaDir,
+        log,
+        now: () => clock,
+      });
+      expect(await svc.maintenance()).toMatchObject({ skipped: false });
+    } finally {
+      await tiny.pool.end();
+    }
+  }, 10_000);
 
   it('skips the maintenance run while another instance holds the lock', async () => {
     const client = await admin.pool.connect();
