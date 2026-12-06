@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { createDeck } from './helpers';
+import { createDeck } from './helpers.js';
 
 // Accounts against the running image (scripts/smoke.sh sets E2E_BASE_URL and E2E_ADMIN_INVITE,
 // the invitation link the server's CLI printed for the first admin). Without E2E_BASE_URL the
