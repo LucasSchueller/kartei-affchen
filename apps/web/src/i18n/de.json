@@ -722,6 +722,7 @@
       "mail_unavailable": "Die Nachricht konnte nicht verschickt werden.",
       "auth_unconfigured": "Konten sind auf diesem Server noch nicht eingerichtet.",
       "validation": "Bitte prüfe deine Eingaben.",
+      "csrf": "Anmeldung von dieser Adresse aus nicht möglich. Bitte die App über die offizielle Adresse öffnen.",
       "unknown": "Das hat nicht geklappt. Bitte versuche es später noch einmal.",
       "forbidden": "Dafür fehlt die Berechtigung.",
       "unauthorized": "Du bist nicht mehr angemeldet."

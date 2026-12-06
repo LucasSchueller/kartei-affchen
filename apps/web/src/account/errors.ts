@@ -17,6 +17,7 @@ const KNOWN = new Set([
   'validation',
   'forbidden',
   'unauthorized',
+  'csrf',
 ]);
 
 /**

@@ -84,6 +84,25 @@ case "$body" in
   *) echo "second start: unexpected /gesund answer: $body" >&2; exit 1 ;;
 esac
 
+# Konten aus (wie live: AUTH_SECRET, BASE_URL, ADMIN_EMAILS gesetzt, ACCOUNTS_ENABLED nicht gesetzt).
+"${compose[@]}" -f docker/compose.ci.accounts-off.yaml up -d --force-recreate --wait --wait-timeout 120
+body="$(curl -fsS "$base/gesund")"
+case "$body" in
+  *'"accounts":false'*) echo "accounts off ok: $body" ;;
+  *) echo "accounts off: /gesund should report \"accounts\":false, got: $body" >&2; exit 1 ;;
+esac
+for path in /api/auth/me /api/admin/users; do
+  out="$(curl -sS -w ' [%{http_code}]' "$base$path")"
+  case "$out" in
+    *'[503]') ;;
+    *) echo "accounts off: GET $path should answer 503, got: $out" >&2; exit 1 ;;
+  esac
+done
+case "$(curl -sS "$base/api/auth/me")" in
+  *auth_unconfigured*) echo "accounts off: 503 auth_unconfigured ok" ;;
+  *) echo "accounts off: GET /api/auth/me should return auth_unconfigured" >&2; exit 1 ;;
+esac
+
 # Szenario 14: das vorige Release muss gegen die vom neuen Image migrierte Datenbank laufen
 # (Rollback, ADR 0002 und 0004). Gleiche Datenbank, nur das App-Image wechselt.
 if [ -n "$previous" ]; then
