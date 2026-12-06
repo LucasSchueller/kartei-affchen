@@ -4,3 +4,4 @@
 - **Neustart-Test:** `e2e/m1-persistenz.spec.ts` nutzt `chromium.launchPersistentContext` mit temporärem Verzeichnis, damit IndexedDB wirklich über das Schließen des Browsers hinweg geprüft wird. Einen Tag später simuliert `page.clock.install` (vor `goto`).
 - Der Chromium-Pfad kommt aus `PLAYWRIGHT_CHROMIUM_PATH`, auch für selbst gestartete Kontexte.
 - **Kontrollierte Checkboxen:** Playwright `check()`/`uncheck()` prüft den Zustand direkt nach dem Klick. Wird die Checkbox erst nach einer Live-Abfrage (Dexie) neu gerendert, springt sie kurz zurück und `check()` schlägt fehl. Stattdessen `click()` und danach `expect(...).toBeChecked()`.
+- **Lokal gegen Vite-Preview, nicht gegen den Server:** `pnpm test:e2e` läuft gegen `vite preview`. Der beantwortet jede Adresse mit `index.html`. Unterschiede zum Hono-Server (404 unter `/api`, CSP, Header) zeigen sich dadurch lokal nicht. Erst `pnpm smoke` gegen das Image zeigt sie. Vor jedem Release Pflicht.
