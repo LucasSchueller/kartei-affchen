@@ -8,20 +8,20 @@ import type { Database, SqlJsStatic } from 'sql.js';
 import { zipSync } from 'fflate';
 import { encBytes, encString, encUint } from '../protobuf.js';
 
-const SEP = '\x1f';
-const CREATED = 1_700_000_000; // collection creation, seconds
+export const SEP = '\x1f';
+export const CREATED = 1_700_000_000; // collection creation, seconds
 const enc = new TextEncoder();
 
-interface SpecField {
+export interface SpecField {
   name: string;
   sticky?: boolean;
 }
-interface SpecTemplate {
+export interface SpecTemplate {
   name: string;
   qfmt: string;
   afmt: string;
 }
-interface SpecNotetype {
+export interface SpecNotetype {
   id: number;
   name: string;
   cloze: boolean;
@@ -30,11 +30,11 @@ interface SpecNotetype {
   fields: SpecField[];
   templates: SpecTemplate[];
 }
-interface SpecDeck {
+export interface SpecDeck {
   id: number;
   name: string;
 }
-interface SpecNote {
+export interface SpecNote {
   id: number;
   guid: string;
   mid: number;
@@ -218,7 +218,7 @@ export const MEDIA_FILES = MEDIA;
 
 // ---------------------------------------------------------------- database writers
 
-const LEGACY_DDL = `
+export const LEGACY_DDL = `
 create table col (id integer primary key, crt integer not null, mod integer not null, scm integer not null,
   ver integer not null, dty integer not null, usn integer not null, ls integer not null,
   conf text not null, models text not null, decks text not null, dconf text not null, tags text not null);
@@ -234,7 +234,7 @@ create table revlog (id integer primary key, cid integer not null, usn integer n
 create table graves (usn integer not null, oid integer not null, type integer not null);
 `;
 
-const V18_DDL = `
+export const V18_DDL = `
 create table notetypes (id integer not null primary key, name text not null, mtime_secs integer not null,
   usn integer not null, config blob not null);
 create table fields (ntid integer not null, ord integer not null, name text not null, config blob not null,
@@ -317,7 +317,7 @@ function insertCommon(db: Database, notes: SpecNote[], withReviews: boolean): vo
   }
 }
 
-function colRow(db: Database, models: string, decks: string): void {
+export function colRow(db: Database, models: string, decks: string): void {
   db.run('insert into col values (1,?,?,?,?,0,0,0,?,?,?,?,?)', [
     CREATED,
     CREATED,
@@ -439,19 +439,19 @@ function writeDummy(SQL: SqlJsStatic): Uint8Array {
 
 // ---------------------------------------------------------------- package writers
 
-const zstd = (data: Uint8Array): Uint8Array => new Uint8Array(zstdCompressSync(data));
+export const zstd = (data: Uint8Array): Uint8Array => new Uint8Array(zstdCompressSync(data));
 
-function mediaJson(): Uint8Array {
+export function mediaJson(media: Record<string, Uint8Array> = MEDIA): Uint8Array {
   const map: Record<string, string> = {};
-  Object.keys(MEDIA).forEach((name, i) => {
+  Object.keys(media).forEach((name, i) => {
     map[String(i)] = name;
   });
   return enc.encode(JSON.stringify(map));
 }
 
-function mediaProtobuf(): Uint8Array {
+export function mediaProtobuf(media: Record<string, Uint8Array> = MEDIA): Uint8Array {
   const bytes: number[] = [];
-  for (const [name, data] of Object.entries(MEDIA)) {
+  for (const [name, data] of Object.entries(media)) {
     // MediaEntry { name = 1; size = 2; sha1 = 3 }
     const entry = [
       ...encString(1, name),
@@ -463,19 +463,22 @@ function mediaProtobuf(): Uint8Array {
   return zstd(Uint8Array.from(bytes));
 }
 
-type Entries = Record<string, Uint8Array>;
+export type Entries = Record<string, Uint8Array>;
 
-function mediaEntries(compressed: boolean): Entries {
+export function mediaEntries(
+  compressed: boolean,
+  media: Record<string, Uint8Array> = MEDIA,
+): Entries {
   const out: Entries = {};
-  Object.values(MEDIA).forEach((data, i) => {
+  Object.values(media).forEach((data, i) => {
     out[String(i)] = compressed ? zstd(data) : data;
   });
   return out;
 }
 
-const meta = (version: number): Uint8Array => Uint8Array.from(encUint(1, version));
+export const meta = (version: number): Uint8Array => Uint8Array.from(encUint(1, version));
 
-function pack(entries: Entries): Uint8Array {
+export function pack(entries: Entries): Uint8Array {
   // Media is mostly stored uncompressed in real packages, level 0 keeps this fast.
   return zipSync(entries, { level: 0 });
 }
