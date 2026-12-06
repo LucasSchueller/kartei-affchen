@@ -11,3 +11,4 @@ export * from './presets.js';
 export * from './repository.js';
 export * from './treeMoves.js';
 export * from './errors.js';
+export * from './importBatch.js';

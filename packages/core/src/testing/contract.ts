@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardIdFor, newId } from '../ids.js';
 import { scheduleEquals, type BlobLike, type KarteiStore } from '../repository.js';
-import type { CardSchedule, ReviewLog } from '../schema/entities.js';
+import type { Card, CardSchedule, Deck, Note, ReviewLog } from '../schema/entities.js';
 
 const baseNote = (deckId: string) => ({
   deckId,
@@ -565,6 +565,234 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         const off = store.onFatal(() => undefined);
         expect(typeof off).toBe('function');
         off();
+      });
+    });
+
+    describe('importWriter and exportReader (ADR 0016)', () => {
+      const T0 = '2026-01-01T00:00:00.000Z';
+      const SCHEDULE: CardSchedule = {
+        due: '2026-02-01T00:00:00.000Z',
+        lastReview: T0,
+        stability: 3,
+        difficulty: 5,
+        state: 2,
+        status: 'review',
+        reps: 2,
+        lapses: 0,
+        scheduledDays: 3,
+        learningStep: 0,
+      };
+      const deckRec = (over: Partial<Deck> = {}): Deck => ({
+        id: newId(),
+        parentId: null,
+        name: 'Imported',
+        position: 'a0',
+        presetId: null,
+        archived: false,
+        createdAt: T0,
+        updatedAt: '2026-01-02T00:00:00.000Z',
+        deletedAt: null,
+        ...over,
+      });
+      const noteRec = (deckId: string, over: Partial<Note> = {}): Note => ({
+        ...baseNote(deckId),
+        id: newId(),
+        createdAt: T0,
+        updatedAt: '2026-01-02T00:00:00.000Z',
+        deletedAt: null,
+        ...over,
+      });
+      const cardRec = (noteId: string, over: Partial<Card> = {}): Card => ({
+        id: newId(),
+        noteId,
+        ordinal: 1,
+        position: 'a0',
+        schedule: SCHEDULE,
+        suspended: false,
+        createdAt: T0,
+        updatedAt: '2026-01-02T00:00:00.000Z',
+        deletedAt: null,
+        ...over,
+      });
+      const logRec = (cardId: string, over: Partial<ReviewLog> = {}): ReviewLog => ({
+        id: newId(),
+        cardId,
+        at: '2026-01-02T10:00:00.000Z',
+        rating: 3,
+        durationMs: 0,
+        mode: 'scheduled',
+        countedForFsrs: true,
+        kind: 'review',
+        fsrsBefore: SCHEDULE,
+        fsrsAfter: SCHEDULE,
+        scheduler: {
+          model: 'FSRS-6',
+          adapter: 1,
+          desiredRetention: 0.9,
+          learningSteps: [],
+          relearningSteps: [],
+          maximumInterval: 36500,
+          enableFuzz: false,
+          weightsId: null,
+        },
+        deviceId: newId(),
+        ...over,
+      });
+      const byAtId = (a: ReviewLog, b: ReviewLog): number =>
+        a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1;
+
+      it('commit keeps timestamps and deletedAt verbatim; soft-deleted notes are found by externalId and id', async () => {
+        const deck = deckRec();
+        const gone = noteRec(deck.id, {
+          externalId: 'ext-gone',
+          deletedAt: '2026-01-05T00:00:00.000Z',
+        });
+        const live = noteRec(deck.id, { externalId: 'ext-live' });
+        const goneCard = cardRec(gone.id, { deletedAt: '2026-01-05T00:00:00.000Z' });
+        const liveCard = cardRec(live.id);
+        const log = logRec(liveCard.id);
+        const res = await store.importWriter.commit({
+          decks: [deck],
+          notes: [gone, live],
+          cards: [goneCard, liveCard],
+          logs: [log],
+          settings: { dayStartHour: 6, timezone: null, defaultPresetId: null, updatedAt: T0 },
+        });
+        expect(res).toEqual({ logsAdded: 1, logsSkipped: 0 });
+        const w = store.importWriter;
+        expect(await w.findNotes({ externalIds: ['ext-gone'], ids: [] })).toEqual([gone]);
+        expect(await w.findNotes({ externalIds: [], ids: [live.id] })).toEqual([live]);
+        expect(
+          (await w.findNotes({ externalIds: ['ext-live'], ids: [live.id, newId()] })).length,
+        ).toBe(1);
+        expect(await w.findDecks([deck.id, newId()])).toEqual([deck]);
+        expect(
+          (await w.listCardsByNotes([gone.id, live.id])).sort((a, b) => (a.id < b.id ? -1 : 1)),
+        ).toEqual([goneCard, liveCard].sort((a, b) => (a.id < b.id ? -1 : 1)));
+        expect(await w.listLogsByCards([liveCard.id])).toEqual([log]);
+        // regular reads still hide what is soft-deleted
+        expect(await store.notes.get(gone.id)).toBeUndefined();
+        expect(await store.notes.get(live.id)).toEqual(live);
+        expect(await store.settings.getUser()).toMatchObject({ dayStartHour: 6, updatedAt: T0 });
+      });
+
+      it('writing the same batch again adds no log and never overwrites an existing one', async () => {
+        const deck = deckRec();
+        const note = noteRec(deck.id);
+        const card = cardRec(note.id);
+        const logs = [logRec(card.id), logRec(card.id)];
+        const batch = { decks: [deck], notes: [note], cards: [card], logs };
+        expect(await store.importWriter.commit(batch)).toEqual({ logsAdded: 2, logsSkipped: 0 });
+        expect(await store.importWriter.commit(batch)).toEqual({ logsAdded: 0, logsSkipped: 2 });
+        // same id, different content: skipped, the stored log stays
+        const other = { ...logs[0]!, rating: 1 as const, durationMs: 9 };
+        expect(await store.importWriter.commit({ logs: [other] })).toEqual({
+          logsAdded: 0,
+          logsSkipped: 1,
+        });
+        const stored = await store.importWriter.listLogsByCards([card.id]);
+        expect(stored.sort(byAtId)).toEqual([...logs].sort(byAtId));
+        expect(await store.importWriter.findDecks([deck.id])).toEqual([deck]);
+      });
+
+      it('an invalid last record rejects the whole batch and writes nothing', async () => {
+        const deck = deckRec();
+        const note = noteRec(deck.id);
+        const card = cardRec(note.id);
+        const bad = { ...logRec(card.id), rating: 7 } as unknown as ReviewLog;
+        await expect(
+          store.importWriter.commit({
+            decks: [deck],
+            notes: [note],
+            cards: [card],
+            logs: [logRec(card.id), bad],
+          }),
+        ).rejects.toMatchObject({ code: 'validation' });
+        expect(await store.importWriter.findDecks([deck.id])).toEqual([]);
+        expect(await store.importWriter.findNotes({ externalIds: [], ids: [note.id] })).toEqual([]);
+        expect(await store.importWriter.listCardsByNotes([note.id])).toEqual([]);
+        expect(await store.importWriter.listLogsByCards([card.id])).toEqual([]);
+      });
+
+      it('a validation error names no card content', async () => {
+        const deck = deckRec();
+        const secret = { ...noteRec(deck.id), tier: 'TOP-SECRET-TEXT' } as unknown as Note;
+        const err = await store.importWriter.commit({ notes: [secret] }).catch((e: unknown) => e);
+        expect(
+          JSON.stringify({ m: (err as Error).message, d: (err as { details?: unknown }).details }),
+        ).not.toContain('TOP-SECRET-TEXT');
+      });
+
+      it('exportReader pages notes and logs completely, each exactly once, in stable order', async () => {
+        const deck = deckRec();
+        const notes = Array.from({ length: 7 }, (_, i) =>
+          noteRec(deck.id, i === 3 ? { deletedAt: '2026-01-05T00:00:00.000Z' } : {}),
+        );
+        const cards = notes.map((n) => cardRec(n.id));
+        // many logs share one instant: pages must split inside that tie without loss or repeat
+        const logs = Array.from({ length: 23 }, (_, i) =>
+          logRec(cards[i % cards.length]!.id, {
+            at: i < 12 ? '2026-01-02T10:00:00.000Z' : `2026-01-0${(i % 5) + 3}T10:00:00.000Z`,
+          }),
+        );
+        await store.importWriter.commit({ decks: [deck], notes, cards, logs });
+
+        const r = store.exportReader;
+        const seenNotes: Note[] = [];
+        for (let after: string | null = null; ;) {
+          const page = await r.pageNotes(after, 3);
+          if (page.length === 0) break;
+          seenNotes.push(...page);
+          after = page.at(-1)!.id;
+        }
+        expect(seenNotes.map((n) => n.id)).toEqual(notes.map((n) => n.id).sort());
+        expect(seenNotes.some((n) => n.deletedAt !== null)).toBe(true);
+
+        for (const size of [1, 5, 10, 100]) {
+          const seen: ReviewLog[] = [];
+          for (let after: { at: string; id: string } | null = null; ;) {
+            const page = await r.pageLogs(after, size);
+            if (page.length === 0) break;
+            expect(page.length).toBeLessThanOrEqual(size);
+            seen.push(...page);
+            const last = page.at(-1)!;
+            after = { at: last.at, id: last.id };
+          }
+          expect(seen.map((l) => l.id)).toEqual([...logs].sort(byAtId).map((l) => l.id));
+        }
+        expect((await r.listCardsByNotes(notes.map((n) => n.id))).length).toBe(7);
+      });
+
+      it('exportReader lists decks, presets, sources and media including soft-deleted ones', async () => {
+        const live = await store.decks.create({ parentId: null, name: 'Live' });
+        const dead = await store.decks.create({ parentId: null, name: 'Dead' });
+        await store.decks.softDelete(dead.id);
+        const preset = await store.presets.create({ name: 'P', settings: {} });
+        await store.presets.softDelete(preset.id);
+        const source = await store.sources.create({ short: 'S', title: 'Source' });
+        await store.sources.softDelete(source.id);
+        const media = await store.media.put(
+          { id: newId(), mime: 'image/webp', hash: 'a'.repeat(64) },
+          new (globalThis as unknown as { Blob: new (p: string[]) => BlobLike }).Blob(['x']),
+        );
+        const r = store.exportReader;
+        expect((await r.listDecks()).map((d) => d.id).sort()).toEqual([live.id, dead.id].sort());
+        expect((await r.listPresets()).map((x) => x.id)).toEqual([preset.id]);
+        expect((await r.listSources()).map((x) => x.id)).toEqual([source.id]);
+        expect((await r.listMedia()).map((x) => x.id)).toEqual([media.id]);
+      });
+
+      it('live queries report a commit', async () => {
+        const deck = deckRec();
+        const note = noteRec(deck.id);
+        const seen: number[] = [];
+        const sub = store
+          .live(() => store.notes.listByDecks([deck.id]))
+          .subscribe({ next: (v) => seen.push(v.length) });
+        await vi.waitFor(() => expect(seen).toEqual([0]));
+        await store.importWriter.commit({ decks: [deck], notes: [note], cards: [] });
+        await vi.waitFor(() => expect(seen.at(-1)).toBe(1));
+        sub.unsubscribe();
       });
     });
 

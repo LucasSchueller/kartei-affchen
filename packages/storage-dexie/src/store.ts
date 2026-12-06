@@ -8,6 +8,7 @@ import {
   MediaSchema,
   SourceSchema,
   KarteiError,
+  parseImportBatch,
   ReviewLogSchema,
   StoredSessionSchema,
   toKarteiError,
@@ -21,6 +22,9 @@ import {
   reviewLogEquals,
   scheduleEquals,
   type Card,
+  type ExportReader,
+  type ImportBatch,
+  type ImportWriter,
   type CardSchedule,
   type CardSpec,
   type Deck,
@@ -211,6 +215,26 @@ function byIndex<T>(table: Table<T, string>, index: string, keys: readonly strin
 }
 
 /**
+ * Rows whose indexed field equals one of `keys`, one `equals` read each (blocks of an import
+ * are small). Primary keys first, rows via `bulkGet`, like `byIndex`; a Dexie promise chain
+ * (never `async`) so live queries keep observing.
+ */
+function byEquals<T>(
+  table: Table<T, string>,
+  index: string,
+  keys: readonly string[],
+): Promise<T[]> {
+  const unique = [...new Set(keys)];
+  if (unique.length === 0) return Dexie.Promise.resolve([]);
+  return Dexie.Promise.all(unique.map((k) => table.where(index).equals(k).primaryKeys()))
+    .then((lists) => table.bulkGet(lists.flat()))
+    .then((rows) => rows.filter((r): r is T => r !== undefined));
+}
+
+const compareLogs = (a: ReviewLog, b: ReviewLog): number =>
+  a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1;
+
+/**
  * Sets Dexie's global `indexedDB`/`IDBKeyRange` and returns a function that restores the old
  * values. Needed in tests only: `liveQuery` ignores the per-instance option and does nothing
  * without the global dependency. Call in `beforeAll`, restore in `afterAll`.
@@ -376,7 +400,7 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     return { ...DEFAULT_USER_SETTINGS, updatedAt: '1970-01-01T00:00:00.000Z' };
   }
 
-  const raw: KarteiStore = {
+  const raw: Omit<KarteiStore, 'importWriter' | 'exportReader'> = {
     decks: {
       list: () => liveDecks(),
       get: async (id) => alive(await db.decks.get(id)),
@@ -600,8 +624,85 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     close: () => db.close(),
   };
 
+  const importWriter: ImportWriter = {
+    findNotes: ({ externalIds, ids }) =>
+      byEquals(db.notes, 'externalId', externalIds).then((byExt) =>
+        db.notes.bulkGet([...ids]).then((byId) => {
+          const seen = new Map<Id, Note>();
+          for (const n of [...byExt, ...byId]) if (n) seen.set(n.id, n);
+          return [...seen.values()];
+        }),
+      ),
+    findDecks: (ids) =>
+      db.decks.bulkGet([...ids]).then((rows) => rows.filter((d): d is Deck => d !== undefined)),
+    listCardsByNotes: (noteIds) => byEquals(db.cards, 'noteId', noteIds),
+    listLogsByCards: (cardIds) => byEquals(db.reviewLogs, 'cardId', cardIds),
+    commit: (batch) => {
+      // validation first, outside the transaction: a bad record writes nothing
+      let b: ImportBatch;
+      try {
+        b = parseImportBatch(batch);
+      } catch (e) {
+        return Dexie.Promise.reject(toKarteiError(e));
+      }
+      return rw(async () => {
+        if (b.presets) await db.presets.bulkPut(b.presets);
+        if (b.sources) await db.sources.bulkPut(b.sources);
+        if (b.decks) await db.decks.bulkPut(b.decks);
+        if (b.notes) await db.notes.bulkPut(b.notes);
+        if (b.cards) await db.cards.bulkPut(b.cards);
+        let logsAdded = 0;
+        let logsSkipped = 0;
+        if (b.logs) {
+          const known = await db.reviewLogs.bulkGet(b.logs.map((l) => l.id));
+          const fresh = new Map<Id, ReviewLog>();
+          b.logs.forEach((l, i) => {
+            if (known[i] !== undefined || fresh.has(l.id)) logsSkipped++;
+            else fresh.set(l.id, l);
+          });
+          await db.reviewLogs.bulkAdd([...fresh.values()]);
+          logsAdded = fresh.size;
+        }
+        if (b.settings) await db.meta.put({ key: USER_KEY, value: b.settings });
+        return { logsAdded, logsSkipped };
+      });
+    },
+  };
+
+  const exportReader: ExportReader = {
+    pageNotes: (after, limit) =>
+      (after === null ? db.notes.toCollection() : db.notes.where(':id').above(after))
+        .limit(limit)
+        .toArray(),
+    pageLogs: (after, limit) => {
+      if (after === null) return db.reviewLogs.orderBy('at').limit(limit).toArray();
+      // index order is (at, primary key); logs at the cursor's instant come first, filtered by id
+      return db.reviewLogs
+        .where('at')
+        .equals(after.at)
+        .toArray()
+        .then((same) => {
+          const rest = same.filter((l) => l.id > after.id).sort(compareLogs);
+          if (rest.length >= limit) return rest.slice(0, limit);
+          return db.reviewLogs
+            .where('at')
+            .above(after.at)
+            .limit(limit - rest.length)
+            .toArray()
+            .then((later) => [...rest, ...later]);
+        });
+    },
+    listCardsByNotes: (noteIds) => byEquals(db.cards, 'noteId', noteIds),
+    listDecks: () => db.decks.toArray(),
+    listPresets: () => db.presets.toArray(),
+    listSources: () => db.sources.toArray(),
+    listMedia: () => db.media.toArray(),
+  };
+
   const store: KarteiStore = {
     ...raw,
+    importWriter: guarded(importWriter),
+    exportReader: guarded(exportReader),
     decks: guarded(raw.decks),
     presets: guarded(raw.presets),
     notes: guarded(raw.notes),
