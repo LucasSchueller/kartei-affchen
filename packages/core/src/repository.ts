@@ -195,6 +195,60 @@ export interface MediaRepository {
   list(): Promise<Media[]>;
 }
 
+/** Complete records for one import transaction (ADR 0016 section 7). */
+export interface ImportBatch {
+  presets?: Preset[];
+  sources?: Source[];
+  decks?: Deck[];
+  notes?: Note[];
+  cards?: Card[];
+  logs?: ReviewLog[];
+  settings?: UserSettings;
+}
+
+/**
+ * Write and lookup path for imports (ADR 0016 section 7). Contains no import rules: keys,
+ * reconcile and assignment live in the import core. All lookups include soft-deleted records.
+ */
+export interface ImportWriter {
+  /** Notes with one of these external ids or ids (indexed lookups, no table scan). */
+  findNotes(q: { externalIds: readonly string[]; ids: readonly Id[] }): Promise<Note[]>;
+  findDecks(ids: readonly Id[]): Promise<Deck[]>;
+  listCardsByNotes(noteIds: readonly Id[]): Promise<Card[]>;
+  listLogsByCards(cardIds: readonly Id[]): Promise<ReviewLog[]>;
+  /**
+   * One transaction, all or nothing: validates every record with the core schemas first
+   * (`KarteiError('validation')`, nothing written), then upserts presets, sources, decks, notes
+   * and cards by id with their timestamps and `deletedAt` verbatim, appends the logs whose id is
+   * absent (an existing id is skipped, never compared or overwritten; the first of equal ids in
+   * the batch wins) and replaces the user settings if given. A storage failure such as
+   * `storage_quota` leaves nothing of the batch behind.
+   */
+  commit(batch: ImportBatch): Promise<{ logsAdded: number; logsSkipped: number }>;
+}
+
+/** Cursor of `ExportReader.pageLogs`: the last log of the previous page. */
+export interface LogCursor {
+  at: IsoDateTime;
+  id: Id;
+}
+
+/**
+ * Read path for exports. Everything includes soft-deleted records, because a backup keeps them.
+ * Notes and logs come in pages, so an export never holds all of them at once.
+ */
+export interface ExportReader {
+  /** Notes ascending by id, starting after `after`. */
+  pageNotes(after: Id | null, limit: number): Promise<Note[]>;
+  /** Logs ascending by (at, id), starting after the cursor; each log appears exactly once. */
+  pageLogs(after: LogCursor | null, limit: number): Promise<ReviewLog[]>;
+  listCardsByNotes(noteIds: readonly Id[]): Promise<Card[]>;
+  listDecks(): Promise<Deck[]>;
+  listPresets(): Promise<Preset[]>;
+  listSources(): Promise<Source[]>;
+  listMedia(): Promise<Media[]>;
+}
+
 export interface KarteiStore {
   decks: DeckRepository;
   presets: PresetRepository;
@@ -205,6 +259,8 @@ export interface KarteiStore {
   sessions: SessionRepository;
   sources: SourceRepository;
   media: MediaRepository;
+  importWriter: ImportWriter;
+  exportReader: ExportReader;
   /** Reports fatal storage errors (e.g. 'version_change'); returns the unsubscribe function. */
   onFatal(listener: (e: KarteiError) => void): () => void;
   /** Re-runs the query after relevant writes (also from other tabs) and emits the result. */
