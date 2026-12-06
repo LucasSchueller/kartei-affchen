@@ -80,6 +80,13 @@ const SOUND_RE = /\[sound:([^\]]{0,300})\]/g;
 const MATH_RE = /\\\(([\s\S]{0,4000}?)\\\)|\\\[([\s\S]{0,4000}?)\\\]/g;
 const CONTROL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
+const TAG_RE = /<\/?[a-z][a-z0-9]*(?:\s[^<>]*)?\/?>/gi;
+
+/** Escapes Markdown syntax and flattens lines so math cannot form images, links, boxes or blocks. */
+function escapeMath(s: string): string {
+  return s.replace(/\s*\n\s*/g, ' ').replace(/[[\]!:`*_~|<>#&]/g, '\\$&');
+}
+
 function decodeBasic(s: string): string {
   return s.replace(/&(lt|gt|amp|nbsp|quot|apos|#39|#160);/gi, (_, e: string) => {
     switch (e.toLowerCase()) {
@@ -100,7 +107,10 @@ function decodeBasic(s: string): string {
 function protect(html: string): { html: string; math: string[] } {
   const math: string[] = [];
   const withMath = html.replace(MATH_RE, (_m, a: string | undefined, b: string | undefined) => {
-    const inner = decodeBasic((a ?? b ?? '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ''));
+    // Only real tags go (`<y, z>` is text); the source is then escaped so it stays text in Markdown.
+    const inner = escapeMath(
+      decodeBasic((a ?? b ?? '').replace(/<br\s*\/?>/gi, ' ').replace(TAG_RE, '')),
+    );
     math.push(a !== undefined ? `\\(${inner}\\)` : `\\[${inner}\\]`);
     return `${MATH_A}${math.length - 1}${MATH_B}`;
   });

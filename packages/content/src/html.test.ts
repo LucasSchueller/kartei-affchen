@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { clozeNumbers, clozeToPlain } from './cloze.js';
 import { htmlToMarkdown } from './html.js';
-import { renderMarkdown } from './markdown.js';
+import { mediaRefs, renderMarkdown } from './markdown.js';
 
 const media: Record<string, string> = {
   'herz.png': 'id-herz',
@@ -141,9 +141,29 @@ describe('htmlToMarkdown: clozes, math and reserved syntax', () => {
 
   it('keeps MathJax literally, decodes entities inside, drops markup', () => {
     expect(md('\\(a &lt; b_1 * c_2\\) und \\[x<br>= y^2 &amp; z\\]')).toBe(
-      '\\(a < b_1 * c_2\\) und \\[x = y^2 & z\\]',
+      '\\(a \\< b\\_1 \\* c\\_2\\) und \\[x = y^2 \\& z\\]',
     );
     expect(md('\\(<script>alert(1)</script>x\\)')).not.toMatch(/<script/i);
+  });
+
+  it('keeps < and > in math as text, drops only real tags', () => {
+    const out = md('\\(x<y, z>w\\) \\(a &lt; b &gt; c\\)');
+    expect(visible(renderMarkdown(out))).toBe('(x<y, z>w) (a < b > c)');
+  });
+
+  it('cannot smuggle images, media links or boxes through math', () => {
+    for (const html of [
+      '\\(![x](media:secret)\\)',
+      '\\(<img src="x">![y](media:secret)\\)',
+      '\\[[a](media:secret)\\]',
+      '\\(\n\n:::merke\nboo\n:::\n\\)',
+      '\\(<br><br>:::merke<br>boo<br>:::\\)',
+    ]) {
+      const out = md(html);
+      const rendered = renderMarkdown(out);
+      expect(mediaRefs(out)).toEqual([]);
+      expect(rendered).not.toMatch(/<img|<a |<aside|media:secret"/);
+    }
   });
 
   it('keeps [[x]] and ::: as plain text', () => {
