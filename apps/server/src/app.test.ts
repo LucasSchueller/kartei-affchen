@@ -59,9 +59,23 @@ describe('/gesund', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
     const body = (await res.json()) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(['database', 'diskFreeBytes', 'status', 'version']);
+    expect(Object.keys(body).sort()).toEqual([
+      'accounts',
+      'database',
+      'diskFreeBytes',
+      'status',
+      'version',
+    ]);
+    expect(body['accounts']).toBe(false);
     expect(body).toMatchObject({ status: 'ok', database: 'ok', version: '1.2.3+abc1234' });
     expect(body['diskFreeBytes']).toBeGreaterThan(0);
+  });
+
+  it('reports accounts: true once the auth routes are switched on', async () => {
+    const body = (await (await make({ accounts: true }).request('/gesund')).json()) as {
+      accounts: boolean;
+    };
+    expect(body.accounts).toBe(true);
   });
 
   it('returns 503 when the database is not ok', async () => {

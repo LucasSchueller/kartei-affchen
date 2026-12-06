@@ -29,6 +29,11 @@ export interface AppDeps {
   log?: Logger;
   /** Registers extra routes before the static catch-all (tests, later API modules). */
   configure?: (app: Hono<AppEnv>) => void;
+  /**
+   * True once the auth routes are registered and auth is configured (K5). `/gesund` reports it
+   * so the web app only asks `/api/auth/me` on servers that have it. Defaults to false.
+   */
+  accounts?: boolean;
   /** Overrides the database timeout of `/gesund` (tests). */
   databaseTimeoutMs?: number;
 }
@@ -96,7 +101,10 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
         : { databaseTimeoutMs: deps.databaseTimeoutMs }),
     });
     c.header('Cache-Control', 'no-store');
-    return c.json(report, report.status === 'ok' ? 200 : 503);
+    return c.json(
+      { ...report, accounts: deps.accounts ?? false },
+      report.status === 'ok' ? 200 : 503,
+    );
   });
 
   deps.configure?.(app);

@@ -90,6 +90,8 @@ async function call<T>(
 }
 
 export interface AuthApi {
+  /** `/gesund`: does this server offer accounts? Asked before `/api/auth/me` (no 404 noise). */
+  health(): Promise<ApiResult<{ accounts?: boolean }>>;
   me(): Promise<ApiResult<{ user: AuthUser | null; server: ServerInfo }>>;
   signIn(email: string, password: string): Promise<ApiResult<{ user: AuthUser }>>;
   signOut(): Promise<ApiResult<null>>;
@@ -102,6 +104,7 @@ export interface AuthApi {
 /** Builds the client; `fetchFn` is injectable so tests run against a stub instead of a server. */
 export function createAuthApi(fetchFn: FetchLike = (i, init) => fetch(i, init)): AuthApi {
   return {
+    health: () => call(fetchFn, 'GET', '/gesund', undefined, true),
     me: () => call(fetchFn, 'GET', '/api/auth/me', undefined, true),
     signIn: (email, password) =>
       call(fetchFn, 'POST', '/api/auth/sign-in', { email, password }, true),

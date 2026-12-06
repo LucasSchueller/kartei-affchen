@@ -34,6 +34,8 @@ afterEach(() => {
   restore();
 });
 
+const accountsOn: Handler = () => json(200, { status: 'ok', accounts: true });
+
 /** Stands in for the server: routes by "METHOD /path"; `null` means the network is gone. */
 function fakeServer(routes: Record<string, Handler> | null) {
   const calls: { key: string; body: unknown }[] = [];
@@ -41,7 +43,7 @@ function fakeServer(routes: Record<string, Handler> | null) {
     const key = `${init?.method ?? 'GET'} ${path}`;
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ key, body });
-    const handler = routes?.[key];
+    const handler = routes?.[key] ?? (key === 'GET /gesund' && routes ? accountsOn : undefined);
     if (!handler) throw new TypeError('network down');
     return handler(body);
   };
@@ -116,13 +118,15 @@ describe('sign in', () => {
   });
 
   it('offers no dead entry while the server has no accounts: no section, routes lead to settings', async () => {
-    // Without auth routes the host answers index.html with 200 (v0.0.4 before K5).
-    const html = () => new Response('<!doctype html>', { status: 200 });
-    const { fetchFn } = fakeServer({ 'GET /api/auth/me': html });
+    // Before K5 `/gesund` says accounts: false and /api/auth/me is never requested (it would 404).
+    const { fetchFn, calls } = fakeServer({
+      'GET /gesund': () => json(200, { status: 'ok', accounts: false }),
+    });
     await renderAt('/anmelden', fetchFn);
     expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument();
     expect(screen.queryByText(/Anmelden/)).not.toBeInTheDocument();
     expect(screen.queryByText(/nicht eingerichtet/)).not.toBeInTheDocument();
+    expect(calls.map((c) => c.key)).toEqual(['GET /gesund']);
   });
 
   it('hides the entry too when the server is unreachable and never offered accounts', async () => {
