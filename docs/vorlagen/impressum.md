@@ -5,13 +5,7 @@
 > * **Keine Rechtsberatung.** Diese Vorlage ist ein Ausgangspunkt und kein fertiger Rechtstext. Die Pflichtangaben und ihre Form (derzeit § 5 DDG) müssen **von Lucas geprüft** werden, am besten zusätzlich von einer fachkundigen Stelle.
 > * **Platzhalter** stehen in eckigen Klammern mit Großbuchstaben, z. B. `[NAME]`, `[ANSCHRIFT]`. Jeder Platzhalter muss ersetzt oder gestrichen werden. Hinweise mit `[PRÜFEN: …]` ebenfalls.
 > * **Keine echten Daten ins Repo.** Die ausgefüllte Fassung kommt nur als Datei auf den Server, nie in dieses Repository.
-> * **Ablage auf dem Server:** Die ausgefüllte Datei als `impressum.md` auf den Server kopieren (z. B. `/srv/kartei/legal/impressum.md`, Rechte so setzen, dass nur der Betreiber schreibt). Im Compose-File als Datei einbinden, nur lesbar:
->   ```yaml
->   volumes:
->     - /srv/kartei/legal/impressum.md:/etc/kartei/legal/impressum.md:ro
->   environment:
->     LEGAL_IMPRINT_FILE: /etc/kartei/legal/impressum.md
->   ```
+> * **Ablage auf dem Server:** Die ausgefüllte Datei als `secrets/legal_imprint.md` neben der Compose-Datei ablegen (Rechte so setzen, dass nur der Betreiber schreibt) und in `docker/compose.example.yaml` die auskommentierten Zeilen zu `legal_imprint` und `LEGAL_IMPRINT_FILE` aktivieren (eingebunden als Secret unter `/run/secrets/legal_imprint`).
 >   Höchstens 64 KB, Markdown. Nach einer Änderung den Container neu starten. Ohne Datei zeigt der Server beim Start `warn legal.missing`, wenn `BASE_URL` mit `https://` beginnt.
 
 ## Angaben gemäß § 5 DDG

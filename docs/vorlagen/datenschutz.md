@@ -6,13 +6,7 @@
 > * **Inhalt folgt der Software.** Die Erklärung beschreibt nur, was die App laut ADR 0012 tatsächlich verarbeitet. Ändert sich die Verarbeitung (z. B. Sync mit M7, Mailanbieter, Fehlerberichte), Abschnitt anpassen. Die Stellen `[ERGÄNZEN: …]` sind genau dafür da.
 > * **Platzhalter** stehen in eckigen Klammern mit Großbuchstaben. Jeder muss ersetzt oder gestrichen werden. `[PRÜFEN: …]` ebenfalls.
 > * **Keine echten Daten ins Repo.** Die ausgefüllte Fassung kommt nur als Datei auf den Server.
-> * **Ablage auf dem Server:** Die ausgefüllte Datei als `datenschutz.md` auf den Server kopieren (z. B. `/srv/kartei/legal/datenschutz.md`, Rechte nur für den Betreiber schreibbar). Im Compose-File als Datei einbinden, nur lesbar:
->   ```yaml
->   volumes:
->     - /srv/kartei/legal/datenschutz.md:/etc/kartei/legal/datenschutz.md:ro
->   environment:
->     LEGAL_PRIVACY_FILE: /etc/kartei/legal/datenschutz.md
->   ```
+> * **Ablage auf dem Server:** Die ausgefüllte Datei als `secrets/legal_privacy.md` neben der Compose-Datei ablegen (Rechte so setzen, dass nur der Betreiber schreibt) und in `docker/compose.example.yaml` die auskommentierten Zeilen zu `legal_privacy` und `LEGAL_PRIVACY_FILE` aktivieren (eingebunden als Secret unter `/run/secrets/legal_privacy`).
 >   Höchstens 64 KB, Markdown. Nach einer Änderung den Container neu starten. Ohne Datei zeigt der Server beim Start `warn legal.missing`, wenn `BASE_URL` mit `https://` beginnt.
 
 ## 1. Verantwortliche Stelle
