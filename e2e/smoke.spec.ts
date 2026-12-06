@@ -49,6 +49,21 @@ test('cache headers of the shell and of hashed assets', async ({ request }) => {
   expect(res.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
 });
 
+test('accounts are on in the smoke setup and the sign-in page is served', async ({
+  request,
+  page,
+}) => {
+  const health = (await (await request.get('/gesund')).json()) as Record<string, unknown>;
+  expect(health['accounts']).toBe(true);
+
+  const me = await request.get('/api/auth/me');
+  expect(me.status()).toBe(200);
+  expect(await me.json()).toMatchObject({ user: null, server: { registrationMode: 'invite' } });
+
+  await page.goto('/anmelden');
+  await expect(page.getByLabel('E-Mail-Adresse')).toBeVisible();
+});
+
 test('security headers are set', async ({ request }) => {
   const res = await request.get('/');
   expect(res.headers()['x-content-type-options']).toBe('nosniff');

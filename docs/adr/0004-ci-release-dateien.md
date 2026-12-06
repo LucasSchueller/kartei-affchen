@@ -77,3 +77,11 @@ Ein Job `release` auf `ubuntu-24.04`, `timeout-minutes: 30`, Service `postgres:1
 - Release-Ablauf: `version` in `package.json` setzen, `CHANGELOG.md`, Merge nach `main`, Tag `vX.Y.Z`, `git push --follow-tags`. Ein Push auf `main` ohne Versionssprung scheitert, sobald der alte Tag existiert.
 - `/gesund` zeigt nach dem Deploy `X.Y.Z+<sha7>`, damit lässt sich Schritt 5 des Release-Ablaufs prüfen.
 - Das ghcr-Paket wird über das Label `org.opencontainers.image.source` mit dem Repo verknüpft. Sichtbarkeit setzt Lucas nach dem ersten Push.
+
+## Nachtrag 2026-12-06 (M5, K9): Rückwärtsprüfung und Konten im Smoke-Test
+
+- `scripts/smoke.sh --previous-image <ref>` startet nach dem Lauf mit dem neuen Image das vorige Image gegen dieselbe Datenbank (nur `APP_IMAGE` wechselt, Compose erstellt `app` neu) und verlangt `/gesund` mit `"database":"ok"` (Konzept Abschnitt 12, Szenario 14). Das Release mit der Migration muss also für den Rollback taugen, bevor es live geht.
+- Im Workflow ergänzt ein Schritt „Vorige Version ermitteln“ die Variable `PREVIOUS_IMAGE`: der höchste Tag `v*` außer dem der aktuellen Version, Image `ghcr.io/lucasschueller/kartei-affchen:<Version>`. Das Paket ist öffentlich, der Pull braucht keine Anmeldung. Gibt es keinen früheren Tag, entfällt die Prüfung. Scheitert der Pull, scheitert der Lauf (kein stilles Überspringen).
+- Der Smoke-Test läuft mit `ACCOUNTS_ENABLED=true`, `BASE_URL=http://localhost:3000` und `ADMIN_EMAILS=admin@example.test` und wird gegen `http://localhost:3000` gefahren (Origin muss zu `BASE_URL` passen). Den ersten Admin legt der Test wie der Betreiber per `docker exec … cli.js invite` an; `e2e/konten.spec.ts` spielt den Kontenablauf im Browser durch.
+- Der frühere Smoke-Check „ohne `ACCOUNTS_ENABLED` antwortet `/api/auth/me` mit 503“ entfällt im Image-Lauf, weil das Image mit eingeschalteten Konten läuft. Der Schalter bleibt durch die Server-Tests abgedeckt (`apps/server`).
+- Lokal ohne ghcr-Zugang: das vorige Image aus dem Tag bauen (`git worktree add <ordner> v0.0.4`, `docker build -f docker/Dockerfile …`) und als `--previous-image` übergeben.
