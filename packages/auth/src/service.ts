@@ -61,6 +61,8 @@ export interface AuthUser {
 export interface SessionView {
   id: string;
   createdAt: string;
+  /** Last renewal of the sliding expiry (`auth_session.updated_at`). */
+  lastActiveAt: string;
   expiresAt: string;
   ipAddress: string | null;
   userAgent: string | null;
@@ -149,6 +151,8 @@ export interface AuthService {
     input: { currentPassword: string; newPassword: string },
     meta: RequestMeta,
   ): Promise<AuthResult<null>>;
+  /** Changes the display name (1 to 100 characters). The address cannot be changed in M5. */
+  updateProfile(name: string, meta: RequestMeta): Promise<AuthResult<AuthUser>>;
   /** Always resolves; sends mail only when a mail sender is configured and the address exists. */
   forgotPassword(email: string): Promise<void>;
   /** Creates a reset link without sending it (admin and CLI); null for unknown addresses. */
@@ -549,6 +553,7 @@ export function createAuth(o: AuthOptions): AuthService {
           .map((r): SessionView => ({
             id: r.id,
             createdAt: r.createdAt.toISOString(),
+            lastActiveAt: r.updatedAt.toISOString(),
             expiresAt: r.expiresAt.toISOString(),
             ipAddress: r.ipAddress,
             userAgent: r.userAgent,
@@ -628,6 +633,20 @@ export function createAuth(o: AuthOptions): AuthService {
           }
           throw err;
         }
+      });
+    },
+
+    updateProfile(rawName, meta) {
+      return guarded(async () => {
+        const me = await currentSession(meta);
+        if (!me) return fail(401, 'unauthorized');
+        const name = rawName.normalize('NFC').trim();
+        if (name === '' || [...name].length > 100) return fail(422, 'validation');
+        await db
+          .update(schema.authUser)
+          .set({ name, updatedAt: now() })
+          .where(eq(schema.authUser.id, me.user.id));
+        return ok({ ...me.user, name }, me.setCookie);
       });
     },
 

@@ -47,6 +47,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@kartei/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@kartei/db':
         specifier: workspace:*
         version: link:../../packages/db

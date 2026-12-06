@@ -234,6 +234,19 @@ describe('account variables (ADR 0012, two stages)', () => {
     expect(configWarnings(c).some((w) => w.startsWith('auth.disabled'))).toBe(false);
   });
 
+  it('switches accounts on only with ACCOUNTS_ENABLED, and hints while complete but off', () => {
+    const full = { ...base, ...accounts };
+    const off = loadConfig(full);
+    expect(off.accountsEnabled).toBe(false);
+    expect(configWarnings(off)).toContain(
+      'accounts.off: set ACCOUNTS_ENABLED=true to switch them on',
+    );
+    const on = loadConfig({ ...full, ACCOUNTS_ENABLED: 'TRUE' });
+    expect(on.accountsEnabled).toBe(true);
+    expect(configWarnings(on).some((w) => w.startsWith('accounts.off'))).toBe(false);
+    expect(() => loadConfig({ ...full, ACCOUNTS_ENABLED: 'yes' })).toThrow(/ACCOUNTS_ENABLED/);
+  });
+
   it('fails in stage 2 (requireAuth) naming the missing variables, no values', () => {
     let error: unknown;
     try {
