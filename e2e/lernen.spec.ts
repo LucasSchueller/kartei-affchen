@@ -91,7 +91,7 @@ test('study a card by keyboard, the rating is stored and survives a reload', asy
 
   await seedCard(page, deckId, 'Hauptstadt von Deutschland?', '**Berlin**');
   await page.reload();
-  await expect(page.getByText('0 fällig, 1 neu')).toBeVisible();
+  await expect(page.getByText('0 fällig · 1 neu')).toBeVisible();
 
   await page.getByRole('link', { name: 'Anatomie lernen' }).click();
   await expect(page).toHaveURL(new RegExp(`/study/${deckId}$`));
@@ -99,8 +99,10 @@ test('study a card by keyboard, the rating is stored and survives a reload', asy
   await expect(page.getByTestId('study-back')).toHaveCount(0);
   await page.keyboard.press('Space');
   await expect(page.getByTestId('study-back')).toContainText('Berlin');
-  await expect(page.getByRole('button', { name: /^Gut.*Min\./ })).toBeVisible();
-  await page.keyboard.press('3');
+  await expect(page.getByRole('button', { name: /^Gewusst.*Min\./ })).toBeVisible();
+  await page.keyboard.press('2');
+  // ADR 0013: the new card is in a learning step and comes back, so the round break appears.
+  await page.getByRole('button', { name: 'Für heute fertig' }).click();
   await expect(page.getByText('Geschafft!')).toBeVisible();
   await expect(page.getByText('1 Karte gelernt.')).toBeVisible();
 

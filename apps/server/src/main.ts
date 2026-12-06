@@ -1,5 +1,5 @@
 import { ConfigError, loadConfig, type Config } from './config.js';
-import { createServerLogger } from './logging.js';
+import { createServerLogger, logConfigWarnings } from './logging.js';
 import { ensureMediaDir } from './media-dir.js';
 import { startServer, type RunningServer } from './start.js';
 
@@ -19,6 +19,7 @@ async function main(): Promise<void> {
   }
 
   const log = createServerLogger(config.logLevel);
+  logConfigWarnings(log, config);
   let running: RunningServer;
   try {
     running = await startServer(config, { log });

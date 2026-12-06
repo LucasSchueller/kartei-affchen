@@ -1,0 +1,96 @@
+# Kartentypen
+
+Grundlage: ADR 0010 (Kartentyp-Plugins, Kartenmodell, Rendering, Editor, Medien). Jeder Kartentyp ist eine reine Definition (`CardTypeDefinition` in `packages/card-types/src/<id>/`) plus eine Ansicht in `apps/web/src/card-types/<id>/`. Der Kern kennt keinen konkreten Typ.
+
+## Schnittstelle
+
+Eine Definition liefert `id`, `version`, `labelKey`, `icon` (Name aus `@kartei/ui`), `fieldsSchema` (Zod, `looseObject`, neue Felder optional), `emptyFields`, `generateCards`, `summary`, `faces`, `validate` und optional `mediaIds`, `subItems`, `grade`, `migrate`. Hilfen: `builtinCardTypes()`, `canEdit`, `collectMediaIds`, `cardRefFor`, `createRegistry`, `parseFields`, `generateCardsChecked`. Jedes `fieldsSchema` muss sich mit `z.toJSONSchema` umwandeln lassen, weil `.lernpaket` die Feldschemas veröffentlicht.
+
+## Schlüsselregel
+
+Ein Typ erzeugt seine Karten ausschließlich über `generateCards(fields)`, das Paare `{ ordinal, key }` liefert. Der **Schlüssel** bestimmt die Karten-ID (`uuidv5(key, noteId)`) und damit den Lernstand. Er beschreibt die *fachliche Identität* einer Karte, nie ihre Position. Folgen:
+
+* Text, Antworten oder Form ändern lässt die Karten unberührt.
+* Entfällt ein Schlüssel (Lücke entfernt, Moduswechsel, Gruppe aufgelöst), wird die Karte weich gelöscht. Ihre Protokolle bleiben, und kehrt der Schlüssel zurück, kommt dieselbe Karte mit Lernstand zurück.
+* Nummern und IDs, die in Schlüsseln vorkommen, werden nie automatisch neu vergeben.
+* Der Typ einer Notiz ist nach dem Anlegen fest.
+
+## Versionierung
+
+`version` zählt Änderungen am Feldformat. Neue Felder sind optional, damit ältere Daten ohne Migration gültig bleiben. Ändert sich das Format unverträglich, erhöht der Typ `version` und liefert `migrate(old, fromVersion)`; `parseFields` wendet sie beim Lesen an. Notizen mit größerer `typeVersion` als die Definition (neuere App auf anderem Gerät) bleiben les- und lernbar, `canEdit` ist dann `false` und der Editor sperrt sie.
+
+## Basis (`basic`)
+
+Felder (Version 1): `{ front: string; back: string; reverse: boolean }`.
+
+| Schlüssel | `ordinal` | Karte |
+| --- | --- | --- |
+| `fwd` | 1 | Vorderseite zu Rückseite |
+| `rev` | 2 | nur mit `reverse`, Seiten vertauscht |
+
+`faces` vertauscht die Seiten beim Schlüssel `rev`, fehlende oder nicht-textuelle Felder zählen als leer. `validate`: die Vorderseite darf nicht leer sein (`note.validation.frontEmpty`). Symbol: `fileText`.
+
+## Lückentext (`cloze`)
+
+Felder (Version 1): `{ text: string; mode: 'perCloze' | 'single' }`, `mode` Standard `perCloze`. Syntax Anki-kompatibel `{{cN::Antwort}}` und `{{cN::Antwort::Hinweis}}`, Nummern 1 bis 999, gleiche Nummer mehrfach = eine Karte. Parsen und Rendern liegen in `@kartei/content` (`clozeNumbers`, `clozeToPlain`, `RenderOptions.cloze`). `RenderOptions.cloze.revealed` deckt einzelne Lücken auf (Indizes der aktiven Lücken in Textreihenfolge); dann tragen die Spans zusätzlich `data-cloze-index`.
+
+| Modus | Schlüssel | `ordinal` | Karte |
+| --- | --- | --- | --- |
+| `perCloze` | `c<N>` je vorkommender Nummer | N | nur Lücke N verdeckt |
+| `single` | `all` | 1 | alle Lücken verdeckt; in der Lernansicht einzeln antippbar (Tab, Enter oder Leertaste), die Hauptaktion deckt alle auf |
+
+Text außerhalb der Lücken, Antworten und Hinweise ändern keinen Schlüssel. Entfernt man Lücke 2, entfällt nur `c2`. Nummern werden nie umnummeriert. Moduswechsel `perCloze` und `single` und zurück liefert dieselben Karten-IDs.
+
+`faces`: `front` und `back` sind beide der volle `text`; `cloze.active` ist `[N]` (Schlüssel `c<N>`) bzw. `'all'`, die Ansicht rendert die Vorderseite verdeckt und die Rückseite aufgedeckt. `summary`: `clozeToPlain` mit Antworten, auf 120 Zeichen gekürzt. `validate`: mindestens eine Lücke (`cardTypes.cloze.validation.noCloze`, Pfad `text`). Symbol: `textCursor`.
+
+## Bildverdeckung (`image-occlusion`)
+
+Felder (Version 1): `{ image: { mediaId, width, height }, mode, masks[], style? }`. Eine Maske hat `id`, `shape` (`rect`, `ellipse`, `polygon`), die Umrissbox `x, y, w, h` (relativ, 0 bis 1) und optional `points` (nur Vieleck, mindestens drei), `answer`, `hint`, `group`, `color`, `opacity`. `mode` ist `explore` (Vorgabe), `guessOneHideAll` oder `guessOneShowRest`. Keine Drehung.
+
+**Teilfeld** = Gruppe (`group`) oder, ungruppiert, die einzelne Maske. `subItemsOf(fields)` liefert sie in der Reihenfolge des ersten Vorkommens; `label` ist die erste nichtleere Antwort, sonst die Nummer (das Wort „Feld“ ergänzt die Ansicht über i18n).
+
+| Modus | Schlüssel | `ordinal` |
+| --- | --- | --- |
+| `explore` | `all` | 1 |
+| `guessOneHideAll`, `guessOneShowRest` | `s:<Teilfeld-ID>` | Index + 1 |
+
+Verschieben, Größe, Antwort, Farbe und Maskenreihenfolge ändern keinen Schlüssel. Gruppieren oder Lösen ändert genau die Schlüssel der betroffenen Teilfelder (Karte entfällt weich, der Rückweg holt sie zurück). `subItems` liefert nur im Modus `explore` Teilfelder, weil nur dort einzelne Felder markiert werden; die Markierungen landen in `ReviewLog.failedSubItems`.
+
+**Hilfen.** `hitTest(fields, x, y)` gibt das Teilfeld unter einem relativen Punkt zurück (oberste Maske gewinnt, Ellipse und Vieleck exakt). `polygonBounds(points)` berechnet die Umrissbox.
+
+**Erkunden** (`explore.ts`, reiner Reducer): `initialExplore(ids)` und `exploreReducer(state, event, ids)` mit `tap` (verdeckt: aufdecken, offen: „nicht gewusst“ umschalten) und `revealAll`. Zustand: `revealed`, `failed`, `complete` (alles offen). Alle Felder starten verdeckt, auch in einer Fehlerrunde; die Ansicht hebt die Fehler des letzten Mals dezent hervor. Sobald mindestens ein Feld markiert ist, meldet die Ansicht `onReveal({ suggested: 'fail' })` (Empfehlung „Nochmal“), sonst keine Empfehlung; Markieren nach dem Aufdecken aktualisiert die Empfehlung.
+
+**Editor-Modell** (`editor.ts`, reiner Reducer für die Konva-Ansicht): `ioEditorReducer(state, action, newId)` mit den Aktionen `setTool`, `addShape`, `polygonPoint`, `polygonClose`, `polygonCancel`, `select`, `transform`, `delete`, `group`, `ungroup`, `setProps`, `setMode`, `setImage`. Koordinaten bleiben auf 0 bis 1 begrenzt, Rechteck und Ellipse haben mindestens `MIN_MASK_SIZE` (0,01) je Seite, neue Masken- und Gruppen-IDs kommen aus `newId` und werden nie neu vergeben. Ein Vieleck mit weniger als drei Punkten wird beim Schließen verworfen. `group` fasst auch alle übrigen Mitglieder bereits berührter Gruppen zusammen; `delete` entfernt die gewählten Masken (leere Gruppen gibt es dadurch nicht mehr).
+
+`validate`: Bild vorhanden (`note.validation.imageMissing`), mindestens eine Maske (`masksMissing`), Koordinaten im Bereich (`maskOutOfRange`), Vieleck mit drei Punkten (`polygonPoints`). `faces` liefert den Text-Ersatz: Bild und Liste der Antworten (bei `s:<ID>` nur die des Zielfelds). Symbol: `image`.
+
+## Single/Multiple Choice (`choice`)
+
+Felder (Version 1): `{ question, kind: 'single' | 'multiple', negated, shuffle, options: [{ id, text, correct, explanation?, pinned? }] }`. Genau eine Karte mit dem Schlüssel `q` (`ordinal` 1); Optionen hinzufügen, ändern oder umsortieren lässt den Lernstand unberührt.
+
+* `correct` heißt „ist zu wählen“, auch bei `negated` (Verneinung, „Welche Aussage trifft nicht zu?“). `negated` ist nur Anzeige und ändert die Bewertung nie.
+* `grade`: `response` ist `{ selected: string[] }`. Single ist richtig, wenn genau die richtige Option gewählt ist; Multiple nur bei Mengengleichheit mit den richtigen (alles oder nichts). Teilweise richtig zählt als falsch. Leere, doppelte oder unbekannte Auswahl und jede andere Antwortform sind falsch. Das Ergebnis ist nur eine Empfehlung (`suggested`: `pass` oder `fail`), die App bewertet nicht selbst (ADR 0010). `detail` enthält `selected` und `invalid`.
+* `orderOptions(fields, rng)`: Fisher-Yates über die nicht festgehaltenen Optionen, `pinned` bleibt an seinem gespeicherten Index, `shuffle: false` liefert die gespeicherte Reihenfolge. `rng` liefert Werte in [0, 1) und wird injiziert; die Ansicht zieht den Seed einmal pro Anzeige.
+* `faces`: Vorderseite ist die Frage mit der Optionsliste, Rückseite markiert richtige Optionen (`- [x]`, sonst `- [ ]`) und hängt die Erklärung eingerückt an.
+* `validate` (Schlüssel `cardTypes.choice.validation.*`): `questionEmpty`, `tooFewOptions` (weniger als zwei), `noCorrect`, `singleNeedsOne` (Single mit mehr als einer richtigen), `optionEmpty` (Pfad `options.<i>.text`).
+
+Symbol: `listChecks`.
+
+## Beispiele (Feldwerte, auch für die Projekt-Pipeline)
+
+Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüssel der Karten erzeugt die App aus den Feldern, die Pipeline liefert keine Karten-IDs.
+
+```json
+{ "type": "basic", "typeVersion": 1, "fields": { "front": "Wo liegt das Herz?", "back": "Im Mediastinum", "reverse": false } }
+{ "type": "cloze", "typeVersion": 1, "fields": { "text": "Das {{c1::Herz}} liegt im {{c2::Mediastinum::Raum}}.", "mode": "perCloze" } }
+{ "type": "choice", "typeVersion": 1, "fields": { "question": "Wie heißt die Hauptschlagader?", "kind": "single", "negated": false, "shuffle": true,
+  "options": [ { "id": "a", "text": "Aorta", "correct": true, "explanation": "Größte Arterie." }, { "id": "b", "text": "Vene", "correct": false } ] } }
+{ "type": "image-occlusion", "typeVersion": 1, "fields": { "image": { "mediaId": "<UUID>", "width": 800, "height": 600 }, "mode": "explore",
+  "masks": [ { "id": "m1", "shape": "rect", "x": 0.1, "y": 0.2, "w": 0.2, "h": 0.1, "answer": "Aorta" } ] } }
+```
+
+Bilder liegen im Paket unter `media/`, die Medien-ID folgt der Regel aus `docs/lokale-datenbank.md`. Belege (`sources` an der Notiz) verweisen auf Quellen des Pakets.
+
+## Abnahme im Browser
+
+`e2e/bildverdeckung.spec.ts` (Szenario 6, Vieleck und Gruppe) und `e2e/bildverdeckung-touch.spec.ts` (Zoom, Verschieben, Hochformat) laufen in den Projekten `chromium` und `ipad`. `e2e/kartentypen.spec.ts` deckt Lückentext, Auswahl und Quellen ab, `e2e/offline-editor.spec.ts` den Editor ohne Netz.

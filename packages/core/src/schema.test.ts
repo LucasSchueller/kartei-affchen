@@ -242,6 +242,14 @@ describe('schemas', () => {
     expect(ExamSchema.safeParse({ ...exam, date: '2027-02-31' }).success).toBe(false);
   });
 
+  it('ReviewLog.response is optional, keeps unknown content and must be an object', () => {
+    const log = valid[6]![2]();
+    expect(ReviewLogSchema.safeParse(log).success).toBe(true);
+    const response = { picked: ['a'], future: { x: 1 } };
+    expect(parse(ReviewLogSchema, { ...log, response }).data?.['response']).toEqual(response);
+    expect(ReviewLogSchema.safeParse({ ...log, response: 'text' }).success).toBe(false);
+  });
+
   it('applies defaults for Deck.archived and ReviewLog.kind', () => {
     expect(DeckSchema.parse(valid[0]![2]()).archived).toBe(false);
     expect(ReviewLogSchema.parse(valid[6]![2]()).kind).toBe('review');
@@ -389,9 +397,23 @@ describe('ADR 0008 model extensions', () => {
     expect(DEFAULT_SETTINGS).toMatchObject({
       mistakesScope: 'lastRun',
       mistakesDays: 7,
-      failedAfterN: 5,
+      failedAfterN: 10,
       learningSteps: ['1m', '10m'],
+      learnAhead: '20m',
+      orderDue: { order: 'due', subdeckMode: 'mixed' },
+      offScheduleRunsAffectFsrs: true,
     });
+    // sessionSteps has no default: a missing value falls back to learningSteps (ADR 0013).
+    expect(DEFAULT_SETTINGS.sessionSteps).toBeUndefined();
+  });
+
+  it('validates the ADR 0013 settings', () => {
+    const ok = (x: object) => PartialPresetSettingsSchema.safeParse(x).success;
+    expect(ok({ learnAhead: '20m', sessionSteps: ['1m', '10m'] })).toBe(true);
+    expect(ok({ learnAhead: '0m' })).toBe(false);
+    expect(ok({ sessionSteps: ['x'] })).toBe(false);
+    expect(ok({ orderDue: { order: 'fixed', subdeckMode: 'sequential' } })).toBe(true);
+    expect(ok({ orderDue: { order: 'x', subdeckMode: 'mixed' } })).toBe(false);
   });
 
   it('StoredSessionSchema keeps unknown fields and requires the envelope', () => {

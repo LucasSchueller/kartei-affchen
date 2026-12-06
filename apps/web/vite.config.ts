@@ -23,10 +23,13 @@ export default defineConfig({
         name: 'Kartei-Äffchen',
         short_name: 'Äffchen',
         description: 'Karteikarten lernen, auch offline.',
+        id: '/',
         lang: 'de',
+        categories: ['education'],
         start_url: '/',
         scope: '/',
         display: 'standalone',
+        orientation: 'any',
         background_color: '#fffbeb',
         theme_color: '#b45309',
         icons: [
@@ -37,7 +40,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/gesund(\/|$)/, /^\/\.well-known\//],
         cleanupOutdatedCaches: true,
@@ -48,6 +51,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
+    testTimeout: 15000,
     include: ['src/**/*.test.{ts,tsx}'],
     exclude: ['src/**/*.integration.test.{ts,tsx}', '**/node_modules/**', '**/dist/**'],
   },

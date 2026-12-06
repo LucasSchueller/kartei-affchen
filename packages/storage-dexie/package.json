@@ -19,7 +19,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run --root . --config ../../vitest.config.unit.ts --passWithNoTests",
-    "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests"
+    "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests",
+    "test:perf": "vitest run --root . --config ../../vitest.config.perf.ts --passWithNoTests"
   },
   "dependencies": {
     "@kartei/core": "workspace:*",

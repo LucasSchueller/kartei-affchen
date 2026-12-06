@@ -23,7 +23,7 @@ export interface SettingFieldProps {
   children?: ReactNode;
 }
 
-const inputClass = 'rounded border border-stone-400 px-2 py-1 disabled:bg-stone-100';
+const inputClass = 'ka-input disabled:bg-primary-soft';
 
 /** One setting: editable draft with validation; valid drafts are committed right away. */
 export function SettingField({
@@ -78,6 +78,7 @@ export function SettingField({
   let control: ReactNode;
   switch (def.kind) {
     case 'enum':
+    case 'orderDue':
       control = (
         <select
           id={id}
@@ -194,7 +195,7 @@ export function SettingField({
 
   const grouped = def.kind === 'tiers' || def.kind === 'filter';
   return (
-    <div className="flex flex-col gap-1 border-t border-stone-200 py-2">
+    <div className="flex flex-col gap-1 border-t border-line-subtle py-2">
       {grouped ? (
         <span id={`${id}-label`} className="font-medium">
           {label}
@@ -212,12 +213,12 @@ export function SettingField({
       {!grouped && def.kind !== 'bool' && control}
       {grouped && control}
       {hint && (
-        <p id={hintId} className="text-sm text-stone-600">
+        <p id={hintId} className="text-sm text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-sm text-red-700">
+        <p id={errorId} role="alert" className="text-sm text-danger">
           {t(error)}
         </p>
       )}

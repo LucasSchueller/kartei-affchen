@@ -1,0 +1,271 @@
+import { useState, type FormEvent } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { Dialog, Icon } from '@kartei/ui';
+import type { KarteiStore, Source } from '@kartei/core';
+import { logActionError } from '../errors/logAction';
+import { useStore } from '../store/StoreProvider';
+import { useLive } from '../store/useLive';
+import {
+  EMPTY_SOURCE_FORM,
+  formFromSource,
+  parseSourceForm,
+  sourcePatch,
+  type SourceFormErrors,
+  type SourceFormField,
+  type SourceInput,
+  type SourceFormValues,
+} from './form';
+import { sourceTitle } from './inline';
+
+const FIELDS: readonly {
+  name: keyof SourceFormValues;
+  mode?: 'numeric';
+  wide?: boolean;
+}[] = [
+  { name: 'short' },
+  { name: 'title', wide: true },
+  { name: 'edition' },
+  { name: 'year', mode: 'numeric' },
+  { name: 'pageOffset', mode: 'numeric' },
+  { name: 'version' },
+  { name: 'license', wide: true },
+];
+
+interface FormProps {
+  initial: SourceFormValues;
+  /** Existing sources besides the edited one (short names stay unique). */
+  others: readonly Source[];
+  onSubmit: (value: SourceInput) => Promise<void>;
+  onCancel: () => void;
+}
+
+function SourceForm({ initial, others, onSubmit, onCancel }: FormProps) {
+  const { t } = useTranslation();
+  const [values, setValues] = useState(initial);
+  const [errors, setErrors] = useState<SourceFormErrors>({});
+  const [failed, setFailed] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setFailed(false);
+    const parsed = parseSourceForm(values, others);
+    if (!parsed.ok) {
+      setErrors(parsed.errors);
+      return;
+    }
+    setErrors({});
+    try {
+      await onSubmit(parsed.value);
+    } catch (err) {
+      logActionError('sources', err);
+      setFailed(true);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void submit(e)}
+      noValidate
+      className="ka-card flex flex-col gap-3 p-4"
+      aria-label={t('sources.formLabel')}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        {FIELDS.map(({ name, mode, wide }) => {
+          const error = (errors as Partial<Record<string, string>>)[name as SourceFormField];
+          const hintId = `source-${name}-hint`;
+          return (
+            <div key={name} className={`flex flex-col gap-1${wide ? ' sm:col-span-2' : ''}`}>
+              <label className="flex flex-col gap-1">
+                {t(`sources.fields.${name}`)}
+                <input
+                  value={values[name]}
+                  onChange={(e) => setValues({ ...values, [name]: e.target.value })}
+                  className="ka-input"
+                  {...(mode ? { inputMode: mode } : {})}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? hintId : undefined}
+                />
+              </label>
+              {error && (
+                <span id={hintId} role="alert" className="text-sm text-danger">
+                  {t(`sources.errors.${error}`)}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {failed && (
+        <p role="alert" className="ka-notice ka-notice--error text-danger">
+          {t('sources.saveError')}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button type="submit" className="ka-btn ka-btn--primary">
+          {t('common.save')}
+        </button>
+        <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
+          {t('common.cancel')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Counts live notes that cite the source (shown before deleting it). */
+async function countCiting(store: KarteiStore, sourceId: string) {
+  const decks = await store.decks.list();
+  const notes = await store.notes.listByDecks(decks.map((d) => d.id));
+  return notes.filter((n) => n.sources.some((ref) => ref.sourceId === sourceId)).length;
+}
+
+type Mode = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; source: Source };
+
+/** Source directory: create, edit and soft-delete the books and papers notes cite. */
+export function SourcesPage() {
+  const { t } = useTranslation();
+  const store = useStore();
+  const sources = useLive((s) => s.sources.list(), []);
+  const [mode, setMode] = useState<Mode>({ kind: 'idle' });
+  const [deleting, setDeleting] = useState<{ source: Source; notes: number } | null>(null);
+  const [error, setError] = useState(false);
+
+  const list = sources.status === 'ready' ? sources.value : [];
+
+  async function askDelete(source: Source) {
+    setError(false);
+    try {
+      setDeleting({ source, notes: await countCiting(store, source.id) });
+    } catch (err) {
+      logActionError('sources', err);
+      setError(true);
+    }
+  }
+
+  async function confirmDelete(source: Source) {
+    setDeleting(null);
+    try {
+      await store.sources.softDelete(source.id);
+    } catch (err) {
+      logActionError('sources', err);
+      setError(true);
+    }
+  }
+
+  const editedId = mode.kind === 'edit' ? mode.source.id : undefined;
+  const others = list.filter((s) => s.id !== editedId);
+
+  return (
+    <section className="flex flex-col gap-4">
+      <Link to="/einstellungen" className="ka-link">
+        {t('sources.back')}
+      </Link>
+      <h2 className="text-2xl font-semibold">{t('sources.title')}</h2>
+      <p className="text-secondary">{t('sources.intro')}</p>
+      {error && (
+        <p role="alert" className="ka-notice ka-notice--error text-danger">
+          {t('sources.saveError')}
+        </p>
+      )}
+      {mode.kind === 'idle' && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setMode({ kind: 'create' })}
+            className="ka-btn ka-btn--primary gap-2"
+          >
+            <Icon name="plus" size={18} />
+            {t('sources.create')}
+          </button>
+        </div>
+      )}
+      {mode.kind === 'create' && (
+        <SourceForm
+          key="create"
+          initial={EMPTY_SOURCE_FORM}
+          others={others}
+          onCancel={() => setMode({ kind: 'idle' })}
+          onSubmit={async (value) => {
+            await store.sources.create(value);
+            setMode({ kind: 'idle' });
+          }}
+        />
+      )}
+      {mode.kind === 'edit' && (
+        <SourceForm
+          key={mode.source.id}
+          initial={formFromSource(mode.source)}
+          others={others}
+          onCancel={() => setMode({ kind: 'idle' })}
+          onSubmit={async (value) => {
+            await store.sources.update(mode.source.id, sourcePatch(value));
+            setMode({ kind: 'idle' });
+          }}
+        />
+      )}
+      {sources.status === 'ready' && list.length === 0 && mode.kind === 'idle' && (
+        <p>{t('sources.empty')}</p>
+      )}
+      {list.length > 0 && (
+        <ul className="flex flex-col gap-2" aria-label={t('sources.listLabel')}>
+          {list.map((s) => (
+            <li key={s.id} className="ka-card flex items-center gap-3 p-3">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-medium">{s.short}</span>
+                <span className="text-sm text-muted">
+                  {[sourceTitle(s), s.year].filter((x) => x !== '' && x !== undefined).join(' · ')}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setMode({ kind: 'edit', source: s })}
+                aria-label={t('sources.edit', { short: s.short })}
+                className="ka-btn ka-btn--secondary ka-btn--compact"
+              >
+                <Icon name="edit" size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => void askDelete(s)}
+                aria-label={t('sources.delete', { short: s.short })}
+                className="ka-btn ka-btn--secondary ka-btn--compact"
+              >
+                <Icon name="trash" size={18} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {deleting && (
+        <Dialog role="alertdialog" labelledBy="source-delete-title" className="max-w-none">
+          <h3 id="source-delete-title" className="text-lg font-semibold">
+            {t('sources.deleteTitle', { short: deleting.source.short })}
+          </h3>
+          <p>
+            {deleting.notes > 0
+              ? t('sources.deleteBodyUsed', { count: deleting.notes })
+              : t('sources.deleteBody')}
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setDeleting(null)}
+              className="ka-btn ka-btn--secondary"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmDelete(deleting.source)}
+              className="ka-btn ka-btn--danger"
+            >
+              {t('sources.deleteConfirm')}
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </section>
+  );
+}

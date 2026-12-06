@@ -1,0 +1,16 @@
+export interface LimitRule {
+  name: string;
+  limit: number;
+  windowSeconds: number;
+}
+
+export type LimitResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };
+
+/** Fixed-window limits, ADR 0012 section 4. */
+export const RULES = {
+  signInIp: { name: 'sign_in_ip', limit: 20, windowSeconds: 600 },
+  registerIp: { name: 'register_ip', limit: 10, windowSeconds: 3600 },
+  forgotIp: { name: 'forgot_ip', limit: 5, windowSeconds: 3600 },
+  forgotAccount: { name: 'forgot_account', limit: 3, windowSeconds: 3600 },
+  authIp: { name: 'auth_ip', limit: 120, windowSeconds: 60 },
+} as const satisfies Record<string, LimitRule>;

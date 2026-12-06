@@ -1,14 +1,11 @@
 import { Dexie } from 'dexie';
-import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  cardIdFor,
-  newId,
-  type Card,
-  type KarteiStore,
-  type Note,
-  type ReviewLog,
-} from '@kartei/core';
+  IDBFactory,
+  IDBKeyRange as FakeKeyRange,
+  IDBObjectStore as FakeObjectStore,
+} from 'fake-indexeddb';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { cardIdFor, newId, type Card, type ReviewLog } from '@kartei/core';
 import { describeKarteiStoreContract } from '@kartei/core/testing';
 import {
   DB_NAME,
@@ -484,68 +481,6 @@ describe('migrations', () => {
   });
 });
 
-describe('performance', () => {
-  it('loads 5000 cards of a subtree in under one second', async () => {
-    const idb = new IDBFactory();
-    const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
-    applyMigrations(raw);
-    const t = '2026-01-01T00:00:00.000Z';
-    const deckId = newId();
-    const decks = [deckId].map((id) => ({
-      id,
-      parentId: null,
-      archived: false,
-      name: 'Big',
-      position: 'a0',
-      presetId: null,
-      createdAt: t,
-      updatedAt: t,
-      deletedAt: null,
-    }));
-    const notes: Note[] = [];
-    const cards: Card[] = [];
-    for (let i = 0; i < 5000; i++) {
-      const noteId = newId();
-      notes.push({ ...baseNote(deckId), id: noteId, createdAt: t, updatedAt: t, deletedAt: null });
-      cards.push({
-        id: cardIdFor(noteId, 'fwd'),
-        noteId,
-        ordinal: 1,
-        position: 'a0',
-        schedule: {
-          due: t,
-          lastReview: null,
-          stability: 0,
-          difficulty: 0,
-          state: 0,
-          status: 'new',
-          reps: 0,
-          lapses: 0,
-          scheduledDays: 0,
-          learningStep: 0,
-        },
-        suspended: false,
-        createdAt: t,
-        updatedAt: t,
-        deletedAt: null,
-      });
-    }
-    await raw.table('decks').bulkAdd(decks);
-    await raw.table('notes').bulkAdd(notes);
-    await raw.table('cards').bulkAdd(cards);
-    raw.close();
-
-    const store: KarteiStore = await open(idb);
-    const start = performance.now();
-    const loadedNotes = await store.notes.listByDecks([deckId]);
-    const loadedCards = await store.cards.listByNotes(loadedNotes.map((n) => n.id));
-    const elapsed = performance.now() - start;
-    expect(loadedCards).toHaveLength(5000);
-    expect(elapsed).toBeLessThan(1000);
-    store.close();
-  }, 30_000);
-});
-
 describe('error translation', () => {
   it('maps QuotaExceededError, also nested in an AbortError, to storage_quota', () => {
     const quota = Object.assign(new Error('full'), { name: 'QuotaExceededError' });
@@ -581,6 +516,54 @@ describe('error translation', () => {
       spy.mockRestore();
       store.close();
     }
+  });
+
+  it('translates a quota error on media.put and writes nothing', async () => {
+    const idb = new IDBFactory();
+    const store = await open(idb);
+    const quota = Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError', inner: quota });
+    const id = newId();
+    const spy = vi.spyOn(Dexie.prototype, 'transaction').mockRejectedValue(abort);
+    try {
+      await expect(
+        store.media.put({ id, mime: 'image/webp', hash: 'a'.repeat(64) }, new Blob(['x'])),
+      ).rejects.toMatchObject({ code: 'storage_quota' });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await store.media.get(id)).toBeUndefined();
+    expect(await store.media.getBlob(id)).toBeUndefined();
+    store.close();
+  });
+
+  it('media.put is atomic: a failing blob write leaves neither metadata nor blob', async () => {
+    const idb = new IDBFactory();
+    const store = await open(idb);
+    // fail the blob write inside the transaction, after the metadata was added
+    const proto = FakeObjectStore.prototype as { put: (...a: unknown[]) => unknown };
+    const original = proto.put;
+    let blocked = 0;
+    proto.put = function (this: { name: string }, ...args: unknown[]): unknown {
+      if (this.name === 'mediaBlobs') {
+        blocked++;
+        throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+      }
+      return original.apply(this, args);
+    };
+    const id = newId();
+    try {
+      await expect(
+        store.media.put({ id, mime: 'image/webp', hash: 'a'.repeat(64) }, new Blob(['x'])),
+      ).rejects.toMatchObject({ code: 'storage_quota' });
+      expect(blocked).toBe(1);
+    } finally {
+      proto.put = original;
+    }
+    expect(await store.media.get(id)).toBeUndefined();
+    expect(await store.media.getBlob(id)).toBeUndefined();
+    expect(await store.media.list()).toEqual([]);
+    store.close();
   });
 
   it('translates invalid data to validation without leaking content, also outside rw', async () => {

@@ -204,7 +204,9 @@ describe('quota error while saving a rating', () => {
         },
       },
     };
+    const preset = await real.presets.create({ name: 'Vier', settings: { ratingScheme: 'four' } });
     const deck = await real.decks.create({ parentId: null, name: 'Test', color: '#1d4ed8' });
+    await real.decks.update(deck.id, { presetId: preset.id });
     const { cards } = await addBasicNote(real, deck, 'Frage?', 'Antwort');
     const card = cards[0];
     if (!card) throw new Error('card missing');

@@ -46,10 +46,7 @@ export default tseslint.config(
     ignores: ['**/*.test.tsx'],
     plugins: { react },
     rules: {
-      'react/jsx-no-literals': [
-        'error',
-        { noStrings: false, allowedStrings: ['↑', '↓', '←', '→', '＋', '✎', '🗑', '⠿'] },
-      ],
+      'react/jsx-no-literals': ['error', { noStrings: false }],
       // `noAttributeStrings` has no allowlist (it would flag className, type, role ...), so
       // attributes that are shown or read aloud are checked by selector instead.
       'no-restricted-syntax': [
@@ -65,6 +62,30 @@ export default tseslint.config(
         })),
       ],
     },
+  },
+  {
+    // ADR 0010: Konva only in the lazily loaded image occlusion editor, never in the study view.
+    files: ['apps/web/**/*.ts', 'apps/web/**/*.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['konva', 'konva/*', 'react-konva'],
+              message: 'Konva belongs to the image occlusion editor chunk only (ADR 0010).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'apps/web/src/card-types/image-occlusion/IoEditor.tsx',
+      'apps/web/src/card-types/image-occlusion/editor/**',
+    ],
+    rules: { 'no-restricted-imports': 'off' },
   },
   prettier,
 );

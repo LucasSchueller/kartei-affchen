@@ -8,6 +8,22 @@
     "reload": "Neu laden",
     "databaseChanged": "Die lokale Datenbank wurde in einem anderen Tab aktualisiert. Bitte neu laden."
   },
+  "install": {
+    "title": "Zum Home-Bildschirm hinzufügen",
+    "body": "Tippe in Safari auf Teilen und dann auf „Zum Home-Bildschirm“. So bleiben deine Karten sicher auf diesem Gerät.",
+    "dismiss": "Hinweis schließen"
+  },
+  "persist": {
+    "unknown": "Wird geprüft",
+    "unknownHint": "Der Speicherstatus wird gelesen.",
+    "persisted": "Geschützt",
+    "persistedHint": "Der Browser löscht deine Karten nicht von allein.",
+    "denied": "Nicht geschützt",
+    "deniedHint": "Der Browser darf Daten bei Platzmangel löschen. Installiere die App und lege ein Backup an.",
+    "unsupported": "Nicht verfügbar",
+    "unsupportedHint": "Dieser Browser kann den Speicher nicht schützen.",
+    "ask": "Schutz anfragen"
+  },
   "common": {
     "cancel": "Abbrechen",
     "save": "Speichern",
@@ -101,6 +117,12 @@
   },
   "deck": {
     "title": "Stapel",
+    "greeting": "Hallo!",
+    "dueToday_one": "{{count}} Karte heute fällig",
+    "dueToday_other": "{{count}} Karten heute fällig",
+    "dueNone": "Heute ist nichts fällig",
+    "editMode": "Bearbeiten",
+    "editDone": "Fertig",
     "new": "Neuer Stapel",
     "newTitle": "Neuer Stapel",
     "newChildTitle": "Neuer Unterstapel",
@@ -150,7 +172,7 @@
     "saveFailed": "Die Bewertung konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
     "start": "Lernen",
     "startDeck": "{{name}} lernen",
-    "counts": "{{due}} fällig, {{new}} neu",
+    "counts": "{{due}} fällig · {{new}} neu",
     "interval": {
       "minutes": "{{count}} Min.",
       "hours": "{{count}} Std.",
@@ -161,7 +183,7 @@
     "rating": {
       "binary": {
         "no": "Nicht gewusst",
-        "yes": "Gewusst"
+        "yes": "Gewusst (vollständig)"
       },
       "four": {
         "again": "Nochmal",
@@ -170,12 +192,15 @@
         "easy": "Leicht"
       },
       "confidence5": {
-        "none": "Gar nicht",
-        "barely": "Kaum",
-        "half": "Teilweise",
+        "none": "Nochmal",
+        "barely": "Schwer",
+        "half": "Unsicher",
         "good": "Gut",
-        "perfect": "Perfekt"
-      }
+        "perfect": "Leicht"
+      },
+      "groupLabel": "Wie gut wusstest du die Antwort?",
+      "recommended": "Empfohlen",
+      "partialHint": "Teilweise gewusst zählt als nicht gewusst."
     },
     "progress": "Karte {{position}} von {{total}}",
     "round": "Fehlerrunde {{round}}",
@@ -203,7 +228,39 @@
       "all": "Ganzer Stapel",
       "mistakes": "Nur Fehler"
     },
-    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück."
+    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück.",
+    "extras": {
+      "label": "Zusatzinformationen zur Karte"
+    },
+    "evidence": {
+      "withPage": "{{source}} S. {{page}}",
+      "removed": "Quelle entfernt",
+      "removedWithPage": "Quelle entfernt, S. {{page}}"
+    },
+    "tier": {
+      "vertiefung": "Vertiefung"
+    },
+    "progressLabel": "Fortschritt der Sitzung",
+    "check": "Prüfen",
+    "revealAll": "Alle aufdecken",
+    "openSteps_one": "{{count}} Lernschritt offen",
+    "openSteps_other": "{{count}} Lernschritte offen",
+    "wait": {
+      "pull": "Jetzt trotzdem wiederholen",
+      "end": "Für heute beenden"
+    },
+    "roundBreak": {
+      "title_one": "Runde {{round}}: {{count}} Karte",
+      "title_other": "Runde {{round}}: {{count}} Karten",
+      "hint": "Du kannst jetzt aufhören. Die Karten, die du nicht wusstest, bleiben für „Nur Fehler“ erhalten.",
+      "continue": "Weiter",
+      "done": "Für heute fertig"
+    },
+    "dismiss": {
+      "hint": "Morgen noch einmal lernen bringt mehr.",
+      "action": "Für heute raus"
+    },
+    "roundRepeat": "Wiederholungsrunde {{round}}"
   },
   "cardTypes": {
     "basic": {
@@ -212,6 +269,121 @@
       "back": "Rückseite",
       "reverse": "Umkehrkarte (Rückseite nach Vorderseite)",
       "preview": "Vorschau {{field}}"
+    },
+    "cloze": {
+      "label": "Lückentext",
+      "text": "Text mit Lücken",
+      "insert": "Lücke",
+      "insertSame": "Gleiche Lücke",
+      "help": "Text markieren und „Lücke“ wählen (Strg/Cmd+Umschalt+C, mit Alt gleiche Nummer). Mit Hinweis: {{example}}",
+      "mode": "Karten",
+      "modes": {
+        "perCloze": "Eine Karte pro Lücke",
+        "single": "Alle Lücken in einer Karte"
+      },
+      "allCard": "Alle Lücken",
+      "review": {
+        "hiddenGap": "Verdeckte Lücke, antippen zum Aufdecken"
+      },
+      "previewCard": "Vorschau Karte {{label}}",
+      "validation": {
+        "noCloze": "Der Text braucht mindestens eine Lücke, zum Beispiel {{c1::Antwort}}."
+      }
+    },
+    "choice": {
+      "label": "Auswahl",
+      "question": "Frage",
+      "preview": "Vorschau der Frage",
+      "kind": "Art",
+      "single": "Eine richtige Antwort",
+      "multiple": "Mehrere richtige Antworten",
+      "negated": "Verneinte Frage („trifft nicht zu“)",
+      "shuffle": "Optionen mischen",
+      "options": "Antwortoptionen",
+      "optionText": "Text der Option {{n}}",
+      "optionExplanation": "Erklärung der Option {{n}}",
+      "explanation": "Erklärung (erscheint nach dem Prüfen)",
+      "correct": "richtig",
+      "correctNegated": "trifft nicht zu",
+      "pinned": "fester Platz",
+      "moveUp": "Option {{n}} nach oben",
+      "moveDown": "Option {{n}} nach unten",
+      "remove": "Option {{n}} entfernen",
+      "add": "Option hinzufügen",
+      "negatedPill": "nicht",
+      "hintSingle": "Wähle eine Antwort.",
+      "hintMultiple": "Wähle alle zutreffenden Antworten.",
+      "right": "Richtig",
+      "wrong": "Falsch",
+      "doesNotApply": "Trifft nicht zu (richtige Wahl)",
+      "applies": "Trifft zu (falsche Wahl)",
+      "chosen": "gewählt",
+      "validation": {
+        "questionEmpty": "Die Frage darf nicht leer sein.",
+        "tooFewOptions": "Mindestens zwei Antwortmöglichkeiten sind nötig.",
+        "noCorrect": "Mindestens eine Antwort muss als richtig markiert sein.",
+        "singleNeedsOne": "Bei einer Frage mit einer Antwort darf genau eine Antwort richtig sein.",
+        "optionEmpty": "Der Text dieser Antwort darf nicht leer sein."
+      },
+      "guessHint": "Geraten? Dann zählt die Frage als nicht gewusst."
+    },
+    "image-occlusion": {
+      "review": {
+        "fieldHidden": "Feld {{n}}, verdeckt",
+        "fieldHiddenPrevious": "Feld {{n}}, verdeckt, beim letzten Mal nicht gewusst",
+        "fieldOpen": "Feld {{n}}, aufgedeckt",
+        "fieldFailed": "{{name}}, nicht gewusst",
+        "imageMissing": "Das Bild fehlt. Die Felder lassen sich trotzdem abfragen.",
+        "imageAlt": "Bild mit verdeckten Feldern",
+        "zoom": "Bildausschnitt",
+        "zoomIn": "Vergrößern",
+        "zoomOut": "Verkleinern",
+        "zoomReset": "Ganzes Bild"
+      },
+      "label": "Bildverdeckung",
+      "loading": "Editor wird geladen …",
+      "loadFailed": "Der Editor konnte nicht geladen werden. Beim nächsten Mal mit Internet geht es wieder.",
+      "noImage": "Wähle zuerst ein Bild, dann zeichnest du die Felder darauf.",
+      "canvas": "Bild mit Feldern",
+      "tools": {
+        "label": "Werkzeuge",
+        "select": "Auswählen",
+        "rect": "Rechteck",
+        "ellipse": "Ellipse",
+        "polygon": "Vieleck",
+        "pan": "Verschieben"
+      },
+      "delete": "Feld löschen",
+      "multi": "Mehrfachauswahl",
+      "group": "Felder gruppieren",
+      "ungroup": "Gruppe lösen",
+      "polygonHint": "Tippe die Eckpunkte. Zum Schließen auf den ersten Punkt oder doppelt tippen, Esc bricht ab.",
+      "look": "Darstellung",
+      "noteStyle": "Standard für alle Felder dieser Notiz",
+      "color": "Farbe",
+      "opacity": "Deckkraft",
+      "useDefault": "Standard verwenden",
+      "zoom": {
+        "label": "Zoom",
+        "in": "Vergrößern",
+        "out": "Verkleinern",
+        "reset": "Ganzes Bild"
+      },
+      "preview": {
+        "toggle": "Wie beim Lernen",
+        "reveal": "Aufdecken",
+        "restart": "Neu starten"
+      },
+      "pickField": "Wähle ein Feld, um die Antwort einzutragen.",
+      "answer": "Antwort",
+      "hint": "Hinweis",
+      "mode": {
+        "label": "Lernmodus",
+        "explore": "Erkunden",
+        "guessOneHideAll": "Eins raten, alle verdeckt",
+        "guessOneShowRest": "Eins raten, Rest sichtbar"
+      },
+      "modeWarning": "Achtung: Mit einem anderen Modus ändern sich die Karten dieser Notiz."
     }
   },
   "note": {
@@ -254,6 +426,35 @@
       "over": "{{name}} liegt über {{target}}.",
       "end": "{{name}} abgelegt.",
       "cancel": "Verschieben von {{name}} abgebrochen."
+    },
+    "validation": {
+      "blocked": "Speichern ist noch nicht möglich. Bitte die markierten Angaben prüfen.",
+      "frontEmpty": "Die Vorderseite darf nicht leer sein.",
+      "imageMissing": "Bitte ein Bild hinzufügen.",
+      "masksMissing": "Bitte mindestens ein Feld zeichnen, das verdeckt werden soll.",
+      "maskOutOfRange": "Ein Feld liegt außerhalb des Bildes.",
+      "polygonPoints": "Ein Vieleck braucht mindestens drei Punkte."
+    },
+    "more": "Mehr",
+    "generates_one": "Erzeugt {{count}} Karte",
+    "generates_other": "Erzeugt {{count}} Karten",
+    "newerVersion": "Diese Karte wurde in einer neueren App-Version angelegt und lässt sich hier nur ansehen. Bitte die App aktualisieren, um sie zu bearbeiten.",
+    "noEditor": "Für den Kartentyp „{{type}}“ gibt es noch keinen Editor.",
+    "dropTitle": "Karten mit Lernstand entfallen",
+    "dropBody_one": "{{count}} Karte mit Lernstand wird ausgeblendet. Der Lernstand kommt zurück, sobald die Karte wieder entsteht.",
+    "dropBody_other": "{{count}} Karten mit Lernstand werden ausgeblendet. Der Lernstand kommt zurück, sobald die Karten wieder entstehen.",
+    "dropConfirm": "Trotzdem speichern",
+    "sources": {
+      "title": "Belege",
+      "listLabel": "Belege dieser Karte",
+      "pageShort": "S. {{page}}",
+      "remove": "Beleg {{label}} entfernen",
+      "none": "Es gibt noch keine Quellen.",
+      "manage": "Quellen verwalten",
+      "source": "Quelle",
+      "page": "Seite",
+      "section": "Abschnitt",
+      "add": "Beleg hinzufügen"
     }
   },
   "presets": {
@@ -336,8 +537,8 @@
         "label": "Wiederholung nach so vielen Karten"
       },
       "learningSteps": {
-        "label": "Lernschritte",
-        "hint": "Zahl und Einheit, mit Komma getrennt, zum Beispiel 1m, 10m (m, h, d)."
+        "label": "Lernschritte (FSRS)",
+        "hint": "Zahl und Einheit, mit Komma getrennt, zum Beispiel 1m, 10m (m, h, d). Schritte ab 12 Stunden verschlechtern die Planung."
       },
       "mistakesScope": {
         "label": "Fehler aus"
@@ -372,7 +573,7 @@
         "label": "Wiederholungen pro Tag (Höchstzahl)"
       },
       "showTier": {
-        "label": "Angezeigte Ebenen"
+        "label": "Ebenen lernen"
       },
       "autoLinkGlossary": {
         "label": "Glossar automatisch verlinken"
@@ -382,6 +583,18 @@
       },
       "buryRelated": {
         "label": "Verwandte Karten am selben Tag zurückstellen"
+      },
+      "sessionSteps": {
+        "label": "Lernschritte in der Sitzung",
+        "hint": "Nur für „Mit Lernschritten“. Leer lassen, dann gelten die Lernschritte oben."
+      },
+      "learnAhead": {
+        "label": "Vorziehen bis",
+        "hint": "Ist sonst nichts mehr zu tun, werden Lernkarten bis zu dieser Zeit früher gezeigt, zum Beispiel 20m."
+      },
+      "orderDue": {
+        "label": "Reihenfolge bei fälligen Karten",
+        "hint": "Gilt nur für „Fällige Karten“. Gemischt nach Fälligkeit hilft beim täglichen Lernen, weil ähnliche Karten nicht in Blöcken kommen. Ganze Durchgänge behalten die Reihenfolge oben."
       }
     },
     "option": {
@@ -420,7 +633,158 @@
         "off": "Aus",
         "first": "Erstes Vorkommen",
         "all": "Alle Vorkommen"
+      },
+      "orderDue": {
+        "due-mixed": "Nach Fälligkeit, gemischt",
+        "due-sequential": "Nach Fälligkeit, Unterstapel nacheinander",
+        "fixed-sequential": "Feste Reihenfolge, nacheinander",
+        "fixed-mixed": "Feste Reihenfolge, gemischt",
+        "random-mixed": "Zufällig, gemischt",
+        "random-sequential": "Zufällig, Unterstapel nacheinander",
+        "interleaved-mixed": "Abwechselnd gemischt"
       }
     }
+  },
+  "nav": {
+    "label": "Hauptnavigation",
+    "decks": "Stapel",
+    "settings": "Einstellungen"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "appearance": "Darstellung",
+    "storage": "Speicher",
+    "mascot": "Äffchen",
+    "more": "Mehr",
+    "presets": "Presets",
+    "presetsHint": "Lerneinstellungen für Stapel bündeln",
+    "errorReport": "Fehlerbericht",
+    "errorReportHint": "Fehler ansehen, kopieren oder herunterladen",
+    "sources": "Quellen",
+    "sourcesHint": "Bücher und Skripte, auf die Karten verweisen"
+  },
+  "account": {
+    "backToSettings": "Zurück zu den Einstellungen",
+    "email": "E-Mail-Adresse",
+    "name": "Name",
+    "password": "Passwort",
+    "newPassword": "Neues Passwort",
+    "passwordHint": "Mindestens {{min}} Zeichen.",
+    "signedIn": "Angemeldet als {{name}}",
+    "signedInOffline": "Angemeldet als {{name}} (offline)",
+    "signOut": "Abmelden",
+    "unavailable": "Anmelden ist gerade nicht möglich. Lernen und Bearbeiten funktionieren ohne Netz weiter.",
+    "signIn": {
+      "title": "Anmelden",
+      "hint": "Optional. Zum Lernen brauchst du kein Konto.",
+      "submit": "Anmelden",
+      "forgot": "Passwort vergessen?"
+    },
+    "invitation": {
+      "title": "Einladung annehmen",
+      "checking": "Einladung wird geprüft …",
+      "intro": "Du wurdest mit {{email}} eingeladen. Lege Namen und Passwort fest.",
+      "submit": "Konto anlegen",
+      "done": "Dein Konto ist angelegt, du bist angemeldet.",
+      "installedHint": "Nutzt du die installierte App auf dem Home-Bildschirm, melde dich dort einmal mit deinen Daten an. Sie teilt sich die Anmeldung nicht mit dem Browser.",
+      "toDecks": "Zu den Stapeln"
+    },
+    "forgot": {
+      "title": "Passwort vergessen",
+      "intro": "Wir schicken dir einen Link zum Zurücksetzen, falls es zu dieser Adresse ein Konto gibt.",
+      "submit": "Link anfordern",
+      "sent": "Falls es zu dieser Adresse ein Konto gibt, ist eine Nachricht unterwegs. Der Link gilt 30 Minuten.",
+      "noMail": "Auf diesem Server werden keine E-Mails verschickt. Bitte wende dich an die Person, die dich eingeladen hat."
+    },
+    "reset": {
+      "title": "Neues Passwort festlegen",
+      "submit": "Passwort speichern",
+      "done": "Dein Passwort ist geändert. Alle Geräte sind abgemeldet, melde dich neu an."
+    },
+    "errors": {
+      "invalid_credentials": "E-Mail-Adresse oder Passwort stimmen nicht.",
+      "locked": "Zu viele Fehlversuche. Das Konto ist vorübergehend gesperrt.",
+      "lockedMinutes_one": "Zu viele Fehlversuche. Das Konto ist für etwa {{count}} Minute gesperrt.",
+      "lockedMinutes_other": "Zu viele Fehlversuche. Das Konto ist für etwa {{count}} Minuten gesperrt.",
+      "rate_limited": "Zu viele Anfragen. Bitte warte einen Moment.",
+      "rate_limitedMinutes_one": "Zu viele Anfragen. Bitte warte etwa {{count}} Minute.",
+      "rate_limitedMinutes_other": "Zu viele Anfragen. Bitte warte etwa {{count}} Minuten.",
+      "invitation_invalid": "Diese Einladung ist nicht gültig. Bitte öffne den Link noch einmal vollständig.",
+      "invitation_expired": "Diese Einladung ist abgelaufen. Bitte lass dir eine neue schicken.",
+      "invitation_used": "Diese Einladung wurde schon verwendet. Melde dich einfach an.",
+      "email_taken": "Zu dieser Adresse gibt es schon ein Konto.",
+      "passwordTooShort": "Das Passwort braucht mindestens {{min}} Zeichen.",
+      "weak_password": "Das Passwort ist zu schwach. Nimm mindestens 7 Zeichen.",
+      "token_invalid": "Dieser Link ist nicht mehr gültig. Bitte fordere einen neuen an.",
+      "mail_unavailable": "Die Nachricht konnte nicht verschickt werden.",
+      "auth_unconfigured": "Konten sind auf diesem Server noch nicht eingerichtet.",
+      "validation": "Bitte prüfe deine Eingaben.",
+      "unknown": "Das hat nicht geklappt. Bitte versuche es später noch einmal."
+    }
+  },
+  "mascot": {
+    "show": "Äffchen anzeigen"
+  },
+  "theme": {
+    "system": "Automatisch",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "switchTo": "Darstellung wechseln zu: {{mode}}"
+  },
+  "aeffchen": {
+    "joy": "Das Äffchen sitzt auf einer Wolke und strahlt",
+    "encourage": "Das Äffchen sitzt auf einer Wolke und macht Mut",
+    "focus": "Das Äffchen sitzt konzentriert auf einer Wolke",
+    "rest": "Das Äffchen macht Pause auf seiner Wolke",
+    "celebrate": "Das Äffchen feiert auf seiner Wolke",
+    "curious": "Das Äffchen sitzt neugierig auf einer Wolke"
+  },
+  "media": {
+    "insert": "Bild einfügen",
+    "camera": "Foto aufnehmen",
+    "paste": "Aus Zwischenablage",
+    "busy": "Bild wird verarbeitet …",
+    "missing": "Bild fehlt",
+    "error": {
+      "type": "Dieses Dateiformat wird nicht unterstützt. Erlaubt sind Fotos und Rastergrafiken (kein SVG).",
+      "size": "Die Datei ist größer als 30 MB.",
+      "decode": "Das Bild konnte nicht gelesen werden.",
+      "generic": "Das Bild konnte nicht gespeichert werden.",
+      "noClipboardImage": "In der Zwischenablage liegt kein Bild.",
+      "clipboard": "Die Zwischenablage ist nicht verfügbar."
+    }
+  },
+  "sources": {
+    "title": "Quellen",
+    "back": "Zurück zu den Einstellungen",
+    "intro": "Hier legst du Bücher, Skripte und Leitlinien an. In Karten belegst du sie mit Seite und Abschnitt oder schreibst im Text [KÜRZEL 12].",
+    "create": "Neue Quelle",
+    "empty": "Noch keine Quellen angelegt.",
+    "listLabel": "Quellen",
+    "formLabel": "Quelle",
+    "edit": "Quelle {{short}} bearbeiten",
+    "delete": "Quelle {{short}} löschen",
+    "saveError": "Die Quelle konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+    "fields": {
+      "short": "Kürzel",
+      "title": "Titel",
+      "edition": "Auflage",
+      "year": "Jahr",
+      "pageOffset": "Seitenversatz",
+      "version": "Version",
+      "license": "Lizenz"
+    },
+    "errors": {
+      "shortRequired": "Bitte ein Kürzel angeben.",
+      "shortChars": "Das Kürzel darf keine Leerzeichen oder eckigen Klammern enthalten.",
+      "shortTaken": "Dieses Kürzel gibt es schon.",
+      "year": "Bitte ein vierstelliges Jahr angeben, zum Beispiel 2024.",
+      "pageOffset": "Bitte eine ganze Zahl angeben, zum Beispiel -2."
+    },
+    "deleteTitle": "Quelle {{short}} löschen?",
+    "deleteBody": "Die Quelle verschwindet aus der Liste. Kein Beleg verweist darauf.",
+    "deleteBodyUsed_one": "Die Quelle verschwindet aus der Liste. {{count}} Karte verweist darauf und zeigt dann „Quelle entfernt“.",
+    "deleteBodyUsed_other": "Die Quelle verschwindet aus der Liste. {{count}} Karten verweisen darauf und zeigen dann „Quelle entfernt“.",
+    "deleteConfirm": "Löschen"
   }
 }

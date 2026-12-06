@@ -10,13 +10,32 @@
     "package.json"
   ],
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
-    "typecheck": { "dependsOn": ["^build"] },
-    "lint": { "dependsOn": ["^build"] },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
     "//#typecheck:root": {},
     "//#lint:root": {},
     "test": {
       "dependsOn": ["^build"],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "TEST_DATABASE_URL",
+        "DATABASE_MIGRATION_URL",
+        "*_FILE",
+        "PG*",
+        "ANKI_PRIVATE_FIXTURE",
+        "CI"
+      ]
+    },
+    "@kartei/server#test": {
+      "dependsOn": ["^build", "@kartei/web#build"],
       "passThroughEnv": [
         "DATABASE_URL",
         "TEST_DATABASE_URL",
@@ -51,6 +70,10 @@
         "ANKI_PRIVATE_FIXTURE",
         "CI"
       ]
+    },
+    "test:perf": {
+      "dependsOn": ["^build"],
+      "cache": false
     }
   }
 }

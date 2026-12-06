@@ -2,6 +2,7 @@ import { StrictMode, useCallback, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import type { KarteiError } from '@kartei/core';
+import { AccountProvider } from './account/AccountProvider';
 import { App } from './App';
 import { ErrorBoundary } from './errors/ErrorBoundary';
 import { installGlobalHandlers } from './errors/globalHandlers';
@@ -9,8 +10,10 @@ import { initI18n } from './i18n';
 import { setupPwa, type PwaHandle } from './pwa';
 import { AppRouter, createAppRouter } from './router';
 import { StoreProvider } from './store/StoreProvider';
+import { initTheme } from './theme/ThemeToggle';
 import './styles.css';
 
+initTheme();
 installGlobalHandlers();
 const router = createAppRouter();
 
@@ -24,7 +27,9 @@ function Root({ i18n }: { i18n: Awaited<ReturnType<typeof initI18n>> }) {
       <ErrorBoundary scope="shell">
         <App updateReady={updateReady} fatal={fatal} onReload={pwa.reload}>
           <StoreProvider onFatal={onFatal}>
-            <AppRouter router={router} />
+            <AccountProvider>
+              <AppRouter router={router} />
+            </AccountProvider>
           </StoreProvider>
         </App>
       </ErrorBoundary>

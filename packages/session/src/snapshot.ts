@@ -4,9 +4,10 @@ import {
   type Id,
   type IsoDateTime,
   type ReviewLog,
+  type Tier,
 } from '@kartei/core';
 import { z } from 'zod';
-import { replay } from './engine.js';
+import { isTimeEvent, replay } from './engine.js';
 import type { Session, SessionEvent } from './types.js';
 
 export const SESSION_SNAPSHOT_VERSION = 1;
@@ -18,11 +19,16 @@ const SessionConfigSchema = z.looseObject({
   failedHandling: z.enum(['endOfRun', 'afterNCards', 'learningSteps', 'none']),
   failedAfterN: z.number().int().min(0),
   learningStepsMs: z.array(z.number().nonnegative()),
+  /** Added with ADR 0013; absent in older snapshots (`learningStepsMs` / 0). */
+  sessionStepsMs: z.array(z.number().nonnegative()).optional(),
+  learnAheadMs: z.number().nonnegative().optional(),
   maxRetryRounds: z.number().int().min(0).nullable(),
   countsForFsrs: z.boolean(),
   /** Open string: an unknown scheme (newer client) falls back to `four` in `ratingOptions`. */
   ratingScheme: z.string().min(1),
   resumeInterrupted: z.boolean(),
+  /** Added with M3; absent in older snapshots (both tiers). Unknown values are dropped on restore. */
+  tiers: z.array(z.string()).optional(),
 });
 
 const SessionPlanSchema = z.looseObject({
@@ -38,7 +44,10 @@ const SessionEventSchema = z.discriminatedUnion('type', [
     logId: IdSchema,
     failed: z.boolean(),
     at: IsoDateTimeSchema,
+    returnAt: IsoDateTimeSchema.optional(),
   }),
+  z.looseObject({ type: z.literal('dismiss'), cardId: IdSchema, at: IsoDateTimeSchema }),
+  z.looseObject({ type: z.literal('pull'), at: IsoDateTimeSchema }),
   z.looseObject({ type: z.literal('remove'), cardIds: z.array(IdSchema), at: IsoDateTimeSchema }),
   z.looseObject({ type: z.literal('tick'), at: IsoDateTimeSchema }),
   z.looseObject({ type: z.literal('end'), at: IsoDateTimeSchema }),
@@ -115,6 +124,16 @@ export interface RestoreContext {
   at: IsoDateTime;
 }
 
+const TIERS: readonly Tier[] = ['kern', 'vertiefung'];
+
+/** Stored config with `tiers` completed (older snapshots had none: both tiers). */
+function configOf(raw: z.infer<typeof SessionConfigSchema>): Session['config'] {
+  const known = (raw.tiers ?? []).filter((t): t is Tier =>
+    (TIERS as readonly string[]).includes(t),
+  );
+  return { ...raw, tiers: known.length === 0 ? [...TIERS] : known } as Session['config'];
+}
+
 /**
  * Rebuilds a session from a stored snapshot. Never throws: anything unusable is `discard`.
  * Adds ratings that only exist as logs (crash between log and snapshot), drops ratings whose
@@ -145,7 +164,7 @@ export function restoreSession(raw: unknown, ctx: RestoreContext): RestoreResult
   for (const logId of undone) {
     const idx = events.findIndex((e) => e.type === 'rate' && e.logId === logId);
     if (idx < 0) continue;
-    events = events.filter((e, i) => i < idx || (i > idx && e.type !== 'tick' && e.type !== 'end'));
+    events = events.filter((e, i) => i < idx || (i > idx && !isTimeEvent(e)));
   }
 
   // Ratings that only exist as logs (crash between log and snapshot).
@@ -159,7 +178,7 @@ export function restoreSession(raw: unknown, ctx: RestoreContext): RestoreResult
   for (const l of missing) {
     const candidate: Session = {
       plan: snap.plan,
-      config: snap.config as Session['config'],
+      config: configOf(snap.config),
       events,
     };
     if (replay(candidate).current !== l.cardId) continue;
@@ -176,7 +195,7 @@ export function restoreSession(raw: unknown, ctx: RestoreContext): RestoreResult
 
   const session: Session = {
     plan: snap.plan,
-    config: snap.config as Session['config'],
+    config: configOf(snap.config),
     events,
   };
 

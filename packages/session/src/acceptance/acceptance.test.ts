@@ -16,8 +16,13 @@ import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createSessionController,
+  deckCounts,
   loadStudyContext,
+  selectCards,
+  sessionConfigFrom,
+  settingsOf,
   type ControllerState,
+  type RateDetail,
   type SessionController,
 } from '../index.js';
 
@@ -136,11 +141,17 @@ function frontOf(state: ControllerState): string {
   return String(state.entry.note.fields['front']);
 }
 
-/** Reveals, advances the clock and rates the current card. */
-async function rateNow(env: Env, c: SessionController, value: number): Promise<void> {
+/** Reveals, advances the clock and rates the current card; stops at a round break. */
+async function rateRaw(env: Env, c: SessionController, value: number): Promise<void> {
   env.setNow(env.now() + 1000);
   c.reveal();
   await c.rate(value);
+}
+
+/** Like `rateRaw`, but confirms the break before a failure round (ADR 0013), as the scenarios expect. */
+async function rateNow(env: Env, c: SessionController, value: number): Promise<void> {
+  await rateRaw(env, c, value);
+  if (c.getState().status === 'roundBreak') await c.continueRound();
 }
 
 /** Rates the shown cards with the given values (1 = failed with `binary`), returns the fronts. */
@@ -1086,6 +1097,388 @@ describe.each<EnvKind>(['memory', 'dexie'])('review fixes (%s store)', (kind) =>
   });
 });
 
+const MASKS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
+const DAY_MS = 86_400_000;
+
+async function addOcclusion(store: KarteiStore, deck: Deck): Promise<Card> {
+  const { cards } = await store.notes.create(
+    {
+      deckId: deck.id,
+      type: 'image-occlusion',
+      typeVersion: 1,
+      fields: {
+        image: 'media:00000000-0000-4000-8000-000000000001',
+        masks: MASKS.map((id, i) => ({ id, x: i / 6, y: 0, w: 0.1, h: 0.1, answer: `Feld ${i}` })),
+      },
+      tags: [],
+      tier: 'kern',
+      sources: [],
+    },
+    [{ ordinal: 1, key: 'all' }],
+  );
+  return cards[0] as Card;
+}
+
+function previousOf(state: ControllerState): readonly string[] {
+  if (state.status !== 'active') throw new Error(`not active: ${state.status}`);
+  return state.entry.previousFailedSubItems;
+}
+
+async function rateWith(
+  env: Env,
+  c: SessionController,
+  value: number,
+  detail?: RateDetail,
+): Promise<void> {
+  env.setNow(env.now() + 1000);
+  c.reveal();
+  await c.rate(value, detail);
+}
+
+describe.each<EnvKind>(['memory', 'dexie'])('M3 sub-items, details, tiers (%s store)', (kind) => {
+  async function occlusionEnv(extra: PartialPresetSettings = {}) {
+    const env = await makeEnv(kind);
+    const deck = await env.store.decks.create({
+      parentId: null,
+      name: 'IO',
+      overrides: { ...baseSettings, selection: 'due', ratingScheme: 'four', ...extra },
+    });
+    const card = await addOcclusion(env.store, deck);
+    return { env, deck, card };
+  }
+
+  it('scenario 6: marked sub-items reach the log and the next session, undo takes them back', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false });
+    const first = controller(env, deck.id);
+    await first.open();
+    expect(previousOf(first.getState())).toEqual([]);
+    await rateWith(env, first, 3, { failedSubItems: ['m1', 'm1'], response: { selected: ['a'] } });
+    first.dispose();
+    const logs = await env.store.reviews.listByCard(card.id);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({
+      failedSubItems: ['m1'],
+      response: { selected: ['a'] },
+      kind: 'review',
+    });
+
+    // next due day, database reopened
+    env.setNow(env.now() + 3 * DAY_MS);
+    await env.reopen();
+    const second = controller(env, deck.id);
+    await second.open();
+    expect(previousOf(second.getState())).toEqual(['m1']);
+
+    // a second rating marks other parts; undoing it brings the older marks back
+    await rateWith(env, second, 3, { failedSubItems: ['m2', 'm3'] });
+    const third = controller(env, deck.id);
+    env.setNow(env.now() + 60 * DAY_MS);
+    await third.open();
+    expect(previousOf(third.getState())).toEqual(['m2', 'm3']);
+    third.dispose();
+    expect(await second.undo()).toBe(true);
+    expect(previousOf(second.getState())).toEqual(['m1']);
+    second.dispose();
+  });
+
+  it('scenario 6: after undo of the only rating the new session has no marks', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false });
+    const first = controller(env, deck.id);
+    await first.open();
+    await rateWith(env, first, 3, { failedSubItems: ['m1'] });
+    expect(await first.undo()).toBe(true);
+    expect(previousOf(first.getState())).toEqual([]);
+    first.dispose();
+    const logs = await env.store.reviews.listByCard(card.id);
+    expect(logs.map((l) => l.kind).sort()).toEqual(['review', 'undo']);
+    env.setNow(env.now() + 3 * DAY_MS);
+    await env.reopen();
+    const next = controller(env, deck.id);
+    await next.open();
+    expect(previousOf(next.getState())).toEqual([]);
+  });
+
+  it('uses the last effective log regardless of countedForFsrs', async () => {
+    const { env, deck, card } = await occlusionEnv({
+      resumeInterrupted: false,
+      selection: 'all',
+      offScheduleRunsAffectFsrs: false,
+    });
+    const first = controller(env, deck.id);
+    await first.open();
+    await rateWith(env, first, 1, { failedSubItems: ['m4'] });
+    first.dispose();
+    const [stored] = await env.store.reviews.listByCard(card.id);
+    expect(stored?.countedForFsrs).toBe(false);
+    const next = controller(env, deck.id);
+    await next.open();
+    expect(previousOf(next.getState())).toEqual(['m4']);
+  });
+
+  it('empty marks are not stored; response alone is', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateWith(env, c, 3, { failedSubItems: [], response: { revealed: 6 } });
+    const [l] = await env.store.reviews.listByCard(card.id);
+    expect(l).not.toHaveProperty('failedSubItems');
+    expect(l).toMatchObject({ response: { revealed: 6 } });
+  });
+
+  it('a failing log read gives an empty list and a warning, the session goes on', async () => {
+    const { env, deck } = await occlusionEnv({ resumeInterrupted: false });
+    const warnings: string[] = [];
+    const logger: Logger = {
+      debug: () => undefined,
+      info: () => undefined,
+      warn: (m) => void warnings.push(m),
+      error: () => undefined,
+      child: () => logger,
+    };
+    const real = env.store;
+    const faulty: KarteiStore = {
+      ...real,
+      reviews: {
+        ...real.reviews,
+        listByCard: () => Promise.reject(new KarteiError('storage_unavailable', 'x')),
+      },
+    };
+    const c = createSessionController({
+      store: faulty,
+      rootDeckId: deck.id,
+      clock: env.clock,
+      logger,
+    });
+    await c.open();
+    expect(previousOf(c.getState())).toEqual([]);
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  it('a failed save and retrySave keep failedSubItems and response in the same log', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false });
+    const real = env.store;
+    const attempts: ReviewLog[] = [];
+    let failures = 1;
+    const faulty: KarteiStore = {
+      ...real,
+      reviews: {
+        ...real.reviews,
+        record: (log, after, before) => {
+          attempts.push(log);
+          if (failures-- > 0) return Promise.reject(new KarteiError('storage_quota', 'full'));
+          return real.reviews.record(log, after, before);
+        },
+      },
+    };
+    const c = createSessionController({ store: faulty, rootDeckId: deck.id, clock: env.clock });
+    await c.open();
+    await rateWith(env, c, 3, { failedSubItems: ['m2'], response: { n: 1 } });
+    expect(c.getState()).toMatchObject({ saveError: 'storage_quota' });
+    // a repeated key press with other details does not replace the pending log
+    await rateWith(env, c, 1, { failedSubItems: ['m5'] });
+    await c.retrySave();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toBe(attempts[0]);
+    const logs = await real.reviews.listByCard(card.id);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ failedSubItems: ['m2'], response: { n: 1 } });
+  });
+
+  it('two ratings and two undos in one session restore the marks step by step', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false, selection: 'all' });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateWith(env, c, 3, { failedSubItems: ['m1'] });
+    expect(await c.undo()).toBe(true);
+    expect(previousOf(c.getState())).toEqual([]);
+    await rateWith(env, c, 3, { failedSubItems: ['m2'] });
+    expect(await c.undo()).toBe(true);
+    expect(previousOf(c.getState())).toEqual([]);
+    await rateWith(env, c, 3, { failedSubItems: ['m3'] });
+    c.dispose();
+    const next = controller(env, deck.id);
+    await next.open();
+    expect(previousOf(next.getState())).toEqual(['m3']);
+    const kinds = (await env.store.reviews.listByCard(card.id)).map((l) => l.kind);
+    expect(kinds.filter((k) => k === 'undo')).toHaveLength(2);
+  });
+
+  it('the last log is picked by (at, id) with ids compared case-insensitively', async () => {
+    const { env, deck, card } = await occlusionEnv({ resumeInterrupted: false, selection: 'all' });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateWith(env, c, 3, { failedSubItems: ['m1'] });
+    c.dispose();
+    const [first] = await env.store.reviews.listByCard(card.id);
+    const at = new Date(env.now() + 1000).toISOString();
+    const extra = (id: string, mark: string): ReviewLog => ({
+      ...(first as ReviewLog),
+      id,
+      at,
+      countedForFsrs: false,
+      failedSubItems: [mark],
+    });
+    const state = (first as ReviewLog).fsrsAfter;
+    // same instant: case-insensitively 'B...' is after 'a...', raw comparison says the opposite
+    await env.store.reviews.record(
+      extra('aaaaaaaa-0000-4000-8000-000000000001', 'lower'),
+      state,
+      state,
+    );
+    await env.store.reviews.record(
+      extra('BBBBBBBB-0000-4000-8000-000000000001', 'upper'),
+      state,
+      state,
+    );
+    env.setNow(env.now() + 5000);
+    const next = controller(env, deck.id);
+    await next.open();
+    expect(previousOf(next.getState())).toEqual(['upper']);
+  });
+
+  describe('showTier', () => {
+    type TierList = ('kern' | 'vertiefung')[];
+
+    async function tierEnv(rootTiers: TierList) {
+      const env = await makeEnv(kind);
+      const deck = await env.store.decks.create({
+        parentId: null,
+        name: 'T',
+        overrides: { ...baseSettings, resumeInterrupted: false, showTier: rootTiers },
+      });
+      const mk = async (front: string, tier: 'kern' | 'vertiefung') => {
+        const { cards } = await env.store.notes.create(
+          {
+            deckId: deck.id,
+            type: 'basic',
+            typeVersion: 1,
+            fields: { front, back: 'x' },
+            tags: [],
+            tier,
+            sources: [],
+          },
+          [{ ordinal: 1, key: 'fwd' }],
+        );
+        return cards[0] as Card;
+      };
+      const core = await mk('core', 'kern');
+      const deep = await mk('deep', 'vertiefung');
+      return { env, deck, core, deep };
+    }
+
+    async function planFor(
+      env: Env,
+      deck: Deck,
+      selection: 'due' | 'all' | 'filter' | 'mistakes',
+    ): Promise<string[]> {
+      const ctx = await loadStudyContext(env.store, env.clock(), {
+        rootDeckId: deck.id,
+        mistakesDays: 7,
+      });
+      const settings = settingsOf(ctx).get(deck.id)!;
+      const config = sessionConfigFrom({
+        ...settings,
+        selection,
+        mistakesScope: 'days',
+        mistakesDays: 7,
+        filter: { tags: [] },
+      });
+      return selectCards(deck.id, ctx, config).map((c) => c.id);
+    }
+
+    it('tiers: kern leaves vertiefung notes out of due, all, filter, mistakes and deckCounts', async () => {
+      const { env, deck, core, deep } = await tierEnv(['kern', 'vertiefung']);
+      // a failed run of both cards, so that `mistakes` has content
+      const run = controller(env, deck.id);
+      await run.open();
+      await play(env, run, [1, 1]);
+      run.dispose();
+      env.setNow(env.now() + DAY_MS); // learning steps are over: both cards are due
+      for (const selection of ['due', 'all', 'filter', 'mistakes'] as const) {
+        expect((await planFor(env, deck, selection)).sort()).toEqual([core.id, deep.id].sort());
+      }
+      expect(deckCounts(await loadStudyContext(env.store, env.clock())).get(deck.id)).toEqual({
+        due: 2,
+        new: 0,
+      });
+
+      await env.store.decks.update(deck.id, {
+        overrides: { ...baseSettings, resumeInterrupted: false, showTier: ['kern'] },
+      });
+      for (const selection of ['due', 'all', 'filter', 'mistakes'] as const) {
+        expect(await planFor(env, deck, selection)).toEqual([core.id]);
+      }
+      expect(deckCounts(await loadStudyContext(env.store, env.clock())).get(deck.id)).toEqual({
+        due: 1,
+        new: 0,
+      });
+      // the controller takes the tiers from the root deck
+      const c = controller(env, deck.id);
+      await c.open();
+      expect(await drain(env, c)).toEqual(['core']);
+    });
+
+    it('deckCounts uses the showTier of the counted deck', async () => {
+      const { env, deck } = await tierEnv(['kern']);
+      const child = await env.store.decks.create({
+        parentId: deck.id,
+        name: 'Child',
+        overrides: { showTier: ['kern', 'vertiefung'] },
+      });
+      await addCards(env.store, child, ['c1']);
+      const counts = deckCounts(await loadStudyContext(env.store, env.clock()));
+      expect(counts.get(child.id)).toEqual({ due: 0, new: 1 });
+      expect(counts.get(deck.id)).toEqual({ due: 0, new: 2 });
+    });
+
+    it('a resumed session keeps the tiers it started with when showTier changed meanwhile', async () => {
+      const { env, deck } = await tierEnv(['kern', 'vertiefung']);
+      await env.store.decks.update(deck.id, {
+        overrides: { ...baseSettings, showTier: ['kern', 'vertiefung'], resumeInterrupted: true },
+      });
+      const c = controller(env, deck.id);
+      await c.open();
+      await play(env, c, [2]);
+      c.dispose();
+      await env.store.decks.update(deck.id, {
+        overrides: { ...baseSettings, showTier: ['kern'], resumeInterrupted: true },
+      });
+      const again = controller(env, deck.id);
+      await again.open();
+      expect(again.getState().status).toBe('resumeOffer');
+      await again.resume();
+      expect(await drain(env, again)).toEqual(['deep']);
+    });
+
+    it('a snapshot from before M3 (no tiers) is resumed with both tiers', async () => {
+      const { env, deck } = await tierEnv(['kern', 'vertiefung']);
+      await env.store.decks.update(deck.id, {
+        overrides: { ...baseSettings, showTier: ['kern', 'vertiefung'], resumeInterrupted: true },
+      });
+      const c = controller(env, deck.id);
+      await c.open();
+      await play(env, c, [2]);
+      c.dispose();
+      const stored = (await env.store.sessions.get(deck.id)) as unknown as {
+        config: Record<string, unknown>;
+      } & Record<string, unknown>;
+      expect(stored.config['tiers']).toEqual(['kern', 'vertiefung']);
+      delete stored.config['tiers'];
+      await env.store.sessions.put(stored as never);
+      const again = controller(env, deck.id);
+      await again.open();
+      expect(again.getState().status).toBe('resumeOffer');
+      await again.resume();
+      expect(again.getState().status).toBe('active');
+      expect(await drain(env, again)).toEqual(['deep']);
+      const after = (await env.store.sessions.get(deck.id)) as unknown as {
+        config: { tiers?: string[] };
+      };
+      expect(after.config.tiers).toEqual(['kern', 'vertiefung']);
+    });
+  });
+});
+
 describe('loadStudyContext under live (Dexie zone rule)', () => {
   it('re-emits after session and log writes with rootDeckId and mistakesDays', async () => {
     const env = await makeEnv('dexie');
@@ -1121,5 +1514,188 @@ describe('loadStudyContext under live (Dexie zone rule)', () => {
     } finally {
       sub.unsubscribe();
     }
+  });
+});
+
+describe.each<EnvKind>(['memory', 'dexie'])('ADR 0013 learning flow (%s store)', (kind) => {
+  const dueSettings: PartialPresetSettings = {
+    selection: 'due',
+    order: 'fixed',
+    resumeInterrupted: true,
+  };
+  const MIN = 60_000;
+
+  it('scenario 1b: with selection due, passed new cards come back after their FSRS step', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A', 'B', 'C', 'D', 'E'], {
+      ...dueSettings,
+      resumeInterrupted: false,
+    });
+    const c = controller(env, deck.id);
+    await c.open();
+    // First pass: B and D fail, A, C and E are known.
+    const first: string[] = [];
+    for (const v of [2, 1, 2, 1, 2]) {
+      first.push(frontOf(c.getState()));
+      await rateRaw(env, c, v);
+    }
+    expect(first).toEqual(['A', 'B', 'C', 'D', 'E']);
+    // Every card is in a learning step, so every card comes back: the failures first (B, D),
+    // then the passed cards in order of appearance (A, C, E).
+    const st = c.getState();
+    expect(st).toMatchObject({ status: 'roundBreak', round: 1, count: 5 });
+    if (st.status !== 'roundBreak') return;
+    expect(st.openFailures).toBe(2);
+    expect(st.openSteps).toBe(3);
+    await c.continueRound();
+    const rounds: Record<number, string[]> = {};
+    for (;;) {
+      const s = c.getState();
+      if (s.status !== 'active') break;
+      (rounds[s.round] ??= []).push(frontOf(s));
+      await rateNow(env, c, 2);
+    }
+    expect(rounds[1]).toEqual(['B', 'D', 'A', 'C', 'E']);
+    // In round 1 every card is rated "known" again: A, C and E leave their learning step, B and D
+    // (which started with a failure) are one step behind and come back once more.
+    expect(rounds[2]).toEqual(['B', 'D']);
+    expect(rounds[3]).toBeUndefined();
+    // Learn-ahead (20 minutes) means the 10-minute steps never made the session wait.
+    expect(c.getState()).toMatchObject({ status: 'finished', failed: 2 });
+    // Counted for FSRS: the logs of the passed card A are a chain of FSRS ratings.
+    const logsA = await env.store.reviews.listByCard(cards[0]!.id);
+    expect(logsA.length).toBeGreaterThanOrEqual(2);
+    expect(logsA.every((l) => l.countedForFsrs)).toBe(true);
+    expect(logsA.map((l) => l.mode)[0]).toBe('scheduled');
+    expect(logsA.map((l) => l.mode)[1]).toBe('retryRound');
+    c.dispose();
+  });
+
+  it('a step outside learnAhead shows the waiting screen; "show anyway" and time both release it', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A'], { ...dueSettings, learnAhead: '1m' });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateRaw(env, c, 2); // new card, Good: next step in 10 minutes
+    expect(c.getState().status).toBe('roundBreak');
+    await c.continueRound();
+    const waiting = c.getState();
+    expect(waiting.status).toBe('waiting');
+    if (waiting.status !== 'waiting') return;
+    expect(waiting.openSteps).toBe(1);
+    expect(waiting.openFailures).toBe(0);
+    await c.pull();
+    expect(frontOf(c.getState())).toBe('A');
+    // The same thing without "show anyway": the clock reaches the learn-ahead time.
+    const env2 = await makeEnv(kind);
+    const { deck: deck2 } = await makeDeck(env2.store, ['A'], { ...dueSettings, learnAhead: '1m' });
+    const d = controller(env2, deck2.id);
+    await d.open();
+    await rateRaw(env2, d, 2);
+    await d.continueRound();
+    expect(d.getState().status).toBe('waiting');
+    env2.setNow(env2.now() + 9 * MIN + 30_000);
+    d.tick();
+    await vi.waitFor(() => expect(d.getState().status).toBe('active'));
+    c.dispose();
+    d.dispose();
+  });
+
+  it('"done for today" on the break screen ends the session and keeps the failure list', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B', 'C'], {
+      selection: 'all',
+      resumeInterrupted: false,
+    });
+    const c = controller(env, deck.id);
+    await c.open();
+    const d = c;
+    for (const v of [1, 2, 1]) await rateRaw(env, d, v);
+    expect(d.getState()).toMatchObject({ status: 'roundBreak', round: 1, count: 2 });
+    await d.end();
+    expect(d.getState()).toMatchObject({ status: 'finished', failed: 2 });
+    d.dispose();
+    const mistakes = createSessionController({
+      store: env.store,
+      rootDeckId: deck.id,
+      clock: env.clock,
+      selection: 'mistakes',
+    });
+    await mistakes.open();
+    expect(await drain(env, mistakes)).toEqual(['A', 'C']);
+  });
+
+  it('after three failures of one card "done for today" takes it out and it stays in the list', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B'], {
+      selection: 'all',
+      resumeInterrupted: false,
+    });
+    const c = controller(env, deck.id);
+    await c.open();
+    await play(env, c, [1, 2]); // A fails, B known; round 1 shows A again
+    await play(env, c, [1]);
+    expect(frontOf(c.getState())).toBe('A');
+    expect(c.getState()).toMatchObject({ canDismiss: false, failuresOfCurrent: 2 });
+    await play(env, c, [1]);
+    const s = c.getState();
+    expect(s).toMatchObject({ status: 'active', canDismiss: true, failuresOfCurrent: 3 });
+    await c.dismiss();
+    expect(c.getState()).toMatchObject({ status: 'finished', failed: 1 });
+    c.dispose();
+  });
+
+  it('scenario 4 with a waiting card: resuming 15 minutes later shows the card at once', async () => {
+    const env = await makeEnv(kind);
+    const { deck } = await makeDeck(env.store, ['A', 'B'], { ...dueSettings, learnAhead: '1m' });
+    const c = controller(env, deck.id);
+    await c.open();
+    for (const v of [2, 2]) await rateRaw(env, c, v); // both in a 10-minute step
+    expect(c.getState().status).toBe('roundBreak');
+    await c.continueRound();
+    expect(c.getState().status).toBe('waiting');
+    c.dispose();
+    env.setNow(env.now() + 15 * MIN);
+    const again = controller(env, deck.id);
+    await again.open();
+    expect(again.getState().status).toBe('resumeOffer');
+    await again.resume();
+    expect(again.getState().status).toBe('active');
+    expect(frontOf(again.getState())).toBe('A');
+    again.dispose();
+  });
+
+  it('a rating shortly after midnight belongs to the previous study day; the zone is stored', async () => {
+    const env = await makeEnv(kind);
+    await env.store.settings.updateUser({ timezone: 'Europe/Berlin', dayStartHour: 4 });
+    // 22:30 UTC = 00:30 in Berlin (summer time): still the study day of June 15.
+    env.setNow(Date.parse('2030-06-15T22:30:00.000Z'));
+    const { deck, cards } = await makeDeck(env.store, ['A'], { ...dueSettings });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateNow(env, c, 2);
+    const logs = await env.store.reviews.listByCard(cards[0]!.id);
+    expect(logs[0]!.scheduler).toMatchObject({
+      adapter: 2,
+      timezone: 'Europe/Berlin',
+      dayStartHour: 4,
+    });
+    const stored = await env.store.sessions.get(deck.id);
+    expect(stored).toMatchObject({ studyDay: '2030-06-15', timezone: 'Europe/Berlin' });
+    c.dispose();
+  });
+
+  it('scenario 5 counterpart: without a value off-schedule runs count for FSRS (new default)', async () => {
+    const env = await makeEnv(kind);
+    const { deck, cards } = await makeDeck(env.store, ['A'], {
+      ratingScheme: 'four',
+      offScheduleRunsAffectFsrs: undefined,
+    });
+    const c = controller(env, deck.id);
+    await c.open();
+    await rateNow(env, c, 3);
+    const logs = await env.store.reviews.listByCard(cards[0]!.id);
+    expect(logs.every((l) => l.countedForFsrs)).toBe(true);
+    c.dispose();
   });
 });

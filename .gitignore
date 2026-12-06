@@ -26,9 +26,9 @@ private/
 *.lernpaket
 
 # Laufzeitdaten lokal
-data/
-media/
-pgdata/
+/data/
+/media/
+/pgdata/
 
 # Editor und System
 .DS_Store

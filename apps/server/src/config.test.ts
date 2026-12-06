@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from './config.js';
+import { ConfigError, configWarnings, LEGAL_MAX_BYTES, loadConfig } from './config.js';
 
 const base = {
   DATABASE_URL: 'postgres://kartei_app:s3cret-pw@db:5432/kartei',
@@ -40,6 +40,9 @@ describe('loadConfig', () => {
       appVersion: '0.0.0-dev',
       trustedProxies: ['172.18.0.0/16', '::1'],
       baseUrl: undefined,
+      auth: null,
+      authMissing: ['BASE_URL', 'AUTH_SECRET', 'ADMIN_EMAILS'],
+      legal: { imprint: null, privacy: null },
       google: undefined,
     });
   });
@@ -61,7 +64,11 @@ describe('loadConfig', () => {
     });
     expect(c.port).toBe(8080);
     expect(c.baseUrl).toBe('https://kartei.amoplex.de');
-    expect(c.adminEmails).toEqual(['lucas@example.org', 'b@example.org']);
+    expect(c.auth).toEqual({
+      baseUrl: 'https://kartei.amoplex.de',
+      secret: 'x'.repeat(32),
+      adminEmails: ['lucas@example.org', 'b@example.org'],
+    });
     expect(c.google).toEqual({ clientId: 'id', clientSecret: 'sec' });
     expect(c.appVersion).toBe('1.2.3+abc1234');
   });
@@ -74,7 +81,8 @@ describe('loadConfig', () => {
       AUTH_SECRET_FILE: file('auth', `  ${'y'.repeat(32)}\n\n`),
     });
     expect(c.databaseUrl).toBe('postgres://kartei_app:pw@db/kartei');
-    expect(c.authSecret).toBe(`  ${'y'.repeat(32)}`);
+    expect(c.authMissing).toEqual(['BASE_URL', 'ADMIN_EMAILS']);
+    expect(c.auth).toBeNull();
   });
 
   it('treats empty variables and empty files as unset', () => {
@@ -88,7 +96,7 @@ describe('loadConfig', () => {
     });
     expect(c.port).toBe(3000);
     expect(c.smtpUrl).toBeUndefined();
-    expect(c.authSecret).toBeUndefined();
+    expect(c.authMissing).toContain('AUTH_SECRET');
     expect(problems({ ...base, DATABASE_URL_FILE: file('empty2', ''), DATABASE_URL: '' })).toEqual([
       'DATABASE_URL is required',
     ]);
@@ -191,5 +199,102 @@ describe('loadConfig', () => {
     expect(p.join('\n')).not.toContain(secret);
     expect(p.join('\n')).not.toContain(secret.slice(0, 10));
     expect(new ConfigError(p).message).not.toContain(secret);
+  });
+});
+
+describe('account variables (ADR 0012, two stages)', () => {
+  const accounts = {
+    BASE_URL: 'https://kartei.example.org',
+    AUTH_SECRET: 'z'.repeat(32),
+    ADMIN_EMAILS: 'admin@example.org',
+  };
+
+  it('starts without them (stage 1) and warns with the names', () => {
+    const c = loadConfig(base);
+    expect(c.auth).toBeNull();
+    expect(configWarnings(c)).toEqual([
+      'auth.disabled: BASE_URL, AUTH_SECRET, ADMIN_EMAILS missing',
+    ]);
+  });
+
+  it('keeps accounts off if only some variables are set', () => {
+    const c = loadConfig({ ...base, BASE_URL: accounts.BASE_URL });
+    expect(c.auth).toBeNull();
+    expect(configWarnings(c)[0]).toBe('auth.disabled: AUTH_SECRET, ADMIN_EMAILS missing');
+  });
+
+  it('enables accounts when all three are set, also via _FILE', () => {
+    const c = loadConfig({
+      ...base,
+      BASE_URL: accounts.BASE_URL,
+      ADMIN_EMAILS: accounts.ADMIN_EMAILS,
+      AUTH_SECRET_FILE: file('auth2', `${accounts.AUTH_SECRET}\n`),
+    });
+    expect(c.auth?.secret).toBe(accounts.AUTH_SECRET);
+    expect(configWarnings(c).some((w) => w.startsWith('auth.disabled'))).toBe(false);
+  });
+
+  it('fails in stage 2 (requireAuth) naming the missing variables, no values', () => {
+    let error: unknown;
+    try {
+      loadConfig({ ...base, AUTH_SECRET: accounts.AUTH_SECRET }, { requireAuth: true });
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ConfigError);
+    expect((error as ConfigError).problems).toEqual([
+      'BASE_URL is required',
+      'ADMIN_EMAILS is required',
+    ]);
+    expect((error as ConfigError).message).not.toContain(accounts.AUTH_SECRET);
+    expect(loadConfig({ ...base, ...accounts }, { requireAuth: true }).auth).not.toBeNull();
+  });
+});
+
+describe('legal texts and warnings', () => {
+  it('reads LEGAL_*_FILE and plain values', () => {
+    const c = loadConfig({
+      ...base,
+      LEGAL_IMPRINT_FILE: file('imprint.md', '# Impressum\n\nText\n'),
+      LEGAL_PRIVACY: '# Datenschutz',
+    });
+    expect(c.legal).toEqual({ imprint: '# Impressum\n\nText', privacy: '# Datenschutz' });
+  });
+
+  it('rejects texts above 64 KB but accepts exactly the limit', () => {
+    const ok = loadConfig({
+      ...base,
+      LEGAL_IMPRINT_FILE: file('big-ok', 'a'.repeat(LEGAL_MAX_BYTES)),
+    });
+    expect(ok.legal.imprint).toHaveLength(LEGAL_MAX_BYTES);
+    const p = problems({ ...base, LEGAL_PRIVACY_FILE: file('big', 'ä'.repeat(LEGAL_MAX_BYTES)) });
+    expect(p).toEqual(['LEGAL_PRIVACY: must be at most 64 KB']);
+  });
+
+  it('warns about missing legal texts only for an https BASE_URL', () => {
+    const https = loadConfig({ ...base, BASE_URL: 'https://kartei.example.org' });
+    expect(configWarnings(https)).toContain('legal.missing: LEGAL_IMPRINT, LEGAL_PRIVACY');
+    const half = loadConfig({
+      ...base,
+      BASE_URL: 'https://kartei.example.org',
+      LEGAL_IMPRINT: 'x',
+    });
+    expect(configWarnings(half)).toContain('legal.missing: LEGAL_PRIVACY');
+    const local = loadConfig({ ...base, BASE_URL: 'http://localhost:3000' });
+    expect(configWarnings(local).some((w) => w.startsWith('legal.missing'))).toBe(false);
+  });
+
+  it('warns about open registration without a mail provider', () => {
+    const open = loadConfig({ ...base, REGISTRATION_MODE: 'open' });
+    expect(configWarnings(open).some((w) => w.startsWith('registration.open_without_mail'))).toBe(
+      true,
+    );
+    const withMail = loadConfig({
+      ...base,
+      REGISTRATION_MODE: 'open',
+      SMTP_URL: 'smtp://mail:25',
+      MAIL_FROM: 'a@b.de',
+    });
+    expect(configWarnings(withMail).some((w) => w.startsWith('registration'))).toBe(false);
   });
 });

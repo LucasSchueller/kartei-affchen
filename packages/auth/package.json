@@ -20,5 +20,16 @@
     "lint": "eslint .",
     "test": "vitest run --root . --config ../../vitest.config.unit.ts --passWithNoTests",
     "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests"
+  },
+  "dependencies": {
+    "@kartei/core": "workspace:*",
+    "@kartei/db": "workspace:*",
+    "@kartei/log": "workspace:*",
+    "@node-rs/argon2": "^2.2.2",
+    "better-auth": "1.7.29",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7"
   }
 }

@@ -64,6 +64,16 @@ function offsetAt(ms: number, timezone: string): number {
   return wallAsUtc(wallOf(ms, timezone)) - Math.floor(ms / 1000) * 1000;
 }
 
+/**
+ * Shift in ms that moves an instant so that its UTC calendar day equals its study day
+ * (local wall clock minus `dayStartHour`, read as UTC). Used to feed ts-fsrs, which counts
+ * days in UTC (ADR 0014). Depends only on the instant and the options, so it is deterministic.
+ */
+export function studyDayShiftMs(ms: number, o: DayOptions): number {
+  assertDayOptions(o);
+  return offsetAt(ms, o.timezone) - o.dayStartHour * 3_600_000;
+}
+
 function assertDayOptions(o: DayOptions): void {
   if (!Number.isInteger(o.dayStartHour) || o.dayStartHour < 0 || o.dayStartHour > 23) {
     throw new RangeError(`dayStartHour must be an integer 0..23, got ${o.dayStartHour}`);
@@ -82,6 +92,27 @@ export function studyDay(at: IsoDateTime, o: DayOptions): string {
 }
 
 /**
+ * Real instant whose local wall clock reads `wall` (a wall time labelled as UTC ms).
+ * In a spring-forward gap the first instant after the gap is used; in a repeated hour the earlier one.
+ */
+function instantOfWall(wall: number, timezone: string): number {
+  // Offsets a day before and after bracket any transition, so both readings of a repeated hour are tried.
+  const offsets = new Set([
+    offsetAt(wall - 86_400_000, timezone),
+    offsetAt(wall + 86_400_000, timezone),
+  ]);
+  const candidates = [...offsets].map((off) => wall - off);
+  const exact = candidates.filter((t) => wallAsUtc(wallOf(t, timezone)) === wall);
+  return exact.length > 0 ? Math.min(...exact) : Math.max(...candidates);
+}
+
+/** Inverse of {@link studyDayShiftMs}: the real instant for a shifted (virtual) one. */
+export function fromStudyDayShifted(virtualMs: number, o: DayOptions): number {
+  assertDayOptions(o);
+  return instantOfWall(virtualMs + o.dayStartHour * 3_600_000, o.timezone);
+}
+
+/**
  * First instant of a study day: local `dayStartHour:00` on that date.
  * In a spring-forward gap the first instant after the gap is used; in a repeated hour the earlier one.
  */
@@ -90,14 +121,7 @@ export function studyDayStart(day: string, o: DayOptions): IsoDateTime {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!match) throw new RangeError(`Invalid study day: ${day}`);
   const wall = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), o.dayStartHour);
-  // Offsets a day before and after bracket any transition, so both readings of a repeated hour are tried.
-  const offsets = new Set([
-    offsetAt(wall - 86_400_000, o.timezone),
-    offsetAt(wall + 86_400_000, o.timezone),
-  ]);
-  const candidates = [...offsets].map((off) => wall - off);
-  const exact = candidates.filter((t) => wallAsUtc(wallOf(t, o.timezone)) === wall);
-  const t = exact.length > 0 ? Math.min(...exact) : Math.max(...candidates);
+  const t = instantOfWall(wall, o.timezone);
   return new Date(t).toISOString();
 }
 

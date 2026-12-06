@@ -7,8 +7,13 @@ import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
 import { FIELDS, GROUPS, describeSource } from './settingsMeta';
 
-/** Used when an override is switched on for a value that is unset (unlimited retry rounds). */
-const OVERRIDE_FALLBACK: Record<string, unknown> = { maxRetryRounds: 3, filter: {} };
+/** Used when an override is switched on for a value that is unset (unlimited retry rounds, steps that follow `learningSteps`). */
+const OVERRIDE_FALLBACK: Record<string, unknown> = {
+  maxRetryRounds: 3,
+  filter: {},
+  sessionSteps: ['1m', '10m'],
+  orderDue: { order: 'due', subdeckMode: 'mixed' },
+};
 
 /** Preset choice and per-setting overrides of one deck, with the origin of every value. */
 export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
@@ -63,7 +68,7 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
         {t('presets.deckSettings')}
       </h3>
       {error && (
-        <p role="alert" className="rounded bg-red-100 p-2 text-red-800">
+        <p role="alert" className="ka-notice ka-notice--error text-danger">
           {t('presets.saveError')}
         </p>
       )}
@@ -74,7 +79,7 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
           onChange={(e) =>
             void run(() => store.decks.update(deckId, { presetId: e.target.value || null }))
           }
-          className="w-72 rounded border border-stone-400 px-2 py-1"
+          className="ka-input w-72 max-w-full"
         >
           {danglingPreset && (
             <option value={deck.presetId ?? ''}>{t('presets.deletedPreset')}</option>
@@ -117,7 +122,7 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
                   required
                   onCommit={(v) => setOverride(def.key, v)}
                 >
-                  <p className="text-sm text-stone-600" data-testid={`source-${def.key}`}>
+                  <p className="text-sm text-muted" data-testid={`source-${def.key}`}>
                     {t('presets.source.label', { source: t(source.key, source.params) })}
                   </p>
                   <label className="flex items-center gap-2 text-sm">

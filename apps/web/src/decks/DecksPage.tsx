@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { buildDeckTree, type Deck, type Id } from '@kartei/core';
+import { Icon } from '@kartei/ui';
+import { Mascot } from '../theme/mascot';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
+import { requestPersistenceOnce } from '../offline/persist';
 import { logActionError } from '../errors/logAction';
 import { loadStudyContext, deckCounts } from '@kartei/session';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
@@ -42,9 +44,17 @@ export function DecksPage() {
   const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [minute]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [error, setError] = useState(false);
+  const [editMode, setEditMode] = useState(false);
 
   const decks = useMemo(() => (live.status === 'ready' ? live.value : NO_DECKS), [live]);
   const roots = useMemo(() => buildDeckTree(decks), [decks]);
+  const dueToday = useMemo(
+    () =>
+      counts.status === 'ready'
+        ? roots.reduce((sum, root) => sum + (counts.value.get(root.deck.id)?.due ?? 0), 0)
+        : 0,
+    [counts, roots],
+  );
   const byId = useMemo(() => new Map(decks.map((d) => [d.id, d])), [decks]);
 
   async function run(action: () => Promise<unknown>) {
@@ -68,14 +78,16 @@ export function DecksPage() {
     setDialog(null);
     if (!current || current.kind === 'delete') return;
     if (current.kind === 'create') {
-      void run(() =>
-        store.decks.create({
+      void run(async () => {
+        await store.decks.create({
           parentId: current.parentId,
           name: value.name,
           ...(value.color ? { color: value.color } : {}),
           ...(value.icon ? { icon: value.icon } : {}),
-        }),
-      );
+        });
+        // The first data worth protecting exists: ask the browser not to evict it.
+        void requestPersistenceOnce();
+      });
     } else {
       const deck = byId.get(current.id);
       // Cleared color/icon are removed by writing undefined over the stored value.
@@ -93,30 +105,58 @@ export function DecksPage() {
   const deleting = dialog?.kind === 'delete' ? byId.get(dialog.id) : undefined;
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-8">
+      <div className="flex items-center gap-3">
+        <Mascot mood="joy" size={88} label={t('aeffchen.joy')} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h2 className="text-2xl font-semibold">{t('deck.greeting')}</h2>
+          {counts.status === 'ready' && (
+            <p className="text-secondary" data-testid="due-today">
+              {dueToday === 0 ? t('deck.dueNone') : t('deck.dueToday', { count: dueToday })}
+            </p>
+          )}
+        </div>
+      </div>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-2xl font-semibold">{t('deck.title')}</h2>
-        <Link to="/presets" className="text-amber-800 underline">
-          {t('presets.link')}
-        </Link>
-        <button
-          type="button"
-          onClick={() => setDialog({ kind: 'create', parentId: null })}
-          className="rounded bg-amber-700 px-3 py-1 text-white hover:bg-amber-800"
-        >
-          {t('deck.new')}
-        </button>
+        <h3 className="text-xl font-semibold">{t('deck.title')}</h3>
+        <div className="flex items-center gap-4">
+          {roots.length > 0 && (
+            <button
+              type="button"
+              aria-pressed={editMode}
+              onClick={() => setEditMode((v) => !v)}
+              className="ka-link ka-btn-text"
+            >
+              {editMode ? t('deck.editDone') : t('deck.editMode')}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setDialog({ kind: 'create', parentId: null })}
+            className="ka-btn ka-btn--primary ka-btn--compact"
+          >
+            <Icon name="plus" size={16} />
+            {t('deck.new')}
+          </button>
+        </div>
       </div>
       {error && (
-        <p role="alert" className="rounded bg-red-100 p-2 text-red-800">
+        <p role="alert" className="ka-notice ka-notice--error text-danger">
           {t('deck.error')}
         </p>
       )}
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
-      {live.status === 'ready' && roots.length === 0 && <p>{t('deck.empty')}</p>}
+      {live.status === 'ready' && roots.length === 0 && (
+        <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
+          <Mascot mood="curious" size={150} label={t('aeffchen.curious')} />
+          <p className="max-w-xs text-secondary">{t('app.subtitle')}</p>
+          <p className="max-w-xs">{t('deck.empty')}</p>
+        </div>
+      )}
       {roots.length > 0 && (
         <DeckTree
           roots={roots}
+          editMode={editMode}
           {...(counts.status === 'ready' ? { counts: counts.value } : {})}
           onMove={move}
           onKeyboardMove={(id: Id, action: KeyboardMove) => {
@@ -157,7 +197,7 @@ export function DecksPage() {
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="deck-delete-title"
-          className="flex flex-col gap-3 rounded-lg border border-red-300 bg-white p-4 shadow"
+          className="ka-dialog max-w-none"
         >
           <h2 id="deck-delete-title" className="text-lg font-semibold">
             {t('deck.deleteTitle', { name: deleting.name })}
@@ -168,7 +208,7 @@ export function DecksPage() {
               type="button"
               autoFocus
               onClick={() => setDialog(null)}
-              className="rounded border border-stone-400 px-3 py-1"
+              className="ka-btn ka-btn--secondary"
             >
               {t('common.cancel')}
             </button>
@@ -178,7 +218,7 @@ export function DecksPage() {
                 setDialog(null);
                 void run(() => store.decks.softDelete(deleting.id));
               }}
-              className="rounded bg-red-700 px-3 py-1 text-white"
+              className="ka-btn ka-btn--danger"
             >
               {t('deck.deleteConfirm')}
             </button>

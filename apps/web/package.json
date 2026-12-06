@@ -16,6 +16,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@fontsource-variable/lexend": "^5.3.0",
     "@kartei/card-types": "workspace:*",
     "@kartei/content": "workspace:*",
     "@kartei/core": "workspace:*",
@@ -23,11 +24,14 @@
     "@kartei/scheduler": "workspace:*",
     "@kartei/session": "workspace:*",
     "@kartei/storage-dexie": "workspace:*",
+    "@kartei/ui": "workspace:*",
     "@tanstack/react-router": "^1.170.46",
     "i18next": "^27.2.11",
+    "konva": "^10.13.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^18.0.3"
+    "react-i18next": "^18.0.3",
+    "react-konva": "^19.3.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

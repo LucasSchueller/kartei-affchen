@@ -1,0 +1,102 @@
+/* Review view of image occlusion; colours only from the design tokens. */
+.io-frame {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  margin-inline: auto;
+  border-radius: var(--ka-radius-m);
+  background: var(--ka-surface-solid);
+}
+.io-stage {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.io-stage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.io-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.io-field {
+  cursor: pointer;
+  outline: none;
+  pointer-events: all;
+}
+.io-shape {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+  stroke: transparent;
+  pointer-events: all;
+}
+.io-field--hidden .io-shape {
+  fill: var(--io-fill, var(--ka-primary));
+  fill-opacity: var(--io-opacity, 1);
+  stroke: var(--ka-surface-solid);
+}
+.io-field--neutral .io-shape {
+  fill: var(--io-fill, var(--ka-text-secondary));
+}
+.io-field--open .io-shape {
+  fill: transparent;
+  stroke: var(--ka-primary);
+}
+.io-field--target .io-shape {
+  stroke: var(--ka-surface-solid);
+  stroke-width: 4px;
+}
+/* Last time not known: warning colour plus dashed outline (not colour alone). */
+.io-field--previous .io-shape {
+  stroke: var(--ka-warning);
+  stroke-width: 4px;
+  stroke-dasharray: 8 4;
+}
+.io-field--failed .io-shape {
+  stroke: var(--ka-danger);
+  stroke-width: 4px;
+}
+.io-field:focus-visible .io-shape {
+  stroke: var(--ka-focus-ring);
+  stroke-width: 5px;
+  stroke-dasharray: none;
+}
+.io-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  padding: 2px;
+  font-size: 0.75rem;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--ka-text);
+  background: var(--ka-surface-glass-strong);
+  border-radius: var(--ka-radius-s);
+}
+.io-mark {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: var(--ka-danger);
+}
+.io-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 8rem;
+  border: 1px dashed var(--ka-border);
+  border-radius: var(--ka-radius-m);
+  color: var(--ka-text-muted);
+}

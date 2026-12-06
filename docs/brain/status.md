@@ -1,25 +1,36 @@
 # Status
 
-Stand: 2026-12-05 · M1 lokal fertig, Releases `v0.0.1` und `v0.0.2` warten auf Lucas
+Stand: 2026-12-05 · M3 Kartentypen in Arbeit (Welle 1), M4 Teilstände in Arbeit, M5-Plan läuft. Branch `dev`, noch kein neuer Release.
 
-## Meilenstein
-* M0 · Fundament und erster Deploy: **abgeschlossen** am 2026-12-05. App läuft unter `https://kartei.amoplex.de` (`0.0.2+765a74d`), roter Testlauf per `workflow_dispatch` brach wie erwartet bei den Unit-Tests ab (kein Image), `docs/betrieb.md` an das Server-Setup angeglichen.
-* M1 · Lokaler Kern: lokal fertig. Alle Aufträge A1 bis A11 aus `docs/plan/m1.md` auf `dev`, Opus-Review M1 freigegeben, `pnpm verify` mit Docker und Smoke grün (Stand bc372af), ADR 0005 bis 0007 angenommen. Version 0.0.2 und `CHANGELOG.md` vorbereitet.
-* Nächster: M2 · Sitzungs-Engine.
+## Meilensteine
+* M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`, roter Testlauf ok.
+* M1 · Lokaler Kern: **abgeschlossen**, released als `v0.0.2`.
+* M2 · Sitzungs-Engine: **abgeschlossen**, released als `v0.0.3` (Commit `01826bf`).
+* M3 · Kartentypen: **in Arbeit**. Plan `docs/plan/m3.md`, ADR 0010. Welle 1 (C1 plugin-api, C2 content, C3 core-media-sources, C4 ui-icons) läuft parallel. Lucas hat die Fragen 7 bis 10 entschieden (ja).
+* M4 · Anki und PWA: **in Arbeit**. PWA-Teil in `dev` gemergt (Commit `8dae2bd`); Speicher-Anfrage läuft automatisch nur einmal pro Gerät (`94de9e7`). Anki-Leser in Nachbesserung nach Review (Zip-Bomben-Schutz, Fehlercodes). ADR 0011.
+* M5 · Plan läuft (Architekt). ADRs ab 0012.
 
-## In Arbeit
-nichts
+## Designsprache
+* B „Wolkenleicht“ abgeschlossen, Merge `dffd0a3` nach `dev`, noch nicht released.
+* Tests: web 77, ui 45, e2e 12/12 (Stand Merge).
+
+## Release
+* Nächster Release `v0.0.4` wartet auf das Ende von M3 (Lucas' Wunsch). Enthält Design B, M3 und den PWA-Teil von M4.
+* Letzter Release: `v0.0.3`.
 
 ## Blockiert
-* Cloud-Sitzung: Push nach `main`, Tags und Release-Anlage werden vom Netzwerk-Proxy abgewiesen (HTTP 403). PR-Merges über die API sind per `.claude/settings.json` erlaubt, ob der Proxy sie durchlässt, zeigt der nächste Release. Tags setzt bis auf Weiteres Lucas.
+* Cloud-Sitzung kann nicht direkt nach `main` pushen, keine Tags setzen, keine Remote-Branches löschen (Proxy 403).
+* PR anlegen und per API mergen funktioniert, nur nach ausdrücklicher Freigabe durch Lucas.
+* Tags und Branch-Löschen macht Lucas per PowerShell.
 
 ## Wartet auf Server
-* 006 erhalten: alles erledigt. Offen beim Server: Wiederherstellungstest der Sicherung, Sicherung außer Haus. Vor M5 Mailanbieter melden.
+* 006 erhalten, offen beim Server: Wiederherstellungstest der Sicherung, Sicherung außer Haus.
+* Vor M5: Mailanbieter melden.
 
-## Nächste Schritte
-1. Lucas: Branch `test/ci-red-check` löschen (aus der Cloud-Sitzung nicht möglich).
-2. M2 Welle 3 bis 5: B6 abschließen, B11 Nachbesserung mergen, dann B8 Controller mit Abnahmeszenarien 1 bis 5, dann B9 Lernansicht, Opus-Review M2.
-3. Hinweise für B8: `pending`-Protokoll beim erneuten Speichern mit gleicher log.id halten; „unterbrochen“ vs. „abgebrochen“ für failedEver klären; Test für loadStudyContext unter Dexie-live mit rootDeckId/mistakesDays; Fortschritt in Fehlerrunden mit Runde anzeigen (B9).
+## Offene Fragen
+* Siehe `offene-fragen.md`. Melli (über Lucas, 2026-12-05): 14 Antworten übertragen, Folgen vermerkt. Offen: Umfang „Nur Fehler“ (Recherche), Auswahlfragen bewerten (a), „Nur Kern lernen“ (b). Lucas: Mailanbieter, Apple-Konto.
 
-## Letzter Release
-`v0.0.2` (M0 und M1), Workflow am 2026-12-05 grün, Image `ghcr.io/lucasschueller/kartei-affchen:latest`. Der Lauf für `v0.0.1` wurde durch den direkt folgenden Merge abgebrochen (kein eigenes Image 0.0.1).
+## Hinweise für M3 aus Reviews
+* `cardFaces.ts` über die Plugin-Schnittstelle führen statt über feste Basis-Felder.
+* `deckCounts`-Performance vor M4 und M6 im Blick behalten.
+* Sync (M7) muss `effectiveLogs` nutzen.

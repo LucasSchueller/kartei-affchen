@@ -47,6 +47,7 @@ async function readAll(page: Page, table: 'reviewLogs' | 'cards') {
 async function setUp(page: Page) {
   await page.goto('/decks');
   await createDeck(page, 'Anatomie');
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
   await page.getByRole('button', { name: 'Unterstapel zu Anatomie anlegen' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Herz');
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
@@ -64,7 +65,7 @@ async function setUp(page: Page) {
 async function rateGood(page: Page) {
   await page.keyboard.press('Space');
   await expect(page.getByTestId('study-back')).toBeVisible();
-  await page.keyboard.press('3');
+  await page.keyboard.press('2');
 }
 
 let dir: string;
@@ -85,15 +86,17 @@ test('M1 criterion: decks, cards and learning state survive closing and reopenin
   await setUp(page);
   await page.goto('/decks');
   await expect(page.getByTestId('deck-tree').getByRole('listitem').first()).toContainText(
-    '0 fällig, 2 neu',
+    '0 fällig · 2 neu',
   );
 
-  // Study both cards with "Gut": each enters its first learning step (due in minutes).
+  // Study both cards with "Gewusst": each enters its first learning step (due in minutes).
   await page.getByRole('link', { name: 'Anatomie lernen' }).click();
   await expect(page.getByTestId('study-card')).toBeVisible();
   await rateGood(page);
   await expect(page.getByTestId('study-progress')).toHaveText('Karte 2 von 2');
   await rateGood(page);
+  // ADR 0013: both cards return in a round; end it for today.
+  await page.getByRole('button', { name: 'Für heute fertig' }).click();
   await expect(page.getByText('Geschafft!')).toBeVisible();
   await expect(page.getByText('2 Karten gelernt.')).toBeVisible();
   expect(await readAll(page, 'reviewLogs')).toHaveLength(2);
@@ -112,7 +115,7 @@ test('M1 criterion: decks, cards and learning state survive closing and reopenin
   await expect(rows.nth(1)).toContainText('Herz');
   await expect(rows.nth(1)).toHaveAttribute('data-depth', '1');
   // Learning steps are not yet due, nothing is new any more.
-  await expect(rows.nth(0)).toContainText('0 fällig, 0 neu');
+  await expect(rows.nth(0)).toContainText('0 fällig · 0 neu');
 
   const logs = await readAll(page, 'reviewLogs');
   expect(logs).toHaveLength(2);
@@ -129,7 +132,7 @@ test('M1 criterion: decks, cards and learning state survive closing and reopenin
   await page.clock.install({ time: Date.now() + 24 * 3600 * 1000 });
   await page.goto('/decks');
   await expect(page.getByTestId('deck-tree').getByRole('listitem').first()).toContainText(
-    '2 fällig, 0 neu',
+    '2 fällig · 0 neu',
   );
 
   expect(errors).toEqual([]);

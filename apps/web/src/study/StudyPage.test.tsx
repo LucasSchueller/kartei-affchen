@@ -46,16 +46,28 @@ async function renderAt(path: string) {
 async function allCardsDeck(settings: Record<string, unknown> = {}) {
   const preset = await store.presets.create({
     name: 'Alle',
-    settings: { selection: 'all', order: 'fixed', ...settings },
+    settings: { selection: 'all', order: 'fixed', ratingScheme: 'four', ...settings },
   });
   const deck = await store.decks.create({ parentId: null, name: 'Reihe' });
   await store.decks.update(deck.id, { presetId: preset.id });
   return deck;
 }
 
+/** Studies with the four-button scheme (the app default is two buttons). */
+async function fourButtonDeck(name: string, color?: string) {
+  const preset = await store.presets.create({ name: 'Vier', settings: { ratingScheme: 'four' } });
+  const deck = await store.decks.create({
+    parentId: null,
+    name,
+    ...(color ? { color } : {}),
+  });
+  await store.decks.update(deck.id, { presetId: preset.id });
+  return deck;
+}
+
 describe('study page', () => {
   it('shows front, reveals the back and saves a rating via button', async () => {
-    const deck = await store.decks.create({ parentId: null, name: 'Anatomie', color: '#1d4ed8' });
+    const deck = await fourButtonDeck('Anatomie', '#1d4ed8');
     const { cards } = await addBasicNote(store, deck, 'Hauptstadt?', '**Berlin**');
     await renderAt(`/study/${deck.id}`);
 
@@ -67,6 +79,9 @@ describe('study page', () => {
     expect(await screen.findByRole('button', { name: /Gut.*Min\./ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Gut/ }));
 
+    // ADR 0013: a new card in a learning step comes back, so a round starts with a break screen.
+    expect(await screen.findByText('Runde 1: 1 Karte')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Für heute fertig' }));
     expect(await screen.findByText('Geschafft!')).toBeInTheDocument();
     expect(screen.getByText('1 Karte gelernt.')).toBeInTheDocument();
     const logs = await store.reviews.listByCard(cards[0]!.id);
@@ -75,7 +90,7 @@ describe('study page', () => {
   });
 
   it('supports keyboard shortcuts and swaps the faces of a reverse card', async () => {
-    const deck = await store.decks.create({ parentId: null, name: 'A' });
+    const deck = await fourButtonDeck('A');
     const { cards } = await addBasicNote(store, deck, 'Vorne', 'Hinten', true);
     const [fwd, rev] = [1, 2].map((o) => cards.find((c) => c.ordinal === o)!);
     await store.cards.update(fwd!.id, { suspended: true });
@@ -97,7 +112,7 @@ describe('study page', () => {
     await addBasicNote(store, deck, 'a', 'b');
     await addBasicNote(store, deck, 'c', 'd');
     await renderAt('/decks');
-    expect(await screen.findByText('0 fällig, 2 neu')).toBeInTheDocument();
+    expect(await screen.findByText('0 fällig · 2 neu')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Anatomie lernen' })).toHaveAttribute(
       'href',
       `/study/${deck.id}`,
@@ -106,6 +121,18 @@ describe('study page', () => {
 });
 
 describe('study page session controller', () => {
+  it('offers two buttons by default (Nicht gewusst / Gewusst), without any preset', async () => {
+    const deck = await store.decks.create({ parentId: null, name: 'Standard' });
+    await addBasicNote(store, deck, 'Frage', 'Antwort');
+    await renderAt(`/study/${deck.id}`);
+    const user = userEvent.setup();
+    expect(await screen.findByText('Frage')).toBeInTheDocument();
+    await user.keyboard(' ');
+    expect(await screen.findByRole('button', { name: /^Nicht gewusst/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Gewusst/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Gut/ })).not.toBeInTheDocument();
+  });
+
   it('offers two buttons for the binary scheme and rates by key 1/2', async () => {
     const deck = await allCardsDeck({ ratingScheme: 'binary' });
     const { cards } = await addBasicNote(store, deck, 'Frage A', 'Antwort A');
@@ -140,13 +167,47 @@ describe('study page session controller', () => {
     expect(screen.getByRole('button', { name: /^Rückgängig/ })).toBeEnabled();
   });
 
+  it('waiting screen: "show anyway" shows the card, "done for today" ends the session', async () => {
+    const make = async () => {
+      const deck = await allCardsDeck({ failedHandling: 'learningSteps', learningSteps: ['30m'] });
+      await addBasicNote(store, deck, 'Lernschritt', 'Antwort');
+      return deck;
+    };
+    const user = userEvent.setup();
+    const deck = await make();
+    await renderAt(`/study/${deck.id}`);
+    await user.click(await screen.findByRole('button', { name: 'Aufdecken' }));
+    await user.keyboard('1');
+    await user.click(await screen.findByRole('button', { name: 'Jetzt trotzdem wiederholen' }));
+    expect(await screen.findByText('Lernschritt')).toBeInTheDocument();
+    await user.keyboard(' 1');
+    await user.click(await screen.findByRole('button', { name: 'Für heute beenden' }));
+    expect(await screen.findByText('Geschafft!')).toBeInTheDocument();
+  });
+
+  it('offers "Für heute raus" after three failures of one card', async () => {
+    const deck = await allCardsDeck({ failedHandling: 'afterNCards', failedAfterN: 1 });
+    await addBasicNote(store, deck, 'Schwer', 'Antwort');
+    await renderAt(`/study/${deck.id}`);
+    const user = userEvent.setup();
+    expect(await screen.findByText('Schwer')).toBeInTheDocument();
+    for (let i = 0; i < 2; i++) {
+      await user.keyboard(' 1');
+      await waitFor(() => expect(screen.queryByTestId('study-back')).not.toBeInTheDocument());
+    }
+    expect(screen.queryByRole('button', { name: 'Für heute raus' })).not.toBeInTheDocument();
+    await user.keyboard(' 1');
+    await user.click(await screen.findByRole('button', { name: 'Für heute raus' }));
+    expect(await screen.findByText('Geschafft!')).toBeInTheDocument();
+  });
+
   it('offers five buttons for the confidence scheme', async () => {
     const deck = await allCardsDeck({ ratingScheme: 'confidence5' });
     await addBasicNote(store, deck, 'Frage', 'Antwort');
     await renderAt(`/study/${deck.id}`);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Aufdecken' }));
-    for (const name of ['Gar nicht', 'Kaum', 'Teilweise', 'Gut', 'Perfekt']) {
+    for (const name of ['Nochmal', 'Schwer', 'Unsicher', 'Gut', 'Leicht']) {
       expect(await screen.findByRole('button', { name: new RegExp(`^${name}`) })).toBeEnabled();
     }
   });
@@ -233,6 +294,9 @@ describe('study page session controller', () => {
     expect(await screen.findByText('Frage B')).toBeInTheDocument();
     expect(screen.getByTestId('study-progress')).toHaveTextContent('Karte 2 von 2');
     await user.keyboard(' 3');
+    // The break screen comes before every failure round (ADR 0013).
+    expect(await screen.findByText('Runde 1: 1 Karte')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Weiter' }));
     expect(await screen.findByText('Frage A')).toBeInTheDocument();
     const progress = screen.getByTestId('study-progress');
     expect(progress).toHaveTextContent('Fehlerrunde 1');
@@ -257,8 +321,10 @@ describe('study page session controller', () => {
     await renderAt(`/study/${deck.id}`);
     const user = userEvent.setup();
     expect(await screen.findByText('Gerade ist nichts fällig.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Auswahl' }));
     await user.click(screen.getByRole('link', { name: 'Ganzer Stapel' }));
     expect(await screen.findByText('Neue Frage')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Auswahl' }));
     expect(screen.getByRole('link', { name: 'Ganzer Stapel' })).toHaveAttribute(
       'aria-current',
       'page',

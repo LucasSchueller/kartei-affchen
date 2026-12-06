@@ -59,9 +59,23 @@ describe('/gesund', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
     const body = (await res.json()) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(['database', 'diskFreeBytes', 'status', 'version']);
+    expect(Object.keys(body).sort()).toEqual([
+      'accounts',
+      'database',
+      'diskFreeBytes',
+      'status',
+      'version',
+    ]);
+    expect(body['accounts']).toBe(false);
     expect(body).toMatchObject({ status: 'ok', database: 'ok', version: '1.2.3+abc1234' });
     expect(body['diskFreeBytes']).toBeGreaterThan(0);
+  });
+
+  it('reports accounts: true once the auth routes are switched on', async () => {
+    const body = (await (await make({ accounts: true }).request('/gesund')).json()) as {
+      accounts: boolean;
+    };
+    expect(body.accounts).toBe(true);
   });
 
   it('returns 503 when the database is not ok', async () => {
@@ -203,7 +217,10 @@ describe('/api', () => {
       ['/api/unknown', 'GET'],
       ['/api/sync/x/y', 'POST'],
     ] as const) {
-      const res = await make().request(path, { method });
+      const res = await make().request(path, {
+        method,
+        headers: { 'sec-fetch-site': 'same-origin' },
+      });
       expect(res.status, path).toBe(404);
       expect(res.headers.get('content-type')).toContain('application/json');
       expect(await res.json()).toEqual({ error: 'not_found' });

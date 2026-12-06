@@ -96,7 +96,7 @@ export function DeckPage() {
 
   return (
     <section className="flex flex-col gap-3">
-      <Link to="/decks" className="text-amber-800 underline">
+      <Link to="/decks" className="ka-link">
         {t('common.back')}
       </Link>
       {data && !data.deck && <p>{t('deck.notFound')}</p>}
@@ -108,7 +108,7 @@ export function DeckPage() {
               <Link
                 to="/decks/$deckId/notes/new"
                 params={{ deckId }}
-                className="rounded bg-amber-700 px-3 py-1 text-white hover:bg-amber-800"
+                className="ka-btn ka-btn--primary"
               >
                 {t('note.new')}
               </Link>
@@ -123,7 +123,7 @@ export function DeckPage() {
             {t('note.withChildren')}
           </label>
           {error && (
-            <p role="alert" className="rounded bg-red-100 p-2 text-red-800">
+            <p role="alert" className="ka-notice ka-notice--error text-danger">
               {t('note.saveError')}
             </p>
           )}
@@ -145,7 +145,7 @@ export function DeckPage() {
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="note-delete-title"
-          className="flex flex-col gap-2 rounded border border-red-700 bg-white p-3"
+          className="ka-dialog max-w-none"
         >
           <h3 id="note-delete-title" className="font-semibold">
             {t('note.deleteTitle')}
@@ -155,14 +155,14 @@ export function DeckPage() {
             <button
               type="button"
               onClick={() => void confirmDelete()}
-              className="rounded bg-red-700 px-3 py-1 text-white"
+              className="ka-btn ka-btn--danger"
             >
               {t('note.deleteConfirm')}
             </button>
             <button
               type="button"
               onClick={() => setDeleting(null)}
-              className="rounded border border-stone-400 px-3 py-1"
+              className="ka-btn ka-btn--secondary"
             >
               {t('common.cancel')}
             </button>

@@ -1,5 +1,7 @@
 import {
+  Link,
   Outlet,
+  useRouterState,
   RouterProvider,
   createRootRoute,
   createRoute,
@@ -8,6 +10,8 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { Icon, TabBar } from '@kartei/ui';
+import { SettingsPage } from './settings/SettingsPage';
 import { DeckPage } from './decks/DeckPage';
 import { withBoundary } from './errors/withBoundary';
 import { ErrorReportPage } from './errors/ErrorReportView';
@@ -16,6 +20,12 @@ import { EditNotePage, NewNotePage } from './notes/NoteEditorPage';
 import { PresetPage } from './presets/PresetPage';
 import { PresetsPage } from './presets/PresetsPage';
 import { StudyPage } from './study/StudyPage';
+import { SourcesPage } from './sources/SourcesPage';
+import { ForgotPasswordPage } from './account/ForgotPasswordPage';
+import { InvitationPage } from './account/InvitationPage';
+import { ResetPasswordPage } from './account/ResetPasswordPage';
+import { guarded } from './account/guard';
+import { SignInPage } from './account/SignInPage';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -32,7 +42,31 @@ const bounded = {
   ErrorReportPage: withBoundary('report', ErrorReportPage),
 };
 
-const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
+/** Floating navigation to the areas that exist; the active one is marked with aria-current. */
+function RootLayout() {
+  const { t } = useTranslation();
+  // Focus mode: while studying there is no navigation, only the way back at the top.
+  const studying = useRouterState({ select: (r) => r.location.pathname.startsWith('/study/') });
+  return (
+    <>
+      <Outlet />
+      {!studying && (
+        <TabBar label={t('nav.label')}>
+          <Link to="/decks" className="ka-tabbar__item">
+            <Icon name="stacks" />
+            {t('nav.decks')}
+          </Link>
+          <Link to="/einstellungen" className="ka-tabbar__item">
+            <Icon name="settings" />
+            {t('nav.settings')}
+          </Link>
+        </TabBar>
+      )}
+    </>
+  );
+}
+
+const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: NotFound });
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -83,6 +117,18 @@ const errorReportRoute = createRoute({
   component: bounded.ErrorReportPage,
 });
 
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/einstellungen',
+  component: withBoundary('settings', SettingsPage),
+});
+
+const sourcesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/quellen',
+  component: withBoundary('sources', SourcesPage),
+});
+
 const presetsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets',
@@ -95,7 +141,23 @@ const presetRoute = createRoute({
   component: PresetPage,
 });
 
+const accountRoutes = (
+  [
+    ['/anmelden', SignInPage],
+    ['/einladung', InvitationPage],
+    ['/passwort-vergessen', ForgotPasswordPage],
+    ['/passwort-neu', ResetPasswordPage],
+  ] as const
+).map(([path, component]) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    component: withBoundary('account', guarded(component)),
+  }),
+);
+
 const routeTree = rootRoute.addChildren([
+  ...accountRoutes,
   errorReportRoute,
   indexRoute,
   decksRoute,
@@ -103,6 +165,8 @@ const routeTree = rootRoute.addChildren([
   newNoteRoute,
   editNoteRoute,
   studyRoute,
+  settingsRoute,
+  sourcesRoute,
   presetsRoute,
   presetRoute,
 ]);

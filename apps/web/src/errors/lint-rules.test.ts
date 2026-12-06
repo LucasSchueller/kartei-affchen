@@ -1,11 +1,19 @@
 import { join } from 'node:path';
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const root = join(import.meta.dirname, '../../../..');
 
+// One instance for all cases: loading the full config is the slow part and
+// made the first case time out under parallel load.
+let eslint: ESLint;
+beforeAll(async () => {
+  eslint = new ESLint({ cwd: root, overrideConfigFile: join(root, 'eslint.config.js') });
+  // Warm up config loading here, under a generous hook timeout.
+  await eslint.lintText('', { filePath: join(root, 'apps/web/src/snippet.js') });
+}, 60_000);
+
 async function lint(code: string, file = 'apps/web/src/snippet.js'): Promise<string[]> {
-  const eslint = new ESLint({ cwd: root, overrideConfigFile: join(root, 'eslint.config.js') });
   const [result] = await eslint.lintText(code, { filePath: join(root, file) });
   return (result?.messages ?? []).map((m) => `${m.ruleId ?? 'parse'}: ${m.message}`);
 }

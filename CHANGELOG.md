@@ -2,6 +2,32 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## 0.0.4 · 2026-12-05
+
+Meilenstein M3 (Kartentypen) plus Designsprache B, PWA-Verbesserungen und Lernablauf nach wissenschaftlicher Grundlage.
+
+### Features
+
+- Neue Kartentypen als Plugins: Lückentext (eine Karte pro Lücke oder alle in einer, Lücken einzeln aufdeckbar), Single und Multiple Choice (mit Verneinung, Erklärung pro Option, Mischen, Empfehlung statt Selbstbewertung), Bildverdeckung (Editor mit Rechteck, Ellipse, Vieleck, Gruppen, Zoom und Touch; Lernen mit Erkunden und Raten-Modi; markierte Felder empfehlen „Nicht gewusst“).
+- Medien lokal: Bilder einfügen per Datei, Kamera oder Zwischenablage, verkleinert auf höchstens 2560 px als WebP, EXIF entfernt, SVG abgelehnt, offline angezeigt.
+- Quellenverzeichnis und Belege, auch inline als `[KÜRZEL Seite]`; Ebenen Kern und Vertiefung.
+- Designsprache B „Wolkenleicht“ mit Lucide-Icons, Einstellungsseite, Lernansicht als Fokusmodus.
+- PWA: Hinweis zum Installieren auf iOS, dauerhafter Speicher, Updates erst nach der laufenden Lernsitzung.
+- Lernablauf nach ADR 0013: Lernschritte kommen in derselben Sitzung zurück, Fehlerrunden bis alles gekonnt ist und jederzeit abbrechbar, Standard 2 Bewertungstasten, fällige Karten nach Fälligkeit gemischt. Für Presets ohne eigenen Wert gelten außerdem neue Standards: Durchgänge außer der Reihe zählen für FSRS, Fehlerkarten kommen nach 10 Karten wieder, Lernschritte dürfen bis 20 Minuten früher kommen.
+- Lerntag statt UTC-Tag für die FSRS-Planung (ADR 0014, Grenze `dayStartHour`, Standard 4 Uhr).
+- Grundlagen für Konten (M5) sind enthalten, aber noch nicht aktiv: Datenbanktabellen, Passwort-Hashing, Anmeldedienst. Ohne Server-Routen bleibt der Konto-Bereich in der App ausgeblendet.
+- Anki-Leser (Grundlage für den Import in M4), noch ohne Oberfläche.
+
+### Betrieb
+
+- Server-Migration `0001_konten`: legt nur neue Tabellen an (rückwärtsverträglich).
+- Neue optionale Variablen `LEGAL_IMPRINT(_FILE)` und `LEGAL_PRIVACY(_FILE)`, werden gelesen, aber erst mit M5 ausgeliefert (noch ohne Wirkung).
+- Sicherheits-Header: `Content-Security-Policy`, `X-Frame-Options: DENY`, CSRF-Prüfung unter `/api/*`.
+
+### Hinweis zum Zurückrollen
+
+Das vorige Image läuft gegen die neue Datenbank weiter (geprüft). Lokale Daten: neue Felder sind optional; Karten der neuen Typen kann 0.0.3 nicht richtig anzeigen; Lerndaten bleiben erhalten. Eine laufende Lernsitzung mit den neuen Ereignissen (Lernschritt-Rückkehr, „Für heute raus“) verwirft 0.0.3 beim Fortsetzen.
+
 ## 0.0.3 · 2026-12-05
 
 Meilenstein M2 (Sitzungs-Engine): Lernsitzungen nach Konzept 4.2.

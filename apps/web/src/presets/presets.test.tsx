@@ -19,6 +19,14 @@ const def = (key: string) => {
 };
 
 describe('parseDraft', () => {
+  it('maps the order for due cards to order and subdeckMode', () => {
+    expect(parseDraft(def('orderDue'), 'fixed-sequential')).toEqual({
+      ok: true,
+      value: { order: 'fixed', subdeckMode: 'sequential' },
+    });
+    expect(parseDraft(def('orderDue'), 'zigzag-mixed').ok).toBe(false);
+  });
+
   it('accepts valid learning steps and rejects malformed ones', () => {
     expect(parseDraft(def('learningSteps'), '1m, 10m, 1d')).toEqual({
       ok: true,
@@ -188,12 +196,14 @@ describe('deck settings', () => {
     const deck = await store.decks.create({ parentId: null, name: 'Eins' });
     await renderApp(`/decks/${deck.id}`);
     await screen.findByLabelText('Auswahl der Karten');
-    expect(screen.queryByLabelText('Lernschritte')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Lernschritte in der Sitzung')).not.toBeInTheDocument();
     await user.click(screen.getByLabelText('Umgang mit Fehlern für diesen Stapel überschreiben'));
     await waitFor(() => expect(screen.getByLabelText('Umgang mit Fehlern')).toBeEnabled());
     await user.selectOptions(screen.getByLabelText('Umgang mit Fehlern'), 'learningSteps');
-    const steps = await screen.findByLabelText('Lernschritte');
-    await user.click(screen.getByLabelText('Lernschritte für diesen Stapel überschreiben'));
+    const steps = await screen.findByLabelText('Lernschritte in der Sitzung');
+    await user.click(
+      screen.getByLabelText('Lernschritte in der Sitzung für diesen Stapel überschreiben'),
+    );
     await waitFor(() => expect(steps).toBeEnabled());
     await user.clear(steps);
     await user.type(steps, 'abc');
@@ -201,7 +211,7 @@ describe('deck settings', () => {
     await user.clear(steps);
     await user.type(steps, '2m, 1h');
     await waitFor(async () =>
-      expect((await store.decks.get(deck.id))?.overrides?.learningSteps).toEqual(['2m', '1h']),
+      expect((await store.decks.get(deck.id))?.overrides?.sessionSteps).toEqual(['2m', '1h']),
     );
   });
 

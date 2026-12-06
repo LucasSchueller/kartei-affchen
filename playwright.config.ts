@@ -31,5 +31,20 @@ export default defineConfig({
         ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
       },
     },
+    {
+      // iPad Air in landscape with touch (Chromium emulation, no WebKit). Only the image occlusion
+      // specs run here: they are the part of the app that is drawn and zoomed with fingers.
+      // The Desktop Chrome user agent is kept on purpose, so the iOS install hint stays away.
+      name: 'ipad',
+      testMatch: '**/bildverdeckung*.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1180, height: 820 },
+        deviceScaleFactor: 2,
+        hasTouch: true,
+        isMobile: true,
+        ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
+      },
+    },
   ],
 });

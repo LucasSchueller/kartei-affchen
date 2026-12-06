@@ -90,9 +90,23 @@ export const CardSchema = z.looseObject({
 });
 export type Card = z.infer<typeof CardSchema>;
 
+function isTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const SchedulerSnapshotSchema = z.looseObject({
   model: z.literal('FSRS-6'),
-  adapter: z.literal(1),
+  /** 1 = ts-fsrs counts days in UTC; 2 = days follow the study day given by `timezone`/`dayStartHour` (ADR 0014). */
+  adapter: z.union([z.literal(1), z.literal(2)]),
+  /** Adapter 2 only: IANA zone the study day was computed in. */
+  timezone: z.string().min(1).refine(isTimeZone, 'Not a valid IANA time zone').optional(),
+  /** Adapter 2 only: hour (0..23) at which the study day begins. */
+  dayStartHour: z.number().int().min(0).max(23).optional(),
   desiredRetention: z.number().min(0.7).max(0.97),
   learningSteps: z.array(z.string()),
   relearningSteps: z.array(z.string()),
@@ -122,6 +136,8 @@ export const ReviewLogSchema = z.looseObject({
   sessionId: IdSchema.optional(),
   /** Raw key of the rating scheme, for statistics. */
   answer: z.looseObject({ scheme: z.string().min(1), value: z.number() }).optional(),
+  /** Card-type specific answer detail (ADR 0010); opaque to the core. */
+  response: z.looseObject({}).optional(),
   /** Only for kind 'undo': id of the withdrawn log. */
   undoes: IdSchema.optional(),
   fsrsBefore: CardScheduleSchema,
@@ -234,6 +250,10 @@ export const MediaSchema = z.looseObject({
   hash: z.string().min(1),
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
+  /** Size in bytes of the stored blob (ADR 0010). */
+  size: z.number().int().nonnegative().optional(),
+  /** Original file name, for display in the editor only. */
+  originalName: z.string().optional(),
   license: z.string().optional(),
   ...timestampShape,
 });

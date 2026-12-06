@@ -5,6 +5,7 @@ import { positionBetween } from '../positions.js';
 import {
   reviewLogEquals,
   scheduleEquals,
+  type BlobLike,
   type CardSpec,
   type KarteiStore,
   type Subscribable,
@@ -14,7 +15,9 @@ import {
   StoredSessionSchema,
   type Card,
   type Deck,
+  type Media,
   type Note,
+  type Source,
   type Preset,
 } from '../schema/entities.js';
 import type { ReviewLog, StoredSession, UserSettings } from '../schema/entities.js';
@@ -47,6 +50,9 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
   const cards = new Map<Id, Card>();
   const logs = new Map<Id, ReviewLog>();
   const sessions = new Map<Id, StoredSession>();
+  const sources = new Map<Id, Source>();
+  const media = new Map<Id, Media>();
+  const mediaBlobs = new Map<Id, BlobLike>();
   const fatal = new Set<(e: KarteiError) => void>();
   let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: nowIso(clock) };
   let deviceId: Id | undefined;
@@ -296,6 +302,54 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         sessions.delete(id);
         changed();
         return Promise.resolve();
+      },
+    },
+    sources: {
+      list: () => Promise.resolve(live(sources)),
+      get: (id) => Promise.resolve(getLive(sources, id)),
+      create: (input) => {
+        const t = now();
+        const s: Source = {
+          ...input,
+          id: input.id ?? newId(),
+          createdAt: t,
+          updatedAt: t,
+          deletedAt: null,
+        };
+        sources.set(s.id, s);
+        changed();
+        return Promise.resolve(s);
+      },
+      update: (id, patch) => {
+        const cur = getLive(sources, id);
+        if (!cur) return Promise.reject(new Error(`not found: ${id}`));
+        const next = { ...cur, ...patch, updatedAt: now() };
+        sources.set(id, next);
+        changed();
+        return Promise.resolve(next);
+      },
+      softDelete: (id) => {
+        const cur = getLive(sources, id);
+        if (!cur) return Promise.reject(new Error(`not found: ${id}`));
+        const t = now();
+        sources.set(id, { ...cur, deletedAt: t, updatedAt: t });
+        changed();
+        return Promise.resolve();
+      },
+    },
+    media: {
+      get: (id) => Promise.resolve(getLive(media, id)),
+      getBlob: (id) => Promise.resolve(mediaBlobs.get(id)),
+      list: () => Promise.resolve(live(media)),
+      put: (meta, blob) => {
+        const known = media.get(meta.id);
+        if (known) return Promise.resolve(known);
+        const t = now();
+        const m: Media = { ...meta, createdAt: t, updatedAt: t, deletedAt: null };
+        media.set(m.id, m);
+        mediaBlobs.set(m.id, blob);
+        changed();
+        return Promise.resolve(m);
       },
     },
     settings: {

@@ -59,7 +59,7 @@ export function DeckEditor({ mode, initial, onSubmit, onCancel }: DeckEditorProp
       aria-modal="true"
       aria-labelledby="deck-editor-title"
       onSubmit={submit}
-      className="flex flex-col gap-3 rounded-lg border border-stone-300 bg-white p-4 shadow"
+      className="ka-dialog max-w-none"
     >
       <h2 id="deck-editor-title" className="text-lg font-semibold">
         {title}
@@ -70,7 +70,7 @@ export function DeckEditor({ mode, initial, onSubmit, onCancel }: DeckEditorProp
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="rounded border border-stone-400 px-2 py-1"
+          className="ka-input"
         />
       </label>
       <fieldset className="flex flex-col gap-2">
@@ -84,13 +84,13 @@ export function DeckEditor({ mode, initial, onSubmit, onCancel }: DeckEditorProp
               aria-pressed={color.toLowerCase() === c.hex}
               onClick={() => setColor(c.hex)}
               style={{ backgroundColor: c.hex }}
-              className="h-7 w-7 rounded-full border-2 border-white outline outline-1 outline-stone-400 aria-pressed:outline-2 aria-pressed:outline-stone-900"
+              className="h-11 w-11 rounded-full border-2 border-surface outline outline-1 outline-line aria-pressed:outline-2 aria-pressed:outline-fg"
             />
           ))}
           <button
             type="button"
             onClick={() => setColor('')}
-            className="rounded border border-stone-400 px-2 text-sm"
+            className="ka-btn ka-btn--secondary ka-btn--compact"
           >
             {t('deck.noColor')}
           </button>
@@ -102,11 +102,11 @@ export function DeckEditor({ mode, initial, onSubmit, onCancel }: DeckEditorProp
             onChange={(e) => setColor(e.target.value)}
             placeholder={t('deck.colorHexPlaceholder')}
             aria-invalid={!colorValid}
-            className="w-32 rounded border border-stone-400 px-2 py-1 font-mono"
+            className="ka-input w-32 font-mono"
           />
         </label>
         {!colorValid && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-danger">
             {t('deck.colorInvalid')}
           </p>
         )}
@@ -117,21 +117,17 @@ export function DeckEditor({ mode, initial, onSubmit, onCancel }: DeckEditorProp
           value={icon}
           maxLength={8}
           onChange={(e) => setIcon(e.target.value)}
-          className="w-24 rounded border border-stone-400 px-2 py-1"
+          className="ka-input w-24"
         />
       </label>
       <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded border border-stone-400 px-3 py-1"
-        >
+        <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
           {t('common.cancel')}
         </button>
         <button
           type="submit"
           disabled={!nameValid || !colorValid}
-          className="rounded bg-amber-700 px-3 py-1 text-white disabled:opacity-50"
+          className="ka-btn ka-btn--primary"
         >
           {t('common.save')}
         </button>

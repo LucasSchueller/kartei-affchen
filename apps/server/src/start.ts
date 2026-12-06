@@ -49,6 +49,7 @@ export async function startServer(
   const app = createApp({
     checkDatabase: () => checkDatabase(pool),
     trustedProxies: config.trustedProxies,
+    ...(config.baseUrl === undefined ? {} : { baseUrl: config.baseUrl }),
     mediaDir: config.mediaDir,
     version: config.appVersion,
     webRoot: options.webRoot ?? defaultWebRoot(),

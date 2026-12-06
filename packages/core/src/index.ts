@@ -3,6 +3,7 @@ export * from './schema/common.js';
 export * from './schema/settings.js';
 export * from './schema/entities.js';
 export * from './ids.js';
+export * from './media.js';
 export * from './json-schema.js';
 export * from './positions.js';
 export * from './tree.js';

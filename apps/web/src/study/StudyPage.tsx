@@ -1,56 +1,38 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useBlocker, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { renderMarkdown } from '@kartei/content';
+import {
+  Icon,
+  Progress as ProgressBar,
+  RatingButtonView,
+  RatingGroup,
+  ratingTones,
+} from '@kartei/ui';
+import type { SuggestedRating } from '@kartei/card-types';
 import { KarteiError, type ErrorCode } from '@kartei/core';
 import {
   createSessionController,
   type ControllerState,
+  type RateDetail,
   type RatingButton,
   type SessionController,
   type SessionNotice,
   type StudyEntry,
 } from '@kartei/session';
 import { ErrorPanel } from '../errors/ErrorPanel';
+import { Mascot } from '../theme/mascot';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
-import { cardFaces } from './cardFaces';
+import type { RevealDetail } from '../card-types/types';
+import { CardStage } from './CardStage';
+import { recommendedValue, resolveCard } from './resolveCard';
 import { formatInterval } from './interval';
+import { useReportStudyRunning } from '../offline/studyGate';
 
 const UNDO_KEY = 'Z';
 
 type Selection = 'all' | 'mistakes' | undefined;
-
-function Markdown({ source }: { source: string }) {
-  const html = useMemo(() => renderMarkdown(source), [source]);
-  // renderMarkdown sanitizes its output (A6), so injecting it is safe here.
-  return <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />;
-}
-
-function CardView({ entry, revealed }: { entry: StudyEntry; revealed: boolean }) {
-  const { t } = useTranslation();
-  const faces = cardFaces(entry.note, entry.card);
-  if (!faces) {
-    return <p role="alert">{t('study.unsupported')}</p>;
-  }
-  return (
-    <div className="flex flex-col gap-3" data-testid="study-card">
-      <section aria-label={t('study.front')}>
-        <Markdown source={faces.front} />
-      </section>
-      {revealed && (
-        <section
-          aria-label={t('study.back')}
-          className="border-t border-stone-300 pt-3"
-          data-testid="study-back"
-        >
-          <Markdown source={faces.back} />
-        </section>
-      )}
-    </div>
-  );
-}
 
 function codeError(code: ErrorCode): KarteiError {
   return new KarteiError(code, 'study session error');
@@ -78,7 +60,7 @@ function Notice({ notice }: { notice: SessionNotice | null }) {
   const { t } = useTranslation();
   if (!notice) return null;
   return (
-    <p role="status" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+    <p role="status" className="ka-notice ka-notice--warning">
       {t(`study.notice.${notice}`)}
     </p>
   );
@@ -101,9 +83,10 @@ function UndoButton({
       onClick={() => {
         void controller.undo().then(onUndone);
       }}
-      className="rounded border border-stone-400 px-3 py-1 hover:bg-stone-100 disabled:opacity-50"
+      className="ka-btn ka-btn--glass ka-btn--compact"
     >
-      {t('study.undo')} <kbd className="text-xs text-stone-500">{UNDO_KEY}</kbd>
+      <Icon name="undo" size={16} />
+      {t('study.undo')} <kbd className="hidden text-xs text-muted md:inline">{UNDO_KEY}</kbd>
     </button>
   );
 }
@@ -111,37 +94,59 @@ function UndoButton({
 function RatingButtons({
   buttons,
   blocked,
+  recommended,
   onRate,
 }: {
   buttons: readonly RatingButton[];
   blocked: boolean;
+  recommended: number | undefined;
   onRate: (value: number) => void;
 }) {
   const { t } = useTranslation();
+  const tones = ratingTones(buttons.length);
   return (
-    <div className="flex flex-wrap gap-2">
-      {buttons.map((button) => {
-        const interval = button.preview
-          ? formatInterval(Date.parse(button.preview.due) - Date.now())
-          : undefined;
-        return (
-          <button
-            key={button.value}
-            type="button"
-            disabled={blocked}
-            onClick={() => onRate(button.value)}
-            className="flex min-w-24 flex-1 flex-col items-center rounded border border-stone-400 px-3 py-2 hover:bg-stone-100 disabled:opacity-50"
-          >
-            <span className="font-medium">{t(button.labelKey)}</span>
-            <span className="text-sm text-stone-600">
-              {interval ? t(`study.interval.${interval.unit}`, { count: interval.count }) : ''}
-            </span>
-            <kbd className="text-xs text-stone-500">{button.key}</kbd>
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <RatingGroup
+        count={buttons.length}
+        label={t('study.rating.groupLabel')}
+        recommended={recommended}
+        recommendedDescription={t('study.rating.recommended')}
+      >
+        {buttons.map((button, index) => {
+          const interval = button.preview
+            ? formatInterval(Date.parse(button.preview.due) - Date.now())
+            : undefined;
+          return (
+            <RatingButtonView
+              key={button.value}
+              value={button.value}
+              tone={tones[index] ?? 'neutral'}
+              name={t(button.labelKey)}
+              interval={
+                interval ? t(`study.interval.${interval.unit}`, { count: interval.count }) : ''
+              }
+              disabled={blocked}
+              onClick={() => onRate(button.value)}
+            >
+              <kbd className="sr-only">{button.key}</kbd>
+            </RatingButtonView>
+          );
+        })}
+      </RatingGroup>
+      {buttons.length === 2 && (
+        <p className="text-center text-xs text-muted">{t('study.rating.partialHint')}</p>
+      )}
+    </>
   );
+}
+
+/** Open failures and open learning steps, counted separately (ADR 0013 section 1). */
+function OpenCounts({ failures, steps }: { failures: number; steps: number }) {
+  const { t } = useTranslation();
+  const parts: string[] = [];
+  if (failures > 0 || steps === 0) parts.push(t('study.openFailures', { count: failures }));
+  if (steps > 0) parts.push(t('study.openSteps', { count: steps }));
+  return <>{parts.join(' · ')}</>;
 }
 
 function Progress({ state }: { state: Extract<ControllerState, { status: 'active' }> }) {
@@ -149,20 +154,27 @@ function Progress({ state }: { state: Extract<ControllerState, { status: 'active
   // In failure rounds "5 of 5" would be wrong: show the round and the open failures instead.
   if (state.round > 0) {
     return (
-      <p className="text-sm text-stone-600" data-testid="study-progress">
-        {t('study.round', { round: state.round })}
+      <p className="flex-1 text-sm font-medium" data-testid="study-progress">
+        {t(state.openSteps > 0 ? 'study.roundRepeat' : 'study.round', { round: state.round })}
         {' · '}
-        {t('study.openFailures', { count: state.openFailures })}
+        <OpenCounts failures={state.openFailures} steps={state.openSteps} />
       </p>
     );
   }
   return (
-    <p className="text-sm text-stone-600" data-testid="study-progress">
-      {t('study.progress', {
-        position: Math.min(state.progress.done + 1, state.progress.total),
-        total: state.progress.total,
-      })}
-    </p>
+    <div className="flex flex-1 flex-col gap-2">
+      <p className="text-sm font-medium text-secondary" data-testid="study-progress">
+        {t('study.progress', {
+          position: Math.min(state.progress.done + 1, state.progress.total),
+          total: state.progress.total,
+        })}
+      </p>
+      <ProgressBar
+        label={t('study.progressLabel')}
+        done={state.progress.done}
+        total={state.progress.total}
+      />
+    </div>
   );
 }
 
@@ -194,7 +206,8 @@ function Waiting({
   }, [controller, dueAt, now]);
 
   return (
-    <div className="flex flex-col gap-3 rounded border border-stone-200 p-4">
+    <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
+      <Mascot mood="rest" size={140} label={t('aeffchen.rest')} />
       <p role="status">
         {t('study.nextCard', {
           interval: t(`study.interval.${interval.unit}`, { count: interval.count }),
@@ -203,19 +216,267 @@ function Waiting({
       <p className="font-mono" data-testid="study-countdown">
         {t('study.countdown', { time: clockText(dueAt - now) })}
       </p>
-      {state.openFailures > 0 && (
-        <p className="text-sm text-stone-600">
-          {t('study.openFailures', { count: state.openFailures })}
+      {state.openFailures + state.openSteps > 0 && (
+        <p className="text-sm text-muted">
+          <OpenCounts failures={state.openFailures} steps={state.openSteps} />
         </p>
       )}
       <Notice notice={state.notice} />
       {blocked && <p className="text-sm">{t('study.saveBlocked')}</p>}
-      <div>
+      <div className="flex flex-wrap justify-center gap-2">
+        <button
+          type="button"
+          disabled={blocked}
+          onClick={() => void controller.pull()}
+          className="ka-btn ka-btn--primary"
+        >
+          {t('study.wait.pull')}
+        </button>
+        <button
+          type="button"
+          disabled={blocked}
+          onClick={() => void controller.end()}
+          className="ka-btn ka-btn--secondary"
+        >
+          {t('study.wait.end')}
+        </button>
         <UndoButton
           controller={controller}
           disabled={!state.canUndo || blocked}
           onUndone={onUndone}
         />
+      </div>
+    </div>
+  );
+}
+
+function RoundBreak({
+  state,
+  controller,
+  onUndone,
+}: {
+  state: Extract<ControllerState, { status: 'roundBreak' }>;
+  controller: SessionController;
+  onUndone: (done: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const blocked = state.saveError !== null;
+  return (
+    <div
+      role="dialog"
+      aria-labelledby="study-round-title"
+      className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center"
+    >
+      <Mascot mood="rest" size={120} label={t('aeffchen.rest')} />
+      <h3 id="study-round-title" className="text-lg font-semibold">
+        {t('study.roundBreak.title', { round: state.round, count: state.count })}
+      </h3>
+      <p className="text-sm text-muted">
+        <OpenCounts failures={state.openFailures} steps={state.openSteps} />
+      </p>
+      <p className="text-sm text-muted">{t('study.roundBreak.hint')}</p>
+      <Notice notice={state.notice} />
+      {blocked && <p className="text-sm">{t('study.saveBlocked')}</p>}
+      <div className="flex flex-wrap justify-center gap-2">
+        <button
+          type="button"
+          disabled={blocked}
+          onClick={() => void controller.continueRound()}
+          className="ka-btn ka-btn--primary ka-btn--l"
+        >
+          {t('study.roundBreak.continue')}
+        </button>
+        <button
+          type="button"
+          disabled={blocked}
+          onClick={() => void controller.end()}
+          className="ka-btn ka-btn--secondary"
+        >
+          {t('study.roundBreak.done')}
+        </button>
+        <UndoButton
+          controller={controller}
+          disabled={!state.canUndo || blocked}
+          onUndone={onUndone}
+        />
+      </div>
+    </div>
+  );
+}
+
+type ActiveState = Extract<ControllerState, { status: 'active' }>;
+
+let entryCounter = 0;
+const entryKeys = new WeakMap<StudyEntry, number>();
+
+/** Unique per displayed card (also when undo or a failure round shows the same card again). */
+function entryKey(entry: StudyEntry): string {
+  let n = entryKeys.get(entry);
+  if (n === undefined) {
+    n = ++entryCounter;
+    entryKeys.set(entry, n);
+  }
+  return `${entry.card.id}:${n}`;
+}
+
+/**
+ * The running card with its dock. Mounted with a key per showing, so everything the card type
+ * view reports (suggestion, response, marked sub-items, reveal signal) starts fresh.
+ */
+function ActiveSession({
+  controller,
+  state,
+  color,
+  saveErrorObject,
+  onAction,
+  onUndone,
+}: {
+  controller: SessionController;
+  state: ActiveState;
+  color: string | undefined;
+  saveErrorObject: KarteiError | null;
+  onAction: () => void;
+  onUndone: (done: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const { entry } = state;
+  const resolved = useMemo(() => resolveCard(entry), [entry]);
+  const [revealSignal, setRevealSignal] = useState(0);
+  const [suggested, setSuggested] = useState<SuggestedRating | undefined>(undefined);
+  // Refs are written before the controller call, so a fast key press already sees them.
+  const suggestedRef = useRef<SuggestedRating | undefined>(undefined);
+  const responseRef = useRef<Readonly<Record<string, unknown>> | undefined>(undefined);
+  const failedRef = useRef<readonly string[]>([]);
+  const saveError = state.saveError;
+  const view = resolved.kind === 'ok' ? resolved.view : undefined;
+  const ownReveal = resolved.kind === 'ok' && resolved.Review !== undefined;
+
+  const onReveal = useCallback(
+    (detail?: RevealDetail) => {
+      suggestedRef.current = detail?.suggested;
+      responseRef.current = detail?.response;
+      setSuggested(detail?.suggested);
+      controller.reveal();
+    },
+    [controller],
+  );
+  const onFailedSubItemsChange = useCallback((ids: readonly string[]) => {
+    failedRef.current = ids;
+  }, []);
+
+  const rate = useCallback(
+    (value: number) => {
+      onAction();
+      const detail: RateDetail = {
+        ...(failedRef.current.length > 0 ? { failedSubItems: failedRef.current } : {}),
+        ...(responseRef.current ? { response: responseRef.current } : {}),
+      };
+      void controller.rate(value, detail);
+    },
+    [controller, onAction],
+  );
+
+  // The primary action: a type view with its own `Review` runs its reveal logic and calls
+  // `onReveal`; the default view is revealed directly.
+  const primary = useCallback(() => {
+    onAction();
+    if (ownReveal) setRevealSignal((n) => n + 1);
+    else controller.reveal();
+  }, [controller, onAction, ownReveal]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const target = e.target;
+      if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Reads the live state, not a render snapshot: effects may lag behind fast key presses.
+      const live = controller.getState();
+      if (live.status !== 'active') return;
+      if (e.key === ' ' || e.key === 'Enter') {
+        // A focused link, button or field handles its own activation.
+        if (target instanceof HTMLElement && target.closest('a, button, summary, [role="button"]'))
+          return;
+        e.preventDefault();
+        if (!live.revealed) {
+          primary();
+        } else if (e.key === 'Enter' && live.saveError === null) {
+          const value = recommendedValue(live.buttons, suggestedRef.current);
+          if (value !== undefined) rate(value);
+        }
+        return;
+      }
+      if (!live.revealed || live.saveError !== null) return;
+      const button = live.buttons.find((b) => b.key === e.key);
+      if (button) rate(button.value);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [controller, primary, rate]);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center justify-between gap-3">
+        <Progress state={state} />
+        <Mascot mood="focus" size={32} />
+      </div>
+      <div
+        className="ka-glass ka-study-card flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
+        style={{ borderLeftColor: entry.deck.color ?? color }}
+      >
+        <CardStage
+          entry={entry}
+          resolved={resolved}
+          mode={state.mode}
+          revealed={state.revealed}
+          revealSignal={revealSignal}
+          onReveal={onReveal}
+          onFailedSubItemsChange={onFailedSubItemsChange}
+        />
+      </div>
+      <Notice notice={state.notice} />
+      {saveErrorObject && (
+        <ErrorPanel
+          error={saveErrorObject}
+          lead={t('study.saveFailed')}
+          onRetry={() => void controller.retrySave()}
+        />
+      )}
+      {saveError !== null && <p className="text-sm">{t('study.saveBlocked')}</p>}
+      {state.canDismiss && (
+        <div className="flex flex-col items-center gap-1 text-center">
+          <p className="text-sm text-muted">{t('study.dismiss.hint')}</p>
+          <button
+            type="button"
+            disabled={saveError !== null}
+            onClick={() => void controller.dismiss()}
+            className="ka-btn ka-btn--glass ka-btn--compact"
+          >
+            {t('study.dismiss.action')}
+          </button>
+        </div>
+      )}
+      <p className="hidden text-xs text-muted md:block">{t('study.shortcuts')}</p>
+      <div aria-hidden="true" className="h-56" />
+      <div className="ka-dock" data-testid="study-dock">
+        {!state.revealed ? (
+          <button type="button" onClick={primary} className="ka-btn ka-btn--primary ka-btn--l">
+            {t(view?.revealLabelKey ?? 'study.reveal')}
+          </button>
+        ) : (
+          <RatingButtons
+            buttons={state.buttons}
+            blocked={saveError !== null}
+            recommended={recommendedValue(state.buttons, suggested)}
+            onRate={rate}
+          />
+        )}
+        <div className="flex justify-center">
+          <UndoButton
+            controller={controller}
+            disabled={!state.canUndo || saveError !== null}
+            onUndone={onUndone}
+          />
+        </div>
       </div>
     </div>
   );
@@ -234,6 +495,14 @@ function SessionView({
     () => controller.getState(),
   );
   const [undone, setUndone] = useState(false);
+  // Holds back update and install hints until the session is over (focus mode).
+  useReportStudyRunning(
+    state.status === 'loading' ||
+      state.status === 'active' ||
+      state.status === 'waiting' ||
+      state.status === 'roundBreak' ||
+      state.status === 'resumeOffer',
+  );
 
   // Announce only if the undo was really executed and saved.
   const markUndone = (done: boolean): void => setUndone(done);
@@ -241,7 +510,10 @@ function SessionView({
   const hasUnsaved = (): boolean => {
     const live = controller.getState();
     return (
-      (live.status === 'active' || live.status === 'waiting' || live.status === 'finished') &&
+      (live.status === 'active' ||
+        live.status === 'waiting' ||
+        live.status === 'roundBreak' ||
+        live.status === 'finished') &&
       live.saveError !== null
     );
   };
@@ -258,7 +530,12 @@ function SessionView({
       // Reads the live state, not a render snapshot: effects may lag behind fast key presses.
       const live = controller.getState();
       if (e.key === 'z' || e.key === 'Z') {
-        if (live.status === 'active' || live.status === 'waiting' || live.status === 'finished') {
+        if (
+          live.status === 'active' ||
+          live.status === 'waiting' ||
+          live.status === 'roundBreak' ||
+          live.status === 'finished'
+        ) {
           if (live.canUndo && live.saveError === null) {
             e.preventDefault();
             void controller.undo().then(markUndone);
@@ -266,32 +543,18 @@ function SessionView({
         }
         return;
       }
-      if (live.status !== 'active') return;
-      if (e.key === ' ' || e.key === 'Enter') {
-        // A focused link, button or field handles its own activation.
-        if (target instanceof HTMLElement && target.closest('a, button, summary, [role="button"]'))
-          return;
-        e.preventDefault();
-        setUndone(false);
-        controller.reveal();
-        return;
-      }
-      if (!live.revealed || live.saveError !== null) return;
-      const button = live.buttons.find((b) => b.key === e.key);
-      if (button) {
-        setUndone(false);
-        void controller.rate(button.value);
-      }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // markUndone only reads the controller, which is the effect's single dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controller]);
 
   const errorCode = state.status === 'error' ? state.code : null;
   const saveError =
-    state.status === 'active' || state.status === 'waiting' || state.status === 'finished'
+    state.status === 'active' ||
+    state.status === 'waiting' ||
+    state.status === 'roundBreak' ||
+    state.status === 'finished'
       ? state.saveError
       : null;
   const errorObject = useMemo(() => (errorCode ? codeError(errorCode) : null), [errorCode]);
@@ -300,7 +563,7 @@ function SessionView({
   return (
     <>
       {/* Always mounted so screen readers announce the text when it appears. */}
-      <p role="status" aria-live="polite" className="text-sm text-stone-600">
+      <p role="status" aria-live="polite" className="text-sm text-muted">
         {undone ? t('study.undone') : ''}
       </p>
       {state.status === 'loading' && <p role="status">{t('store.loading')}</p>}
@@ -312,11 +575,7 @@ function SessionView({
         />
       )}
       {state.status === 'resumeOffer' && (
-        <div
-          role="dialog"
-          aria-labelledby="study-resume-title"
-          className="flex flex-col gap-3 rounded border border-stone-300 bg-white p-4"
-        >
+        <div role="dialog" aria-labelledby="study-resume-title" className="ka-dialog max-w-none">
           <h3 id="study-resume-title" className="text-lg font-semibold">
             {t('study.resume.title')}
           </h3>
@@ -324,14 +583,14 @@ function SessionView({
             <button
               type="button"
               onClick={() => void controller.resume()}
-              className="rounded bg-amber-700 px-3 py-2 text-white hover:bg-amber-800"
+              className="ka-btn ka-btn--primary ka-btn--l"
             >
               {t('study.resume.continue', { position: state.position, total: state.total })}
             </button>
             <button
               type="button"
               onClick={() => void controller.restart()}
-              className="rounded border border-stone-400 px-3 py-2 hover:bg-stone-100"
+              className="ka-btn ka-btn--secondary"
             >
               {t('study.resume.restart')}
             </button>
@@ -339,8 +598,12 @@ function SessionView({
         </div>
       )}
       {state.status === 'finished' && (
-        <div role="status" className="flex flex-col gap-2 rounded border border-stone-200 p-4">
-          <h3 className="text-xl font-semibold">{t('study.doneTitle')}</h3>
+        <div
+          role="status"
+          className="ka-glass flex flex-col items-center gap-2 px-5 py-6 text-center"
+        >
+          <Mascot mood="celebrate" size={150} label={t('aeffchen.celebrate')} />
+          <h3 className="text-[32px] leading-tight font-semibold">{t('study.doneTitle')}</h3>
           <p>
             {state.rated === 0
               ? t('study.nothingDue')
@@ -376,52 +639,28 @@ function SessionView({
           <Waiting state={state} controller={controller} onUndone={markUndone} />
         </>
       )}
-      {state.status === 'active' && (
-        <div
-          className="flex flex-col gap-4 rounded border border-l-8 border-stone-200 bg-white p-4"
-          style={{ borderLeftColor: state.entry.deck.color ?? color }}
-        >
-          <Progress state={state} />
-          <CardView entry={state.entry} revealed={state.revealed} />
-          <Notice notice={state.notice} />
-          {saveErrorObject && (
+      {state.status === 'roundBreak' && (
+        <>
+          {saveError && saveErrorObject && (
             <ErrorPanel
               error={saveErrorObject}
               lead={t('study.saveFailed')}
               onRetry={() => void controller.retrySave()}
             />
           )}
-          {saveError !== null && <p className="text-sm">{t('study.saveBlocked')}</p>}
-          {!state.revealed ? (
-            <button
-              type="button"
-              onClick={() => {
-                setUndone(false);
-                controller.reveal();
-              }}
-              className="rounded bg-amber-700 px-3 py-2 text-white hover:bg-amber-800"
-            >
-              {t('study.reveal')}
-            </button>
-          ) : (
-            <RatingButtons
-              buttons={state.buttons}
-              blocked={saveError !== null}
-              onRate={(value) => {
-                setUndone(false);
-                void controller.rate(value);
-              }}
-            />
-          )}
-          <div>
-            <UndoButton
-              controller={controller}
-              disabled={!state.canUndo || saveError !== null}
-              onUndone={markUndone}
-            />
-          </div>
-          <p className="text-xs text-stone-500">{t('study.shortcuts')}</p>
-        </div>
+          <RoundBreak state={state} controller={controller} onUndone={markUndone} />
+        </>
+      )}
+      {state.status === 'active' && (
+        <ActiveSession
+          key={entryKey(state.entry)}
+          controller={controller}
+          state={state}
+          color={color}
+          saveErrorObject={saveErrorObject}
+          onAction={() => setUndone(false)}
+          onUndone={markUndone}
+        />
       )}
     </>
   );
@@ -459,40 +698,68 @@ export function StudyPage() {
   }, [store, deckId, selection]);
 
   const deckValue = deck.status === 'ready' ? deck.value : undefined;
-  const color = deckValue?.color ?? '#d6d3d1';
+  // Focus mode: the app header is hidden by CSS while this page is mounted.
+  useEffect(() => {
+    document.documentElement.dataset['focus'] = 'study';
+    return () => {
+      delete document.documentElement.dataset['focus'];
+    };
+  }, []);
+
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <section className="flex flex-col gap-4">
-      <Link to="/decks" className="text-amber-800 underline">
-        {t('common.back')}
-      </Link>
-      {deck.status === 'ready' && !deckValue && <p>{t('deck.notFound')}</p>}
-      {deckValue && (
-        <h2
-          className="rounded border-b-4 pb-1 text-2xl font-semibold"
-          style={{ borderBottomColor: color }}
+    <section className="flex flex-col gap-6">
+      <div className="flex items-center gap-3">
+        <Link
+          to="/decks"
+          aria-label={t('common.back')}
+          className="ka-btn ka-btn--glass ka-btn--icon"
         >
-          {t('study.title', { name: deckValue.name })}
-        </h2>
-      )}
-      <nav aria-label={t('study.quick.label')} className="flex flex-wrap gap-3 text-sm">
-        {SELECTIONS.map((choice) => (
-          <Link
-            key={choice.value ?? 'preset'}
-            to="/study/$deckId"
-            params={{ deckId }}
-            search={choice.value ? { selection: choice.value } : {}}
-            activeOptions={{ includeSearch: true }}
-            className={
-              choice.value === selection
-                ? 'font-semibold text-stone-900 underline'
-                : 'text-amber-800 underline'
-            }
+          <Icon name="left" />
+        </Link>
+        {deckValue ? (
+          <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">
+            {t('study.title', { name: deckValue.name })}
+          </h2>
+        ) : (
+          <span className="flex-1" />
+        )}
+        <div
+          className="relative"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setMenuOpen(false);
+          }}
+        >
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-label={t('study.quick.label')}
+            className="ka-btn ka-btn--glass ka-btn--icon"
+            onClick={() => setMenuOpen((v) => !v)}
           >
-            {t(choice.label)}
-          </Link>
-        ))}
-      </nav>
+            <Icon name="sliders" />
+          </button>
+          {menuOpen && (
+            <nav aria-label={t('study.quick.label')} className="ka-menu">
+              {SELECTIONS.map((choice) => (
+                <Link
+                  key={choice.value ?? 'preset'}
+                  to="/study/$deckId"
+                  params={{ deckId }}
+                  search={choice.value ? { selection: choice.value } : {}}
+                  activeOptions={{ includeSearch: true }}
+                  className="ka-menu__item"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {t(choice.label)}
+                </Link>
+              ))}
+            </nav>
+          )}
+        </div>
+      </div>
+      {deck.status === 'ready' && !deckValue && <p>{t('deck.notFound')}</p>}
       {controller && <SessionView controller={controller} color={deckValue?.color} />}
     </section>
   );

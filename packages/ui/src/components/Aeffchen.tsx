@@ -1,0 +1,36 @@
+import { MONKEY_ART, MONKEY_VIEWBOX } from '../aeffchenArt.js';
+
+export type AeffchenMood = keyof typeof MONKEY_ART;
+
+export const AEFFCHEN_MOODS = Object.keys(MONKEY_ART) as readonly AeffchenMood[];
+
+export interface AeffchenProps {
+  mood: AeffchenMood;
+  /** Width in px; the height follows the aspect ratio of the artwork (240:230). */
+  size?: number;
+  /** Accessible description (from i18n). Without a label the picture is decorative (`aria-hidden`). */
+  label?: string;
+  className?: string;
+}
+
+/**
+ * The monkey on its cloud. Flat artwork without outlines, always static: it never animates, so it
+ * is safe next to a card being studied and under `prefers-reduced-motion`.
+ */
+export function Aeffchen({ mood, size = 116, label, className }: AeffchenProps) {
+  const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={MONKEY_VIEWBOX}
+      width={size}
+      height={Math.round((size * 230) / 240)}
+      className={className ? `ka-aeffchen ${className}` : 'ka-aeffchen'}
+      data-mood={mood}
+      focusable="false"
+      {...a11y}
+      // Trusted static markup from aeffchenArt.ts, no user input.
+      dangerouslySetInnerHTML={{ __html: MONKEY_ART[mood] }}
+    />
+  );
+}

@@ -31,6 +31,7 @@ const config: SessionConfig = {
   countsForFsrs: true,
   ratingScheme: 'four',
   resumeInterrupted: true,
+  tiers: ['kern', 'vertiefung'],
 };
 
 const base = (events: Session['events'] = []): Session => ({
@@ -298,5 +299,76 @@ describe('undo after a failed snapshot', () => {
     );
     if (r.kind !== 'ok') throw new Error('expected ok');
     expect(r.session.events).toEqual([{ type: 'remove', cardIds: [D], at: at(2) }]);
+  });
+});
+
+describe('stored tiers', () => {
+  const restored = (tiers: unknown) => {
+    const snap = toSnapshot(base(), meta());
+    const config: Record<string, unknown> = { ...snap.config };
+    if (tiers === undefined) delete config['tiers'];
+    else config['tiers'] = tiers;
+    const r = restoreSession({ ...snap, config }, ctx());
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    return r.session.config.tiers;
+  };
+  it('keeps known tiers, drops unknown ones', () => {
+    expect(restored(['kern', 'x'])).toEqual(['kern']);
+  });
+  it('missing, empty or only unknown tiers mean both tiers', () => {
+    const both = ['kern', 'vertiefung'];
+    expect(restored(undefined)).toEqual(both);
+    expect(restored([])).toEqual(both);
+    expect(restored(['x', 'y'])).toEqual(both);
+  });
+});
+
+describe('ADR 0013 events and config', () => {
+  const withAhead = (events: Session['events'] = []): Session => ({
+    ...base(events),
+    config: { ...config, learnAheadMs: 1_200_000, sessionStepsMs: [120_000] },
+  });
+
+  it('round-trips returnAt, dismiss and pull', () => {
+    let s = withAhead();
+    s = dispatch(s, { ...rate(A, 1), returnAt: at(601) });
+    s = dispatch(s, { type: 'dismiss', cardId: B, at: at(2) });
+    s = dispatch(s, { type: 'pull', at: at(3) });
+    const r = restoreSession(JSON.parse(JSON.stringify(toSnapshot(s, meta()))), ctx());
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    expect(r.session).toEqual(s);
+    expect(replay(r.session)).toEqual(replay(s));
+    expect(r.session.config.learnAheadMs).toBe(1_200_000);
+  });
+
+  it('an old snapshot without the new fields still restores', () => {
+    const r = restoreSession(toSnapshot(base([rate(A, 1)]), meta()), ctx());
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    expect(r.session.config.learnAheadMs).toBeUndefined();
+    expect(replay(r.session).rated).toBe(1);
+  });
+
+  it('a withdrawn rating also drops later pulls but keeps dismiss', () => {
+    const s = withAhead([
+      { ...rate(A, 1), returnAt: at(3600) },
+      { type: 'dismiss', cardId: B, at: at(2) },
+      { type: 'pull', at: at(3) },
+    ]);
+    const undoLog = log(9, A, 3, { kind: 'undo', undoes: id(1001), countedForFsrs: false });
+    const r = restoreSession(toSnapshot(s, meta()), ctx({ sessionLogs: [undoLog] }));
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    expect(r.session.events.map((e) => e.type)).toEqual(['dismiss']);
+    expect(undo(s)?.session.events.map((e) => e.type)).toEqual(['dismiss']);
+  });
+
+  it('restores a waiting card; once inside the learn-ahead window it is shown (scenario 4)', () => {
+    let s = withAhead();
+    s = dispatch(s, { ...rate(A, 1), returnAt: at(3600) });
+    for (const st of [rate(B, 2), rate(C, 3), rate(D, 4)]) s = dispatch(s, st);
+    const r = restoreSession(toSnapshot(s, meta()), ctx());
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    expect(replay(r.session).status).toBe('waiting');
+    const later = dispatch(r.session, { type: 'tick', at: at(3600 - 15 * 60) });
+    expect(replay(later).current).toBe(A);
   });
 });
