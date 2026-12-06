@@ -1,6 +1,6 @@
 import type { AuthService, AuthUser } from '@kartei/auth';
 import { withUser, type Db, type Tx } from '@kartei/db';
-import type { Context, MiddlewareHandler } from 'hono';
+import type { MiddlewareHandler } from 'hono';
 import type { ProxyVariables } from '../proxy.js';
 import { requestMeta } from './meta.js';
 
@@ -42,7 +42,7 @@ export function requireAdmin(auth: Pick<AuthService, 'me'>): MiddlewareHandler<E
  * `app.user_id` set, so row level security shows only this user's rows.
  */
 export function userTx<T>(
-  c: Context<{ Variables: AuthVariables }>,
+  c: { get(key: 'user'): AuthUser },
   db: Db,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {

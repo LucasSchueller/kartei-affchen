@@ -78,6 +78,19 @@ describe('/gesund', () => {
     expect(body.accounts).toBe(true);
   });
 
+  it('answers /api/auth and /api/admin with 503 auth_unconfigured while accounts are off', async () => {
+    const app = make();
+    for (const path of ['/api/auth/me', '/api/auth/sign-in', '/api/admin/users']) {
+      const res = await app.request(path);
+      expect([path, res.status, await res.json()]).toEqual([
+        path,
+        503,
+        { error: 'auth_unconfigured' },
+      ]);
+    }
+    expect((await app.request('/api/anderes')).status).toBe(404);
+  });
+
   it('returns 503 when the database is not ok', async () => {
     const res = await make({ checkDatabase: () => Promise.resolve({ ok: false }) }).request(
       '/gesund',

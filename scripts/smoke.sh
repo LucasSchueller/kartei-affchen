@@ -50,6 +50,25 @@ trap cleanup EXIT
 "${compose[@]}" up -d --wait --wait-timeout 120
 
 base="http://127.0.0.1:3000"
+
+# Konten sind ohne ACCOUNTS_ENABLED aus: 503 statt 404 (ADR 0012, docs/konten.md).
+auth_status="$(curl -s -o /dev/null -w '%{http_code}' "$base/api/auth/me")"
+[ "$auth_status" = "503" ] || { echo "/api/auth/me: expected 503 while accounts are off, got $auth_status" >&2; exit 1; }
+case "$(curl -fsS "$base/gesund")" in
+  *'"accounts":false'*) ;;
+  *) echo "/gesund: expected accounts:false" >&2; exit 1 ;;
+esac
+
+# Der native Argon2-Kern (@node-rs/argon2) muss im Image laufen: Hash und Verify.
+docker run --rm --entrypoint node "$image" --input-type=module -e "
+import { createPasswordHasher } from '@kartei/auth';
+const hasher = createPasswordHasher();
+const hash = await hasher.hash('smoke-test-password');
+const good = await hasher.verify(hash, 'smoke-test-password');
+const bad = await hasher.verify(hash, 'another-password');
+if (!hash.startsWith('\\\$argon2id\\\$') || !good || bad) { console.error('argon2 check failed'); process.exit(1); }
+console.log('argon2 ok');
+"
 E2E_BASE_URL="$base" E2E_EXPECT_VERSION="$e2e_version" pnpm test:e2e
 
 # Zweiter Start: die Migrationen müssen erneut fehlerfrei laufen.

@@ -109,13 +109,14 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     );
   });
 
+  deps.configure?.(app);
+
   if (deps.accounts !== true) {
     // Accounts are off: answer clearly instead of a 404 (the web app asks /gesund first).
+    // After `configure`, so routes registered there still win.
     app.all('/api/auth/*', (c) => c.json({ error: 'auth_unconfigured' }, 503));
     app.all('/api/admin/*', (c) => c.json({ error: 'auth_unconfigured' }, 503));
   }
-
-  deps.configure?.(app);
 
   app.all('/api', (c) => c.json({ error: 'not_found' }, 404));
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));

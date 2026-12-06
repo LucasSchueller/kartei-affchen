@@ -17,7 +17,7 @@ export interface CallOptions {
   /** Raw body, sent as is (malformed JSON, oversized bodies). */
   raw?: string;
   cookie?: string;
-  /** Socket peer address as the server sees it. */
+  /** Socket peer address as the server sees it (default: a fresh address per call). */
   peer?: string;
   forwardedFor?: string;
   /** `null` sends no Origin; default is the origin of BASE_URL. */
@@ -57,7 +57,10 @@ export interface HarnessOptions {
   trustedProxies?: string[];
   hasher?: PasswordHasher;
   adminEmails?: string[];
-  configure?: (app: Hono<AppEnv>, h: { auth: AuthService; db: ReturnType<typeof createDb>['db'] }) => void;
+  configure?: (
+    app: Hono<AppEnv>,
+    h: { auth: AuthService; db: ReturnType<typeof createDb>['db'] },
+  ) => void;
 }
 
 const cookieOf = (headers: Headers): string =>
@@ -76,6 +79,10 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
   const log = createServerLogger('debug', (line) => logs.push(line));
   const resetMails: Array<{ email: string; link: string }> = [];
   let peer = '10.0.0.1';
+  let seq = 0;
+  // Default sender: a fresh address per call, so per-IP rate limits only bite where a test asks for it.
+  const nextPeer = (): string =>
+    `198.18.${String(Math.floor(seq / 250))}.${String((seq++ % 250) + 1)}`;
 
   const auth = createAuth({
     db: runtime.db,
@@ -118,19 +125,15 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
     if (o.cookie) headers.set('cookie', o.cookie);
     if (o.forwardedFor) headers.set('x-forwarded-for', o.forwardedFor);
     headers.set('user-agent', o.userAgent ?? 'vitest');
-    peer = o.peer ?? '10.0.0.1';
+    peer = o.peer ?? nextPeer();
     const res = await app.request(path, {
       method,
       headers,
       ...(hasBody ? { body: o.raw ?? JSON.stringify(o.body) } : {}),
     });
     const text = await res.text();
-    let json: Record<string, unknown> = {};
-    try {
-      json = text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
-    } catch {
-      // not JSON (static fallback)
-    }
+    // API answers are JSON objects or empty; the static fallback is never requested here.
+    const json = text.startsWith('{') ? (JSON.parse(text) as Record<string, unknown>) : {};
     return { status: res.status, json, text, headers: res.headers, cookie: cookieOf(res.headers) };
   }
 
