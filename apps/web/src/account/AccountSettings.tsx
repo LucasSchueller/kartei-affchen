@@ -3,7 +3,7 @@ import { Navigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { AccountShell, Field } from './AccountShell';
-import { DeleteAccountDialog } from './DeleteAccountDialog';
+import { DeleteAccountDialog, DeletionOutcome } from './DeleteAccountDialog';
 import { MIN_PASSWORD_LENGTH, type SessionDevice, type SessionView } from './api';
 import { failureText } from './errors';
 import { formatDate } from './format';
@@ -22,6 +22,15 @@ function deviceText(t: TFunction, d: SessionDevice): string {
 export function AccountSettings() {
   const { state } = useAccountContext();
   const { t } = useTranslation();
+  // After the server deleted the account the page stays, whatever the sign-in state says.
+  const [deleted, setDeleted] = useState<{ alsoLocal: boolean } | null>(null);
+  if (deleted) {
+    return (
+      <AccountShell title={t('account.settings.delete.title')}>
+        <DeletionOutcome alsoLocal={deleted.alsoLocal} />
+      </AccountShell>
+    );
+  }
   if (state.status === 'unknown') return <p role="status">{t('store.loading')}</p>;
   if (state.status !== 'signedIn') {
     return <Navigate to="/einstellungen" replace />;
@@ -31,7 +40,7 @@ export function AccountSettings() {
       <ProfileForm />
       <PasswordForm />
       <Sessions />
-      <DeleteSection />
+      <DeleteSection onDeleted={(alsoLocal) => setDeleted({ alsoLocal })} />
     </AccountShell>
   );
 }
@@ -230,13 +239,13 @@ function Sessions() {
   );
 }
 
-function DeleteSection() {
+function DeleteSection({ onDeleted }: { onDeleted: (alsoLocal: boolean) => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <section className="flex flex-col gap-3">
       {open ? (
-        <DeleteAccountDialog onClose={() => setOpen(false)} />
+        <DeleteAccountDialog onClose={() => setOpen(false)} onDeleted={onDeleted} />
       ) : (
         <div>
           <button type="button" className="ka-btn ka-btn--danger" onClick={() => setOpen(true)}>

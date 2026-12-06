@@ -172,6 +172,7 @@ describe('delete account', () => {
     expect(calls.find((c) => c.key === 'POST /api/auth/delete-account')?.body).toEqual({
       password: 'geheim123',
     });
+    expect(await screen.findByText(/Die Daten auf diesem Gerät sind erhalten/)).toBeVisible();
     expect(reload).not.toHaveBeenCalled();
     expect((await store.decks.list()).map((d) => d.name)).toEqual(['Anatomie']);
   });
@@ -180,8 +181,60 @@ describe('delete account', () => {
     const { user, dialog, submit, reload } = await openDialog(() => json(204));
     await user.click(within(dialog).getByLabelText('Auch hier löschen'));
     await user.click(submit);
-    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(await screen.findByText(/alle Daten auf diesem Gerät sind gelöscht/)).toBeVisible();
     expect(await localDecks()).toEqual([]);
+    expect(localStorage.getItem('kartei.accountsKnown')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Neu starten' }));
+    expect(reload).toHaveBeenCalled();
+  });
+
+  /** An IndexedDB whose delete can be steered: fires the given events one after another. */
+  function scriptedFactory(script: (request: IDBOpenDBRequest) => void) {
+    const attempts: number[] = [];
+    const scripted = {
+      deleteDatabase: () => {
+        attempts.push(attempts.length);
+        const request = {} as IDBOpenDBRequest;
+        setTimeout(() => script(request), 0);
+        return request;
+      },
+    } as unknown as IDBFactory;
+    return { scripted, attempts };
+  }
+
+  it('asks to close other tabs while the delete is blocked, then finishes', async () => {
+    localStorage.setItem('kartei.accountsKnown', '1');
+    const { scripted } = scriptedFactory((r) => {
+      r.onblocked?.(new Event('blocked') as IDBVersionChangeEvent);
+      setTimeout(() => {
+        r.onsuccess?.(new Event('success'));
+      }, 50);
+    });
+    vi.stubGlobal('indexedDB', scripted);
+    const { user, dialog, submit } = await openDialog(() => json(204));
+    await user.click(within(dialog).getByLabelText('Auch hier löschen'));
+    await user.click(submit);
+    expect(await screen.findByText(/andere Tabs mit Kartei-Äffchen schließen/)).toBeVisible();
+    expect(await screen.findByText(/alle Daten auf diesem Gerät sind gelöscht/)).toBeVisible();
+    expect(localStorage.getItem('kartei.accountsKnown')).toBeNull();
+  });
+
+  it('does not restart when the local delete fails, and offers a retry', async () => {
+    let failing = true;
+    const { scripted, attempts } = scriptedFactory((r) => {
+      if (failing) r.onerror?.(new Event('error'));
+      else r.onsuccess?.(new Event('success'));
+    });
+    vi.stubGlobal('indexedDB', scripted);
+    const { user, dialog, submit, reload } = await openDialog(() => json(204));
+    await user.click(within(dialog).getByLabelText('Auch hier löschen'));
+    await user.click(submit);
+    expect(await screen.findByText(/konnten nicht entfernt werden/)).toBeVisible();
+    expect(reload).not.toHaveBeenCalled();
+    failing = false;
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByText(/alle Daten auf diesem Gerät sind gelöscht/)).toBeVisible();
+    expect(attempts).toHaveLength(2);
   });
 
   it('deletes nothing locally when the server refuses', async () => {

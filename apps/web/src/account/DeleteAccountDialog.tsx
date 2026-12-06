@@ -1,20 +1,26 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { Field } from './AccountShell';
 import { failureText } from './errors';
-import { deleteLocalData, localDataHooks } from './localData';
+import { clearAccountTraces, deleteLocalData, localDataHooks } from './localData';
 import { useAccountContext } from './useAccount';
 
 /**
  * Account deletion (ADR 0012 section 6). Local data is touched only after the server answered
  * 204, and only if "Auch hier löschen" is ticked (default: off, it may be the last copy).
  */
-export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
+export function DeleteAccountDialog({
+  onClose,
+  onDeleted,
+}: {
+  onClose: () => void;
+  /** The server confirmed (204); the caller shows the outcome and, if asked, wipes local data. */
+  onDeleted: (alsoLocal: boolean) => void;
+}) {
   const { t } = useTranslation();
   const { api, signOut } = useAccountContext();
-  const store = useStore();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [alsoLocal, setAlsoLocal] = useState(false);
@@ -37,16 +43,7 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
       return;
     }
     await signOut(); // the session is gone on the server; this clears the display copy
-    if (alsoLocal) {
-      try {
-        await deleteLocalData(store);
-      } catch (e) {
-        logger.error('local data not deleted', { err: e });
-      }
-      localDataHooks.reload();
-      return;
-    }
-    onClose();
+    onDeleted(alsoLocal);
   };
 
   return (
@@ -109,6 +106,81 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+type Wipe = 'running' | 'blocked' | 'failed' | 'done';
+
+/**
+ * What follows a deleted account: a short confirmation and, if "Auch hier löschen" was ticked,
+ * the local wipe with calm feedback when another tab blocks it or the browser refuses.
+ */
+export function DeletionOutcome({ alsoLocal }: { alsoLocal: boolean }) {
+  const { t } = useTranslation();
+  const store = useStore();
+  const [wipe, setWipe] = useState<Wipe>(alsoLocal ? 'running' : 'done');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!alsoLocal) return;
+    let live = true;
+    setWipe('running');
+    deleteLocalData(store, { onBlocked: () => live && setWipe('blocked') }).then(
+      () => {
+        clearAccountTraces();
+        if (live) setWipe('done');
+      },
+      (e: unknown) => {
+        logger.error('local data not deleted', { err: e });
+        if (live) setWipe('failed');
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [alsoLocal, store, attempt]);
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {wipe === 'running' && <p role="status">{t('account.settings.delete.wiping')}</p>}
+      {wipe === 'blocked' && (
+        <p role="status" className="ka-notice">
+          {t('account.settings.delete.blocked')}
+        </p>
+      )}
+      {wipe === 'failed' && (
+        <>
+          <p role="alert" className="ka-notice">
+            {t('account.settings.delete.wipeFailed')}
+          </p>
+          <div>
+            <button type="button" className="ka-btn ka-btn--secondary" onClick={retry}>
+              {t('account.settings.delete.retry')}
+            </button>
+          </div>
+        </>
+      )}
+      {wipe === 'done' && (
+        <>
+          <p role="status">
+            {t(alsoLocal ? 'account.settings.delete.doneWiped' : 'account.settings.delete.done')}
+          </p>
+          {alsoLocal && (
+            <div>
+              <button
+                type="button"
+                className="ka-btn ka-btn--primary"
+                onClick={() => localDataHooks.reload()}
+              >
+                {t('account.settings.delete.restart')}
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

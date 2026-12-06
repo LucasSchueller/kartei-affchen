@@ -767,7 +767,14 @@
         "alsoLocal": "Auch hier löschen",
         "alsoLocalHint": "Entfernt auch alle Stapel und Karten auf diesem Gerät.",
         "cancel": "Abbrechen",
-        "submit": "Konto endgültig löschen"
+        "submit": "Konto endgültig löschen",
+        "wiping": "Daten auf diesem Gerät werden gelöscht …",
+        "blocked": "Bitte andere Tabs mit Kartei-Äffchen schließen. Das Löschen geht danach von selbst weiter.",
+        "wipeFailed": "Dein Konto ist gelöscht, aber die Daten auf diesem Gerät konnten nicht entfernt werden. Sie sind noch da. Versuche es erneut oder lösche die Website-Daten in den Browser-Einstellungen.",
+        "retry": "Erneut versuchen",
+        "done": "Dein Konto ist gelöscht. Die Daten auf diesem Gerät sind erhalten.",
+        "doneWiped": "Dein Konto und alle Daten auf diesem Gerät sind gelöscht.",
+        "restart": "Neu starten"
       }
     }
   },
