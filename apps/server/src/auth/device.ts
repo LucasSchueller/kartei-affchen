@@ -1,6 +1,11 @@
-/** Short, human readable device description from a User-Agent ("Safari auf iPhone"). */
-export function describeDevice(userAgent: string | null): string {
-  if (userAgent === null || userAgent.trim() === '') return 'Unbekanntes Gerät';
+/** Browser and system from a User-Agent; `null` where unknown. The web app translates them. */
+export interface DeviceInfo {
+  browser: string | null;
+  system: string | null;
+}
+
+export function describeDevice(userAgent: string | null): DeviceInfo {
+  if (userAgent === null || userAgent.trim() === '') return { browser: null, system: null };
   const ua = userAgent;
   const browser = /Edg(?:e|A|iOS)?\//.test(ua)
     ? 'Edge'
@@ -27,6 +32,5 @@ export function describeDevice(userAgent: string | null): string {
             : /Linux|X11/.test(ua)
               ? 'Linux'
               : null;
-  if (browser !== null && system !== null) return `${browser} auf ${system}`;
-  return browser ?? system ?? 'Unbekanntes Gerät';
+  return { browser, system };
 }

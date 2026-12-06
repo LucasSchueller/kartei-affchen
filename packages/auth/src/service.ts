@@ -343,6 +343,7 @@ export function createAuth(o: AuthOptions): AuthService {
     if (admins.has(email) && inv?.email !== email) return fail(410, 'invitation_invalid');
     const weak = policyProblem(input.password);
     if (weak) return weak;
+    if (/\p{Cc}/u.test(input.name)) return fail(422, 'validation');
     try {
       const res = await auth.api.signUpEmail({
         body: { email, name: input.name, password: input.password },
@@ -641,7 +642,9 @@ export function createAuth(o: AuthOptions): AuthService {
         const me = await currentSession(meta);
         if (!me) return fail(401, 'unauthorized');
         const name = rawName.normalize('NFC').trim();
-        if (name === '' || [...name].length > 100) return fail(422, 'validation');
+        if (name === '' || [...name].length > 100 || /\p{Cc}/u.test(name)) {
+          return fail(422, 'validation');
+        }
         await db
           .update(schema.authUser)
           .set({ name, updatedAt: now() })

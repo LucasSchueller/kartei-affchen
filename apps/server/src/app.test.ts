@@ -80,7 +80,7 @@ describe('/gesund', () => {
 
   it('answers /api/auth and /api/admin with 503 auth_unconfigured while accounts are off', async () => {
     const app = make();
-    for (const path of ['/api/auth/me', '/api/auth/sign-in', '/api/admin/users']) {
+    for (const path of ['/api/auth/me', '/api/auth/sign-in', '/api/admin', '/api/admin/users']) {
       const res = await app.request(path);
       expect([path, res.status, await res.json()]).toEqual([
         path,

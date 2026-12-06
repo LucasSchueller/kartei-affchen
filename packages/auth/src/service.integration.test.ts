@@ -154,7 +154,13 @@ describe('auth service on Postgres', () => {
     expect(await service.updateProfile('x'.repeat(101), meta(cookie))).toMatchObject({
       status: 422,
     });
+    expect(await service.updateProfile('Na\nme', meta(cookie))).toMatchObject({ status: 422 });
     expect(await service.updateProfile('Name', meta())).toMatchObject({ status: 401 });
+    const bad = await service.register(
+      { email: 'ctrl@example.org', name: 'A\u0000B', password: PASSWORD },
+      meta(),
+    );
+    expect(bad).toMatchObject({ ok: false, status: 422, error: 'validation' });
   });
 
   it('lists sessions without tokens and revokes single and all other sessions', async () => {

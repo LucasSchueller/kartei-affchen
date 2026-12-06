@@ -41,7 +41,7 @@ Der Schalter erlaubt, ein Release auszuliefern, ohne dass Konten live gehen, auc
 | `PATCH /api/auth/profile` | ja | `{ name }` (1 bis 100 Zeichen) | 200 `{ user }` | 401, 422 |
 | `POST /api/auth/delete-account` | ja | `{ password }` | 204, Cookie gelöscht | 401 `invalid_credentials`, 429 `locked` |
 
-`device` ist eine kurze Beschreibung aus dem User-Agent („Safari auf iPhone“, sonst „Unbekanntes Gerät“); iPadOS meldet sich als Mac, das ist hingenommen. Session-Tokens verlassen den Server nie, die Liste nutzt `auth_session.id`. Ein Passwort braucht 7 bis 128 Zeichen und darf nicht in der Liste häufiger Passwörter stehen (`weak_password`).
+`device` ist `{ browser: string | null, system: string | null }` aus dem User-Agent (z. B. `Safari`, `iPhone`; `null` wenn unbekannt), die Web-App übersetzt es („Safari auf iPhone“). `lastActiveAt` ist grob: der Wert ändert sich nur bei der gleitenden Verlängerung der Sitzung (höchstens einmal pro Tag). Namen dürfen keine Steuerzeichen enthalten (422 `validation`). iPadOS meldet sich als Mac, das ist hingenommen. Session-Tokens verlassen den Server nie, die Liste nutzt `auth_session.id`. Ein Passwort braucht 7 bis 128 Zeichen und darf nicht in der Liste häufiger Passwörter stehen (`weak_password`).
 
 ## Abläufe
 

@@ -113,15 +113,15 @@ describe('/api/auth routes on Postgres', () => {
     const list = await h.call('GET', '/api/auth/sessions', { cookie: reg.cookie });
     const sessions = list.json['sessions'] as Array<Record<string, unknown>>;
     expect(sessions).toHaveLength(2);
-    expect(sessions.map((s) => s['device']).sort()).toEqual([
-      'Safari auf iPhone',
-      'Unbekanntes Gerät',
-    ]);
+    expect(sessions.map((s) => s['device'])).toContainEqual({
+      browser: 'Safari',
+      system: 'iPhone',
+    });
     expect(Object.keys(sessions[0] ?? {}).sort()).toEqual(
       ['createdAt', 'current', 'device', 'expiresAt', 'id', 'lastActiveAt'].sort(),
     );
     const other = sessions.find((s) => s['current'] === false);
-    expect(other?.['device']).toBe('Safari auf iPhone');
+    expect(other?.['device']).toEqual({ browser: 'Safari', system: 'iPhone' });
 
     // Only own sessions: a foreign or unknown id is 404, the current one cannot be revoked here.
     expect(
@@ -193,6 +193,11 @@ describe('/api/auth routes on Postgres', () => {
         expect([path, res.status, res.json['error']]).toEqual([path, 422, 'validation']);
       }
     }
+  });
+
+  it('rejects names with control characters before any session check', async () => {
+    const res = await h.call('PATCH', '/api/auth/profile', { body: { name: 'a\nb' } });
+    expect([res.status, res.json['error']]).toEqual([422, 'validation']);
   });
 
   it('refuses a foreign Origin, a missing Origin and a wrong content type', async () => {

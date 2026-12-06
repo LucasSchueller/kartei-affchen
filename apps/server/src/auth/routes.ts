@@ -16,7 +16,11 @@ export interface AuthRoutesOptions {
 const email = z.string().max(254);
 const password = z.string().max(1024);
 const token = z.string().min(1).max(512);
-const name = z.string().max(400);
+// No control characters (newlines, NUL ...): the name ends up in mails and lists.
+const name = z
+  .string()
+  .max(400)
+  .refine((s) => !/\p{Cc}/u.test(s));
 
 const bodies = {
   signIn: z.strictObject({ email, password }),
