@@ -113,10 +113,9 @@ describe('htmlToMarkdown: untrusted input', () => {
   });
 
   it('keeps the text of absurdly nested markup instead of crashing', () => {
-    for (const depth of [150, 50000]) {
-      const r = htmlToMarkdown(`${'<div><b>'.repeat(depth)}tief${'</b></div>'.repeat(depth)}`, o);
-      expect(r.markdown).toContain('tief');
-    }
+    const depth = 150; // 50000 levels run in html.perf.test.ts
+    const r = htmlToMarkdown(`${'<div><b>'.repeat(depth)}tief${'</b></div>'.repeat(depth)}`, o);
+    expect(r.markdown).toContain('tief');
   });
 
   it('survives hostile placeholder characters in the input', () => {

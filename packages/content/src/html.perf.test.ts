@@ -33,4 +33,10 @@ describe('htmlToMarkdown performance', () => {
       expect(large / small).toBeLessThan(9);
     }, 60_000);
   }
+
+  it('keeps the text of 50000 levels of nested markup', () => {
+    const depth = 50000;
+    const r = htmlToMarkdown(`${'<div><b>'.repeat(depth)}tief${'</b></div>'.repeat(depth)}`, o);
+    expect(r.markdown).toContain('tief');
+  }, 60_000);
 });
