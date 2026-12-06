@@ -661,7 +661,10 @@
     "errorReport": "Fehlerbericht",
     "errorReportHint": "Fehler ansehen, kopieren oder herunterladen",
     "sources": "Quellen",
-    "sourcesHint": "Bücher und Skripte, auf die Karten verweisen"
+    "sourcesHint": "Bücher und Skripte, auf die Karten verweisen",
+    "legal": "Rechtliches",
+    "impressum": "Impressum",
+    "datenschutz": "Datenschutzerklärung"
   },
   "account": {
     "backToSettings": "Zurück zu den Einstellungen",
@@ -719,7 +722,60 @@
       "mail_unavailable": "Die Nachricht konnte nicht verschickt werden.",
       "auth_unconfigured": "Konten sind auf diesem Server noch nicht eingerichtet.",
       "validation": "Bitte prüfe deine Eingaben.",
-      "unknown": "Das hat nicht geklappt. Bitte versuche es später noch einmal."
+      "unknown": "Das hat nicht geklappt. Bitte versuche es später noch einmal.",
+      "forbidden": "Dafür fehlt die Berechtigung.",
+      "unauthorized": "Du bist nicht mehr angemeldet."
+    },
+    "manage": "Konto verwalten",
+    "manageHint": "Name, Passwort, Geräte und Löschen",
+    "adminLink": "Verwaltung",
+    "adminHint": "Einladungen und Nutzer",
+    "settings": {
+      "title": "Konto",
+      "profile": {
+        "title": "Name",
+        "save": "Name speichern",
+        "saved": "Name gespeichert."
+      },
+      "password": {
+        "title": "Passwort ändern",
+        "current": "Aktuelles Passwort",
+        "submit": "Passwort ändern",
+        "done": "Passwort geändert. Auf allen anderen Geräten wurdest du abgemeldet."
+      },
+      "sessions": {
+        "title": "Geräte",
+        "intro": "Hier siehst du, wo du angemeldet bist.",
+        "current": "Dieses Gerät",
+        "signOutDevice": "Abmelden",
+        "signOutAll": "Auf allen Geräten abmelden",
+        "lastActive": "Zuletzt aktiv: {{date}}",
+        "deviceBoth": "{{browser}} auf {{system}}",
+        "deviceBrowser": "{{browser}}",
+        "deviceSystem": "{{system}}",
+        "deviceUnknown": "Unbekanntes Gerät",
+        "signOutDeviceNamed": "Abmelden: {{device}}"
+      },
+      "delete": {
+        "open": "Konto löschen",
+        "title": "Konto löschen",
+        "warning": "Dein Konto und alle Daten auf dem Server werden unwiderruflich gelöscht.",
+        "backup": "Auf diesem Gerät bleiben deine Stapel erhalten, sofern du sie unten nicht mitlöschst. Lege vorher ein lokales Backup an, falls es die letzte Kopie ist. Der Export als Datei folgt noch.",
+        "password": "Passwort zur Bestätigung",
+        "confirmLabel": "Tippe „{{word}}“ zur Bestätigung",
+        "confirmWord": "löschen",
+        "alsoLocal": "Auch hier löschen",
+        "alsoLocalHint": "Entfernt auch alle Stapel und Karten auf diesem Gerät.",
+        "cancel": "Abbrechen",
+        "submit": "Konto endgültig löschen",
+        "wiping": "Daten auf diesem Gerät werden gelöscht …",
+        "blocked": "Bitte andere Tabs mit Kartei-Äffchen schließen. Das Löschen geht danach von selbst weiter.",
+        "wipeFailed": "Dein Konto ist gelöscht, aber die Daten auf diesem Gerät konnten nicht entfernt werden. Sie sind noch da. Versuche es erneut oder lösche die Website-Daten in den Browser-Einstellungen.",
+        "retry": "Erneut versuchen",
+        "done": "Dein Konto ist gelöscht. Die Daten auf diesem Gerät sind erhalten.",
+        "doneWiped": "Dein Konto und alle Daten auf diesem Gerät sind gelöscht.",
+        "restart": "Neu starten"
+      }
     }
   },
   "mascot": {
@@ -786,5 +842,59 @@
     "deleteBodyUsed_one": "Die Quelle verschwindet aus der Liste. {{count}} Karte verweist darauf und zeigt dann „Quelle entfernt“.",
     "deleteBodyUsed_other": "Die Quelle verschwindet aus der Liste. {{count}} Karten verweisen darauf und zeigen dann „Quelle entfernt“.",
     "deleteConfirm": "Löschen"
+  },
+  "admin": {
+    "title": "Verwaltung",
+    "invitations": {
+      "title": "Einladungen",
+      "email": "E-Mail-Adresse der Person",
+      "invite": "Einladen",
+      "empty": "Noch keine Einladungen.",
+      "expires": "gültig bis {{date}}",
+      "status": {
+        "open": "Offen",
+        "used": "Angenommen",
+        "expired": "Abgelaufen",
+        "revoked": "Widerrufen"
+      },
+      "renew": "Erneuern",
+      "revoke": "Widerrufen",
+      "mailed": "Die Einladung wurde per E-Mail verschickt.",
+      "linkReady": "Link für {{email}}. Er wird nur jetzt angezeigt.",
+      "renewFor": "Erneuern: {{email}}",
+      "revokeFor": "Widerrufen: {{email}}"
+    },
+    "users": {
+      "title": "Nutzer",
+      "empty": "Noch keine Nutzer.",
+      "sessions_one": "{{count}} Sitzung",
+      "sessions_other": "{{count}} Sitzungen",
+      "lastActive": "zuletzt aktiv {{date}}",
+      "never": "noch nie angemeldet",
+      "locked": "Gesperrt",
+      "resetLink": "Reset-Link",
+      "revokeSessions": "Sitzungen beenden",
+      "unlock": "Entsperren",
+      "resetMailed": "Der Link wurde per E-Mail verschickt.",
+      "resetReady": "Reset-Link für {{name}}. Er wird nur jetzt angezeigt.",
+      "sessionsEnded": "Sitzungen von {{name}} beendet.",
+      "unlocked": "{{name}} ist entsperrt.",
+      "resetLinkFor": "Reset-Link: {{name}}",
+      "revokeSessionsFor": "Sitzungen beenden: {{name}}",
+      "unlockFor": "Entsperren: {{name}}"
+    },
+    "link": {
+      "copy": "Link kopieren",
+      "copied": "Link kopiert.",
+      "field": "Link"
+    }
+  },
+  "legal": {
+    "back": "Zurück zu den Einstellungen",
+    "impressum": "Impressum",
+    "datenschutz": "Datenschutzerklärung",
+    "loading": "Wird geladen …",
+    "missing": "Noch nicht hinterlegt",
+    "offline": "Der Text kann gerade nicht geladen werden. Sobald du wieder online bist, erscheint er hier."
   }
 }
