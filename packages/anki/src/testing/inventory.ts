@@ -25,13 +25,13 @@ export function notetypeClass(nt: AnkiNotetype): string {
 const SHAPE_RE = /image-occlusion:([a-z]+)((?::[a-z]+=[^:}]*)*)/gi;
 const NUM_PROPS = new Set(['left', 'top', 'width', 'height', 'rx', 'ry']);
 
+/** Fixed list: anything else is counted as `other` so field text never becomes a key. */
+const KNOWN_SHAPES = new Set(['rect', 'ellipse', 'polygon', 'text']);
+
 function inventoryNativeOcclusion(out: Inventory, text: string): void {
   for (const m of text.matchAll(SHAPE_RE)) {
-    const kind =
-      (m[1] ?? '')
-        .toLowerCase()
-        .replace(/[^a-z]/g, '')
-        .slice(0, 12) || 'unknown';
+    const raw = (m[1] ?? '').toLowerCase();
+    const kind = KNOWN_SHAPES.has(raw) ? raw : 'other';
     bump(out, `io.native.shapes.${kind}`);
     let big = false;
     let hasOi = false;

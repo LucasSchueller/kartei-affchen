@@ -73,6 +73,22 @@ describe('inventory privacy', () => {
     for (const m of mediaNames) expect(text).not.toContain(m);
   });
 
+  it('counts unknown occlusion shape kinds as other', async () => {
+    const col = await read('apkg-anki21b');
+    const io = col.notetypes.find((t) => t.isImageOcclusion);
+    for (const n of col.notes) {
+      if (n.notetypeId === io?.id) {
+        n.fields[0] =
+          '{{c1::image-occlusion:geheimform:left=.1}}{{c2::image-occlusion:rect:left=.1}}';
+      }
+    }
+    const inv = inventory(col, 1);
+    const text = formatInventory(inv);
+    expect(text).not.toContain('geheimform');
+    expect(inv['io.native.shapes.other']).toBe(2);
+    expect(inv['io.native.shapes.rect']).toBe(2);
+  });
+
   it('uses only numbers and short fixed strings as values', async () => {
     const inv = inventory(await read('apkg-anki21'), 1);
     for (const v of Object.values(inv)) {
