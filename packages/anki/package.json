@@ -20,7 +20,8 @@
     "lint": "eslint .",
     "test": "vitest run --root . --config ../../vitest.config.unit.ts --passWithNoTests",
     "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests",
-    "fixtures": "tsc -p tsconfig.build.json && node dist/testing/cli.js .fixtures"
+    "fixtures": "tsc -p tsconfig.build.json && node dist/testing/cli.js .fixtures",
+    "inventory": "tsc -p tsconfig.build.json && node dist/testing/inventory-cli.js"
   },
   "dependencies": {
     "fflate": "^0.8.3",
