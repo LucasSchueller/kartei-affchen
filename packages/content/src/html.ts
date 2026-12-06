@@ -1,0 +1,361 @@
+import type { Element, ElementContent, Nodes, Root, RootContent } from 'hast';
+import rehypeParse from 'rehype-parse';
+import rehypeRemark from 'rehype-remark';
+import remarkGfm from 'remark-gfm';
+import remarkStringify from 'remark-stringify';
+import { unified } from 'unified';
+import { stripReserved } from './cloze.js';
+
+/** Options for {@link htmlToMarkdown}. */
+export interface HtmlToMarkdownOptions {
+  /** Maps an `<img src>` / `[sound:]` file name to a media id; `null` = missing. */
+  resolveMedia(name: string): string | null;
+}
+
+/** Counters for the import report, never content. */
+export interface HtmlDropped {
+  color: number;
+  font: number;
+  underline: number;
+  script: number;
+  unknownTag: number;
+  svg: number;
+}
+
+export interface HtmlToMarkdownResult {
+  markdown: string;
+  dropped: HtmlDropped;
+  /** Names that `resolveMedia` could not resolve (each name once). */
+  missingMedia: string[];
+}
+
+// Private-use placeholders outside the range `stripReserved` owns (U+E000..U+E0FF).
+const OPEN = '';
+const CLOSE = '';
+const MATH_A = '';
+const MATH_B = '';
+const OWN_RE = /[-]/g;
+const CLOZE_OPEN_RE = /^\{\{c(\d+)::/;
+
+const KEEP = new Set([
+  'p', 'div', 'br', 'hr', 'b', 'strong', 'i', 'em', 's', 'del', 'strike', 'code', 'pre',
+  'blockquote', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'img', 'sub', 'sup',
+]); // prettier-ignore
+// Removed with their content: anything that can run code, load resources or hold form state.
+const DROP_ALL = new Set([
+  'script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'select',
+  'textarea', 'noscript', 'template', 'head', 'title', 'meta', 'link', 'base', 'audio',
+  'video', 'canvas', 'applet', 'frame', 'frameset', 'math', 'svg', 'option', 'datalist',
+  'dialog', 'map',
+]); // prettier-ignore
+const SCRIPTY = new Set([
+  'script',
+  'style',
+  'iframe',
+  'object',
+  'embed',
+  'applet',
+  'frame',
+  'frameset',
+]);
+const TABLE_PARTS = new Set(['table', 'thead', 'tbody', 'tfoot', 'tr']);
+const INLINE_FORMAT = new Set(['b', 'strong', 'i', 'em', 's', 'del', 'strike']);
+const BLOCK = new Set([
+  'p', 'div', 'hr', 'pre', 'blockquote', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot',
+  'tr', 'th', 'td', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+]); // prettier-ignore
+/** Nesting beyond this is flattened to text (keeps recursion in the converter bounded). */
+const MAX_DEPTH = 100;
+const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+const SUB: Record<string, string> = {
+  '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
+  '+': '₊', '-': '₋', '=': '₌', '(': '₍', ')': '₎',
+}; // prettier-ignore
+const SUP: Record<string, string> = {
+  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
+  '+': '⁺', '-': '⁻', '=': '⁼', '(': '⁽', ')': '⁾',
+}; // prettier-ignore
+const SOUND_RE = /\[sound:([^\]]{0,300})\]/g;
+const MATH_RE = /\\\(([\s\S]{0,4000}?)\\\)|\\\[([\s\S]{0,4000}?)\\\]/g;
+const CONTROL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+
+function decodeBasic(s: string): string {
+  return s.replace(/&(lt|gt|amp|nbsp|quot|apos|#39|#160);/gi, (_, e: string) => {
+    switch (e.toLowerCase()) {
+      case 'lt': return '<';
+      case 'gt': return '>';
+      case 'amp': return '&';
+      case 'quot': return '"';
+      case 'nbsp': case '#160': return ' ';
+      default: return "'";
+    }
+  }); // prettier-ignore
+}
+
+/**
+ * Swaps MathJax spans for placeholders (kept literal) and the delimiters of clozes for
+ * placeholders (their content stays normal HTML, so formatting inside a cloze survives).
+ */
+function protect(html: string): { html: string; math: string[] } {
+  const math: string[] = [];
+  const withMath = html.replace(MATH_RE, (_m, a: string | undefined, b: string | undefined) => {
+    const inner = decodeBasic((a ?? b ?? '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ''));
+    math.push(a !== undefined ? `\\(${inner}\\)` : `\\[${inner}\\]`);
+    return `${MATH_A}${math.length - 1}${MATH_B}`;
+  });
+  let out = '';
+  let depth = 0;
+  for (let i = 0; i < withMath.length;) {
+    const ch = withMath[i];
+    const open = ch === '{' ? CLOZE_OPEN_RE.exec(withMath.slice(i, i + 24)) : null;
+    if (open) {
+      out += `${OPEN}${open[1]}${OPEN}`;
+      depth++;
+      i += open[0].length;
+    } else if (depth > 0 && ch === '}' && withMath[i + 1] === '}') {
+      out += CLOSE;
+      depth--;
+      i += 2;
+    } else {
+      out += ch;
+      i++;
+    }
+  }
+  return { html: out, math };
+}
+
+function restore(md: string, math: string[]): string {
+  return md
+    .replace(new RegExp(`${OPEN}(\\d+)${OPEN}`, 'g'), '{{c$1::')
+    .replace(new RegExp(CLOSE, 'g'), '}}')
+    .replace(new RegExp(`${MATH_A}(\\d+)${MATH_B}`, 'g'), (_, n: string) => math[Number(n)] ?? '');
+}
+
+function safeDecode(name: string): string {
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name; // malformed escape: the raw name is the best guess
+  }
+}
+
+function textOf(n: Nodes): string {
+  // Iterative: input depth is attacker-controlled.
+  let out = '';
+  const stack: Nodes[] = [n];
+  while (stack.length > 0) {
+    const cur = stack.pop() as Nodes;
+    if (cur.type === 'text') out += cur.value;
+    else if ('children' in cur)
+      for (let i = cur.children.length - 1; i >= 0; i--) stack.push(cur.children[i] as Nodes);
+  }
+  return out;
+}
+
+function str(v: unknown): string {
+  return typeof v === 'string' ? v : Array.isArray(v) ? v.join(' ') : '';
+}
+
+/** Moves an inline format inside block children (`<b><div>a</div></b>`), keeping block borders. */
+function wrapInline(tag: string, nodes: ElementContent[]): ElementContent[] {
+  const out: ElementContent[] = [];
+  let run: ElementContent[] = [];
+  const flush = (): void => {
+    if (run.some((n) => n.type !== 'text' || n.value.trim() !== '')) out.push(el(tag, {}, run));
+    else out.push(...run);
+    run = [];
+  };
+  for (const n of nodes) {
+    if (n.type === 'element' && BLOCK.has(n.tagName)) {
+      flush();
+      out.push({ ...n, children: wrapInline(tag, n.children) });
+    } else run.push(n);
+  }
+  flush();
+  return out;
+}
+
+const el = (
+  tagName: string,
+  properties: Element['properties'],
+  children: ElementContent[],
+): Element => ({
+  type: 'element',
+  tagName,
+  properties,
+  children,
+});
+const text = (value: string): ElementContent => ({ type: 'text', value });
+
+/** Whitelist rebuild of the parsed tree: known tags only, attributes limited to `href`/`src`. */
+function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; missing: string[] } {
+  const dropped: HtmlDropped = {
+    color: 0,
+    font: 0,
+    underline: 0,
+    script: 0,
+    unknownTag: 0,
+    svg: 0,
+  };
+  const missing = new Set<string>();
+  const miss = (name: string): void => {
+    missing.add(name.length > 200 ? `${name.slice(0, 200)}…` : name);
+  };
+  const resolve = (name: string): string | null => {
+    if (SCHEME_RE.test(name)) return null;
+    const decoded = safeDecode(name);
+    return o.resolveMedia(decoded) ?? (decoded === name ? null : o.resolveMedia(name));
+  };
+
+  function sounds(value: string): ElementContent[] {
+    const out: ElementContent[] = [];
+    let last = 0;
+    for (const m of value.matchAll(SOUND_RE)) {
+      const name = (m[1] ?? '').trim();
+      if (m.index > last) out.push(text(value.slice(last, m.index)));
+      const id = name ? resolve(name) : null;
+      if (id === null) {
+        miss(name);
+        out.push(text(`[Audio fehlt: ${name}]`));
+      } else {
+        out.push(el('a', { href: `media:${id}` }, [text(`Audio: ${name}`)]));
+      }
+      last = m.index + m[0].length;
+    }
+    if (last < value.length) out.push(text(value.slice(last)));
+    return out;
+  }
+
+  function kids(nodes: RootContent[], inCell: boolean): ElementContent[] {
+    return nodes.flatMap((n) => node(n, inCell));
+  }
+
+  let depth = 0;
+  function node(n: RootContent, inCell: boolean): ElementContent[] {
+    if (n.type === 'element' && depth >= MAX_DEPTH) {
+      // Absurd nesting is hostile or broken; keep the text, drop the structure.
+      const t = textOf(n);
+      return t ? [text(t)] : [];
+    }
+    depth++;
+    try {
+      return nodeInner(n, inCell);
+    } finally {
+      depth--;
+    }
+  }
+
+  function nodeInner(n: RootContent, inCell: boolean): ElementContent[] {
+    if (n.type === 'text') {
+      return sounds(n.value.replace(/ /g, ' ').replace(CONTROL_RE, ''));
+    }
+    if (n.type !== 'element') return []; // comments, doctype, raw
+    const tag = n.tagName;
+    const p = n.properties;
+    if (tag === 'svg') {
+      dropped.svg++;
+      return [];
+    }
+    if (DROP_ALL.has(tag)) {
+      if (SCRIPTY.has(tag)) dropped.script++;
+      else dropped.unknownTag++;
+      return [];
+    }
+    if (!KEEP.has(tag)) {
+      // Content stays, the tag goes.
+      if (tag === 'font') {
+        dropped.font++;
+        if (p.color) dropped.color++;
+      } else if (tag === 'u') dropped.underline++;
+      else if (tag === 'span') {
+        if (/(^|;)\s*(background(-color)?|color)\s*:/i.test(str(p.style))) dropped.color++;
+      } else dropped.unknownTag++;
+      return kids(n.children, inCell);
+    }
+    switch (tag) {
+      case 'br':
+        return inCell ? [text(' ')] : [el('br', {}, [])];
+      case 'hr':
+        return [el('hr', {}, [])];
+      case 'sub':
+      case 'sup': {
+        const t = textOf(n);
+        const map = tag === 'sub' ? SUB : SUP;
+        if (t !== '' && [...t].every((c) => c in map))
+          return [text([...t].map((c) => map[c]).join(''))];
+        return kids(n.children, inCell);
+      }
+      case 'img': {
+        const src = str(p.src).trim();
+        const id = src ? resolve(src) : null;
+        if (id === null) {
+          const name = src.startsWith('data:') ? 'data-URI' : src;
+          miss(name);
+          return [text(`[Bild fehlt: ${name.slice(0, 200)}]`)];
+        }
+        return [el('img', { src: `media:${id}`, alt: '' }, [])];
+      }
+      case 'a': {
+        const href = str(p.href).replace(/[\u0000- \u007F-\u009F]/g, '');
+        if (!/^(https?:|mailto:)/i.test(href)) return kids(n.children, inCell);
+        return [el('a', { href }, kids(n.children, inCell))];
+      }
+      default: {
+        const cell = inCell || tag === 'td' || tag === 'th';
+        let children = kids(n.children, cell);
+        if (TABLE_PARTS.has(tag)) children = children.filter((c) => c.type === 'element');
+        const name = tag === 'strike' ? 'del' : tag;
+        if (
+          INLINE_FORMAT.has(tag) &&
+          children.some((c) => c.type === 'element' && BLOCK.has(c.tagName))
+        ) {
+          return wrapInline(name, children);
+        }
+        return [el(name, {}, children)];
+      }
+    }
+  }
+
+  root.children = kids(root.children, false);
+  return { dropped, missing: [...missing] };
+}
+
+const parser = unified().use(rehypeParse, { fragment: true });
+const printer = unified().use(rehypeRemark).use(remarkGfm).use(remarkStringify, {
+  bullet: '-',
+  emphasis: '*',
+  strong: '*',
+  fences: true,
+  listItemIndent: 'one',
+  rule: '-',
+});
+
+/**
+ * Converts untrusted Anki field HTML to Markdown without a DOM (runs in Workers).
+ * Cloze syntax and MathJax stay literal; nothing executable survives.
+ */
+export function htmlToMarkdown(html: string, o: HtmlToMarkdownOptions): HtmlToMarkdownResult {
+  const { html: safeIn, math } = protect(stripReserved(html).replace(OWN_RE, ''));
+  let result: ReturnType<typeof clean> = {
+    dropped: { color: 0, font: 0, underline: 0, script: 0, unknownTag: 0, svg: 0 },
+    missing: [],
+  };
+  let tree: Root;
+  try {
+    tree = parser.parse(safeIn);
+    result = clean(tree, o);
+  } catch {
+    // The parser recurses per nesting level and overflows on hostile depth: keep the text only.
+    const flat = decodeBasic(safeIn.replace(/<[^<>]*>/g, ' ').replace(/[ \t]{2,}/g, ' '));
+    tree = { type: 'root', children: [el('p', {}, [text(flat)])] };
+    result.dropped.unknownTag++;
+  }
+  let md = String(printer.stringify(printer.runSync(tree)));
+  // Anki text that happens to look like our extensions stays plain text.
+  md = md.replace(/\[\[/g, '\\[\\[').replace(/:::/g, ':\\::');
+  md = restore(md, math)
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return { markdown: md, dropped: result.dropped, missingMedia: result.missing };
+}
