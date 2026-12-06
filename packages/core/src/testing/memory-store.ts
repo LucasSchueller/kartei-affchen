@@ -1,5 +1,6 @@
-import { KarteiError } from '../errors.js';
+import { KarteiError, toKarteiError } from '../errors.js';
 import { cardIdFor, newId, nowIso } from '../ids.js';
+import { parseImportBatch } from '../importBatch.js';
 import { canMoveDeck, descendantIds, buildDeckTree } from '../tree.js';
 import { positionBetween } from '../positions.js';
 import {
@@ -360,6 +361,78 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         return Promise.resolve(user);
       },
       getDeviceId: () => Promise.resolve((deviceId ??= newId())),
+    },
+    importWriter: {
+      findNotes: ({ externalIds, ids }) => {
+        const ext = new Set(externalIds);
+        const want = new Set(ids);
+        return Promise.resolve(
+          [...notes.values()].filter(
+            (n) => want.has(n.id) || (n.externalId !== undefined && ext.has(n.externalId)),
+          ),
+        );
+      },
+      findDecks: (ids) => Promise.resolve(ids.flatMap((id) => decks.get(id) ?? [])),
+      listCardsByNotes: (noteIds) => {
+        const want = new Set(noteIds);
+        return Promise.resolve([...cards.values()].filter((c) => want.has(c.noteId)));
+      },
+      listLogsByCards: (cardIds) => {
+        const want = new Set(cardIds);
+        return Promise.resolve([...logs.values()].filter((l) => want.has(l.cardId)));
+      },
+      commit: (batch) => {
+        let parsed;
+        try {
+          parsed = parseImportBatch(batch);
+        } catch (e) {
+          return Promise.reject(toKarteiError(e));
+        }
+        // validated up front and map writes cannot fail: all or nothing
+        for (const p of parsed.presets ?? []) presets.set(p.id, p);
+        for (const s of parsed.sources ?? []) sources.set(s.id, s);
+        for (const d of parsed.decks ?? []) decks.set(d.id, d);
+        for (const n of parsed.notes ?? []) notes.set(n.id, n);
+        for (const c of parsed.cards ?? []) cards.set(c.id, c);
+        let logsAdded = 0;
+        let logsSkipped = 0;
+        for (const l of parsed.logs ?? []) {
+          if (logs.has(l.id)) logsSkipped++;
+          else {
+            logs.set(l.id, l);
+            logsAdded++;
+          }
+        }
+        if (parsed.settings) user = parsed.settings;
+        changed();
+        return Promise.resolve({ logsAdded, logsSkipped });
+      },
+    },
+    exportReader: {
+      pageNotes: (after, limit) =>
+        Promise.resolve(
+          [...notes.values()]
+            .filter((n) => after === null || n.id > after)
+            .sort((a, b) => (a.id < b.id ? -1 : 1))
+            .slice(0, limit),
+        ),
+      pageLogs: (after, limit) =>
+        Promise.resolve(
+          [...logs.values()]
+            .filter(
+              (l) => after === null || l.at > after.at || (l.at === after.at && l.id > after.id),
+            )
+            .sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1))
+            .slice(0, limit),
+        ),
+      listCardsByNotes: (noteIds) => {
+        const want = new Set(noteIds);
+        return Promise.resolve([...cards.values()].filter((c) => want.has(c.noteId)));
+      },
+      listDecks: () => Promise.resolve([...decks.values()]),
+      listPresets: () => Promise.resolve([...presets.values()]),
+      listSources: () => Promise.resolve([...sources.values()]),
+      listMedia: () => Promise.resolve([...media.values()]),
     },
     live: <T>(query: () => Promise<T>): Subscribable<T> => ({
       subscribe(o) {

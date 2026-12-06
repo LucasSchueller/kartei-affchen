@@ -566,6 +566,96 @@ describe('error translation', () => {
     store.close();
   });
 
+  it('import commit is atomic: a quota error while appending logs leaves nothing of the block', async () => {
+    const idb = new IDBFactory();
+    const store = await open(idb);
+    const t = '2026-01-01T00:00:00.000Z';
+    const deck = {
+      id: newId(),
+      parentId: null,
+      name: 'D',
+      position: 'a0',
+      presetId: null,
+      archived: false,
+      createdAt: t,
+      updatedAt: t,
+      deletedAt: null,
+    };
+    const note = { ...baseNote(deck.id), id: newId(), createdAt: t, updatedAt: t, deletedAt: null };
+    const schedule = {
+      due: t,
+      lastReview: null,
+      stability: 0,
+      difficulty: 0,
+      state: 0,
+      status: 'new' as const,
+      reps: 0,
+      lapses: 0,
+      scheduledDays: 0,
+      learningStep: 0,
+    };
+    const card = {
+      id: cardIdFor(note.id, 'fwd'),
+      noteId: note.id,
+      ordinal: 1,
+      position: 'a0',
+      schedule,
+      suspended: false,
+      createdAt: t,
+      updatedAt: t,
+      deletedAt: null,
+    };
+    const log = (): ReviewLog => ({
+      id: newId(),
+      cardId: card.id,
+      at: t,
+      rating: 3,
+      durationMs: 0,
+      mode: 'scheduled',
+      countedForFsrs: true,
+      kind: 'review',
+      fsrsBefore: schedule,
+      fsrsAfter: schedule,
+      scheduler: {
+        model: 'FSRS-6',
+        adapter: 1,
+        desiredRetention: 0.9,
+        learningSteps: [],
+        relearningSteps: [],
+        maximumInterval: 36500,
+        enableFuzz: false,
+        weightsId: null,
+      },
+      deviceId: newId(),
+    });
+    const batch = { decks: [deck], notes: [note], cards: [card], logs: [log(), log(), log()] };
+    // the disk fills up when the second log is added, after deck, note and card were written
+    const proto = FakeObjectStore.prototype as { add: (...a: unknown[]) => unknown };
+    const original = proto.add;
+    let logAdds = 0;
+    proto.add = function (this: { name: string }, ...args: unknown[]): unknown {
+      if (this.name === 'reviewLogs' && ++logAdds === 2) {
+        throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+      }
+      return original.apply(this, args);
+    };
+    try {
+      await expect(store.importWriter.commit(batch)).rejects.toMatchObject({
+        code: 'storage_quota',
+      });
+      expect(logAdds).toBe(2);
+    } finally {
+      proto.add = original;
+    }
+    expect(await store.importWriter.findDecks([deck.id])).toEqual([]);
+    expect(await store.importWriter.findNotes({ externalIds: [], ids: [note.id] })).toEqual([]);
+    expect(await store.importWriter.listCardsByNotes([note.id])).toEqual([]);
+    expect(await store.importWriter.listLogsByCards([card.id])).toEqual([]);
+    // the same block can be written once space is back
+    expect(await store.importWriter.commit(batch)).toEqual({ logsAdded: 3, logsSkipped: 0 });
+    store.close();
+  });
+
   it('translates invalid data to validation without leaking content, also outside rw', async () => {
     const idb = new IDBFactory();
     const store = await open(idb);
