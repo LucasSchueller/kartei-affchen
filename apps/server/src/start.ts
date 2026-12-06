@@ -3,9 +3,12 @@ import { createAuth, createSmtpMailer, type AuthService } from '@kartei/auth';
 import { checkDatabase, createDb, runMigrations } from '@kartei/db';
 import type { Logger } from '@kartei/log';
 import { createApp } from './app.js';
+import { adminRoutes } from './admin/routes.js';
 import { createAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
+import { legalRoutes } from './legal.js';
 import { migrationLogger, silentLogger } from './logging.js';
+import { startMaintenance } from './maintenance.js';
 import { defaultWebRoot } from './web-root.js';
 
 export interface StartOptions {
@@ -73,19 +76,18 @@ export async function startServer(
     webRoot: options.webRoot ?? defaultWebRoot(),
     log,
     accounts: auth !== null,
-    ...(auth === null
-      ? {}
-      : {
-          configure: (a) => {
-            a.route(
-              '/',
-              createAuthRoutes(auth, {
-                registrationMode: config.registrationMode,
-                mail: config.smtpUrl !== undefined,
-              }),
-            );
-          },
+    configure: (a) => {
+      a.route('/', legalRoutes(config.legal));
+      if (auth === null) return;
+      a.route(
+        '/',
+        createAuthRoutes(auth, {
+          registrationMode: config.registrationMode,
+          mail: config.smtpUrl !== undefined,
         }),
+      );
+      a.route('/', adminRoutes(auth));
+    },
     ...(options.databaseTimeoutMs === undefined
       ? {}
       : { databaseTimeoutMs: options.databaseTimeoutMs }),
@@ -99,10 +101,12 @@ export async function startServer(
       });
       server.once('error', reject);
     });
+    const maintenance = auth === null ? null : startMaintenance(auth, log.child({ scope: 'auth' }));
     return {
       port,
       pool,
       async close() {
+        maintenance?.stop();
         await new Promise<void>((resolve) => {
           server.close(() => {
             resolve();

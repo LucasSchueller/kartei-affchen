@@ -1,12 +1,14 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createAuth, type AuthService, type PasswordHasher } from '@kartei/auth';
+import { createAuth, type AuthService, type Mailer, type PasswordHasher } from '@kartei/auth';
 import { createDb } from '@kartei/db';
 import { createTestDatabase, type TestDatabase } from '@kartei/db/testing';
 import type { Hono } from 'hono';
 import { createApp, type AppEnv } from '../app.js';
 import { createServerLogger } from '../logging.js';
+import { adminRoutes } from '../admin/routes.js';
+import { legalRoutes } from '../legal.js';
 import { createAuthRoutes } from './routes.js';
 
 export const BASE = 'http://localhost:3000';
@@ -57,6 +59,10 @@ export interface HarnessOptions {
   trustedProxies?: string[];
   hasher?: PasswordHasher;
   adminEmails?: string[];
+  /** Mail path: `stub` (default, reset mails land in `resetMails`), `none` (links only) or a mailer. */
+  mail?: 'stub' | 'none' | Mailer;
+  /** Operator legal texts; default none. */
+  legal?: { imprint: string | null; privacy: string | null };
   configure?: (
     app: Hono<AppEnv>,
     h: { auth: AuthService; db: ReturnType<typeof createDb>['db'] },
@@ -92,10 +98,16 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
     adminEmails: options.adminEmails ?? ['admin@example.org'],
     log: log.child({ scope: 'auth' }),
     mediaDir: join(dir, 'media'),
-    sendResetLink: (to) => {
-      resetMails.push(to);
-      return Promise.resolve();
-    },
+    ...(options.mail === undefined || options.mail === 'stub'
+      ? {
+          sendResetLink: (to: { email: string; link: string }) => {
+            resetMails.push(to);
+            return Promise.resolve();
+          },
+        }
+      : options.mail === 'none'
+        ? { sendResetLink: null }
+        : { mailer: options.mail }),
     ...(options.hasher ? { hasher: options.hasher } : {}),
   });
 
@@ -111,6 +123,8 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
     getRemoteAddress: () => peer,
     configure: (a) => {
       a.route('/', createAuthRoutes(auth, { registrationMode: 'open', mail: false }));
+      a.route('/', adminRoutes(auth));
+      a.route('/', legalRoutes(options.legal ?? { imprint: null, privacy: null }));
       options.configure?.(a, { auth, db: runtime.db });
     },
   });

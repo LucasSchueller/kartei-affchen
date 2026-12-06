@@ -52,7 +52,7 @@ function ruleFor(path: string) {
 }
 
 /** Parses the JSON body with a schema; null means 422 `validation`. */
-async function parse<S extends z.ZodType>(c: Ctx, schema: S): Promise<z.infer<S> | null> {
+export async function parse<S extends z.ZodType>(c: Ctx, schema: S): Promise<z.infer<S> | null> {
   let raw: unknown;
   try {
     raw = await c.req.json();
@@ -63,7 +63,7 @@ async function parse<S extends z.ZodType>(c: Ctx, schema: S): Promise<z.infer<S>
   return parsed.success ? parsed.data : null;
 }
 
-const invalid = (c: Ctx) => c.json({ error: 'validation' }, 422);
+export const invalid = (c: Ctx) => c.json({ error: 'validation' }, 422);
 
 /** `Set-Cookie` lines hold the session token: they only ever go into response headers. */
 function setCookies(c: Ctx, lines: readonly string[]): void {
@@ -71,7 +71,7 @@ function setCookies(c: Ctx, lines: readonly string[]): void {
 }
 
 /** Answers a service result: error JSON with `Retry-After`, or `onOk` with the cookies set. */
-function answer<T>(
+export function answer<T>(
   c: Ctx,
   result: AuthResult<T>,
   onOk: (value: T) => Response,
@@ -94,7 +94,7 @@ function answer<T>(
   return onOk(result.value);
 }
 
-const noContent = (c: Ctx) => c.body(null, 204);
+export const noContent = (c: Ctx) => c.body(null, 204);
 
 /** `/api/auth/*` (docs/konten.md). Registered only when accounts are switched on. */
 export function createAuthRoutes(auth: AuthService, options: AuthRoutesOptions): Hono<AppEnv> {

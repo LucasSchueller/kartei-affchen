@@ -29,6 +29,7 @@ export {
   AuthInternalError,
   createAuth,
   type AdminService,
+  type AdminUserView,
   type AuthErrorCode,
   type AuthOptions,
   type AuthResult,

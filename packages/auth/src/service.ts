@@ -114,12 +114,38 @@ export interface InvitationOutcome {
   mailed: boolean;
 }
 
+export interface AdminUserView {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: string;
+  /** Number of unexpired sessions. */
+  sessions: number;
+  lastActiveAt: string | null;
+  locked: boolean;
+}
+
 export interface AdminService {
+  listUsers(): Promise<AdminUserView[]>;
+  /**
+   * Reset link for an account: mailed if a mail sender exists (then `link` is null). Null if
+   * unknown, `'forbidden'` for admin accounts (those are reset with the command line only).
+   * Admin actions are logged with `{ actorId, targetId }` (null actor: command line), never
+   * addresses, links or tokens.
+   */
+  resetLinkFor(
+    id: string,
+    actorId: string | null,
+  ): Promise<{ link: string | null; mailed: boolean } | 'forbidden' | null>;
+  /** Ends all sessions of the account; false if it does not exist. */
+  revokeUserSessions(id: string, actorId: string | null): Promise<boolean>;
+  /** Lifts the sign-in lock of the account (by id or address); false if it does not exist. */
+  unlockUser(target: { id: string } | { email: string }, actorId: string | null): Promise<boolean>;
   listInvitations(): Promise<InvitationView[]>;
   createInvitation(email: string, createdBy: string | null): Promise<AuthResult<InvitationOutcome>>;
-  renewInvitation(id: string): Promise<AuthResult<InvitationOutcome>>;
+  renewInvitation(id: string, actorId?: string | null): Promise<AuthResult<InvitationOutcome>>;
   /** False when the invitation does not exist or is already used or revoked. */
-  revokeInvitation(id: string): Promise<boolean>;
+  revokeInvitation(id: string, actorId?: string | null): Promise<boolean>;
 }
 
 export interface AuthService {
@@ -381,7 +407,94 @@ export function createAuth(o: AuthOptions): AuthService {
     return ok({ invitation, link, mailed: false });
   }
 
+  async function findUser(
+    target: { id: string } | { email: string },
+  ): Promise<{ id: string; email: string } | null> {
+    if ('id' in target && !UUID.test(target.id)) return null;
+    const rows = await db
+      .select({ id: schema.authUser.id, email: schema.authUser.email })
+      .from(schema.authUser)
+      .where(
+        'id' in target
+          ? eq(schema.authUser.id, target.id)
+          : eq(schema.authUser.email, normEmail(target.email)),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
   const admin: AdminService = {
+    async listUsers() {
+      const users = await db
+        .select({
+          id: schema.authUser.id,
+          email: schema.authUser.email,
+          name: schema.authUser.name,
+          createdAt: schema.authUser.createdAt,
+        })
+        .from(schema.authUser)
+        .orderBy(schema.authUser.createdAt);
+      const t = now();
+      const stats = await db
+        .select({
+          userId: schema.authSession.userId,
+          sessions: sql<number>`count(*)::int`,
+          lastActiveAt: sql<Date | null>`max(${schema.authSession.updatedAt})`,
+        })
+        .from(schema.authSession)
+        .where(sql`${schema.authSession.expiresAt} > ${t.toISOString()}::timestamptz`)
+        .groupBy(schema.authSession.userId);
+      const byUser = new Map(stats.map((r) => [r.userId, r]));
+      return Promise.all(
+        users.map(async (u) => {
+          const st = byUser.get(u.id);
+          return {
+            id: u.id,
+            email: u.email,
+            name: u.name,
+            createdAt: u.createdAt.toISOString(),
+            sessions: st?.sessions ?? 0,
+            lastActiveAt: st?.lastActiveAt ? new Date(st.lastActiveAt).toISOString() : null,
+            locked: !(await limiter.checkLock(u.email)).allowed,
+          };
+        }),
+      );
+    },
+
+    async resetLinkFor(id, actorId) {
+      const user = await findUser({ id });
+      if (!user) return null;
+      if (admins.has(normEmail(user.email))) return 'forbidden';
+      log.info('admin.reset_link', { actorId, targetId: user.id });
+      const link = await service.createResetLink(user.email);
+      if (link === null) return null;
+      if (sendResetLink) {
+        try {
+          await sendResetLink({ email: user.email, link });
+          return { link: null, mailed: true };
+        } catch {
+          log.error('auth.mail_failed', { kind: 'reset' });
+        }
+      }
+      return { link, mailed: false };
+    },
+
+    async revokeUserSessions(id, actorId) {
+      const user = await findUser({ id });
+      if (!user) return false;
+      log.info('admin.revoke_sessions', { actorId, targetId: user.id });
+      await db.delete(schema.authSession).where(eq(schema.authSession.userId, user.id));
+      return true;
+    },
+
+    async unlockUser(target, actorId) {
+      const user = await findUser(target);
+      if (!user) return false;
+      log.info('admin.unlock', { actorId, targetId: user.id });
+      await limiter.reset(user.email);
+      return true;
+    },
+
     listInvitations: () => invitations.list(),
 
     createInvitation(rawEmail, createdBy) {
@@ -390,11 +503,15 @@ export function createAuth(o: AuthOptions): AuthService {
         if (email.length > 254 || !EMAIL.test(email)) return fail(422, 'validation');
         const created = await invitations.create(email, createdBy);
         if (created === 'taken') return fail(409, 'email_taken');
+        log.info('admin.invitation_create', {
+          actorId: createdBy,
+          targetId: created.invitation.id,
+        });
         return deliverInvitation(created.invitation, created.token);
       });
     },
 
-    renewInvitation(id) {
+    renewInvitation(id, actorId) {
       return guarded(async () => {
         if (!UUID.test(id)) return fail(404, 'not_found');
         const renewed = await invitations.renew(id);
@@ -402,12 +519,18 @@ export function createAuth(o: AuthOptions): AuthService {
         if (renewed === 'used') return fail(410, 'invitation_used');
         if (renewed === 'revoked') return fail(410, 'invitation_invalid');
         if (renewed === 'taken') return fail(409, 'email_taken');
+        log.info('admin.invitation_renew', {
+          actorId: actorId ?? null,
+          targetId: renewed.invitation.id,
+        });
         return deliverInvitation(renewed.invitation, renewed.token);
       });
     },
 
-    async revokeInvitation(id) {
-      return UUID.test(id) && (await invitations.revoke(id));
+    async revokeInvitation(id, actorId) {
+      const revoked = UUID.test(id) && (await invitations.revoke(id));
+      if (revoked) log.info('admin.invitation_revoke', { actorId: actorId ?? null, targetId: id });
+      return revoked;
     },
   };
 
@@ -454,7 +577,7 @@ export function createAuth(o: AuthOptions): AuthService {
     };
   }
 
-  return {
+  const service: AuthService = {
     limiter,
     admin,
 
@@ -758,4 +881,5 @@ export function createAuth(o: AuthOptions): AuthService {
       }
     },
   };
+  return service;
 }

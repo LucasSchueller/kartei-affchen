@@ -1,6 +1,6 @@
 # Konten, Anmeldung und Schnittstelle
 
-Verbindlich bleibt [ADR 0012](adr/0012-konten-und-anmeldung.md). Diese Seite beschreibt, was der Server ab M5 tatsächlich anbietet: Schalter, Schnittstelle `/api/auth/*`, Abläufe und Grenzen. Die Admin-Routen (`/api/admin/*`) und die Kommandozeile kommen mit K6 und werden hier ergänzt.
+Verbindlich bleibt [ADR 0012](adr/0012-konten-und-anmeldung.md). Diese Seite beschreibt, was der Server ab M5 tatsächlich anbietet: Schalter, Schnittstelle `/api/auth/*`, Abläufe und Grenzen. Dazu kommen die Admin-Routen (`/api/admin/*`), die Kommandozeile und der Wartungslauf.
 
 ## Konten ein- und ausschalten
 
@@ -45,13 +45,44 @@ Der Schalter erlaubt, ein Release auszuliefern, ohne dass Konten live gehen, auc
 
 ## Abläufe
 
-**Einladung.** Ein Admin legt eine Einladung für eine Adresse an (7 Tage, einmal verwendbar, widerrufbar, erneuerbar). Mit `SMTP_URL` geht sie per Mail, ohne zeigt der Admin-Bereich den Link einmal zum Kopieren. Der Link steht im Fragment (`/einladung#t=<token>`), die Web-App prüft ihn mit `invitation/check` und schickt das Token bei `register` im Body. Die Adresse stammt aus der Einladung, nicht aus dem Formular. Scheitert die Registrierung (schwaches Passwort), bleibt die Einladung gültig. Admin-Adressen können sich nie ohne Einladung selbst registrieren. Den ersten Admin legt der Server-Koordinator mit der Kommandozeile an (K6).
+**Einladung.** Ein Admin legt eine Einladung für eine Adresse an (7 Tage, einmal verwendbar, widerrufbar, erneuerbar). Mit `SMTP_URL` geht sie per Mail, ohne zeigt der Admin-Bereich den Link einmal zum Kopieren. Der Link steht im Fragment (`/einladung#t=<token>`), die Web-App prüft ihn mit `invitation/check` und schickt das Token bei `register` im Body. Die Adresse stammt aus der Einladung, nicht aus dem Formular. Scheitert die Registrierung (schwaches Passwort), bleibt die Einladung gültig. Admin-Adressen können sich nie ohne Einladung selbst registrieren. Den ersten Admin legt der Betreiber mit der Kommandozeile an (siehe unten).
 
-**Passwort vergessen.** `password/forgot` antwortet immer 202. Mit `SMTP_URL` geht der Link (`/passwort-neu#t=<token>`, 30 Minuten, einmal verwendbar) per Mail an bekannte Adressen, ohne tut der Server nichts, und ein Admin erzeugt den Link (K6). `password/reset` beendet alle Sitzungen und hebt die Sperre auf.
+**Passwort vergessen.** `password/forgot` antwortet immer 202. Mit `SMTP_URL` geht der Link (`/passwort-neu#t=<token>`, 30 Minuten, einmal verwendbar) per Mail an bekannte Adressen, ohne tut der Server nichts, und ein Admin erzeugt den Link (Admin-Bereich oder Kommandozeile). `password/reset` beendet alle Sitzungen und hebt die Sperre auf.
 
 **Konto löschen.** `delete-account` mit Passwort (ein falsches zählt für die Sperre). Konto, Sitzungen und alle Nutzerdaten werden entfernt, das Medienverzeichnis des Nutzers folgt (Wartungslauf holt Fehlschläge nach). Daten auf dem Gerät bleiben, solange der Nutzer nicht ausdrücklich „Auch hier löschen“ wählt.
 
 **Offline.** Keine Funktion der Lernoberfläche setzt ein Konto voraus. 401 heißt nur „abgemeldet“, lokale Daten bleiben unberührt (ADR 0012 Abschnitt 9).
+
+## Admin-Routen, Rechtstexte, Wartung
+
+Alle `/api/admin/*` verlangen eine Sitzung eines Admins (`ADMIN_EMAILS`): 401 ohne Sitzung, 403 `forbidden` für andere. Sie zählen wie die übrigen Routen gegen `auth_ip`.
+
+| Methode und Pfad | Erfolg | Fehler |
+|---|---|---|
+| `GET /api/admin/invitations` | 200 `{ invitations }` | |
+| `POST /api/admin/invitations` `{ email }` | 201 `{ invitation, link, mailed }` | 409 `email_taken` (Konto oder offene Einladung), 422 |
+| `POST /api/admin/invitations/:id/renew` | 200 wie oben | 404, 410, 409 |
+| `DELETE /api/admin/invitations/:id` | 204 | 404 |
+| `GET /api/admin/users` | 200 `{ users: { id, email, name, createdAt, sessions, lastActiveAt, locked }[] }` | |
+| `POST /api/admin/users/:id/reset-link` | 200 `{ link, mailed }` | 404, 403 `forbidden` für Admin-Konten (nur per Kommandozeile) |
+| `POST /api/admin/users/:id/revoke-sessions` | 204 | 404 |
+| `POST /api/admin/users/:id/unlock` | 204 | 404 |
+
+`link` ist `null`, wenn die Mail rausging. Scheitert der Versand, steht `mailed: false` und der Link zum Kopieren in der Antwort. Der Link steht nur in dieser Antwort, die Einladungsliste enthält keine Token.
+
+`GET /api/legal/impressum` und `/api/legal/datenschutz` liefern `{ "markdown": string | null }` (Quelle `LEGAL_IMPRINT(_FILE)`, `LEGAL_PRIVACY(_FILE)`), `null` wenn nichts hinterlegt ist, sonst 404. Sie antworten **auch ohne Konten**.
+
+**Wartungslauf** (nur bei aktiven Konten): beim Start und dann stündlich entfernt der Server abgelaufene Sitzungen, Verifikationen, Zähler, Sperren, alte Einladungen und holt das Löschen von Medienordnern gelöschter Konten nach. Ein Advisory-Lock sorgt dafür, dass bei mehreren Instanzen nur eine läuft.
+
+## Kommandozeile
+
+```
+docker exec <container> node dist/cli.js invite <email>
+docker exec <container> node dist/cli.js reset-link <email>
+docker exec <container> node dist/cli.js unlock <email>
+```
+
+`invite` legt eine Einladung an (7 Tage) und druckt **nur den Link** auf stdout (so entsteht der erste Admin, bevor Konten live gehen: `ADMIN_EMAILS` muss die Adresse enthalten). `reset-link` druckt einen Link zum Zurücksetzen (30 Minuten) für ein vorhandenes Konto, `unlock` hebt die Sperre auf und druckt nichts. Die Kommandozeile verschickt nie Mails und läuft **auch ohne `ACCOUNTS_ENABLED`**, braucht aber `BASE_URL`, `AUTH_SECRET`, `ADMIN_EMAILS` und eine migrierte Datenbank (der Server muss einmal gestartet sein). Exit-Code 0 bei Erfolg, 1 bei Fehlern (unbekanntes Konto, es gibt schon ein Konto oder eine offene Einladung, Datenbank nicht migriert), 2 bei falschem Aufruf. Meldungen enthalten nie Geheimnisse.
 
 ## Für Routen mit Nutzerdaten
 
@@ -59,4 +90,4 @@ Der Schalter erlaubt, ein Release auszuliefern, ohne dass Konten live gehen, auc
 
 ## Prüfung im Image
 
-`pnpm smoke` prüft, dass `@node-rs/argon2` im Image läuft (Hash und Verify mit Argon2id) und dass Konten ohne `ACCOUNTS_ENABLED` auf 503 `auth_unconfigured` stehen.
+`pnpm smoke` prüft, dass `@node-rs/argon2` im Image läuft (Hash und Verify mit Argon2id) und dass Konten ohne `ACCOUNTS_ENABLED` auf 503 `auth_unconfigured` stehen. Außerdem ruft er `docker compose exec app node dist/cli.js invite admin@example.org` auf und erwartet einen Einladungslink.
