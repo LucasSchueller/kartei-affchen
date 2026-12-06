@@ -352,7 +352,7 @@ describe('applyImport (ADR 0016 section 5)', () => {
         const n = clozeNote(id, '{{c1::x}}', 'always', { externalId: `ext-${i}` });
         return {
           ...n,
-          cards: [{ id: cardId, key, ordinal: 1 }],
+          cards: [{ id: cardId, key, ordinal: 1, ...(i === 1 ? { position: 'a5' } : {}) }],
           logs: [
             {
               id: `00000000-0000-4000-9000-00000000000${i}`,
@@ -514,11 +514,11 @@ describe('applyImport (ADR 0016 section 5)', () => {
     const store = newStore();
     const id = newId();
     const r = await applyImport(
-      bundle([clozeNote(id, TWO), clozeNote(id, THREE)]),
+      bundle([clozeNote(id, TWO), clozeNote(id, THREE), clozeNote(newId(), TWO)]),
       store.importWriter,
       opts(),
     );
-    expect(r.notes).toMatchObject({ created: 1, skippedInvalid: 1 });
+    expect(r.notes).toMatchObject({ created: 1, skippedInvalid: 2 });
     expect(await cardsOf(store, id)).toHaveLength(2);
   });
 

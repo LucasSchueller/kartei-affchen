@@ -59,7 +59,7 @@ interface Ctx {
   decks: Map<Id, Deck>;
   block: Block;
   counters: Counters;
-  nextPosition(): string;
+  nextPosition(fromFile?: string): string;
 }
 
 type Counters = Pick<ImportReport, 'notes' | 'cards' | 'logs' | 'updatedNoteIds'>;
@@ -221,8 +221,13 @@ export async function applyImport(
   // New cards go behind the existing ones, in bundle order. Only new cards consume a position,
   // so an aborted and resumed run ends with the same positions as an uninterrupted one.
   let lastPosition: string | null = await w.lastCardPosition();
-  const nextPosition = (): string => (lastPosition = positionBetween(lastPosition, null));
+  const nextPosition = (fromFile?: string): string => {
+    if (fromFile === undefined) return (lastPosition = positionBetween(lastPosition, null));
+    if (lastPosition === null || fromFile > lastPosition) lastPosition = fromFile;
+    return fromFile;
+  };
   const seenNoteIds = new Set<Id>();
+  const seenExternalIds = new Set<string>();
   const logOwner = new Map<Id, Id>();
 
   const total = bundle.notes.length;
@@ -311,11 +316,12 @@ export async function applyImport(
       live.find((n) => n.id === input.id);
     const specsOfFile = specsFor(o.registry, input, bn.cards);
     const c = ctx.counters;
-    if (seenNoteIds.has(input.id)) {
+    if (seenNoteIds.has(input.id) || (ext !== undefined && seenExternalIds.has(ext))) {
       c.notes.skippedInvalid++;
       return;
     }
     seenNoteIds.add(input.id);
+    if (ext !== undefined) seenExternalIds.add(ext);
 
     if (!local) {
       const goneLocally =
@@ -466,7 +472,7 @@ export async function applyImport(
           id,
           noteId,
           ordinal: spec.ordinal,
-          position: fc?.position ?? ctx.nextPosition(),
+          position: ctx.nextPosition(fc?.position),
           schedule: fc?.schedule ?? initialSchedule(),
           suspended: fc?.suspended ?? false,
           ...(fc?.buriedUntil !== undefined ? { buriedUntil: fc.buriedUntil } : {}),
