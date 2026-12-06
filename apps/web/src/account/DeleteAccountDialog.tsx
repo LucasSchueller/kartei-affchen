@@ -42,8 +42,10 @@ export function DeleteAccountDialog({
       setMessage(failureText(t, result));
       return;
     }
-    await signOut(); // the session is gone on the server; this clears the display copy
+    // The caller must show the outcome first: once the sign-in state flips to signed out, the
+    // settings page redirects and would lose it (found by e2e/konten.spec.ts against the image).
     onDeleted(alsoLocal);
+    await signOut(); // the session is gone on the server; this clears the display copy
   };
 
   return (

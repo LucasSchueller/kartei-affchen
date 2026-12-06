@@ -90,4 +90,9 @@ docker exec <container> node dist/cli.js unlock <email>
 
 ## Prüfung im Image
 
-`pnpm smoke` prüft, dass `@node-rs/argon2` im Image läuft (Hash und Verify mit Argon2id) und dass Konten ohne `ACCOUNTS_ENABLED` auf 503 `auth_unconfigured` stehen. Außerdem ruft er `docker compose exec app node dist/cli.js invite admin@example.org` auf und erwartet einen Einladungslink.
+`pnpm smoke` startet das Image mit `ACCOUNTS_ENABLED=true` (`docker/compose.ci.yaml`) und prüft:
+
+* `@node-rs/argon2` läuft im Image (Hash und Verify mit Argon2id).
+* `docker compose exec app node dist/cli.js invite admin@example.test` druckt einen Einladungslink; er geht als `E2E_ADMIN_INVITE` an Playwright. `E2E_BASE_URL` ist `http://localhost:3000` und muss zum Origin von `BASE_URL` passen, sonst greift der CSRF-Schutz.
+* `e2e/konten.spec.ts` (nur mit `E2E_BASE_URL`): der Admin registriert sich über den Link und lädt `melli@example.test` ein. Ein zweiter Browser-Kontext registriert sich, legt lokal einen Stapel an, meldet sich ab und wieder an. Der Admin sieht den Nutzer, die Person meldet sich in der Sitzungsliste auf allen Geräten ab (lokaler Stapel bleibt), löscht das Konto, und die alten Zugangsdaten werden abgelehnt. Dabei zählen Konsolenfehler und `securitypolicyviolation` als Fehler. Ausgenommen sind die 401-Antworten, die die Abläufe beabsichtigt erzeugen (Abmelden einer schon beendeten Sitzung, abgelehnte Anmeldung).
+* Mit `--previous-image <ref>` startet er danach das vorige Release gegen dieselbe Datenbank und prüft `/gesund` (Szenario 14).

@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Smoke-Test des Images (ADR 0004). Aufruf: scripts/smoke.sh [--image <ref>]
+# Smoke-Test des Images (ADR 0004). Aufruf: scripts/smoke.sh [--image <ref>] [--previous-image <ref>]
 # Ohne --image wird kartei-affchen:local gebaut. Optional DOCKER_BUILD_ARGS (z. B. Proxy-Einstellungen).
+# Mit --previous-image startet nach dem Lauf das vorige Image gegen dieselbe Datenbank (Szenario 14).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 image=""
+previous=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --image) image="${2:?--image needs a value}"; shift 2 ;;
+    --previous-image) previous="${2:?--previous-image needs a value}"; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -51,14 +54,6 @@ trap cleanup EXIT
 
 base="http://127.0.0.1:3000"
 
-# Konten sind ohne ACCOUNTS_ENABLED aus: 503 statt 404 (ADR 0012, docs/konten.md).
-auth_status="$(curl -s -o /dev/null -w '%{http_code}' "$base/api/auth/me")"
-[ "$auth_status" = "503" ] || { echo "/api/auth/me: expected 503 while accounts are off, got $auth_status" >&2; exit 1; }
-case "$(curl -fsS "$base/gesund")" in
-  *'"accounts":false'*) ;;
-  *) echo "/gesund: expected accounts:false" >&2; exit 1 ;;
-esac
-
 # Der native Argon2-Kern (@node-rs/argon2) muss im Image laufen: Hash und Verify.
 docker run --rm --entrypoint node "$image" --input-type=module -e "
 import { createPasswordHasher } from '@kartei/auth';
@@ -69,13 +64,16 @@ const bad = await hasher.verify(hash, 'another-password');
 if (!hash.startsWith('\\\$argon2id\\\$') || !good || bad) { console.error('argon2 check failed'); process.exit(1); }
 console.log('argon2 ok');
 "
-# Die Kommandozeile liegt im Image und legt auch ohne ACCOUNTS_ENABLED eine Einladung an (nur der Link auf stdout).
-invite_link="$("${compose[@]}" exec -T app node dist/cli.js invite admin@example.org)"
+# Erster Admin wie auf dem Server: Einladung per Kommandozeile, nur der Link kommt auf stdout.
+invite_link="$("${compose[@]}" exec -T app node dist/cli.js invite admin@example.test)"
 case "$invite_link" in
   http://localhost:3000/einladung#t=*) ;;
-  *) echo "dist/cli.js invite: unexpected output" >&2; exit 1 ;;
+  *) echo "dist/cli.js invite: unexpected output (not an invitation link)" >&2; exit 1 ;;
 esac
-E2E_BASE_URL="$base" E2E_EXPECT_VERSION="$e2e_version" pnpm test:e2e
+
+# E2E_BASE_URL muss zum Origin von BASE_URL (compose.ci.yaml) passen, sonst greift der CSRF-Schutz.
+E2E_BASE_URL="http://localhost:3000" E2E_ADMIN_INVITE="$invite_link" \
+  E2E_EXPECT_VERSION="$e2e_version" pnpm test:e2e
 
 # Zweiter Start: die Migrationen müssen erneut fehlerfrei laufen.
 "${compose[@]}" restart app
@@ -85,4 +83,16 @@ case "$body" in
   *'"database":"ok"'*) echo "second start ok: $body" ;;
   *) echo "second start: unexpected /gesund answer: $body" >&2; exit 1 ;;
 esac
+
+# Szenario 14: das vorige Release muss gegen die vom neuen Image migrierte Datenbank laufen
+# (Rollback, ADR 0002 und 0004). Gleiche Datenbank, nur das App-Image wechselt.
+if [ -n "$previous" ]; then
+  docker image inspect "$previous" >/dev/null 2>&1 || docker pull "$previous"
+  APP_IMAGE="$previous" "${compose[@]}" up -d --wait --wait-timeout 120
+  body="$(curl -fsS "$base/gesund")"
+  case "$body" in
+    *'"database":"ok"'*) echo "previous image ok: $body" ;;
+    *) echo "previous image: unexpected /gesund answer: $body" >&2; exit 1 ;;
+  esac
+fi
 echo "Smoke-Test bestanden."

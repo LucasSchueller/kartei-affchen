@@ -13,3 +13,10 @@ Stand: 2026-12-05 (Version 1.7.29, Lizenz MIT). Gilt für `packages/auth/src/bet
 * **`changePassword` mit `revokeOtherSessions: true`** beendet alle Sitzungen und legt eine neue an; das neue Cookie steht in den Antwort-Headern.
 * **Zwei drizzle-orm-Instanzen.** `better-auth` bringt `kysely` mit, pnpm legt dadurch eine zweite Peer-Variante von `drizzle-orm` an, und Typen aus `@kartei/db` passen nicht mehr zu denen in `packages/auth` (`shouldInlineParams`). Abhilfe: `kysely` (gleiche Version) als devDependency in `packages/db`, dann gibt es eine Variante.
 * **Logger:** Better Auth bekommt nur Stufe und Meldung durchgereicht, nie die Zusatzargumente (Drizzle-Fehler enthalten SQL und Parameter).
+
+## Smoke-Test gegen das Image (K9)
+
+* **`E2E_BASE_URL` muss zum Origin von `BASE_URL` passen** (`http://localhost:3000`, nicht `127.0.0.1`), sonst antwortet der CSRF-Schutz mit 403. Der Link der Kommandozeile (`invite`) enthält `BASE_URL`, deshalb ruft Playwright ihn unverändert auf.
+* **Der Browser meldet jede 401-Antwort als Konsolenfehler.** Sitzung beenden (alle Geräte, Konto löschen) erzeugt durch das Abmelden der schon beendeten Sitzung bewusst 401; `e2e/konten.spec.ts` erlaubt das nur in diesen Schritten.
+* **Zod 4 löst eine CSP-Verletzung aus.** Die Eval-Probe (`new Function`) wird abgefangen, aber der Browser meldet `securitypolicyviolation` (`script-src eval`). Abhilfe in der Web-App: `z.config({ jitless: true })` in `apps/web/src/zod-config.ts`, als erster Import in `main.tsx`.
+* **Löschdialog:** `onDeleted` vor `signOut()` aufrufen, sonst leitet die Einstellungsseite beim Wechsel auf „abgemeldet“ um und die Bestätigung geht verloren.

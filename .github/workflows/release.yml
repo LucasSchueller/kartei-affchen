@@ -114,8 +114,21 @@ jobs:
       - name: Chromium installieren
         run: pnpm exec playwright install --with-deps chromium
 
+      # Szenario 14 (ADR 0004): das vorige Release muss gegen die migrierte Datenbank laufen.
+      # Das ghcr-Paket ist oeffentlich, ein Pull braucht keine Anmeldung. Gibt es noch keinen
+      # frueheren Tag, entfaellt der Schritt.
+      - name: Vorige Version ermitteln
+        run: |
+          PREV="$(git tag --list 'v*' --sort=-v:refname | grep -vx "v${VERSION}" | head -n 1 || true)"
+          if [ -n "$PREV" ]; then
+            echo "PREVIOUS_IMAGE=${IMAGE}:${PREV#v}" >> "$GITHUB_ENV"
+            echo "Vorige Version: ${PREV#v}"
+          else
+            echo "Kein frueherer Tag, Rueckwaertspruefung entfaellt."
+          fi
+
       - name: Smoke-Test gegen das Image
-        run: pnpm smoke --image kartei-affchen:ci
+        run: pnpm smoke --image kartei-affchen:ci ${PREVIOUS_IMAGE:+--previous-image "$PREVIOUS_IMAGE"}
         env:
           E2E_EXPECT_VERSION: ${{ env.VERSION }}+${{ env.SHA7 }}
 
