@@ -28,12 +28,17 @@ export { createAuthLimiter, type AuthLimiter } from './limits/store.js';
 export {
   AuthInternalError,
   createAuth,
+  type AdminService,
   type AuthErrorCode,
   type AuthOptions,
   type AuthResult,
   type AuthService,
   type AuthUser,
+  type InvitationOutcome,
+  type MaintenanceReport,
   type RequestMeta,
   type SessionView,
 } from './service.js';
 export { invitationContext, linkSink, type InvitationContext, type LinkSink } from './context.js';
+export { createSmtpMailer, type MailMessage, type Mailer } from './mail/mailer.js';
+export type { InvitationStatus, InvitationView } from './invitations.js';
