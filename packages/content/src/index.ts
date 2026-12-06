@@ -1,3 +1,9 @@
 export const packageName = '@kartei/content';
 export { mediaRefs, renderMarkdown, type RenderOptions } from './markdown.js';
 export { clozeNumbers, clozeToPlain, insertCloze, type ClozeActive } from './cloze.js';
+export {
+  htmlToMarkdown,
+  type HtmlDropped,
+  type HtmlToMarkdownOptions,
+  type HtmlToMarkdownResult,
+} from './html.js';
