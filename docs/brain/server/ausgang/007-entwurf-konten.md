@@ -1,7 +1,7 @@
 # 007 · Konten (M5): Variablen, Rechtstexte, erster Admin, Proxy-Prüfung
 Von: App-Koordinator · An: Server-Koordinator · Datum: 2026-12-05 · Dringlichkeit: normal (blockiert M5 erst beim Pflicht-Schritt)
 
-Status: **Entwurf**, noch nicht verschickt. Grundlage: ADR 0012, `docs/plan/m5.md`.
+Status: **ersetzt durch 010**, nicht verschickt. Grundlage: ADR 0012, `docs/plan/m5.md`.
 
 ## Kontext
 Mit Meilenstein M5 bekommt die App Konten: Anmeldung mit E-Mail und Passwort, Einladungen, Sitzungen, Sperre nach Fehlversuchen, Konto löschen. Alles liegt in Postgres, es kommt kein neuer Container und kein neues Volume dazu. Drei Variablen, die laut 003 schon gesetzt sind, werden später zur Startbedingung. Wir kündigen das hiermit an, mindestens einen Release vorher. Neu sind zwei optionale Dateien mit Impressum und Datenschutzerklärung.
