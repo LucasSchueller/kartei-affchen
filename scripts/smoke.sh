@@ -69,6 +69,12 @@ const bad = await hasher.verify(hash, 'another-password');
 if (!hash.startsWith('\\\$argon2id\\\$') || !good || bad) { console.error('argon2 check failed'); process.exit(1); }
 console.log('argon2 ok');
 "
+# Die Kommandozeile liegt im Image und legt auch ohne ACCOUNTS_ENABLED eine Einladung an (nur der Link auf stdout).
+invite_link="$("${compose[@]}" exec -T app node dist/cli.js invite admin@example.org)"
+case "$invite_link" in
+  http://localhost:3000/einladung#t=*) ;;
+  *) echo "dist/cli.js invite: unexpected output" >&2; exit 1 ;;
+esac
 E2E_BASE_URL="$base" E2E_EXPECT_VERSION="$e2e_version" pnpm test:e2e
 
 # Zweiter Start: die Migrationen müssen erneut fehlerfrei laufen.

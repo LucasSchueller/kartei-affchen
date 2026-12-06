@@ -15,6 +15,8 @@ services:
     environment:
       PORT: "3000"
       BASE_URL: "http://localhost:3000"
+      # Needed by dist/cli.js (Smoke-Test); Konten bleiben ohne ACCOUNTS_ENABLED aus.
+      ADMIN_EMAILS: "admin@example.org"
       TRUSTED_PROXIES: "127.0.0.1"
       MEDIA_DIR: "/data/media"
       DATABASE_URL_FILE: /run/secrets/database_url

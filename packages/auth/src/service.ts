@@ -114,7 +114,25 @@ export interface InvitationOutcome {
   mailed: boolean;
 }
 
+export interface AdminUserView {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: string;
+  /** Number of unexpired sessions. */
+  sessions: number;
+  lastActiveAt: string | null;
+  locked: boolean;
+}
+
 export interface AdminService {
+  listUsers(): Promise<AdminUserView[]>;
+  /** Reset link for an account: mailed if a mail sender exists (then `link` is null). Null if unknown. */
+  resetLinkFor(id: string): Promise<{ link: string | null; mailed: boolean } | null>;
+  /** Ends all sessions of the account; false if it does not exist. */
+  revokeUserSessions(id: string): Promise<boolean>;
+  /** Lifts the sign-in lock of the account (by id or address); false if it does not exist. */
+  unlockUser(target: { id: string } | { email: string }): Promise<boolean>;
   listInvitations(): Promise<InvitationView[]>;
   createInvitation(email: string, createdBy: string | null): Promise<AuthResult<InvitationOutcome>>;
   renewInvitation(id: string): Promise<AuthResult<InvitationOutcome>>;
@@ -381,7 +399,90 @@ export function createAuth(o: AuthOptions): AuthService {
     return ok({ invitation, link, mailed: false });
   }
 
+  async function findUser(
+    target: { id: string } | { email: string },
+  ): Promise<{ id: string; email: string } | null> {
+    if ('id' in target && !UUID.test(target.id)) return null;
+    const rows = await db
+      .select({ id: schema.authUser.id, email: schema.authUser.email })
+      .from(schema.authUser)
+      .where(
+        'id' in target
+          ? eq(schema.authUser.id, target.id)
+          : eq(schema.authUser.email, normEmail(target.email)),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
   const admin: AdminService = {
+    async listUsers() {
+      const users = await db
+        .select({
+          id: schema.authUser.id,
+          email: schema.authUser.email,
+          name: schema.authUser.name,
+          createdAt: schema.authUser.createdAt,
+        })
+        .from(schema.authUser)
+        .orderBy(schema.authUser.createdAt);
+      const t = now();
+      const stats = await db
+        .select({
+          userId: schema.authSession.userId,
+          sessions: sql<number>`count(*)::int`,
+          lastActiveAt: sql<Date | null>`max(${schema.authSession.updatedAt})`,
+        })
+        .from(schema.authSession)
+        .where(sql`${schema.authSession.expiresAt} > ${t.toISOString()}::timestamptz`)
+        .groupBy(schema.authSession.userId);
+      const byUser = new Map(stats.map((r) => [r.userId, r]));
+      return Promise.all(
+        users.map(async (u) => {
+          const st = byUser.get(u.id);
+          return {
+            id: u.id,
+            email: u.email,
+            name: u.name,
+            createdAt: u.createdAt.toISOString(),
+            sessions: st?.sessions ?? 0,
+            lastActiveAt: st?.lastActiveAt ? new Date(st.lastActiveAt).toISOString() : null,
+            locked: !(await limiter.checkLock(u.email)).allowed,
+          };
+        }),
+      );
+    },
+
+    async resetLinkFor(id) {
+      const user = await findUser({ id });
+      if (!user) return null;
+      const link = await service.createResetLink(user.email);
+      if (link === null) return null;
+      if (sendResetLink) {
+        try {
+          await sendResetLink({ email: user.email, link });
+          return { link: null, mailed: true };
+        } catch {
+          log.error('auth.mail_failed', { kind: 'reset' });
+        }
+      }
+      return { link, mailed: false };
+    },
+
+    async revokeUserSessions(id) {
+      const user = await findUser({ id });
+      if (!user) return false;
+      await db.delete(schema.authSession).where(eq(schema.authSession.userId, user.id));
+      return true;
+    },
+
+    async unlockUser(target) {
+      const user = await findUser(target);
+      if (!user) return false;
+      await limiter.reset(user.email);
+      return true;
+    },
+
     listInvitations: () => invitations.list(),
 
     createInvitation(rawEmail, createdBy) {
@@ -454,7 +555,7 @@ export function createAuth(o: AuthOptions): AuthService {
     };
   }
 
-  return {
+  const service: AuthService = {
     limiter,
     admin,
 
@@ -758,4 +859,5 @@ export function createAuth(o: AuthOptions): AuthService {
       }
     },
   };
+  return service;
 }
