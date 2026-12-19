@@ -1099,5 +1099,43 @@
     "ready": "Die Datei ist fertig.",
     "done": "Lernpaket erstellt.",
     "failed": "Das Lernpaket konnte nicht erstellt werden. Bitte noch einmal versuchen."
+  },
+  "sync": {
+    "title": "Abgleich",
+    "status": {
+      "idle": "Bereit.",
+      "syncing": "Gleicht gerade ab …",
+      "retrying": "Der Abgleich klappt gerade nicht und wird später erneut versucht.",
+      "dataLoss": "Der Server hat Daten verloren. Bitte entscheide, wie es weitergeht.",
+      "accountMismatch": "Dieses Gerät gehört zu einem anderen Konto. Bitte entscheide, wie es weitergeht.",
+      "updateRequired": "Für den Abgleich ist ein Update der App nötig. Du kannst bis dahin ganz normal weiterlernen.",
+      "unauthorized": "Bitte melde dich erneut an, damit der Abgleich weiterläuft.",
+      "signedOut": "Nicht angemeldet, es wird nichts abgeglichen."
+    },
+    "lastSync": "Letzter Abgleich: {{when}}",
+    "neverSynced": "Noch nicht abgeglichen.",
+    "firstHint": "Beim ersten Abgleich werden die Daten dieses Geräts in dein Konto übernommen und mit den vorhandenen zusammengeführt. Es geht nichts verloren.",
+    "pending_one": "{{count}} Änderung wartet auf den Abgleich.",
+    "pending_other": "{{count}} Änderungen warten auf den Abgleich.",
+    "stuck_one": "{{count}} Änderung wird erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
+    "stuck_other": "{{count}} Änderungen werden erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
+    "error": "Der letzte Abgleich ist fehlgeschlagen. Deine Daten auf diesem Gerät sind sicher.",
+    "now": "Jetzt abgleichen",
+    "dataLoss": {
+      "title": "Der Server hat Daten verloren",
+      "body": "Der Stand auf dem Server ist älter als der Stand dieses Geräts, zum Beispiel nach dem Zurückspielen einer Sicherung. Du kannst den Server aus diesem Gerät wiederherstellen. Lernen kannst du in der Zwischenzeit ganz normal.",
+      "restore": "Server aus diesem Gerät wiederherstellen",
+      "ignore": "Ignorieren",
+      "failed": "Das hat gerade nicht geklappt. Bitte versuche es später noch einmal."
+    },
+    "mismatch": {
+      "title": "Anderes Konto",
+      "body": "Dieses Gerät enthält Daten eines anderen Kontos. Es wird nichts abgeglichen, bis du dich entscheidest. Deine Daten bleiben unverändert.",
+      "exportAndClear": "Exportieren und lokale Daten löschen",
+      "adopt": "Lokale Daten in dieses Konto übernehmen",
+      "notEmpty": "Dieses Konto enthält schon Daten. Übernehmen geht nur bei einem leeren Konto.",
+      "notSaved": "Die Sicherung wurde nicht gespeichert, deshalb wurde nichts gelöscht.",
+      "failed": "Das hat gerade nicht geklappt, es wurde nichts gelöscht. Bitte versuche es noch einmal."
+    }
   }
 }

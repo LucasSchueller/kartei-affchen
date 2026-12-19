@@ -117,6 +117,12 @@ importers:
       '@kartei/storage-dexie':
         specifier: workspace:*
         version: link:../../packages/storage-dexie
+      '@kartei/sync-client':
+        specifier: workspace:*
+        version: link:../../packages/sync-client
+      '@kartei/sync-protocol':
+        specifier: workspace:*
+        version: link:../../packages/sync-protocol
       '@kartei/ui':
         specifier: workspace:*
         version: link:../../packages/ui
