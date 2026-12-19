@@ -75,8 +75,8 @@ describe('scenario 8 (ADR 0017 section 13): review logs of two devices', () => {
     const sa = (await a.store.cards.get(cardC))!.schedule;
     expect(sa).toEqual((await b.store.cards.get(cardC))!.schedule);
     expect(sa.reps).toBe(2);
-    expect(await a.store.sync!.outboxSize()).toBe(0);
-    expect(await b.store.sync!.outboxSize()).toBe(0);
+    expect(await a.store.sync.outboxSize()).toBe(0);
+    expect(await b.store.sync.outboxSize()).toBe(0);
   });
 
   it('a card that arrives through sync gets its schedule recomputed from its logs', async () => {
@@ -93,7 +93,7 @@ describe('scenario 8 (ADR 0017 section 13): review logs of two devices', () => {
     expect((await b.store.cards.get(id))!.schedule).toEqual(await expectedSchedule(b, id));
     expect((await b.store.cards.get(id))!.schedule.reps).toBe(2);
     // applying remote data does not queue anything (ADR 0017 section 5)
-    expect(await b.store.sync!.outboxSize()).toBe(0);
+    expect(await b.store.sync.outboxSize()).toBe(0);
   });
 });
 
@@ -132,7 +132,7 @@ describe('scenario 9 (ADR 0017 section 13): note per field, wrong clock', () => 
 
   it('device clock one hour behind: hello measures the offset and B still wins a later edit', async () => {
     const { world, server, a, b, noteId } = await setup(-HOUR);
-    expect((await b.store.sync!.getState())!.clockOffsetMs).toBeGreaterThan(HOUR - 5000);
+    expect((await b.store.sync.getState())!.clockOffsetMs).toBeGreaterThan(HOUR - 5000);
     world.t += 10 * MIN;
     await a.store.notes.update(
       noteId,
@@ -155,7 +155,7 @@ describe('scenario 9 (ADR 0017 section 13): note per field, wrong clock', () => 
 
   it('control: without the correction the slow device loses its later edit', async () => {
     const { world, a, b, noteId } = await setup(-HOUR);
-    await b.store.sync!.setState({ ...(await b.store.sync!.getState())!, clockOffsetMs: 0 });
+    await b.store.sync.setState({ ...(await b.store.sync.getState())!, clockOffsetMs: 0 });
     world.t += 10 * MIN;
     await a.store.notes.update(
       noteId,
@@ -177,7 +177,7 @@ describe('scenario 9 (ADR 0017 section 13): note per field, wrong clock', () => 
 
   it('a clock offset below 2 s is ignored', async () => {
     const { b } = await setup(-1500);
-    expect((await b.store.sync!.getState())!.clockOffsetMs).toBe(0);
+    expect((await b.store.sync.getState())!.clockOffsetMs).toBe(0);
   });
 });
 
@@ -225,7 +225,7 @@ describe('scenario 10 (ADR 0017 section 13): three days offline', () => {
         await a.store.media.put({ id: mediaId, mime: 'image/webp', hash: 'h' }, blob('img'));
       await a.timers.advance(step);
       await flush();
-      if (i % 72 === 0) pendingSamples.push(await a.store.sync!.outboxSize());
+      if (i % 72 === 0) pendingSamples.push(await a.store.sync.outboxSize());
     }
     expect(delays.length).toBeGreaterThan(10);
     expect(Math.max(...delays)).toBeLessThanOrEqual(15 * MIN);
@@ -242,7 +242,7 @@ describe('scenario 10 (ADR 0017 section 13): three days offline', () => {
     await a.timers.advance(16 * MIN);
     await flush();
     expect(a.engine.getStatus()).toMatchObject({ status: 'idle', failures: 0, pending: 0 });
-    expect(await a.store.sync!.outboxSize()).toBe(0);
+    expect(await a.store.sync.outboxSize()).toBe(0);
     expect(server.getLogs().length).toBe(Math.ceil(steps / 24));
     expect(server.getRecord('media', mediaId)).toMatchObject({ hash: 'h' });
     expect(server.getRecord('decks', deck.id)).toBeDefined();
@@ -282,7 +282,7 @@ describe('scenario 11 (ADR 0017 sections 9, 13): backup restored on the server',
     const out = await b.engine.syncNow();
     expect(out.kind).toBe('dataLoss');
     expect(b.engine.getStatus().status).toBe('dataLoss');
-    expect((await b.store.sync!.getState())!.status).toBe('dataLoss');
+    expect((await b.store.sync.getState())!.status).toBe('dataLoss');
     expect(server.getLogs().map((l) => l.id)).not.toContain(bLog1.id);
     // still paused on the next request, without a push
     b.calls.length = 0;

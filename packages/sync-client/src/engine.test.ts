@@ -38,16 +38,16 @@ describe('push and pull batching (ADR 0017 sections 6, 12)', () => {
     a.calls.length = 0;
     for (let i = 0; i < 1199; i++) await a.store.decks.create({ parentId: null, name: `d${i}` });
     // settings are not dirty; 1199 decks are queued
-    expect(await a.store.sync!.outboxSize()).toBe(1199);
+    expect(await a.store.sync.outboxSize()).toBe(1199);
     expect((await a.engine.syncNow()).kind).toBe('ok');
     const pushes = a.calls.filter((c) => c.method === 'push').map((c) => c.items);
     expect(pushes).toEqual([500, 500, 199]);
-    expect(await a.store.sync!.outboxSize()).toBe(0);
+    expect(await a.store.sync.outboxSize()).toBe(0);
 
     expect((await b.engine.syncNow()).kind).toBe('ok');
     expect(b.calls.filter((c) => c.method === 'pull').length).toBe(2); // 1000 + 199
     expect((await b.store.decks.list()).length).toBe(1199);
-    expect((await b.store.sync!.getState())!.cursor).toBeGreaterThanOrEqual(1199);
+    expect((await b.store.sync.getState())!.cursor).toBeGreaterThanOrEqual(1199);
   });
 
   it('restore uploads everything in packets of at most 500', async () => {
@@ -82,7 +82,7 @@ describe('426 (ADR 0017 sections 11, 12)', () => {
     await flush();
     expect(a.calls).toHaveLength(0);
     await review(a, cards[0]!.id, 3, world.t + MIN);
-    expect(await a.store.sync!.outboxSize()).toBeGreaterThan(0);
+    expect(await a.store.sync.outboxSize()).toBeGreaterThan(0);
   });
 });
 
@@ -109,7 +109,7 @@ describe('401 (ADR 0017 section 12)', () => {
     a.engine.setAccount('acc');
     await flush();
     expect(a.engine.getStatus().status).toBe('idle');
-    expect(await a.store.sync!.outboxSize()).toBe(0);
+    expect(await a.store.sync.outboxSize()).toBe(0);
     expect(
       server.getLogs().length +
         (server.getRecord('decks', (await a.store.decks.list())[0]!.id) ? 1 : 0),
@@ -127,10 +127,10 @@ describe('account binding (ADR 0017 section 10)', () => {
     const a = makeDevice(world, server);
     const local = await a.store.decks.create({ parentId: null, name: 'local only' });
     // data created before any sync is in the outbox anyway; drop it to prove the full upload
-    const p = await a.store.sync!.pending(1000);
-    await a.store.sync!.ack(p.marks);
+    const p = await a.store.sync.pending(1000);
+    await a.store.sync.ack(p.marks);
     expect((await a.engine.syncNow()).kind).toBe('ok');
-    expect((await a.store.sync!.getState())!.accountId).toBe('account-1');
+    expect((await a.store.sync.getState())!.accountId).toBe('account-1');
     expect(server.getRecord('decks', local.id)).toMatchObject({ name: 'local only' });
     expect((await a.store.decks.get(remoteDeck.id))?.name).toBe('Deck');
   });
@@ -148,13 +148,13 @@ describe('account binding (ADR 0017 section 10)', () => {
     expect(b.calls).toHaveLength(0);
     expect(b.engine.getStatus().status).toBe('accountMismatch');
     expect((await b.engine.adoptIntoCurrentAccount()).kind).toBe('accountNotEmpty');
-    expect((await a.store.sync!.getState())!.accountId).toBe('one');
+    expect((await a.store.sync.getState())!.accountId).toBe('one');
 
     const serverEmpty = newServer(world);
     const c = makeDevice(world, serverEmpty, { accountId: 'two', engine: { store: a.store } });
     expect((await c.engine.syncNow()).kind).toBe('accountMismatch');
     expect((await c.engine.adoptIntoCurrentAccount()).kind).toBe('ok');
-    expect((await a.store.sync!.getState())!.accountId).toBe('two');
+    expect((await a.store.sync.getState())!.accountId).toBe('two');
     expect((await a.store.decks.list()).length).toBe(1);
     expect(serverEmpty.getRecord('decks', (await a.store.decks.list())[0]!.id)).toBeDefined();
     expect(c.engine.getStatus().status).toBe('idle');
@@ -170,7 +170,7 @@ describe('account binding (ADR 0017 section 10)', () => {
     const b = makeDevice(world, serverTwo, { accountId: 'two', engine: { store: a.store } });
     expect((await b.engine.syncNow()).kind).toBe('accountMismatch');
     expect((await b.engine.discardBindingAndSync()).kind).toBe('ok');
-    expect((await a.store.sync!.getState())!.accountId).toBe('two');
+    expect((await a.store.sync.getState())!.accountId).toBe('two');
   });
 
   it('signed out: no cycle, the outbox keeps growing', async () => {
@@ -213,7 +213,7 @@ describe('cycle control (ADR 0017 section 12)', () => {
     const out = await a.engine.syncNow();
     expect(out).toMatchObject({ kind: 'ok', stuck: 1 });
     expect(a.engine.getStatus().stuck).toBe(1);
-    expect(await a.store.sync!.outboxSize()).toBe(1);
+    expect(await a.store.sync.outboxSize()).toBe(1);
     // one packet with everything, one retry packet with the stuck row only, then it gives up
     expect(a.calls.filter((c) => c.method === 'push')).toHaveLength(2);
   });
