@@ -15,6 +15,7 @@ import {
   buildChange,
   deriveClocks,
   mergeRemote,
+  resetLastIfAhead,
   stampRecord,
   syncRecordId,
   type FieldClocks,
@@ -315,6 +316,12 @@ export function createMemorySync(host: MemorySyncHost): {
         counter: 0,
         node: host.deviceId(),
       });
+      const last = hlc().last;
+      const reset = resetLastIfAhead(last, fresh);
+      if (reset !== last) {
+        const offset = () => state?.clockOffsetMs ?? 0;
+        clock = new HlcClock(host.deviceId(), () => host.now() + offset(), reset);
+      }
       for (const m of marks) {
         const row = outbox.get(key(m.t, m.id));
         if (!row || row.t === 'reviewLogs') continue;

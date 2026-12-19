@@ -223,6 +223,19 @@ describe('cycle control (ADR 0017 section 12)', () => {
     expect((await b.store.decks.get(deck.id))?.name).toBe('future');
   });
 
+  it('after a clockAhead restamp later writes are stamped with the corrected clock', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server, { skewMs: 2 * DAY });
+    await a.store.decks.create({ parentId: null, name: 'future' });
+    expect(await a.engine.syncNow()).toMatchObject({ kind: 'ok', stuck: 0 });
+    const later = await a.store.decks.create({ parentId: null, name: 'later' });
+    const { changes } = await a.store.sync.pending(10);
+    const c = changes.find((x) => x.id === later.id)!;
+    const { parseHlc } = await import('@kartei/sync-protocol');
+    expect(parseHlc(c.f.name!.h).ms).toBeLessThan(world.t + DAY);
+  });
+
   it('a row still rejected after the restamp stays queued and does not loop', async () => {
     const world = new World();
     const server = newServer(world);

@@ -496,6 +496,45 @@ export function describeSyncContract(getStore: () => KarteiStore): void {
       expect(await sync().outboxSize()).toBe(0);
     });
 
+    it('restamp resets a last HLC that lies beyond the drift window, later stamps follow the corrected clock', async () => {
+      await getStore().decks.create({ parentId: null, name: 'A' });
+      const before = await sync().pending(10);
+      const old = parseHlc(before.changes[0]!.f.name!.h).ms;
+      await sync().setState({
+        accountId: null,
+        instanceId: null,
+        cursor: 0,
+        lastPushSeq: 0,
+        clockOffsetMs: -2 * 86_400_000,
+        lastSuccessAt: null,
+        status: 'idle',
+      });
+      await sync().restamp(before.marks);
+      const b = await getStore().decks.create({ parentId: null, name: 'B' });
+      const after = await sync().pending(10);
+      const c = find(after, 'decks', b.id)!;
+      expect(parseHlc(c.f.name!.h).ms).toBeLessThan(old - 86_400_000);
+    });
+
+    it('restamp keeps a last HLC within the drift window (monotonic)', async () => {
+      await getStore().decks.create({ parentId: null, name: 'A' });
+      const before = await sync().pending(10);
+      const old = parseHlc(before.changes[0]!.f.name!.h);
+      await sync().setState({
+        accountId: null,
+        instanceId: null,
+        cursor: 0,
+        lastPushSeq: 0,
+        clockOffsetMs: -3_600_000,
+        lastSuccessAt: null,
+        status: 'idle',
+      });
+      await sync().restamp(before.marks);
+      const b = await getStore().decks.create({ parentId: null, name: 'B' });
+      const c = find(await sync().pending(10), 'decks', b.id)!;
+      expect(parseHlc(c.f.name!.h).ms).toBeGreaterThanOrEqual(old.ms);
+    });
+
     it('outboxMarks lists the queued rows oldest first', async () => {
       const a = await getStore().decks.create({ parentId: null, name: 'A' });
       const b = await getStore().decks.create({ parentId: null, name: 'B' });
