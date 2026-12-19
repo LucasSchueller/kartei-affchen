@@ -2,7 +2,9 @@ import type {
   CardSchedule,
   Id,
   KarteiStore,
+  OutboxTable,
   ReviewLog,
+  ScanCursor,
   SyncRepository,
   SyncState,
 } from '@kartei/core';
@@ -124,6 +126,7 @@ export class SyncEngine {
   private current: Promise<SyncOutcome> | null = null;
   private rerun = false;
   private retryHandle: unknown = null;
+  private repaired = false;
   private stopped = false;
   /** Set by 426 until the app is replaced, and by 401 until `setAccount`/manual retry. */
   private blocked: 'updateRequired' | 'unauthorized' | null = null;
@@ -376,25 +379,56 @@ export class SyncEngine {
       clockOffsetMs: Math.abs(offset) > CLOCK_OFFSET_THRESHOLD_MS ? Math.round(offset) : 0,
     });
 
+    // An interrupted full upload (initial, adopt, restore) is resumed until it completed (ADR
+    // 0017 section 9); the flag is persisted before anything else is bound or reset.
+    const startUpload = { after: null } as const;
     let fullUpload = false;
     if (mode === 'adopt') {
       if (!hello.accountEmpty) return { kind: 'accountNotEmpty' };
-      await save({ accountId: account, instanceId: hello.instanceId, cursor: 0, lastPushSeq: 0 });
+      await save({
+        accountId: account,
+        instanceId: hello.instanceId,
+        cursor: 0,
+        lastPushSeq: 0,
+        fullUploadPending: startUpload,
+      });
       fullUpload = true;
     } else if (mode === 'restore' || mode === 'ignore') {
-      await save({ instanceId: hello.instanceId, cursor: 0, lastPushSeq: 0 });
+      await save({
+        instanceId: hello.instanceId,
+        cursor: 0,
+        lastPushSeq: 0,
+        ...(mode === 'restore' ? { fullUploadPending: startUpload } : {}),
+      });
       fullUpload = mode === 'restore';
     } else if (hello.status === 'dataLoss') {
       await save({ status: 'dataLoss' });
       throw new Abort({ kind: 'dataLoss' });
     } else if (state.accountId === null) {
-      await save({ accountId: account });
+      await save({ accountId: account, fullUploadPending: startUpload });
+      fullUpload = true;
+    } else if (state.fullUploadPending) {
       fullUpload = true;
     }
     await save({ status: 'idle', instanceId: hello.instanceId });
 
     let pushed = 0;
-    if (fullUpload) pushed += await this.uploadAll(deviceId, hello, state, save);
+    if (!fullUpload && !this.repaired) {
+      // Records written by a rolled-back older image carry no or outdated field clocks. The
+      // check scans every record, so it runs once per engine start; a full upload scan reads
+      // stale records correctly on its own (`effectiveClocks`).
+      await this.sync.repairStaleClocks();
+    }
+    this.repaired = true;
+    if (fullUpload) {
+      pushed += await this.uploadAll(
+        deviceId,
+        hello,
+        state,
+        save,
+        state.fullUploadPending?.after ?? null,
+      );
+    }
     const out = await this.pushOutbox(deviceId, hello, state, save);
     pushed += out.pushed;
     const stuck = out.stuck;
@@ -434,10 +468,12 @@ export class SyncEngine {
     hello: HelloResponse,
     state: SyncState,
     save: (p: Partial<SyncState>) => Promise<void>,
+    resumeAfter: ScanCursor | null,
   ): Promise<number> {
     const covered = await this.sync.outboxMarks();
     const rejected = new Set<string>();
-    let after = null as Awaited<ReturnType<SyncRepository['scanAll']>>['next'];
+    const ahead: Array<{ t: OutboxTable; id: Id }> = [];
+    let after = resumeAfter;
     let sent = 0;
     for (;;) {
       const page = await this.sync.scanAll(after, this.batch);
@@ -448,15 +484,24 @@ export class SyncEngine {
           changes: page.changes,
           logs: page.logs,
         });
-        for (const r of res.rejected) rejected.add(`${r.t}/${r.id}`);
+        for (const r of res.rejected) {
+          rejected.add(`${r.t}/${r.id}`);
+          if (r.reason === 'clockAhead') ahead.push({ t: r.t as OutboxTable, id: r.id });
+        }
         sent += page.changes.length + page.logs.length;
         await save({ lastPushSeq: Math.max(state.lastPushSeq, res.maxSeq) });
       }
+      // records without an outbox row would be dropped; queue them so the restamp path applies
+      if (ahead.length > 0) await this.sync.ensureQueued(ahead.splice(0));
       if (page.next === null) break;
       after = page.next;
+      await save({ fullUploadPending: { after } });
       await this.yieldControl();
     }
-    await this.sync.ack(covered.filter((m) => !rejected.has(`${m.t}/${m.id}`)));
+    // after a resume the earlier pages are not known to match `covered`; the outbox push repeats
+    if (resumeAfter === null)
+      await this.sync.ack(covered.filter((m) => !rejected.has(`${m.t}/${m.id}`)));
+    await save({ fullUploadPending: null });
     return sent;
   }
 

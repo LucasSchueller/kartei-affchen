@@ -257,8 +257,10 @@ describe('cycle control (ADR 0017 section 12)', () => {
         })),
       });
     const out = await a.engine.syncNow();
-    expect(out).toMatchObject({ kind: 'ok', stuck: 1 });
-    expect(await a.store.sync.outboxSize()).toBe(1);
+    // the deck and the settings record (no outbox row before the full upload) are both refused
+    // and now stay queued instead of being dropped
+    expect(out).toMatchObject({ kind: 'ok', stuck: 2 });
+    expect(await a.store.sync.outboxSize()).toBe(2);
     // full upload, outbox, one restamped retry, then it gives up
     expect(a.calls.filter((c) => c.method === 'push')).toHaveLength(3);
   });
@@ -359,5 +361,100 @@ describe('trigger scheduler (ADR 0017 section 12)', () => {
     t.stop();
     await timers.advance(10 * MIN);
     expect(seen).toHaveLength(6);
+  });
+});
+
+describe('an interrupted full upload is resumed (ADR 0017 section 9)', () => {
+  async function seeded(failAfterPushes: number) {
+    const world = new World();
+    const server = newServer(world);
+    const gate = { pushes: 0, failAfter: failAfterPushes };
+    const a = makeDevice(world, server, {
+      engine: { batchSize: 3 },
+      transport: {
+        onCall: (m) => {
+          if (m === 'push' && ++gate.pushes > gate.failAfter)
+            throw new SyncTransportError('connection lost');
+        },
+      },
+    });
+    const { cards, deck } = await seedDeck(a, 8);
+    await review(a, cards[0]!.id, 3, world.t);
+    // data from before sync existed: nothing queued for it
+    for (const m of await a.store.sync.outboxMarks()) await a.store.sync.ack([m]);
+    expect(await a.store.sync.outboxSize()).toBe(0);
+    return { world, server, a, gate, deckId: deck.id, cardIds: cards.map((c) => c.id) };
+  }
+
+  async function expectComplete(ctx: Awaited<ReturnType<typeof seeded>>) {
+    const all = await ctx.a.store.sync.scanAll(null, 1000);
+    expect(all.changes.length).toBeGreaterThan(9);
+    for (const c of all.changes) expect(ctx.server.getRecord(c.t, c.id)).toBeDefined();
+    expect(ctx.server.getLogs()).toHaveLength(all.logs.length);
+    expect(all.logs.length).toBe(1);
+    expect((await ctx.a.store.sync.getState())!.fullUploadPending ?? null).toBeNull();
+  }
+
+  it('first upload aborted after two batches: the next cycle uploads the rest', async () => {
+    const ctx = await seeded(2);
+    await ctx.a.engine.syncNow();
+    const mid = await ctx.a.store.sync.getState();
+    expect(mid!.accountId).toBe('account-1');
+    expect(mid!.fullUploadPending).toBeTruthy();
+    const total = (await ctx.a.store.sync.scanAll(null, 1000)).changes.length;
+    expect(ctx.server.snapshot().records.length).toBeLessThan(total);
+    ctx.gate.failAfter = Infinity;
+    await ctx.a.timers.advance(10 * MIN);
+    expect((await ctx.a.engine.syncNow()).kind).toBe('ok');
+    await expectComplete(ctx);
+    // the resume does not start over: the first pages were not sent again
+    expect(ctx.gate.pushes).toBeLessThan(2 + Math.ceil((total + 1) / 3) + 2);
+  });
+
+  it('adopt aborted: the next normal cycle resumes', async () => {
+    const ctx = await seeded(1);
+    await ctx.a.engine.adoptIntoCurrentAccount();
+    expect((await ctx.a.store.sync.getState())!.fullUploadPending).toBeTruthy();
+    ctx.gate.failAfter = Infinity;
+    expect((await ctx.a.engine.syncNow()).kind).toBe('ok');
+    await expectComplete(ctx);
+  });
+
+  it('restore aborted: the next normal cycle resumes', async () => {
+    const ctx = await seeded(Infinity);
+    const empty = ctx.server.snapshot();
+    expect((await ctx.a.engine.syncNow()).kind).toBe('ok');
+    ctx.server.restore(empty);
+    expect((await ctx.a.engine.syncNow()).kind).toBe('dataLoss');
+    ctx.gate.pushes = 0;
+    ctx.gate.failAfter = 1;
+    await ctx.a.engine.restoreServerFromDevice();
+    expect(ctx.server.snapshot().records.length).toBeLessThan(10);
+    expect((await ctx.a.store.sync.getState())!.fullUploadPending).toBeTruthy();
+    ctx.gate.failAfter = Infinity;
+    expect((await ctx.a.engine.syncNow()).kind).toBe('ok');
+    await expectComplete(ctx);
+  });
+
+  it('a record refused as clockAhead during the full upload without outbox row is kept and restamped', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const { deck } = await seedDeck(a, 1);
+    for (const m of await a.store.sync.outboxMarks()) await a.store.sync.ack([m]);
+    // the first push is refused for every record as clockAhead, later ones are accepted
+    const realPush = server.push.bind(server);
+    let first = true;
+    server.push = (req) => {
+      if (!first) return realPush(req);
+      first = false;
+      return {
+        ...realPush({ ...req, changes: [], logs: [] }),
+        rejected: req.changes.map((c) => ({ t: c.t, id: c.id, reason: 'clockAhead' as const })),
+      };
+    };
+    expect((await a.engine.syncNow()).kind).toBe('ok');
+    expect(await a.store.sync.outboxSize()).toBe(0);
+    expect(server.getRecord('decks', deck.id)).toMatchObject({ name: 'Deck' });
   });
 });

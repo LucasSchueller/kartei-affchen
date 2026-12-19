@@ -289,7 +289,12 @@ export function describeSyncContract(getStore: () => KarteiStore): void {
 
     it('applyRemote creates records without outbox entries and is idempotent', async () => {
       const id = newId();
-      const ch = remoteDeck(id, OLD(), { name: 'R', unknownField: { a: 1 } });
+      const ch = remoteDeck(id, OLD(), {
+        name: 'R',
+        unknownField: { a: 1 },
+        // consistent with the old remote clock (a newer updatedAt would look like a rollback edit)
+        updatedAt: '1970-01-01T00:00:01.000Z',
+      });
       const r1 = await sync().applyRemote([ch], [], []);
       expect(r1.quarantined).toBe(0);
       const d = (await getStore().decks.get(id)) as (Deck & { unknownField?: unknown }) | undefined;
@@ -302,6 +307,53 @@ export function describeSyncContract(getStore: () => KarteiStore): void {
       // the record is known with its remote clocks: a scan returns them unchanged
       const scan = await sync().scanAll(null, 100);
       expect(scan.changes.find((c) => c.id === id)?.f.name?.h).toBe(ch.f.name?.h);
+    });
+
+    it('a record newer than all its field clocks (rolled-back image) is repaired and queued', async () => {
+      // clocks from 1970, updatedAt 2026: the shape a write without stamping leaves behind
+      const id = newId();
+      await sync().applyRemote([remoteDeck(id, OLD(), { name: 'edited offline' })], [], []);
+      expect(await sync().outboxSize()).toBe(0);
+      // a scan already sends it with clocks that win over the old ones
+      const scan = await sync().scanAll(null, 100);
+      const scanned = find(scan, 'decks', id)!;
+      expect(parseHlc(scanned.f.name!.h).ms).toBeGreaterThanOrEqual(Date.parse(T0));
+      expect(scanned.f.name).toMatchObject({ v: 'edited offline' });
+
+      expect(await sync().repairStaleClocks()).toBeGreaterThanOrEqual(1);
+      const p = await sync().pending(100);
+      const c = find(p, 'decks', id)!;
+      expect(c.f.name).toMatchObject({ v: 'edited offline' });
+      expect(parseHlc(c.f.name!.h).ms).toBeGreaterThan(parseHlc(OLD()).ms);
+      // repaired once, then stable
+      await sync().ack(p.marks);
+      await sync().repairStaleClocks();
+      expect(find(await sync().pending(100), 'decks', id)).toBeUndefined();
+    });
+
+    it('repairStaleClocks leaves records stamped by the store alone', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A' });
+      await sync().ack((await sync().pending(100)).marks);
+      await sync().repairStaleClocks();
+      expect(find(await sync().pending(100), 'decks', d.id)).toBeUndefined();
+    });
+
+    it('ensureQueued creates a missing outbox row with all paths and keeps existing rows', async () => {
+      const id = newId();
+      await sync().applyRemote(
+        [remoteDeck(id, OLD(), { updatedAt: '1970-01-01T00:00:01.000Z' })],
+        [],
+        [],
+      );
+      expect(await sync().outboxSize()).toBe(0);
+      await sync().ensureQueued([{ t: 'decks', id }]);
+      const p = await sync().pending(100);
+      expect(paths(find(p, 'decks', id))).toContain('name');
+      const rev = p.marks.find((m) => m.id === id)!.rev;
+      await sync().ensureQueued([{ t: 'decks', id }]);
+      expect((await sync().pending(100)).marks.find((m) => m.id === id)!.rev).toBe(rev);
+      await sync().ensureQueued([{ t: 'decks', id: newId() }]);
+      expect(await sync().outboxSize()).toBe(1);
     });
 
     it('merges per field: newer remote wins, older remote loses', async () => {

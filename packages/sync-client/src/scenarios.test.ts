@@ -6,7 +6,6 @@ import {
   HOUR,
   MIN,
   World,
-  blob,
   expectedSchedule,
   flush,
   makeDevice,
@@ -16,6 +15,8 @@ import {
   type Device,
 } from './harness.test-util.js';
 import { newId } from '@kartei/core';
+import { createFakeTusServer, createGeneratedBlob, sha256Hex } from './testing.js';
+import { createMediaDownloader, createMediaUploader, mediaUploadQueueFromRepo } from './index.js';
 
 const specs = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ ordinal: i + 1, key: `c${i + 1}` }));
@@ -175,6 +176,50 @@ describe('scenario 9 (ADR 0017 section 13): note per field, wrong clock', () => 
     expect(await front(b, noteId)).toBe('A2');
   });
 
+  it('device clock one hour ahead: the later real edit of A wins although B stamps "later"', async () => {
+    const { world, server, a, b, noteId } = await setup(HOUR);
+    expect((await b.store.sync.getState())!.clockOffsetMs).toBeLessThan(-(HOUR - 5000));
+    world.t += 10 * MIN;
+    await b.store.notes.update(
+      noteId,
+      { fields: { Vorderseite: 'B2', Rückseite: 'r0' } },
+      specs(1),
+    );
+    await ok(b); // pushed, A has not seen it
+    world.t += 5 * MIN;
+    await a.store.notes.update(
+      noteId,
+      { fields: { Vorderseite: 'A2', Rückseite: 'r0' } },
+      specs(1),
+    );
+    await ok(a);
+    await ok(b);
+    expect(await front(a, noteId)).toBe('A2');
+    expect(await front(b, noteId)).toBe('A2');
+    expect(server.getRecord('notes', noteId)!.fields).toMatchObject({ Vorderseite: 'A2' });
+  });
+
+  it('control: without the correction the fast device wins although its edit was earlier', async () => {
+    const { world, a, b, noteId } = await setup(HOUR);
+    await b.store.sync.setState({ ...(await b.store.sync.getState())!, clockOffsetMs: 0 });
+    world.t += 10 * MIN;
+    await b.store.notes.update(
+      noteId,
+      { fields: { Vorderseite: 'B2', Rückseite: 'r0' } },
+      specs(1),
+    );
+    await ok(b);
+    world.t += 5 * MIN;
+    await a.store.notes.update(
+      noteId,
+      { fields: { Vorderseite: 'A2', Rückseite: 'r0' } },
+      specs(1),
+    );
+    await ok(a);
+    await ok(b);
+    expect(await front(a, noteId)).toBe('B2');
+  });
+
   it('a clock offset below 2 s is ignored', async () => {
     const { b } = await setup(-1500);
     expect((await b.store.sync.getState())!.clockOffsetMs).toBe(0);
@@ -187,6 +232,9 @@ describe('scenario 10 (ADR 0017 section 13): three days offline', () => {
     const server = newServer(world);
     const a = makeDevice(world, server, { engine: { random: () => 0.999999 } });
     const other = makeDevice(world, server);
+    const tus = createFakeTusServer({ offline: () => a.offline.value });
+    const img = createGeneratedBlob(20 * 1024, 5);
+    const imgHash = await sha256Hex(img.bytes(0, img.size));
     const { cards, note, deck } = await seedDeck(a, 2);
     await ok(a);
     await ok(other);
@@ -222,7 +270,10 @@ describe('scenario 10 (ADR 0017 section 13): three days offline', () => {
         );
       }
       if (i === 100)
-        await a.store.media.put({ id: mediaId, mime: 'image/webp', hash: 'h' }, blob('img'));
+        await a.store.media.put(
+          { id: mediaId, mime: 'image/png', hash: imgHash },
+          Object.assign(img, { arrayBuffer: () => img.slice(0, img.size).arrayBuffer() }),
+        );
       await a.timers.advance(step);
       await flush();
       if (i % 72 === 0) pendingSamples.push(await a.store.sync.outboxSize());
@@ -236,6 +287,17 @@ describe('scenario 10 (ADR 0017 section 13): three days offline', () => {
     expect(pendingSamples.at(-1)).toBeGreaterThan(5);
     expect(server.getLogs()).toHaveLength(0);
     expect(a.engine.getStatus().status).toBe('retrying');
+    // the blob upload cannot run offline and stays queued
+    const uploader = createMediaUploader({
+      baseUrl: '',
+      fetch: tus.fetch,
+      queue: mediaUploadQueueFromRepo(a.store.media),
+      chunkSize: 8 * 1024,
+      now: () => world.t,
+      random: () => 0.5,
+    });
+    expect((await uploader.run()).uploaded).toBe(0);
+    expect(tus.files.size).toBe(0);
 
     // the network returns; no manual action, only the running timers
     a.offline.value = false;
@@ -244,12 +306,26 @@ describe('scenario 10 (ADR 0017 section 13): three days offline', () => {
     expect(a.engine.getStatus()).toMatchObject({ status: 'idle', failures: 0, pending: 0 });
     expect(await a.store.sync.outboxSize()).toBe(0);
     expect(server.getLogs().length).toBe(Math.ceil(steps / 24));
-    expect(server.getRecord('media', mediaId)).toMatchObject({ hash: 'h' });
+    expect(server.getRecord('media', mediaId)).toMatchObject({ hash: imgHash });
+    // blob upload after the offline phase (past the retry delay of the failed attempt)
+    world.t += HOUR;
+    expect((await uploader.run()).uploaded).toBe(1);
+    expect(tus.files.get(imgHash)).toEqual(img.bytes(0, img.size));
     expect(server.getRecord('decks', deck.id)).toBeDefined();
 
     await ok(other);
     expect((await other.store.notes.get(note.id))!.fields['Vorderseite']).toMatch(/^edit /);
-    expect((await other.store.media.get(mediaId))?.hash).toBe('h');
+    expect((await other.store.media.get(mediaId))?.hash).toBe(imgHash);
+    // the second device has the record but not the blob until it prefetches
+    expect(await other.store.media.getBlob(mediaId)).toBeUndefined();
+    const downloader = createMediaDownloader({
+      baseUrl: '',
+      fetch: tus.fetch,
+      repo: other.store.media,
+    });
+    expect(await downloader.prefetchAll()).toEqual({ loaded: 1, pending: 0 });
+    const got = await other.store.media.getBlob(mediaId);
+    expect(new Uint8Array(await got!.arrayBuffer())).toEqual(img.bytes(0, img.size));
     triggers.stop();
     a.engine.stop();
   });
