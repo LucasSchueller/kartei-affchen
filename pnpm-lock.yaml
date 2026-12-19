@@ -175,6 +175,18 @@ importers:
 
   packages/anki:
     dependencies:
+      '@kartei/card-types':
+        specifier: workspace:*
+        version: link:../card-types
+      '@kartei/content':
+        specifier: workspace:*
+        version: link:../content
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kartei/format':
+        specifier: workspace:*
+        version: link:../format
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
@@ -184,7 +196,13 @@ importers:
       sql.js:
         specifier: ^1.17.0
         version: 1.17.0
+      uuid:
+        specifier: ^14.0.3
+        version: 14.0.3
     devDependencies:
+      '@kartei/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7

@@ -234,3 +234,18 @@ Neue Anki-Bewertungen seit dem ersten Import kommen hinzu, die Karte wird über 
 - Statistik (M8) muss `ANKI_IMPORT_DEVICE_ID` und `import.beforeReset` kennen, wenn sie Geräte oder „gezählt“ auswertet.
 - Fixture-Generator (ADR 0011) muss alle hier genannten Fälle erzeugen. Annahmen über Ankis Speicherformat (IO-Eigenschaften, Add-on-SVG, `factor = 0` bei Vorschau) sind mit **Vorwissen** getroffen und werden mit der lokalen Inventur von Mellis Datei geprüft, bevor der Plan sie als erledigt führt.
 - Sync (M7): Importierte Daten sind gewöhnliche Datensätze und gehen über den normalen Sync. Dieselbe Datei auf zwei Geräten importiert ergibt dieselben IDs und damit keine Duplikate.
+
+## Ergänzungen bei der Umsetzung (F7a, 2026-12-19)
+
+Die Abbildung liegt in `packages/anki/src/mapping/` (`mapAnkiCollection`). Folgende Punkte ließ der Text oben offen und sind so entschieden:
+
+- **Tippen-Antwort.** `{{type:Feld}}` auf der **Frage**seite ist ein Eingabefeld und zählt dort nicht als gezeigtes Feld, auf der Antwortseite schon. „Einfach (Antwort eintippen)“ wird damit eine gewöhnliche Basis-Notiz. Das Eintippen selbst gibt es bei uns nicht.
+- **Bedingungsfelder.** Felder, die in allen Vorlagen nur als Bedingung (`{{#Feld}}`) vorkommen, sind meist Schalter (z. B. „Umgekehrt hinzufügen“). Ein Schalterwert (höchstens drei Buchstaben oder Ziffern, etwa `y`, `1`, `ja`) geht nicht nach `extra`, echter Inhalt schon.
+- **Lückentext ohne Lücke, Karten ohne Gegenstück.** Ergibt der Text keine einzige Lücke, nimmt die Notiz den Ersatzweg. Ebenso, wenn eine Anki-Karte ohne Gegenstück Bewertungen hat (z. B. verschachtelte Lücken `{{c1::a {{c2::b}}}}`, die unser Lückentext nicht kennt, oder Lücken in einem zweiten `cloze:`-Feld). Nur Karten ohne Gegenstück **und** ohne Bewertung gelten als leer und entfallen.
+- **Gefilterte Stapel.** Eine Karte geht nur dann in `originalDeckId` zurück, wenn ihr Stapel gefiltert ist oder fehlt. Ein veraltetes `odid` in einem normalen Stapel wird ignoriert.
+- **Neu trotz Historie.** Anki-Karten mit `type 0`, aber gezählten Bewertungen ohne „Vergessen“-Eintrag (altes Vergessen ohne Revlog) werden bei uns nicht neu. Sie werden als `cards.newWithHistory` gezählt.
+- **Stapel der Notiz** ist der (aufgelöste) Stapel ihrer ersten Karte. Karten in anderen Stapeln werden gezählt (`cards.otherDeck`). Fehlt der Stapel einer Karte in der Sammlung, landet sie im Standardstapel. Fehlende Elternstapel („A::B“ ohne „A“) entstehen über den Namen (`uuidv5("anki-deck-name:A")`).
+- **Bündelart.** Das Anki-Bündel hat `kind: 'backup'`, sonst würde `applyImport` neue Bewertungen vorhandener Karten verwerfen. `update` ist `ifSourceChanged`.
+- **Bildverdeckung bis F7b.** Notizen nativer und Add-on-Bildverdeckung werden bis F7b nicht angelegt, nur gezählt (`notes.skippedImageOcclusion`, `unsupported['anki.imageOcclusion']`). Ihre Protokolle zählen als `logs.ofSkippedNotes`.
+- **Medienfehler.** Wirft der `MediaResolver`, bricht die Abbildung ab (`MediaResolveError`). Andere Fehler einer Notiz schicken sie in den Ersatzweg, scheitert auch der, fehlt sie und wird gezählt.
+- **Namespace** für alle Anki-IDs: `ANKI_NAMESPACE = 6a2f0d4c-8b1e-5f37-a9c2-4e7d1b0f3a58` (nie ändern).
