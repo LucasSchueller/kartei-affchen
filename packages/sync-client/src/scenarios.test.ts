@@ -291,6 +291,7 @@ describe('scenario 10 (ADR 0017 section 13): three days offline', () => {
     const uploader = createMediaUploader({
       baseUrl: '',
       fetch: tus.fetch,
+      accountId: 'account-1',
       queue: mediaUploadQueueFromRepo(a.store.media),
       chunkSize: 8 * 1024,
       now: () => world.t,
@@ -321,6 +322,7 @@ describe('scenario 10 (ADR 0017 section 13): three days offline', () => {
     const downloader = createMediaDownloader({
       baseUrl: '',
       fetch: tus.fetch,
+      accountId: 'account-1',
       repo: other.store.media,
     });
     expect(await downloader.prefetchAll()).toEqual({ loaded: 1, pending: 0 });
