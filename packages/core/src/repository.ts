@@ -167,6 +167,13 @@ export interface SettingsRepository {
   getLastBackupAt(): Promise<IsoDateTime | null>;
   /** Records a finished backup; device-local, not part of backups or sync (ADR 0016 section 6). */
   setLastBackupAt(at: IsoDateTime): Promise<void>;
+  /**
+   * The report of the last import run (`meta.lastImportReport`), null if none. Numbers only, never
+   * content; the shape belongs to the import worker (ADR 0015 section 10). Device-local.
+   */
+  getLastImportReport(): Promise<Record<string, unknown> | null>;
+  /** Replaces the last import report; must be a plain object. Not part of backups or sync. */
+  setLastImportReport(report: Record<string, unknown>): Promise<void>;
 }
 
 /**

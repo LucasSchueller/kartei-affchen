@@ -43,3 +43,24 @@ export function parseImportBatch(batch: ImportBatch): ImportBatch {
   if (batch.settings) out.settings = parseAll(UserSettingsSchema, [batch.settings], 'settings')[0]!;
   return out;
 }
+
+/**
+ * Checks the record behind `SettingsRepository.setLastImportReport`: a plain object that survives
+ * a JSON round trip (the Dexie and memory stores must return the same thing). Throws
+ * `KarteiError('validation')` otherwise.
+ */
+export function parseImportReportRecord(report: unknown): Record<string, unknown> {
+  const plain =
+    typeof report === 'object' &&
+    report !== null &&
+    !Array.isArray(report) &&
+    Object.getPrototypeOf(report) === Object.prototype;
+  if (!plain) throw new KarteiError('validation', 'import report must be a plain object');
+  let copy: unknown;
+  try {
+    copy = JSON.parse(JSON.stringify(report));
+  } catch (cause) {
+    throw new KarteiError('validation', 'import report is not JSON', { cause });
+  }
+  return copy as Record<string, unknown>;
+}

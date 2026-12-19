@@ -1,6 +1,6 @@
 import { KarteiError, toKarteiError } from '../errors.js';
 import { cardIdFor, newId, nowIso } from '../ids.js';
-import { parseImportBatch } from '../importBatch.js';
+import { parseImportBatch, parseImportReportRecord } from '../importBatch.js';
 import { canMoveDeck, descendantIds, buildDeckTree } from '../tree.js';
 import { positionBetween } from '../positions.js';
 import {
@@ -58,6 +58,7 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
   let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: nowIso(clock) };
   let deviceId: Id | undefined;
   let lastBackupAt: string | null = null;
+  let lastImportReport: Record<string, unknown> | null = null;
   const listeners = new Set<() => void>();
   const changed = (): void => listeners.forEach((l) => l());
   const live = <T extends { deletedAt: string | null }>(m: Map<Id, T>): T[] =>
@@ -366,6 +367,13 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
       setLastBackupAt: (at) =>
         Promise.resolve().then(() => {
           lastBackupAt = IsoDateTimeSchema.parse(at);
+          changed();
+        }),
+      getLastImportReport: () =>
+        Promise.resolve(lastImportReport ? parseImportReportRecord(lastImportReport) : null),
+      setLastImportReport: (report) =>
+        Promise.resolve().then(() => {
+          lastImportReport = parseImportReportRecord(report);
           changed();
         }),
     },

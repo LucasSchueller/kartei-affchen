@@ -10,6 +10,7 @@ import {
   SourceSchema,
   KarteiError,
   parseImportBatch,
+  parseImportReportRecord,
   ReviewLogSchema,
   StoredSessionSchema,
   toKarteiError,
@@ -182,6 +183,7 @@ function guarded<T extends object>(repo: T): T {
 const USER_KEY = 'userSettings';
 const DEVICE_KEY = 'deviceId';
 const LAST_BACKUP_KEY = 'lastBackupAt';
+const LAST_IMPORT_REPORT_KEY = 'lastImportReport';
 
 const maxPosition = (items: readonly { position: string }[]): string | null =>
   items.reduce<string | null>((m, x) => (m === null || x.position > m ? x.position : m), null);
@@ -617,6 +619,20 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
       setLastBackupAt: (at) =>
         rw(async () => {
           await db.meta.put({ key: LAST_BACKUP_KEY, value: check(IsoDateTimeSchema, at) });
+        }),
+      getLastImportReport: () =>
+        ro(async () => {
+          const row = await db.meta.get(LAST_IMPORT_REPORT_KEY);
+          return row?.value && typeof row.value === 'object'
+            ? (row.value as Record<string, unknown>)
+            : null;
+        }),
+      setLastImportReport: (report) =>
+        rw(async () => {
+          await db.meta.put({
+            key: LAST_IMPORT_REPORT_KEY,
+            value: parseImportReportRecord(report),
+          });
         }),
     },
     live: <T>(query: () => Promise<T>): Subscribable<T> => ({

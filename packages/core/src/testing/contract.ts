@@ -817,6 +817,18 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         expect(await store.settings.getLastBackupAt()).toBe('2030-01-02T03:04:05.000Z');
         await expect(store.settings.setLastBackupAt('gestern')).rejects.toThrow();
       });
+
+      it('keeps the last import report as a plain record and rejects anything else (ADR 0015 section 10)', async () => {
+        expect(await store.settings.getLastImportReport()).toBeNull();
+        const report = { at: '2030-01-02T03:04:05.000Z', notes: { created: 3 }, aborted: false };
+        await store.settings.setLastImportReport(report);
+        expect(await store.settings.getLastImportReport()).toEqual(report);
+        await store.settings.setLastImportReport({ notes: { created: 4 } });
+        expect(await store.settings.getLastImportReport()).toEqual({ notes: { created: 4 } });
+        await expect(
+          store.settings.setLastImportReport([] as unknown as Record<string, unknown>),
+        ).rejects.toThrow();
+      });
     });
   });
 }
