@@ -8,6 +8,8 @@ import { createAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
 import { legalRoutes } from './legal.js';
 import { migrationLogger, silentLogger } from './logging.js';
+import { expireStaleUploads } from './media/cleanup.js';
+import { createMediaRoutes, mediaLimits } from './media/routes.js';
 import { startMaintenance } from './maintenance.js';
 import { createSyncService } from './sync/service.js';
 import { syncRoutes } from './sync/routes.js';
@@ -94,6 +96,14 @@ export async function startServer(
       );
       a.route('/', adminRoutes(auth));
       a.route('/', syncRoutes(auth, db, sync));
+      a.route(
+        '/',
+        createMediaRoutes(auth, {
+          db,
+          mediaDir: config.mediaDir,
+          ...mediaLimits(config.mediaMaxFileMb, config.mediaQuotaMb),
+        }),
+      );
     },
     ...(options.databaseTimeoutMs === undefined
       ? {}
@@ -112,7 +122,10 @@ export async function startServer(
       auth === null
         ? null
         : startMaintenance(auth, log.child({ scope: 'auth' }), {
-            tasks: [{ name: 'sync.purge_deleted', run: () => sync.purgeDeleted(TOMBSTONE_DAYS) }],
+            tasks: [
+              { name: 'sync.purge_deleted', run: () => sync.purgeDeleted(TOMBSTONE_DAYS) },
+              { name: 'media.expire_uploads', run: () => expireStaleUploads(db, config.mediaDir) },
+            ],
           });
     return {
       port,
