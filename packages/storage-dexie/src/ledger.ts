@@ -101,6 +101,8 @@ export function createLedger(o: LedgerOptions): {
   ): Promise<void>;
   stampLogs(logs: readonly ReviewLog[]): Promise<void>;
   flush(): Promise<void>;
+  /** Starts the reads `stamp` will need for one record, so they overlap with the caller's own reads. */
+  prefetch(t: SyncedTable, id: Id): void;
   repo: SyncRepository;
 } {
   const { db } = o;
@@ -138,11 +140,8 @@ export function createLedger(o: LedgerOptions): {
     return p;
   }
 
-  async function flush(): Promise<void> {
-    const tx = Dexie.currentTransaction;
-    const p = tx && ctxs.get(tx);
-    if (!p) return;
-    const c = await p;
+  /** Writes the HLC and the outbox counter if they moved. */
+  async function flushCtx(c: TxCtx): Promise<void> {
     if (!c.dirty) return;
     c.dirty = false;
     const last = c.clock.last;
@@ -152,12 +151,53 @@ export function createLedger(o: LedgerOptions): {
     ]);
   }
 
+  async function flush(): Promise<void> {
+    const tx = Dexie.currentTransaction;
+    const p = tx && ctxs.get(tx);
+    if (!p) return;
+    await flushCtx(await p);
+  }
+
+  type Settled<T> = { ok: true; v: T } | { ok: false; e: unknown };
+  /** A read nobody awaits (the caller bailed out) must not become an unhandled rejection. */
+  const settle = <T>(p: PromiseLike<T>): Promise<Settled<T>> =>
+    Promise.resolve(p).then(
+      (v) => ({ ok: true as const, v }),
+      (e: unknown) => ({ ok: false as const, e }),
+    );
+  const unsettle = <T>(r: Settled<T>): T => {
+    if (r.ok) return r.v;
+    throw r.e;
+  };
+  interface Prefetch {
+    clocks: Promise<Settled<FieldClockRow | undefined>>;
+    outbox: Promise<Settled<OutboxRow | undefined>>;
+  }
+  const prefetched = new WeakMap<object, Map<string, Prefetch>>();
+
+  function prefetch(t: SyncedTable, id: Id): void {
+    const tx = Dexie.currentTransaction;
+    if (!tx) return;
+    let m = prefetched.get(tx);
+    if (!m) prefetched.set(tx, (m = new Map<string, Prefetch>()));
+    const key = `${t}/${id}`;
+    if (m.has(key)) return;
+    void settle(ctx());
+    m.set(key, {
+      clocks: settle(db.fieldClocks.get([t, id])),
+      outbox: settle(db.outbox.get([t, id])),
+    });
+  }
+
   async function enqueue(
     c: TxCtx,
     entries: ReadonlyArray<{ t: OutboxTable; id: Id; paths: readonly string[] }>,
+    prefetched?: Map<string, OutboxRow | undefined>,
   ): Promise<void> {
     if (entries.length === 0) return;
-    const rows = await db.outbox.bulkGet(entries.map((e) => [e.t, e.id]));
+    const rows = prefetched
+      ? entries.map((e) => prefetched.get(`${e.t}/${e.id}`))
+      : await db.outbox.bulkGet(entries.map((e) => [e.t, e.id]));
     const byKey = new Map<string, OutboxRow>();
     entries.forEach((e, i) => {
       const k = `${e.t}/${e.id}`;
@@ -173,14 +213,39 @@ export function createLedger(o: LedgerOptions): {
     await db.outbox.bulkPut([...byKey.values()]);
   }
 
+  /** Outbox rows of the given records, keyed `table/id`. */
+  async function outboxRows(
+    t: SyncedTable,
+    ids: readonly Id[],
+  ): Promise<Map<string, OutboxRow | undefined>> {
+    const rows = await db.outbox.bulkGet(ids.map((id) => [t, id]));
+    return new Map(ids.map((id, i) => [`${t}/${id}`, rows[i]]));
+  }
+
   async function stampMany(
     t: SyncedTable,
     pairs: ReadonlyArray<{ before: object | undefined; after: object }>,
   ): Promise<void> {
     if (pairs.length === 0) return;
-    const c = await ctx();
     const ids = pairs.map((p) => syncRecordId(t, p.after));
-    const rows = await db.fieldClocks.bulkGet(ids.map((id) => [t, id]));
+    // One round trip: the write transaction of a user edit must stay short (a page unload aborts
+    // it), so the independent reads run side by side instead of one after the other.
+    // (reads started by `prefetch` are taken over once, for the first stamp after it)
+    const tx = Dexie.currentTransaction;
+    const pre = tx && prefetched.get(tx);
+    const hit = ids.map((id) => pre?.get(`${t}/${id}`));
+    ids.forEach((id) => pre?.delete(`${t}/${id}`));
+    const [c, rows, queued] = await Promise.all([
+      ctx(),
+      hit.every((h) => h)
+        ? Promise.all(hit.map((h) => h!.clocks.then(unsettle)))
+        : db.fieldClocks.bulkGet(ids.map((id) => [t, id])),
+      hit.every((h) => h)
+        ? Promise.all(hit.map((h) => h!.outbox.then(unsettle))).then(
+            (r) => new Map(ids.map((id, i) => [`${t}/${id}`, r[i]])),
+          )
+        : outboxRows(t, ids),
+    ]);
     const clocks = new Map<Id, FieldClocks | undefined>(ids.map((id, i) => [id, rows[i]?.clocks]));
     const written = new Map<Id, FieldClocks>();
     const afters = new Map<Id, object>();
@@ -219,17 +284,26 @@ export function createLedger(o: LedgerOptions): {
       afters.set(id, p.after);
       entries.push({ t, id, paths: res.paths });
     });
-    if (touched.size > 0) await db.fieldClocks.bulkPut([...touched.values()]);
-    if (written.size === 0) return;
-    await db.fieldClocks.bulkPut(
-      [...written].map(([id, cl]) => ({
-        t,
-        id,
-        clocks: cl,
-        updatedAt: stampedUpdatedAtOf(afters.get(id)!),
-      })),
-    );
-    await enqueue(c, entries);
+    if (written.size === 0) {
+      if (touched.size > 0) await db.fieldClocks.bulkPut([...touched.values()]);
+      await flushCtx(c);
+      return;
+    }
+    // the three writes are independent: issue them together
+    await Promise.all([
+      touched.size > 0 ? db.fieldClocks.bulkPut([...touched.values()]) : undefined,
+      db.fieldClocks.bulkPut(
+        [...written].map(([id, cl]) => ({
+          t,
+          id,
+          clocks: cl,
+          updatedAt: stampedUpdatedAtOf(afters.get(id)!),
+        })),
+      ),
+      enqueue(c, entries, queued),
+      // evaluated after `enqueue` ran its synchronous part, so it sees the final counters
+      flushCtx(c),
+    ]);
   }
 
   async function stampLogs(logs: readonly ReviewLog[]): Promise<void> {
@@ -597,6 +671,7 @@ export function createLedger(o: LedgerOptions): {
     stampMany,
     stampLogs,
     flush,
+    prefetch,
     repo,
   };
 }
