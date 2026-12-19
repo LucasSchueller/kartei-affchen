@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, open, rename, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -30,6 +30,10 @@ const TUS = '1.0.0';
 const HASH = /^[0-9a-f]{64}$/;
 const MAX_HASHES = 1000;
 const MAX_PARALLEL_PATCH = 8;
+const MAX_PARALLEL_PATCH_PER_USER = 2;
+/** The lease is extended after this many bytes or this much time while streaming. */
+const LEASE_EXTEND_BYTES = 256 * 1024;
+const LEASE_EXTEND_MS = 15_000;
 const LEASE_MINUTES = 10;
 const EXPIRY_HOURS = 24;
 const MB = 1024 * 1024;
@@ -53,6 +57,28 @@ export const mediaLimits = (maxFileMb: number, quotaMb: number) => ({
 });
 
 class LengthExceeded extends Error {}
+class LeaseLost extends Error {}
+
+/**
+ * Extends the lease every `LEASE_EXTEND_BYTES` or `LEASE_EXTEND_MS`; when the lease was taken
+ * over, the chunk is not passed on and the request fails with `LeaseLost`.
+ */
+function leaseGuard(extend: () => Promise<boolean>): Transform {
+  let bytes = 0;
+  let last = Date.now();
+  return new Transform({
+    transform(chunk: Buffer, _enc, cb) {
+      bytes += chunk.length;
+      if (bytes < LEASE_EXTEND_BYTES && Date.now() - last < LEASE_EXTEND_MS) return cb(null, chunk);
+      bytes = 0;
+      last = Date.now();
+      extend().then(
+        (ok) => (ok ? cb(null, chunk) : cb(new LeaseLost())),
+        (e: unknown) => cb(e instanceof Error ? e : new Error(String(e))),
+      );
+    },
+  });
+}
 
 /** Counts bytes and fails before a chunk would pass `allowed` (nothing of it is written). */
 function limitTo(allowed: number): Transform {
@@ -127,6 +153,7 @@ function parseMetadata(header: string | undefined): Map<string, string> {
 export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesOptions): Hono<Env> {
   const app = new Hono<Env>().basePath('/api/media');
   let running = 0;
+  const runningByUser = new Map<string, number>();
 
   const err = (c: Ctx, status: number, error: string, extra: Record<string, string> = {}) => {
     c.header('Tus-Resumable', TUS);
@@ -216,6 +243,22 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
       | { kind: 'length_mismatch' }
       | { kind: 'quota' };
 
+    // Hash a file without row before the transaction: no connection is held while hashing.
+    const hasRow = await userTx(c, o.db, async (tx) => {
+      const [b] = await tx
+        .select({ size: mediaBlobs.size })
+        .from(mediaBlobs)
+        .where(and(eq(mediaBlobs.userId, userId), eq(mediaBlobs.hash, hash)));
+      return b !== undefined;
+    });
+    const preDisk = await exists(final);
+    // File without row (restored backup): trust it only if the hash fits.
+    const restoredOk =
+      !hasRow &&
+      preDisk !== null &&
+      (await sha256OfFile(final)) === hash &&
+      matchesMagic(await readHead(final), mime);
+
     const outcome = await userTx<Outcome>(c, o.db, async (tx) => {
       const [blob] = await tx
         .select({ size: mediaBlobs.size })
@@ -224,8 +267,7 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
       const onDisk = await exists(final);
       if (blob && onDisk !== null) return { kind: 'complete', size: onDisk };
       if (onDisk !== null) {
-        // File without row (restored backup): trust it only if the hash fits.
-        if ((await sha256OfFile(final)) === hash && matchesMagic(await readHead(final), mime)) {
+        if (restoredOk && onDisk === preDisk) {
           await tx
             .insert(mediaBlobs)
             .values({ userId, hash, size: onDisk, mime })
@@ -255,6 +297,10 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
       if (open1) return open1;
 
       if (o.quotaBytes > 0) {
+        // Serializes quota check + insert per user (distinct from the sync lock key).
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext('media:' || lower(${userId}::text)))`,
+        );
         const [b] = await tx
           .select({ s: sql<string>`coalesce(sum(${mediaBlobs.size}), 0)` })
           .from(mediaBlobs)
@@ -341,15 +387,20 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
     const offset = Number(offsetRaw);
 
     if (running >= MAX_PARALLEL_PATCH) return err(c, 503, 'busy', { 'Retry-After': '5' });
-    running += 1;
     const userId = c.get('user').id;
+    if ((runningByUser.get(userId) ?? 0) >= MAX_PARALLEL_PATCH_PER_USER)
+      return err(c, 429, 'too_many_uploads', { 'Retry-After': '5' });
+    running += 1;
+    runningByUser.set(userId, (runningByUser.get(userId) ?? 0) + 1);
+    const leaseId = randomUUID();
     const partial = partialPath(c, hash);
     let finished = false;
+    const leaseUntil = sql`now() + ${`${LEASE_MINUTES} minutes`}::interval`;
     try {
       const lease = await userTx(c, o.db, async (tx) => {
         const rows = await tx
           .update(mediaUploads)
-          .set({ busyUntil: sql`now() + ${`${LEASE_MINUTES} minutes`}::interval` })
+          .set({ busyUntil: leaseUntil, leaseId })
           .where(
             and(
               eq(mediaUploads.userId, userId),
@@ -368,16 +419,32 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
       if (lease === 'busy') return err(c, 409, 'upload_busy');
       if (lease === 'missing') return err(c, 404, 'not_found');
 
+      const mine = and(
+        eq(mediaUploads.userId, userId),
+        eq(mediaUploads.hash, hash),
+        eq(mediaUploads.leaseId, leaseId),
+      );
+      // Only the holder of the lease token may release or extend it.
       const release = (extend: boolean) =>
         userTx(c, o.db, (tx) =>
           tx
             .update(mediaUploads)
             .set({
               busyUntil: null,
+              leaseId: null,
               ...(extend ? { expiresAt: sql`now() + ${`${EXPIRY_HOURS} hours`}::interval` } : {}),
             })
-            .where(and(eq(mediaUploads.userId, userId), eq(mediaUploads.hash, hash))),
+            .where(mine),
         );
+      const extendLease = (): Promise<boolean> =>
+        userTx(c, o.db, async (tx) => {
+          const rows = await tx
+            .update(mediaUploads)
+            .set({ busyUntil: leaseUntil })
+            .where(mine)
+            .returning({ hash: mediaUploads.hash });
+          return rows.length > 0;
+        });
 
       try {
         const size = (await exists(partial)) ?? 0;
@@ -397,9 +464,12 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
             await pipeline(
               Readable.fromWeb(body as import('node:stream/web').ReadableStream<Uint8Array>),
               limitTo(lease.length - offset),
+              leaseGuard(extendLease),
               createWriteStream(partial, { flags: 'a' }),
             );
           } catch (e) {
+            // Lease taken over: another request owns the file now, do not touch row or file.
+            if (e instanceof LeaseLost) return err(c, 409, 'upload_busy');
             await fsyncFile(partial).then(
               () => true,
               () => false,
@@ -412,6 +482,7 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
           }
         }
         await fsyncFile(partial);
+        if (!(await extendLease())) return err(c, 409, 'upload_busy');
         const newSize = (await exists(partial)) ?? 0;
 
         if (newSize < lease.length) {
@@ -425,11 +496,7 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
         // Complete: verify, then move into place (ADR 0018 section 2, PATCH 4).
         const reject = async (status: number, error: string) => {
           await unlinkQuiet(partial);
-          await userTx(c, o.db, (tx) =>
-            tx
-              .delete(mediaUploads)
-              .where(and(eq(mediaUploads.userId, userId), eq(mediaUploads.hash, hash))),
-          );
+          await userTx(c, o.db, (tx) => tx.delete(mediaUploads).where(mine));
           finished = true;
           return err(c, status, error);
         };
@@ -444,9 +511,7 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
             .insert(mediaBlobs)
             .values({ userId, hash, size: newSize, mime: lease.mime })
             .onConflictDoNothing();
-          await tx
-            .delete(mediaUploads)
-            .where(and(eq(mediaUploads.userId, userId), eq(mediaUploads.hash, hash)));
+          await tx.delete(mediaUploads).where(mine);
         });
         finished = true;
         return done(c, 204, { 'Upload-Offset': String(newSize) });
@@ -459,6 +524,9 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
       }
     } finally {
       running -= 1;
+      const left = (runningByUser.get(userId) ?? 1) - 1;
+      if (left <= 0) runningByUser.delete(userId);
+      else runningByUser.set(userId, left);
     }
   });
 

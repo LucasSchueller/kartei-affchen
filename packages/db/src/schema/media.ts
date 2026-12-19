@@ -53,6 +53,8 @@ export const mediaUploads = pgTable(
     expiresAt: tstz('expires_at').notNull(),
     /** Lease of a running PATCH (works across app instances). */
     busyUntil: tstz('busy_until'),
+    /** Owner token of the lease; only its holder may extend or release it. */
+    leaseId: uuid('lease_id'),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.hash] }),

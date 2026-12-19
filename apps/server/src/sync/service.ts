@@ -1,5 +1,6 @@
 import { withUser, type Db, type Tx } from '@kartei/db';
 import {
+  LOCAL_ONLY_FIELDS,
   MAX_DRIFT_MS,
   PULL_MAX_ITEMS,
   PUSH_MAX_ITEMS,
@@ -9,6 +10,7 @@ import {
   isRecordTooLarge,
   mergeFields,
   parseHlc,
+  unescapeSegment,
   type ChangeRecord,
   type FieldMap,
   type HelloRequest,
@@ -78,6 +80,18 @@ async function touchDevice(tx: Tx, userId: string, deviceId: string, seq: number
       SET high_water = greatest(sync_device.high_water, excluded.high_water), last_seen = now()`);
 }
 
+/** Drops local-only paths (e.g. `schedule/...`) a client should never have sent (ADR 0017). */
+function stripLocalOnly(ch: ChangeRecord): ChangeRecord {
+  const local = (LOCAL_ONLY_FIELDS as Record<string, readonly string[]>)[ch.t] ?? [];
+  if (local.length === 0) return ch;
+  const f: FieldMap = {};
+  for (const [path, fv] of Object.entries(ch.f)) {
+    const top = unescapeSegment(path.split('/')[0] ?? '');
+    if (!local.includes(top)) f[path] = fv;
+  }
+  return { ...ch, f };
+}
+
 const isDeleted = (fm: FieldMap): boolean => {
   const del = fm['deletedAt'];
   return !!del && !del.del && del.v !== null && del.v !== undefined;
@@ -116,7 +130,9 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
         await lockUser(tx, userId);
         const rejected: PushResponse['rejected'] = [];
         const nowMs = now();
-        for (const ch of req.changes) {
+        for (const raw of req.changes) {
+          const ch = stripLocalOnly(raw);
+          if (Object.keys(ch.f).length === 0) continue;
           if (isRecordTooLarge(ch)) {
             rejected.push({ t: ch.t, id: ch.id, reason: 'tooLarge' });
             continue;

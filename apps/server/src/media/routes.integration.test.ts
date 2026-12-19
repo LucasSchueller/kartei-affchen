@@ -290,6 +290,110 @@ describe('PATCH (ADR 0018 section 2)', () => {
     expect(await missing([hash])).toEqual([]);
   });
 
+  it('a PATCH whose lease was taken over stops writing; the second one completes intact', async () => {
+    const data = png(700 * 1024);
+    const hash = sha(data);
+    await create(data);
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const slow = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+      },
+    });
+    const first = patch(hash, 0, slow);
+    const firstPart = 300 * 1024;
+    controller.enqueue(data.subarray(0, firstPart));
+    for (let i = 0; i < 200; i += 1) {
+      const r = await head(hash);
+      if (r.headers.get('upload-offset') === String(firstPart)) break;
+      await new Promise((r2) => setTimeout(r2, 20));
+    }
+    // The lease of the first request expires; a retry takes over and finishes the upload.
+    await h.owner.db.execute(
+      sql`UPDATE media_uploads SET busy_until = now() - interval '1 minute' WHERE hash = ${hash}`,
+    );
+    const second = await patch(hash, firstPart, data.subarray(firstPart));
+    expect(second.status).toBe(204);
+    // The first request wakes up later: it must not append, and must not clear anything.
+    controller.enqueue(data.subarray(firstPart, firstPart + 300 * 1024));
+    controller.close();
+    const res = await first;
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'upload_busy' });
+    const stored = await readFile(path.join(dir, alice.id, hash));
+    expect(sha(stored)).toBe(hash);
+    expect(await missing([hash])).toEqual([]);
+  });
+
+  it('a release by a request without the lease token does not clear the lease', async () => {
+    const data = png(2000);
+    const hash = sha(data);
+    await create(data);
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const slow = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+      },
+    });
+    const first = patch(hash, 0, slow);
+    controller.enqueue(data.subarray(0, 100));
+    for (let i = 0; i < 100; i += 1) {
+      const r = await h.owner.db.execute(
+        sql`SELECT 1 FROM media_uploads WHERE hash = ${hash} AND lease_id IS NOT NULL`,
+      );
+      if (r.rows.length > 0) break;
+      await new Promise((r2) => setTimeout(r2, 20));
+    }
+    // A foreign lease token (another request took over): the first one must not release it.
+    await h.owner.db.execute(
+      sql`UPDATE media_uploads SET lease_id = gen_random_uuid() WHERE hash = ${hash}`,
+    );
+    controller.close();
+    expect((await first).status).toBe(409);
+    const r = await h.owner.db.execute(
+      sql`SELECT busy_until, lease_id FROM media_uploads WHERE hash = ${hash}`,
+    );
+    expect(r.rows[0]?.['lease_id']).not.toBeNull();
+    expect(r.rows[0]?.['busy_until']).not.toBeNull();
+  });
+
+  it('allows at most 2 parallel PATCH per user (429), other users are unaffected', async () => {
+    const mk = async (n: number) => {
+      const data = png(3000 + n);
+      await create(data);
+      let controller!: ReadableStreamDefaultController<Uint8Array>;
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          controller = c;
+        },
+      });
+      const res = patch(sha(data), 0, body);
+      controller.enqueue(data.subarray(0, 100));
+      return { data, controller, res };
+    };
+    const a = await mk(1);
+    const b = await mk(2);
+    for (let i = 0; i < 100; i += 1) {
+      const r = await h.owner.db.execute(
+        sql`SELECT 1 FROM media_uploads WHERE lease_id IS NOT NULL AND hash IN (${sha(a.data)}, ${sha(b.data)})`,
+      );
+      if (r.rows.length === 2) break;
+      await new Promise((r2) => setTimeout(r2, 20));
+    }
+    const third = png(3100);
+    await create(third);
+    expect((await patch(sha(third), 0, third)).status).toBe(429);
+    const bobData = png(3200);
+    await create(bobData, { cookie: bob.cookie });
+    expect((await patch(sha(bobData), 0, bobData, bob.cookie)).status).toBe(204);
+    for (const x of [a, b]) {
+      x.controller.enqueue(x.data.subarray(100));
+      x.controller.close();
+      expect((await x.res).status).toBe(204);
+    }
+    expect((await patch(sha(third), 0, third)).status).toBe(204);
+  });
+
   it('a user cannot continue the upload of another user (404)', async () => {
     const data = png(500);
     await create(data);
@@ -323,6 +427,37 @@ describe('quota (ADR 0018 section 2 creation 5, section 4)', () => {
       expect(await second.json()).toEqual({ error: 'quota_exceeded' });
     } finally {
       await db2.close();
+    }
+  });
+});
+
+describe('quota race (ADR 0018 section 4)', () => {
+  it('parallel creations cannot exceed the quota', async () => {
+    const h2 = await createHarness({ configure: setup(1) });
+    try {
+      const u = await h2.newAccount('quota-race@example.org');
+      const len = 300 * 1024;
+      const results = await Promise.all(
+        Array.from({ length: 8 }, (_, i) =>
+          Promise.resolve(
+            h2.app.request('/api/media/uploads', {
+              method: 'POST',
+              headers: {
+                'upload-length': String(len),
+                'upload-metadata': `hash ${b64(sha(Buffer.from(`race-${i}`)))},type ${b64('image/png')}`,
+                'tus-resumable': '1.0.0',
+                origin: BASE,
+                cookie: u.cookie,
+              },
+            }),
+          ),
+        ),
+      );
+      const statuses = results.map((r) => r.status);
+      expect(statuses.filter((x) => x === 201)).toHaveLength(3);
+      expect(statuses.filter((x) => x === 413)).toHaveLength(5);
+    } finally {
+      await h2.close();
     }
   });
 });
