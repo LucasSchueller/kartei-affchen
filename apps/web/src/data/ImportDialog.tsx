@@ -80,6 +80,9 @@ export function ImportDialog({
     setState({ step: 'analysing' });
     try {
       const analysis = await client.analyse(file, { signal: ctl.signal });
+      // A shared .lernpaket is a corrected version by default: the file wins (ADR 0016 section 5,
+      // rule `always`, Konzept 4.12); Anki keeps local edits (`ifSourceChanged`).
+      setOptions({ ...DEFAULT_IMPORT_OPTIONS, keepLocalChanges: analysis.format === 'anki' });
       setState({ step: 'analysed', file, analysis });
     } catch (e) {
       if (isAbort(e)) setState({ step: 'pick' });

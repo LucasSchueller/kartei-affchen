@@ -173,13 +173,14 @@ describe('import dialog: analysis', () => {
     expect(screen.queryByTestId('import-option-keep')).toBeNull();
   });
 
-  it('offers only "keep local changes" for a shared package', async () => {
+  it('offers only "keep local changes" for a shared package, off by default so a corrected package wins (scenario 7)', async () => {
     const client = fakeClient({
       analyse: () => Promise.resolve(analysis({ format: 'lernpaket', kind: 'share' })),
     });
     await renderPage(createMemoryStore(), { client });
     await pick('p.lernpaket');
     expect(await screen.findByTestId('import-option-keep')).toBeVisible();
+    expect(screen.getByTestId('import-option-keep')).not.toBeChecked();
     expect(screen.queryByTestId('import-option-parent')).toBeNull();
   });
 });

@@ -1342,6 +1342,11 @@
                   "type": "null"
                 }
               ]
+            },
+            "backupReminderDays": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 365
             }
           },
           "additionalProperties": {}
