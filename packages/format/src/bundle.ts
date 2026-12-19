@@ -44,7 +44,13 @@ export interface BundleCard {
   suspended?: boolean;
   buriedUntil?: IsoDateTime;
   flags?: string[];
+  createdAt?: IsoDateTime;
   updatedAt?: IsoDateTime;
+  /**
+   * Set in a backup for a soft-deleted card. `applyImport` recreates such a card soft-deleted
+   * (with its logs) if the note no longer produces it and it does not exist locally.
+   */
+  deletedAt?: IsoDateTime | null;
 }
 
 /** Review log from a file; `scheduler` and the FSRS states may be missing and are filled in. */
