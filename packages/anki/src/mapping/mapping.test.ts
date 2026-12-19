@@ -404,6 +404,85 @@ describe.each(RICH_VARIANTS)('rich package %s', (variant: RichVariantName) => {
     );
   });
 
+  it('a nested cloze card with reviews keeps its history the fallback way (ADR 0015 sections 2 and 4)', async () => {
+    const cards = col.cards.filter((c) => c.noteId === NOTE.cloze);
+    const nested: AnkiCollection = {
+      ...col,
+      notes: col.notes.map((n) =>
+        n.id === NOTE.cloze
+          ? { ...n, fields: ['{{c1::Zell {{c2::teilung}} heute}}', 'Zusatz'] }
+          : n,
+      ),
+      revlog: [
+        ...col.revlog,
+        {
+          id: (CREATED + 86_400 * 4) * 1000,
+          cardId: cards[1]!.id,
+          ease: 3,
+          interval: 1,
+          lastInterval: 0,
+          factor: 0,
+          time: 900,
+          type: 0,
+        },
+      ],
+    };
+    const { bundle: b, stats: s } = await map(nested);
+    const guid = guidOf(col, NOTE.cloze);
+    expect(b.notes.some((n) => n.note.externalId === noteExternalId(guid))).toBe(false);
+    const second = bundleNote(b, templateExternalId(guid, 1));
+    expect(second.note.tags).toContain(REVIEW_TAG);
+    expect(second.logs).toHaveLength(1);
+    expect(s.cards.empty).toBe(stats.cards.empty);
+  });
+
+  it('counts reviews after a forget again (ADR 0015 section 7)', async () => {
+    const ankiCard = col.cards.find((c) => c.noteId === NOTE.forgotten)!;
+    const later: AnkiCollection = {
+      ...col,
+      revlog: [
+        ...col.revlog,
+        {
+          id: (CREATED + 86_400 * 12) * 1000,
+          cardId: ankiCard.id,
+          ease: 3,
+          interval: -600,
+          lastInterval: 0,
+          factor: 0,
+          time: 2000,
+          type: 0,
+        },
+      ],
+    };
+    const note = bundleNote((await map(later)).bundle, ext(NOTE.forgotten));
+    expect(note.logs?.map((l) => l.countedForFsrs)).toEqual([false, false, true]);
+  });
+
+  it('keeps real content of a field used only as a condition, drops switch values', async () => {
+    const changed: AnkiCollection = {
+      ...col,
+      notes: col.notes.map((n) =>
+        n.id === NOTE.optionalWithout
+          ? { ...n, fields: ['Maus', 'mouse', 'Merke: Mehrzahl Mäuse'] }
+          : n,
+      ),
+    };
+    const { bundle: b } = await map(changed);
+    expect(bundleNote(b, ext(NOTE.optionalWithout)).note.extra).toBe('Merke: Mehrzahl Mäuse');
+    expect(bundleNote(b, ext(NOTE.optionalWith)).note.extra).toBeUndefined();
+  });
+
+  it('ignores a stale original deck of a card in a normal deck', async () => {
+    const changed: AnkiCollection = {
+      ...col,
+      cards: col.cards.map((c) =>
+        c.noteId === NOTE.review ? { ...c, originalDeckId: DECK.latin } : c,
+      ),
+    };
+    const { bundle: b } = await map(changed);
+    expect(bundleNote(b, ext(NOTE.review)).note.deckId).toBe(deckIdFor(DECK.cell));
+  });
+
   it('counts image occlusion notes as not yet imported (F7b)', () => {
     expect(stats.notes.skippedImageOcclusion).toBe(8);
     expect(bundle.notes.some((n) => n.note.externalId?.includes('g-io'))).toBe(false);

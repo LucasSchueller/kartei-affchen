@@ -64,6 +64,8 @@ export interface AnkiMappingStats {
     buriedIgnored: number;
     /** Learning state in Anki but no review in the revlog: imported as new. */
     stateWithoutHistory: number;
+    /** New in Anki but with counted reviews (old "forget" without a revlog entry): will not be new here. */
+    newWithHistory: number;
     /** In a filtered deck: imported into their original deck. */
     fromFilteredDeck: number;
     /** In another deck than the first card of their note: the note keeps one deck. */

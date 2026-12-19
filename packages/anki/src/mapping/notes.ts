@@ -16,6 +16,9 @@ import { renderTemplate, templateRefs } from './template.js';
 import type { AnkiMappingStats, MediaResolver, ResolvedMedia } from './types.js';
 
 /** Tag of notes that went the fallback way; an ordinary user tag (ADR 0015 section 4). */
+/** Typical values of switch fields like "add reverse". */
+const SWITCH_RE = /^[\p{L}\p{N}]{0,3}$/u;
+
 export const REVIEW_TAG = 'Anki-Import::Prüfen';
 
 const FLAGS = [
@@ -140,9 +143,11 @@ async function extraOf(
   const parts: { name: string; md: string }[] = [];
   const media: Id[] = [];
   for (const f of nt.fields) {
-    if (skip.has(f.ord) || flags.has(f.name)) continue;
+    if (skip.has(f.ord)) continue;
     const html = note.fields[f.ord] ?? '';
     if (html.trim() === '') continue;
+    // A field used only as a condition is a switch ("y", "1"): skip that, keep real content.
+    if (flags.has(f.name) && SWITCH_RE.test(html.replace(/<[^<>]*>/g, '').trim())) continue;
     const r = await ctx.converter.convert(html);
     if (r.markdown === '') continue;
     parts.push({ name: f.name, md: r.markdown });
@@ -167,14 +172,18 @@ function flagsOf(card: AnkiCard): string[] | undefined {
   return f > 0 ? [FLAGS[f - 1] as string] : undefined;
 }
 
-/** Cards and logs for the Anki cards that have a counterpart (`keyOf`); the rest is counted. */
+/**
+ * Cards and logs for the Anki cards that have a counterpart (`keyOf`); cards without one and
+ * without reviews are counted as empty. `null` if a card without counterpart has reviews (e.g. a
+ * nested cloze): the note must go the fallback way so no history is lost.
+ */
 function cardsAndLogs(
   noteId: Id,
   ankiCards: readonly AnkiCard[],
   specs: readonly CardSpec[],
   keyOf: (c: AnkiCard) => string | undefined,
   ctx: NoteContext,
-): { cards: BundleCard[]; logs: BundleLog[] } {
+): { cards: BundleCard[]; logs: BundleLog[] } | null {
   const byKey = new Map(specs.map((s) => [s.key, s]));
   const cards: BundleCard[] = [];
   const logs: BundleLog[] = [];
@@ -183,6 +192,7 @@ function cardsAndLogs(
     const spec = key === undefined ? undefined : byKey.get(key);
     const revlog = ctx.revlogOf(c.id);
     if (!spec) {
+      if (revlog.some((e) => e.ease !== 0)) return null;
       ctx.stats.cards.empty++;
       ctx.stats.logs.ofEmptyCards += revlog.filter((e) => e.ease !== 0).length;
       continue;
@@ -209,6 +219,14 @@ function countCard(c: AnkiCard, revlog: readonly AnkiRevlogEntry[], ctx: NoteCon
   if (c.queue === -2 || c.queue === -3) s.buriedIgnored++;
   if (c.flags & 7) s.flagged++;
   if (c.type !== 0 && !revlog.some((e) => e.ease !== 0)) s.stateWithoutHistory++;
+  // New in Anki but with counted reviews: an old "forget" that left no revlog entry.
+  if (
+    c.type === 0 &&
+    revlog.some((e) => e.ease !== 0) &&
+    !revlog.some((e) => e.ease === 0 && e.interval === 0)
+  ) {
+    s.newWithHistory++;
+  }
 }
 
 interface Target {
@@ -266,7 +284,7 @@ async function mapBasic(
   cards: readonly AnkiCard[],
   ctx: NoteContext,
   nowMs: number,
-): Promise<BundleNote[]> {
+): Promise<BundleNote[] | null> {
   const externalId = noteExternalId(note.guid);
   const noteId = noteIdFor(externalId);
   const front = await ctx.converter.convert(note.fields[cls.front] ?? '');
@@ -283,6 +301,7 @@ async function mapBasic(
     (c) => (c.ord === 0 ? 'fwd' : c.ord === 1 ? 'rev' : undefined),
     ctx,
   );
+  if (!cl) return null;
   ctx.stats.notes.basic++;
   return [
     bundleNote({ noteId, externalId, deckId }, note, 'basic', fields, note.tags, extra.extra,
@@ -308,6 +327,7 @@ async function mapCloze(
   const extra = await extraOf(nt, note, new Set([cls.textField]), ctx);
   const deckId = noteDeck(cards, ctx);
   const cl = cardsAndLogs(noteId, cards, specs, (c) => `c${c.ord + 1}`, ctx);
+  if (!cl) return null;
   ctx.stats.notes.cloze++;
   return [
     bundleNote({ noteId, externalId, deckId }, note, 'cloze', fields, note.tags, extra.extra,
@@ -364,6 +384,7 @@ async function mapFallback(
     );
     const specs = generateCardsChecked(basicType, fields);
     const cl = cardsAndLogs(noteId, [card], specs, () => 'fwd', ctx);
+    if (!cl) throw new Error('fallback card without key');
     out.push(
       bundleNote({ noteId, externalId, deckId: deck.id }, note, 'basic', fields, tags, extra.extra,
         [...front.media, ...back.media, ...extra.media], cl, nowMs),
@@ -405,6 +426,8 @@ export async function mapNote(
         ? await mapBasic(nt, note, cls, cards, ctx, nowMs)
         : await mapCloze(nt, note, cls, cards, ctx, nowMs); // prettier-ignore
       if (r) return r;
+      Object.assign(ctx.stats, snapshot.stats);
+      Object.assign(ctx.revlogStats, snapshot.revlog);
     } catch (e) {
       if (e instanceof MediaResolveError) throw e;
       Object.assign(ctx.stats, snapshot.stats);

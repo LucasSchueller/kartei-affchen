@@ -21,6 +21,7 @@
 ## Stolperfallen bei der Abbildung (`packages/anki/src/mapping`)
 
 - `htmlToMarkdown` fragt `resolveMedia` erst mit dem dekodierten Namen (`mitose bild.png`), dann mit dem rohen (`mitose%20bild.png`), meldet in `missingMedia` aber den rohen. Wer Namen vorab auflösen will, muss die Aufrufe von `resolveMedia` mitschreiben, nicht `missingMedia` nehmen.
-- Ein vergessener Revlog-Eintrag („Vergessen“) hat `ease = 0` und `interval = 0`. „Fälligkeit setzen“ ist ebenfalls `type 4, ease 0`, aber mit Intervall ungleich 0, und setzt nichts zurück.
+- Der Revlog-Eintrag von „Vergessen“ hat `ease = 0` und `interval = 0`. „Fälligkeit setzen“ ist ebenfalls `type 4, ease 0`, aber mit Intervall ungleich 0, und setzt nichts zurück.
 - Ein Bündel mit `kind: 'share'` verwirft in `applyImport` neue Protokolle vorhandener Karten. Für Anki deshalb `backup`.
 - `<br>` am Zeilenende wird in Markdown zu `\` plus Zeilenumbruch (harter Umbruch). Tests sollten das zulassen.
+- Anki kennt seit 23.10 verschachtelte Lücken. Unser `clozeNumbers` findet darin nur die äußere, die innere Karte hätte kein Gegenstück.

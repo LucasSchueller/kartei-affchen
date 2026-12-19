@@ -27,7 +27,8 @@ function emptyStats(): AnkiMappingStats {
   return {
     notes: { total: 0, basic: 0, cloze: 0, fallback: 0, skippedNoCards: 0, skippedNoNotetype: 0, skippedImageOcclusion: 0, errors: 0, skippedError: 0 },
     fallbackByNotetype: {},
-    cards: { total: 0, mapped: 0, empty: 0, suspended: 0, flagged: 0, buriedIgnored: 0, stateWithoutHistory: 0, fromFilteredDeck: 0, otherDeck: 0, deckMissing: 0 },
+    cards: { total: 0, mapped: 0, empty: 0, suspended: 0, flagged: 0, buriedIgnored: 0, stateWithoutHistory: 0,
+      newWithHistory: 0, fromFilteredDeck: 0, otherDeck: 0, deckMissing: 0 },
     logs: { ...emptyRevlogStats(), total: 0, ofEmptyCards: 0, ofSkippedNotes: 0, orphan: 0 },
     media: { referenced: 0, resolved: 0, missing: 0, svg: 0, unused: 0 },
     decks: { created: 0, filteredSkipped: 0, parentsCreated: 0 },
@@ -61,7 +62,8 @@ export async function mapAnkiCollection(
   const effective = new Map<number, number>();
   for (const card of c.cards) {
     let id = card.deckId;
-    if (card.originalDeckId !== 0 || deckById.get(id)?.isFiltered) {
+    // Only a filtered (or vanished) deck gives the card back; a stale `odid` elsewhere is ignored.
+    if (card.originalDeckId !== 0 && (deckById.get(id)?.isFiltered ?? true)) {
       stats.cards.fromFilteredDeck++;
       id = card.originalDeckId;
     }
