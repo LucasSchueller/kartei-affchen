@@ -10,3 +10,4 @@ export * from './schema/common.js';
 export * from './schema/manifest.js';
 export * from './schema/content.js';
 export * from './schema/progress.js';
+export * from './export.js';

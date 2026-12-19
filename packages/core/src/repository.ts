@@ -163,6 +163,10 @@ export interface SettingsRepository {
   updateUser(patch: Partial<Omit<UserSettings, 'updatedAt'>>): Promise<UserSettings>;
   /** UUIDv7, created on first call and stored locally. */
   getDeviceId(): Promise<Id>;
+  /** Time of the last backup file made on this device (`meta.lastBackupAt`), null if never. */
+  getLastBackupAt(): Promise<IsoDateTime | null>;
+  /** Records a finished backup; device-local, not part of backups or sync (ADR 0016 section 6). */
+  setLastBackupAt(at: IsoDateTime): Promise<void>;
 }
 
 /**
