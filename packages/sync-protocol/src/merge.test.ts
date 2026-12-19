@@ -1,7 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { formatHlc } from './hlc.js';
-import { mergeFields, type FieldMap, type FieldValue } from './merge.js';
+import { fromPaths } from './fields.js';
+import { fieldMapValues, mergeFields, type FieldMap, type FieldValue } from './merge.js';
 
 const NODES = ['aaaaaaaa-0000-0000-0000-000000000000', 'bbbbbbbb-0000-0000-0000-000000000000'];
 const fieldValue: fc.Arbitrary<FieldValue> = fc
@@ -107,5 +108,38 @@ describe('ADR 0017 sections 4 and 8: merge semantics', () => {
     const b = { x: { h: h(1), v: { a: 2, b: 1 } } };
     expect(m(a, b)).toEqual(m(b, a));
     expect(m({ x: { h: h(1), v: 'z' } }, { x: { h: h(1), del: true } }).x!.del).toBe(true);
+  });
+});
+
+describe('__proto__ and whole value next to sub-paths', () => {
+  const hh = (ms: number) =>
+    formatHlc({ ms, counter: 0, node: 'aaaaaaaa-0000-4000-8000-000000000001' });
+  it('keeps a __proto__ path through mergeFields', () => {
+    const remote = JSON.parse(`{"fields/__proto__":{"h":"${hh(1)}","v":"x"}}`) as FieldMap;
+    const { merged, changed } = mergeFields(undefined, remote);
+    expect(changed).toEqual(['fields/__proto__']);
+    expect(Object.keys(merged)).toEqual(['fields/__proto__']);
+    const top = JSON.parse(`{"__proto__":{"h":"${hh(1)}","v":1}}`) as FieldMap;
+    const m2 = mergeFields({}, top).merged;
+    expect(Object.keys(m2)).toEqual(['__proto__']);
+    expect(Object.getPrototypeOf(m2)).toBe(Object.prototype);
+    expect(fieldMapValues(m2)).toHaveProperty('__proto__');
+    expect(Object.keys(fieldMapValues(m2))).toEqual(['__proto__']);
+  });
+  it('newest clock wins between a whole value and sub-paths', () => {
+    const fm: FieldMap = {
+      fields: { h: hh(10), v: { a: 'whole', b: 'whole' } },
+      'fields/a': { h: hh(5), v: 'old-sub' },
+      'fields/b': { h: hh(20), v: 'new-sub' },
+    };
+    expect(fieldMapValues(fm)).toEqual({
+      fields: { a: 'whole', b: 'whole' },
+      'fields/b': 'new-sub',
+    });
+    expect(fromPaths('notes', fieldMapValues(fm))).toEqual({
+      fields: { a: 'whole', b: 'new-sub' },
+    });
+    const del: FieldMap = { ...fm, fields: { h: hh(30), del: true } };
+    expect(fieldMapValues(del)).toEqual({ 'fields/a': 'old-sub', 'fields/b': 'new-sub' });
   });
 });

@@ -50,6 +50,9 @@ CREATE POLICY "sync_review_log_owner" ON "sync_review_log" AS PERMISSIVE FOR ALL
 -- Custom part (ADR 0017, section 7): instance id, rights of kartei_app, purge function.
 INSERT INTO "sync_server" DEFAULT VALUES;--> statement-breakpoint
 REVOKE INSERT, UPDATE, DELETE ON "sync_server" FROM kartei_app;--> statement-breakpoint
+-- Append-only for the runtime role (ADR 0017 section 7): only sync_device may be deleted by it.
+-- Rows disappear through the account cascade (FK, runs as table owner) and sync_purge_deleted.
+REVOKE DELETE ON "sync_record", "sync_review_log" FROM kartei_app;--> statement-breakpoint
 GRANT USAGE, SELECT ON SEQUENCE "sync_seq" TO kartei_app;--> statement-breakpoint
 CREATE FUNCTION sync_purge_deleted(days integer) RETURNS bigint
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
@@ -59,8 +62,8 @@ DECLARE
   purged_total bigint := 0;
   purged_now bigint;
 BEGIN
-  IF days IS NULL OR days < 1 THEN
-    RAISE EXCEPTION 'sync_purge_deleted: days must be at least 1';
+  IF days IS NULL OR days < 30 THEN
+    RAISE EXCEPTION 'sync_purge_deleted: days must be at least 30';
   END IF;
   FOR u IN
     SELECT DISTINCT user_id FROM sync_record
@@ -68,6 +71,7 @@ BEGIN
       AND deleted_since < now() - make_interval(days => days)
     ORDER BY user_id
   LOOP
+    -- Same key as lockUser() in apps/server/src/sync/service.ts (lowercase uuid text).
     -- Same per-user lock as every writing sync operation, so numbers become visible in order.
     PERFORM pg_advisory_xact_lock(hashtext('sync:' || u::text));
     -- Conditions repeated after the lock: a restore may have cleared deleted_since meanwhile.

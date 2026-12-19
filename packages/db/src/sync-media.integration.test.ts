@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, withUser } from './client.js';
-import { RLS_EXEMPT } from './rls.js';
+import { RLS_EXEMPT, RLS_RIGHTS_EXCEPTIONS } from './rls.js';
 import * as schema from './schema/index.js';
 import { createTestDatabase, type TestDatabase } from './testing.js';
 
@@ -186,9 +186,7 @@ describe('sync and media tables (ADR 0017 section 7, ADR 0018 section 3)', () =>
         sql`SELECT id, data, field_hlc, purged, server_seq FROM sync_record WHERE id IN (${old}, ${fresh})`,
       ),
     );
-    const byId = new Map(
-      rows.rows.map((r) => [r['id'] as string, r] as const),
-    );
+    const byId = new Map(rows.rows.map((r) => [r['id'] as string, r] as const));
     expect(byId.get(old)).toMatchObject({
       purged: true,
       data: { id: old, deletedAt: '2026-01-01T00:00:00.000Z' },
@@ -210,6 +208,28 @@ describe('sync and media tables (ADR 0017 section 7, ADR 0018 section 3)', () =>
     await expect(
       withUser(runtime.db, userA, (tx) => tx.execute(sql`SELECT sync_purge_deleted(0)`)),
     ).rejects.toBeDefined();
+    // lower bound: 29 days is refused, 30 is accepted
+    await expect(
+      withUser(runtime.db, userA, (tx) => tx.execute(sql`SELECT sync_purge_deleted(29)`)),
+    ).rejects.toBeDefined();
+    await expect(
+      withUser(runtime.db, userA, (tx) => tx.execute(sql`SELECT sync_purge_deleted(30)`)),
+    ).resolves.toBeDefined();
+  });
+
+  it('kartei_app cannot delete from the append-only sync tables (ADR 0017 s7)', async () => {
+    expect(RLS_RIGHTS_EXCEPTIONS).toEqual({
+      sync_record: ['DELETE'],
+      sync_review_log: ['DELETE'],
+    });
+    for (const table of ['sync_record', 'sync_review_log']) {
+      await expect(
+        withUser(runtime.db, userA, (tx) =>
+          tx.execute(sql.raw(`DELETE FROM ${table} WHERE user_id = '${userA}'`)),
+        ),
+        table,
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
   });
 
   it('deleting an account cascades into all new tables, even without app.user_id (ADR 0017 s7, ADR 0018 s3)', async () => {

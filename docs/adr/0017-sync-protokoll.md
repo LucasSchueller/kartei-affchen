@@ -141,6 +141,7 @@ export const LOCAL_ONLY_FIELDS = { cards: ['schedule'] } as const;
 ```
 
   Pfadschreibweise `fields/Vorderseite`, Schlüssel mit JSON-Pointer-Escaping (`~` → `~0`, `/` → `~1`). Ist der Wert eines solchen Felds kein einfaches Objekt, gilt er als ein Wert unter dem Pfad des Felds. Damit kollidieren zwei Geräte, die Vorder- und Rückseite derselben Notiz ändern, nicht. Szenario 9 (Vorderseite gegen Tags) ist schon auf oberster Ebene getrennt.
+  Liegen ein Gesamtwert (`fields`) und Unterpfade (`fields/x`) nebeneinander vor, gewinnt der jüngste HLC: Ein Gesamtwert, der nicht älter ist als ein Unterpfad, verdrängt diesen; Unterpfade mit jüngerem HLC werden auf den Gesamtwert aufgesetzt (`fieldMapValues`).
 * **Entfernte Felder oder Schlüssel** werden als `{ h, del: true }` übertragen.
 * **Löschen** ist das Feld `deletedAt` mit eigenem HLC (Konzept „Feld `deleted`“). Wiederherstellen setzt `deletedAt` mit neuerem HLC auf `null`. Eine Bearbeitung anderer Felder holt einen gelöschten Datensatz nicht zurück.
 * **`updatedAt`** löst allein keinen Push aus und wird beim Zusammenführen als Maximum übernommen, nicht nach HLC. `createdAt` ist ein normales Feld.

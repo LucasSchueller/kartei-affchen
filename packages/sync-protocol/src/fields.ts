@@ -43,6 +43,14 @@ export function unescapeSegment(s: string): string {
   return s.replace(/~1/g, '/').replace(/~0/g, '~');
 }
 
+/**
+ * Own-property assignment that also works for the key `__proto__` (a plain
+ * `obj['__proto__'] = v` would call the prototype setter and lose the key).
+ */
+export function setOwn<T extends object>(obj: T, key: string, value: unknown): void {
+  Object.defineProperty(obj, key, { value, writable: true, enumerable: true, configurable: true });
+}
+
 function listFor(map: Record<string, readonly string[]>, t: string): readonly string[] {
   return map[t] ?? [];
 }
@@ -56,28 +64,34 @@ export function toPaths(t: SyncedTable, record: Record<string, unknown>): Record
     if (value === undefined || local.includes(key)) continue;
     if (nested.includes(key) && isPlainObject(value) && Object.keys(value).length > 0) {
       for (const [k, v] of Object.entries(value)) {
-        if (v !== undefined) out[`${escapeSegment(key)}/${escapeSegment(k)}`] = v;
+        if (v !== undefined) setOwn(out, `${escapeSegment(key)}/${escapeSegment(k)}`, v);
       }
-    } else out[escapeSegment(key)] = value;
+    } else setOwn(out, escapeSegment(key), value);
   }
   return out;
 }
 
-/** Rebuilds a record from path -> value. Inverse of {@link toPaths}. */
+/**
+ * Rebuilds a record from path -> value. Inverse of {@link toPaths}.
+ * If a whole value (`fields`) and sub-paths (`fields/x`) are both present,
+ * the sub-paths are applied on top of the whole value. Which of them are
+ * still current is decided by their clocks in `fieldMapValues` (ADR 0017
+ * section 4); this function only sees values.
+ */
 export function fromPaths(_t: SyncedTable, paths: Record<Path, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const subs: [string, string, unknown][] = [];
   for (const [path, value] of Object.entries(paths)) {
     const parts = path.split('/');
-    if (parts.length === 1) out[unescapeSegment(path)] = value;
+    if (parts.length === 1) setOwn(out, unescapeSegment(path), value);
     else if (parts.length === 2)
       subs.push([unescapeSegment(parts[0]!), unescapeSegment(parts[1]!), value]);
   }
   for (const [top, key, value] of subs) {
     const base = out[top];
-    const obj = isPlainObject(base) ? { ...base } : {};
-    obj[key] = value;
-    out[top] = obj;
+    const obj: Record<string, unknown> = isPlainObject(base) ? { ...base } : {};
+    setOwn(obj, key, value);
+    setOwn(out, top, obj);
   }
   return out;
 }
