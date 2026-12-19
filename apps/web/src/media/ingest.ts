@@ -8,12 +8,22 @@ import {
   type KarteiStore,
   type Media,
 } from '@kartei/core';
-import { logger } from '../errors/logger';
+import type { Logger } from '@kartei/log';
+
+/*
+ * Worker-safe: this module touches no `document` when `OffscreenCanvas` exists and imports no
+ * app singletons (the logger is passed in), so the import worker can use it with its own
+ * Dexie connection (ADR 0015 section 6).
+ */
 
 export interface EncodedImage {
   blob: Blob;
+  /** Size of the stored image. */
   width: number;
   height: number;
+  /** Size of the decoded original (EXIF orientation applied), before scaling down. */
+  originalWidth: number;
+  originalHeight: number;
 }
 
 export interface IngestDeps {
@@ -21,6 +31,9 @@ export interface IngestDeps {
   digest: (bytes: ArrayBuffer) => Promise<string>;
   encode: (input: Blob, o: { maxEdge: number; quality: number }) => Promise<EncodedImage>;
 }
+
+/** The part of the logger that ingesting needs; the caller injects it (worker or main thread). */
+export type IngestLogger = Pick<Logger, 'warn'>;
 
 /** Quality for WebP and JPEG output (ADR 0010 section 8). */
 export const IMAGE_QUALITY = 0.85;
@@ -56,7 +69,8 @@ export async function encodeWithFallback(
   return second;
 }
 
-async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+/** SHA-256 of `bytes` as lowercase hex (Web Crypto, also in workers). */
+export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -66,7 +80,10 @@ interface Surface {
   toBlob(type: string, quality: number): Promise<Blob>;
 }
 
-/** OffscreenCanvas (encoding runs off the main thread), otherwise a canvas element. */
+/**
+ * OffscreenCanvas (the only option in a worker), otherwise a canvas element on the main thread
+ * of browsers without a 2d OffscreenCanvas.
+ */
 function createSurface(width: number, height: number): Surface {
   if (typeof OffscreenCanvas !== 'undefined') {
     const canvas = new OffscreenCanvas(width, height);
@@ -75,6 +92,7 @@ function createSurface(width: number, height: number): Surface {
       return { context, toBlob: (type, quality) => canvas.convertToBlob({ type, quality }) };
     }
   }
+  if (typeof document === 'undefined') throw new Error('no 2d OffscreenCanvas in this worker');
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -108,7 +126,13 @@ export function browserIngestDeps(): IngestDeps {
           quality,
           transparent: TRANSPARENT_TYPES.has(input.type.toLowerCase()),
         });
-        return { blob, width, height };
+        return {
+          blob,
+          width,
+          height,
+          originalWidth: bitmap.width,
+          originalHeight: bitmap.height,
+        };
       } finally {
         bitmap.close();
       }
@@ -129,13 +153,15 @@ export function looksLikeSvg(bytes: ArrayBuffer): boolean {
 /**
  * Stores an image as media (ADR 0010 section 8): checks type and size, hashes the original
  * bytes to the media id, returns early if it exists, otherwise re-encodes (WebP, at most
- * 2560 px, no EXIF) and stores it. Rejections are `KarteiError('validation')` with
- * `details.reason` of `type`, `size` or `decode`.
+ * 2560 px, no EXIF) and stores it with its original pixel size. Rejections are
+ * `KarteiError('validation')` with `details.reason` of `type`, `size` or `decode`; decode
+ * failures are also logged through `o.log`. Runs in a worker (see top of file).
  */
 export async function ingestImage(
-  store: KarteiStore,
+  store: Pick<KarteiStore, 'media'>,
   file: Blob & { name?: string },
   deps: IngestDeps = browserIngestDeps(),
+  o: { log?: IngestLogger } = {},
 ): Promise<Media> {
   if (!ACCEPTED_IMAGE_TYPES.includes(file.type.toLowerCase())) throw reject('type');
   if (file.size > MAX_IMAGE_INPUT_BYTES) throw reject('size');
@@ -145,12 +171,26 @@ export async function ingestImage(
   const id = mediaIdFor(await deps.digest(original));
   const existing = await store.media.get(id);
   if (existing) return existing;
+  return encodeAndStoreImage(store, file, id, deps, o);
+}
 
+/**
+ * Second half of {@link ingestImage} for callers that already checked the file and derived
+ * the id from the original bytes (the Anki media resolver): re-encodes and stores, without
+ * hashing the original again. `file.type` must be an accepted image type.
+ */
+export async function encodeAndStoreImage(
+  store: Pick<KarteiStore, 'media'>,
+  file: Blob & { name?: string },
+  id: Media['id'],
+  deps: IngestDeps,
+  o: { log?: IngestLogger } = {},
+): Promise<Media> {
   let encoded: EncodedImage;
   try {
     encoded = await deps.encode(file, { maxEdge: MAX_IMAGE_EDGE, quality: IMAGE_QUALITY });
   } catch (e) {
-    logger.warn('image decode failed', { err: e, type: file.type });
+    o.log?.warn('image decode failed', { err: e, type: file.type });
     throw reject('decode', e);
   }
   const hash = await deps.digest(await encoded.blob.arrayBuffer());
@@ -161,6 +201,8 @@ export async function ingestImage(
       hash,
       width: encoded.width,
       height: encoded.height,
+      originalWidth: encoded.originalWidth,
+      originalHeight: encoded.originalHeight,
       size: encoded.blob.size,
       ...(file.name ? { originalName: file.name } : {}),
     },

@@ -250,6 +250,13 @@ export const MediaSchema = z.looseObject({
   hash: z.string().min(1),
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
+  /**
+   * Pixel size of the original image before scaling down (EXIF orientation applied). Needed to
+   * convert pixel coordinates of imported occlusion shapes (ADR 0015 section 5). Optional:
+   * records stored before M4 lack it.
+   */
+  originalWidth: z.number().int().positive().optional(),
+  originalHeight: z.number().int().positive().optional(),
   /** Size in bytes of the stored blob (ADR 0010). */
   size: z.number().int().nonnegative().optional(),
   /** Original file name, for display in the editor only. */

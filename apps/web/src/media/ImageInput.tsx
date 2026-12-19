@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { isKarteiError, type Media } from '@kartei/core';
 import { Icon } from '@kartei/ui';
 import { logActionError } from '../errors/logAction';
+import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { ingestImage, type IngestDeps } from './ingest';
 
@@ -41,7 +42,7 @@ export function ImageInput({ onImage, pasteTarget, deps }: ImageInputProps) {
       setBusy(true);
       setError(null);
       try {
-        onImageRef.current(await ingestImage(store, file, deps));
+        onImageRef.current(await ingestImage(store, file, deps, { log: logger }));
       } catch (e) {
         logActionError('media.ingest', e);
         setError(errorKey(e));

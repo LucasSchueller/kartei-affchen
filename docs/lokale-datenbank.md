@@ -38,6 +38,20 @@ Bilder liegen in den Tabellen `media` (Metadaten) und `mediaBlobs` (Bytes) und w
 
 `media` (Index `id, hash`) hält Metadaten, `mediaBlobs` (Index `id`) die Bytes. Die ID ist `uuidv5(sha256(Originalbytes), MEDIA_NAMESPACE)` (`mediaIdFor` in `@kartei/core`): dieselbe Datei ergibt auf jedem Gerät dieselbe ID, der Namensraum ändert sich nie. Notizen verweisen im Text über `media:<ID>`, in der Bildverdeckung über `image.mediaId`.
 
+Seit M4 speichert ein Bild zusätzlich `originalWidth` und `originalHeight`, die Pixelgröße des Originals vor dem Verkleinern (EXIF-Drehung angewandt). Der Anki-Import braucht sie, um Bildverdeckungen mit Pixelkoordinaten in Anteile umzurechnen (ADR 0015 Abschnitt 5). Die Felder sind optional, Bilder aus M3 haben sie nicht; der Import misst solche Bilder einmal nach, ohne sie neu zu kodieren. Es ist keine neue Dexie-Version nötig, `.lernpaket` reicht die Felder als zusätzliche Felder durch.
+
+### Medien im Worker (Anki-Import)
+
+`ingest.ts` läuft auch in einem Modul-Worker: kein `document`, sobald `OffscreenCanvas` vorhanden ist, und kein App-Logger im Modul (der Aufrufer reicht ihn als `{ log }` herein). Für den Anki-Import löst `createAnkiMediaResolver(media, store, deps?, { log })` in `apps/web/src/import/mediaResolver.ts` Mediennamen aus der Sammlung zu gespeicherten Medien auf (ADR 0015 Abschnitt 6):
+
+* Name wie geschrieben, URL-dekodiert und in beiden Unicode-Normalformen (NFC/NFD) suchen; `originalName` ist nur der letzte Pfadteil.
+* Typ aus den ersten Bytes (PNG, JPEG, GIF, WebP, AVIF, HEIC), sonst aus der Endung. SVG nach Name oder Inhalt wird abgelehnt, ebenso unbekannte Typen und Dateien über 30 MB.
+* SHA-256 der Originalbytes ergibt die ID. Steht sie schon in der Datenbank oder wurde sie in diesem Lauf unter einem anderen Namen gespeichert, wird nichts kodiert, auch nicht bei gleichzeitigen Aufrufen.
+* Bilder werden einzeln dekodiert, verkleinert und kodiert, das `ImageBitmap` sofort geschlossen. Audio und Video werden unverändert gespeichert (MIME aus der Endung).
+* `resolve(name)` liefert `{ mediaId, mime, width?, height?, originalWidth?, originalHeight? }` oder `null`. `stats()` zählt je Name `added`, `existing`, `missing`, `svg`, `rejected` für den Importbericht. Speicherfehler brechen ab, Inhaltsfehler nicht.
+
+Der Playwright-Test `e2e/medien-worker.spec.ts` bündelt dafür einen kleinen Test-Worker (`apps/web/src/import/testing/mediaWorkerHarness.ts`) mit Vite und prüft im echten Worker mit eigener Dexie-Verbindung: WebP höchstens 2560 px, ein Kodieraufruf je Inhalt, ein zweiter Lauf kodiert nichts. WebKit läuft nur auf Wunsch (`E2E_WEBKIT=1` nach `playwright install webkit`), nicht in CI.
+
 ## Quellen
 
 Tabelle `sources` (Index `id`). Eine Quelle hat Kürzel, Titel, Auflage, Jahr, Seitenversatz, Version und Lizenz und wird weich gelöscht. Notizen halten Belege als `sources: [{ sourceId, page?, section? }]`. Die Lernansicht löst sie über die Quellenliste auf („LB S. 529“), eine gelöschte Quelle zeigt „Quelle entfernt“. Inline-Belege `[KÜRZEL 12]` im Text werden nur für bekannte Kürzel zum Beleg.

@@ -12,7 +12,13 @@ function fakeDeps(
       Promise.resolve(createHash('sha256').update(new Uint8Array(bytes)).digest('hex')),
     ),
     encode: vi.fn(() =>
-      Promise.resolve({ blob: new Blob(['encoded-bytes'], { type: mime }), width: 40, height: 20 }),
+      Promise.resolve({
+        blob: new Blob(['encoded-bytes'], { type: mime }),
+        width: 40,
+        height: 20,
+        originalWidth: 80,
+        originalHeight: 40,
+      }),
     ),
   };
 }
