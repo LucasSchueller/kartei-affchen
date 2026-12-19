@@ -73,6 +73,7 @@ describe('createAnkiMediaResolver', () => {
     const [a, b] = await Promise.all([resolver.resolve('a.png'), resolver.resolve('b.png')]);
     expect(a?.mediaId).toBe(b?.mediaId);
     expect(deps.encode).toHaveBeenCalledTimes(1);
+    expect(resolver.stats()).toMatchObject({ added: 1, existing: 1 });
   });
 
   it('returns stored and original size, which pixel occlusion coordinates need', async () => {
@@ -114,6 +115,26 @@ describe('createAnkiMediaResolver', () => {
     expect(resolved).toMatchObject({ originalWidth: 640, originalHeight: 480 });
     expect(deps.encode).not.toHaveBeenCalled();
     expect(deps.measure).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts an old image that no longer decodes as rejected instead of aborting', async () => {
+    // A broken record from M3 must not stop the whole import.
+    const store = createMemoryStore();
+    const bytes = png(9);
+    const { mediaIdFor } = await import('@kartei/core');
+    await store.media.put(
+      {
+        id: mediaIdFor(createHash('sha256').update(bytes).digest('hex')),
+        mime: 'image/webp',
+        hash: 'h',
+      },
+      new Blob(['kaputt'], { type: 'image/webp' }),
+    );
+    const deps = fakeDeps();
+    deps.measure.mockRejectedValueOnce(new Error('decode failed'));
+    const resolver = createAnkiMediaResolver(collection({ 'alt.png': bytes }), store, deps);
+    expect(await resolver.resolve('alt.png')).toBeNull();
+    expect(resolver.stats()).toMatchObject({ rejected: 1 });
   });
 
   it('finds names written URL-encoded or in another Unicode normal form', async () => {

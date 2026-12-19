@@ -1,6 +1,7 @@
 import {
   ACCEPTED_IMAGE_TYPES,
   MAX_IMAGE_INPUT_BYTES,
+  KarteiError,
   isKarteiError,
   mediaIdFor,
   type Id,
@@ -231,7 +232,16 @@ export function createAnkiMediaResolver(
   async function withOriginalSize(m: Media, blob: Blob): Promise<Media> {
     if (!m.mime.startsWith('image/') || m.originalWidth !== undefined) return m;
     // Stored before M4 (editor upload): only decode the original to learn its size.
-    const size = await deps.measure(blob);
+    let size: { width: number; height: number };
+    try {
+      size = await deps.measure(blob);
+    } catch (e) {
+      o.log?.warn('image decode failed', { err: e, type: blob.type });
+      throw new KarteiError('validation', 'image rejected: decode', {
+        details: { reason: 'decode' },
+        cause: e,
+      });
+    }
     return { ...m, originalWidth: size.width, originalHeight: size.height };
   }
 
@@ -272,7 +282,10 @@ export function createAnkiMediaResolver(
       return { outcome: added ? 'added' : 'existing', result: toResolved(complete) };
     } catch (e) {
       if (isKarteiError(e) && e.code === 'validation') {
-        // Already logged by encodeAndStoreImage (decode failure).
+        // Decode failures are logged where they happen; anything else is logged here.
+        if (e.details?.['reason'] !== 'decode') {
+          o.log?.warn('anki media rejected', { err: e, reason: 'store' });
+        }
         return { outcome: 'rejected', result: null };
       }
       throw e;

@@ -47,7 +47,7 @@ Seit M4 speichert ein Bild zusätzlich `originalWidth` und `originalHeight`, die
 * Name wie geschrieben, URL-dekodiert und in beiden Unicode-Normalformen (NFC/NFD) suchen; `originalName` ist nur der letzte Pfadteil.
 * Typ aus den ersten Bytes (PNG, JPEG, GIF, WebP, AVIF, HEIC), sonst aus der Endung. SVG nach Name oder Inhalt wird abgelehnt, ebenso unbekannte Typen und Dateien über 30 MB.
 * SHA-256 der Originalbytes ergibt die ID. Steht sie schon in der Datenbank oder wurde sie in diesem Lauf unter einem anderen Namen gespeichert, wird nichts kodiert, auch nicht bei gleichzeitigen Aufrufen.
-* Bilder werden einzeln dekodiert, verkleinert und kodiert, das `ImageBitmap` sofort geschlossen. Audio und Video werden unverändert gespeichert (MIME aus der Endung).
+* Bilder werden einzeln dekodiert, verkleinert und kodiert, das `ImageBitmap` sofort geschlossen. Audio und Video werden unverändert gespeichert (MIME aus der Endung), mit derselben Grenze von 30 MB; längere Aufnahmen zählen als abgelehnt.
 * `resolve(name)` liefert `{ mediaId, mime, width?, height?, originalWidth?, originalHeight? }` oder `null`. `stats()` zählt je Name `added`, `existing`, `missing`, `svg`, `rejected` für den Importbericht. Speicherfehler brechen ab, Inhaltsfehler nicht.
 
 Der Playwright-Test `e2e/medien-worker.spec.ts` bündelt dafür einen kleinen Test-Worker (`apps/web/src/import/testing/mediaWorkerHarness.ts`) mit Vite und prüft im echten Worker mit eigener Dexie-Verbindung: WebP höchstens 2560 px, ein Kodieraufruf je Inhalt, ein zweiter Lauf kodiert nichts. WebKit läuft nur auf Wunsch (`E2E_WEBKIT=1` nach `playwright install webkit`), nicht in CI.
