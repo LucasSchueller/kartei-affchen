@@ -26,6 +26,7 @@ import {
   type OutboxMark,
   type OutboxTable,
   type ReviewLog,
+  resetLastIfAhead,
   type ScanCursor,
   type SyncRepository,
   type SyncState,
@@ -457,6 +458,13 @@ export function createLedger(o: LedgerOptions): {
           counter: 0,
           node: c.deviceId,
         });
+        const last = c.clock.last;
+        const reset = resetLastIfAhead(last, fresh);
+        if (reset !== last && reset) {
+          const offset = st?.clockOffsetMs ?? 0;
+          c.clock = new HlcClock(c.deviceId, () => o.nowMs() + offset, reset);
+          await db.meta.put({ key: HLC_KEY, value: reset });
+        }
         const rows = await db.outbox.bulkGet(marks.map((m) => [m.t, m.id]));
         let n = 0;
         for (const row of rows) {

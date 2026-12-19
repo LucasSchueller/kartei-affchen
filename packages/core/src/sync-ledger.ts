@@ -5,6 +5,8 @@ import {
   fieldMapValues,
   fromPaths,
   hlcFromIso,
+  MAX_DRIFT_MS,
+  parseHlc,
   mergeFields,
   toPaths,
   type ChangeRecord,
@@ -204,4 +206,21 @@ export function mergeRemote(
   const newClocks: FieldClocks = {};
   for (const [p, fv] of Object.entries(merged)) newClocks[p] = fv.h;
   return { record, clocks: newClocks, changed };
+}
+
+/**
+ * Decides whether the stored last HLC must be reset after a `clockAhead` restamp (ADR 0017
+ * section 1). Returns `fresh` if `last` lies more than `MAX_DRIFT_MS` ahead of the corrected
+ * time (it was issued while the device clock was wrong; without a reset every later stamp would
+ * stay in the future and be refused again), otherwise `last` unchanged.
+ *
+ * Monotonicity: the HLC only needs to be monotonic relative to values that other devices can
+ * still hold. Values more than `MAX_DRIFT_MS` in the future are ignored by `HlcClock.receive`
+ * everywhere and were refused by the server, so lowering below them cannot reorder accepted
+ * writes. A `last` within the drift window is kept, so ordinary restamps never move backwards.
+ * Rows restamped with `fresh` already carry a newer clock than the refused ones.
+ */
+export function resetLastIfAhead(last: Hlc | null, fresh: Hlc): Hlc | null {
+  if (!last) return last;
+  return parseHlc(last).ms - parseHlc(fresh).ms > MAX_DRIFT_MS ? fresh : last;
 }
