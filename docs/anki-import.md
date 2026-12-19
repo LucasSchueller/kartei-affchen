@@ -4,7 +4,7 @@ Diese Seite erklärt, was beim Import einer Anki-Datei passiert. Sie richtet sic
 
 Unterstützt werden `.apkg` und `.colpkg`. Eine `.colpkg` ist die ganze Sammlung mit Lernverlauf. Ein Import verändert deine Anki-Datei nie. Er liest sie nur.
 
-**Wichtig beim Export aus Anki:** Wähle nicht „Kompatibilität für ältere Versionen“, wenn du die Datei neu erzeugst, und nimm die ganze Sammlung samt Lernverlauf mit. Enthält die Datei nur eine einzige Hinweiskarte („Bitte Anki aktualisieren“), meldet die App das und importiert nichts.
+**Wichtig beim Export aus Anki:** Nimm die ganze Sammlung samt Lernverlauf mit. Enthält die Datei nur eine einzige Hinweiskarte („Bitte Anki aktualisieren“), meldet die App das und importiert nichts. Exportiere die Datei dann in Anki mit der Option „Kompatibilität für ältere Versionen“ neu.
 
 ## Was wird wie übernommen
 

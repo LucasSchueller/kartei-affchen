@@ -36,3 +36,14 @@
 - **Pixelwerte.** Ein Wert über 1 heißt, die Notiz ist in Pixeln gespeichert; wir teilen durch die Originalgröße des Bildes. Die Lesart stammt aus ADR 0015 und ist an Mellis Datei noch zu prüfen (Inventur).
 - **Add-on „Image Occlusion Enhanced“** (`ngen.py`): je Feld eine Anki-Notiz, „ID (hidden)“ = `<uuid>-<ao|oa>-<n>`. Die Maskendatei „Original Mask“ hat die Größe des Bildes, ihre letzte Gruppe oberster Ebene ist die Maskenebene (svg-edit-Ebene mit `<title>`), jeder Maskenknoten dort trägt dieselbe ID wie seine Notiz. Nach Bearbeiten im Add-on stimmt die Reihenfolge nicht mehr mit `n` überein, deshalb zählt die ID. Gedrehte Formen schreibt svg-edit als `transform="rotate(…)"`.
 - Fixture-Fallen: `makePng` erzeugt echte PNGs mit Größe im IHDR; die Basis-Fixtures (`fixtures.ts`) haben dagegen Platzhalter-Bytes ohne Bildgröße, dort landen Bildverdeckungen deshalb im Ersatzweg.
+
+## Erkenntnisse aus F7a, F7b, F11 und F14
+
+- **Analyse ohne Dekodierung.** Die Analyse vor dem Import bildet mit einem Trockenlauf-Resolver ab (kein Bild wird dekodiert oder gespeichert). Er muss trotzdem `image/*` und eine Größe liefern, sonst fällt jede Bildverdeckung in den Ersatzweg und die Zahlen der Analyse weichen vom echten Import ab (Commit `d00459d`).
+- **Bildverdeckung braucht `image/*` und Größe.** Der `MediaResolver` entscheidet über Ersatzweg oder Bildverdeckung. Fehlt die Größe (GIF, WebP ohne Kopf-Auslese, Audio unter einem Bildnamen), gibt es keine Maske. Im Test ohne Browser liefert der private Test PNG und JPEG aus dem Dateikopf und sonst 1000 mal 1000.
+- **Fehlende Medien sind nicht gleich fehlende Dateien.** `stats.media.missing` zählt nicht die Namen unlesbarer Add-on-Gruppen. Wer gegen die Datei prüft, darf nur `missing <= fehlende Namen in der Datei` fordern.
+- **Auflöser ruft Namen mehrfach auf.** Die Add-on-Abbildung und die Feldumwandlung fragen denselben Namen mehr als einmal. Wer Aufrufe zählt, zählt eindeutige Namen.
+- **Notizen zählen.** Eine Anki-Notiz ist entweder direkt (`anki:<guid>`), im Ersatzweg (`anki:<guid>:t<ord>`), in eine Add-on-Gruppe zusammengeführt (`stats.io.addonNotes`) oder übersprungen. Nur so ergibt die Summe die Gesamtzahl.
+- **Revlog zählen.** `mapped + manual + unknown + ofEmptyCards + ofSkippedNotes + orphan == revlog.length`. Protokolle gehören über `import.revlogId` zur Anki-Karte zurück.
+- **Privater Test.** `packages/anki/src/private.integration.test.ts`, Aufruf `pnpm --filter @kartei/anki test:integration` mit gesetztem `ANKI_PRIVATE_FIXTURE`. Vor dem ersten Lauf müssen die Pakete gebaut sein (`pnpm turbo run build --filter=@kartei/anki...`), sonst findet Vitest `@kartei/card-types` nicht. Der Probelauf nutzt eine erzeugte `.colpkg` aus `pnpm --filter @kartei/anki fixtures`.
+
