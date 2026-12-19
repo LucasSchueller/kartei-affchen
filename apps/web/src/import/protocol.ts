@@ -1,5 +1,6 @@
 import type { AnkiMappingStats } from '@kartei/anki';
 import type { ImportReport } from '@kartei/format';
+import type { LernpaketMediaStats } from './lernpaket';
 import type { MediaResolverStats } from './mediaResolver';
 
 /*
@@ -50,13 +51,17 @@ export interface ImportHint {
     | 'mediaMissing'
     | 'mediaSvg'
     | 'stateWithoutHistory'
-    | 'formattingSimplified';
+    | 'formattingSimplified'
+    | 'mediaDiscarded'
+    | 'unsupportedContent';
   count: number;
 }
 
 /** What a file contains and what would happen; nothing was written (ADR 0015 section 1). */
 export interface ImportAnalysis {
   format: ImportFormat;
+  /** `.lernpaket` only: a full backup (restore) or a shared package. */
+  kind?: 'share' | 'backup';
   counts: { notes: number; cards: number; logs: number; media: number; decks: number };
   hints: ImportHint[];
   /** Mapping numbers of an Anki file (notetype names only as keys of `fallbackByNotetype`). */
@@ -73,6 +78,10 @@ export interface ImportRunReport {
   report: Omit<ImportReport, 'updatedNoteIds'> & { updatedNotes: number };
   anki?: AnkiMappingStats;
   media?: MediaResolverStats;
+  /** Media numbers of a `.lernpaket` run. */
+  lernpaketMedia?: LernpaketMediaStats;
+  /** True if the settings of a backup were taken over (only into an empty database). */
+  settingsApplied?: boolean;
 }
 
 /**
@@ -84,6 +93,12 @@ export const IMPORT_ERROR_CODES = [
   'not_enough_space',
   'unreadable',
   'media_failed',
+  'lernpaket_not_a_zip',
+  'lernpaket_not_a_lernpaket',
+  'lernpaket_unsupported_version',
+  'lernpaket_bad_json',
+  'lernpaket_invalid',
+  'lernpaket_too_large',
   'anki_not_a_zip',
   'anki_no_collection',
   'anki_dummy_only',

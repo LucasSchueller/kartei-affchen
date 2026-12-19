@@ -18,7 +18,7 @@ import {
 } from '@kartei/core';
 import { applyImport, type ImportBundle } from '@kartei/format';
 import { ImportFlowError } from './errors';
-import { readLernpaketBundle } from './lernpaket';
+import { readLernpaketBundle, type LernpaketMediaStats } from './lernpaket';
 import {
   browserMediaResolverDeps,
   createAnkiMediaResolver,
@@ -122,6 +122,17 @@ function hintsOf(s: AnkiMappingStats): ImportHint[] {
   return all.filter((h) => h.count > 0);
 }
 
+function lernpaketHints(b: ImportBundle, m: LernpaketMediaStats | undefined): ImportHint[] {
+  const discarded = m
+    ? m.discardedHash + m.discardedType + m.discardedMissing + m.pathsDiscarded
+    : 0;
+  const unsupported = Object.values(b.unsupported).reduce((n, x) => n + x, 0);
+  return [
+    { code: 'mediaDiscarded' as const, count: discarded },
+    { code: 'unsupportedContent' as const, count: unsupported },
+  ].filter((h) => h.count > 0);
+}
+
 const countLogs = (b: ImportBundle): number =>
   b.notes.reduce((n, x) => n + (x.logs?.length ?? 0), 0);
 
@@ -130,6 +141,7 @@ interface Loaded {
   format: ImportFormat;
   bundle: ImportBundle;
   anki?: AnkiMappingStats;
+  lernpaketMedia?: LernpaketMediaStats;
   media(): MediaResolverStats | undefined;
 }
 
@@ -143,9 +155,22 @@ async function load(
   const detected = detectFormat(name);
   if (detected.format === 'lernpaket') {
     phase(env, 'read', 0, 1);
-    const read = await readLernpaketBundle(file, { store: write?.store ?? null });
+    const read = await readLernpaketBundle(file, {
+      store: write?.store ?? null,
+      registry: env.registry,
+      // "keep local changes" means: only newer records from the file win; otherwise the file's own
+      // rule holds (`always` for a share, `ifNewer` for a backup, never `always` for a restore)
+      ...(write?.options.keepLocalChanges ? { update: 'ifNewer' as const } : {}),
+      ...(env.mediaDeps ? { ingestDeps: env.mediaDeps } : {}),
+      ...(env.signal ? { signal: env.signal } : {}),
+    });
     phase(env, 'read', 1, 1);
-    return { format: 'lernpaket', bundle: read.bundle, media: () => read.media };
+    return {
+      format: 'lernpaket',
+      bundle: read.bundle,
+      lernpaketMedia: read.media,
+      media: () => undefined,
+    };
   }
   const collection = await readAnki(file, detected.container ?? 'apkg', env);
   const now = env.now ?? (() => new Date());
@@ -182,20 +207,21 @@ export async function analyseFile(file: Blob, name: string, env: FlowEnv): Promi
     neededBytes: neededBytes(file.size),
     availableBytes: await availableBytes(env.storage ?? {}),
   };
-  const { format, bundle, anki } = await load(file, name, env, null);
+  const { format, bundle, anki, lernpaketMedia } = await load(file, name, env, null);
   phase(env, 'finish');
   return {
     format,
+    ...(format === 'lernpaket' ? { kind: bundle.kind } : {}),
     counts: {
       notes: bundle.notes.length,
       cards: anki
         ? anki.cards.mapped
         : bundle.notes.reduce((n, x) => n + (x.cards?.length ?? 0), 0),
       logs: countLogs(bundle),
-      media: anki ? anki.media.resolved : new Set(bundle.notes.flatMap((n) => n.media)).size,
+      media: anki ? anki.media.resolved : (lernpaketMedia?.stored ?? 0),
       decks: bundle.decks.length,
     },
-    hints: anki ? hintsOf(anki) : [],
+    hints: anki ? hintsOf(anki) : lernpaketHints(bundle, lernpaketMedia),
     ...(anki ? { anki } : {}),
     space,
   };
@@ -243,9 +269,12 @@ export async function runImport(
   if (free !== null && free < neededBytes(file.size)) throw new ImportFlowError('not_enough_space');
 
   const loaded = await load(file, name, env, { store, options });
-  const bundle: ImportBundle = options.keepLocalChanges
-    ? loaded.bundle
-    : { ...loaded.bundle, notes: loaded.bundle.notes.map((n) => ({ ...n, update: 'always' })) };
+  // Anki: "keep local changes" is the mapping's own rule `ifSourceChanged`; off means the file
+  // always wins. A `.lernpaket` got its rule while reading.
+  const bundle: ImportBundle =
+    options.keepLocalChanges || loaded.format !== 'anki'
+      ? loaded.bundle
+      : { ...loaded.bundle, notes: loaded.bundle.notes.map((n) => ({ ...n, update: 'always' })) };
 
   const now = env.now ?? (() => new Date());
   const [user, decks, presets] = await Promise.all([
@@ -253,6 +282,8 @@ export async function runImport(
     store.decks.list(),
     store.presets.list(),
   ]);
+  // settings of a backup only into an empty database (ADR 0016 section 6)
+  const applySettings = bundle.kind === 'backup' && !!bundle.settings && decks.length === 0;
   const timezone =
     user.timezone ?? env.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { updatedNoteIds, ...report } = await applyImport(bundle, store.importWriter, {
@@ -260,6 +291,7 @@ export async function runImport(
     registry: env.registry,
     settingsFor: settingsLookup({ decks, presets }, bundle, user.defaultPresetId),
     now,
+    applySettings,
     ...(env.batchSize === undefined ? {} : { batchSize: env.batchSize }),
     ...(env.signal ? { signal: env.signal } : {}),
     onProgress: (p) => env.onProgress?.({ phase: 'notes', done: p.done, total: p.total }),
@@ -272,6 +304,8 @@ export async function runImport(
     report: { ...report, updatedNotes: updatedNoteIds.length },
     ...(loaded.anki ? { anki: loaded.anki } : {}),
     ...(media ? { media } : {}),
+    ...(loaded.lernpaketMedia ? { lernpaketMedia: loaded.lernpaketMedia } : {}),
+    ...(applySettings ? { settingsApplied: true } : {}),
   };
   await store.settings.setLastImportReport({ ...result });
   return result;

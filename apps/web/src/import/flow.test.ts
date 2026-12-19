@@ -5,6 +5,7 @@ import { type KarteiStore } from '@kartei/core';
 import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { exportLernpaket } from '@kartei/format';
 import { buildFixtures, EXPECTED } from '../../../../packages/anki/src/testing/fixtures';
 import { toImportErrorCode } from './errors';
 import { analyseFile, runImport, type FlowEnv } from './flow';
@@ -23,7 +24,8 @@ const mediaDeps: MediaResolverDeps = {
     Promise.resolve(createHash('sha256').update(new Uint8Array(bytes)).digest('hex')),
   encode: (input) =>
     Promise.resolve({
-      blob: new Blob([`encoded-${String(input.size)}`], { type: 'image/webp' }),
+      // RIFF/WEBP header, so that a backup of these media passes the type check of the reader
+      blob: new Blob([`RIFF\0\0\0\0WEBPVP8 encoded-${String(input.size)}`], { type: 'image/webp' }),
       width: 10,
       height: 10,
       originalWidth: 10,
@@ -110,11 +112,11 @@ describe('analyseFile', () => {
       toImportErrorCode(e),
     );
     expect(other).toBe('unsupported_format');
-    // the `.lernpaket` way is not connected yet (F10)
+    // a .lernpaket that is no zip at all (ADR 0016 section 3)
     const lp = await analyseFile(new File(['x'], 'a.lernpaket'), 'a.lernpaket', env()).catch(
       (e: unknown) => toImportErrorCode(e),
     );
-    expect(lp).toBe('unsupported_format');
+    expect(lp).toBe('lernpaket_not_a_zip');
   });
 });
 
@@ -265,5 +267,57 @@ describe('runImport', () => {
     );
     expect(overwritten.report.notes.updated).toBe(1);
     expect(await tagsOf()).not.toContain('lokal-bearbeitet');
+  });
+});
+
+/** Writes a full backup of `s` (ADR 0016 section 6) into one file. */
+async function backupOf(s: KarteiStore): Promise<File> {
+  const parts: Uint8Array[] = [];
+  for await (const chunk of exportLernpaket(s, {
+    kind: 'backup',
+    includeProgress: true,
+    createdBy: 'test',
+    now: () => NOW,
+  }))
+    parts.push(chunk);
+  return new File(
+    parts as Uint8Array<ArrayBuffer>[],
+    'kartei-affchen-sicherung-2030-03-01.lernpaket',
+  );
+}
+
+describe('restoring a backup (plan M4 F10/F11, ADR 0016 section 6)', () => {
+  it('restores an imported collection into an empty database with the same cards, schedules, logs and media', async () => {
+    await runImport(colpkg(), 'sammlung.colpkg', OPTIONS, env());
+    const before = await snapshot();
+    const mediaBefore = (await store.media.list()).map((m) => m.id).sort();
+    const file = await backupOf(store);
+
+    const target = await openDexieStore({
+      name: `import-flow-${String(counter++)}`,
+      now: () => NOW,
+    });
+    try {
+      const analysis = await analyseFile(file, file.name, env({ store: undefined }));
+      expect(analysis.format).toBe('lernpaket');
+      expect(analysis.kind).toBe('backup');
+      expect(analysis.hints).toEqual([]);
+
+      const run = await runImport(file, file.name, OPTIONS, env({ store: target }));
+      expect(run.lernpaketMedia?.stored).toBe(mediaBefore.length);
+      expect(run.settingsApplied).toBe(true);
+      expect(await snapshot(target)).toEqual(before);
+      expect((await target.media.list()).map((m) => m.id).sort()).toEqual(mediaBefore);
+      expect(await target.settings.getLastImportReport()).toMatchObject({ format: 'lernpaket' });
+
+      // restoring the same file again changes nothing
+      const again = await runImport(file, file.name, OPTIONS, env({ store: target }));
+      expect(again.report.notes.created).toBe(0);
+      expect(again.report.logs.added).toBe(0);
+      expect(again.settingsApplied).toBeUndefined();
+      expect(await snapshot(target)).toEqual(before);
+    } finally {
+      target.close();
+    }
   });
 });
