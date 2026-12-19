@@ -920,5 +920,34 @@
     "save": "Datei sichern",
     "done": "Sicherung erstellt.",
     "failed": "Die Sicherung ist fehlgeschlagen. Bitte noch einmal versuchen."
+  },
+  "import": {
+    "error": {
+      "unsupported_format": "Dieses Dateiformat kann nicht importiert werden. Erwartet wird eine .apkg-, .colpkg- oder .lernpaket-Datei.",
+      "not_enough_space": "Auf diesem Gerät ist zu wenig Speicherplatz frei. Bitte Platz schaffen und noch einmal versuchen.",
+      "unreadable": "Die Datei lässt sich nicht lesen. Bitte noch einmal auswählen.",
+      "media_failed": "Bilder oder Audiodateien konnten nicht gespeichert werden.",
+      "anki_not_a_zip": "Das ist keine Anki-Paketdatei.",
+      "anki_no_collection": "Im Paket fehlt die Sammlung.",
+      "anki_dummy_only": "Das Paket wurde ohne die neueste Anki-Version exportiert und enthält keine Karten. Bitte in Anki mit „Kompatibilität für ältere Versionen“ neu exportieren.",
+      "anki_bad_database": "Die Datenbank im Paket ist beschädigt.",
+      "anki_bad_media_list": "Die Medienliste im Paket ist beschädigt.",
+      "anki_bad_compression": "Das Paket ist falsch komprimiert oder beschädigt.",
+      "anki_bad_protobuf": "Das Paket enthält Daten, die nicht gelesen werden können.",
+      "anki_bad_schema": "Diese Anki-Version wird nicht unterstützt.",
+      "anki_bad_archive": "Die Paketdatei ist beschädigt.",
+      "anki_too_large": "Das Paket ist zu groß für dieses Gerät.",
+      "not_found": "Ein benötigter Eintrag wurde nicht gefunden.",
+      "gone": "Ein Eintrag wurde inzwischen gelöscht.",
+      "stale": "Die Daten haben sich währenddessen geändert. Bitte noch einmal versuchen.",
+      "validation": "Die Datei enthält ungültige Daten.",
+      "storage_quota": "Der Speicher des Browsers ist voll.",
+      "storage_unavailable": "Der Speicher des Browsers ist nicht verfügbar.",
+      "version_change": "Die App wurde in einem anderen Fenster aktualisiert. Bitte die Seite neu laden.",
+      "blocked": "Ein anderes Fenster blockiert die Datenbank. Bitte andere Fenster der App schließen.",
+      "conflict": "Die Daten stehen im Widerspruch zu vorhandenen Daten.",
+      "network": "Die Verbindung ist ausgefallen.",
+      "unknown": "Der Import ist fehlgeschlagen. Bitte noch einmal versuchen."
+    }
   }
 }
