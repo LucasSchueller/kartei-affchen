@@ -8,7 +8,7 @@ import { createAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
 import { legalRoutes } from './legal.js';
 import { migrationLogger, silentLogger } from './logging.js';
-import { expireStaleUploads } from './media/cleanup.js';
+import { cleanupUnusedMedia, expireStaleUploads } from './media/cleanup.js';
 import { createMediaRoutes, mediaLimits } from './media/routes.js';
 import { startMaintenance } from './maintenance.js';
 import { createSyncService } from './sync/service.js';
@@ -125,6 +125,10 @@ export async function startServer(
             tasks: [
               { name: 'sync.purge_deleted', run: () => sync.purgeDeleted(TOMBSTONE_DAYS) },
               { name: 'media.expire_uploads', run: () => expireStaleUploads(db, config.mediaDir) },
+              {
+                name: 'media.cleanup_unused',
+                run: async () => (await cleanupUnusedMedia(db, config.mediaDir)).deleted,
+              },
             ],
           });
     return {
