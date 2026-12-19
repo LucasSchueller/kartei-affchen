@@ -6,6 +6,7 @@ import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountContext, type AccountContextValue, type AccountState } from '../account/context';
 import { initI18n } from '../i18n';
+import { getMediaEnsure } from '../media/ensure';
 import { StoreProvider } from '../store/StoreProvider';
 import { SyncProvider } from './SyncProvider';
 import { useSync } from './useSync';
@@ -54,6 +55,16 @@ function renderWith(state: AccountState, onUpdateRequired?: () => void) {
 }
 
 describe('sync provider (ADR 0017 section 12)', () => {
+  it('wires media sync: asks for persistent storage and registers ensure while signed in', async () => {
+    const persist = vi.fn(() => Promise.resolve(true));
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { storage: { persist } }));
+    const { unmount } = renderWith({ status: 'signedIn', user } as AccountState);
+    await waitFor(() => expect(persist).toHaveBeenCalled());
+    expect(getMediaEnsure(store)).toBeDefined();
+    unmount();
+    expect(getMediaEnsure(store)).toBeUndefined();
+  });
+
   it('does nothing while signed out: no engine, no request (offline first)', async () => {
     renderWith({ status: 'signedOut', server: null });
     expect(screen.getByTestId('probe')).toHaveTextContent('no-engine');

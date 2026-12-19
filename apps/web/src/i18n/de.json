@@ -804,6 +804,8 @@
     "paste": "Aus Zwischenablage",
     "busy": "Bild wird verarbeitet …",
     "missing": "Bild fehlt",
+    "loading": "Bild wird geladen …",
+    "unavailable": "Bild noch nicht verfügbar",
     "error": {
       "type": "Dieses Dateiformat wird nicht unterstützt. Erlaubt sind Fotos und Rastergrafiken (kein SVG).",
       "size": "Die Datei ist größer als 30 MB.",
@@ -1121,6 +1123,11 @@
     "stuck_other": "{{count}} Änderungen werden erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
     "error": "Der letzte Abgleich ist fehlgeschlagen. Deine Daten auf diesem Gerät sind sicher.",
     "now": "Jetzt abgleichen",
+    "media": {
+      "quota": "Der Speicherplatz für Bilder auf dem Server ist voll. Die Bilder bleiben auf diesem Gerät und werden nicht übertragen.",
+      "unauthorized": "Bitte melde dich erneut an, damit die Bilder übertragen werden.",
+      "failed": "Einige Bilder konnten nicht auf den Server übertragen werden. Sie bleiben auf diesem Gerät."
+    },
     "dataLoss": {
       "title": "Der Server hat Daten verloren",
       "body": "Der Stand auf dem Server ist älter als der Stand dieses Geräts, zum Beispiel nach dem Zurückspielen einer Sicherung. Du kannst den Server aus diesem Gerät wiederherstellen. Lernen kannst du in der Zwischenzeit ganz normal.",

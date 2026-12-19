@@ -10,7 +10,9 @@ import { useAccount } from '../account/useAccount';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { browserTriggerEnv } from './browserEnv';
-import { SyncContext } from './context';
+import { setMediaEnsure } from '../media/ensure';
+import { SyncContext, type MediaIssue } from './context';
+import { createWebMedia, requestPersistentStorage } from './media';
 import { SyncAlerts } from './SyncAlerts';
 import { attachSyncTriggers } from './domTriggers';
 import { createSyncLock } from './lock';
@@ -34,6 +36,7 @@ export function SyncProvider({
   const userId = state.status === 'signedIn' ? state.user.id : null;
   const [engine, setEngine] = useState<SyncEngine | null>(null);
   const [view, setView] = useState<SyncStatusView | null>(null);
+  const [mediaIssue, setMediaIssue] = useState<MediaIssue | null>(null);
 
   useEffect(() => {
     if (userId === null || !store.sync) {
@@ -41,6 +44,9 @@ export function SyncProvider({
       setView(null);
       return undefined;
     }
+    requestPersistentStorage();
+    const media = createWebMedia({ store, onIssue: setMediaIssue });
+    setMediaEnsure(store, (id) => media.downloader.ensure(id));
     const created = createSyncEngine({
       store,
       transport: createFetchTransport(),
@@ -48,6 +54,7 @@ export function SyncProvider({
       recompute: recomputeSchedule,
       accountId: userId,
       lock: createSyncLock(),
+      media: media.hooks,
     });
     const detach = attachSyncTriggers(
       createSyncTriggers({
@@ -67,6 +74,8 @@ export function SyncProvider({
       unsubscribe();
       detach();
       created.stop();
+      setMediaEnsure(store, null);
+      setMediaIssue(null);
       setEngine(null);
       setView(null);
     };
@@ -79,7 +88,7 @@ export function SyncProvider({
     if (status === 'unauthorized') void refresh();
   }, [status, onUpdateRequired, refresh]);
 
-  const value = useMemo(() => ({ engine, view }), [engine, view]);
+  const value = useMemo(() => ({ engine, view, mediaIssue }), [engine, view, mediaIssue]);
   return (
     <SyncContext.Provider value={value}>
       <SyncAlerts />

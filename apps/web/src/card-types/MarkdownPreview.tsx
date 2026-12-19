@@ -12,16 +12,24 @@ import { useResolveSource } from '../sources/inline';
 export function MarkdownPreview({ source, className }: { source: string; className?: string }) {
   const { t } = useTranslation();
   const ids = useMemo(() => mediaRefs(source), [source]);
-  const { resolve, missing } = useMediaUrls(ids);
+  const { resolve, missing, fetching, canFetch } = useMediaUrls(ids);
   const resolveSource = useResolveSource();
-  const label = t('media.missing');
+  const label = t(canFetch ? 'media.unavailable' : 'media.missing');
+  const loadingLabel = t('media.loading');
   const html = useMemo(
     () =>
-      renderMarkdown(replaceMissingMedia(source, missing, `_${label}_`), {
-        resolveMedia: resolve,
-        resolveSource,
-      }),
-    [source, missing, label, resolve, resolveSource],
+      renderMarkdown(
+        replaceMissingMedia(
+          replaceMissingMedia(source, fetching, `_${loadingLabel}_`),
+          missing,
+          `_${label}_`,
+        ),
+        {
+          resolveMedia: resolve,
+          resolveSource,
+        },
+      ),
+    [source, missing, fetching, label, loadingLabel, resolve, resolveSource],
   );
   return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />;
 }
