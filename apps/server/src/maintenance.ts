@@ -10,7 +10,7 @@ const HOUR_MS = 3_600_000;
 export function startMaintenance(
   auth: Pick<AuthService, 'maintenance'>,
   log: Logger,
-  o: { intervalMs?: number } = {},
+  o: { intervalMs?: number; jobs?: ReadonlyArray<() => Promise<unknown>> } = {},
 ): { stop(): void } {
   let running = false;
   const run = async (): Promise<void> => {
@@ -23,6 +23,13 @@ export function startMaintenance(
       // The service already logged the failure type; the next run tries again.
       log.warn('maintenance.failed');
     } finally {
+      for (const job of o.jobs ?? []) {
+        try {
+          await job();
+        } catch {
+          log.warn('maintenance.job_failed');
+        }
+      }
       running = false;
     }
   };

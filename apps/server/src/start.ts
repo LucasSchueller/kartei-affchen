@@ -8,6 +8,8 @@ import { createAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
 import { legalRoutes } from './legal.js';
 import { migrationLogger, silentLogger } from './logging.js';
+import { expireStaleUploads } from './media/cleanup.js';
+import { createMediaRoutes, mediaLimits } from './media/routes.js';
 import { startMaintenance } from './maintenance.js';
 import { defaultWebRoot } from './web-root.js';
 
@@ -87,6 +89,14 @@ export async function startServer(
         }),
       );
       a.route('/', adminRoutes(auth));
+      a.route(
+        '/',
+        createMediaRoutes(auth, {
+          db,
+          mediaDir: config.mediaDir,
+          ...mediaLimits(config.mediaMaxFileMb, config.mediaQuotaMb),
+        }),
+      );
     },
     ...(options.databaseTimeoutMs === undefined
       ? {}
@@ -101,7 +111,12 @@ export async function startServer(
       });
       server.once('error', reject);
     });
-    const maintenance = auth === null ? null : startMaintenance(auth, log.child({ scope: 'auth' }));
+    const maintenance =
+      auth === null
+        ? null
+        : startMaintenance(auth, log.child({ scope: 'auth' }), {
+            jobs: [() => expireStaleUploads(db, config.mediaDir)],
+          });
     return {
       port,
       pool,

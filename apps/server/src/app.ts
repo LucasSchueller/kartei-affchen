@@ -4,6 +4,7 @@ import { matchedRoutes } from 'hono/route';
 import { buildHealthReport, type CheckDatabase } from './health.js';
 import { clientIpMiddleware, type ProxyVariables, type RemoteAddressGetter } from './proxy.js';
 import { redactDbError, silentLogger } from './logging.js';
+import { MEDIA_CSRF_CONTENT_TYPES } from './media/routes.js';
 import { requestIdMiddleware, type RequestIdVariables } from './request-id.js';
 import { csrfGuard, type CsrfOptions, jsonBodyLimit, securityHeaders } from './security.js';
 import { staticHandler } from './static.js';
@@ -85,10 +86,9 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   );
   app.use(
     '/api/*',
-    csrfGuard(
-      deps.baseUrl,
-      deps.csrfContentTypes === undefined ? {} : { contentTypes: deps.csrfContentTypes },
-    ),
+    csrfGuard(deps.baseUrl, {
+      contentTypes: { ...MEDIA_CSRF_CONTENT_TYPES, ...deps.csrfContentTypes },
+    }),
   );
   app.use('/api/auth/*', jsonBodyLimit(AUTH_BODY_LIMIT));
   app.use('/api/admin/*', jsonBodyLimit(AUTH_BODY_LIMIT));
