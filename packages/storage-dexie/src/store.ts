@@ -335,10 +335,11 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     id: Id,
     patch: object,
   ): Promise<T> {
+    ledger.prefetch(t, id);
     const before = await need(table, id);
     const next = check(schema, { ...before, ...patch, updatedAt: now() });
-    await table.put(next);
-    await ledger.stamp(t, before, next);
+    // issued together: keeps the transaction short (see ledger `stampMany`)
+    await Promise.all([table.put(next), ledger.stamp(t, before, next)]);
     return next;
   }
 
