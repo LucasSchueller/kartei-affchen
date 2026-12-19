@@ -370,6 +370,27 @@ describe('readLernpaket: round trip of a backup (ADR 0016 section 6)', () => {
     expect(await snapshot(foreign)).toEqual(before);
   });
 
+  it('a newer share package with "keep local changes" (ifNewer) still never touches suspended, flags or position of existing cards', async () => {
+    const s = await seeded();
+    const plain = await exportBytes(s.store, 'share', { includeProgress: false });
+    const withProgress = await exportBytes(s.store, 'share', { includeProgress: true });
+    const foreign = createMemoryStore(() => NOW);
+    await restore(foreign, plain, NOW);
+    const before = await snapshot(foreign);
+
+    const read = await readLernpaket(withProgress, { ...readOpts, update: 'ifNewer' });
+    // the file claims to be newer than everything here, and wants every card suspended
+    const future = '2099-01-01T00:00:00.000Z';
+    for (const bn of read.notes) {
+      bn.note.updatedAt = future;
+      for (const c of bn.cards ?? []) Object.assign(c, { updatedAt: future, suspended: true });
+    }
+    await applyImport(read, foreign.importWriter, applyOpts(LATER));
+
+    const cards = (await snapshot(foreign)).cards;
+    expect(cards.map((c) => c.suspended)).toEqual(before.cards.map((c) => c.suspended));
+  });
+
   it('the update rule can be overridden', async () => {
     const s = await seeded();
     const r = await readLernpaket(await exportBytes(s.store, 'backup'), {
@@ -603,6 +624,29 @@ describe('readLernpaket: damaged and manipulated files are refused before any wr
       readOpts,
     );
     expect(r.notes[0]?.note).toMatchObject({ typeVersion: 99, fields: { neu: 1 } });
+  });
+
+  it('the path callback is not called when the deck tree is invalid (missing parent)', async () => {
+    const ingest = vi.fn(() => Promise.resolve(null));
+    const e = await readError(
+      pkg({
+        content: {
+          decks: [{ id: 'd1', name: 'Stapel', parentId: 'fehlt' }],
+          notes: [
+            {
+              id: 'n1',
+              deckId: 'd1',
+              type: 'basic',
+              fields: { front: '![](media/a.webp)', back: 'b' },
+            },
+          ],
+        },
+        files: { 'media/a.webp': WEBP },
+      }),
+      { ingestPath: ingest },
+    );
+    expect(e.code).toBe('INVALID');
+    expect(ingest).not.toHaveBeenCalled();
   });
 
   it('the path callback is not called when the file is invalid', async () => {

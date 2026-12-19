@@ -411,7 +411,10 @@ export async function applyImport(
 
     const desired = specsFor(o.registry, next, bn.cards);
     const fileNewer =
-      bn.update === 'ifNewer' && inputUpdated > local.updatedAt && (bn.cards?.length ?? 0) > 0;
+      bn.update === 'ifNewer' &&
+      bundle.kind !== 'share' &&
+      inputUpdated > local.updatedAt &&
+      (bn.cards?.length ?? 0) > 0;
     await reconcileCards(bn, next, ctx.cardsByNote.get(local.id) ?? [], desired, fileNewer, ctx);
   }
 

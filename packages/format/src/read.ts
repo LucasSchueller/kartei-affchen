@@ -500,6 +500,8 @@ export async function readLernpaket(
     rewrite(n.extra, ctx);
     rewrite(n.annotation, ctx);
   }
+  // the deck tree is checked before the first path medium is stored (nothing written on INVALID)
+  const orderedDecks = orderDecks(content.decks);
   for (const path of ctx.seen) {
     abort();
     let resolved: IngestedPathMedia | null = null;
@@ -545,7 +547,7 @@ export async function readLernpaket(
   })) as Source[];
 
   const lastPosition = new Map<string | null, string>();
-  const decks: Deck[] = orderDecks(content.decks).map((d) => {
+  const decks: Deck[] = orderedDecks.map((d) => {
     const { settings, parentId, presetId, position: filePosition, ...rest } = d;
     const parent = parentId === null ? null : localId('deck', parentId);
     const position = filePosition ?? positionBetween(lastPosition.get(parent) ?? null, null);

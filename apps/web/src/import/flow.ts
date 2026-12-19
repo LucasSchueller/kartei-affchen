@@ -296,8 +296,12 @@ export async function runImport(
     store.decks.list(),
     store.presets.list(),
   ]);
-  // settings of a backup only into an empty database (ADR 0016 section 6)
-  const applySettings = bundle.kind === 'backup' && !!bundle.settings && decks.length === 0;
+  // settings of a backup only into an empty database (ADR 0016 section 6): no live decks and no notes
+  const applySettings =
+    bundle.kind === 'backup' &&
+    !!bundle.settings &&
+    decks.length === 0 &&
+    (await store.exportReader.pageNotes(null, 1)).length === 0;
   const timezone =
     user.timezone ?? env.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { updatedNoteIds, ...report } = await applyImport(bundle, store.importWriter, {

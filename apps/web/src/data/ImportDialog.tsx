@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { logger } from '../errors/logger';
 import { ImportFailedError, type ImportClient } from '../import/client';
@@ -73,6 +73,8 @@ export function ImportDialog({
   const [state, setState] = useState<Step>({ step: 'pick' });
   const [options, setOptions] = useState<ImportOptions>(DEFAULT_IMPORT_OPTIONS);
   const abort = useRef<AbortController | null>(null);
+  // closing the dialog any other way stops a running analysis or import after its block
+  useEffect(() => () => abort.current?.abort(), []);
 
   async function analyse(file: File) {
     const ctl = new AbortController();

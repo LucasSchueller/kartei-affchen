@@ -20,6 +20,8 @@ export class ImportFailedError extends Error {
 export interface ImportWorkerLike {
   onmessage: ((ev: MessageEvent<ImportResponse>) => void) | null;
   onerror: ((ev: unknown) => void) | null;
+  /** A message that could not be deserialised; optional so simple fakes need not set it. */
+  onmessageerror?: ((ev: unknown) => void) | null;
   postMessage(message: ImportRequest): void;
   terminate(): void;
 }
@@ -120,6 +122,11 @@ export function createImportClient(deps: ImportClientDeps): ImportClient {
         }
       };
       worker.onerror = () => {
+        end();
+        reject(new ImportFailedError('unknown'));
+      };
+      // without this a message that cannot be cloned would leave the promise pending forever
+      worker.onmessageerror = () => {
         end();
         reject(new ImportFailedError('unknown'));
       };
