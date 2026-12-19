@@ -13,3 +13,4 @@ Eine Notiz pro Thema. Neue Notizen hier verlinken.
 - [Docker-Build in der Cloud-Sitzung (Netzwerk, CA-Bundle)](docker-build-cloud.md)
 - [Prüfläufe: Exit-Code prüfen](pruefungen-exit-code.md)
 - [Header-Prüfung per curl statt fetch](header-pruefung.md)
+- [Sync-Umsetzung (M7): Stolperfallen und Lösungen](sync-umsetzung.md)

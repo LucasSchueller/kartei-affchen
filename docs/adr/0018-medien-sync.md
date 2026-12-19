@@ -1,6 +1,6 @@
 # 0018 · Medien-Sync: fehlende Hashes, tus-Upload, Abruf, Aufräumen
 
-Status: vorgeschlagen
+Status: angenommen (2026-12-19, mit Nachtrag zur Umsetzung)
 Datum: 2026-12-19
 Betrifft: `apps/server` (neues Modul `src/media/`, Wartung, Konfiguration), `packages/db` (Migration, RLS), `packages/core` (`MediaRepository`), `packages/storage-dexie`, `packages/sync-client`, `apps/web` (Medienanzeige, Service Worker), ADR 0002, 0006, 0010, 0012, 0016, 0017, Konzept 9.1, 9.5, 9.6, 9.7, 9.9, 12 (Szenarien 10 und 12)
 
@@ -231,3 +231,17 @@ Ergänzend schnelle Tests ohne Postgres-Abhängigkeit, wo möglich: Server-Route
 - Wiederherstellung des Servers von einem Gerät (Konzept 9.5) lädt automatisch auch alle Medien wieder hoch.
 - Medien wachsen in der Sicherung; der Server-Koordinator sollte auf inkrementelle Sicherung umstellen.
 - Zu prüfen bei der Umsetzung (erster Schritt, kleiner Prototyp): dass `@hono/node-server` den Request-Body wirklich als Stream durchreicht und nichts puffert (RSS-Messung mit 200 MiB).
+
+## Nachtrag 2026-12-19 · Umsetzung
+
+Umgesetzt wie beschrieben. Festlegungen und Abweichungen der Umsetzung:
+
+* **Reihenfolge beim Aufräumen.** Erst wird die Zeile gelöscht (Commit), dann die Datei. Eine verwaiste Datei schadet nicht. Eine Zeile ohne Datei würde dagegen ein erneutes Hochladen verhindern, weil `missing` sie als vorhanden meldete.
+* **Lease.** Jeder PATCH erhält eine `lease_id`. Nur der Halter darf sie verlängern oder freigeben. Verlängert wird alle 256 KB oder alle 15 s während des Streamens. Wurde die Lease übernommen, bricht der alte Request mit 409 `upload_busy` ab und rührt Zeile und Datei nicht mehr an.
+* **Grenzen.** Höchstens 2 gleichzeitige PATCH je Nutzer (429 `too_many_uploads`), global 8 (503 `busy`), beide mit `Retry-After: 5`.
+* **Quota.** Die Prüfung läuft unter dem Advisory-Lock `media:<user>` und zählt fertige Dateien plus Länge offener Uploads.
+* **Upload-Warteschlange.** Sie liegt auf `MediaRepository`: `getBlobHash`, `putBlob`, `listMissingBlobs`, `listDueUploads`, `markUploaded`, `markUploadRetry`, `markUploadFailed`, `enqueueAllUploads`, `getUpload`.
+* **HEAD.** Hono führt HEAD über die GET-Routen aus. Die Route ist deshalb mit `app.get` registriert und prüft die Methode selbst (andere Methoden: 405 mit `Allow`).
+* **Abruf.** `GET /api/media/<hash>` hat im Client ein Timeout von 20 s.
+* **Offline.** Jedes Gerät lädt alle Bilder (`prefetchAll` nach dem Pull), wie in Abschnitt 6 vorgesehen.
+* **Beschreibung für Entwickler.** `docs/sync.md`.

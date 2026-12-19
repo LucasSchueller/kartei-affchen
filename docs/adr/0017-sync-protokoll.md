@@ -1,6 +1,6 @@
 # 0017 · Sync-Protokoll, lokale Buchführung und Server-Schema
 
-Status: vorgeschlagen
+Status: angenommen (2026-12-19, mit Nachtrag zur Umsetzung)
 Datum: 2026-12-19
 Betrifft: `packages/sync-protocol`, `packages/sync-client`, `packages/core` (Repository, Speicher-Testsuite), `packages/storage-dexie` (Version 4), `packages/scheduler` (Neuberechnung), `packages/db` (Migration `0002_sync.sql`), `apps/server` (`/api/sync/*`), `apps/web` (Auslöser, Hinweise), ADR 0002, 0005, 0006, 0007, 0008, 0012, 0014, 0016, ADR 0018 (Medien-Sync), Konzept 9.5, 9.7, 12 (Szenarien 8 bis 11)
 
@@ -372,3 +372,17 @@ export class SyncEngine {
 * Mediendateien und deren Aufräumen folgen ADR 0018. Die Metadaten hier und der Dateitransport dort laufen im selben Abgleich, aber getrennt.
 * Neue Umgebungsvariablen entstehen nicht. Der Server-Koordinator bekommt mit dem Release eine Nachricht zur Migration 0002 und zum Test „Sicherung zurückspielen“ (M7).
 * Der Abschnitt „Offene Aufgabe“ aus ADR 0014 ist mit Abschnitt 11 erledigt.
+
+## Nachtrag 2026-12-19 · Umsetzung
+
+Das Protokoll ist wie beschrieben umgesetzt. Dieser Nachtrag hält fest, was bei der Umsetzung festgelegt oder präzisiert wurde. Die Vollupload-Fortsetzung, `repairStaleClocks` und der Kontoheader stehen schon in den Abschnitten 6 und 9; hier folgen nur Ergänzungen.
+
+* **Restamp und Monotonie.** Beim Neustempeln setzt der Client die HLC mit `resetLastIfAhead` zurück, wenn `last` mehr als `MAX_DRIFT_MS` vor der korrigierten Zeit liegt. Das ist eine bewusste Ausnahme von strenger Monotonie. Ohne sie würden alle späteren Änderungen des Geräts in die Zukunft gestempelt und vom Server mit `clockAhead` abgelehnt.
+* **Quarantäne.** `retryQuarantine` läuft nach jedem Pull, nicht nur nach einem App-Update.
+* **Outbox.** `uploadAll` bestätigt Outbox-Zeilen, die in denselben Datensätzen mitgeschickt wurden.
+* **Fortsetzbarer Vollupload.** `fullUploadPending` trägt Erst-, Übernahme- und Wiederherstellungs-Upload gleichermaßen.
+* **Alte Images.** `repairStaleClocks` erkennt Schreibvorgänge eines Images vor Dexie v4 am `updatedAt`, der in der Uhrenzeile gespeichert ist. Ein Zeitvergleich scheidet aus, weil `updatedAt` die rohe Gerätezeit ist. Der Lauf geht je Engine-Start über alle Datensätze.
+* **Neuberechnung.** Die Warteschlange der Karten liegt in meta unter `sync.recompute` und übersteht einen Abbruch zwischen Pull und Neuberechnung.
+* **Kontobindung.** Header `X-Sync-Account` an allen Sync- und Medienrouten: 409 `accountMismatch` bei Abweichung, 400 `accountHeaderRequired`, wenn er fehlt. `stop()` und ein Kontowechsel brechen laufende Zyklen ab. Eine Kontoabweichung verwendet im Client den Status `unauthorized`. Der Hinweis vor der Erstbindung erscheint derzeit nur passiv in den Einstellungen, ein eigener Dialog fehlt noch.
+* **Server.** Das DELETE-Recht auf `sync_record` und `sync_review_log` ist entzogen, gelöscht wird nur über Purge. Der Purge wartet mindestens 30 Tage. Beim Push entfernt der Server `LOCAL_ONLY_FIELDS` aus den Feldern.
+* **Beschreibung für Entwickler.** `docs/sync.md`.
