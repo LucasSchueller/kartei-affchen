@@ -430,7 +430,15 @@ importers:
 
   packages/sync-client: {}
 
-  packages/sync-protocol: {}
+  packages/sync-protocol:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
 
   packages/ui:
     dependencies:
