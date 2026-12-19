@@ -19,6 +19,8 @@ services:
       REGISTRATION_MODE: "invite"
       ADMIN_EMAILS: "<mailadresse von Lucas>"
       MEDIA_DIR: "/data/media"
+      MEDIA_MAX_FILE_MB: "32"    # größte einzelne Mediendatei
+      MEDIA_QUOTA_MB: "2048"     # Medien je Nutzer, 0 = ohne Grenze
       DATABASE_URL_FILE: "/run/secrets/database_url"
       DATABASE_MIGRATION_URL_FILE: "/run/secrets/database_migration_url"
       AUTH_SECRET_FILE: "/run/secrets/auth_secret"
