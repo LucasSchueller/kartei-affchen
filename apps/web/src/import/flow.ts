@@ -92,6 +92,8 @@ async function readAnki(
   return collection;
 }
 
+const ANALYSIS_IMAGE_EDGE = 1000;
+
 /** A resolver that stores nothing: a name counts as found if the collection has the file. */
 function dryResolver(collection: AnkiCollection): MediaResolver {
   const names = new Set(collection.media.names());
@@ -100,7 +102,18 @@ function dryResolver(collection: AnkiCollection): MediaResolver {
       const found = nameCandidates(name).find((n) => names.has(n));
       return Promise.resolve(
         found && !/\.svg$/i.test(found)
-          ? { mediaId: `analysis:${found}`, mime: 'application/octet-stream' }
+          ? // a placeholder size: the analysis only counts, decoding every image would cost the
+            // time and memory the import needs (image occlusion needs some size to map at all)
+            {
+              mediaId: `analysis:${found}`,
+              mime: /\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(found)
+                ? 'image/analysis'
+                : 'application/octet-stream',
+              width: ANALYSIS_IMAGE_EDGE,
+              height: ANALYSIS_IMAGE_EDGE,
+              originalWidth: ANALYSIS_IMAGE_EDGE,
+              originalHeight: ANALYSIS_IMAGE_EDGE,
+            }
           : null,
       );
     },
@@ -111,7 +124,8 @@ function hintsOf(s: AnkiMappingStats): ImportHint[] {
   const all: ImportHint[] = [
     { code: 'unknownNotetype', count: s.notes.skippedNoNotetype },
     { code: 'fallbackNotes', count: s.notes.fallback },
-    { code: 'imageOcclusionSkipped', count: s.notes.skippedImageOcclusion },
+    { code: 'imageOcclusionFallback', count: s.io.fallback },
+    { code: 'imageOcclusionShapesLeftOut', count: s.io.unsupportedShapes + s.io.textSkipped },
     { code: 'skippedNoCards', count: s.notes.skippedNoCards },
     { code: 'skippedError', count: s.notes.skippedError },
     { code: 'mediaMissing', count: s.media.missing },

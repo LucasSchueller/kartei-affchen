@@ -45,7 +45,8 @@ export interface ImportHint {
   code:
     | 'unknownNotetype'
     | 'fallbackNotes'
-    | 'imageOcclusionSkipped'
+    | 'imageOcclusionFallback'
+    | 'imageOcclusionShapesLeftOut'
     | 'skippedNoCards'
     | 'skippedError'
     | 'mediaMissing'
