@@ -1,0 +1,492 @@
+import type {
+  CardSchedule,
+  Id,
+  KarteiStore,
+  ReviewLog,
+  SyncRepository,
+  SyncState,
+} from '@kartei/core';
+import {
+  PULL_MAX_ITEMS,
+  PUSH_MAX_ITEMS,
+  SYNC_PROTOCOL_VERSION,
+  type HelloResponse,
+} from '@kartei/sync-protocol';
+import { backoffDelay } from './backoff.js';
+import { classifyFailure, type SyncTransport } from './transport.js';
+import { defaultTimers, noLock, type SyncLock, type Timers } from './timers.js';
+import type { SyncReason } from './triggers.js';
+
+/** Offsets up to this size are ignored (ADR 0017 section 1). */
+export const CLOCK_OFFSET_THRESHOLD_MS = 2_000;
+
+export interface SyncEngineDeps {
+  /** Needs `store.sync`; the engine only talks to the store through its public repositories. */
+  store: KarteiStore;
+  transport: SyncTransport;
+  /** Raw device time in ms (the engine computes the server offset itself). */
+  clock: () => number;
+  /** Rebuilds `card.schedule` from logs (`recomputeSchedule` of `@kartei/scheduler`). */
+  recompute: (cardId: Id, logs: readonly ReviewLog[]) => Promise<CardSchedule>;
+  /** Bound account of the signed-in user; null when signed out. Change via `setAccount`. */
+  accountId: string | null;
+  lock?: SyncLock;
+  random?: () => number;
+  timers?: Timers;
+  /** Items per push (at most 500). */
+  batchSize?: number;
+  /** Lets the host breathe between pages; default is a macrotask-free microtask yield. */
+  yieldControl?: () => Promise<void>;
+}
+
+export type SyncOutcome =
+  | { kind: 'ok'; pushed: number; pulled: number; stuck: number; recomputeFailures: number }
+  | { kind: 'dataLoss' }
+  | { kind: 'accountMismatch' }
+  | { kind: 'accountNotEmpty' }
+  | { kind: 'updateRequired' }
+  | { kind: 'unauthorized' }
+  | { kind: 'signedOut' }
+  | { kind: 'busy' }
+  | { kind: 'error'; message: string; retryInMs: number };
+
+export type SyncStatusName =
+  | 'idle'
+  | 'syncing'
+  | 'retrying'
+  | 'dataLoss'
+  | 'accountMismatch'
+  | 'updateRequired'
+  | 'unauthorized'
+  | 'signedOut';
+
+/** What the UI shows (ADR 0017 sections 9, 10, 12). */
+export interface SyncStatusView {
+  status: SyncStatusName;
+  /** Outbox rows not yet acknowledged (refreshed after each cycle and by `refreshPending`). */
+  pending: number;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  /** Consecutive failed cycles. */
+  failures: number;
+  /** Device time at which the next automatic retry runs, or null. */
+  nextRetryAt: number | null;
+  /** Outbox rows the server refused as `clockAhead` and that stay queued. */
+  stuck: number;
+}
+
+type Mode = 'normal' | 'restore' | 'adopt' | 'ignore';
+
+const DEFAULT_STATE: SyncState = {
+  accountId: null,
+  instanceId: null,
+  cursor: 0,
+  lastPushSeq: 0,
+  clockOffsetMs: 0,
+  lastSuccessAt: null,
+  status: 'idle',
+};
+
+class Abort extends Error {
+  constructor(readonly outcome: SyncOutcome) {
+    super(outcome.kind);
+  }
+}
+
+export class SyncEngine {
+  private readonly sync: SyncRepository;
+  private readonly lock: SyncLock;
+  private readonly random: () => number;
+  private readonly timers: Timers;
+  private readonly batch: number;
+  private readonly yieldControl: () => Promise<void>;
+  private accountId: string | null;
+  private view: SyncStatusView = {
+    status: 'idle',
+    pending: 0,
+    lastSuccessAt: null,
+    lastError: null,
+    failures: 0,
+    nextRetryAt: null,
+    stuck: 0,
+  };
+  private readonly listeners = new Set<(s: SyncStatusView) => void>();
+  private current: Promise<SyncOutcome> | null = null;
+  private rerun = false;
+  private retryHandle: unknown = null;
+  private stopped = false;
+  /** Set by 426 until the app is replaced, and by 401 until `setAccount`/manual retry. */
+  private blocked: 'updateRequired' | 'unauthorized' | null = null;
+
+  constructor(private readonly deps: SyncEngineDeps) {
+    if (!deps.store.sync) throw new Error('SyncEngine needs a store with a sync repository');
+    this.sync = deps.store.sync;
+    this.lock = deps.lock ?? noLock;
+    this.random = deps.random ?? Math.random;
+    this.timers = deps.timers ?? defaultTimers;
+    this.batch = Math.min(deps.batchSize ?? PUSH_MAX_ITEMS, PUSH_MAX_ITEMS);
+    this.yieldControl = deps.yieldControl ?? (() => Promise.resolve());
+    this.accountId = deps.accountId;
+    if (this.accountId === null) this.view.status = 'signedOut';
+  }
+
+  /** Current status snapshot. */
+  getStatus(): SyncStatusView {
+    return { ...this.view };
+  }
+
+  subscribe(listener: (s: SyncStatusView) => void): () => void {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  }
+
+  /** Re-reads the outbox size, call after local writes if the UI shows it. */
+  async refreshPending(): Promise<void> {
+    this.patch({ pending: await this.sync.outboxSize() });
+  }
+
+  /** Sign-in state changed. Signing in clears a 401 pause and starts a cycle. */
+  setAccount(accountId: string | null): void {
+    this.accountId = accountId;
+    if (this.blocked === 'unauthorized') this.blocked = null;
+    this.patch({ status: accountId === null ? 'signedOut' : 'idle' });
+    if (accountId !== null) this.request('manual');
+  }
+
+  /**
+   * Asks for a cycle; requests during a run collapse into one follow-up run. Backoff is
+   * respected except for `manual` and `online`.
+   */
+  request(reason: SyncReason): void {
+    if (this.stopped || this.blocked === 'updateRequired') return;
+    if (this.current) {
+      this.rerun = true;
+      return;
+    }
+    if (this.retryHandle !== null) {
+      if (reason !== 'manual' && reason !== 'online') return;
+      this.clearRetry();
+    }
+    if (this.blocked === 'unauthorized' && reason !== 'manual') return;
+    void this.run('normal');
+  }
+
+  /** Runs a cycle now (or joins the running one) and reports its outcome. */
+  syncNow(): Promise<SyncOutcome> {
+    if (this.stopped) return Promise.resolve({ kind: 'busy' });
+    this.clearRetry();
+    if (this.blocked === 'unauthorized') this.blocked = null;
+    return this.current ?? this.run('normal');
+  }
+
+  /** Restores the server from this device (ADR 0017 section 9). Allowed in status dataLoss. */
+  restoreServerFromDevice(): Promise<SyncOutcome> {
+    return this.explicit('restore');
+  }
+
+  /** "Ignore" after data loss: full pull, no restore (ADR 0017 section 9). */
+  ignoreDataLoss(): Promise<SyncOutcome> {
+    return this.explicit('ignore');
+  }
+
+  /**
+   * After `accountMismatch`: takes the local data into the current, empty account. Answers
+   * `accountNotEmpty` if the account already has data (ADR 0017 section 10).
+   */
+  adoptIntoCurrentAccount(): Promise<SyncOutcome> {
+    return this.explicit('adopt');
+  }
+
+  /**
+   * After `accountMismatch`, once the caller exported and emptied the local database: drops
+   * clocks, outbox, quarantine and binding, then runs the normal first sync.
+   */
+  async discardBindingAndSync(): Promise<SyncOutcome> {
+    await this.waitIdle();
+    await this.sync.reset();
+    this.patch({ status: this.accountId === null ? 'signedOut' : 'idle', lastSuccessAt: null });
+    return this.syncNow();
+  }
+
+  /** Tries quarantined items again (after an app update). Returns how many were applied. */
+  retryQuarantine(): Promise<number> {
+    return this.sync.retryQuarantine();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.clearRetry();
+  }
+
+  // ---------------------------------------------------------------------------------------
+
+  private async explicit(mode: Mode): Promise<SyncOutcome> {
+    await this.waitIdle();
+    this.clearRetry();
+    return this.run(mode);
+  }
+
+  private async waitIdle(): Promise<void> {
+    while (this.current) await this.current; // run() never rejects
+  }
+
+  private run(mode: Mode): Promise<SyncOutcome> {
+    const p = (async (): Promise<SyncOutcome> => {
+      this.patch({ status: 'syncing' });
+      let outcome: SyncOutcome;
+      try {
+        const res = await this.lock(() => this.cycle(mode));
+        outcome = res === 'busy' ? { kind: 'busy' } : res;
+      } catch (e) {
+        outcome = this.fail(e);
+      }
+      this.settle(outcome);
+      try {
+        await this.refreshPending();
+      } catch (e) {
+        this.patch({ lastError: e instanceof Error ? e.message : String(e) });
+      }
+      return outcome;
+    })();
+    this.current = p;
+    void p.then(() => {
+      this.current = null;
+      if (this.rerun) {
+        this.rerun = false;
+        if (this.retryHandle === null) this.request('manual');
+      }
+    });
+    return p;
+  }
+
+  /** Status for outcomes that end a cycle without an error and without `fail`. */
+  private settle(o: SyncOutcome): void {
+    const status: Partial<Record<SyncOutcome['kind'], SyncStatusName>> = {
+      signedOut: 'signedOut',
+      dataLoss: 'dataLoss',
+      accountMismatch: 'accountMismatch',
+      accountNotEmpty: 'accountMismatch',
+      busy: 'idle',
+    };
+    const s = status[o.kind];
+    if (s) this.patch({ status: s });
+  }
+
+  private fail(e: unknown): SyncOutcome {
+    if (e instanceof Abort) {
+      const o = e.outcome;
+      if (o.kind === 'dataLoss') this.patch({ status: 'dataLoss' });
+      else if (o.kind === 'accountMismatch') this.patch({ status: 'accountMismatch' });
+      return o;
+    }
+    const message = e instanceof Error ? e.message : String(e);
+    switch (classifyFailure(e)) {
+      case 'updateRequired':
+        this.blocked = 'updateRequired';
+        void this.persistStatus('updateRequired');
+        this.patch({ status: 'updateRequired', lastError: message });
+        return { kind: 'updateRequired' };
+      case 'unauthorized':
+        this.blocked = 'unauthorized';
+        this.patch({ status: 'unauthorized', lastError: message });
+        return { kind: 'unauthorized' };
+      default: {
+        const failures = this.view.failures + 1;
+        const delay = backoffDelay(failures - 1, this.random);
+        this.clearRetry();
+        const at = this.deps.clock() + delay;
+        this.retryHandle = this.timers.setTimeout(() => {
+          this.retryHandle = null;
+          this.request('manual');
+        }, delay);
+        this.patch({ status: 'retrying', failures, lastError: message, nextRetryAt: at });
+        return { kind: 'error', message, retryInMs: delay };
+      }
+    }
+  }
+
+  private async persistStatus(status: SyncState['status']): Promise<void> {
+    try {
+      const s = (await this.sync.getState()) ?? DEFAULT_STATE;
+      await this.sync.setState({ ...s, status });
+    } catch (e) {
+      // the status is also kept in memory; surface the storage problem
+      this.patch({ lastError: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  private clearRetry(): void {
+    if (this.retryHandle !== null) this.timers.clearTimeout(this.retryHandle);
+    this.retryHandle = null;
+    if (this.view.nextRetryAt !== null) this.patch({ nextRetryAt: null });
+  }
+
+  private patch(p: Partial<SyncStatusView>): void {
+    this.view = { ...this.view, ...p };
+    const snapshot = this.getStatus();
+    for (const l of this.listeners) l(snapshot);
+  }
+
+  // ---------------------------------------------------------------------------------------
+
+  private async cycle(mode: Mode): Promise<SyncOutcome> {
+    const { transport } = this.deps;
+    const account = this.accountId;
+    if (account === null) return { kind: 'signedOut' };
+    let state: SyncState = (await this.sync.getState()) ?? { ...DEFAULT_STATE };
+    const save = async (patch: Partial<SyncState>): Promise<void> => {
+      state = { ...state, ...patch };
+      await this.sync.setState(state);
+    };
+
+    if (mode !== 'adopt' && state.accountId !== null && state.accountId !== account) {
+      await save({ status: 'accountMismatch' });
+      return { kind: 'accountMismatch' };
+    }
+    if (state.status === 'accountMismatch' && state.accountId === account) state.status = 'idle';
+    if (mode === 'normal' && state.status === 'dataLoss') return { kind: 'dataLoss' };
+
+    const deviceId = await this.deps.store.settings.getDeviceId();
+    const fresh = mode === 'adopt';
+    const sentAt = this.deps.clock();
+    const hello = await transport.hello({
+      deviceId,
+      cursor: fresh ? 0 : state.cursor,
+      lastPushSeq: fresh ? 0 : state.lastPushSeq,
+      instanceId: fresh ? null : state.instanceId,
+    });
+    const receivedAt = this.deps.clock();
+    const offset = hello.serverTime - (sentAt + receivedAt) / 2;
+    await save({
+      clockOffsetMs: Math.abs(offset) > CLOCK_OFFSET_THRESHOLD_MS ? Math.round(offset) : 0,
+    });
+
+    let fullUpload = false;
+    if (mode === 'adopt') {
+      if (!hello.accountEmpty) return { kind: 'accountNotEmpty' };
+      await save({ accountId: account, instanceId: hello.instanceId, cursor: 0, lastPushSeq: 0 });
+      fullUpload = true;
+    } else if (mode === 'restore' || mode === 'ignore') {
+      await save({ instanceId: hello.instanceId, cursor: 0, lastPushSeq: 0 });
+      fullUpload = mode === 'restore';
+    } else if (hello.status === 'dataLoss') {
+      await save({ status: 'dataLoss' });
+      throw new Abort({ kind: 'dataLoss' });
+    } else if (state.accountId === null) {
+      await save({ accountId: account });
+      fullUpload = true;
+    }
+    await save({ status: 'idle', instanceId: hello.instanceId });
+
+    let pushed = 0;
+    if (fullUpload) pushed += await this.uploadAll(deviceId, hello, state, save);
+    const out = await this.pushOutbox(deviceId, hello, state, save);
+    pushed += out.pushed;
+    const stuck = out.stuck;
+
+    const pull = await this.pullAll(deviceId, hello, () => state, save);
+    await save({ lastSuccessAt: new Date(this.deps.clock() + state.clockOffsetMs).toISOString() });
+    this.patch({
+      status: 'idle',
+      failures: 0,
+      lastError: null,
+      nextRetryAt: null,
+      lastSuccessAt: state.lastSuccessAt,
+      stuck,
+    });
+    return { kind: 'ok', pushed, pulled: pull.pulled, stuck, recomputeFailures: pull.failures };
+  }
+
+  /** Pushes every record with all clocks and all logs; idempotent (ADR 0017 section 9). */
+  private async uploadAll(
+    deviceId: string,
+    hello: HelloResponse,
+    state: SyncState,
+    save: (p: Partial<SyncState>) => Promise<void>,
+  ): Promise<number> {
+    let after = null as Awaited<ReturnType<SyncRepository['scanAll']>>['next'];
+    let sent = 0;
+    for (;;) {
+      const page = await this.sync.scanAll(after, this.batch);
+      if (page.changes.length + page.logs.length > 0) {
+        const res = await this.deps.transport.push({
+          deviceId,
+          instanceId: hello.instanceId,
+          changes: page.changes,
+          logs: page.logs,
+        });
+        sent += page.changes.length + page.logs.length;
+        await save({ lastPushSeq: Math.max(state.lastPushSeq, res.maxSeq) });
+      }
+      if (page.next === null) return sent;
+      after = page.next;
+      await this.yieldControl();
+    }
+  }
+
+  private async pushOutbox(
+    deviceId: string,
+    hello: HelloResponse,
+    state: SyncState,
+    save: (p: Partial<SyncState>) => Promise<void>,
+  ): Promise<{ pushed: number; stuck: number }> {
+    let pushed = 0;
+    for (;;) {
+      const { changes, logs, marks } = await this.sync.pending(this.batch);
+      if (marks.length === 0) return { pushed, stuck: 0 };
+      const res = await this.deps.transport.push({
+        deviceId,
+        instanceId: hello.instanceId,
+        changes,
+        logs: logs,
+      });
+      // clockAhead rows stay queued (they cannot be restamped through the repository yet);
+      // tooLarge and invalid rows would never be accepted and are dropped from the outbox.
+      const keep = new Set(
+        res.rejected.filter((r) => r.reason === 'clockAhead').map((r) => `${r.t}/${r.id}`),
+      );
+      const ackable = marks.filter((m) => !keep.has(`${m.t}/${m.id}`));
+      await this.sync.ack(ackable);
+      pushed += ackable.length;
+      await save({ lastPushSeq: Math.max(state.lastPushSeq, res.maxSeq) });
+      if (ackable.length === 0) return { pushed, stuck: marks.length };
+      await this.yieldControl();
+    }
+  }
+
+  private async pullAll(
+    deviceId: string,
+    hello: HelloResponse,
+    getState: () => SyncState,
+    save: (p: Partial<SyncState>) => Promise<void>,
+  ): Promise<{ pulled: number; failures: number }> {
+    let pulled = 0;
+    let failures = 0;
+    for (;;) {
+      const page = await this.deps.transport.pull(getState().cursor, PULL_MAX_ITEMS, deviceId);
+      if (page.instanceId.toLowerCase() !== hello.instanceId.toLowerCase()) {
+        await save({ status: 'dataLoss' });
+        throw new Abort({ kind: 'dataLoss' });
+      }
+      const res = await this.sync.applyRemote(page.changes, page.logs, page.purged);
+      for (const id of res.cardsToRecompute) {
+        try {
+          const logs = await this.deps.store.reviews.listByCard(id);
+          await this.deps.store.cards.setSchedule(id, await this.deps.recompute(id, logs));
+        } catch {
+          failures++;
+        }
+      }
+      pulled += page.changes.length + page.logs.length + page.purged.length;
+      await save({ cursor: page.cursor });
+      if (!page.hasMore) return { pulled, failures };
+      await this.yieldControl();
+    }
+  }
+}
+
+export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
+  return new SyncEngine(deps);
+}
+
+export { SYNC_PROTOCOL_VERSION };

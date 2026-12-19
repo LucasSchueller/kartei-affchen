@@ -440,7 +440,18 @@ importers:
         specifier: ~6.2.9
         version: 6.2.9
 
-  packages/sync-client: {}
+  packages/sync-client:
+    dependencies:
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kartei/sync-protocol':
+        specifier: workspace:*
+        version: link:../sync-protocol
+    devDependencies:
+      '@kartei/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
 
   packages/sync-protocol:
     dependencies:

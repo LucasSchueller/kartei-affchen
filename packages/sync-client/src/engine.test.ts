@@ -1,0 +1,254 @@
+import { describe, expect, it } from 'vitest';
+import { BACKOFF_CAP_MS, backoffDelay } from './backoff.js';
+import { SyncTransportError } from './transport.js';
+import { createSyncTriggers } from './triggers.js';
+import { ManualTimers } from './testing.js';
+import {
+  DAY,
+  MIN,
+  World,
+  flush,
+  makeDevice,
+  newServer,
+  review,
+  seedDeck,
+} from './harness.test-util.js';
+
+describe('backoff (ADR 0017 section 12)', () => {
+  it('uses full jitter below 5 s * 2^n', () => {
+    expect(backoffDelay(0, () => 0)).toBe(0);
+    expect(backoffDelay(0, () => 0.999999)).toBeLessThan(5_000);
+    expect(backoffDelay(3, () => 0.999999)).toBeLessThan(40_000);
+    expect(backoffDelay(3, () => 0.999999)).toBeGreaterThan(39_000);
+  });
+  it('is capped at 15 minutes however many failures happened', () => {
+    for (const n of [8, 9, 20, 1000])
+      expect(backoffDelay(n, () => 0.999999)).toBeLessThanOrEqual(BACKOFF_CAP_MS);
+    expect(backoffDelay(1000, () => 0.999999)).toBeGreaterThan(BACKOFF_CAP_MS - 1000);
+  });
+});
+
+describe('push and pull batching (ADR 0017 sections 6, 12)', () => {
+  it('pushes the outbox in packets of at most 500 and pulls pages until hasMore is false', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server);
+    expect((await a.engine.syncNow()).kind).toBe('ok'); // binds the empty device
+    a.calls.length = 0;
+    for (let i = 0; i < 1199; i++) await a.store.decks.create({ parentId: null, name: `d${i}` });
+    // settings are not dirty; 1199 decks are queued
+    expect(await a.store.sync!.outboxSize()).toBe(1199);
+    expect((await a.engine.syncNow()).kind).toBe('ok');
+    const pushes = a.calls.filter((c) => c.method === 'push').map((c) => c.items);
+    expect(pushes).toEqual([500, 500, 199]);
+    expect(await a.store.sync!.outboxSize()).toBe(0);
+
+    expect((await b.engine.syncNow()).kind).toBe('ok');
+    expect(b.calls.filter((c) => c.method === 'pull').length).toBe(2); // 1000 + 199
+    expect((await b.store.decks.list()).length).toBe(1199);
+    expect((await b.store.sync!.getState())!.cursor).toBeGreaterThanOrEqual(1199);
+  });
+
+  it('restore uploads everything in packets of at most 500', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    for (let i = 0; i < 700; i++) await a.store.decks.create({ parentId: null, name: `d${i}` });
+    await a.engine.syncNow();
+    const fresh = newServer(world);
+    const a2 = makeDevice(world, fresh, { engine: { store: a.store } });
+    expect((await a2.engine.syncNow()).kind).toBe('dataLoss');
+    a2.calls.length = 0;
+    expect((await a2.engine.restoreServerFromDevice()).kind).toBe('ok');
+    const sizes = a2.calls.filter((c) => c.method === 'push').map((c) => c.items);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(500);
+    expect(sizes.reduce((x, y) => x + y, 0)).toBeGreaterThanOrEqual(701); // 700 decks + settings
+  });
+});
+
+describe('426 (ADR 0017 sections 11, 12)', () => {
+  it('sets updateRequired, stops retrying, and local work continues', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server, { transport: { protocolVersion: 99 } });
+    const { cards } = await seedDeck(a, 1);
+    expect((await a.engine.syncNow()).kind).toBe('updateRequired');
+    expect(a.engine.getStatus().status).toBe('updateRequired');
+    expect(a.timers.size).toBe(0); // no retry scheduled
+    a.calls.length = 0;
+    a.engine.request('manual');
+    a.engine.request('online');
+    await flush();
+    expect(a.calls).toHaveLength(0);
+    await review(a, cards[0]!.id, 3, world.t + MIN);
+    expect(await a.store.sync!.outboxSize()).toBeGreaterThan(0);
+  });
+});
+
+describe('401 (ADR 0017 section 12)', () => {
+  it('pauses until sign-in again, then syncs', async () => {
+    const world = new World();
+    const server = newServer(world);
+    let denied = true;
+    const a = makeDevice(world, server, {
+      accountId: 'acc',
+      transport: {
+        onCall: () => {
+          if (denied) throw new SyncTransportError('unauthorized', 401);
+        },
+      },
+    });
+    await seedDeck(a, 1);
+    expect((await a.engine.syncNow()).kind).toBe('unauthorized');
+    expect(a.timers.size).toBe(0);
+    a.calls.length = 0;
+    a.engine.request('interval');
+    await flush();
+    denied = false;
+    a.engine.setAccount('acc');
+    await flush();
+    expect(a.engine.getStatus().status).toBe('idle');
+    expect(await a.store.sync!.outboxSize()).toBe(0);
+    expect(
+      server.getLogs().length +
+        (server.getRecord('decks', (await a.store.decks.list())[0]!.id) ? 1 : 0),
+    ).toBeGreaterThan(0);
+  });
+});
+
+describe('account binding (ADR 0017 section 10)', () => {
+  it('first sign-in binds, uploads everything and merges into a non-empty account', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const other = makeDevice(world, server);
+    const { deck: remoteDeck } = await seedDeck(other, 1);
+    await other.engine.syncNow();
+    const a = makeDevice(world, server);
+    const local = await a.store.decks.create({ parentId: null, name: 'local only' });
+    // data created before any sync is in the outbox anyway; drop it to prove the full upload
+    const p = await a.store.sync!.pending(1000);
+    await a.store.sync!.ack(p.marks);
+    expect((await a.engine.syncNow()).kind).toBe('ok');
+    expect((await a.store.sync!.getState())!.accountId).toBe('account-1');
+    expect(server.getRecord('decks', local.id)).toMatchObject({ name: 'local only' });
+    expect((await a.store.decks.get(remoteDeck.id))?.name).toBe('Deck');
+  });
+
+  it('another account: accountMismatch, no network; adopt only into an empty account', async () => {
+    const world = new World();
+    const serverFull = newServer(world);
+    const a = makeDevice(world, serverFull, { accountId: 'one' });
+    await seedDeck(a, 1);
+    await a.engine.syncNow();
+
+    const b = makeDevice(world, serverFull, { accountId: 'two', engine: { store: a.store } });
+    b.calls.length = 0;
+    expect((await b.engine.syncNow()).kind).toBe('accountMismatch');
+    expect(b.calls).toHaveLength(0);
+    expect(b.engine.getStatus().status).toBe('accountMismatch');
+    expect((await b.engine.adoptIntoCurrentAccount()).kind).toBe('accountNotEmpty');
+    expect((await a.store.sync!.getState())!.accountId).toBe('one');
+
+    const serverEmpty = newServer(world);
+    const c = makeDevice(world, serverEmpty, { accountId: 'two', engine: { store: a.store } });
+    expect((await c.engine.syncNow()).kind).toBe('accountMismatch');
+    expect((await c.engine.adoptIntoCurrentAccount()).kind).toBe('ok');
+    expect((await a.store.sync!.getState())!.accountId).toBe('two');
+    expect((await a.store.decks.list()).length).toBe(1);
+    expect(serverEmpty.getRecord('decks', (await a.store.decks.list())[0]!.id)).toBeDefined();
+    expect(c.engine.getStatus().status).toBe('idle');
+  });
+
+  it('discarding the binding resets the bookkeeping and runs the first sync for the new account', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server, { accountId: 'one' });
+    await seedDeck(a, 1);
+    await a.engine.syncNow();
+    const serverTwo = newServer(world);
+    const b = makeDevice(world, serverTwo, { accountId: 'two', engine: { store: a.store } });
+    expect((await b.engine.syncNow()).kind).toBe('accountMismatch');
+    expect((await b.engine.discardBindingAndSync()).kind).toBe('ok');
+    expect((await a.store.sync!.getState())!.accountId).toBe('two');
+  });
+
+  it('signed out: no cycle, the outbox keeps growing', async () => {
+    const world = new World();
+    const a = makeDevice(world, newServer(world), { accountId: null });
+    await seedDeck(a, 1);
+    expect((await a.engine.syncNow()).kind).toBe('signedOut');
+    expect(a.calls).toHaveLength(0);
+    expect(a.engine.getStatus().status).toBe('signedOut');
+  });
+});
+
+describe('cycle control (ADR 0017 section 12)', () => {
+  it('requests during a run collapse into exactly one follow-up run', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    await seedDeck(a, 1);
+    a.engine.request('start');
+    for (let i = 0; i < 5; i++) a.engine.request('session');
+    await flush();
+    expect(a.calls.filter((c) => c.method === 'hello')).toHaveLength(2);
+  });
+
+  it('a busy lock skips the cycle without touching the network', async () => {
+    const world = new World();
+    const a = makeDevice(world, newServer(world), {
+      engine: { lock: () => Promise.resolve('busy') },
+    });
+    expect((await a.engine.syncNow()).kind).toBe('busy');
+    expect(a.calls).toHaveLength(0);
+  });
+
+  it('a record the server rejects as clockAhead stays queued and does not loop', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server, { skewMs: 2 * DAY });
+    // the first hello corrects the offset only after these writes were stamped two days ahead
+    await a.store.decks.create({ parentId: null, name: 'future' });
+    const out = await a.engine.syncNow();
+    expect(out).toMatchObject({ kind: 'ok', stuck: 1 });
+    expect(a.engine.getStatus().stuck).toBe(1);
+    expect(await a.store.sync!.outboxSize()).toBe(1);
+    // one packet with everything, one retry packet with the stuck row only, then it gives up
+    expect(a.calls.filter((c) => c.method === 'push')).toHaveLength(2);
+  });
+});
+
+describe('trigger scheduler (ADR 0017 section 12)', () => {
+  it('requests at start and every interval while online and visible; forwards events', async () => {
+    const timers = new ManualTimers();
+    const seen: string[] = [];
+    let online = true;
+    let visible = true;
+    const t = createSyncTriggers({
+      request: (r) => seen.push(r),
+      timers,
+      isOnline: () => online,
+      isVisible: () => visible,
+    });
+    t.start();
+    t.start();
+    expect(seen).toEqual(['start']);
+    await timers.advance(5 * MIN);
+    online = false;
+    await timers.advance(5 * MIN);
+    online = true;
+    visible = false;
+    await timers.advance(5 * MIN);
+    visible = true;
+    await timers.advance(5 * MIN);
+    expect(seen).toEqual(['start', 'interval', 'interval']);
+    t.sessionEnded();
+    t.becameVisible();
+    t.cameOnline();
+    expect(seen.slice(3)).toEqual(['session', 'visible', 'online']);
+    t.stop();
+    await timers.advance(10 * MIN);
+    expect(seen).toHaveLength(6);
+  });
+});
