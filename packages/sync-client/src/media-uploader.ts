@@ -117,7 +117,7 @@ class AccountChanged extends Error {}
 
 const b64 = (s: string): string => btoa(s);
 
-async function errorCode(res: Response): Promise<string | undefined> {
+export async function errorCode(res: Response): Promise<string | undefined> {
   try {
     const body = (await res.json()) as { error?: unknown };
     return typeof body.error === 'string' ? body.error : undefined;

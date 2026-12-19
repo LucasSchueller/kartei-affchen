@@ -21,7 +21,11 @@ const baseNote = (deckId: string) => ({
  */
 export function describeKarteiStoreContract(
   createStore: () => Promise<KarteiStore>,
-  options: { sync?: boolean } = {},
+  options: {
+    sync?: boolean;
+    /** Required with `sync`: writes a deck without stamping field clocks. */
+    writeUnstamped?: (store: KarteiStore, deck: Deck) => Promise<void>;
+  } = {},
 ): void {
   describe('KarteiStore contract', () => {
     let store: KarteiStore;
@@ -30,7 +34,10 @@ export function describeKarteiStoreContract(
       return () => store.close();
     });
 
-    if (options.sync) describeSyncContract(() => store);
+    if (options.sync) {
+      if (!options.writeUnstamped) throw new Error('sync contract needs writeUnstamped');
+      describeSyncContract(() => store, options.writeUnstamped);
+    }
 
     describe('decks', () => {
       it('creates, gets and lists decks with managed fields', async () => {

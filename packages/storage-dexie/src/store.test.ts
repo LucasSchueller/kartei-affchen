@@ -32,7 +32,16 @@ const open = (idb = new IDBFactory(), extra: Parameters<typeof openDexieStore>[0
   openDexieStore({ indexedDB: idb, IDBKeyRange: FakeKeyRange, ...extra });
 
 // every contract test gets its own empty fake database
-describeKarteiStoreContract(() => open(), { sync: true });
+let contractIdb = new IDBFactory();
+describeKarteiStoreContract(() => open((contractIdb = new IDBFactory())), {
+  sync: true,
+  writeUnstamped: async (_store, deck) => {
+    const raw = new Dexie(DB_NAME, { indexedDB: contractIdb, IDBKeyRange: FakeKeyRange });
+    await raw.open();
+    await raw.table('decks').put(deck);
+    raw.close();
+  },
+});
 
 const baseNote = (deckId: string) => ({
   deckId,

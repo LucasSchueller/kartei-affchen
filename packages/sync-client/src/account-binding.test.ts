@@ -66,7 +66,9 @@ describe('account binding of requests (ADR 0017 section 10)', () => {
     const outcome = await reader.engine.syncNow();
     expect(outcome.kind).toBe('aborted');
     expect(pulls).toBe(1);
-    expect((await reader.store.decks.list()).length).toBe(1000);
+    // page 1 holds 1000 records: the writer's settings record (repaired before its full upload)
+    // plus 999 decks
+    expect((await reader.store.decks.list()).length).toBe(999);
     expect(reader.timers.size).toBe(0);
   });
 

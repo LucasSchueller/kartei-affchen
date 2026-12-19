@@ -397,4 +397,26 @@ describe('account header on media requests (ADR 0018 section 2)', () => {
     expect(seen).toEqual(['u1']);
     expect(stored).toBe(0);
   });
+
+  it('prefetchAll stops and reports unauthorized on accountMismatch', async () => {
+    let calls = 0;
+    const spy: typeof fetch = () => {
+      calls += 1;
+      return Promise.resolve(new Response('{"error":"accountMismatch"}', { status: 409 }));
+    };
+    const missing = ['m1', 'm2', 'm3'].map((id) => ({ id, hash: 'a'.repeat(64) }));
+    const dl = createMediaDownloader({
+      baseUrl: '',
+      accountId: 'u1',
+      fetch: spy,
+      repo: {
+        get: (id) => Promise.resolve({ id, hash: 'a'.repeat(64), mime: 'image/png' } as never),
+        putBlob: () => Promise.resolve('stored' as const),
+        listMissingBlobs: () => Promise.resolve(missing as never),
+      },
+    });
+    const r = await dl.prefetchAll();
+    expect(r).toEqual({ loaded: 0, pending: 3, stopped: 'unauthorized' });
+    expect(calls).toBe(1);
+  });
 });

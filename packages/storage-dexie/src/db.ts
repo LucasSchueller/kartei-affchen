@@ -30,6 +30,8 @@ export interface FieldClockRow {
   t: string;
   id: Id;
   clocks: FieldClocks;
+  /** `updatedAt` of the record the clocks correspond to; absent in rows written before v4 fix. */
+  updatedAt?: string | undefined;
 }
 
 export interface OutboxRow {

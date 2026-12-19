@@ -1,5 +1,5 @@
 import type { Id, MediaRepository } from '@kartei/core';
-import { withAccountHeader, type MediaClientOptions } from './media-uploader.js';
+import { errorCode, withAccountHeader, type MediaClientOptions } from './media-uploader.js';
 
 const PREFETCH_LIMIT = 10_000;
 
@@ -9,7 +9,12 @@ export interface MediaDownloader {
   /** Fetches a missing blob; concurrent calls for the same id share one request. */
   ensure(id: Id): Promise<EnsureResult>;
   /** Loads all missing blobs one after the other (ADR 0018 section 6, offline available). */
-  prefetchAll(signal?: AbortSignal): Promise<{ loaded: number; pending: number }>;
+  prefetchAll(signal?: AbortSignal): Promise<{
+    loaded: number;
+    pending: number;
+    /** Set if the server refused the account header (409 accountMismatch): nothing more loaded. */
+    stopped?: 'unauthorized';
+  }>;
 }
 
 async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
@@ -23,9 +28,11 @@ export function createMediaDownloader(
     repo: Pick<MediaRepository, 'get' | 'putBlob' | 'listMissingBlobs'>;
   },
 ): MediaDownloader {
-  const inFlight = new Map<Id, Promise<EnsureResult>>();
+  /** `account_changed`: the server says the session belongs to another account (409). */
+  type Raw = EnsureResult | 'account_changed';
+  const inFlight = new Map<Id, Promise<Raw>>();
 
-  async function load(id: Id): Promise<EnsureResult> {
+  async function load(id: Id): Promise<Raw> {
     const media = await o.repo.get(id);
     if (!media) return 'not_on_server';
     let res: Response;
@@ -37,6 +44,8 @@ export function createMediaDownloader(
     } catch {
       return 'offline';
     }
+    if (res.status === 409 && (await errorCode(res.clone())) === 'accountMismatch')
+      return 'account_changed';
     if (res.status === 404) return 'not_on_server';
     if (!res.ok) return 'offline';
     let bytes: ArrayBuffer;
@@ -51,12 +60,16 @@ export function createMediaDownloader(
     return 'ok';
   }
 
-  const ensure = (id: Id): Promise<EnsureResult> => {
+  const ensureRaw = (id: Id): Promise<Raw> => {
     const running = inFlight.get(id);
     if (running) return running;
     const p = load(id).finally(() => inFlight.delete(id));
     inFlight.set(id, p);
     return p;
+  };
+  const ensure = async (id: Id): Promise<EnsureResult> => {
+    const r = await ensureRaw(id);
+    return r === 'account_changed' ? 'offline' : r;
   };
 
   return {
@@ -66,8 +79,11 @@ export function createMediaDownloader(
       let loaded = 0;
       for (const m of todo) {
         if (signal?.aborted) break;
-        const r = await ensure(m.id);
+        const r = await ensureRaw(m.id);
         if (r === 'ok') loaded += 1;
+        // Another account is bound on the server: every further request would fail the same way.
+        else if (r === 'account_changed')
+          return { loaded, pending: todo.length - loaded, stopped: 'unauthorized' };
         // A dead network will not get better for the next file.
         else if (r === 'offline') break;
       }

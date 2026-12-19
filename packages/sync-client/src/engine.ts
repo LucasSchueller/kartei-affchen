@@ -455,10 +455,10 @@ export class SyncEngine {
     await save({ status: 'idle', instanceId: hello.instanceId });
 
     let pushed = 0;
-    if (!fullUpload && !this.repaired) {
+    if (!this.repaired) {
       // Records written by a rolled-back older image carry no or outdated field clocks. The
-      // check scans every record, so it runs once per engine start; a full upload scan reads
-      // stale records correctly on its own (`effectiveClocks`).
+      // check scans every record, so it runs once per engine start (also before a full upload,
+      // so the repaired clocks and the outbox are consistent afterwards).
       await this.sync.repairStaleClocks();
     }
     this.repaired = true;

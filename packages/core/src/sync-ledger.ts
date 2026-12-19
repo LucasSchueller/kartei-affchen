@@ -253,22 +253,24 @@ export function resetLastIfAhead(last: Hlc | null, fresh: Hlc): Hlc | null {
   return parseHlc(last).ms - parseHlc(fresh).ms > MAX_DRIFT_MS ? fresh : last;
 }
 
-/** Tolerance for `hasStaleClocks` (HLC and `updatedAt` are taken at slightly different moments). */
-export const STALE_CLOCK_TOLERANCE_MS = 2000;
-
 /**
- * True if the record was changed after its newest field clock, which only happens when an
- * older image (without stamping) wrote it. `offsetMs` is the server offset the HLC includes
- * (`updatedAt` is raw device time), so a device with a wrong clock does not look stale forever.
+ * True if the record was changed after its field clocks were last written, which only happens
+ * when an older image (without stamping) wrote it. `stampedUpdatedAt` is the `updatedAt` value
+ * stored next to the clocks when they were written (local stamp or remote merge). It is compared
+ * by equality only: `updatedAt` is the raw time of whichever device wrote the record, while HLCs
+ * are offset-corrected, so any time comparison would flag records of skewed devices. Clock rows
+ * from before this field existed (`undefined`) are never stale (conservative: no restamp).
  */
-export function hasStaleClocks(record: object, clocks: FieldClocks, offsetMs: number): boolean {
+export function hasStaleClocks(record: object, stampedUpdatedAt: string | undefined): boolean {
   const iso = (record as Record<string, unknown>).updatedAt;
-  if (typeof iso !== 'string') return false;
-  const updated = Date.parse(iso);
-  const all = Object.values(clocks);
-  if (Number.isNaN(updated) || all.length === 0) return false;
-  const newest = Math.max(...all.map((h) => parseHlc(h).ms));
-  return updated + offsetMs > newest + STALE_CLOCK_TOLERANCE_MS;
+  if (typeof iso !== 'string' || stampedUpdatedAt === undefined) return false;
+  return iso !== stampedUpdatedAt;
+}
+
+/** The `updatedAt` value to store with a clock row for `record` (undefined if it has none). */
+export function stampedUpdatedAtOf(record: object): string | undefined {
+  const iso = (record as Record<string, unknown>).updatedAt;
+  return typeof iso === 'string' ? iso : undefined;
 }
 
 /**
@@ -280,11 +282,12 @@ export function effectiveClocks(
   t: SyncedTable,
   record: object,
   stored: FieldClocks | undefined,
+  stampedUpdatedAt: string | undefined,
   deviceId: Id,
   offsetMs: number,
 ): FieldClocks {
   if (!stored) return deriveClocks(t, record, deviceId, offsetMs);
-  if (!hasStaleClocks(record, stored, offsetMs)) return stored;
+  if (!hasStaleClocks(record, stampedUpdatedAt)) return stored;
   const iso = (record as { updatedAt: string }).updatedAt;
   const h = hlcFromIso(new Date(Date.parse(iso) + offsetMs).toISOString(), deviceId);
   const out: FieldClocks = { ...stored };
