@@ -580,7 +580,9 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
           const note = await db.notes.get(card.noteId);
           if (card.deletedAt !== null || !note || note.deletedAt !== null) return 'gone' as const;
           if (scheduleEquals(card.schedule, expectedBefore)) {
-            await db.cards.put(check(CardSchema, { ...card, schedule: after, updatedAt: now() }));
+            const next = check(CardSchema, { ...card, schedule: after, updatedAt: now() });
+            await db.cards.put(next);
+            await ledger.stamp('cards', card, next);
             return 'ok' as const;
           }
           // a retry after the state was already applied is not stale
