@@ -13,6 +13,8 @@ import { conditionOnlyFields, type NotetypeClass } from './classify.js';
 import { noteExternalId, noteIdFor, templateExternalId } from './ids.js';
 import { mapRevlog, type RevlogStats } from './revlog.js';
 import { renderTemplate, templateRefs } from './template.js';
+import { ioFallback } from './io-common.js';
+import { mapNativeOcclusion, nativeFieldIndexes } from './io-native.js';
 import type { AnkiMappingStats, MediaResolver, ResolvedMedia } from './types.js';
 
 /** Tag of notes that went the fallback way; an ordinary user tag (ADR 0015 section 4). */
@@ -60,16 +62,21 @@ export class FieldConverter {
   private resolve(name: string): Promise<ResolvedMedia | null> {
     let p = this.cache.get(name);
     if (!p) {
-      p = this.resolver.resolve(name).catch((e: unknown) => {
-        throw new MediaResolveError(e);
-      });
+      // Also a synchronous throw of the resolver stops the run instead of degrading a note.
+      p = Promise.resolve()
+        .then(() => this.resolver.resolve(name))
+        .catch((e: unknown) => {
+          throw new MediaResolveError(e);
+        });
       this.cache.set(name, p);
     }
     return p;
   }
 
-  async convert(html: string): Promise<{ markdown: string; media: Id[] }> {
-    const ids = new Map<string, string>();
+  async convert(
+    html: string,
+  ): Promise<{ markdown: string; media: Id[]; resolved: ResolvedMedia[] }> {
+    const ids = new Map<string, ResolvedMedia>();
     if (/<img|\[sound:/i.test(html)) {
       // First pass only collects the names the converter asks for (decoded, then raw).
       const asked = new Set<string>();
@@ -81,17 +88,19 @@ export class FieldConverter {
       });
       for (const name of asked) {
         const r = await this.resolve(name);
-        if (r) ids.set(name, r.mediaId);
+        if (r) ids.set(name, r);
       }
     }
     const used = new Set<string>();
+    const resolved: ResolvedMedia[] = [];
     const res = htmlToMarkdown(html, {
       resolveMedia: (n) => {
-        const id = ids.get(n);
-        if (id === undefined) return null;
+        const r = ids.get(n);
+        if (r === undefined) return null;
         this.referenced.add(n);
-        used.add(id);
-        return id;
+        if (!used.has(r.mediaId)) resolved.push(r);
+        used.add(r.mediaId);
+        return r.mediaId;
       },
     });
     for (const k of Object.keys(this.dropped) as (keyof HtmlDropped)[])
@@ -100,7 +109,7 @@ export class FieldConverter {
       this.referenced.add(n);
       (/\.svg$/i.test(n) ? this.svg : this.missing).add(n);
     }
-    return { markdown: res.markdown, media: [...used] };
+    return { markdown: res.markdown, media: [...used], resolved };
   }
 
   get mediaStats(): AnkiMappingStats['media'] {
@@ -133,7 +142,7 @@ interface Parts {
 const escapeName = (s: string): string => s.replace(/[\\*_[\]`<>#|~]/g, '\\$&');
 
 /** Non-empty fields that are not mapped elsewhere: one paragraph each, `**Name:** content`. */
-async function extraOf(
+export async function extraOf(
   nt: AnkiNotetype,
   note: AnkiNote,
   skip: ReadonlySet<number>,
@@ -177,7 +186,7 @@ function flagsOf(card: AnkiCard): string[] | undefined {
  * without reviews are counted as empty. `null` if a card without counterpart has reviews (e.g. a
  * nested cloze): the note must go the fallback way so no history is lost.
  */
-function cardsAndLogs(
+export function cardsAndLogs(
   noteId: Id,
   ankiCards: readonly AnkiCard[],
   specs: readonly CardSpec[],
@@ -229,16 +238,16 @@ function countCard(c: AnkiCard, revlog: readonly AnkiRevlogEntry[], ctx: NoteCon
   }
 }
 
-interface Target {
+export interface Target {
   noteId: Id;
   externalId: string;
   deckId: Id;
 }
 
-function bundleNote(
+export function bundleNote(
   t: Target,
   note: AnkiNote,
-  type: 'basic' | 'cloze',
+  type: 'basic' | 'cloze' | 'image-occlusion',
   fields: Record<string, unknown>,
   tags: string[],
   extra: string,
@@ -270,7 +279,7 @@ function bundleNote(
 }
 
 /** Deck of the note: the deck of its first card, like Anki's browser shows it. */
-function noteDeck(cards: readonly AnkiCard[], ctx: NoteContext): Id {
+export function noteDeck(cards: readonly AnkiCard[], ctx: NoteContext): Id {
   const first = cards[0] as AnkiCard;
   const deck = ctx.deckOf(first).id;
   for (const c of cards) if (ctx.deckOf(c).id !== deck) ctx.stats.cards.otherDeck++;
@@ -413,10 +422,36 @@ export async function mapNote(
     ctx.stats.notes.skippedNoCards++;
     return [];
   }
-  if (cls.kind === 'imageOcclusion' || cls.kind === 'imageOcclusionAddon') {
-    // Mapped by the image occlusion package (F7b); until then counted, not imported.
-    ctx.stats.notes.skippedImageOcclusion++;
-    return [];
+  if (cls.kind === 'imageOcclusionAddon') {
+    // Add-on notes are merged per group by the caller; this is a single note without one.
+    throw new Error('add-on occlusion notes are mapped per group');
+  }
+  if (cls.kind === 'imageOcclusion') {
+    const snapshot = structuredClone({ stats: ctx.stats, revlog: ctx.revlogStats });
+    try {
+      const r = await mapNativeOcclusion(nt, note, cards, ctx, nowMs);
+      if (r) return r;
+      Object.assign(ctx.stats, snapshot.stats);
+      Object.assign(ctx.revlogStats, snapshot.revlog);
+    } catch (e) {
+      if (e instanceof MediaResolveError) throw e;
+      Object.assign(ctx.stats, snapshot.stats);
+      Object.assign(ctx.revlogStats, snapshot.revlog);
+      ctx.stats.notes.errors++;
+    }
+    const idx = nativeFieldIndexes(nt);
+    try {
+      return await ioFallback(nt, note, cards, {
+        image: idx.image,
+        ...(idx.header === undefined ? {} : { header: idx.header }),
+        skip: new Set([idx.occlusions, idx.image, ...(idx.header === undefined ? [] : [idx.header])]),
+        fieldNumber: (c) => c.ord + 1,
+      }, ctx, nowMs); // prettier-ignore
+    } catch (e) {
+      if (e instanceof MediaResolveError) throw e;
+      ctx.stats.notes.skippedError++;
+      return [];
+    }
   }
   if (cls.kind === 'basic' || cls.kind === 'cloze') {
     // Counters are restored if the regular way fails half-way and the fallback takes over.

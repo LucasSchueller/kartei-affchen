@@ -218,6 +218,7 @@ function readLegacyMeta(db: Database): Parsed {
       sticky: f.sticky === true,
       rtl: f.rtl === true,
       description: jstr(f.description),
+      tag: typeof f.tag === 'number' ? f.tag : null,
     }));
     return {
       id: jnum(m.id),
@@ -275,14 +276,16 @@ function readV18Meta(db: Database): Parsed {
         let sticky = false;
         let rtl = false;
         let description = '';
+        let tag: number | null = null;
         if (f.config instanceof Uint8Array) {
           for (const p of parseMessage(f.config)) {
             if (p.field === 1) sticky = p.num === 1;
             else if (p.field === 2) rtl = p.num === 1;
             else if (p.field === 5) description = pbString(p);
+            else if (p.field === 10) tag = p.num ?? null;
           }
         }
-        return { ord: num(f.ord), name: str(f.name), sticky, rtl, description };
+        return { ord: num(f.ord), name: str(f.name), sticky, rtl, description, tag };
       });
     const templates = tmplRows
       .filter((t) => num(t.ntid) === id)
@@ -596,9 +599,18 @@ export async function readAnkiPackage(
   }
 }
 
-/** Legacy collections have no stock kind, so copies are recognised by their field names. */
+/**
+ * Legacy collections have no stock kind, so copies are recognised by the field tags Anki sets
+ * on image occlusion fields (0 occlusions, 1 image) or, without tags, by the English field names.
+ */
 function looksLikeImageOcclusion(nt: AnkiNotetype): boolean {
   if (nt.kind !== 'cloze') return false;
+  const tags = new Set(nt.fields.map((f) => f.tag));
+  if (tags.has(IO_TAG_OCCLUSIONS) && tags.has(IO_TAG_IMAGE)) return true;
   const names = new Set(nt.fields.map((f) => f.name));
   return names.has('Occlusion') && names.has('Image');
 }
+
+/** Anki's `ImageOcclusionField` values used as field tags. */
+const IO_TAG_OCCLUSIONS = 0;
+const IO_TAG_IMAGE = 1;

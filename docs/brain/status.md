@@ -11,7 +11,7 @@ Stand: 2026-12-06 · M5 abgeschlossen, released als `v0.0.5`. M4 in Arbeit (Well
 * M5 · Konten: **abgeschlossen**, released als `v0.0.5`. Server hat Konten freigeschaltet (011), Lucas hat Admin-Konto, Rechtstexte eingebunden.
 
 ## Als Nächstes (M4)
-1. Welle 1 fertig, dann F7b.
+1. Welle 1 fertig. F7b (Bildverdeckung aus Anki) liegt fertig auf `claude/project-thread-ykzdz7` (baut auf F7a, PR 8), PR erst nach Freigabe durch Lucas.
 2. Welle 2: F10 Wiederherstellen, F11 Import-Worker.
 3. Welle 3: F12 Datenseite, F13 Vorlagen.
 4. Welle 4: F14 Abnahme, Opus-Review. Ziel `v0.0.6` (Sicherung, Export, Anki-Import).

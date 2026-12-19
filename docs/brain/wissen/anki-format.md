@@ -5,7 +5,7 @@
 - Ältere Pakete haben `collection.anki21` oder `collection.anki2` (unkomprimiertes SQLite).
 - Die Datei `media` ist alt eine JSON-Zuordnung von Nummern zu Dateinamen, neu eine zstd-komprimierte Protobuf-Nachricht. Mediendateien heißen `0`, `1`, `2` …
 - Viele JavaScript-Bibliotheken unterstützen `anki21b` nicht. Eigener Importer mit sql.js, fzstd und fflate (ADR 0011), im Web Worker.
-- Bildverdeckung in Anki speichert Masken als Lückentext-artige Angaben mit relativen Koordinaten im Feld „Occlusion“. Pro Maske entsteht in Anki eine eigene Karte.
+- Bildverdeckung in Anki speichert Masken als Lückentext-artige Angaben mit relativen Koordinaten im Feld „Occlusion“. Pro Lückennummer entsteht in Anki eine eigene Karte. Einzelheiten unten unter „Bildverdeckung“.
 - `.colpkg` ist eine ganze Sammlung inklusive Lernhistorie (`revlog`).
 
 ## Stolperfallen beim Lesen (`packages/anki`)
@@ -25,3 +25,14 @@
 - Ein Bündel mit `kind: 'share'` verwirft in `applyImport` neue Protokolle vorhandener Karten. Für Anki deshalb `backup`.
 - `<br>` am Zeilenende wird in Markdown zu `\` plus Zeilenumbruch (harter Umbruch). Tests sollten das zulassen.
 - Anki kennt seit 23.10 verschachtelte Lücken. Unser `clozeNumbers` findet darin nur die äußere, die innere Karte hätte kein Gegenstück.
+
+## Bildverdeckung (geprüft am Anki-Quelltext und am Add-on, F7b)
+
+- **Felder finden.** Die Felder der eingebauten Bildverdeckung tragen in der Feld-Konfig ein `tag` (Protobuf Feld 10, im alten JSON `"tag"`): 0 Verdeckung, 1 Bild, 2 Kopfzeile, 3 Rückseite Extra, 4 Kommentare. Die Feldnamen sind übersetzt („Verdeckung“, „Bild“ …). Ohne Tags nimmt Anki die Positionen 0 bis 3, wir auch.
+- **Syntax.** `{{c1::image-occlusion:rect:left=.1:top=.2:width=.3:height=.4:oi=1}}`, mehrere Formen hintereinander, oft mit `<br>` dazwischen. Werte maskieren `\` und `:` mit Backslash. Eine Lücke kann mehrere Nummern haben (`{{c1,2::…}}`), Textbeschriftungen haben Nummer 0.
+- **Koordinaten.** Anteile des Bildes. Ellipse: `left/top` ist die Ecke ihres Rahmens, `rx/ry` die Radien. Vieleck: `points="x,y x,y"`, Anki verschiebt die Punkte so, dass ihre linke obere Ecke auf `left/top` liegt.
+- **Drehung** gibt es seit Anki 25.07: `angle` in Schritten von 1/10000 Umdrehung (833 ≈ 30°). Rechteck und Ellipse drehen sich um `left/top`, und zwar in Pixeln (nicht in Anteilen, sonst verzerrt es bei nicht quadratischen Bildern). Vielecke ignorieren `angle`.
+- **`oi=1`** (occlude inactive) verdeckt auf der Frage auch die anderen Felder, entspricht `guessOneHideAll`.
+- **Pixelwerte.** Ein Wert über 1 heißt, die Notiz ist in Pixeln gespeichert; wir teilen durch die Originalgröße des Bildes. Die Lesart stammt aus ADR 0015 und ist an Mellis Datei noch zu prüfen (Inventur).
+- **Add-on „Image Occlusion Enhanced“** (`ngen.py`): je Feld eine Anki-Notiz, „ID (hidden)“ = `<uuid>-<ao|oa>-<n>`. Die Maskendatei „Original Mask“ hat die Größe des Bildes, ihre letzte Gruppe oberster Ebene ist die Maskenebene (svg-edit-Ebene mit `<title>`), jeder Maskenknoten dort trägt dieselbe ID wie seine Notiz. Nach Bearbeiten im Add-on stimmt die Reihenfolge nicht mehr mit `n` überein, deshalb zählt die ID. Gedrehte Formen schreibt svg-edit als `transform="rotate(…)"`.
+- Fixture-Fallen: `makePng` erzeugt echte PNGs mit Größe im IHDR; die Basis-Fixtures (`fixtures.ts`) haben dagegen Platzhalter-Bytes ohne Bildgröße, dort landen Bildverdeckungen deshalb im Ersatzweg.

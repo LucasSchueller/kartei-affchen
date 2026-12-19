@@ -12,6 +12,7 @@ import {
   type IoSubItem,
   type Mask,
 } from '@kartei/card-types';
+import { renderMarkdown } from '@kartei/content';
 import { Icon } from '@kartei/ui';
 import type { ReviewProps } from '../types';
 import './io.css';
@@ -158,6 +159,22 @@ export function IoReview({
     }
   };
 
+  const headerSource = fields.header?.trim() ?? '';
+  // Header from Anki (plain Markdown, no citations). renderMarkdown sanitizes its output (A6),
+  // so injecting it is safe.
+  const headerHtml = useMemo(
+    () => (headerSource === '' ? null : renderMarkdown(headerSource, { resolveMedia })),
+    [headerSource, resolveMedia],
+  );
+  const header =
+    headerHtml === null ? null : (
+      <div
+        className="markdown text-[20px] leading-snug font-semibold"
+        data-testid="io-header"
+        dangerouslySetInnerHTML={{ __html: headerHtml }}
+      />
+    );
+
   const url = fields.image.mediaId ? resolveMedia(fields.image.mediaId) : undefined;
   const { frameRef, transform, zoomIn, zoomOut, maximize, handlers } = usePanZoom();
   const ratio =
@@ -182,6 +199,7 @@ export function IoReview({
     // Image missing: the fields stay usable as a list.
     return (
       <div className="flex flex-col gap-3" data-testid="io-review">
+        {header}
         <p className="io-placeholder" role="status">
           {t('cardTypes.image-occlusion.review.imageMissing')}
         </p>
@@ -213,6 +231,7 @@ export function IoReview({
 
   return (
     <div className="flex flex-col gap-3" data-testid="io-review">
+      {header}
       <div
         className="flex justify-end gap-2"
         role="toolbar"

@@ -22,6 +22,8 @@ export interface AnkiField {
   sticky: boolean;
   rtl: boolean;
   description: string;
+  /** Anki's field tag (`config.tag`), e.g. the role of an image occlusion field; null if unset. */
+  tag: number | null;
 }
 
 export interface AnkiTemplate {

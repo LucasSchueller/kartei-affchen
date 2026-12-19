@@ -1064,6 +1064,9 @@
                             "guessOneShowRest"
                           ]
                         },
+                        "header": {
+                          "type": "string"
+                        },
                         "masks": {
                           "type": "array",
                           "items": {

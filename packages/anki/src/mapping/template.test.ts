@@ -13,8 +13,8 @@ const nt = (over: Partial<AnkiNotetype>): AnkiNotetype => ({
   css: '',
   sortFieldIndex: 0,
   fields: [
-    { ord: 0, name: 'A', sticky: false, rtl: false, description: '' },
-    { ord: 1, name: 'B', sticky: false, rtl: false, description: '' },
+    { ord: 0, name: 'A', sticky: false, rtl: false, description: '', tag: null },
+    { ord: 1, name: 'B', sticky: false, rtl: false, description: '', tag: null },
   ],
   templates: [
     {

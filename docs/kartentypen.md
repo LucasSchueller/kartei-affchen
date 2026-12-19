@@ -45,7 +45,7 @@ Text außerhalb der Lücken, Antworten und Hinweise ändern keinen Schlüssel. E
 
 ## Bildverdeckung (`image-occlusion`)
 
-Felder (Version 1): `{ image: { mediaId, width, height }, mode, masks[], style? }`. Eine Maske hat `id`, `shape` (`rect`, `ellipse`, `polygon`), die Umrissbox `x, y, w, h` (relativ, 0 bis 1) und optional `points` (nur Vieleck, mindestens drei), `answer`, `hint`, `group`, `color`, `opacity`. `mode` ist `explore` (Vorgabe), `guessOneHideAll` oder `guessOneShowRest`. Keine Drehung.
+Felder (Version 1): `{ image: { mediaId, width, height }, mode, masks[], header?, style? }`. `header` ist optionales Markdown über dem Bild (aus Ankis Feld „Kopfzeile“ bzw. „Header“, ADR 0015 Abschnitt 5); Bilder darin zählen zu den Medien der Notiz. Eine Maske hat `id`, `shape` (`rect`, `ellipse`, `polygon`), die Umrissbox `x, y, w, h` (relativ, 0 bis 1) und optional `points` (nur Vieleck, mindestens drei), `answer`, `hint`, `group`, `color`, `opacity`. `mode` ist `explore` (Vorgabe), `guessOneHideAll` oder `guessOneShowRest`. Keine Drehung.
 
 **Teilfeld** = Gruppe (`group`) oder, ungruppiert, die einzelne Maske. `subItemsOf(fields)` liefert sie in der Reihenfolge des ersten Vorkommens; `label` ist die erste nichtleere Antwort, sonst die Nummer (das Wort „Feld“ ergänzt die Ansicht über i18n).
 

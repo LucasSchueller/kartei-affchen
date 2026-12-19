@@ -15,6 +15,8 @@ const enc = new TextEncoder();
 export interface SpecField {
   name: string;
   sticky?: boolean;
+  /** Anki's field tag (image occlusion: 0 occlusions, 1 image, 2 header, 3 back extra, 4 comments). */
+  tag?: number;
 }
 export interface SpecTemplate {
   name: string;
