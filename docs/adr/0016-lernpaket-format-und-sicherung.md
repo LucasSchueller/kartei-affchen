@@ -213,6 +213,15 @@ export interface ExportReader {
 - **Regel für Stapel, Presets, Quellen:** folgt der Notizregel (`ifNewer` → `ifNewer`, `always` → `always`, `ifSourceChanged` → `never`). Fehlende Zeitstempel dieser Datensätze nehmen `manifest.createdAt`, sonst die Uhr.
 - **Ohne Elternstapel in der Datei** ist ein Stapel ungültig (`INVALID`); ein `presetId` ohne Preset in der Datei wird `null`.
 
+## Ergänzung zu Abschnitt 6 (Umsetzung F11, F12)
+
+- **Teilen-Paket im Dialog:** „Lokale Änderungen behalten“ ist bei `.lernpaket` zum Teilen anfangs aus, die Datei gewinnt (`always`, Konzept 4.12, Szenario 7). Bei Anki ist es anfangs an (`ifSourceChanged`). Eine Sicherung bietet keine Option und gilt immer als `ifNewer`.
+- **Teilen und Lernstand:** Auch mit „lokale Änderungen behalten“ (`ifNewer`) ändert ein geteiltes Paket `suspended`, `flags`, `buriedUntil` und `position` vorhandener Karten nie. Nur Sicherungen übernehmen diese Werte, wenn die Datei neuer ist.
+- **Einstellungen einer Sicherung** gehen nur in eine Datenbank ohne lebende Stapel und ohne Notizen. Eine Zustimmung im Dialog für eine nicht leere Datenbank kommt später, bis dahin bleiben die lokalen Einstellungen.
+- **Erinnerung:** zählt nur Bewertungen seit `lastBackupAt` (ein Indexzugriff über `reviews.firstAtAfter`). Bearbeitungen zählen nicht, weil Notizen keinen Index auf `updatedAt` haben. Wurde nie gesichert, zählt das Alter der ältesten Bewertung. `backupReminderDays` liegt in `UserSettings` (Standard 3, 0 = aus) und reist mit der Sicherung.
+- **Daten-Seite `/daten`:** Import, Export, Sicherung und Wiederherstellen an einem Ort. Die Einstellungen verlinken dorthin. „Vorher sichern“ erscheint, sobald Stapel existieren, und lässt sich überspringen.
+- **Analyse ohne Dekodierung:** Die Analyse einer Anki-Datei dekodiert keine Bilder. Für Bildverdeckungen nimmt sie einen Platzhalter von 1000 × 1000 Pixeln, damit die Zählung der Notizen stimmt.
+
 ## Folgen
 
 - Kein neuer Dienst, keine Server-Änderung, keine Umgebungsvariable, keine Dexie-Version.

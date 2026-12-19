@@ -1,21 +1,20 @@
 # Status
 
-Stand: 2026-12-06 · M5 abgeschlossen, released als `v0.0.5`. M4 in Arbeit (Welle 1). Branch `dev`.
+Stand: 2026-12-19 · M5 released als `v0.0.5`. M4 bis auf Abnahme mit echten Daten fertig, Integrationsstand auf Branch `claude/project-thread-9iak3b` (noch nicht auf `dev`).
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
 * M1 · Lokaler Kern: **abgeschlossen**, released als `v0.0.2`.
 * M2 · Sitzungs-Engine: **abgeschlossen**, released als `v0.0.3`.
 * M3 · Kartentypen: **abgeschlossen**, released als `v0.0.4`.
-* M4 · Anki und PWA: **in Arbeit**. PWA-Teil released. Plan `docs/plan/m4.md`, ADR 0015 (Anki-Abbildung), ADR 0016 (.lernpaket, Sicherung). Welle 0 (F1, F2, F3, F4, F8) auf `dev` (`479032b`). Welle 1 läuft: F6 Export und „Jetzt sichern“, F5 Import-Kern, F7a Anki-Abbildung, F9 Medien im Worker.
+* M4 · Anki und PWA: **fertig bis auf Abnahme mit Mellis Datei**. F1 bis F12 und F14 (ohne privaten Lauf) auf `claude/project-thread-9iak3b`, Opus-Review freigegeben, Nacharbeiten erledigt. F13 wartet auf Melli.
 * M5 · Konten: **abgeschlossen**, released als `v0.0.5`. Server hat Konten freigeschaltet (011), Lucas hat Admin-Konto, Rechtstexte eingebunden.
 
 ## Als Nächstes (M4)
-1. Welle 1 fertig. F7b (Bildverdeckung aus Anki) liegt fertig auf `claude/project-thread-ykzdz7` (baut auf F7a, PR 8), PR erst nach Freigabe durch Lucas.
-2. Welle 2: F10 Wiederherstellen, F11 Import-Worker.
-3. Welle 3: F12 Datenseite, F13 Vorlagen.
-4. Welle 4: F14 Abnahme, Opus-Review. Ziel `v0.0.6` (Sicherung, Export, Anki-Import).
-5. Optional: K9b (Auth-Variablen Pflicht), Server hat nichts dagegen.
+1. Lucas gibt frei: PRs 7, 8, 9 und den Integrationsstand nach `dev` zusammenführen.
+2. Lucas: Inventur (F1) und privaten Test (F14) mit Mellis Datei lokal, Zahlen ins Journal.
+3. Melli: Fragen in `offene-fragen.md`, danach ggf. F13.
+4. Release `v0.0.6` (Sicherung, Export, Anki-Import) nach Freigabe.
 
 ## Release
 * `v0.0.5`: Merge `966463c`, PR LucasSchueller/kartei-affchen#6, Workflow grün inkl. Previous-Image-Schritt, Tag von Lucas gesetzt. `dev` auf `main` vorgespult.
