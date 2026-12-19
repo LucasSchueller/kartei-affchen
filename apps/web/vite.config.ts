@@ -3,9 +3,27 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import type { Plugin } from 'vite';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version: string;
+};
+
+/**
+ * Workers have no `document`. Vite resolves the `browser` condition for workers too, and the
+ * browser build of `decode-named-character-reference` (micromark, via card types) decodes entities
+ * with a DOM element at import time. In workers the table-based build is used instead.
+ */
+const workerSafeEntities: Plugin = {
+  name: 'kartei-worker-safe-entities',
+  enforce: 'pre',
+  async resolveId(source, importer, options) {
+    if (source !== 'decode-named-character-reference') return null;
+    const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+    return resolved
+      ? { ...resolved, id: resolved.id.replace(/index\.dom\.js$/, 'index.js') }
+      : null;
+  },
 };
 
 export default defineConfig({
@@ -48,6 +66,7 @@ export default defineConfig({
     }),
   ],
   build: { outDir: 'dist', emptyOutDir: true },
+  worker: { format: 'es', plugins: () => [workerSafeEntities] },
   test: {
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],

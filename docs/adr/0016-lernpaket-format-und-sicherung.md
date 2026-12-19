@@ -192,6 +192,16 @@ export interface ExportReader {
 - **`annotation`** (eigene Anmerkung) wird nie überschrieben, auch nicht bei `always`.
 - **Medien** sieht der Import-Kern nicht; die Zahlen im Bericht liefert der Ablauf (F11).
 
+## Ergänzung zu Abschnitt 6 (Umsetzung F6)
+
+- **Manifest zuletzt:** Die Zahlen in `counts` stehen erst am Ende fest. Ein Vorlauf zum Zählen hieße, alle Protokolle zweimal zu lesen. Die App schreibt `manifest.json` deshalb als letzten ZIP-Eintrag. „Zuerst gelesen“ gilt für Leser, die über das zentrale Verzeichnis zugreifen (`unzip`, fflate). Die Reihenfolge der Einträge ist nicht Teil des Formats.
+- **Medien vor `content.json`:** Ein erster Durchlauf über die Notizen sammelt Medien- und Quellenverweise, dann werden die Medien geschrieben, dann `content.json` mit den Notizen und nur den Medien, deren Bytes vorhanden waren. Ein dritter Durchlauf liefert die Kartenschlüssel für `cards.jsonl`. Notizen werden also dreimal seitenweise gelesen, Protokolle einmal.
+- **Auswahl beim Teilen:** Ein gewählter Stapel bringt seine Unterstapel mit. Ein gewählter Unterstapel wird im Paket zur Wurzel. Ohne `deckIds` gehen alle lebenden Stapel hinein.
+- **Gelöschte Presets und Quellen** gehören nicht in die Sicherung, wie gelöschte Stapel und Notizen.
+- **Teilen-Menü nur auf Touch-Geräten** (`pointer: coarse`), sonst Download. Desktop-Chrome unter Windows kann zwar Dateien teilen, ein Download ist dort aber das Erwartete. Safari verlangt für `navigator.share` eine frische Nutzergeste. Dauert die Sicherung zu lange, meldet der Browser `NotAllowedError`, und die Oberfläche zeigt „Datei sichern“ für einen zweiten Tipp. Schließt Melli das Teilen-Menü, bleibt die Datei für diesen Knopf bereit.
+- **`meta.lastBackupAt`** steht in der Tabelle `meta` und ist über `SettingsRepository.getLastBackupAt`/`setLastBackupAt` erreichbar (Memory-Store und Dexie, Vertragstest). Es wird gesetzt, wenn die Datei geteilt oder heruntergeladen wurde, nicht beim Abbrechen. Gerätelokal, nicht Teil von Sicherung oder Sync.
+- **Worker:** `apps/web/src/data/export.worker.ts` öffnet eine eigene Dexie-Verbindung und faltet die Stücke alle 8 MB in einen `Blob`, damit der Browser sie aus dem Heap auslagern kann. Abbrechen beendet den Worker.
+
 ## Folgen
 
 - Kein neuer Dienst, keine Server-Änderung, keine Umgebungsvariable, keine Dexie-Version.

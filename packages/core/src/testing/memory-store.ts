@@ -22,7 +22,7 @@ import {
   type Preset,
 } from '../schema/entities.js';
 import type { ReviewLog, StoredSession, UserSettings } from '../schema/entities.js';
-import type { Id } from '../schema/common.js';
+import { IsoDateTimeSchema, type Id } from '../schema/common.js';
 
 const NEW_SCHEDULE = {
   due: '2000-01-01T00:00:00.000Z',
@@ -57,6 +57,7 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
   const fatal = new Set<(e: KarteiError) => void>();
   let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: nowIso(clock) };
   let deviceId: Id | undefined;
+  let lastBackupAt: string | null = null;
   const listeners = new Set<() => void>();
   const changed = (): void => listeners.forEach((l) => l());
   const live = <T extends { deletedAt: string | null }>(m: Map<Id, T>): T[] =>
@@ -361,6 +362,12 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         return Promise.resolve(user);
       },
       getDeviceId: () => Promise.resolve((deviceId ??= newId())),
+      getLastBackupAt: () => Promise.resolve(lastBackupAt),
+      setLastBackupAt: (at) =>
+        Promise.resolve().then(() => {
+          lastBackupAt = IsoDateTimeSchema.parse(at);
+          changed();
+        }),
     },
     importWriter: {
       findNotes: ({ externalIds, ids }) => {

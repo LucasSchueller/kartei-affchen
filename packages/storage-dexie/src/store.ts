@@ -3,6 +3,7 @@ import {
   CardSchema,
   DEFAULT_USER_SETTINGS,
   DeckSchema,
+  IsoDateTimeSchema,
   NoteSchema,
   PresetSchema,
   MediaSchema,
@@ -180,6 +181,7 @@ function guarded<T extends object>(repo: T): T {
 
 const USER_KEY = 'userSettings';
 const DEVICE_KEY = 'deviceId';
+const LAST_BACKUP_KEY = 'lastBackupAt';
 
 const maxPosition = (items: readonly { position: string }[]): string | null =>
   items.reduce<string | null>((m, x) => (m === null || x.position > m ? x.position : m), null);
@@ -606,6 +608,15 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
           const id = newId();
           await db.meta.put({ key: DEVICE_KEY, value: id });
           return id;
+        }),
+      getLastBackupAt: () =>
+        ro(async () => {
+          const row = await db.meta.get(LAST_BACKUP_KEY);
+          return typeof row?.value === 'string' ? row.value : null;
+        }),
+      setLastBackupAt: (at) =>
+        rw(async () => {
+          await db.meta.put({ key: LAST_BACKUP_KEY, value: check(IsoDateTimeSchema, at) });
         }),
     },
     live: <T>(query: () => Promise<T>): Subscribable<T> => ({

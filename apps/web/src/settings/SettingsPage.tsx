@@ -2,11 +2,12 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import { AccountSection } from '../account/AccountSection';
+import { BackupSection } from '../data/BackupSection';
 import { StoragePersistence } from '../offline/StoragePersistence';
 import { MascotToggle } from '../theme/mascot';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
-/** Device-local settings plus the entry points to presets and the error report. */
+/** Device-local settings, the backup, and the entry points to presets and the error report. */
 export function SettingsPage() {
   const { t } = useTranslation();
   return (
@@ -22,6 +23,9 @@ export function SettingsPage() {
           <MascotToggle />
         </div>
         <StoragePersistence />
+      </div>
+      <div className="ka-glass flex flex-col gap-4 p-4">
+        <BackupSection />
       </div>
       <AccountSection />
       <h3 className="text-lg font-semibold">{t('settings.more')}</h3>

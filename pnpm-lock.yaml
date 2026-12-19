@@ -93,6 +93,9 @@ importers:
       '@kartei/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kartei/format':
+        specifier: workspace:*
+        version: link:../../packages/format
       '@kartei/log':
         specifier: workspace:*
         version: link:../../packages/log
@@ -321,6 +324,9 @@ importers:
       '@kartei/scheduler':
         specifier: workspace:*
         version: link:../scheduler
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       uuid:
         specifier: ^14.0.3
         version: 14.0.3

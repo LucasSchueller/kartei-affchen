@@ -810,6 +810,13 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         const id = await store.settings.getDeviceId();
         expect(await store.settings.getDeviceId()).toBe(id);
       });
+
+      it('keeps the time of the last backup (reminder after a backup, ADR 0016 section 6)', async () => {
+        expect(await store.settings.getLastBackupAt()).toBeNull();
+        await store.settings.setLastBackupAt('2030-01-02T03:04:05.000Z');
+        expect(await store.settings.getLastBackupAt()).toBe('2030-01-02T03:04:05.000Z');
+        await expect(store.settings.setLastBackupAt('gestern')).rejects.toThrow();
+      });
     });
   });
 }

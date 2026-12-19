@@ -897,5 +897,28 @@
     "loading": "Wird geladen …",
     "missing": "Noch nicht hinterlegt",
     "offline": "Der Text kann gerade nicht geladen werden. Sobald du wieder online bist, erscheint er hier."
+  },
+  "backup": {
+    "title": "Sicherung",
+    "hint": "Speichert alle Stapel, Karten, Lernstände, Bilder und Einstellungen in einer Datei. Auf dem iPad „In Dateien sichern“ wählen, zum Beispiel in iCloud Drive.",
+    "never": "Noch keine Sicherung auf diesem Gerät",
+    "last": "Zuletzt am {{date}}",
+    "now": "Jetzt sichern",
+    "preparing": "Sicherung wird vorbereitet …",
+    "phase": {
+      "media_one": "{{count}} Bild gesichert …",
+      "media_other": "{{count}} Bilder gesichert …",
+      "notes_one": "{{count}} Notiz gesichert …",
+      "notes_other": "{{count}} Notizen gesichert …",
+      "cards_one": "{{count}} Karte gesichert …",
+      "cards_other": "{{count}} Karten gesichert …",
+      "logs_one": "{{count}} Bewertung gesichert …",
+      "logs_other": "{{count}} Bewertungen gesichert …"
+    },
+    "cancel": "Abbrechen",
+    "ready": "Die Sicherungsdatei ist fertig.",
+    "save": "Datei sichern",
+    "done": "Sicherung erstellt.",
+    "failed": "Die Sicherung ist fehlgeschlagen. Bitte noch einmal versuchen."
   }
 }
