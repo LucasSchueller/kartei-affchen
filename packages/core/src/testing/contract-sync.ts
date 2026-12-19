@@ -91,7 +91,11 @@ function remoteDeck(id: string, h: string, over: Record<string, unknown> = {}): 
 }
 
 /** Sync part of the store contract (ADR 0017); runs for stores that opt in. */
-export function describeSyncContract(getStore: () => KarteiStore): void {
+export function describeSyncContract(
+  getStore: () => KarteiStore,
+  /** Writes a deck straight into the table, without stamping (what a pre-v4 image does). */
+  writeUnstamped: (store: KarteiStore, deck: Deck) => Promise<void>,
+): void {
   describe('sync ledger', () => {
     const sync = (): SyncRepository => {
       const s = getStore().sync;
@@ -312,7 +316,13 @@ export function describeSyncContract(getStore: () => KarteiStore): void {
     it('a record newer than all its field clocks (rolled-back image) is repaired and queued', async () => {
       // clocks from 1970, updatedAt 2026: the shape a write without stamping leaves behind
       const id = newId();
-      await sync().applyRemote([remoteDeck(id, OLD(), { name: 'edited offline' })], [], []);
+      await sync().applyRemote(
+        [remoteDeck(id, OLD(), { updatedAt: '1970-01-01T00:00:01.000Z' })],
+        [],
+        [],
+      );
+      const known = (await getStore().decks.get(id))!;
+      await writeUnstamped(getStore(), { ...known, name: 'edited offline', updatedAt: T0 });
       expect(await sync().outboxSize()).toBe(0);
       // a scan already sends it with clocks that win over the old ones
       const scan = await sync().scanAll(null, 100);
@@ -329,6 +339,20 @@ export function describeSyncContract(getStore: () => KarteiStore): void {
       await sync().ack(p.marks);
       await sync().repairStaleClocks();
       expect(find(await sync().pending(100), 'decks', id)).toBeUndefined();
+    });
+
+    it('a remote record from a skewed device (10 s ahead) stays untouched after repairStaleClocks', async () => {
+      // the writer's raw updatedAt is 10 s ahead of its offset-corrected HLC
+      const id = newId();
+      const now = Date.now();
+      const h = formatHlc({ ms: now, counter: 0, node: REMOTE_NODE });
+      const ahead = new Date(now + 10_000).toISOString();
+      await sync().applyRemote([remoteDeck(id, h, { name: 'skewed', updatedAt: ahead })], [], []);
+      await sync().ack((await sync().pending(100)).marks);
+      await sync().repairStaleClocks();
+      expect(find(await sync().pending(100), 'decks', id)).toBeUndefined();
+      const scan = await sync().scanAll(null, 100);
+      expect(find(scan, 'decks', id)?.f.name?.h).toBe(h);
     });
 
     it('repairStaleClocks leaves records stamped by the store alone', async () => {

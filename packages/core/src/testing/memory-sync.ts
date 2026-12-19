@@ -16,6 +16,7 @@ import {
   deriveClocks,
   effectiveClocks,
   hasStaleClocks,
+  stampedUpdatedAtOf,
   mergeRemote,
   resetLastIfAhead,
   stampRecord,
@@ -94,6 +95,8 @@ export function createMemorySync(host: MemorySyncHost): {
   repo: SyncRepository;
 } {
   const clocks = new Map<string, FieldClocks>();
+  /** `updatedAt` the clocks of a record correspond to (see `hasStaleClocks`). */
+  const stamped = new Map<string, string | undefined>();
   const outbox = new Map<string, OutboxRow>();
   const quarantine: QuarantineRow[] = [];
   const recomputeQueue = new Set<Id>();
@@ -127,6 +130,7 @@ export function createMemorySync(host: MemorySyncHost): {
       );
       if (!res) return;
       clocks.set(key(t, id), res.clocks);
+      stamped.set(key(t, id), stampedUpdatedAtOf(after));
       enqueue(t, id, res.paths);
     },
     stampLog(log) {
@@ -169,6 +173,7 @@ export function createMemorySync(host: MemorySyncHost): {
       }
       host.put(c.t, parsed.data as Rec);
       clocks.set(key(c.t, c.id), m.clocks);
+      stamped.set(key(c.t, c.id), stampedUpdatedAtOf(parsed.data as Rec));
       return local ? 'changed' : 'new';
     } catch (e) {
       quarantineItem(c.t, c.id, c, e instanceof Error ? e.message : String(e));
@@ -234,6 +239,7 @@ export function createMemorySync(host: MemorySyncHost): {
       for (const p of purged) {
         host.remove(p.t, p.id);
         clocks.delete(key(p.t, p.id));
+        stamped.delete(key(p.t, p.id));
         outbox.delete(key(p.t, p.id));
       }
       host.changed();
@@ -267,7 +273,14 @@ export function createMemorySync(host: MemorySyncHost): {
         else {
           const rec = host.get(i.t, i.id)!;
           const stored = clocks.get(key(i.t, i.id));
-          const eff = effectiveClocks(i.t, rec, stored, host.deviceId(), state?.clockOffsetMs ?? 0);
+          const eff = effectiveClocks(
+            i.t,
+            rec,
+            stored,
+            stamped.get(key(i.t, i.id)),
+            host.deviceId(),
+            state?.clockOffsetMs ?? 0,
+          );
           changes.push(buildChange(i.t, rec, eff));
         }
       }
@@ -281,6 +294,7 @@ export function createMemorySync(host: MemorySyncHost): {
     outboxSize: () => Promise.resolve(outbox.size),
     reset: () => {
       clocks.clear();
+      stamped.clear();
       outbox.clear();
       quarantine.length = 0;
       recomputeQueue.clear();
@@ -335,6 +349,8 @@ export function createMemorySync(host: MemorySyncHost): {
         const cl = { ...recordClocks(row.t, rec) };
         for (const p of row.paths) cl[p] = fresh;
         if ('updatedAt' in cl) cl.updatedAt = fresh;
+        if (!clocks.has(key(row.t, row.id)))
+          stamped.set(key(row.t, row.id), stampedUpdatedAtOf(rec));
         clocks.set(key(row.t, row.id), cl);
         row.rev++;
         n++;
@@ -352,17 +368,17 @@ export function createMemorySync(host: MemorySyncHost): {
     },
     repairStaleClocks: () => {
       let n = 0;
-      const offset = state?.clockOffsetMs ?? 0;
       for (const t of TABLE_ORDER)
         for (const rec of host.all(t)) {
           const id = syncRecordId(t, rec);
           const stored = clocks.get(key(t, id));
-          if (stored && !hasStaleClocks(rec, stored, offset)) continue;
+          if (stored && !hasStaleClocks(rec, stamped.get(key(t, id)))) continue;
           const h = hlc().tick();
           const paths = valuePaths(t, rec);
           const next: FieldClocks = { ...stored };
           for (const p of paths) next[p] = h;
           clocks.set(key(t, id), next);
+          stamped.set(key(t, id), stampedUpdatedAtOf(rec));
           enqueue(t, id, paths);
           n++;
         }

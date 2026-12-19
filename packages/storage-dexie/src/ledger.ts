@@ -19,6 +19,7 @@ import {
   deriveClocks,
   effectiveClocks,
   hasStaleClocks,
+  stampedUpdatedAtOf,
   mergeRemote,
   newId,
   stampRecord,
@@ -34,7 +35,7 @@ import {
   type SyncRepository,
   type SyncState,
 } from '@kartei/core';
-import type { KarteiDb, OutboxRow } from './db.js';
+import type { FieldClockRow, KarteiDb, OutboxRow } from './db.js';
 
 type Rec = Record<string, unknown>;
 type SafeResult = { success: true; data: unknown } | { success: false; error: { message: string } };
@@ -182,6 +183,7 @@ export function createLedger(o: LedgerOptions): {
     const rows = await db.fieldClocks.bulkGet(ids.map((id) => [t, id]));
     const clocks = new Map<Id, FieldClocks | undefined>(ids.map((id, i) => [id, rows[i]?.clocks]));
     const written = new Map<Id, FieldClocks>();
+    const afters = new Map<Id, object>();
     const entries: Array<{ t: OutboxTable; id: Id; paths: string[] }> = [];
     pairs.forEach((p, i) => {
       const id = ids[i]!;
@@ -199,10 +201,18 @@ export function createLedger(o: LedgerOptions): {
       if (!res) return;
       clocks.set(id, res.clocks);
       written.set(id, res.clocks);
+      afters.set(id, p.after);
       entries.push({ t, id, paths: res.paths });
     });
     if (written.size === 0) return;
-    await db.fieldClocks.bulkPut([...written].map(([id, cl]) => ({ t, id, clocks: cl })));
+    await db.fieldClocks.bulkPut(
+      [...written].map(([id, cl]) => ({
+        t,
+        id,
+        clocks: cl,
+        updatedAt: stampedUpdatedAtOf(afters.get(id)!),
+      })),
+    );
     await enqueue(c, entries);
   }
 
@@ -281,7 +291,12 @@ export function createLedger(o: LedgerOptions): {
       }
       if (ch.t === 'settings') await o.writeUser(parsed.data as Rec);
       else await table(ch.t)!.put(parsed.data as Rec);
-      await db.fieldClocks.put({ t: ch.t, id: ch.id, clocks: m.clocks });
+      await db.fieldClocks.put({
+        t: ch.t,
+        id: ch.id,
+        clocks: m.clocks,
+        updatedAt: stampedUpdatedAtOf(parsed.data as Rec),
+      });
       return local ? 'changed' : 'new';
     } catch (e) {
       await quarantine(ch.t, ch.id, ch, e instanceof Error ? e.message : String(e));
@@ -415,7 +430,7 @@ export function createLedger(o: LedgerOptions): {
           if (i.t === 'reviewLogs') logs.push(i.rec as unknown as ReviewLog);
           else {
             const row = await db.fieldClocks.get([i.t, i.id]);
-            const eff = effectiveClocks(i.t, i.rec, row?.clocks, deviceId, offset);
+            const eff = effectiveClocks(i.t, i.rec, row?.clocks, row?.updatedAt, deviceId, offset);
             changes.push(buildChange(i.t, i.rec, eff));
           }
         }
@@ -480,10 +495,17 @@ export function createLedger(o: LedgerOptions): {
           if (!row || row.t === 'reviewLogs') continue;
           const rec = await getRecord(row.t, row.id);
           if (!rec) continue;
-          const cl = { ...(await clocksOf(row.t, rec, c.deviceId)) };
+          const old = await db.fieldClocks.get([row.t, row.id]);
+          const cl = { ...(old?.clocks ?? deriveClocks(row.t, rec, c.deviceId)) };
           for (const p of row.paths) cl[p] = fresh;
           if ('updatedAt' in cl) cl.updatedAt = fresh;
-          await db.fieldClocks.put({ t: row.t, id: row.id, clocks: cl });
+          await db.fieldClocks.put({
+            t: row.t,
+            id: row.id,
+            clocks: cl,
+            // keeps a legacy row legacy and a stale row stale; a derived row matches the record
+            updatedAt: old ? old.updatedAt : stampedUpdatedAtOf(rec),
+          });
           await db.outbox.put({ ...row, rev: row.rev + 1 });
           n++;
         }
@@ -507,24 +529,22 @@ export function createLedger(o: LedgerOptions): {
     repairStaleClocks: () =>
       o.rw(async () => {
         const c = await ctx();
-        const st = (await db.meta.get(STATE_KEY))?.value as SyncState | undefined;
-        const offset = st?.clockOffsetMs ?? 0;
         let n = 0;
         for (const t of TABLE_ORDER) {
           const recs: Rec[] = t === 'settings' ? [await o.readUser()] : await table(t)!.toArray();
           const ids = recs.map((r) => syncRecordId(t, r));
           const rows = await db.fieldClocks.bulkGet(ids.map((id) => [t, id]));
-          const written: Array<{ t: SyncedTable; id: Id; clocks: FieldClocks }> = [];
+          const written: FieldClockRow[] = [];
           const entries: Array<{ t: OutboxTable; id: Id; paths: string[] }> = [];
           recs.forEach((rec, i) => {
             const stored = rows[i]?.clocks;
-            if (stored && !hasStaleClocks(rec, stored, offset)) return;
+            if (stored && !hasStaleClocks(rec, rows[i]?.updatedAt)) return;
             c.dirty = true;
             const h = c.clock.tick();
             const paths = valuePaths(t, rec);
             const next: FieldClocks = { ...stored };
             for (const p of paths) next[p] = h;
-            written.push({ t, id: ids[i]!, clocks: next });
+            written.push({ t, id: ids[i]!, clocks: next, updatedAt: stampedUpdatedAtOf(rec) });
             entries.push({ t, id: ids[i]!, paths });
             n++;
           });
