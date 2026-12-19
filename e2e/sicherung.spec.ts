@@ -32,10 +32,10 @@ test('"Jetzt sichern" downloads a backup .lernpaket with the local data (ADR 001
   collectErrors(page, errors);
   await createDeck(page, 'Sicherungstest');
 
-  await page.goto('/einstellungen');
+  await page.goto('/daten');
   await expect(page.getByTestId('backup-last')).toHaveText('Noch keine Sicherung auf diesem Gerät');
   const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Jetzt sichern' }).click();
+  await page.getByTestId('backup-section').getByRole('button', { name: 'Jetzt sichern' }).click();
   const download = await downloading;
 
   expect(download.suggestedFilename()).toMatch(
