@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatHlc, type ChangeRecord } from '@kartei/sync-protocol';
 import { cardIdFor, newId } from '../ids.js';
-import type { KarteiStore } from '../repository.js';
+import type { BlobLike, KarteiStore } from '../repository.js';
 import type { CardSchedule, Deck, ReviewLog } from '../schema/entities.js';
 import type { SyncRepository } from '../sync-ledger.js';
 
@@ -201,11 +201,13 @@ export function describeSyncContract(getStore: () => KarteiStore): void {
       await drain();
       await s.decks.move(b.id, a.id, 'a5');
       expect(paths(find(await drain(), 'decks', b.id))).toEqual(['parentId', 'position']);
-      const src = await s.sources.create({ title: 'S', kind: 'book' } as never);
+      const src = await s.sources.create({ short: 'S', title: 'S' });
       const mediaId = newId();
       await s.media.put(
         { id: mediaId, mime: 'image/png', hash: 'h1' },
-        { size: 1, type: 'image/png', arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)) },
+        new (
+          globalThis as unknown as { Blob: new (p: string[], o: { type: string }) => BlobLike }
+        ).Blob(['x'], { type: 'image/png' }),
       );
       await s.settings.updateUser({ dayStartHour: 5 });
       const p = await drain();

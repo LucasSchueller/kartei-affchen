@@ -1,0 +1,443 @@
+import { Dexie, type Table } from 'dexie';
+import {
+  HlcClock,
+  SETTINGS_RECORD_ID,
+  type ChangeRecord,
+  type SyncedTable,
+} from '@kartei/sync-protocol';
+import {
+  CardSchema,
+  DeckSchema,
+  MediaSchema,
+  NoteSchema,
+  PresetSchema,
+  ReviewLogSchema,
+  SourceSchema,
+  UserSettingsSchema,
+  buildChange,
+  deriveClocks,
+  mergeRemote,
+  newId,
+  stampRecord,
+  syncRecordId,
+  type FieldClocks,
+  type Id,
+  type OutboxMark,
+  type OutboxTable,
+  type ReviewLog,
+  type ScanCursor,
+  type SyncRepository,
+  type SyncState,
+} from '@kartei/core';
+import type { KarteiDb, OutboxRow } from './db.js';
+
+type Rec = Record<string, unknown>;
+type SafeResult = { success: true; data: unknown } | { success: false; error: { message: string } };
+
+const SCHEMAS: Partial<Record<SyncedTable, { safeParse(v: unknown): SafeResult }>> = {
+  decks: DeckSchema,
+  presets: PresetSchema,
+  notes: NoteSchema,
+  cards: CardSchema,
+  sources: SourceSchema,
+  media: MediaSchema,
+  settings: UserSettingsSchema,
+};
+
+/** Order of `scanAll`: tables in this order, then the review logs. */
+const TABLE_ORDER: readonly SyncedTable[] = [
+  'settings',
+  'presets',
+  'sources',
+  'decks',
+  'notes',
+  'cards',
+  'media',
+];
+
+export const HLC_KEY = 'sync.hlc';
+export const STATE_KEY = 'sync.state';
+export const OUTBOX_SEQ_KEY = 'sync.outboxSeq';
+const DEVICE_KEY = 'deviceId';
+
+interface TxCtx {
+  clock: HlcClock;
+  deviceId: Id;
+  seq: number;
+  dirty: boolean;
+}
+
+export interface LedgerOptions {
+  db: KarteiDb;
+  /** Physical time in ms (before the server offset). */
+  nowMs: () => number;
+  readUser: () => Promise<Rec>;
+  writeUser: (user: Rec) => Promise<void>;
+  newCardSchedule: () => unknown;
+  appVersion: string;
+  /** Runs `fn` in a read-write transaction that also flushes the ledger. */
+  rw: <R>(fn: () => Promise<R>) => Promise<R>;
+  /** Runs `fn` in a read-only transaction over all tables. */
+  ro: <R>(fn: () => Promise<R>) => Promise<R>;
+}
+
+/**
+ * Field clocks and outbox for the Dexie store (ADR 0017 section 2). `stamp*` runs inside the
+ * write transaction of the caller; the HLC and the outbox counter are kept per transaction and
+ * written once by `flush` (called by the store's `rw` before the transaction ends).
+ */
+export function createLedger(o: LedgerOptions): {
+  stamp(t: SyncedTable, before: object | undefined, after: object): Promise<void>;
+  stampMany(
+    t: SyncedTable,
+    pairs: ReadonlyArray<{ before: object | undefined; after: object }>,
+  ): Promise<void>;
+  stampLogs(logs: readonly ReviewLog[]): Promise<void>;
+  flush(): Promise<void>;
+  repo: SyncRepository;
+} {
+  const { db } = o;
+  const ctxs = new WeakMap<object, Promise<TxCtx>>();
+
+  function ctx(): Promise<TxCtx> {
+    const tx = Dexie.currentTransaction;
+    if (!tx) throw new Error('sync ledger used outside a transaction');
+    let p = ctxs.get(tx);
+    if (!p) {
+      p = (async () => {
+        const [hlc, state, seq, dev] = await db.meta.bulkGet([
+          HLC_KEY,
+          STATE_KEY,
+          OUTBOX_SEQ_KEY,
+          DEVICE_KEY,
+        ]);
+        let deviceId: Id;
+        if (typeof dev?.value === 'string') deviceId = dev.value;
+        else {
+          deviceId = newId();
+          await db.meta.put({ key: DEVICE_KEY, value: deviceId });
+        }
+        const offset = (state?.value as SyncState | undefined)?.clockOffsetMs ?? 0;
+        const last = typeof hlc?.value === 'string' ? hlc.value : null;
+        return {
+          clock: new HlcClock(deviceId, () => o.nowMs() + offset, last),
+          deviceId,
+          seq: typeof seq?.value === 'number' ? seq.value : 0,
+          dirty: false,
+        };
+      })();
+      ctxs.set(tx, p);
+    }
+    return p;
+  }
+
+  async function flush(): Promise<void> {
+    const tx = Dexie.currentTransaction;
+    const p = tx && ctxs.get(tx);
+    if (!p) return;
+    const c = await p;
+    if (!c.dirty) return;
+    c.dirty = false;
+    const last = c.clock.last;
+    await db.meta.bulkPut([
+      ...(last ? [{ key: HLC_KEY, value: last }] : []),
+      { key: OUTBOX_SEQ_KEY, value: c.seq },
+    ]);
+  }
+
+  async function enqueue(
+    c: TxCtx,
+    entries: ReadonlyArray<{ t: OutboxTable; id: Id; paths: readonly string[] }>,
+  ): Promise<void> {
+    if (entries.length === 0) return;
+    const rows = await db.outbox.bulkGet(entries.map((e) => [e.t, e.id]));
+    const byKey = new Map<string, OutboxRow>();
+    entries.forEach((e, i) => {
+      const k = `${e.t}/${e.id}`;
+      const cur = byKey.get(k) ?? rows[i];
+      byKey.set(
+        k,
+        cur
+          ? { ...cur, paths: [...new Set([...cur.paths, ...e.paths])], rev: cur.rev + 1 }
+          : { t: e.t, id: e.id, paths: [...new Set(e.paths)], seq: ++c.seq, rev: 1 },
+      );
+    });
+    c.dirty = true;
+    await db.outbox.bulkPut([...byKey.values()]);
+  }
+
+  async function stampMany(
+    t: SyncedTable,
+    pairs: ReadonlyArray<{ before: object | undefined; after: object }>,
+  ): Promise<void> {
+    if (pairs.length === 0) return;
+    const c = await ctx();
+    const ids = pairs.map((p) => syncRecordId(t, p.after));
+    const rows = await db.fieldClocks.bulkGet(ids.map((id) => [t, id]));
+    const clocks = new Map<Id, FieldClocks | undefined>(ids.map((id, i) => [id, rows[i]?.clocks]));
+    const written = new Map<Id, FieldClocks>();
+    const entries: Array<{ t: OutboxTable; id: Id; paths: string[] }> = [];
+    pairs.forEach((p, i) => {
+      const id = ids[i]!;
+      const res = stampRecord(
+        t,
+        p.before,
+        p.after,
+        clocks.get(id),
+        () => {
+          c.dirty = true;
+          return c.clock.tick();
+        },
+        c.deviceId,
+      );
+      if (!res) return;
+      clocks.set(id, res.clocks);
+      written.set(id, res.clocks);
+      entries.push({ t, id, paths: res.paths });
+    });
+    if (written.size === 0) return;
+    await db.fieldClocks.bulkPut([...written].map(([id, cl]) => ({ t, id, clocks: cl })));
+    await enqueue(c, entries);
+  }
+
+  async function stampLogs(logs: readonly ReviewLog[]): Promise<void> {
+    if (logs.length === 0) return;
+    await enqueue(
+      await ctx(),
+      logs.map((l) => ({ t: 'reviewLogs' as const, id: l.id, paths: [] })),
+    );
+  }
+
+  // ---- reading helpers (also outside write transactions) ----
+
+  const table = (t: SyncedTable): Table<Rec, string> | undefined =>
+    (
+      ({
+        decks: db.decks,
+        presets: db.presets,
+        notes: db.notes,
+        cards: db.cards,
+        sources: db.sources,
+        media: db.media,
+      }) as Partial<Record<SyncedTable, unknown>>
+    )[t] as Table<Rec, string> | undefined;
+
+  async function getRecord(t: SyncedTable, id: Id): Promise<Rec | undefined> {
+    if (t === 'settings') return id === SETTINGS_RECORD_ID ? await o.readUser() : undefined;
+    return table(t)?.get(id);
+  }
+
+  async function deviceIdOf(): Promise<Id> {
+    const row = await db.meta.get(DEVICE_KEY);
+    if (typeof row?.value === 'string') return row.value;
+    throw new Error('device id missing');
+  }
+
+  async function clocksOf(t: SyncedTable, record: Rec, deviceId: Id): Promise<FieldClocks> {
+    const row = await db.fieldClocks.get([t, syncRecordId(t, record)]);
+    return row?.clocks ?? deriveClocks(t, record, deviceId);
+  }
+
+  // ---- remote data ----
+
+  async function quarantine(t: string, id: string, raw: unknown, reason: string): Promise<void> {
+    await db.syncQuarantine.add({ t, id, raw, reason, appVersion: o.appVersion });
+  }
+
+  async function applyChange(
+    c: TxCtx,
+    ch: ChangeRecord,
+  ): Promise<'new' | 'changed' | 'same' | 'quarantined'> {
+    const schema = SCHEMAS[ch.t];
+    if (!schema) {
+      await quarantine(ch.t, ch.id, ch, `unsupported table ${ch.t}`);
+      return 'quarantined';
+    }
+    try {
+      for (const f of Object.values(ch.f)) c.clock.receive(f.h);
+      c.dirty = true;
+      const local = await getRecord(ch.t, ch.id);
+      const m = mergeRemote(
+        ch.t,
+        local,
+        local ? await clocksOf(ch.t, local, c.deviceId) : undefined,
+        ch,
+        c.deviceId,
+      );
+      if (local && m.changed.length === 0) return 'same';
+      const rec = m.record;
+      if (ch.t !== 'settings') rec.id = ch.id;
+      if (ch.t === 'cards' && !('schedule' in rec)) rec.schedule = o.newCardSchedule();
+      const parsed = schema.safeParse(rec);
+      if (!parsed.success) {
+        await quarantine(ch.t, ch.id, ch, parsed.error.message);
+        return 'quarantined';
+      }
+      if (ch.t === 'settings') await o.writeUser(parsed.data as Rec);
+      else await table(ch.t)!.put(parsed.data as Rec);
+      await db.fieldClocks.put({ t: ch.t, id: ch.id, clocks: m.clocks });
+      return local ? 'changed' : 'new';
+    } catch (e) {
+      await quarantine(ch.t, ch.id, ch, e instanceof Error ? e.message : String(e));
+      return 'quarantined';
+    }
+  }
+
+  async function applyLog(raw: unknown): Promise<'added' | 'known' | 'quarantined'> {
+    const parsed = ReviewLogSchema.safeParse(raw);
+    if (!parsed.success) {
+      const id = (raw as { id?: unknown } | null)?.id;
+      await quarantine('reviewLogs', typeof id === 'string' ? id : '', raw, parsed.error.message);
+      return 'quarantined';
+    }
+    if (await db.reviewLogs.get(parsed.data.id)) return 'known';
+    await db.reviewLogs.add(parsed.data);
+    return 'added';
+  }
+
+  const repo: SyncRepository = {
+    getState: async () => {
+      const row = await db.meta.get(STATE_KEY);
+      return row ? ({ ...(row.value as SyncState) }) : null;
+    },
+    setState: async (s) => {
+      await db.meta.put({ key: STATE_KEY, value: { ...s } });
+    },
+    pending: (limit) =>
+      o.ro(async () => {
+        const rows = await db.outbox.orderBy('seq').limit(limit).toArray();
+        const deviceId = await deviceIdOf();
+        const changes: ChangeRecord[] = [];
+        const logs: ReviewLog[] = [];
+        const marks: OutboxMark[] = [];
+        for (const r of rows) {
+          marks.push({ t: r.t, id: r.id, rev: r.rev });
+          if (r.t === 'reviewLogs') {
+            const l = await db.reviewLogs.get(r.id);
+            if (l) logs.push(l);
+          } else {
+            const rec = await getRecord(r.t, r.id);
+            if (rec)
+              changes.push(buildChange(r.t, rec, await clocksOf(r.t, rec, deviceId), r.paths));
+          }
+        }
+        return { changes, logs, marks };
+      }),
+    ack: (marks) =>
+      o.rw(async () => {
+        const rows = await db.outbox.bulkGet(marks.map((m) => [m.t, m.id]));
+        const gone: Array<[string, string]> = [];
+        marks.forEach((m, i) => {
+          if (rows[i]?.rev === m.rev) gone.push([m.t, m.id]);
+        });
+        await db.outbox.bulkDelete(gone);
+      }),
+    applyRemote: (changes, logs, purged) =>
+      o.rw(async () => {
+        const c = await ctx();
+        const recompute = new Set<Id>();
+        let quarantined = 0;
+        for (const ch of changes) {
+          const r = await applyChange(c, ch);
+          if (r === 'quarantined') quarantined++;
+          else if (r === 'new' && ch.t === 'cards') recompute.add(ch.id);
+        }
+        for (const raw of logs) {
+          const r = await applyLog(raw);
+          if (r === 'quarantined') quarantined++;
+          else if (r === 'added') recompute.add((raw as ReviewLog).cardId);
+        }
+        for (const p of purged) {
+          await table(p.t)?.delete(p.id);
+          await db.fieldClocks.delete([p.t, p.id]);
+          await db.outbox.delete([p.t, p.id]);
+        }
+        const present = (await db.cards.bulkGet([...recompute])).flatMap((x) => (x ? [x.id] : []));
+        return { cardsToRecompute: present, quarantined };
+      }),
+    scanAll: (after, limit) =>
+      o.ro(async () => {
+        const want = limit + 1;
+        const rank = (t: OutboxTable): number =>
+          t === 'reviewLogs' ? TABLE_ORDER.length : TABLE_ORDER.indexOf(t);
+        const items: Array<{ t: OutboxTable; id: Id; rec: Rec }> = [];
+        for (
+          let r = after ? rank(after.t) : 0;
+          r <= TABLE_ORDER.length && items.length < want;
+          r++
+        ) {
+          const afterId = after && r === rank(after.t) ? after.id : null;
+          const need = want - items.length;
+          if (r === TABLE_ORDER.length) {
+            const logs = await (
+              afterId === null
+                ? db.reviewLogs.toCollection()
+                : db.reviewLogs.where(':id').above(afterId)
+            )
+              .limit(need)
+              .toArray();
+            for (const l of logs) items.push({ t: 'reviewLogs', id: l.id, rec: l });
+            continue;
+          }
+          const t = TABLE_ORDER[r]!;
+          if (t === 'settings') {
+            if (afterId === null) {
+              items.push({ t, id: SETTINGS_RECORD_ID, rec: await o.readUser() });
+            }
+            continue;
+          }
+          const tbl = table(t)!;
+          const rows = await (
+            afterId === null ? tbl.toCollection() : tbl.where(':id').above(afterId)
+          )
+            .limit(need)
+            .toArray();
+          for (const rec of rows) items.push({ t, id: rec.id as Id, rec });
+        }
+        const page = items.slice(0, limit);
+        const deviceId = await deviceIdOf();
+        const changes: ChangeRecord[] = [];
+        const logs: ReviewLog[] = [];
+        for (const i of page) {
+          if (i.t === 'reviewLogs') logs.push(i.rec as unknown as ReviewLog);
+          else changes.push(buildChange(i.t, i.rec, await clocksOf(i.t, i.rec, deviceId)));
+        }
+        const last = page[page.length - 1];
+        const next: ScanCursor | null =
+          items.length > limit && last ? { t: last.t, id: last.id } : null;
+        return { changes, logs, next };
+      }),
+    outboxSize: () => db.outbox.count(),
+    reset: () =>
+      o.rw(async () => {
+        await db.fieldClocks.clear();
+        await db.outbox.clear();
+        await db.syncQuarantine.clear();
+        // the HLC key stays: the clock must remain monotonic
+        await db.meta.bulkDelete([STATE_KEY, OUTBOX_SEQ_KEY]);
+      }),
+    retryQuarantine: () =>
+      o.rw(async () => {
+        const c = await ctx();
+        const rows = await db.syncQuarantine.toArray();
+        await db.syncQuarantine.clear();
+        let applied = 0;
+        for (const q of rows) {
+          const r =
+            q.t === 'reviewLogs'
+              ? await applyLog(q.raw)
+              : await applyChange(c, q.raw as ChangeRecord);
+          if (r !== 'quarantined') applied++;
+        }
+        return applied;
+      }),
+  };
+
+  return {
+    stamp: (t, before, after) => stampMany(t, [{ before, after }]),
+    stampMany,
+    stampLogs,
+    flush,
+    repo,
+  };
+}

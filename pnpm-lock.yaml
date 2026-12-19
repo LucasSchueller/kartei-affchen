@@ -429,6 +429,9 @@ importers:
       '@kartei/core':
         specifier: workspace:*
         version: link:../core
+      '@kartei/sync-protocol':
+        specifier: workspace:*
+        version: link:../sync-protocol
       dexie:
         specifier: ~4.4.7
         version: 4.4.7

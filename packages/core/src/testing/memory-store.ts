@@ -12,6 +12,7 @@ import {
   type BlobLike,
   type CardSpec,
   type KarteiStore,
+  type MediaUploadEntry,
   type Subscribable,
 } from '../repository.js';
 import {
@@ -61,6 +62,11 @@ export function createMemoryStore(
   const sources = new Map<Id, Source>();
   const media = new Map<Id, Media>();
   const mediaBlobs = new Map<Id, BlobLike>();
+  const blobHashes = new Map<Id, string>();
+  const uploads = new Map<string, MediaUploadEntry>();
+  const enqueueUpload = (hash: string, mediaId: Id, state: 'pending' | 'done'): void => {
+    uploads.set(hash, { hash, mediaId, state, attempts: 0, nextAttemptAt: 0 });
+  };
   const fatal = new Set<(e: KarteiError) => void>();
   let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: nowIso(clock) };
   let deviceId: Id | undefined;
@@ -397,9 +403,70 @@ export function createMemoryStore(
         const m: Media = { ...meta, createdAt: t, updatedAt: t, deletedAt: null };
         put('media', media, m.id, m);
         mediaBlobs.set(m.id, blob);
+        blobHashes.set(m.id, m.hash);
+        enqueueUpload(m.hash, m.id, 'pending');
         changed();
         return Promise.resolve(m);
       },
+      getBlobHash: (id) => Promise.resolve(blobHashes.get(id)),
+      putBlob: (id, hash, blob) => {
+        const rec = media.get(id);
+        if (!rec || rec.hash !== hash) return Promise.resolve('stale' as const);
+        if (blobHashes.get(id) === hash && mediaBlobs.has(id)) {
+          return Promise.resolve('unchanged' as const);
+        }
+        mediaBlobs.set(id, blob);
+        blobHashes.set(id, hash);
+        enqueueUpload(hash, id, 'done');
+        changed();
+        return Promise.resolve('stored' as const);
+      },
+      listMissingBlobs: (limit) =>
+        Promise.resolve(
+          live(media)
+            .filter((m) => blobHashes.get(m.id) !== m.hash)
+            .slice(0, limit)
+            .map((m) => ({ id: m.id, hash: m.hash })),
+        ),
+      listDueUploads: (at, limit) =>
+        Promise.resolve(
+          [...uploads.values()]
+            .filter((u) => u.state === 'pending' && u.nextAttemptAt <= at)
+            .sort((a, b) => a.nextAttemptAt - b.nextAttemptAt)
+            .slice(0, limit)
+            .map((u) => ({ hash: u.hash, mediaId: u.mediaId })),
+        ),
+      markUploaded: (hashes) => {
+        for (const h of hashes) {
+          const u = uploads.get(h);
+          if (u) uploads.set(h, { ...u, state: 'done' });
+        }
+        return Promise.resolve();
+      },
+      markUploadRetry: (hash, nextAttemptAt, error) => {
+        const u = uploads.get(hash);
+        if (u) {
+          uploads.set(hash, {
+            ...u,
+            state: 'pending',
+            attempts: u.attempts + 1,
+            nextAttemptAt,
+            lastError: error,
+          });
+        }
+        return Promise.resolve();
+      },
+      markUploadFailed: (hash, error) => {
+        const u = uploads.get(hash);
+        if (u)
+          uploads.set(hash, { ...u, state: 'failed', attempts: u.attempts + 1, lastError: error });
+        return Promise.resolve();
+      },
+      enqueueAllUploads: () => {
+        for (const [id, hash] of blobHashes) enqueueUpload(hash, id, 'pending');
+        return Promise.resolve();
+      },
+      getUpload: (hash) => Promise.resolve(uploads.get(hash)),
     },
     settings: {
       getUser: () => Promise.resolve(user),

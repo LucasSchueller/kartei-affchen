@@ -56,6 +56,32 @@ export const MIGRATIONS: readonly Migration[] = [
       logs: '++seq',
     },
   },
+  {
+    // ADR 0017 section 2 and ADR 0018 section 6 in one version (no release lies between them).
+    // Only tables and indexes are added. The upgrade derives data for old rows: blob hashes
+    // from `media.hash` and a pending upload entry for each blob. Field clocks are not
+    // written: missing rows derive their clocks from `updatedAt` on first use.
+    version: 4,
+    stores: {
+      fieldClocks: '[t+id]',
+      outbox: '[t+id], seq',
+      syncQuarantine: '++n, [t+id]',
+      mediaBlobs: 'id, hash',
+      mediaUploads: 'hash, [state+nextAttemptAt]',
+    },
+    upgrade: async (tx) => {
+      const records = await tx.table('media').toArray();
+      const blobs = tx.table('mediaBlobs');
+      for (const m of records as Array<{ id: string; hash: string }>) {
+        const n = await blobs.where('id').equals(m.id).modify({ hash: m.hash });
+        if (n > 0) {
+          await tx
+            .table('mediaUploads')
+            .put({ hash: m.hash, mediaId: m.id, state: 'pending', attempts: 0, nextAttemptAt: 0 });
+        }
+      }
+    },
+  },
 ];
 
 /** Registers all versions on a Dexie instance. */

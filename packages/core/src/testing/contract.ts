@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatHlc } from '@kartei/sync-protocol';
 import { describeSyncContract } from './contract-sync.js';
 import { cardIdFor, newId } from '../ids.js';
 import { scheduleEquals, type BlobLike, type KarteiStore } from '../repository.js';
@@ -575,6 +576,147 @@ export function describeKarteiStoreContract(
         const id = newId();
         expect(await store.media.get(id)).toBeUndefined();
         expect(await store.media.getBlob(id)).toBeUndefined();
+      });
+
+      describe('blob hash and upload queue (ADR 0018 section 6)', () => {
+        const hashOf = (c: string): string => c.repeat(64);
+
+        it('put stores the blob hash and enqueues one pending upload', async () => {
+          const id = newId();
+          await store.media.put(meta(id, { hash: hashOf('c') }), blobOf('data'));
+          expect(await store.media.getBlobHash(id)).toBe(hashOf('c'));
+          expect(await store.media.getUpload(hashOf('c'))).toEqual({
+            hash: hashOf('c'),
+            mediaId: id,
+            state: 'pending',
+            attempts: 0,
+            nextAttemptAt: 0,
+          });
+          expect(await store.media.listDueUploads(0, 10)).toEqual([
+            { hash: hashOf('c'), mediaId: id },
+          ]);
+          expect(await store.media.getBlobHash(newId())).toBeUndefined();
+        });
+
+        it('an idempotent second put does not reset the queue entry', async () => {
+          const id = newId();
+          await store.media.put(meta(id, { hash: hashOf('c') }), blobOf('data'));
+          await store.media.markUploaded([hashOf('c')]);
+          await store.media.put(meta(id, { hash: hashOf('d') }), blobOf('other'));
+          expect((await store.media.getUpload(hashOf('c')))?.state).toBe('done');
+          expect(await store.media.getUpload(hashOf('d'))).toBeUndefined();
+        });
+
+        it('lists only due pending entries and tracks retry, done and failed', async () => {
+          const a = newId();
+          const b = newId();
+          const c = newId();
+          for (const [id, h] of [
+            [a, 'a'],
+            [b, 'b'],
+            [c, 'c'],
+          ] as const) {
+            await store.media.put(meta(id, { hash: hashOf(h) }), blobOf(h));
+          }
+          await store.media.markUploadRetry(hashOf('a'), 5_000, 'offline');
+          expect(await store.media.getUpload(hashOf('a'))).toMatchObject({
+            state: 'pending',
+            attempts: 1,
+            nextAttemptAt: 5_000,
+            lastError: 'offline',
+          });
+          expect((await store.media.listDueUploads(4_999, 10)).map((x) => x.hash).sort()).toEqual([
+            hashOf('b'),
+            hashOf('c'),
+          ]);
+          expect((await store.media.listDueUploads(5_000, 10)).map((x) => x.hash)).toHaveLength(3);
+          expect(await store.media.listDueUploads(5_000, 2)).toHaveLength(2);
+          await store.media.markUploaded([hashOf('a'), hashOf('b')]);
+          await store.media.markUploadFailed(hashOf('c'), 'quota_exceeded');
+          expect(await store.media.getUpload(hashOf('c'))).toMatchObject({
+            state: 'failed',
+            lastError: 'quota_exceeded',
+          });
+          expect(await store.media.listDueUploads(10_000, 10)).toEqual([]);
+          // reconciliation offers every local blob again
+          await store.media.enqueueAllUploads();
+          expect(await store.media.listDueUploads(0, 10)).toHaveLength(3);
+          expect(await store.media.getUpload(hashOf('c'))).toMatchObject({
+            state: 'pending',
+            attempts: 0,
+          });
+        });
+
+        it('marking unknown hashes is harmless', async () => {
+          await store.media.markUploaded([hashOf('e')]);
+          await store.media.markUploadRetry(hashOf('e'), 1, 'x');
+          await store.media.markUploadFailed(hashOf('e'), 'hash_mismatch');
+          expect(await store.media.getUpload(hashOf('e'))).toBeUndefined();
+        });
+
+        it('a record that arrives by sync has no blob until putBlob', async () => {
+          const id = newId();
+          const t = '2026-01-01T00:00:00.000Z';
+          const h = formatHlc({
+            ms: 1_000,
+            counter: 0,
+            node: '0193f2c4-7a1b-7c3e-9d2a-5b6c7d8e9f01',
+          });
+          const values: Record<string, unknown> = {
+            id,
+            mime: 'image/webp',
+            hash: hashOf('f'),
+            createdAt: t,
+            updatedAt: t,
+            deletedAt: null,
+          };
+          await store.sync.applyRemote(
+            [
+              {
+                t: 'media',
+                id,
+                f: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { h, v }])),
+              },
+            ],
+            [],
+            [],
+          );
+          expect(await store.media.get(id)).toBeDefined();
+          expect(await store.media.getBlob(id)).toBeUndefined();
+          expect(await store.media.listMissingBlobs(10)).toEqual([{ id, hash: hashOf('f') }]);
+          expect(await store.media.putBlob(id, hashOf('0'), blobOf('x'))).toBe('stale');
+          expect(await store.media.putBlob(newId(), hashOf('f'), blobOf('x'))).toBe('stale');
+          expect(await store.media.putBlob(id, hashOf('f'), blobOf('abc'))).toBe('stored');
+          expect((await store.media.getBlob(id))?.size).toBe(3);
+          expect(await store.media.getBlobHash(id)).toBe(hashOf('f'));
+          expect(await store.media.listMissingBlobs(10)).toEqual([]);
+          expect(await store.media.putBlob(id, hashOf('f'), blobOf('abc'))).toBe('unchanged');
+          // a downloaded blob needs no upload
+          expect((await store.media.getUpload(hashOf('f')))?.state).toBe('done');
+          expect(await store.media.listDueUploads(0, 10)).toEqual([]);
+        });
+
+        it('listMissingBlobs reports a record whose hash changed by a merge', async () => {
+          const id = newId();
+          await store.media.put(meta(id, { hash: hashOf('a') }), blobOf('old'));
+          expect(await store.media.listMissingBlobs(10)).toEqual([]);
+          const h = formatHlc({
+            ms: Date.now() + 60_000,
+            counter: 0,
+            node: '0193f2c4-7a1b-7c3e-9d2a-5b6c7d8e9f01',
+          });
+          await store.sync.applyRemote(
+            [{ t: 'media', id, f: { hash: { h, v: hashOf('b') } } }],
+            [],
+            [],
+          );
+          expect(await store.media.listMissingBlobs(10)).toEqual([{ id, hash: hashOf('b') }]);
+          // the old blob stays readable until the new one is stored
+          expect((await store.media.getBlob(id))?.size).toBe(3);
+          expect(await store.media.putBlob(id, hashOf('b'), blobOf('newer'))).toBe('stored');
+          expect((await store.media.getBlob(id))?.size).toBe(5);
+          expect(await store.media.listMissingBlobs(10)).toEqual([]);
+        });
       });
     });
 

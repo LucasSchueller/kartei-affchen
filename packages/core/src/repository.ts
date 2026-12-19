@@ -211,6 +211,44 @@ export interface MediaRepository {
    */
   put(meta: NewEntity<Media> & { id: Id }, blob: BlobLike): Promise<Media>;
   list(): Promise<Media[]>;
+  /** Hash of the locally stored blob, undefined when there is no blob (ADR 0018 section 6). */
+  getBlobHash(id: Id): Promise<string | undefined>;
+  /**
+   * Stores or replaces the blob of an existing record, only if `hash` equals the record's
+   * current hash (`stale` otherwise, also for an unknown record). `unchanged` if the same blob
+   * is already there. A stored blob counts as uploaded (it came from the server).
+   */
+  putBlob(id: Id, hash: string, blob: BlobLike): Promise<'stored' | 'unchanged' | 'stale'>;
+  /** Live records whose blob is missing or has another hash than the record (after a merge). */
+  listMissingBlobs(limit: number): Promise<Array<{ id: Id; hash: string }>>;
+  /**
+   * Upload queue, one entry per blob hash (ADR 0018 section 6). `put` enqueues as `pending`;
+   * imports store media through `put`. Pending entries whose `nextAttemptAt` (ms) is due, oldest
+   * attempt time first.
+   */
+  listDueUploads(now: number, limit: number): Promise<Array<{ hash: string; mediaId: Id }>>;
+  markUploaded(hashes: readonly string[]): Promise<void>;
+  /** Keeps the entry `pending`, counts the attempt and schedules the next one. */
+  markUploadRetry(hash: string, nextAttemptAt: number, error: string): Promise<void>;
+  /** Final failure; the entry is not offered again until `enqueueAllUploads`. */
+  markUploadFailed(hash: string, error: MediaUploadError): Promise<void>;
+  /** Sets every local blob back to `pending` (daily reconciliation, restore from device). */
+  enqueueAllUploads(): Promise<void>;
+  /** State of the upload queue for one hash, for display and tests. */
+  getUpload(hash: string): Promise<MediaUploadEntry | undefined>;
+}
+
+/** Final upload errors (ADR 0018 section 6). */
+export type MediaUploadError =
+  'file_too_large' | 'quota_exceeded' | 'unsupported_media_type' | 'hash_mismatch';
+
+export interface MediaUploadEntry {
+  hash: string;
+  mediaId: Id;
+  state: 'pending' | 'done' | 'failed';
+  attempts: number;
+  nextAttemptAt: number;
+  lastError?: string;
 }
 
 /** Complete records for one import transaction (ADR 0016 section 7). */
@@ -288,10 +326,9 @@ export interface KarteiStore {
   exportReader: ExportReader;
   /**
    * Sync bookkeeping (ADR 0017 section 2): field clocks, outbox, remote merge. Every write path
-   * of the store stamps in its own transaction, callers do not change. Optional only until the
-   * Dexie store implements it (M7 S5); then it becomes required.
+   * of the store stamps in its own transaction, callers do not change.
    */
-  sync?: SyncRepository;
+  sync: SyncRepository;
   /** Reports fatal storage errors (e.g. 'version_change'); returns the unsubscribe function. */
   onFatal(listener: (e: KarteiError) => void): () => void;
   /** Re-runs the query after relevant writes (also from other tabs) and emits the result. */
