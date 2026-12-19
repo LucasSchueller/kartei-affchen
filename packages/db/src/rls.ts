@@ -39,3 +39,13 @@ export const RLS_EXEMPT: Readonly<Record<string, string>> = {
   sync_server: SYNC_SERVER_REASON,
   maintenance_runs: MAINTENANCE_REASON,
 };
+
+/**
+ * Tables where `kartei_app` deliberately lacks some of the four rights
+ * (append-only, ADR 0017 section 7): table name -> rights it must NOT have.
+ * Rows disappear only via the account cascade and `sync_purge_deleted`.
+ */
+export const RLS_RIGHTS_EXCEPTIONS: Readonly<Record<string, readonly string[]>> = {
+  sync_record: ['DELETE'],
+  sync_review_log: ['DELETE'],
+};

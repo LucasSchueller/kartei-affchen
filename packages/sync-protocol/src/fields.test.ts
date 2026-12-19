@@ -47,3 +47,15 @@ describe('ADR 0017 section 4: paths', () => {
     expect(changedPaths('notes', undefined, { id: 'n', tags: [] })).toEqual(['id', 'tags']);
   });
 });
+
+describe('__proto__ keys and whole value next to sub-paths', () => {
+  it('a field named __proto__ round-trips through toPaths/fromPaths', () => {
+    const fields = JSON.parse('{"__proto__":"x","Front":"a"}') as Record<string, unknown>;
+    const paths = toPaths('notes', { id: 'n', fields });
+    expect(Object.keys(paths).sort()).toEqual(['fields/Front', 'fields/__proto__', 'id']);
+    const back = fromPaths('notes', paths) as { fields: Record<string, unknown> };
+    expect(Object.keys(back.fields).sort()).toEqual(['Front', '__proto__']);
+    expect(Object.getPrototypeOf(back.fields)).toBe(Object.prototype);
+    expect(Object.getOwnPropertyDescriptor(back.fields, '__proto__')?.value).toBe('x');
+  });
+});

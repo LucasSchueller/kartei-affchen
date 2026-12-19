@@ -50,8 +50,9 @@ interface RecordRow extends Record<string, unknown> {
 }
 
 /** Locks writers per user so that `server_seq` becomes visible in order (ADR 0017 section 7). */
+// Key must equal the one in sync_purge_deleted() (migration 0002): 'sync:' + lowercase uuid.
 const lockUser = (tx: Tx, userId: string) =>
-  tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('sync:' || ${userId}::text))`);
+  tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('sync:' || lower(${userId}::text)))`);
 
 async function instanceId(tx: Tx): Promise<string> {
   const r = await tx.execute<{ instance_id: string }>(sql`SELECT instance_id FROM sync_server`);

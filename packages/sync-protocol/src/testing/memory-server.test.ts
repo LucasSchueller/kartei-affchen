@@ -1,3 +1,4 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { formatHlc } from '../hlc.js';
 import { PullResponseSchema, PushRequestSchema, type ChangeRecord } from '../messages.js';
@@ -147,5 +148,52 @@ describe('ADR 0017 section 13: MemorySyncServer', () => {
     expect(p.purged).toEqual([{ t: 'notes', id: ID }]);
     s.push({ deviceId: A, instanceId: inst, changes: [note(500, 'zombie')], logs: [] });
     expect(s.getRecord('notes', ID)).toEqual({ deletedAt: '2026-01-01T00:00:00Z' });
+  });
+});
+
+describe('ADR 0017 section 8: server state is independent of push order and repetition', () => {
+  const ids = [ID, B];
+  const change: fc.Arbitrary<ChangeRecord> = fc
+    .record({
+      id: fc.constantFrom(...ids),
+      ms: fc.integer({ min: 1, max: 20 }),
+      key: fc.constantFrom('fields/Front', 'fields/Back', 'tags', 'deletedAt'),
+      val: fc.constantFrom('x', 'y', 'z'),
+      node: fc.constantFrom(A, B),
+    })
+    .map(({ id, ms, key, val, node }) => ({
+      t: 'notes' as const,
+      id,
+      f: { [key]: { h: h(ms, node), v: val } },
+    }));
+  const pushes = fc.array(fc.record({ device: fc.constantFrom(A, B), c: change }), {
+    minLength: 1,
+    maxLength: 12,
+  });
+
+  const run = (list: { device: string; c: ChangeRecord }[]) => {
+    const s = new MemorySyncServer(() => NOW);
+    const inst = s.hello({ deviceId: A, cursor: 0, lastPushSeq: 0, instanceId: null }).instanceId;
+    for (const { device, c } of list)
+      s.push({ deviceId: device, instanceId: inst, changes: [c], logs: [] });
+    return ids.map((id) => s.getRecord('notes', id));
+  };
+
+  it('any order and any repetition of pushes from two devices gives the same records', () => {
+    fc.assert(
+      fc.property(
+        pushes,
+        fc.integer({ min: 0, max: 1000 }),
+        fc.array(fc.nat(), { maxLength: 6 }),
+        (list, seed, dupes) => {
+          const shuffled = [...list].sort(
+            (x, y) => ((seed * 31 + list.indexOf(x)) % 7) - ((seed * 17 + list.indexOf(y)) % 7),
+          );
+          const withDupes = [...shuffled, ...dupes.map((d) => list[d % list.length]!)].reverse();
+          expect(run(withDupes)).toEqual(run(list));
+        },
+      ),
+      { numRuns: 200 },
+    );
   });
 });

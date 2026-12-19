@@ -1,6 +1,6 @@
 import { canonicalJson } from './canonical.js';
 import { HlcSchema, type Hlc } from './hlc.js';
-import { type Path } from './fields.js';
+import { setOwn, type Path } from './fields.js';
 import { z } from 'zod';
 
 /** Value of one field with its clock; `del` marks a removed field. */
@@ -56,22 +56,38 @@ export function mergeFields(
   for (const [path, rv] of Object.entries(remote)) {
     const lv = merged[path];
     if (!lv) {
-      merged[path] = rv;
+      setOwn(merged, path, rv);
       changed.push(path);
       continue;
     }
     const m = mergeOne(path, lv, rv);
     if (!sameValue(m, lv)) {
-      merged[path] = m;
+      setOwn(merged, path, m);
       changed.push(path);
     }
   }
   return { merged, changed: changed.sort() };
 }
 
-/** Record (path -> value) from a field map, skipping removed fields. */
+/**
+ * Record (path -> value) from a field map, skipping removed fields.
+ *
+ * Whole value and sub-paths side by side (`fields` and `fields/x`): the
+ * newest clock wins. A whole value with an HLC at least as new as a sub-path
+ * overrides that sub-path (that sub-path is dropped); sub-paths with a newer
+ * HLC than the whole value stay and are applied on top of it by `fromPaths`.
+ * A removed whole value (`del`) does not hide sub-paths.
+ */
 export function fieldMapValues(fm: FieldMap): Record<Path, unknown> {
   const out: Record<Path, unknown> = {};
-  for (const [p, f] of Object.entries(fm)) if (!f.del && f.v !== undefined) out[p] = f.v;
+  for (const [p, f] of Object.entries(fm)) {
+    if (f.del || f.v === undefined) continue;
+    const slash = p.indexOf('/');
+    if (slash > 0) {
+      const whole = Object.hasOwn(fm, p.slice(0, slash)) ? fm[p.slice(0, slash)] : undefined;
+      if (whole && !whole.del && whole.v !== undefined && compareHlc(whole.h, f.h) >= 0) continue;
+    }
+    setOwn(out, p, f.v);
+  }
   return out;
 }
