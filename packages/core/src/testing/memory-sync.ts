@@ -14,10 +14,13 @@ import {
 import {
   buildChange,
   deriveClocks,
+  effectiveClocks,
+  hasStaleClocks,
   mergeRemote,
   resetLastIfAhead,
   stampRecord,
   syncRecordId,
+  valuePaths,
   type FieldClocks,
   type OutboxMark,
   type OutboxTable,
@@ -263,7 +266,9 @@ export function createMemorySync(host: MemorySyncHost): {
         if (i.t === 'reviewLogs') logs.push(host.logs.get(i.id)!);
         else {
           const rec = host.get(i.t, i.id)!;
-          changes.push(buildChange(i.t, rec, recordClocks(i.t, rec)));
+          const stored = clocks.get(key(i.t, i.id));
+          const eff = effectiveClocks(i.t, rec, stored, host.deviceId(), state?.clockOffsetMs ?? 0);
+          changes.push(buildChange(i.t, rec, eff));
         }
       }
       const end = start < 0 ? items.length : start + limit;
@@ -334,6 +339,33 @@ export function createMemorySync(host: MemorySyncHost): {
         row.rev++;
         n++;
       }
+      return Promise.resolve(n);
+    },
+    ensureQueued: (keys) => {
+      for (const k of keys) {
+        if (k.t === 'reviewLogs' || outbox.has(key(k.t, k.id))) continue;
+        const rec = host.get(k.t, k.id);
+        if (!rec) continue;
+        enqueue(k.t, k.id, Object.keys(recordClocks(k.t, rec)));
+      }
+      return Promise.resolve();
+    },
+    repairStaleClocks: () => {
+      let n = 0;
+      const offset = state?.clockOffsetMs ?? 0;
+      for (const t of TABLE_ORDER)
+        for (const rec of host.all(t)) {
+          const id = syncRecordId(t, rec);
+          const stored = clocks.get(key(t, id));
+          if (stored && !hasStaleClocks(rec, stored, offset)) continue;
+          const h = hlc().tick();
+          const paths = valuePaths(t, rec);
+          const next: FieldClocks = { ...stored };
+          for (const p of paths) next[p] = h;
+          clocks.set(key(t, id), next);
+          enqueue(t, id, paths);
+          n++;
+        }
       return Promise.resolve(n);
     },
     queueRecompute: (ids) => {

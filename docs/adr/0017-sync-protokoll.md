@@ -277,6 +277,8 @@ export function mergeFields(local: FieldMap | undefined, remote: FieldMap): { me
 * **Ignorieren:** `cursor = 0`, vollständiger Pull, keine Wiederherstellung. Nur auf ausdrückliche Wahl.
 * Derselbe `fullUpload()` dient der Erstbindung (Abschnitt 10).
 
+**Nachtrag: Vollupload fortsetzen und Rollback.** `SyncState.fullUploadPending` (`{ after: ScanCursor | null }`, additiv) wird vor dem Binden bzw. Zurücksetzen gesetzt (erste Anmeldung, Adopt, Restore), nach jeder Seite fortgeschrieben und erst nach dem Ende von `uploadAll` gelöscht. Jeder Zyklus setzt einen offenen Vollupload ab `after` fort; Daten vor Version 4 haben keine Outbox-Zeilen und würden sonst nie ankommen. Nach einer Fortsetzung bestätigt der Vollupload keine Outbox-Zeilen (der Outbox-Push wiederholt sie, idempotent). Lehnt der Server einen Datensatz des Vollupload mit `clockAhead` ab, legt `ensureQueued` eine Outbox-Zeile an, damit der Restamp-Pfad greift. Ein älteres Image (Rollback) schreibt ohne Stempel: `hasStaleClocks` erkennt Datensätze, deren `updatedAt` (plus Offset, Toleranz 2 s) neuer ist als jede Feldzeit; `repairStaleClocks` stempelt und queued sie einmal je Engine-Start (Scan über alle Datensätze), der Vollupload-Scan liest sie über `effectiveClocks` korrekt. Abgeleitete Uhren (`deriveClocks`) verschieben die Gerätezeit um den Server-Offset.
+
 ### 10 · Kontobindung
 
 * Die lokale Datenbank gehört höchstens einem Konto (`sync.state.accountId`).

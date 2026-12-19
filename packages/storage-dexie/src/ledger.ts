@@ -17,10 +17,13 @@ import {
   UserSettingsSchema,
   buildChange,
   deriveClocks,
+  effectiveClocks,
+  hasStaleClocks,
   mergeRemote,
   newId,
   stampRecord,
   syncRecordId,
+  valuePaths,
   type FieldClocks,
   type Id,
   type OutboxMark,
@@ -404,11 +407,17 @@ export function createLedger(o: LedgerOptions): {
         }
         const page = items.slice(0, limit);
         const deviceId = await deviceIdOf();
+        const offset =
+          ((await db.meta.get(STATE_KEY))?.value as SyncState | undefined)?.clockOffsetMs ?? 0;
         const changes: ChangeRecord[] = [];
         const logs: ReviewLog[] = [];
         for (const i of page) {
           if (i.t === 'reviewLogs') logs.push(i.rec as unknown as ReviewLog);
-          else changes.push(buildChange(i.t, i.rec, await clocksOf(i.t, i.rec, deviceId)));
+          else {
+            const row = await db.fieldClocks.get([i.t, i.id]);
+            const eff = effectiveClocks(i.t, i.rec, row?.clocks, deviceId, offset);
+            changes.push(buildChange(i.t, i.rec, eff));
+          }
         }
         const last = page[page.length - 1];
         const next: ScanCursor | null =
@@ -477,6 +486,52 @@ export function createLedger(o: LedgerOptions): {
           await db.fieldClocks.put({ t: row.t, id: row.id, clocks: cl });
           await db.outbox.put({ ...row, rev: row.rev + 1 });
           n++;
+        }
+        return n;
+      }),
+    ensureQueued: (keys) =>
+      o.rw(async () => {
+        const c = await ctx();
+        const real = keys.filter((k) => k.t !== 'reviewLogs');
+        const rows = await db.outbox.bulkGet(real.map((k) => [k.t, k.id]));
+        const entries: Array<{ t: OutboxTable; id: Id; paths: string[] }> = [];
+        for (const [i, k] of real.entries()) {
+          if (rows[i]) continue;
+          const rec = await getRecord(k.t as SyncedTable, k.id);
+          if (!rec) continue;
+          const cl = await clocksOf(k.t as SyncedTable, rec, c.deviceId);
+          entries.push({ t: k.t, id: k.id, paths: Object.keys(cl) });
+        }
+        await enqueue(c, entries);
+      }),
+    repairStaleClocks: () =>
+      o.rw(async () => {
+        const c = await ctx();
+        const st = (await db.meta.get(STATE_KEY))?.value as SyncState | undefined;
+        const offset = st?.clockOffsetMs ?? 0;
+        let n = 0;
+        for (const t of TABLE_ORDER) {
+          const recs: Rec[] = t === 'settings' ? [await o.readUser()] : await table(t)!.toArray();
+          const ids = recs.map((r) => syncRecordId(t, r));
+          const rows = await db.fieldClocks.bulkGet(ids.map((id) => [t, id]));
+          const written: Array<{ t: SyncedTable; id: Id; clocks: FieldClocks }> = [];
+          const entries: Array<{ t: OutboxTable; id: Id; paths: string[] }> = [];
+          recs.forEach((rec, i) => {
+            const stored = rows[i]?.clocks;
+            if (stored && !hasStaleClocks(rec, stored, offset)) return;
+            c.dirty = true;
+            const h = c.clock.tick();
+            const paths = valuePaths(t, rec);
+            const next: FieldClocks = { ...stored };
+            for (const p of paths) next[p] = h;
+            written.push({ t, id: ids[i]!, clocks: next });
+            entries.push({ t, id: ids[i]!, paths });
+            n++;
+          });
+          if (written.length > 0) {
+            await db.fieldClocks.bulkPut(written);
+            await enqueue(c, entries);
+          }
         }
         return n;
       }),
