@@ -921,7 +921,13 @@
     "ready": "Die Sicherungsdatei ist fertig.",
     "save": "Datei sichern",
     "done": "Sicherung erstellt.",
-    "failed": "Die Sicherung ist fehlgeschlagen. Bitte noch einmal versuchen."
+    "failed": "Die Sicherung ist fehlgeschlagen. Bitte noch einmal versuchen.",
+    "reminder": {
+      "text": "Seit der letzten Sicherung hast du gelernt. Sichere deine Daten, damit nichts verloren geht.",
+      "action": "Jetzt sichern",
+      "settingLabel": "Erinnern nach (Tagen)",
+      "settingHint": "0 schaltet die Erinnerung aus."
+    }
   },
   "import": {
     "error": {

@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ExportProgress } from '@kartei/format';
+import { logActionError } from '../errors/logAction';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
+import { reminderDays } from './backupReminder';
 import { backupFileName, shareOrDownload, type ShareEnv } from './backup';
 import { ExportFailedError, runExportInWorker, type ExportRunner } from './client';
 
@@ -36,6 +38,7 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
   const { t } = useTranslation();
   const store = useStore();
   const last = useLive((s) => s.settings.getLastBackupAt());
+  const user = useLive((s) => s.settings.getUser());
   const [state, setState] = useState<State>({ status: 'idle' });
   const abort = useRef<AbortController | null>(null);
 
@@ -84,6 +87,14 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
     }
   }
 
+  function changeDays(raw: string) {
+    const n = Number(raw);
+    if (raw.trim() === '' || !Number.isInteger(n) || n < 0 || n > 365) return;
+    store.settings.updateUser({ backupReminderDays: n }).catch((e: unknown) => {
+      logActionError('backup', e);
+    });
+  }
+
   const lastAt = last.status === 'ready' ? last.value : null;
   return (
     <div className="flex flex-col gap-2" data-testid="backup-section">
@@ -94,6 +105,26 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
         </span>
       </div>
       <p className="text-sm text-muted">{t('backup.hint')}</p>
+      {user.status === 'ready' && (
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          <span>{t('backup.reminder.settingLabel')}</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={365}
+            step={1}
+            data-testid="backup-reminder-days"
+            className="ka-input w-20"
+            defaultValue={reminderDays(user.value)}
+            aria-describedby="backup-reminder-days-hint"
+            onChange={(e) => changeDays(e.target.value)}
+          />
+          <span id="backup-reminder-days-hint" className="text-muted">
+            {t('backup.reminder.settingHint')}
+          </span>
+        </label>
+      )}
       {state.status === 'running' ? (
         <div className="flex flex-wrap items-center gap-3">
           <span role="status" className="text-sm">

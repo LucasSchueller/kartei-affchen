@@ -825,12 +825,12 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
 
       it('keeps the backup reminder setting optional and validated', async () => {
         expect((await store.settings.getUser()).backupReminderDays).toBeUndefined();
-        expect((await store.settings.updateUser({ backupReminderDays: 7 })).backupReminderDays).toBe(
-          7,
-        );
-        expect((await store.settings.updateUser({ backupReminderDays: 0 })).backupReminderDays).toBe(
-          0,
-        );
+        expect(
+          (await store.settings.updateUser({ backupReminderDays: 7 })).backupReminderDays,
+        ).toBe(7);
+        expect(
+          (await store.settings.updateUser({ backupReminderDays: 0 })).backupReminderDays,
+        ).toBe(0);
         await expect(store.settings.updateUser({ backupReminderDays: -1 })).rejects.toThrow();
         await expect(store.settings.updateUser({ backupReminderDays: 1.5 })).rejects.toThrow();
       });
