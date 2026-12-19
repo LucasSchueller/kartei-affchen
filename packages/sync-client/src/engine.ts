@@ -37,6 +37,16 @@ export interface SyncEngineDeps {
   batchSize?: number;
   /** Lets the host breathe between pages; default is a macrotask-free microtask yield. */
   yieldControl?: () => Promise<void>;
+  /**
+   * Media hooks (ADR 0018 section 6): `afterPush` runs after the data push (upload of blobs),
+   * `afterPull` after the pull (prefetch). Their failures never fail the sync cycle.
+   */
+  media?: {
+    afterPush?: () => Promise<unknown>;
+    afterPull?: () => Promise<unknown>;
+    /** Receives failures of the hooks (they are not rethrown). */
+    onError?: (e: unknown) => void;
+  };
 }
 
 export type SyncOutcome =
@@ -383,8 +393,10 @@ export class SyncEngine {
     const out = await this.pushOutbox(deviceId, hello, state, save);
     pushed += out.pushed;
     const stuck = out.stuck;
+    await this.mediaHook('afterPush');
 
     const pull = await this.pullAll(deviceId, hello, () => state, save);
+    await this.mediaHook('afterPull');
     await save({ lastSuccessAt: new Date(this.deps.clock() + state.clockOffsetMs).toISOString() });
     this.patch({
       status: 'idle',
@@ -395,6 +407,14 @@ export class SyncEngine {
       stuck,
     });
     return { kind: 'ok', pushed, pulled: pull.pulled, stuck, recomputeFailures: pull.failures };
+  }
+
+  private async mediaHook(name: 'afterPush' | 'afterPull'): Promise<void> {
+    try {
+      await this.deps.media?.[name]?.();
+    } catch (e) {
+      this.deps.media?.onError?.(e);
+    }
   }
 
   /** Pushes every record with all clocks and all logs; idempotent (ADR 0017 section 9). */
