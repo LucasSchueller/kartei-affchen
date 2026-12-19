@@ -208,9 +208,14 @@ export class SyncEngine {
     return this.syncNow();
   }
 
-  /** Tries quarantined items again (after an app update). Returns how many were applied. */
-  retryQuarantine(): Promise<number> {
-    return this.sync.retryQuarantine();
+  /**
+   * Tries quarantined items again (after an app update) and recomputes the affected cards.
+   * Returns how many items were applied. The cycle also does this after every successful pull.
+   */
+  async retryQuarantine(): Promise<number> {
+    const res = await this.sync.retryQuarantine();
+    await this.recomputeCards(res.cardsToRecompute);
+    return res.applied;
   }
 
   stop(): void {
@@ -385,6 +390,8 @@ export class SyncEngine {
     const stuck = out.stuck;
 
     const pull = await this.pullAll(deviceId, hello, () => state, save);
+    // items quarantined by an older app version may be readable now; failed recomputes retry
+    pull.failures += await this.afterPull();
     await save({ lastSuccessAt: new Date(this.deps.clock() + state.clockOffsetMs).toISOString() });
     this.patch({
       status: 'idle',
@@ -397,13 +404,19 @@ export class SyncEngine {
     return { kind: 'ok', pushed, pulled: pull.pulled, stuck, recomputeFailures: pull.failures };
   }
 
-  /** Pushes every record with all clocks and all logs; idempotent (ADR 0017 section 9). */
+  /**
+   * Pushes every record with all clocks and all logs; idempotent (ADR 0017 section 9). Outbox
+   * rows that existed before the scan are acknowledged afterwards (only if unchanged since and
+   * not rejected), so the following outbox push does not send them a second time.
+   */
   private async uploadAll(
     deviceId: string,
     hello: HelloResponse,
     state: SyncState,
     save: (p: Partial<SyncState>) => Promise<void>,
   ): Promise<number> {
+    const covered = await this.sync.outboxMarks();
+    const rejected = new Set<string>();
     let after = null as Awaited<ReturnType<SyncRepository['scanAll']>>['next'];
     let sent = 0;
     for (;;) {
@@ -415,13 +428,16 @@ export class SyncEngine {
           changes: page.changes,
           logs: page.logs,
         });
+        for (const r of res.rejected) rejected.add(`${r.t}/${r.id}`);
         sent += page.changes.length + page.logs.length;
         await save({ lastPushSeq: Math.max(state.lastPushSeq, res.maxSeq) });
       }
-      if (page.next === null) return sent;
+      if (page.next === null) break;
       after = page.next;
       await this.yieldControl();
     }
+    await this.sync.ack(covered.filter((m) => !rejected.has(`${m.t}/${m.id}`)));
+    return sent;
   }
 
   private async pushOutbox(
@@ -431,6 +447,8 @@ export class SyncEngine {
     save: (p: Partial<SyncState>) => Promise<void>,
   ): Promise<{ pushed: number; stuck: number }> {
     let pushed = 0;
+    // rows already restamped in this push; a second clockAhead for them leaves them stuck
+    const restamped = new Set<string>();
     for (;;) {
       const { changes, logs, marks } = await this.sync.pending(this.batch);
       if (marks.length === 0) return { pushed, stuck: 0 };
@@ -440,18 +458,54 @@ export class SyncEngine {
         changes,
         logs: logs,
       });
-      // clockAhead rows stay queued (they cannot be restamped through the repository yet);
-      // tooLarge and invalid rows would never be accepted and are dropped from the outbox.
-      const keep = new Set(
+      // clockAhead rows are restamped with the corrected clock and sent once more (ADR 0017
+      // section 1); tooLarge and invalid rows would never be accepted and are dropped.
+      const ahead = new Set(
         res.rejected.filter((r) => r.reason === 'clockAhead').map((r) => `${r.t}/${r.id}`),
       );
-      const ackable = marks.filter((m) => !keep.has(`${m.t}/${m.id}`));
+      const ackable = marks.filter((m) => !ahead.has(`${m.t}/${m.id}`));
       await this.sync.ack(ackable);
       pushed += ackable.length;
       await save({ lastPushSeq: Math.max(state.lastPushSeq, res.maxSeq) });
+      const retry = marks.filter(
+        (m) => ahead.has(`${m.t}/${m.id}`) && !restamped.has(`${m.t}/${m.id}`),
+      );
+      if (retry.length > 0) {
+        await this.sync.restamp(retry);
+        for (const m of retry) restamped.add(`${m.t}/${m.id}`);
+        continue;
+      }
       if (ackable.length === 0) return { pushed, stuck: marks.length };
       await this.yieldControl();
     }
+  }
+
+  /**
+   * Recomputes schedules from logs. Cards that fail are persisted in the repository's recompute
+   * queue and retried in the next cycle, so a failure never loses a card. Returns the failures.
+   */
+  private async recomputeCards(ids: readonly Id[]): Promise<number> {
+    const ok: Id[] = [];
+    const failed: Id[] = [];
+    for (const id of ids) {
+      try {
+        const logs = await this.deps.store.reviews.listByCard(id);
+        await this.deps.store.cards.setSchedule(id, await this.deps.recompute(id, logs));
+        ok.push(id);
+      } catch {
+        failed.push(id);
+      }
+    }
+    if (failed.length > 0) await this.sync.queueRecompute(failed);
+    if (ok.length > 0) await this.sync.clearRecompute(ok);
+    return failed.length;
+  }
+
+  /** Quarantine retry and queued recomputes after a successful pull; returns failures. */
+  private async afterPull(): Promise<number> {
+    const q = await this.sync.retryQuarantine();
+    const queued = await this.sync.recomputeQueue();
+    return this.recomputeCards([...new Set([...q.cardsToRecompute, ...queued])]);
   }
 
   private async pullAll(
@@ -469,14 +523,7 @@ export class SyncEngine {
         throw new Abort({ kind: 'dataLoss' });
       }
       const res = await this.sync.applyRemote(page.changes, page.logs, page.purged);
-      for (const id of res.cardsToRecompute) {
-        try {
-          const logs = await this.deps.store.reviews.listByCard(id);
-          await this.deps.store.cards.setSchedule(id, await this.deps.recompute(id, logs));
-        } catch {
-          failures++;
-        }
-      }
+      failures += await this.recomputeCards(res.cardsToRecompute);
       pulled += page.changes.length + page.logs.length + page.purged.length;
       await save({ cursor: page.cursor });
       if (!page.hasMore) return { pulled, failures };

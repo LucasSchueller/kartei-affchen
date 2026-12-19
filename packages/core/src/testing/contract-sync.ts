@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatHlc, type ChangeRecord } from '@kartei/sync-protocol';
+import { formatHlc, parseHlc, type ChangeRecord } from '@kartei/sync-protocol';
 import { cardIdFor, newId } from '../ids.js';
 import type { BlobLike, KarteiStore } from '../repository.js';
 import type { CardSchedule, Deck, ReviewLog } from '../schema/entities.js';
@@ -463,7 +463,68 @@ export function describeSyncContract(getStore: () => KarteiStore): void {
       const r = await sync().applyRemote([bad], [{ id: newId(), cardId: newId() }], []);
       expect(r.quarantined).toBe(2);
       expect(await getStore().decks.get(id)).toBeUndefined();
-      expect(await sync().retryQuarantine()).toBe(0);
+      expect(await sync().retryQuarantine()).toEqual({ applied: 0, cardsToRecompute: [] });
+    });
+
+    it('restamp gives the queued paths one fresh HLC from the corrected clock', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A' });
+      const before = await sync().pending(10);
+      const old = before.changes[0]!.f.name!.h;
+      await sync().setState({
+        accountId: null,
+        instanceId: null,
+        cursor: 0,
+        lastPushSeq: 0,
+        clockOffsetMs: -2 * 86_400_000,
+        lastSuccessAt: null,
+        status: 'idle',
+      });
+      expect(await sync().restamp(before.marks)).toBe(1);
+      const after = await sync().pending(10);
+      const c = find(after, 'decks', d.id)!;
+      const hs = new Set(Object.values(c.f).map((f) => f.h));
+      expect(hs.size).toBe(1);
+      const fresh = [...hs][0]!;
+      expect(parseHlc(fresh).ms).toBeLessThan(parseHlc(old).ms - 86_400_000);
+      expect(parseHlc(fresh).counter).toBe(0);
+      expect(c.f.name).toMatchObject({ v: 'A' });
+      // the row stays queued, with a new revision (a stale mark no longer acknowledges it)
+      expect(after.marks[0]!.rev).toBe(before.marks[0]!.rev + 1);
+      await sync().ack(before.marks);
+      expect(await sync().outboxSize()).toBe(1);
+      await sync().ack(after.marks);
+      expect(await sync().outboxSize()).toBe(0);
+    });
+
+    it('outboxMarks lists the queued rows oldest first', async () => {
+      const a = await getStore().decks.create({ parentId: null, name: 'A' });
+      const b = await getStore().decks.create({ parentId: null, name: 'B' });
+      const marks = await sync().outboxMarks();
+      expect(marks.map((m) => m.id)).toEqual([a.id, b.id]);
+      expect(marks).toEqual((await sync().pending(10)).marks);
+    });
+
+    it('remembers cards to recompute until cleared and drops vanished cards', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { cards } = await getStore().notes.create(note(deck.id), [{ ordinal: 1, key: 'f' }]);
+      const gone = newId();
+      await sync().queueRecompute([cards[0]!.id, gone, cards[0]!.id]);
+      expect(await sync().recomputeQueue()).toEqual([cards[0]!.id]);
+      await sync().clearRecompute([cards[0]!.id]);
+      expect(await sync().recomputeQueue()).toEqual([]);
+      await sync().queueRecompute([cards[0]!.id]);
+      await sync().reset();
+      expect(await sync().recomputeQueue()).toEqual([]);
+    });
+
+    it('retryQuarantine reports cards of items that now apply', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { cards } = await getStore().notes.create(note(deck.id), [{ ordinal: 1, key: 'f' }]);
+      const log = logRec(cards[0]!.id);
+      // a log whose shape is wrong is quarantined; retrying it unchanged keeps it out
+      const r = await sync().applyRemote([], [{ ...log, rating: 'x' }], []);
+      expect(r.quarantined).toBe(1);
+      expect(await sync().retryQuarantine()).toEqual({ applied: 0, cardsToRecompute: [] });
     });
 
     it('purged records disappear', async () => {

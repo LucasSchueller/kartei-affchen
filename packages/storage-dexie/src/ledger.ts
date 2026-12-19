@@ -1,6 +1,7 @@
 import { Dexie, type Table } from 'dexie';
 import {
   HlcClock,
+  formatHlc,
   SETTINGS_RECORD_ID,
   type ChangeRecord,
   type SyncedTable,
@@ -58,6 +59,7 @@ const TABLE_ORDER: readonly SyncedTable[] = [
 export const HLC_KEY = 'sync.hlc';
 export const STATE_KEY = 'sync.state';
 export const OUTBOX_SEQ_KEY = 'sync.outboxSeq';
+export const RECOMPUTE_KEY = 'sync.recompute';
 const DEVICE_KEY = 'deviceId';
 
 interface TxCtx {
@@ -295,10 +297,15 @@ export function createLedger(o: LedgerOptions): {
     return 'added';
   }
 
+  async function readQueue(): Promise<Id[]> {
+    const row = await db.meta.get(RECOMPUTE_KEY);
+    return Array.isArray(row?.value) ? (row.value as Id[]) : [];
+  }
+
   const repo: SyncRepository = {
     getState: async () => {
       const row = await db.meta.get(STATE_KEY);
-      return row ? ({ ...(row.value as SyncState) }) : null;
+      return row ? { ...(row.value as SyncState) } : null;
     },
     setState: async (s) => {
       await db.meta.put({ key: STATE_KEY, value: { ...s } });
@@ -414,7 +421,7 @@ export function createLedger(o: LedgerOptions): {
         await db.outbox.clear();
         await db.syncQuarantine.clear();
         // the HLC key stays: the clock must remain monotonic
-        await db.meta.bulkDelete([STATE_KEY, OUTBOX_SEQ_KEY]);
+        await db.meta.bulkDelete([STATE_KEY, OUTBOX_SEQ_KEY, RECOMPUTE_KEY]);
       }),
     retryQuarantine: () =>
       o.rw(async () => {
@@ -422,14 +429,67 @@ export function createLedger(o: LedgerOptions): {
         const rows = await db.syncQuarantine.toArray();
         await db.syncQuarantine.clear();
         let applied = 0;
+        const recompute = new Set<Id>();
         for (const q of rows) {
-          const r =
-            q.t === 'reviewLogs'
-              ? await applyLog(q.raw)
-              : await applyChange(c, q.raw as ChangeRecord);
-          if (r !== 'quarantined') applied++;
+          if (q.t === 'reviewLogs') {
+            const r = await applyLog(q.raw);
+            if (r !== 'quarantined') applied++;
+            if (r === 'added') recompute.add((q.raw as ReviewLog).cardId);
+          } else {
+            const r = await applyChange(c, q.raw as ChangeRecord);
+            if (r !== 'quarantined') applied++;
+            if (r === 'new' && q.t === 'cards') recompute.add(q.id);
+          }
         }
-        return applied;
+        const present = (await db.cards.bulkGet([...recompute])).flatMap((x) => (x ? [x.id] : []));
+        return { applied, cardsToRecompute: present };
+      }),
+    outboxMarks: () =>
+      o.ro(async () =>
+        (await db.outbox.orderBy('seq').toArray()).map((r) => ({ t: r.t, id: r.id, rev: r.rev })),
+      ),
+    restamp: (marks) =>
+      o.rw(async () => {
+        const c = await ctx();
+        const st = (await db.meta.get(STATE_KEY))?.value as SyncState | undefined;
+        const fresh = formatHlc({
+          ms: Math.floor(o.nowMs() + (st?.clockOffsetMs ?? 0)),
+          counter: 0,
+          node: c.deviceId,
+        });
+        const rows = await db.outbox.bulkGet(marks.map((m) => [m.t, m.id]));
+        let n = 0;
+        for (const row of rows) {
+          if (!row || row.t === 'reviewLogs') continue;
+          const rec = await getRecord(row.t, row.id);
+          if (!rec) continue;
+          const cl = { ...(await clocksOf(row.t, rec, c.deviceId)) };
+          for (const p of row.paths) cl[p] = fresh;
+          if ('updatedAt' in cl) cl.updatedAt = fresh;
+          await db.fieldClocks.put({ t: row.t, id: row.id, clocks: cl });
+          await db.outbox.put({ ...row, rev: row.rev + 1 });
+          n++;
+        }
+        return n;
+      }),
+    queueRecompute: (ids) =>
+      o.rw(async () => {
+        const cur = await readQueue();
+        await db.meta.put({ key: RECOMPUTE_KEY, value: [...new Set([...cur, ...ids])] });
+      }),
+    recomputeQueue: () =>
+      o.rw(async () => {
+        const cur = await readQueue();
+        const present = (await db.cards.bulkGet(cur)).flatMap((x) => (x ? [x.id] : []));
+        if (present.length !== cur.length)
+          await db.meta.put({ key: RECOMPUTE_KEY, value: present });
+        return present;
+      }),
+    clearRecompute: (ids) =>
+      o.rw(async () => {
+        const drop = new Set(ids);
+        const cur = (await readQueue()).filter((id) => !drop.has(id));
+        await db.meta.put({ key: RECOMPUTE_KEY, value: cur });
       }),
   };
 

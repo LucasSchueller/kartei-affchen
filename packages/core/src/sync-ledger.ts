@@ -89,8 +89,28 @@ export interface SyncRepository {
   outboxSize(): Promise<number>;
   /** Deletes clocks, outbox, quarantine and sync state (the HLC stays monotonic). */
   reset(): Promise<void>;
-  /** Tries quarantined items again; returns how many were applied. */
-  retryQuarantine(): Promise<number>;
+  /**
+   * Tries quarantined items again. `applied` counts the items that went through;
+   * `cardsToRecompute` lists locally present cards whose logs or record arrived now (the caller
+   * recomputes `schedule` as after `applyRemote`).
+   */
+  retryQuarantine(): Promise<{ applied: number; cardsToRecompute: Id[] }>;
+  /** Marks (without payload) of every outbox row, oldest first. */
+  outboxMarks(): Promise<OutboxMark[]>;
+  /**
+   * Re-stamps the field clocks of the rows' paths with one fresh HLC from the corrected clock
+   * (value unchanged), for rows the server refused as `clockAhead` (ADR 0017 section 1). The
+   * new HLC is the corrected device time with counter 0, deliberately not bound to the last HLC
+   * (which may itself lie in the future).
+   * Rows stay queued (their `rev` is bumped). Returns the number of restamped rows.
+   */
+  restamp(marks: readonly OutboxMark[]): Promise<number>;
+  /** Remembers cards whose schedule recompute failed, so a later cycle retries them. */
+  queueRecompute(ids: readonly Id[]): Promise<void>;
+  /** Cards still waiting for a recompute (failed earlier); cards that vanished are dropped. */
+  recomputeQueue(): Promise<Id[]>;
+  /** Removes cards from the recompute queue after a successful recompute. */
+  clearRecompute(ids: readonly Id[]): Promise<void>;
 }
 
 /** Id of a record of a synced table (the settings record has a fixed id). */

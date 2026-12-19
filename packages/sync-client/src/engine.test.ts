@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { recomputeSchedule } from '@kartei/scheduler';
 import { BACKOFF_CAP_MS, backoffDelay } from './backoff.js';
 import { SyncTransportError } from './transport.js';
 import { createSyncTriggers } from './triggers.js';
@@ -11,6 +12,7 @@ import {
   makeDevice,
   newServer,
   review,
+  expectedSchedule,
   seedDeck,
 } from './harness.test-util.js';
 
@@ -204,18 +206,112 @@ describe('cycle control (ADR 0017 section 12)', () => {
     expect(a.calls).toHaveLength(0);
   });
 
-  it('a record the server rejects as clockAhead stays queued and does not loop', async () => {
+  it('a record the server rejects as clockAhead is restamped and sent again once', async () => {
     const world = new World();
     const server = newServer(world);
     const a = makeDevice(world, server, { skewMs: 2 * DAY });
     // the first hello corrects the offset only after these writes were stamped two days ahead
+    const deck = await a.store.decks.create({ parentId: null, name: 'future' });
+    const out = await a.engine.syncNow();
+    expect(out).toMatchObject({ kind: 'ok', stuck: 0 });
+    expect(a.engine.getStatus().stuck).toBe(0);
+    expect(await a.store.sync.outboxSize()).toBe(0);
+    // first sync: full upload (rejected), outbox (rejected), restamped outbox row (accepted)
+    expect(a.calls.filter((c) => c.method === 'push')).toHaveLength(3);
+    const b = makeDevice(world, server);
+    await b.engine.syncNow();
+    expect((await b.store.decks.get(deck.id))?.name).toBe('future');
+  });
+
+  it('a row still rejected after the restamp stays queued and does not loop', async () => {
+    const world = new World();
+    const server = newServer(world);
+    // the offset stays below the 2 s threshold, so the restamp cannot correct anything
+    const a = makeDevice(world, server);
+    const hlcAhead = (await import('@kartei/sync-protocol')).formatHlc({
+      ms: world.t + 2 * DAY,
+      counter: 0,
+      node: await a.store.settings.getDeviceId(),
+    });
     await a.store.decks.create({ parentId: null, name: 'future' });
+    const realPush = server.push.bind(server);
+    server.push = (req) =>
+      realPush({
+        ...req,
+        changes: req.changes.map((c) => ({
+          ...c,
+          f: Object.fromEntries(Object.entries(c.f).map(([k, v]) => [k, { ...v, h: hlcAhead }])),
+        })),
+      });
     const out = await a.engine.syncNow();
     expect(out).toMatchObject({ kind: 'ok', stuck: 1 });
-    expect(a.engine.getStatus().stuck).toBe(1);
     expect(await a.store.sync.outboxSize()).toBe(1);
-    // one packet with everything, one retry packet with the stuck row only, then it gives up
-    expect(a.calls.filter((c) => c.method === 'push')).toHaveLength(2);
+    // full upload, outbox, one restamped retry, then it gives up
+    expect(a.calls.filter((c) => c.method === 'push')).toHaveLength(3);
+  });
+});
+
+describe('first sync pushes every record once', () => {
+  it('uploadAll acknowledges the outbox rows it covered', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const { cards } = await seedDeck(a, 3);
+    await review(a, cards[0]!.id, 3, world.t);
+    const total = (await a.store.sync.scanAll(null, 1000)).changes.length + 1; // plus one log
+    const queued = await a.store.sync.outboxSize();
+    expect(queued).toBeGreaterThan(0);
+    const out = await a.engine.syncNow();
+    expect(out).toMatchObject({ kind: 'ok', pushed: total });
+    expect(await a.store.sync.outboxSize()).toBe(0);
+    const items = a.calls.filter((c) => c.method === 'push').reduce((n, c) => n + c.items, 0);
+    expect(items).toBe(total);
+  });
+});
+
+describe('recompute failures and quarantine (ADR 0017 sections 2, 8)', () => {
+  it('a failed recompute is queued and retried in the next cycle', async () => {
+    const world = new World();
+    const server = newServer(world);
+    let broken = true;
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server, {
+      engine: {
+        recompute: (id, logs) => {
+          if (broken) return Promise.reject(new Error('boom'));
+          return recomputeSchedule(id, logs);
+        },
+      },
+    });
+    const { cards } = await seedDeck(a, 1);
+    await review(a, cards[0]!.id, 3, world.t);
+    await a.engine.syncNow();
+    const out = await b.engine.syncNow();
+    expect(out).toMatchObject({ kind: 'ok' });
+    expect((out as { recomputeFailures: number }).recomputeFailures).toBeGreaterThan(0);
+    expect(await b.store.sync.recomputeQueue()).toEqual([cards[0]!.id]);
+    broken = false;
+    const out2 = await b.engine.syncNow();
+    expect(out2).toMatchObject({ kind: 'ok', recomputeFailures: 0 });
+    expect(await b.store.sync.recomputeQueue()).toEqual([]);
+    expect((await b.store.cards.get(cards[0]!.id))?.schedule).toEqual(
+      await expectedSchedule(b, cards[0]!.id),
+    );
+  });
+
+  it('retries the quarantine after a successful pull and recomputes affected cards', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    await a.engine.syncNow();
+    let calls = 0;
+    const real = a.store.sync.retryQuarantine.bind(a.store.sync);
+    a.store.sync.retryQuarantine = async () => {
+      calls++;
+      return real();
+    };
+    await a.engine.syncNow();
+    expect(calls).toBe(1);
   });
 });
 

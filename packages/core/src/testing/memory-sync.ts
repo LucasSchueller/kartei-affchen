@@ -1,4 +1,4 @@
-import { HlcClock, type ChangeRecord, type SyncedTable } from '@kartei/sync-protocol';
+import { HlcClock, formatHlc, type ChangeRecord, type SyncedTable } from '@kartei/sync-protocol';
 import type { Id } from '../schema/common.js';
 import {
   CardSchema,
@@ -92,6 +92,7 @@ export function createMemorySync(host: MemorySyncHost): {
   const clocks = new Map<string, FieldClocks>();
   const outbox = new Map<string, OutboxRow>();
   const quarantine: QuarantineRow[] = [];
+  const recomputeQueue = new Set<Id>();
   let state: SyncState | null = null;
   let outboxSeq = 0;
   let quarantineN = 0;
@@ -276,18 +277,71 @@ export function createMemorySync(host: MemorySyncHost): {
       clocks.clear();
       outbox.clear();
       quarantine.length = 0;
+      recomputeQueue.clear();
       state = null;
       return Promise.resolve();
     },
     retryQuarantine: () => {
       const rows = quarantine.splice(0);
       let applied = 0;
+      const recompute = new Set<Id>();
       for (const q of rows) {
-        const r = q.t === 'reviewLogs' ? applyLog(q.raw) : applyChange(q.raw as ChangeRecord);
-        if (r !== 'quarantined') applied++;
+        if (q.t === 'reviewLogs') {
+          const r = applyLog(q.raw);
+          if (r !== 'quarantined') applied++;
+          if (r === 'added') recompute.add((q.raw as ReviewLog).cardId);
+        } else {
+          const r = applyChange(q.raw as ChangeRecord);
+          if (r !== 'quarantined') applied++;
+          if (r === 'new' && q.t === 'cards') recompute.add(q.id);
+        }
       }
       if (applied > 0) host.changed();
-      return Promise.resolve(applied);
+      return Promise.resolve({
+        applied,
+        cardsToRecompute: [...recompute].filter((id) => host.get('cards', id)),
+      });
+    },
+    outboxMarks: () =>
+      Promise.resolve(
+        [...outbox.values()]
+          .sort((a, b) => a.seq - b.seq)
+          .map((r) => ({ t: r.t, id: r.id, rev: r.rev })),
+      ),
+    restamp: (marks) => {
+      let n = 0;
+      const fresh = formatHlc({
+        ms: host.now() + (state?.clockOffsetMs ?? 0),
+        counter: 0,
+        node: host.deviceId(),
+      });
+      for (const m of marks) {
+        const row = outbox.get(key(m.t, m.id));
+        if (!row || row.t === 'reviewLogs') continue;
+        const rec = host.get(row.t, row.id);
+        if (!rec) continue;
+        const cl = { ...recordClocks(row.t, rec) };
+        for (const p of row.paths) cl[p] = fresh;
+        if ('updatedAt' in cl) cl.updatedAt = fresh;
+        clocks.set(key(row.t, row.id), cl);
+        row.rev++;
+        n++;
+      }
+      return Promise.resolve(n);
+    },
+    queueRecompute: (ids) => {
+      for (const id of ids) recomputeQueue.add(id);
+      return Promise.resolve();
+    },
+    recomputeQueue: () => {
+      const present = [...recomputeQueue].filter((id) => host.get('cards', id));
+      recomputeQueue.clear();
+      for (const id of present) recomputeQueue.add(id);
+      return Promise.resolve(present);
+    },
+    clearRecompute: (ids) => {
+      for (const id of ids) recomputeQueue.delete(id);
+      return Promise.resolve();
     },
   };
   return { ledger, repo };
