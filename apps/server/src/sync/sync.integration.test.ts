@@ -187,6 +187,27 @@ describe('ADR 0017 sections 6, 8: push and pull', () => {
     expect(seen).toBe(all.body.changes.length + all.body.logs.length);
   });
 
+  it('strips local-only fields (schedule/*) from pushed changes', async () => {
+    const t = NOW;
+    const r = await push(alice.cookie, DEV_A, [
+      {
+        t: 'cards',
+        id: id(61),
+        f: {
+          deckId: { h: hlc(t), v: id(5) },
+          'schedule/due': { h: hlc(t, 1), v: 'x' },
+          schedule: { h: hlc(t, 2), v: { a: 1 } },
+        },
+      },
+      { t: 'cards', id: id(62), f: { 'schedule/due': { h: hlc(t, 3), v: 'y' } } },
+    ]);
+    expect(r.status).toBe(200);
+    const all = await pull(alice.cookie, DEV_B, 0, 1000);
+    const c61 = all.body.changes.find((c) => c.id === id(61));
+    expect(Object.keys(c61?.f ?? {})).toEqual(['deckId']);
+    expect(all.body.changes.find((c) => c.id === id(62))).toBeUndefined();
+  });
+
   it('a double push is idempotent: no new server_seq, logs not duplicated', async () => {
     const change = note(41, { tags: { h: hlc(NOW, 5), v: ['x'] } });
     const first = (await push(alice.cookie, DEV_A, [change], [log(42)]))

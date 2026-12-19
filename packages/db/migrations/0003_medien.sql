@@ -24,6 +24,7 @@ CREATE TABLE "media_uploads" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"busy_until" timestamp with time zone,
+	"lease_id" uuid,
 	CONSTRAINT "media_uploads_user_id_hash_pk" PRIMARY KEY("user_id","hash"),
 	CONSTRAINT "media_uploads_hash_hex" CHECK ("media_uploads"."hash" ~ '^[0-9a-f]{64}$'),
 	CONSTRAINT "media_uploads_length_positive" CHECK ("media_uploads"."length" > 0)
