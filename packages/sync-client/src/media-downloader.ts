@@ -1,5 +1,5 @@
 import type { Id, MediaRepository } from '@kartei/core';
-import type { MediaClientOptions } from './media-uploader.js';
+import { withAccountHeader, type MediaClientOptions } from './media-uploader.js';
 
 const PREFETCH_LIMIT = 10_000;
 
@@ -30,7 +30,10 @@ export function createMediaDownloader(
     if (!media) return 'not_on_server';
     let res: Response;
     try {
-      res = await o.fetch(`${o.baseUrl}/api/media/${media.hash}`, { method: 'GET' });
+      res = await o.fetch(
+        `${o.baseUrl}/api/media/${media.hash}`,
+        withAccountHeader(o.accountId, { method: 'GET' }),
+      );
     } catch {
       return 'offline';
     }

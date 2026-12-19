@@ -57,7 +57,13 @@ const send = (
         host: '127.0.0.1',
         method,
         path: url,
-        headers: { origin: BASE, cookie: user.cookie, 'tus-resumable': '1.0.0', ...headers },
+        headers: {
+          origin: BASE,
+          cookie: user.cookie,
+          'x-sync-account': user.id,
+          'tus-resumable': '1.0.0',
+          ...headers,
+        },
       },
       (res) => {
         res.resume();

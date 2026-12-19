@@ -45,7 +45,7 @@ export function SyncProvider({
       return undefined;
     }
     requestPersistentStorage();
-    const media = createWebMedia({ store, onIssue: setMediaIssue });
+    const media = createWebMedia({ store, accountId: userId, onIssue: setMediaIssue });
     setMediaEnsure(store, (id) => media.downloader.ensure(id));
     const created = createSyncEngine({
       store,

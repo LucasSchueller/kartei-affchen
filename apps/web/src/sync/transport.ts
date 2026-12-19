@@ -1,7 +1,12 @@
-import { SyncTransportError, type SyncTransport } from '@kartei/sync-client';
+import {
+  SyncTransportError,
+  type SyncRequestContext,
+  type SyncTransport,
+} from '@kartei/sync-client';
 import {
   HelloResponseSchema,
   PushResponseSchema,
+  SYNC_ACCOUNT_HEADER,
   SYNC_PROTOCOL_HEADER,
   SYNC_PROTOCOL_VERSION,
 } from '@kartei/sync-protocol';
@@ -26,6 +31,16 @@ const PullSchema = PullShape as unknown as ZodType<PullResponse>;
 
 export type SyncFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
+/** The `error` code of a failed answer (never the whole body). */
+async function errorCode(res: Response): Promise<string | undefined> {
+  try {
+    const body = (await res.json()) as { error?: unknown };
+    return typeof body.error === 'string' ? body.error : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Fetch transport for `/api/sync/*` (ADR 0017 sections 6, 12). Same-origin cookie auth; the
  * browser adds `Origin` to POSTs itself, which satisfies the CSRF guard. Failures become
@@ -33,21 +48,34 @@ export type SyncFetch = (input: string, init?: RequestInit) => Promise<Response>
  * network failures and unreadable answers. Messages never contain request or response bodies.
  */
 export function createFetchTransport(fetchFn: SyncFetch = (i, o) => fetch(i, o)): SyncTransport {
-  async function call<T>(path: string, schema: ZodType<T>, init: RequestInit): Promise<T> {
+  async function call<T>(
+    path: string,
+    schema: ZodType<T>,
+    init: RequestInit,
+    ctx: SyncRequestContext,
+  ): Promise<T> {
     let res: Response;
     try {
       res = await fetchFn(path, {
         ...init,
         credentials: 'same-origin',
+        ...(ctx.signal ? { signal: ctx.signal } : {}),
         headers: {
           ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
           [SYNC_PROTOCOL_HEADER]: String(SYNC_PROTOCOL_VERSION),
+          [SYNC_ACCOUNT_HEADER]: ctx.accountId,
         },
       });
     } catch {
       throw new SyncTransportError('network error');
     }
-    if (!res.ok) throw new SyncTransportError(`sync request failed (${res.status})`, res.status);
+    if (!res.ok) {
+      throw new SyncTransportError(
+        `sync request failed (${res.status})`,
+        res.status,
+        await errorCode(res),
+      );
+    }
     let body: unknown;
     try {
       body = await res.json();
@@ -60,11 +88,16 @@ export function createFetchTransport(fetchFn: SyncFetch = (i, o) => fetch(i, o))
   }
 
   return {
-    hello: (r) =>
-      call('/api/sync/hello', HelloResponseSchema, { method: 'POST', body: JSON.stringify(r) }),
-    push: (r) =>
-      call('/api/sync/push', PushResponseSchema, { method: 'POST', body: JSON.stringify(r) }),
-    pull: (cursor, limit, deviceId) =>
+    hello: (r, ctx) =>
+      call(
+        '/api/sync/hello',
+        HelloResponseSchema,
+        { method: 'POST', body: JSON.stringify(r) },
+        ctx,
+      ),
+    push: (r, ctx) =>
+      call('/api/sync/push', PushResponseSchema, { method: 'POST', body: JSON.stringify(r) }, ctx),
+    pull: (cursor, limit, deviceId, ctx) =>
       call(
         `/api/sync/pull?${new URLSearchParams({
           cursor: String(cursor),
@@ -73,6 +106,7 @@ export function createFetchTransport(fetchFn: SyncFetch = (i, o) => fetch(i, o))
         }).toString()}`,
         PullSchema,
         { method: 'GET' },
+        ctx,
       ),
   };
 }

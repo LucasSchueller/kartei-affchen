@@ -1,6 +1,6 @@
-import { SYNC_PROTOCOL_VERSION } from '@kartei/sync-protocol';
+import { SYNC_ACCOUNT_HEADER, SYNC_PROTOCOL_VERSION } from '@kartei/sync-protocol';
 import { SyncServerError, type MemorySyncServer } from '@kartei/sync-protocol/testing';
-import { SyncTransportError, type SyncTransport } from './transport.js';
+import { SyncTransportError, type SyncRequestContext, type SyncTransport } from './transport.js';
 import type { Timers } from './timers.js';
 
 export interface MemoryTransportOptions {
@@ -10,6 +10,11 @@ export interface MemoryTransportOptions {
   protocolVersion?: number;
   /** Called with the method name before each call (for counting). */
   onCall?: (method: 'hello' | 'push' | 'pull', itemCount: number) => void;
+  /**
+   * User id of the simulated session cookie. If set and different from the account the client
+   * sends, the call fails with 409 `accountMismatch` like the real server.
+   */
+  sessionAccount?: () => string;
 }
 
 /** In-process transport over a {@link MemorySyncServer} with the real status codes. */
@@ -17,20 +22,24 @@ export function createMemoryTransport(
   server: MemorySyncServer,
   opts: MemoryTransportOptions = {},
 ): SyncTransport {
-  const gate = (method: 'hello' | 'push' | 'pull', n: number): void => {
+  const gate = (method: 'hello' | 'push' | 'pull', n: number, ctx?: SyncRequestContext): void => {
     opts.onCall?.(method, n);
     if (opts.offline?.()) throw new SyncTransportError('network down');
+    if (ctx?.signal?.aborted) throw new SyncTransportError('aborted');
+    const session = opts.sessionAccount?.();
+    if (session !== undefined && session !== ctx?.accountId)
+      throw new SyncTransportError('account mismatch', 409, 'accountMismatch');
     const v = opts.protocolVersion ?? SYNC_PROTOCOL_VERSION;
     if (v < SYNC_PROTOCOL_VERSION - 1 || v > SYNC_PROTOCOL_VERSION)
       throw new SyncTransportError('upgrade required', 426);
   };
   return {
-    hello: (r) => {
-      gate('hello', 0);
+    hello: (r, ctx) => {
+      gate('hello', 0, ctx);
       return Promise.resolve(server.hello(r));
     },
-    push: (r) => {
-      gate('push', r.changes.length + r.logs.length);
+    push: (r, ctx) => {
+      gate('push', r.changes.length + r.logs.length, ctx);
       try {
         return Promise.resolve(server.push(r));
       } catch (e) {
@@ -38,8 +47,8 @@ export function createMemoryTransport(
         throw e;
       }
     },
-    pull: (cursor, limit, deviceId) => {
-      gate('pull', 0);
+    pull: (cursor, limit, deviceId, ctx) => {
+      gate('pull', 0, ctx);
       return Promise.resolve(server.pull(cursor, limit, deviceId));
     },
   };
@@ -161,6 +170,8 @@ export interface FakeTusOptions {
   abortPatch?: (info: { hash: string; offset: number; length: number }) => number | undefined;
   /** While true every request fails like a lost connection. */
   offline?: () => boolean;
+  /** User id of the simulated session; a request for another account gets 409. */
+  sessionAccount?: () => string;
 }
 
 export interface FakeTusServer {
@@ -192,6 +203,10 @@ export function createFakeTusServer(opts: FakeTusOptions = {}): FakeTusServer {
     ).pathname;
     const method = init.method ?? 'GET';
     const h = new Headers(init.headers);
+    const claimed = h.get(SYNC_ACCOUNT_HEADER);
+    if (!claimed) return reply(400, {}, 'accountHeaderRequired');
+    if (opts.sessionAccount && opts.sessionAccount() !== claimed)
+      return reply(409, {}, 'accountMismatch');
     const entry: FakeTusServer['log'][number] = { method, path };
     s.log.push(entry);
     const hash = /^\/api\/media\/(?:uploads\/)?([0-9a-f]{64})$/.exec(path)?.[1];

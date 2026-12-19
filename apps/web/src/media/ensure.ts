@@ -4,6 +4,30 @@ import type { KarteiStore } from '@kartei/core';
 export type EnsureResult = 'ok' | 'not_on_server' | 'offline';
 export type EnsureMedia = (id: string) => Promise<EnsureResult>;
 
+/** A blob fetch that takes longer shows "not available" and is tried again on the next ensure. */
+export const MEDIA_FETCH_TIMEOUT_MS = 20_000;
+
+/** Like `ensure`, but gives up after `ms` with `offline` (the fetch itself is cut off elsewhere). */
+export function ensureWithTimeout(
+  ensure: EnsureMedia,
+  id: string,
+  ms = MEDIA_FETCH_TIMEOUT_MS,
+): Promise<EnsureResult> {
+  return new Promise<EnsureResult>((resolve, reject) => {
+    const timer = setTimeout(() => resolve('offline'), ms);
+    ensure(id).then(
+      (r) => {
+        clearTimeout(timer);
+        resolve(r);
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        reject(e instanceof Error ? e : new Error(String(e)));
+      },
+    );
+  });
+}
+
 const ensures = new WeakMap<KarteiStore, EnsureMedia>();
 const listeners = new Set<() => void>();
 
