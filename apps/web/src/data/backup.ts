@@ -5,6 +5,11 @@ export function backupFileName(at: Date = new Date()): string {
   return `kartei-affchen-sicherung-${day}.lernpaket`;
 }
 
+/** `kartei-affchen-<stapel|alles>-JJJJ-MM-TT.lernpaket` for a shared package (plan M4 F12). */
+export function exportFileName(scope: 'stapel' | 'alles', at: Date = new Date()): string {
+  return backupFileName(at).replace('-sicherung-', `-${scope}-`);
+}
+
 /**
  * `shared` / `downloaded`: the file left the app. `cancelled`: the share sheet was closed.
  * `needsGesture`: the browser wants a fresh tap before it opens the share sheet (the export took

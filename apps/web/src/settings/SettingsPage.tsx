@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import { AccountSection } from '../account/AccountSection';
-import { BackupSection } from '../data/BackupSection';
 import { StoragePersistence } from '../offline/StoragePersistence';
 import { MascotToggle } from '../theme/mascot';
 import { ThemeToggle } from '../theme/ThemeToggle';
@@ -24,12 +23,18 @@ export function SettingsPage() {
         </div>
         <StoragePersistence />
       </div>
-      <div className="ka-glass flex flex-col gap-4 p-4">
-        <BackupSection />
-      </div>
       <AccountSection />
       <h3 className="text-lg font-semibold">{t('settings.more')}</h3>
       <ul className="flex flex-col gap-2">
+        <li>
+          <Link to="/daten" className="ka-card flex items-center gap-3 p-4 no-underline">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium">{t('settings.data')}</span>
+              <span className="text-sm text-muted">{t('settings.dataHint')}</span>
+            </span>
+            <Icon name="chevron" />
+          </Link>
+        </li>
         <li>
           <Link to="/presets" className="ka-card flex items-center gap-3 p-4 no-underline">
             <span className="flex min-w-0 flex-1 flex-col">

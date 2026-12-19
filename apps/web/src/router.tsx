@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, TabBar } from '@kartei/ui';
+import { DataPage } from './data/DataPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { DeckPage } from './decks/DeckPage';
 import { withBoundary } from './errors/withBoundary';
@@ -126,6 +127,12 @@ const settingsRoute = createRoute({
   component: withBoundary('settings', SettingsPage),
 });
 
+const dataRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/daten',
+  component: withBoundary('data', DataPage),
+});
+
 const sourcesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/quellen',
@@ -198,6 +205,7 @@ const routeTree = rootRoute.addChildren([
   editNoteRoute,
   studyRoute,
   settingsRoute,
+  dataRoute,
   sourcesRoute,
   presetsRoute,
   presetRoute,

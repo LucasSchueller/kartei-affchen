@@ -664,7 +664,9 @@
     "sourcesHint": "Bücher und Skripte, auf die Karten verweisen",
     "legal": "Rechtliches",
     "impressum": "Impressum",
-    "datenschutz": "Datenschutzerklärung"
+    "datenschutz": "Datenschutzerklärung",
+    "data": "Daten",
+    "dataHint": "Importieren, exportieren und sichern"
   },
   "account": {
     "backToSettings": "Zurück zu den Einstellungen",
@@ -954,6 +956,142 @@
       "conflict": "Die Daten stehen im Widerspruch zu vorhandenen Daten.",
       "network": "Die Verbindung ist ausgefallen.",
       "unknown": "Der Import ist fehlgeschlagen. Bitte noch einmal versuchen."
+    },
+    "title": "Datei importieren",
+    "titleRestore": "Sicherung wiederherstellen",
+    "pickHint": "Wähle eine .apkg-, .colpkg- oder .lernpaket-Datei. Es wird erst etwas gespeichert, wenn du den Import startest.",
+    "pickRestoreHint": "Wähle eine Sicherungsdatei mit der Endung .lernpaket.",
+    "pickFile": "Datei",
+    "analysing": "Datei wird geprüft …",
+    "restoreLabel": "Sicherung wiederherstellen",
+    "notABackup": "Diese Datei ist keine Sicherung.",
+    "count": {
+      "decks": "Stapel",
+      "notes": "Notizen",
+      "cards": "Karten",
+      "logs": "Bewertungen",
+      "media": "Medien"
+    },
+    "space": "Platzbedarf: etwa {{size}} MB",
+    "options": "Optionen",
+    "option": {
+      "parent": "Alles unter dem Elternstapel „Anki-Import“ ablegen",
+      "keepLocal": "Lokale Änderungen behalten"
+    },
+    "start": "Importieren",
+    "startRestore": "Wiederherstellen",
+    "backupFirst": {
+      "body": "Es sind schon Daten auf diesem Gerät. Möchtest du vorher eine Sicherung machen?",
+      "now": "Vorher sichern",
+      "skip": "Ohne Sicherung weiter"
+    },
+    "starting": "Import startet …",
+    "phase": {
+      "read": "Datei wird gelesen …",
+      "analyse": "Inhalt wird geprüft …",
+      "media": "Medien werden gespeichert …",
+      "notes": "{{done}} von {{total}} Notizen gespeichert …",
+      "finish": "Import wird abgeschlossen …"
+    },
+    "keepOpen": "Bitte lass die App geöffnet, bis der Import fertig ist.",
+    "cancelling": "Import wird abgebrochen …",
+    "stopped": "Der Import wurde abgebrochen.",
+    "again": "Noch einmal importieren",
+    "otherFile": "Andere Datei wählen",
+    "close": "Schließen",
+    "report": {
+      "title": "Importbericht",
+      "titleAborted": "Importbericht (abgebrochen)",
+      "done": "Der Import ist fertig.",
+      "aborted": "Der Import wurde abgebrochen. Schon gespeicherte Daten bleiben erhalten.",
+      "nothing": "Es gab nichts zu übernehmen.",
+      "copy": "Bericht kopieren",
+      "copied": "Bericht kopiert.",
+      "copyFailed": "Das Kopieren hat nicht geklappt.",
+      "notesCreated": "Notizen neu",
+      "notesUpdated": "Notizen aktualisiert",
+      "notesUnchanged": "Notizen unverändert",
+      "notesConflicts": "Notizen mit Konflikt, lokale Fassung behalten",
+      "notesSkippedDeleted": "Notizen übersprungen, lokal gelöscht",
+      "notesSkippedInvalid": "Notizen übersprungen, ungültig",
+      "notesSkippedDeckDeleted": "Notizen übersprungen, Stapel gelöscht",
+      "cardsCreated": "Karten neu",
+      "cardsRestored": "Karten wiederhergestellt",
+      "cardsRemoved": "Karten entfernt",
+      "logsAdded": "Bewertungen neu",
+      "logsExisting": "Bewertungen schon vorhanden",
+      "logsDiscarded": "Bewertungen verworfen",
+      "decksCreated": "Stapel neu",
+      "decksUpdated": "Stapel aktualisiert",
+      "unsupported": {
+        "glossary": "Glossareinträge nicht übernommen",
+        "orphanCards": "Karten ohne Notiz nicht übernommen",
+        "orphanLogs": "Bewertungen ohne Karte nicht übernommen",
+        "deletedNotes": "Gelöschte Notizen nicht übernommen",
+        "notesWithoutImage": "Notizen ohne Bild nicht übernommen",
+        "links": "Verknüpfungen nicht übernommen"
+      }
+    },
+    "hint": {
+      "unknownNotetype_one": "{{count}} Notiz mit unbekanntem Notiztyp",
+      "unknownNotetype_other": "{{count}} Notizen mit unbekanntem Notiztyp",
+      "fallbackNotes_one": "{{count}} Notiz wird als einfache Karten übernommen",
+      "fallbackNotes_other": "{{count}} Notizen werden als einfache Karten übernommen",
+      "imageOcclusionFallback_one": "{{count}} Bildverdeckung wird als einfache Karte übernommen",
+      "imageOcclusionFallback_other": "{{count}} Bildverdeckungen werden als einfache Karten übernommen",
+      "imageOcclusionShapesLeftOut_one": "{{count}} Form der Bildverdeckung wird ausgelassen",
+      "imageOcclusionShapesLeftOut_other": "{{count}} Formen der Bildverdeckung werden ausgelassen",
+      "skippedNoCards_one": "{{count}} Notiz ohne Karten wird übersprungen",
+      "skippedNoCards_other": "{{count}} Notizen ohne Karten werden übersprungen",
+      "skippedError_one": "{{count}} Notiz lässt sich nicht lesen und wird übersprungen",
+      "skippedError_other": "{{count}} Notizen lassen sich nicht lesen und werden übersprungen",
+      "mediaMissing_one": "{{count}} Medium fehlt in der Datei",
+      "mediaMissing_other": "{{count}} Medien fehlen in der Datei",
+      "mediaSvg_one": "{{count}} SVG-Grafik wird nicht übernommen",
+      "mediaSvg_other": "{{count}} SVG-Grafiken werden nicht übernommen",
+      "stateWithoutHistory_one": "{{count}} Karte hat einen Lernstand ohne Verlauf und startet neu",
+      "stateWithoutHistory_other": "{{count}} Karten haben einen Lernstand ohne Verlauf und starten neu",
+      "formattingSimplified_one": "{{count}} Notiz verliert etwas Formatierung",
+      "formattingSimplified_other": "{{count}} Notizen verlieren etwas Formatierung",
+      "mediaDiscarded_one": "{{count}} Medium wird verworfen",
+      "mediaDiscarded_other": "{{count}} Medien werden verworfen",
+      "unsupportedContent_one": "{{count}} Eintrag wird nicht unterstützt und ausgelassen",
+      "unsupportedContent_other": "{{count}} Einträge werden nicht unterstützt und ausgelassen"
     }
+  },
+  "data": {
+    "title": "Daten",
+    "import": {
+      "title": "Importieren",
+      "hint": "Karten aus Anki (.apkg, .colpkg) oder aus einem Lernpaket übernehmen.",
+      "open": "Datei importieren",
+      "last": "Letzter Import am {{date}}"
+    },
+    "export": {
+      "title": "Exportieren",
+      "hint": "Stapel als Lernpaket weitergeben, mit oder ohne Lernstand.",
+      "open": "Lernpaket erstellen"
+    },
+    "restore": {
+      "title": "Wiederherstellen",
+      "hint": "Eine Sicherungsdatei einlesen. Vorhandene Daten bleiben erhalten.",
+      "open": "Sicherung wiederherstellen"
+    }
+  },
+  "export": {
+    "title": "Lernpaket erstellen",
+    "scope": "Was soll hinein?",
+    "scopeAll": "Alles",
+    "scopeDeck": "Ein Stapel",
+    "deck": "Stapel",
+    "deckHint": "Unterstapel kommen mit.",
+    "withProgress": "Mit Lernstand",
+    "withProgressHint": "Der Lernstand der Karten wird mitgegeben. Gut für ein eigenes zweites Gerät.",
+    "withoutProgressHint": "Nur Inhalte. Die Person, die das Paket bekommt, fängt neu an.",
+    "start": "Erstellen",
+    "preparing": "Lernpaket wird vorbereitet …",
+    "ready": "Die Datei ist fertig.",
+    "done": "Lernpaket erstellt.",
+    "failed": "Das Lernpaket konnte nicht erstellt werden. Bitte noch einmal versuchen."
   }
 }
