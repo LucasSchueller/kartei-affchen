@@ -3,11 +3,8 @@
  * names the ADR case it covers. Imports run through `applyImport` into the memory store, so
  * the checks are on what a user would actually get.
  */
-import { createHash } from 'node:crypto';
-import { builtinCardTypes, createRegistry } from '@kartei/card-types';
-import { DEFAULT_SETTINGS, cardIdFor, mediaIdFor, type KarteiStore, type Note } from '@kartei/core';
-import { createMemoryStore } from '@kartei/core/testing';
-import { applyImport, type ApplyImportOptions, type ImportBundle } from '@kartei/format';
+import { cardIdFor, type KarteiStore, type Note } from '@kartei/core';
+import { applyImport, type ImportBundle } from '@kartei/format';
 import { recomputeSchedule } from '@kartei/scheduler';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readAnkiPackage, type AnkiCollection } from '../index.js';
@@ -16,7 +13,6 @@ import {
   buildRichFixtures,
   DECK,
   NOTE,
-  NT,
   RICH_VARIANTS,
   type RichVariantName,
 } from '../testing/fixtures.rich.js';
@@ -28,48 +24,8 @@ import {
   noteExternalId,
   noteIdFor,
   templateExternalId,
-  type MediaResolver,
 } from './index.js';
-
-const NOW = new Date('2030-03-01T08:00:00.000Z');
-const DAY = { timezone: 'Europe/Berlin', dayStartHour: 4 };
-
-/** Fake of the worker resolver: id from the SHA-256 of the bytes, SVG refused, counts calls. */
-function resolverFor(c: AnkiCollection): MediaResolver & { calls: string[] } {
-  const calls: string[] = [];
-  return {
-    calls,
-    resolve(name) {
-      calls.push(name);
-      const bytes = c.media.get(name);
-      if (!bytes || /\.svg$/i.test(name)) return Promise.resolve(null);
-      const hash = createHash('sha256').update(bytes).digest('hex');
-      const mime = name.endsWith('.mp3') ? 'audio/mpeg' : 'image/png';
-      return Promise.resolve({ mediaId: mediaIdFor(hash), mime });
-    },
-  };
-}
-
-const map = (c: AnkiCollection) => mapAnkiCollection(c, { media: resolverFor(c), now: () => NOW });
-
-function opts(): ApplyImportOptions {
-  return {
-    dayFrame: DAY,
-    registry: createRegistry(builtinCardTypes()),
-    settingsFor: () => DEFAULT_SETTINGS,
-    now: () => NOW,
-  };
-}
-
-const newStore = (): KarteiStore => createMemoryStore(() => NOW);
-
-async function dump(store: KarteiStore) {
-  const r = store.exportReader;
-  const notes = await r.pageNotes(null, 10_000);
-  const cards = await r.listCardsByNotes(notes.map((n) => n.id));
-  const logs = await r.pageLogs(null, 100_000);
-  return { notes, cards, logs, decks: await r.listDecks() };
-}
+import { dump, map, newStore, NOW, opts, resolverFor } from './testing.js';
 
 const byExt = (notes: readonly Note[], ext: string): Note => {
   const n = notes.find((x) => x.externalId === ext);
@@ -93,19 +49,21 @@ describe.each(VARIANTS.filter((v) => v !== 'apkg-dummy-only'))('basic package %s
     });
   });
 
-  it('maps every non-occlusion note and imports without invalid notes (ADR 0015 section 2)', async () => {
+  it('maps every note and imports without invalid notes (ADR 0015 sections 2 and 5)', async () => {
     const { bundle, stats } = await map(col);
+    // The image of the occlusion notes is no decodable picture here: they keep their cards the
+    // fallback way, one basic note per Anki card.
     expect(stats.notes).toMatchObject({
       basic: 5,
       cloze: 2,
-      fallback: 0,
-      skippedImageOcclusion: 2,
+      fallback: 5,
+      imageOcclusion: 0,
       errors: 0,
       skippedError: 0,
     });
     const store = newStore();
     const report = await applyImport(bundle, store.importWriter, opts());
-    expect(report.notes).toMatchObject({ created: 7, skippedInvalid: 0 });
+    expect(report.notes).toMatchObject({ created: 12, skippedInvalid: 0 });
     const reversed = bundleNote(bundle, noteExternalId('g-rev-1'));
     expect(reversed.note.fields).toMatchObject({ reverse: true });
     expect(reversed.cards?.map((c) => c.key)).toEqual(['fwd', 'rev']);
@@ -188,7 +146,8 @@ describe.each(RICH_VARIANTS)('rich package %s', (variant: RichVariantName) => {
     const guid2 = guidOf(col, NOTE.threeTemplatesNoExample);
     expect(db.notes.filter((n) => n.externalId?.startsWith(`anki:${guid2}:`))).toHaveLength(2);
     expect(stats.fallbackByNotetype['Vokabel mit drei Richtungen']).toBe(2);
-    expect(stats.notes.fallback).toBe(5);
+    // Plus the two add-on notes whose mask file cannot be read (F7b).
+    expect(stats.notes.fallback).toBe(7);
   });
 
   it('maps the history of each fallback template to its own card', async () => {
@@ -481,12 +440,6 @@ describe.each(RICH_VARIANTS)('rich package %s', (variant: RichVariantName) => {
     };
     const { bundle: b } = await map(changed);
     expect(bundleNote(b, ext(NOTE.review)).note.deckId).toBe(deckIdFor(DECK.cell));
-  });
-
-  it('counts image occlusion notes as not yet imported (F7b)', () => {
-    expect(stats.notes.skippedImageOcclusion).toBe(8);
-    expect(bundle.notes.some((n) => n.note.externalId?.includes('g-io'))).toBe(false);
-    expect(col.notetypes.find((n) => n.id === NT.occlusionAddon)).toBeDefined();
   });
 
   it('can put all root decks below one parent', async () => {

@@ -44,12 +44,36 @@ export interface AnkiMappingStats {
     skippedNoCards: number;
     /** Anki notes of an unknown notetype. */
     skippedNoNotetype: number;
-    /** Image occlusion notes, mapped by F7b; until then not imported. */
-    skippedImageOcclusion: number;
+    /** Image occlusion notes created (native notes and merged add-on groups). */
+    imageOcclusion: number;
     /** Regular mapping failed, the note went the fallback way. */
     errors: number;
     /** Even the fallback failed: the note is missing. */
     skippedError: number;
+  };
+  /** Image occlusion details (ADR 0015 section 5). */
+  io: {
+    /** Native notes taken over as image occlusion. */
+    native: number;
+    /** Add-on groups merged into one note each, and the Anki notes they came from. */
+    addonGroups: number;
+    addonNotes: number;
+    /** Masks created. */
+    shapes: number;
+    /** Text labels (no occlusion) left out. */
+    textSkipped: number;
+    /** Shapes left out: unknown kind (path, line …), invalid or too small. */
+    unsupportedShapes: number;
+    /** Rotated or skewed shapes turned into polygons. */
+    rotated: number;
+    /** Native notes with pixel coordinates (converted to fractions). */
+    pixelNotes: number;
+    /** Masks with a coordinate outside the image (clamped). */
+    clamped: number;
+    /** Add-on groups whose mask file could not be read. */
+    svgUnreadable: number;
+    /** Occlusion notes (native) or add-on notes that went the fallback way. */
+    fallback: number;
   };
   /** Anki notes that went the fallback way, per notetype name. */
   fallbackByNotetype: Record<string, number>;

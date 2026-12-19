@@ -3,7 +3,14 @@ import type { ImportBundle } from '@kartei/format';
 import { classifyNotetype, type NotetypeClass } from './classify.js';
 import { mapDecks } from './decks.js';
 import { ANKI_DEFAULT_DECK_ID } from './ids.js';
-import { FieldConverter, mapNote, type NoteContext } from './notes.js';
+import {
+  addonFallback,
+  mapAddonGroup,
+  parseAddonId,
+  addonFieldIndexes,
+  type AddonMember,
+} from './io-enhanced.js';
+import { FieldConverter, MediaResolveError, mapNote, type NoteContext } from './notes.js';
 import { emptyRevlogStats } from './revlog.js';
 import type { AnkiMappingStats, MapAnkiOptions } from './types.js';
 
@@ -22,10 +29,15 @@ export { classifyNotetype, type NotetypeClass } from './classify.js';
 export { REVIEW_TAG, MediaResolveError } from './notes.js';
 export { mapRevlog, type LogImportMeta, type RevlogStats } from './revlog.js';
 export { renderTemplate, templateRefs } from './template.js';
+export { parseOcclusions, nativeGroupId, type OcclusionShape } from './io-native.js';
+export { addonExternalId, addonGroupId, parseAddonId, type AddonId } from './io-enhanced.js';
+export { readMaskItems, SvgError } from './svg-shapes.js';
 
 function emptyStats(): AnkiMappingStats {
   return {
-    notes: { total: 0, basic: 0, cloze: 0, fallback: 0, skippedNoCards: 0, skippedNoNotetype: 0, skippedImageOcclusion: 0, errors: 0, skippedError: 0 },
+    notes: { total: 0, basic: 0, cloze: 0, fallback: 0, skippedNoCards: 0, skippedNoNotetype: 0, imageOcclusion: 0, errors: 0, skippedError: 0 },
+    io: { native: 0, addonGroups: 0, addonNotes: 0, shapes: 0, textSkipped: 0, unsupportedShapes: 0,
+      rotated: 0, pixelNotes: 0, clamped: 0, svgUnreadable: 0, fallback: 0 },
     fallbackByNotetype: {},
     cards: { total: 0, mapped: 0, empty: 0, suspended: 0, flagged: 0, buriedIgnored: 0, stateWithoutHistory: 0,
       newWithHistory: 0, fromFilteredDeck: 0, otherDeck: 0, deckMissing: 0 },
@@ -103,7 +115,7 @@ export async function mapAnkiCollection(
   const used = new Set<number>();
   for (const note of c.notes) {
     const cls = classes.get(note.notetypeId);
-    if (!cls || cls.kind === 'imageOcclusion' || cls.kind === 'imageOcclusionAddon') continue;
+    if (!cls) continue;
     for (const card of cardsByNote.get(note.id) ?? []) used.add(effective.get(card.id) as number);
   }
   const deckMap = mapDecks(decks, used, at, o.rootDeck);
@@ -129,15 +141,57 @@ export async function mapAnkiCollection(
 
   const notes: ImportBundle['notes'] = [];
   const sorted = [...c.notes].sort((a, b) => a.id - b.id);
+
+  // Add-on occlusion notes of one `<uuid>` become one note (ADR 0015 section 5).
+  const addonGroups = new Map<string, AddonMember[]>();
+  const addonKey = new Map<number, string>();
+  for (const note of sorted) {
+    const nt = notetypes.get(note.notetypeId);
+    if (!nt || classes.get(nt.id)?.kind !== 'imageOcclusionAddon') continue;
+    const cards = cardsByNote.get(note.id) ?? [];
+    const idOrd = addonFieldIndexes(nt).id;
+    const id = idOrd === undefined ? null : parseAddonId(note.fields[idOrd] ?? '');
+    if (!id || cards.length === 0) continue;
+    const key = `${nt.id}:${id.uuid}`;
+    addonGroups.set(key, [...(addonGroups.get(key) ?? []), { note, cards, id }]);
+    addonKey.set(note.id, key);
+  }
+  const nowMs = nowDate.getTime();
+  const readFile = (name: string) => c.media.get(name);
+
   for (const note of sorted) {
     const nt = notetypes.get(note.notetypeId);
     const cls = classes.get(note.notetypeId);
     const cards = cardsByNote.get(note.id) ?? [];
     if (!nt || !cls) {
       stats.notes.skippedNoNotetype++;
+    } else if (cls.kind === 'imageOcclusionAddon' && cards.length > 0) {
+      const key = addonKey.get(note.id);
+      const group = key === undefined ? undefined : addonGroups.get(key);
+      // The group is mapped at its first note; the other members are done then.
+      if (group && group[0]?.note.id !== note.id) continue;
+      const before = notes.length;
+      try {
+        notes.push(
+          ...(group
+            ? await mapAddonGroup(nt, group, ctx, nowMs, readFile)
+            : await addonFallback(nt, [{ note, cards, id: null }], ctx, nowMs)),
+        );
+      } catch (e) {
+        if (e instanceof MediaResolveError) throw e;
+        stats.notes.skippedError++;
+      }
+      if (notes.length > before) continue;
+      for (const m of group ?? [{ cards }]) {
+        for (const card of m.cards)
+          stats.logs.ofSkippedNotes += (revlogByCard.get(card.id) ?? []).filter(
+            (e) => e.ease !== 0,
+          ).length;
+      }
+      continue;
     } else {
       const before = notes.length;
-      notes.push(...(await mapNote(nt, cls, note, cards, ctx, nowDate.getTime())));
+      notes.push(...(await mapNote(nt, cls, note, cards, ctx, nowMs)));
       if (notes.length > before) continue;
     }
     // Skipped note: its history is not imported.
@@ -153,8 +207,8 @@ export async function mapAnkiCollection(
   stats.html = { ...converter.dropped };
 
   const unsupported: Record<string, number> = {};
-  if (stats.notes.skippedImageOcclusion > 0)
-    unsupported['anki.imageOcclusion'] = stats.notes.skippedImageOcclusion;
+  if (stats.io.textSkipped > 0) unsupported['anki.ioTextLabels'] = stats.io.textSkipped;
+  if (stats.io.unsupportedShapes > 0) unsupported['anki.ioShapes'] = stats.io.unsupportedShapes;
   if (stats.cards.empty > 0) unsupported['anki.emptyCards'] = stats.cards.empty;
   if (stats.media.svg > 0) unsupported['anki.svgMedia'] = stats.media.svg;
 

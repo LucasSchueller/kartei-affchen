@@ -32,6 +32,8 @@ export const ioFieldsSchema = z.looseObject({
     height: z.number().min(0),
   }),
   mode: z.enum(['explore', 'guessOneHideAll', 'guessOneShowRest']).default('explore'),
+  /** Optional Markdown shown above the image (Anki's "Header" field, ADR 0015 section 5). */
+  header: z.string().optional(),
   masks: z.array(maskSchema),
   style: z.looseObject({ color: z.string().optional(), opacity: unit.optional() }).optional(),
 });

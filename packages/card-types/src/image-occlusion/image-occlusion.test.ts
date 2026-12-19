@@ -229,6 +229,19 @@ describe('image occlusion definition', () => {
     expect(one.back).not.toContain('- A1');
   });
 
+  it('keeps the optional header from Anki: shown above the image, its media counted', () => {
+    const header = 'Zelle ![](media:0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2c)';
+    const fields = parseFields(def, { ...fieldsOf([rect('1', 0)]), header }, 1);
+    expect(fields.header).toBe(header);
+    expect(def.faces(fields, { key: 'all', ordinal: 1 }).front).toBe(
+      `${header}\n\n![](media:${MEDIA})`,
+    );
+    expect(collectMediaIds(def as never, fields)).toEqual([
+      MEDIA,
+      '0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2c',
+    ]);
+  });
+
   it('validate: image, at least one mask, range, polygon', () => {
     expect(def.validate(fieldsOf(six()))).toEqual([]);
     const keys = (f: IoFields): string[] => def.validate(f).map((i) => i.messageKey);
