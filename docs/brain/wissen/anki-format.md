@@ -17,3 +17,10 @@
 - Notiztyp-Konfig: Feld 1 Art (1 = Lückentext), 2 Sortierfeld, 3 CSS, 9 `original_stock_kind` (6 = Bildverdeckung). Vorlagen-Konfig: Feld 1 Frage, Feld 2 Antwort.
 - Revlog-IDs sind Millisekunden-Zeitstempel und müssen eindeutig sein. Beim Erzeugen von Testdaten daran denken.
 - `unzipSync(data, { filter })` von fflate entpackt nur gefilterte Einträge. Mit einem Filter, der alles ablehnt, lässt sich das Inhaltsverzeichnis billig auslesen.
+
+## Stolperfallen bei der Abbildung (`packages/anki/src/mapping`)
+
+- `htmlToMarkdown` fragt `resolveMedia` erst mit dem dekodierten Namen (`mitose bild.png`), dann mit dem rohen (`mitose%20bild.png`), meldet in `missingMedia` aber den rohen. Wer Namen vorab auflösen will, muss die Aufrufe von `resolveMedia` mitschreiben, nicht `missingMedia` nehmen.
+- Ein vergessener Revlog-Eintrag („Vergessen“) hat `ease = 0` und `interval = 0`. „Fälligkeit setzen“ ist ebenfalls `type 4, ease 0`, aber mit Intervall ungleich 0, und setzt nichts zurück.
+- Ein Bündel mit `kind: 'share'` verwirft in `applyImport` neue Protokolle vorhandener Karten. Für Anki deshalb `backup`.
+- `<br>` am Zeilenende wird in Markdown zu `\` plus Zeilenumbruch (harter Umbruch). Tests sollten das zulassen.
