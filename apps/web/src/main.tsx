@@ -11,6 +11,7 @@ import { initI18n } from './i18n';
 import { setupPwa, type PwaHandle } from './pwa';
 import { AppRouter, createAppRouter } from './router';
 import { StoreProvider } from './store/StoreProvider';
+import { SyncProvider } from './sync/SyncProvider';
 import { initTheme } from './theme/ThemeToggle';
 import './styles.css';
 
@@ -29,7 +30,9 @@ function Root({ i18n }: { i18n: Awaited<ReturnType<typeof initI18n>> }) {
         <App updateReady={updateReady} fatal={fatal} onReload={pwa.reload}>
           <StoreProvider onFatal={onFatal}>
             <AccountProvider>
-              <AppRouter router={router} />
+              <SyncProvider onUpdateRequired={pwa.checkForUpdate}>
+                <AppRouter router={router} />
+              </SyncProvider>
             </AccountProvider>
           </StoreProvider>
         </App>
