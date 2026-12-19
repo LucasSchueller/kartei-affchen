@@ -127,6 +127,12 @@ export interface ReviewLogRepository {
   listByCard(cardId: Id): Promise<ReviewLog[]>;
   /** Logs with `at` >= atIso, ascending by (at, id). */
   listSince(atIso: IsoDateTime): Promise<ReviewLog[]>;
+  /**
+   * `at` of the earliest log strictly after `since` (the earliest of all if `since` is null), null
+   * if there is none. One index lookup; used to tell cheaply whether reviews happened since the
+   * last backup.
+   */
+  firstAtAfter(since: IsoDateTime | null): Promise<IsoDateTime | null>;
   /** Logs of one study session, ascending by (at, id). */
   listBySession(sessionId: Id): Promise<ReviewLog[]>;
   /**

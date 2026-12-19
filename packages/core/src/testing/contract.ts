@@ -161,6 +161,18 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
         expect(await store.reviews.listSince('2026-01-03T00:00:00.000Z')).toEqual([]);
       });
 
+      it('finds the first log after a time with one lookup (backup reminder)', async () => {
+        const { before, after, log } = await setup();
+        expect(await store.reviews.firstAtAfter(null)).toBeNull();
+        const l = log(before, after);
+        await store.reviews.record(l, after, before);
+        expect(await store.reviews.firstAtAfter(null)).toBe(l.at);
+        expect(await store.reviews.firstAtAfter('1970-01-01T00:00:00.000Z')).toBe(l.at);
+        // strictly after: a backup made at the moment of the last review leaves nothing open
+        expect(await store.reviews.firstAtAfter(l.at)).toBeNull();
+        expect(await store.reviews.firstAtAfter('2999-01-01T00:00:00.000Z')).toBeNull();
+      });
+
       it("returns 'stale', keeps the log and leaves the schedule if it changed meanwhile", async () => {
         const { card, before, after, log } = await setup();
         expect(await store.reviews.record(log(before, after), after, before)).toBe('ok');
@@ -809,6 +821,18 @@ export function describeKarteiStoreContract(createStore: () => Promise<KarteiSto
       it('returns a stable device id', async () => {
         const id = await store.settings.getDeviceId();
         expect(await store.settings.getDeviceId()).toBe(id);
+      });
+
+      it('keeps the backup reminder setting optional and validated', async () => {
+        expect((await store.settings.getUser()).backupReminderDays).toBeUndefined();
+        expect((await store.settings.updateUser({ backupReminderDays: 7 })).backupReminderDays).toBe(
+          7,
+        );
+        expect((await store.settings.updateUser({ backupReminderDays: 0 })).backupReminderDays).toBe(
+          0,
+        );
+        await expect(store.settings.updateUser({ backupReminderDays: -1 })).rejects.toThrow();
+        await expect(store.settings.updateUser({ backupReminderDays: 1.5 })).rejects.toThrow();
       });
 
       it('keeps the time of the last backup (reminder after a backup, ADR 0016 section 6)', async () => {

@@ -152,9 +152,16 @@ export const UserSettingsSchema = z.looseObject({
   /** null = device time zone. */
   timezone: z.string().nullable(),
   defaultPresetId: IdSchema.nullable(),
+  /**
+   * Days after the last backup until the home page reminds of a new one; 0 = off. Missing means
+   * `DEFAULT_BACKUP_REMINDER_DAYS` (optional so older data and backups stay valid, ADR 0016).
+   */
+  backupReminderDays: z.number().int().min(0).max(365).optional(),
   updatedAt: IsoDateTimeSchema,
 });
 export type UserSettings = z.infer<typeof UserSettingsSchema>;
+
+export const DEFAULT_BACKUP_REMINDER_DAYS = 3;
 
 export const DEFAULT_USER_SETTINGS = {
   dayStartHour: 4,

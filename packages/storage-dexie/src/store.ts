@@ -512,6 +512,12 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         (await db.reviewLogs.where('at').aboveOrEqual(atIso).toArray()).sort((a, b) =>
           a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1,
         ),
+      firstAtAfter: async (since) => {
+        const first = await (since === null
+          ? db.reviewLogs.orderBy('at').first()
+          : db.reviewLogs.where('at').above(since).first());
+        return first?.at ?? null;
+      },
       listBySession: async (sessionId) =>
         (await db.reviewLogs.where('sessionId').equals(sessionId).toArray()).sort((a, b) =>
           a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1,

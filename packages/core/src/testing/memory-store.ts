@@ -14,6 +14,7 @@ import {
 import {
   DEFAULT_USER_SETTINGS,
   StoredSessionSchema,
+  UserSettingsSchema,
   type Card,
   type Deck,
   type Media,
@@ -258,6 +259,13 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
             .filter((l) => l.at >= at)
             .sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1)),
         ),
+      firstAtAfter: (since) => {
+        let best: string | null = null;
+        for (const l of logs.values()) {
+          if ((since === null || l.at > since) && (best === null || l.at < best)) best = l.at;
+        }
+        return Promise.resolve(best);
+      },
       listBySession: (sessionId) =>
         Promise.resolve(
           [...logs.values()]
@@ -358,9 +366,11 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
     settings: {
       getUser: () => Promise.resolve(user),
       updateUser: (patch) => {
-        user = { ...user, ...patch, updatedAt: now() };
-        changed();
-        return Promise.resolve(user);
+        return Promise.resolve().then(() => {
+          user = UserSettingsSchema.parse({ ...user, ...patch, updatedAt: now() });
+          changed();
+          return user;
+        });
       },
       getDeviceId: () => Promise.resolve((deviceId ??= newId())),
       getLastBackupAt: () => Promise.resolve(lastBackupAt),
