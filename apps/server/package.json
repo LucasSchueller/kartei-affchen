@@ -26,6 +26,7 @@
     "@kartei/auth": "workspace:*",
     "@kartei/db": "workspace:*",
     "@kartei/log": "workspace:*",
+    "@kartei/sync-protocol": "workspace:*",
     "hono": "^4.13.23",
     "zod": "^4.6.7"
   },

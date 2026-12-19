@@ -9,7 +9,12 @@ import type { Config } from './config.js';
 import { legalRoutes } from './legal.js';
 import { migrationLogger, silentLogger } from './logging.js';
 import { startMaintenance } from './maintenance.js';
+import { createSyncService } from './sync/service.js';
+import { syncRoutes } from './sync/routes.js';
 import { defaultWebRoot } from './web-root.js';
+
+/** Deleted sync records are reduced to tombstones after this many days (ADR 0017 section 7). */
+const TOMBSTONE_DAYS = 90;
 
 export interface StartOptions {
   /** Structured logger; defaults to a silent one. */
@@ -67,6 +72,7 @@ export async function startServer(
           // Empty SMTP_URL: disabled mailer, the admin gets copyable links.
           mailer: createSmtpMailer(config.smtpUrl, config.mailFrom ?? ''),
         });
+  const sync = createSyncService(db);
   const app = createApp({
     checkDatabase: () => checkDatabase(pool),
     trustedProxies: config.trustedProxies,
@@ -87,6 +93,7 @@ export async function startServer(
         }),
       );
       a.route('/', adminRoutes(auth));
+      a.route('/', syncRoutes(auth, db, sync));
     },
     ...(options.databaseTimeoutMs === undefined
       ? {}
@@ -101,7 +108,12 @@ export async function startServer(
       });
       server.once('error', reject);
     });
-    const maintenance = auth === null ? null : startMaintenance(auth, log.child({ scope: 'auth' }));
+    const maintenance =
+      auth === null
+        ? null
+        : startMaintenance(auth, log.child({ scope: 'auth' }), {
+            tasks: [{ name: 'sync.purge_deleted', run: () => sync.purgeDeleted(TOMBSTONE_DAYS) }],
+          });
     return {
       port,
       pool,
