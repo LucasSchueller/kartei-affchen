@@ -13,10 +13,16 @@ const STATUS_KEY = {
   signedOut: 'sync.status.signedOut',
 } as const;
 
+const MEDIA_ISSUE_KEY = {
+  quota: 'sync.media.quota',
+  unauthorized: 'sync.media.unauthorized',
+  failed: 'sync.media.failed',
+} as const;
+
 /** Sync status in the settings: state, last success, open changes, error, manual sync. */
 export function SyncSection() {
   const { t, i18n } = useTranslation();
-  const { engine, view } = useSync();
+  const { engine, view, mediaIssue } = useSync();
   const [busy, setBusy] = useState(false);
   if (!engine || !view) return null;
 
@@ -51,6 +57,11 @@ export function SyncSection() {
       {view.lastError && view.failures > 0 && (
         <p role="alert" className="text-sm text-danger">
           {t('sync.error')}
+        </p>
+      )}
+      {mediaIssue && (
+        <p role="alert" className="text-sm text-danger" data-testid="media-issue">
+          {t(MEDIA_ISSUE_KEY[mediaIssue])}
         </p>
       )}
       <div>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { BlobLike, KarteiStore } from '@kartei/core';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
+import { getMediaEnsure, subscribeMediaEnsure } from './ensure';
 
 export interface MediaUrlCache {
   /** Object URL for the media id (created on first use); `undefined` if there is no blob. */
@@ -99,43 +100,73 @@ export function mediaUrlCacheFor(store: KarteiStore): MediaUrlCache {
 }
 
 /**
- * Loads object URLs for media ids. `resolve` is synchronous (for `RenderOptions.resolveMedia`),
- * `missing` holds ids without a blob (shown as "Bild fehlt", never an error state).
+ * Loads object URLs for media ids. `resolve` is synchronous (for `RenderOptions.resolveMedia`).
+ * A blob that is not stored locally is fetched from the server if sync is active (ADR 0018
+ * section 6): `loading` ids are being fetched, `missing` ids are not available (404, offline or
+ * no sync). Shown as placeholders, never as an error state; the image replaces the placeholder
+ * as soon as the blob arrives.
  */
 export function useMediaUrls(ids: readonly string[]): {
   resolve: (id: string) => string | undefined;
   missing: ReadonlySet<string>;
+  fetching: ReadonlySet<string>;
+  /** True while a blob is looked up or fetched. */
   loading: boolean;
+  /** True if sync is active, so a missing image reads "not available yet" instead of "missing". */
+  canFetch: boolean;
 } {
   const store = useStore();
   const cache = useMemo(() => mediaUrlCacheFor(store), [store]);
   const key = ids.join('\n');
   const [tick, setTick] = useState(0);
+  const [registryVersion, setRegistryVersion] = useState(0);
   const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
+  const [fetching, setFetching] = useState<ReadonlySet<string>>(new Set());
+
+  useEffect(() => subscribeMediaEnsure(() => setRegistryVersion((n) => n + 1)), []);
 
   useEffect(() => {
     let active = true;
     const wanted = key ? key.split('\n') : [];
-    const markMissing = (id: string): void => {
-      if (active) setMissing((m) => (m.has(id) ? m : new Set(m).add(id)));
+    const ensure = getMediaEnsure(store);
+    const mark = (id: string, on: boolean, set: typeof setMissing): void => {
+      if (!active) return;
+      set((m) => {
+        if (m.has(id) === on) return m;
+        const next = new Set(m);
+        if (on) next.add(id);
+        else next.delete(id);
+        return next;
+      });
+    };
+    const shown = (url: string | undefined, id: string): boolean => {
+      if (url === undefined) return false;
+      mark(id, false, setMissing);
+      mark(id, false, setFetching);
+      if (active) setTick((n) => n + 1);
+      return true;
+    };
+    const load = async (id: string): Promise<void> => {
+      try {
+        if (shown(await cache.get(id), id)) return;
+        if (ensure) {
+          mark(id, true, setFetching);
+          const result = await ensure(id);
+          if (result === 'ok' && shown(await cache.get(id), id)) return;
+        }
+      } catch (e: unknown) {
+        logger.warn('media load failed', { err: e });
+      }
+      mark(id, false, setFetching);
+      mark(id, true, setMissing);
     };
     for (const id of wanted) {
-      if (cache.peek(id) !== undefined) continue;
-      cache.get(id).then(
-        (url) => {
-          if (url === undefined) markMissing(id);
-          else if (active) setTick((n) => n + 1);
-        },
-        (e: unknown) => {
-          logger.warn('media load failed', { err: e });
-          markMissing(id);
-        },
-      );
+      if (cache.peek(id) === undefined) void load(id);
     }
     return () => {
       active = false;
     };
-  }, [cache, key]);
+  }, [cache, store, key, registryVersion]);
 
   // A new `resolve` identity tells memoized renderers that more URLs are available.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -144,6 +175,8 @@ export function useMediaUrls(ids: readonly string[]): {
   return {
     resolve,
     missing,
+    fetching,
     loading: wanted.some((id) => cache.peek(id) === undefined && !missing.has(id)),
+    canFetch: getMediaEnsure(store) !== undefined,
   };
 }
