@@ -51,6 +51,28 @@ Weitere Regeln:
 * Ein Medium ohne gespeicherte Bytes fehlt in `content.media`, damit kein Eintrag auf eine fehlende Datei zeigt.
 * Gelöschte Notizen, Stapel, Presets, Quellen und Medien, laufende Sitzungen, Fehlerprotokoll und Geräte-ID sind nie enthalten.
 
+## Einlesen
+
+`readLernpaket(bytes, { registry, limits?, update?, ingestPath?, signal?, now? })` in `packages/format/src/read.ts` liest die ganze Datei und prüft sie, **bevor** der Aufrufer irgendetwas schreibt. Ergebnis: ein `ImportBundle` (`origin: 'lernpaket'`, `kind` aus dem Manifest), dazu `media` und `manifest`. Der Aufrufer speichert zuerst `media.items` (je Medium `meta` für `store.media.put` und `bytes()`), dann ruft er `applyImport` auf. Jeder Fehler wird als `FormatError` mit Code und Pfad der ersten ungültigen Stelle geworfen, nie mit Karteninhalt in der Meldung.
+
+Reihenfolge der Prüfungen:
+
+1. **ZIP und Grenzen:** zentrales Verzeichnis lesen, doppelte Namen ablehnen. Je Eintrag höchstens 256 MiB, `content.json` höchstens 64 MiB, alle Einträge zusammen höchstens 4 GiB (Plausibilitätsgrenze gegen Zip-Bomben), höchstens 100.000 Einträge. Maßgeblich ist die im ZIP angegebene Größe, vor dem Entpacken geprüft. Gibt der Kopf weniger an, als wirklich drinsteckt, schneidet fflate bei der angegebenen Größe ab, der Speicher bleibt begrenzt, und der Rest scheitert an der JSON- oder Hash-Prüfung. Alle Grenzen sind über `limits` einstellbar.
+2. **Manifest:** `manifest.json` fehlt oder `format` falsch → `NOT_A_LERNPAKET`. `version` höher als `CURRENT_VERSION` → `UNSUPPORTED_VERSION`, **bevor** etwas anderes gelesen wird. Ältere Versionen laufen über `migrateRaw`.
+3. **JSON:** Manifest, `content.json` und jede Zeile der `progress/*.jsonl` müssen JSON sein, sonst `BAD_JSON` mit Pfad (bei Zeilen `progress/logs-0001.jsonl:12`). Die Meldung zitiert nie den Inhalt.
+4. **Schemas:** Zod-Prüfung von Manifest, Inhalt, Karten und Protokollen (`INVALID` mit Pfad). Die Felder jeder Notiz werden gegen den Kartentyp geprüft (`content.notes[3].fields.front`). Notizen mit einer `typeVersion`, die neuer ist als der lokale Typ, und Notizen unbekannter Typen werden nicht geprüft, sondern unverändert übernommen. Stapel müssen einen Elternstapel in der Datei haben und dürfen keinen Kreis bilden.
+5. **Medien** (siehe unten).
+6. **Pfadverweise** über `ingestPath` (als letzter Schritt).
+
+Umsetzung ins Bundle: Stapel werden Eltern vor Kindern sortiert, `position` fehlend wird nach Reihenfolge im Array vergeben, `settings` wird zu `overrides`. Notizen mit `deletedAt`, `links` und das Glossar werden nicht übernommen, sondern in `unsupported` gezählt (`deletedNotes`, `links`, `glossary`), ebenso Karten und Protokolle ohne zugehörige Notiz bzw. Karte (`orphanCards`, `orphanLogs`). Regel zum Aktualisieren: Sicherung `ifNewer`, Teilen `always`, mit `update` überschreibbar. Die Regel für Stapel, Presets und Quellen folgt (`ifNewer` bleibt, `always` bleibt, `ifSourceChanged` wird `never`).
+
+### Medienregeln
+
+* **Medien mit `id` und `hash`** (`content.media`): SHA-256 der Bytes im ZIP gegen `hash` (Hex, auch `sha256:`-Präfix). Der Typ wird an den ersten Bytes erkannt (PNG, JPEG, GIF, WebP, AVIF, MP3, AAC, M4A, OGG, WAV, WebM), nie SVG, und muss zur Familie des angegebenen `mime` (`image` oder `audio`) passen. Gespeichert wird `meta.mime` mit dem erkannten Typ. Ein Medium mit anderem Hash, falschem Typ oder fehlender Datei wird verworfen und in `media.counts` gezählt (`discardedHash`, `discardedType`, `discardedMissing`). Die Notizen bleiben.
+* **Medien-IDs**, die keine UUID sind, werden wie alle IDs zu `localId('media', …)`; `media:<id>` in Feldern wird mitgezogen.
+* **Pfadverweise** (`![](media/x.webp)`, `image: "media/x.webp"`) liefert `ingestPath(pfad, bytes)` an den Aufrufer, der sie wie einen Upload speichert (`ingestImage`) und `{ id, width, height }` oder `null` zurückgibt. Aufgerufen wird einmal je Pfad und nur für Rasterbilder, nie für SVG, unsichere Pfade (`..`, `\`, Steuerzeichen) oder fehlende Dateien. Verweise im Bundle werden auf `media:<id>` bzw. `{ mediaId, width, height }` umgeschrieben. Ohne Rückruf oder bei `null` ist der Pfad verworfen (`pathsDiscarded`): ein Bild im Markdown verschwindet aus dem Text, eine Notiz, deren `image`-Feld verworfen wurde, entfällt (`unsupported.notesWithoutImage`).
+* **Speicher:** Die ZIP-Bytes liegen als Ganzes im Speicher. Medien werden einzeln entpackt, geprüft und wieder freigegeben; `bytes()` entpackt beim Speichern noch einmal. Lernstand wird vollständig geparst.
+
 ## Stand
 
-Umgesetzt sind Schemas, JSON Schema, ID-Abbildung, Migrationsgerüst, Prüfung (`parsePackage`, `checkNoteFields`), Import-Kern (F5) und Export (F6, „Jetzt sichern“ in den Einstellungen). Das Lesen einer ZIP-Datei und das Wiederherstellen folgen mit F10.
+Umgesetzt sind Schemas, JSON Schema, ID-Abbildung, Migrationsgerüst, Prüfung (`parsePackage`, `checkNoteFields`), Import-Kern (F5), Export (F6, „Jetzt sichern“ in den Einstellungen) und Einlesen mit Wiederherstellen (F10, Kern ohne Oberfläche). Die Rundreise Sicherung → leere Datenbank ist als Test abgedeckt, Worker und Dialog folgen mit F11 und F12.

@@ -202,6 +202,17 @@ export interface ExportReader {
 - **`meta.lastBackupAt`** steht in der Tabelle `meta` und ist über `SettingsRepository.getLastBackupAt`/`setLastBackupAt` erreichbar (Memory-Store und Dexie, Vertragstest). Es wird gesetzt, wenn die Datei geteilt oder heruntergeladen wurde, nicht beim Abbrechen. Gerätelokal, nicht Teil von Sicherung oder Sync.
 - **Worker:** `apps/web/src/data/export.worker.ts` öffnet eine eigene Dexie-Verbindung und faltet die Stücke alle 8 MB in einen `Blob`, damit der Browser sie aus dem Heap auslagern kann. Abbrechen beendet den Worker.
 
+## Ergänzung zu Abschnitt 3 (Umsetzung F10)
+
+- **Prüfung vor dem Schreiben:** `readLernpaket` liest und prüft alles (Grenzen, Manifest, Version, JSON, Zod, Felder je Kartentyp, Hash und Typ der Medien) und schreibt nichts. Die Version wird gleich nach dem Manifest geprüft, damit eine neuere Datei immer `UNSUPPORTED_VERSION` meldet, auch wenn sonst etwas kaputt ist. Ungültige Notizfelder brechen die ganze Datei ab (`INVALID` mit Pfad), statt einzelne Notizen zu überspringen: Ein Fehler in einer Pipeline soll laut sein. Ausgenommen sind unbekannte Typen und Notizen mit neuerer `typeVersion`.
+- **Grenzen:** Zusätzlich zu 256 MiB je Eintrag und 64 MiB für `content.json` gelten 4 GiB für die Summe der angegebenen Größen und 100.000 Einträge. Maßgeblich ist die Größe im ZIP-Verzeichnis. fflate schneidet bei einer zu kleinen Angabe ab (Speicher bleibt begrenzt), das scheitert dann an JSON oder Hash.
+- **Medien:** Mit `id` und `hash` werden die Bytes geprüft und unverändert zurückgegeben. Der Typ wird an Magic Bytes erkannt und muss zur Familie (`image`/`audio`) des angegebenen `mime` passen; gespeichert wird der erkannte Typ. Die geprüften Medien kommen als Liste mit `bytes()` zurück (je Aufruf neu entpackt), sodass nie alle zugleich entpackt im Speicher liegen. Der Preis ist doppeltes Entpacken (bei unkomprimiert abgelegten Medien ohne Kosten).
+- **Pfadverweise:** `ingestImage` liegt in `apps/web`, deshalb liefert der Leser die Bytes über den Rückruf `ingestPath(pfad, bytes)` und schreibt die Verweise um. Der Rückruf läuft als letzter Schritt und darf nur inhaltsadressierte Medien speichern. `null` verwirft den Pfad; eine Ausnahme beendet das Lesen. Ein verworfenes Markdown-Bild wird aus dem Text entfernt, eine Notiz mit verworfenem `image`-Feld entfällt und wird als `unsupported.notesWithoutImage` gezählt.
+- **Nicht übernommen, nur gezählt (`unsupported`):** Notizen mit `deletedAt`, `links`, `glossary`, Karten und Protokolle ohne Notiz bzw. Karte.
+- **Änderung am Import-Kern für Sicherungen:** `BundleCard` hat `createdAt` und `deletedAt`. Bei `origin: 'lernpaket'` und `kind: 'backup'` legt `applyImport` neue Karten mit den Zeitstempeln der Datei an, und weich gelöschte Karten, die die Notiz nicht mehr erzeugt (Schlüssel aus den Feldern verschwunden), werden samt Protokollen weich gelöscht wiederhergestellt. Ohne das ginge ihr Lernstand beim Wiederherstellen verloren. Teilen und Anki sind unverändert.
+- **Regel für Stapel, Presets, Quellen:** folgt der Notizregel (`ifNewer` → `ifNewer`, `always` → `always`, `ifSourceChanged` → `never`). Fehlende Zeitstempel dieser Datensätze nehmen `manifest.createdAt`, sonst die Uhr.
+- **Ohne Elternstapel in der Datei** ist ein Stapel ungültig (`INVALID`); ein `presetId` ohne Preset in der Datei wird `null`.
+
 ## Folgen
 
 - Kein neuer Dienst, keine Server-Änderung, keine Umgebungsvariable, keine Dexie-Version.
