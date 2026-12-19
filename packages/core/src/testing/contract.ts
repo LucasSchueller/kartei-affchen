@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describeSyncContract } from './contract-sync.js';
 import { cardIdFor, newId } from '../ids.js';
 import { scheduleEquals, type BlobLike, type KarteiStore } from '../repository.js';
 import type { Card, CardSchedule, Deck, Note, ReviewLog } from '../schema/entities.js';
@@ -17,13 +18,18 @@ const baseNote = (deckId: string) => ({
  * Contract tests every KarteiStore implementation must pass (Dexie in A7, SQLite later).
  * `createStore` must return a fresh, empty store for every call.
  */
-export function describeKarteiStoreContract(createStore: () => Promise<KarteiStore>): void {
+export function describeKarteiStoreContract(
+  createStore: () => Promise<KarteiStore>,
+  options: { sync?: boolean } = {},
+): void {
   describe('KarteiStore contract', () => {
     let store: KarteiStore;
     beforeEach(async () => {
       store = await createStore();
       return () => store.close();
     });
+
+    if (options.sync) describeSyncContract(() => store);
 
     describe('decks', () => {
       it('creates, gets and lists decks with managed fields', async () => {

@@ -1,0 +1,519 @@
+import { describe, expect, it } from 'vitest';
+import { formatHlc, type ChangeRecord } from '@kartei/sync-protocol';
+import { cardIdFor, newId } from '../ids.js';
+import type { KarteiStore } from '../repository.js';
+import type { CardSchedule, Deck, ReviewLog } from '../schema/entities.js';
+import type { SyncRepository } from '../sync-ledger.js';
+
+const REMOTE_NODE = '0193f2c4-7a1b-7c3e-9d2a-5b6c7d8e9f01';
+const T0 = '2026-01-01T00:00:00.000Z';
+const SCHEDULE: CardSchedule = {
+  due: '2000-01-01T00:00:00.000Z',
+  lastReview: null,
+  stability: 0,
+  difficulty: 0,
+  state: 0,
+  status: 'new',
+  reps: 0,
+  lapses: 0,
+  scheduledDays: 0,
+  learningStep: 0,
+};
+
+/** Remote HLC far in the past (loses) or slightly in the future (wins, within the drift limit). */
+const OLD = (): string => formatHlc({ ms: 1_000, counter: 0, node: REMOTE_NODE });
+const NEWER = (): string => formatHlc({ ms: Date.now() + 60_000, counter: 0, node: REMOTE_NODE });
+
+const note = (deckId: string) => ({
+  deckId,
+  type: 'basic',
+  typeVersion: 1,
+  fields: { front: 'f', back: 'b' },
+  tags: [],
+  tier: 'kern' as const,
+  sources: [],
+});
+
+const logRec = (cardId: string, over: Partial<ReviewLog> = {}): ReviewLog => ({
+  id: newId(),
+  cardId,
+  at: '2026-01-02T10:00:00.000Z',
+  rating: 3,
+  durationMs: 0,
+  mode: 'scheduled',
+  countedForFsrs: true,
+  kind: 'review',
+  fsrsBefore: SCHEDULE,
+  fsrsAfter: SCHEDULE,
+  scheduler: {
+    model: 'FSRS-6',
+    adapter: 1,
+    desiredRetention: 0.9,
+    learningSteps: [],
+    relearningSteps: [],
+    maximumInterval: 36500,
+    enableFuzz: false,
+    weightsId: null,
+  },
+  deviceId: newId(),
+  ...over,
+});
+
+/** Stand-in for the scheduler's recompute (core must not depend on it): a pure function of logs. */
+const recompute = (logs: readonly ReviewLog[]): CardSchedule => ({
+  ...SCHEDULE,
+  reps: logs.length,
+  status: logs.length > 0 ? 'review' : 'new',
+  lastReview:
+    logs
+      .map((l) => l.at)
+      .sort()
+      .pop() ?? null,
+});
+
+function remoteDeck(id: string, h: string, over: Record<string, unknown> = {}): ChangeRecord {
+  const values: Record<string, unknown> = {
+    parentId: null,
+    name: 'Remote',
+    position: 'a0',
+    archived: false,
+    presetId: null,
+    createdAt: T0,
+    updatedAt: T0,
+    deletedAt: null,
+    ...over,
+  };
+  return {
+    t: 'decks',
+    id,
+    f: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { h, v }])),
+  };
+}
+
+/** Sync part of the store contract (ADR 0017); runs for stores that opt in. */
+export function describeSyncContract(getStore: () => KarteiStore): void {
+  describe('sync ledger', () => {
+    const sync = (): SyncRepository => {
+      const s = getStore().sync;
+      if (!s) throw new Error('store has no sync repository');
+      return s;
+    };
+    /** Takes everything pending (acknowledged) and returns it. */
+    const drain = async () => {
+      const p = await sync().pending(1000);
+      await sync().ack(p.marks);
+      return p;
+    };
+    const paths = (c: ChangeRecord | undefined): string[] =>
+      Object.keys(c?.f ?? {})
+        .filter((p) => p !== 'updatedAt')
+        .sort();
+    const find = (p: { changes: ChangeRecord[] }, t: string, id: string) =>
+      p.changes.find((c) => c.t === t && c.id === id);
+
+    it('stamps a created deck with all fields and clocks', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A', extra: 1 } as never);
+      const p = await drain();
+      const c = find(p, 'decks', d.id)!;
+      expect(paths(c)).toEqual(
+        [
+          'archived',
+          'createdAt',
+          'deletedAt',
+          'extra',
+          'id',
+          'name',
+          'parentId',
+          'position',
+          'presetId',
+        ].sort(),
+      );
+      expect(c.f.name).toMatchObject({ v: 'A' });
+      expect(c.f.extra).toMatchObject({ v: 1 });
+      expect(await sync().outboxSize()).toBe(0);
+    });
+
+    it('an update enqueues only the changed paths', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A' });
+      await drain();
+      await getStore().decks.update(d.id, { name: 'B' });
+      const c = find(await sync().pending(10), 'decks', d.id)!;
+      expect(paths(c)).toEqual(['name']);
+      expect(c.f.name).toMatchObject({ v: 'B' });
+      // an update without a real change enqueues nothing
+      await drain();
+      await getStore().decks.update(d.id, { name: 'B' });
+      expect((await sync().pending(10)).changes).toEqual([]);
+    });
+
+    it('unions paths of repeated changes in one outbox row', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A' });
+      await drain();
+      await getStore().decks.update(d.id, { name: 'B' });
+      await getStore().decks.update(d.id, { archived: true });
+      const p = await sync().pending(10);
+      expect(p.changes).toHaveLength(1);
+      expect(paths(p.changes[0])).toEqual(['archived', 'name']);
+    });
+
+    it('stamps notes per field and the cards created with them', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { note: n, cards } = await getStore().notes.create(note(deck.id), [
+        { ordinal: 1, key: 'fwd' },
+      ]);
+      const p = await drain();
+      expect(paths(find(p, 'notes', n.id))).toContain('fields/front');
+      expect(paths(find(p, 'notes', n.id))).toContain('fields/back');
+      const card = find(p, 'cards', cards[0]!.id)!;
+      expect(paths(card)).toContain('noteId');
+      expect(paths(card)).not.toContain('schedule');
+      await getStore().notes.update(n.id, { fields: { front: 'f2', back: 'b' } }, [
+        { ordinal: 1, key: 'fwd' },
+      ]);
+      const u = await sync().pending(10);
+      expect(paths(find(u, 'notes', n.id))).toEqual(['fields/front']);
+      expect(find(u, 'cards', cards[0]!.id)).toBeUndefined();
+    });
+
+    it('stamps deletion as the deletedAt field, including the cascade', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { note: n, cards } = await getStore().notes.create(note(deck.id), [
+        { ordinal: 1, key: 'fwd' },
+      ]);
+      await drain();
+      await getStore().decks.softDelete(deck.id);
+      const p = await sync().pending(10);
+      for (const [t, id] of [
+        ['decks', deck.id],
+        ['notes', n.id],
+        ['cards', cards[0]!.id],
+      ] as const) {
+        const c = find(p, t, id)!;
+        expect(paths(c)).toEqual(['deletedAt']);
+        expect(typeof c.f.deletedAt?.v).toBe('string');
+      }
+    });
+
+    it('stamps presets, sources, media, settings and moves', async () => {
+      const s = getStore();
+      const a = await s.decks.create({ parentId: null, name: 'A' });
+      const b = await s.decks.create({ parentId: null, name: 'B' });
+      await drain();
+      await s.decks.move(b.id, a.id, 'a5');
+      expect(paths(find(await drain(), 'decks', b.id))).toEqual(['parentId', 'position']);
+      const src = await s.sources.create({ title: 'S', kind: 'book' } as never);
+      const mediaId = newId();
+      await s.media.put(
+        { id: mediaId, mime: 'image/png', hash: 'h1' },
+        { size: 1, type: 'image/png', arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)) },
+      );
+      await s.settings.updateUser({ dayStartHour: 5 });
+      const p = await drain();
+      expect(find(p, 'sources', src.id)).toBeDefined();
+      expect(paths(find(p, 'media', mediaId))).toContain('hash');
+      const st = p.changes.find((c) => c.t === 'settings')!;
+      expect(paths(st)).toEqual(['dayStartHour']);
+    });
+
+    it('card.schedule never reaches the outbox', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { cards } = await getStore().notes.create(note(deck.id), [{ ordinal: 1, key: 'fwd' }]);
+      await drain();
+      await getStore().cards.setSchedule(cards[0]!.id, { ...SCHEDULE, reps: 4 });
+      expect(await sync().outboxSize()).toBe(0);
+      const all = await sync().scanAll(null, 1000);
+      for (const c of all.changes)
+        expect(Object.keys(c.f).some((p) => p.startsWith('schedule'))).toBe(false);
+    });
+
+    it('reviews.record enqueues the log only, undo logs too', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { cards } = await getStore().notes.create(note(deck.id), [{ ordinal: 1, key: 'fwd' }]);
+      await drain();
+      const after = { ...SCHEDULE, reps: 1, status: 'review' as const };
+      const l = logRec(cards[0]!.id);
+      expect(await getStore().reviews.record(l, after, SCHEDULE)).toBe('ok');
+      const undo = logRec(cards[0]!.id, { kind: 'undo', undoes: l.id });
+      await getStore().reviews.record(undo, SCHEDULE, after);
+      const p = await sync().pending(10);
+      expect(p.changes).toEqual([]);
+      expect(p.logs.map((x) => x.id).sort()).toEqual([l.id, undo.id].sort());
+      // a retry of a known log enqueues nothing new
+      await drain();
+      await getStore().reviews.record(l, after, SCHEDULE);
+      expect((await sync().pending(10)).logs).toEqual([]);
+    });
+
+    it('importWriter.commit stamps records, logs and settings', async () => {
+      const s = getStore();
+      const deck = await s.decks.create({ parentId: null, name: 'A' });
+      const n = await s.notes.create(note(deck.id), [{ ordinal: 1, key: 'fwd' }]);
+      await drain();
+      const exported = await s.exportReader.pageNotes(null, 10);
+      const cardsOf = await s.exportReader.listCardsByNotes([n.note.id]);
+      const log = logRec(cardsOf[0]!.id);
+      const settings = { ...(await s.settings.getUser()), dayStartHour: 7 };
+      await s.importWriter.commit({
+        notes: [{ ...exported[0]!, tags: ['x'] }],
+        logs: [log],
+        settings,
+      });
+      const p = await sync().pending(10);
+      expect(paths(find(p, 'notes', n.note.id))).toEqual(['tags']);
+      expect(p.logs.map((x) => x.id)).toEqual([log.id]);
+      expect(paths(p.changes.find((c) => c.t === 'settings'))).toEqual(['dayStartHour']);
+    });
+
+    it('ack leaves rows whose revision moved on', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A' });
+      const first = await sync().pending(10);
+      await getStore().decks.update(d.id, { name: 'B' });
+      await sync().ack(first.marks);
+      const rest = await sync().pending(10);
+      expect(rest.changes).toHaveLength(1);
+      expect(paths(rest.changes[0])).toContain('name');
+      await sync().ack(rest.marks);
+      expect(await sync().outboxSize()).toBe(0);
+    });
+
+    it('pending honours the limit and orders by age', async () => {
+      const a = await getStore().decks.create({ parentId: null, name: 'A' });
+      const b = await getStore().decks.create({ parentId: null, name: 'B' });
+      const p = await sync().pending(1);
+      expect(p.changes.map((c) => c.id)).toEqual([a.id]);
+      await sync().ack(p.marks);
+      expect((await sync().pending(1)).changes.map((c) => c.id)).toEqual([b.id]);
+    });
+
+    it('applyRemote creates records without outbox entries and is idempotent', async () => {
+      const id = newId();
+      const ch = remoteDeck(id, OLD(), { name: 'R', unknownField: { a: 1 } });
+      const r1 = await sync().applyRemote([ch], [], []);
+      expect(r1.quarantined).toBe(0);
+      const d = (await getStore().decks.get(id)) as (Deck & { unknownField?: unknown }) | undefined;
+      expect(d?.name).toBe('R');
+      expect(d?.unknownField).toEqual({ a: 1 });
+      expect(await sync().outboxSize()).toBe(0);
+      await sync().applyRemote([ch], [], []);
+      expect(await sync().outboxSize()).toBe(0);
+      expect((await getStore().decks.list()).filter((x) => x.id === id)).toHaveLength(1);
+      // the record is known with its remote clocks: a scan returns them unchanged
+      const scan = await sync().scanAll(null, 100);
+      expect(scan.changes.find((c) => c.id === id)?.f.name?.h).toBe(ch.f.name?.h);
+    });
+
+    it('merges per field: newer remote wins, older remote loses', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'Local' });
+      await drain();
+      await sync().applyRemote([remoteDeck(d.id, OLD(), { name: 'Old', position: 'z9' })], [], []);
+      let cur = await getStore().decks.get(d.id);
+      expect(cur?.name).toBe('Local');
+      expect(await sync().outboxSize()).toBe(0);
+      const h = NEWER();
+      await sync().applyRemote([{ t: 'decks', id: d.id, f: { name: { h, v: 'Newer' } } }], [], []);
+      cur = await getStore().decks.get(d.id);
+      expect(cur?.name).toBe('Newer');
+      expect(cur?.position).toBe(d.position);
+      expect(await sync().outboxSize()).toBe(0);
+      // the local clock moved past the remote one: the next local edit wins again
+      await getStore().decks.update(d.id, { name: 'Again' });
+      await sync().applyRemote([{ t: 'decks', id: d.id, f: { name: { h, v: 'Newer' } } }], [], []);
+      expect((await getStore().decks.get(d.id))?.name).toBe('Again');
+    });
+
+    it('merges disjoint fields of the same note without loss', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { note: n } = await getStore().notes.create(note(deck.id), [
+        { ordinal: 1, key: 'fwd' },
+      ]);
+      await drain();
+      await getStore().notes.update(n.id, { tags: ['local'] }, [{ ordinal: 1, key: 'fwd' }]);
+      await sync().applyRemote(
+        [{ t: 'notes', id: n.id, f: { 'fields/front': { h: NEWER(), v: 'remote front' } } }],
+        [],
+        [],
+      );
+      const cur = await getStore().notes.get(n.id);
+      expect(cur?.tags).toEqual(['local']);
+      expect(cur?.fields).toEqual({ front: 'remote front', back: 'b' });
+    });
+
+    it('removes fields and map keys on del', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A', color: '#fff' });
+      await drain();
+      await sync().applyRemote(
+        [{ t: 'decks', id: deck.id, f: { color: { h: NEWER(), del: true } } }],
+        [],
+        [],
+      );
+      expect('color' in ((await getStore().decks.get(deck.id)) ?? {})).toBe(false);
+      // the removal is sent on, later, as del
+      await getStore().decks.update(deck.id, { name: 'B' });
+      expect(paths(find(await sync().pending(10), 'decks', deck.id))).toEqual(['name']);
+    });
+
+    it('applies the deleted flag by clock; other edits do not revive', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A' });
+      await drain();
+      const h1 = NEWER();
+      await sync().applyRemote(
+        [{ t: 'decks', id: d.id, f: { deletedAt: { h: h1, v: T0 } } }],
+        [],
+        [],
+      );
+      expect(await getStore().decks.get(d.id)).toBeUndefined();
+      // an older remote restore loses
+      await sync().applyRemote(
+        [{ t: 'decks', id: d.id, f: { deletedAt: { h: OLD(), v: null } } }],
+        [],
+        [],
+      );
+      expect(await getStore().decks.get(d.id)).toBeUndefined();
+      // a newer restore wins
+      const h2 = formatHlc({ ms: Date.now() + 120_000, counter: 0, node: REMOTE_NODE });
+      await sync().applyRemote(
+        [{ t: 'decks', id: d.id, f: { deletedAt: { h: h2, v: null } } }],
+        [],
+        [],
+      );
+      expect((await getStore().decks.get(d.id))?.deletedAt).toBeNull();
+      expect(await sync().outboxSize()).toBe(0);
+    });
+
+    it('merges logs as a union by id, idempotently, and reports cards to recompute', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { cards } = await getStore().notes.create(note(deck.id), [{ ordinal: 1, key: 'fwd' }]);
+      const cardId = cards[0]!.id;
+      await drain();
+      const local = logRec(cardId, { at: '2026-01-02T10:00:00.000Z' });
+      await getStore().reviews.record(local, { ...SCHEDULE, reps: 1 }, SCHEDULE);
+      await drain();
+      const remote = logRec(cardId, { at: '2026-01-03T10:00:00.000Z' });
+      const r1 = await sync().applyRemote([], [remote, local], []);
+      expect(r1.cardsToRecompute).toEqual([cardId]);
+      expect(r1.quarantined).toBe(0);
+      const r2 = await sync().applyRemote([], [remote, local], []);
+      expect(r2.cardsToRecompute).toEqual([]);
+      const logs = await getStore().reviews.listByCard(cardId);
+      expect(logs.map((l) => l.id).sort()).toEqual([local.id, remote.id].sort());
+      expect(await sync().outboxSize()).toBe(0);
+    });
+
+    it('after remote logs the recomputed schedule equals the recompute of all logs', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { cards } = await getStore().notes.create(note(deck.id), [{ ordinal: 1, key: 'fwd' }]);
+      const cardId = cards[0]!.id;
+      await drain();
+      await getStore().reviews.record(logRec(cardId), { ...SCHEDULE, reps: 1 }, SCHEDULE);
+      await drain();
+      const { cardsToRecompute } = await sync().applyRemote(
+        [],
+        [
+          logRec(cardId, { at: '2026-01-04T10:00:00.000Z' }),
+          logRec(cardId, { at: '2026-01-05T10:00:00.000Z' }),
+        ],
+        [],
+      );
+      expect(cardsToRecompute).toEqual([cardId]);
+      for (const id of cardsToRecompute) {
+        await getStore().cards.setSchedule(id, recompute(await getStore().reviews.listByCard(id)));
+      }
+      const card = await getStore().cards.get(cardId);
+      expect(card?.schedule).toEqual(recompute(await getStore().reviews.listByCard(cardId)));
+      expect(card?.schedule.reps).toBe(3);
+      expect(await sync().outboxSize()).toBe(0);
+    });
+
+    it('a card arriving remotely gets a new schedule and is reported', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { note: n } = await getStore().notes.create(note(deck.id), []);
+      const cid = cardIdFor(n.id, 'rev');
+      const h = OLD();
+      const values = {
+        noteId: n.id,
+        ordinal: 2,
+        position: 'a1',
+        suspended: false,
+        createdAt: T0,
+        updatedAt: T0,
+        deletedAt: null,
+        schedule: { ...SCHEDULE, reps: 99 },
+      };
+      const r = await sync().applyRemote(
+        [
+          {
+            t: 'cards',
+            id: cid,
+            f: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { h, v }])),
+          },
+        ],
+        [],
+        [],
+      );
+      expect(r.cardsToRecompute).toEqual([cid]);
+      const card = await getStore().cards.get(cid);
+      expect(card?.schedule.reps).toBe(0);
+    });
+
+    it('quarantines invalid remote records and applies nothing of them', async () => {
+      const id = newId();
+      const bad: ChangeRecord = { t: 'decks', id, f: { name: { h: OLD(), v: 42 } } };
+      const r = await sync().applyRemote([bad], [{ id: newId(), cardId: newId() }], []);
+      expect(r.quarantined).toBe(2);
+      expect(await getStore().decks.get(id)).toBeUndefined();
+      expect(await sync().retryQuarantine()).toBe(0);
+    });
+
+    it('purged records disappear', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A' });
+      await drain();
+      await sync().applyRemote([], [], [{ t: 'decks', id: d.id }]);
+      expect(await getStore().decks.get(d.id)).toBeUndefined();
+      expect((await sync().scanAll(null, 100)).changes.some((c) => c.id === d.id)).toBe(false);
+    });
+
+    it('scanAll pages over all records and logs exactly once', async () => {
+      const s = getStore();
+      const deck = await s.decks.create({ parentId: null, name: 'A' });
+      const { cards } = await s.notes.create(note(deck.id), [{ ordinal: 1, key: 'fwd' }]);
+      await s.reviews.record(logRec(cards[0]!.id), { ...SCHEDULE, reps: 1 }, SCHEDULE);
+      const seen: string[] = [];
+      let cursor = null as Awaited<ReturnType<SyncRepository['scanAll']>>['next'];
+      let pages = 0;
+      do {
+        const page = await sync().scanAll(cursor, 2);
+        seen.push(
+          ...page.changes.map((c) => `${c.t}/${c.id}`),
+          ...page.logs.map((l) => `log/${l.id}`),
+        );
+        cursor = page.next;
+        pages++;
+      } while (cursor && pages < 20);
+      expect(new Set(seen).size).toBe(seen.length);
+      expect(seen).toContain(`decks/${deck.id}`);
+      expect(seen).toContain(`cards/${cards[0]!.id}`);
+      expect(seen.filter((x) => x.startsWith('log/'))).toHaveLength(1);
+      expect(seen.some((x) => x.startsWith('settings/'))).toBe(true);
+    });
+
+    it('keeps sync state and clears it with reset', async () => {
+      expect(await sync().getState()).toBeNull();
+      const st = {
+        accountId: 'acc',
+        instanceId: newId(),
+        cursor: 5,
+        lastPushSeq: 3,
+        clockOffsetMs: 0,
+        lastSuccessAt: null,
+        status: 'idle' as const,
+      };
+      await sync().setState(st);
+      expect(await sync().getState()).toEqual(st);
+      await getStore().decks.create({ parentId: null, name: 'A' });
+      expect(await sync().outboxSize()).toBe(1);
+      await sync().reset();
+      expect(await sync().getState()).toBeNull();
+      expect(await sync().outboxSize()).toBe(0);
+    });
+  });
+}
