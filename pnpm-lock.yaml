@@ -304,6 +304,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@kartei/sync-protocol':
+        specifier: workspace:*
+        version: link:../sync-protocol
       fractional-indexing:
         specifier: ^4.0.0
         version: 4.0.0

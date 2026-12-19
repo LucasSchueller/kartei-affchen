@@ -1,5 +1,6 @@
 import type { KarteiError } from './errors.js';
 import type { Id, IsoDateTime } from './schema/common.js';
+import type { SyncRepository } from './sync-ledger.js';
 import type {
   Card,
   CardSchedule,
@@ -285,6 +286,12 @@ export interface KarteiStore {
   media: MediaRepository;
   importWriter: ImportWriter;
   exportReader: ExportReader;
+  /**
+   * Sync bookkeeping (ADR 0017 section 2): field clocks, outbox, remote merge. Every write path
+   * of the store stamps in its own transaction, callers do not change. Optional only until the
+   * Dexie store implements it (M7 S5); then it becomes required.
+   */
+  sync?: SyncRepository;
   /** Reports fatal storage errors (e.g. 'version_change'); returns the unsubscribe function. */
   onFatal(listener: (e: KarteiError) => void): () => void;
   /** Re-runs the query after relevant writes (also from other tabs) and emits the result. */
