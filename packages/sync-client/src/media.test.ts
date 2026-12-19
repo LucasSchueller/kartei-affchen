@@ -80,6 +80,7 @@ function setup(items: Item[], tus: FakeTusOptions = {}) {
   let t = 1_000_000;
   const uploader = createMediaUploader({
     baseUrl: '',
+    accountId: 'u1',
     fetch: server.fetch,
     queue,
     chunkSize: CHUNK,
@@ -186,6 +187,7 @@ describe('media uploader (ADR 0018 section 6)', () => {
     const q = makeQueue([a]);
     const up = createMediaUploader({
       baseUrl: '',
+      accountId: 'u1',
       fetch: () => Promise.resolve(new Response(null, { status: 401 })),
       queue: q,
     });
@@ -214,6 +216,7 @@ describe('media uploader (ADR 0018 section 6)', () => {
     const server = createFakeTusServer();
     const up = createMediaUploader({
       baseUrl: '',
+      accountId: 'u1',
       fetch: server.fetch,
       queue: mediaUploadQueueFromRepo(store.media),
       chunkSize: CHUNK,
@@ -250,7 +253,7 @@ describe('media downloader (ADR 0018 section 6, download)', () => {
             .map((m) => ({ id: m.id, hash: m.hash })),
         ),
     };
-    const dl = createMediaDownloader({ baseUrl: '', fetch: server.fetch, repo });
+    const dl = createMediaDownloader({ baseUrl: '', accountId: 'u1', fetch: server.fetch, repo });
     return { server, records, stored, dl };
   }
 
@@ -270,6 +273,7 @@ describe('media downloader (ADR 0018 section 6, download)', () => {
     expect(await dl.ensure(a)).toBe('not_on_server');
     const down = createMediaDownloader({
       baseUrl: '',
+      accountId: 'u1',
       fetch: () => Promise.reject(new TypeError('down')),
       repo: {
         get: (id) => Promise.resolve(records.get(id)),
@@ -334,5 +338,63 @@ describe('engine media hooks (ADR 0018 section 6, sync cycle)', () => {
     expect((await d.engine.syncNow()).kind).toBe('ok');
     expect(calls).toEqual(['push', 'pull']);
     expect(errors).toHaveLength(1);
+  });
+});
+
+describe('account header on media requests (ADR 0018 section 2)', () => {
+  it('sends X-Sync-Account on missing, POST, HEAD and PATCH', async () => {
+    const a = await item(100 * KIB, 7);
+    const seen: Array<string | null> = [];
+    const server = createFakeTusServer();
+    const spy: typeof fetch = (input, init) => {
+      seen.push(new Headers(init?.headers).get('X-Sync-Account'));
+      return server.fetch(input, init);
+    };
+    const uploader = createMediaUploader({
+      baseUrl: '',
+      accountId: 'u1',
+      fetch: spy,
+      queue: makeQueue([a]),
+      chunkSize: CHUNK,
+    });
+    expect((await uploader.run()).uploaded).toBe(1);
+    expect(seen.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(seen)).toEqual(new Set(['u1']));
+  });
+
+  it('stops the uploader when the session belongs to another account', async () => {
+    const a = await item(100 * KIB, 8);
+    const { server, uploader, queue } = setup([a], { sessionAccount: () => 'u2' });
+    const r = await uploader.run();
+    expect(r.stopped).toBe('unauthorized');
+    expect(r.uploaded).toBe(0);
+    expect(server.files.size).toBe(0);
+    expect(server.partial.size).toBe(0);
+    expect(queue.items[0]?.state).toBe('pending');
+  });
+
+  it('the downloader sends the header and stores nothing on a mismatch', async () => {
+    const seen: Array<string | null> = [];
+    const spy: typeof fetch = (_input, init) => {
+      seen.push(new Headers(init?.headers).get('X-Sync-Account'));
+      return Promise.resolve(new Response('{"error":"accountMismatch"}', { status: 409 }));
+    };
+    let stored = 0;
+    const dl = createMediaDownloader({
+      baseUrl: '',
+      accountId: 'u1',
+      fetch: spy,
+      repo: {
+        get: () => Promise.resolve({ id: 'm1', hash: 'a'.repeat(64), mime: 'image/png' } as never),
+        putBlob: () => {
+          stored += 1;
+          return Promise.resolve('stored' as const);
+        },
+        listMissingBlobs: () => Promise.resolve([]),
+      },
+    });
+    expect(await dl.ensure('m1')).toBe('offline');
+    expect(seen).toEqual(['u1']);
+    expect(stored).toBe(0);
   });
 });

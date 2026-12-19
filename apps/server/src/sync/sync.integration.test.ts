@@ -23,18 +23,25 @@ let h: Harness;
 let alice: { id: string; cookie: string };
 let bob: { id: string; cookie: string };
 let instance: string;
+/** Cookie to user id, so every request names the account it belongs to. */
+const userOf = new Map<string, string>();
 
 interface Opts {
   cookie?: string;
   protocol?: string | null;
   body?: unknown;
   raw?: string;
+  /** `X-Sync-Account`; default is the user of the cookie, `null` omits the header. */
+  account?: string | null;
 }
 async function api(method: string, path: string, o: Opts = {}) {
   const headers = new Headers({ origin: BASE, 'user-agent': 'vitest' });
   const protocol = o.protocol === undefined ? String(SYNC_PROTOCOL_VERSION) : o.protocol;
   if (protocol !== null) headers.set(SYNC_PROTOCOL_HEADER, protocol);
   if (o.cookie) headers.set('cookie', o.cookie);
+  const account =
+    o.account === undefined ? (o.cookie ? userOf.get(o.cookie) : undefined) : o.account;
+  if (account) headers.set('x-sync-account', account);
   const hasBody = o.body !== undefined || o.raw !== undefined;
   if (hasBody) headers.set('content-type', 'application/json');
   const res = await h.app.request(path, {
@@ -82,6 +89,12 @@ beforeAll(async () => {
   h = await createHarness({
     configure: (app, { auth, db }) => app.route('/', syncRoutes(auth, db, createSyncService(db))),
   });
+  const newAccount = h.newAccount.bind(h);
+  h.newAccount = async (email) => {
+    const a = await newAccount(email);
+    userOf.set(a.cookie, a.id);
+    return a;
+  };
   alice = await h.newAccount('alice@example.org');
   bob = await h.newAccount('bob@example.org');
   const r = await hello(alice.cookie, DEV_A, 0, 0, null);
@@ -89,6 +102,47 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await h.close();
+});
+
+describe('ADR 0017 sections 6, 10: account header', () => {
+  it('answers 409 accountMismatch on hello, push and pull and writes nothing', async () => {
+    const wrong = { cookie: bob.cookie, account: alice.id };
+    const before = await pull(bob.cookie, DEV_B);
+    const h1 = await api('POST', '/api/sync/hello', {
+      ...wrong,
+      body: { deviceId: DEV_B, cursor: 0, lastPushSeq: 0, instanceId: null },
+    });
+    const p1 = await api('POST', '/api/sync/push', {
+      ...wrong,
+      body: {
+        deviceId: DEV_B,
+        instanceId: instance,
+        changes: [note(777, { title: { h: hlc(NOW), v: 'from the other account' } })],
+        logs: [],
+      },
+    });
+    const p2 = await api('GET', `/api/sync/pull?cursor=0&deviceId=${DEV_B}`, wrong);
+    for (const r of [h1, p1, p2]) {
+      expect(r.status).toBe(409);
+      expect(r.json).toEqual({ error: 'accountMismatch' });
+    }
+    const after = await pull(bob.cookie, DEV_B);
+    expect(after.body.changes).toEqual(before.body.changes);
+    expect(after.body.changes.some((c) => c.id === id(777))).toBe(false);
+  });
+
+  it('answers 400 accountHeaderRequired when the header is missing', async () => {
+    const none = { cookie: alice.cookie, account: null };
+    const r1 = await api('POST', '/api/sync/hello', {
+      ...none,
+      body: { deviceId: DEV_A, cursor: 0, lastPushSeq: 0, instanceId: null },
+    });
+    const r2 = await api('GET', `/api/sync/pull?cursor=0&deviceId=${DEV_A}`, none);
+    for (const r of [r1, r2]) {
+      expect(r.status).toBe(400);
+      expect(r.json).toEqual({ error: 'accountHeaderRequired' });
+    }
+  });
 });
 
 describe('ADR 0017 section 6: protocol, auth, limits', () => {

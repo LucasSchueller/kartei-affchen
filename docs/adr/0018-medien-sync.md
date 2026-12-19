@@ -31,7 +31,7 @@ Begründung:
 
 ### 2 · Endpunkte
 
-Alle unter `/api/media/`, alle mit `requireUser` (401 `unauthorized`), alle Antworten außer `GET /api/media/<hash>` mit `Cache-Control: no-store`. `<hash>` muss `^[0-9a-f]{64}$` erfüllen, sonst 400 `invalid_hash`; der Pfad wird nur aus `MEDIA_DIR`, der `user.id` aus der Sitzung und diesem geprüften Hash gebaut (kein Pfad aus Nutzereingaben). Die CSRF-Prüfung gilt unverändert; für `PATCH /api/media/uploads/*` wird `application/offset+octet-stream` als `Content-Type` erlaubt und das JSON-Größenlimit greift dort nicht.
+Alle unter `/api/media/`, alle mit `requireUser` (401 `unauthorized`), alle Antworten außer `GET /api/media/<hash>` mit `Cache-Control: no-store`. `<hash>` muss `^[0-9a-f]{64}$` erfüllen, sonst 400 `invalid_hash`; der Pfad wird nur aus `MEDIA_DIR`, der `user.id` aus der Sitzung und diesem geprüften Hash gebaut (kein Pfad aus Nutzereingaben). Jede Anfrage trägt außerdem `X-Sync-Account: <Nutzer-ID>` (Bedeutung und Fehlerantworten wie in ADR 0017 Abschnitt 6: 409 `accountMismatch`, 400 `accountHeaderRequired`, geprüft direkt nach `requireUser`). Die CSRF-Prüfung gilt unverändert; für `PATCH /api/media/uploads/*` wird `application/offset+octet-stream` als `Content-Type` erlaubt und das JSON-Größenlimit greift dort nicht.
 
 **`POST /api/media/missing`**
 

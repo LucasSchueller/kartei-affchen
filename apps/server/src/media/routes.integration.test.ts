@@ -49,11 +49,15 @@ interface Opts {
   headers?: Record<string, string>;
   body?: RequestInit['body'];
   tus?: boolean;
+  /** `X-Sync-Account`; default is the user of the cookie, `null` omits the header. */
+  account?: string | null;
 }
 const call = (method: string, url: string, o: Opts = {}): Promise<Response> => {
   const headers = new Headers({ origin: BASE, ...o.headers });
   const cookie = o.cookie === undefined ? alice.cookie : o.cookie;
   if (cookie) headers.set('cookie', cookie);
+  const account = o.account === undefined ? (cookie === bob.cookie ? bob.id : alice.id) : o.account;
+  if (account !== null) headers.set('x-sync-account', account);
   if (o.tus !== false && method !== 'GET') headers.set('tus-resumable', '1.0.0');
   const init: RequestInit & { duplex?: 'half' } = { method, headers };
   if (o.body !== undefined) {
@@ -107,6 +111,76 @@ const partialDir = (user: string): string => path.join(dir, user, '.partial');
 const rows = async (table: 'media_blobs' | 'media_uploads', user: string): Promise<number> =>
   (await h.owner.db.execute(sql.raw(`SELECT 1 FROM ${table} WHERE user_id = '${user}'`))).rows
     .length;
+
+describe('account binding (ADR 0018 section 2, ADR 0017 section 10)', () => {
+  it('answers 409 accountMismatch on every endpoint and writes nothing', async () => {
+    const data = png(400);
+    const hash = sha(data);
+    const before = [await rows('media_blobs', bob.id), await rows('media_uploads', bob.id)];
+    const wrong = { cookie: bob.cookie, account: alice.id };
+    const calls: Array<[string, string, Opts]> = [
+      [
+        'POST',
+        '/api/media/missing',
+        {
+          ...wrong,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ hashes: [hash] }),
+        },
+      ],
+      [
+        'POST',
+        '/api/media/uploads',
+        {
+          ...wrong,
+          headers: {
+            'upload-length': String(data.length),
+            'upload-metadata': `hash ${b64(hash)},type ${b64('image/png')}`,
+          },
+        },
+      ],
+      ['HEAD', `/api/media/uploads/${hash}`, wrong],
+      [
+        'PATCH',
+        `/api/media/uploads/${hash}`,
+        {
+          ...wrong,
+          headers: { 'upload-offset': '0', 'content-type': TUS_CONTENT_TYPE },
+          body: data,
+        },
+      ],
+      ['DELETE', `/api/media/uploads/${hash}`, wrong],
+      ['GET', `/api/media/${hash}`, wrong],
+    ];
+    for (const [method, url, o] of calls) {
+      const res = await call(method, url, o);
+      expect([method, res.status]).toEqual([method, 409]);
+      if (method !== 'HEAD') expect(await res.json()).toEqual({ error: 'accountMismatch' });
+    }
+    expect([await rows('media_blobs', bob.id), await rows('media_uploads', bob.id)]).toEqual(
+      before,
+    );
+  });
+
+  it('does not serve a blob of the cookie user when the client expects another account', async () => {
+    const hash = await upload(png(300), bob.cookie);
+    const res = await call('GET', `/api/media/${hash}`, { cookie: bob.cookie, account: alice.id });
+    expect(res.status).toBe(409);
+    expect((await call('GET', `/api/media/${hash}`, { cookie: bob.cookie })).status).toBe(200);
+  });
+
+  it('answers 400 accountHeaderRequired without the header', async () => {
+    const hash = sha(Buffer.from('x'));
+    for (const [method, url] of [
+      ['POST', '/api/media/missing'],
+      ['HEAD', `/api/media/uploads/${hash}`],
+      ['GET', `/api/media/${hash}`],
+    ] as const) {
+      const res = await call(method, url, { account: null });
+      expect([method, res.status]).toEqual([method, 400]);
+    }
+  });
+});
 
 describe('auth (ADR 0018 section 2)', () => {
   it('answers 401 without a session on every endpoint', async () => {
@@ -413,6 +487,7 @@ describe('quota (ADR 0018 section 2 creation 5, section 4)', () => {
         'tus-resumable': '1.0.0',
         origin: BASE,
         cookie: u.cookie,
+        'x-sync-account': u.id,
       });
       const first = await db2.app.request('/api/media/uploads', {
         method: 'POST',
@@ -448,6 +523,7 @@ describe('quota race (ADR 0018 section 4)', () => {
                 'tus-resumable': '1.0.0',
                 origin: BASE,
                 cookie: u.cookie,
+                'x-sync-account': u.id,
               },
             }),
           ),

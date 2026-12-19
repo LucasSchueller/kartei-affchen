@@ -13,6 +13,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../app.js';
 import { requireUser } from '../auth/require-user.js';
+import { requireAccountHeader } from '../auth/require-account.js';
 import { jsonBodyLimit } from '../security.js';
 import { SyncError, createSyncService, type SyncService } from './service.js';
 
@@ -52,6 +53,7 @@ export function syncRoutes(
   app.use('*', requireProtocol);
   app.use('*', jsonBodyLimit(MAX_PUSH_BODY_BYTES));
   app.use('*', requireUser(auth));
+  app.use('*', requireAccountHeader());
 
   app.post('/hello', async (c) => {
     const body = HelloRequestSchema.safeParse(await readJson(c));

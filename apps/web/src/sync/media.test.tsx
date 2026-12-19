@@ -6,7 +6,7 @@ import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MarkdownPreview } from '../card-types/MarkdownPreview';
 import { initI18n } from '../i18n';
-import { setMediaEnsure } from '../media/ensure';
+import { MEDIA_FETCH_TIMEOUT_MS, ensureWithTimeout, setMediaEnsure } from '../media/ensure';
 import { StoreProvider } from '../store/StoreProvider';
 import { SyncContext } from './context';
 import { createWebMedia } from './media';
@@ -79,19 +79,27 @@ describe('createWebMedia hooks', () => {
   it('uploads after the push, prefetches after the pull and reports problems', async () => {
     const issues: Array<string | null> = [];
     const calls: string[] = [];
-    const fetchFn = vi.fn((input: RequestInfo | URL) => {
+    const headers: Array<string | null> = [];
+    const fetchFn = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      headers.push(new Headers(init?.headers).get('X-Sync-Account'));
       calls.push(typeof input === 'string' ? input : 'other');
       return Promise.resolve(new Response(JSON.stringify({ missing: [] }), { status: 200 }));
     }) as unknown as typeof fetch;
-    const media = createWebMedia({ store, onIssue: (i) => issues.push(i), fetchFn });
+    const media = createWebMedia({
+      store,
+      accountId: 'u1',
+      onIssue: (i) => issues.push(i),
+      fetchFn,
+    });
     vi.spyOn(store.media, 'listDueUploads').mockResolvedValue([
       { hash: 'b'.repeat(64), mediaId: 'm2' },
     ]);
     const done = vi.spyOn(store.media, 'markUploaded');
-    await media.hooks.afterPush?.();
+    await media.hooks.afterPush?.(new AbortController().signal);
     expect(calls).toEqual(['/api/media/missing']);
+    expect(headers).toEqual(['u1']);
     expect(done).toHaveBeenCalledWith(['b'.repeat(64)]);
-    await media.hooks.afterPull?.();
+    await media.hooks.afterPull?.(new AbortController().signal);
     expect(issues).toEqual([null]);
   });
 
@@ -103,12 +111,63 @@ describe('createWebMedia hooks', () => {
     const fetchFn = vi.fn(() =>
       Promise.resolve(new Response(null, { status: 401 })),
     ) as unknown as typeof fetch;
-    const media = createWebMedia({ store, onIssue: (i) => issues.push(i), fetchFn });
-    await media.hooks.afterPush?.();
+    const media = createWebMedia({
+      store,
+      accountId: 'u1',
+      onIssue: (i) => issues.push(i),
+      fetchFn,
+    });
+    await media.hooks.afterPush?.(new AbortController().signal);
     expect(spy).toHaveBeenCalled();
     expect(issues).toEqual(['unauthorized']);
     media.hooks.onError?.(new Error('x'));
     expect(issues.at(-1)).toBe('failed');
+  });
+});
+
+describe('media fetch timeout', () => {
+  it('cuts a hanging download off as "offline"; the next ensure fetches again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let calls = 0;
+      const fetchFn = vi.fn((_i: RequestInfo | URL, init?: RequestInit) => {
+        calls += 1;
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new TypeError('aborted')));
+        });
+      }) as unknown as typeof fetch;
+      const media = createWebMedia({ store, accountId: 'u1', onIssue: () => {}, fetchFn });
+      vi.spyOn(store.media, 'get').mockResolvedValue({
+        id: 'm1',
+        hash: 'c'.repeat(64),
+        mime: 'image/png',
+      } as never);
+      const first = media.downloader.ensure('m1');
+      await vi.advanceTimersByTimeAsync(MEDIA_FETCH_TIMEOUT_MS + 10);
+      // "offline" is what the preview shows as media.unavailable (tested above)
+      expect(await first).toBe('offline');
+      expect(calls).toBe(1);
+      // the aborted request is gone from the in-flight map: asking again fetches again
+      const second = media.downloader.ensure('m1');
+      await vi.advanceTimersByTimeAsync(MEDIA_FETCH_TIMEOUT_MS + 10);
+      expect(await second).toBe('offline');
+      expect(calls).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('ensureWithTimeout', () => {
+  it('answers offline when ensure never settles', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const r = ensureWithTimeout(() => new Promise(() => {}), 'm1', 50);
+      await vi.advanceTimersByTimeAsync(60);
+      expect(await r).toBe('offline');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

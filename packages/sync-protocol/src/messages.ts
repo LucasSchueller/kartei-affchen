@@ -4,6 +4,12 @@ import { SyncedTableSchema } from './fields.js';
 
 export const SYNC_PROTOCOL_VERSION = 1;
 export const SYNC_PROTOCOL_HEADER = 'X-Sync-Protocol';
+/**
+ * Request header with the user id the client believes it is signed in as (ADR 0017 section 6,
+ * ADR 0018 section 2). The server answers 409 `accountMismatch` if the session belongs to
+ * someone else, 400 `accountHeaderRequired` if it is missing.
+ */
+export const SYNC_ACCOUNT_HEADER = 'X-Sync-Account';
 export const PUSH_MAX_ITEMS = 500;
 export const PULL_MAX_ITEMS = 1000;
 export const MAX_RECORD_BYTES = 1_000_000;

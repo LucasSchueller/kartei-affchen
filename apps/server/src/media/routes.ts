@@ -12,6 +12,7 @@ import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import type { AppEnv } from '../app.js';
+import { requireAccountHeader } from '../auth/require-account.js';
 import { requireUser, userTx, type AuthVariables } from '../auth/require-user.js';
 import { jsonBodyLimit } from '../security.js';
 import { unlinkQuiet } from './files.js';
@@ -171,6 +172,7 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
   const expiresHeader = (d: Date): string => d.toUTCString();
 
   app.use('*', requireUser(auth));
+  app.use('*', requireAccountHeader());
 
   // --- POST /api/media/missing -------------------------------------------------------------
   app.post('/missing', jsonBodyLimit(MAX_HASHES * 70 + 1024), async (c) => {

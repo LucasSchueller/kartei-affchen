@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { BlobLike, KarteiStore } from '@kartei/core';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
-import { getMediaEnsure, subscribeMediaEnsure } from './ensure';
+import { ensureWithTimeout, getMediaEnsure, subscribeMediaEnsure } from './ensure';
 
 export interface MediaUrlCache {
   /** Object URL for the media id (created on first use); `undefined` if there is no blob. */
@@ -151,7 +151,7 @@ export function useMediaUrls(ids: readonly string[]): {
         if (shown(await cache.get(id), id)) return;
         if (ensure) {
           mark(id, true, setFetching);
-          const result = await ensure(id);
+          const result = await ensureWithTimeout(ensure, id);
           if (result === 'ok' && shown(await cache.get(id), id)) return;
         }
       } catch (e: unknown) {

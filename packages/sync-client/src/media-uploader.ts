@@ -1,3 +1,4 @@
+import { SYNC_ACCOUNT_HEADER } from '@kartei/sync-protocol';
 import type { BlobLike, Id, MediaRepository, MediaUploadError } from '@kartei/core';
 
 /** Chunk size of PATCH requests (ADR 0018 section 4: 5 MiB, the proxy allows 16 MB). */
@@ -34,6 +35,8 @@ export interface MediaClientOptions {
   /** Origin and path prefix of the server, without trailing slash; may be empty (same origin). */
   baseUrl: string;
   fetch: typeof fetch;
+  /** User id sent as `X-Sync-Account` with every request (ADR 0018 section 2). */
+  accountId: string;
   chunkSize?: number;
   now?: () => number;
   random?: () => number;
@@ -50,6 +53,13 @@ export interface MediaUploadResult {
 
 export interface MediaUploader {
   run(signal?: AbortSignal): Promise<MediaUploadResult>;
+}
+
+/** Adds the account header (ADR 0017 section 10) to a request. */
+export function withAccountHeader(accountId: string, init: RequestInit = {}): RequestInit {
+  const headers = new Headers(init.headers);
+  headers.set(SYNC_ACCOUNT_HEADER, accountId);
+  return { ...init, headers };
 }
 
 /** Adapts a {@link MediaRepository}; blobs without `slice` are read whole (only in tests). */
@@ -102,6 +112,8 @@ type Outcome =
   | { kind: 'stop'; reason: 'unauthorized' | 'quota_exceeded' | 'aborted' };
 
 class Transient extends Error {}
+/** The server says the session belongs to another account than this client expects. */
+class AccountChanged extends Error {}
 
 const b64 = (s: string): string => btoa(s);
 
@@ -129,11 +141,15 @@ export function createMediaUploader(
   let lastFullReconcile: number | undefined;
 
   const send = async (input: string, init: RequestInit): Promise<Response> => {
+    let res: Response;
     try {
-      return await o.fetch(input, init);
+      res = await o.fetch(input, withAccountHeader(o.accountId, init));
     } catch {
       throw new Transient('network');
     }
+    if (res.status === 409 && (await errorCode(res.clone())) === 'accountMismatch')
+      throw new AccountChanged();
+    return res;
   };
 
   async function head(hash: string): Promise<{ offset: number } | 'gone' | 'unauthorized'> {
@@ -214,6 +230,7 @@ export function createMediaUploader(
         }
         return { kind: 'done' };
       } catch (e) {
+        if (e instanceof AccountChanged) return { kind: 'stop', reason: 'unauthorized' };
         if (!(e instanceof Transient)) throw e;
         // After any error the HEAD at the top of the next round tells where to continue.
         resumes += 1;
@@ -250,6 +267,7 @@ export function createMediaUploader(
         if (!res.ok) throw new Transient(`missing ${res.status}`);
         missing = new Set(((await res.json()) as { missing: string[] }).missing);
       } catch (e) {
+        if (e instanceof AccountChanged) return { ...result, stopped: 'unauthorized' };
         if (!(e instanceof Transient)) throw e;
         return { ...result, retryLater: due.length };
       }

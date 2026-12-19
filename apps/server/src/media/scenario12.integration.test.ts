@@ -102,7 +102,9 @@ describe('scenario 12: large upload resumes after a dropped connection', () => {
       if (init.method !== 'PATCH') return fetch(input, { ...init, headers });
       const body = init.body as Uint8Array;
       patches.push({
-        hash: (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).split('/').pop()!,
+        hash: (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+          .split('/')
+          .pop()!,
         offset: Number(headers.get('upload-offset')),
       });
       let pos = 0;
@@ -132,6 +134,7 @@ describe('scenario 12: large upload resumes after a dropped connection', () => {
     let clock = 1_000_000;
     const uploader = createMediaUploader({
       baseUrl: base,
+      accountId: user.id,
       fetch: wrapped,
       queue,
       chunkSize: CHUNK,
@@ -155,7 +158,12 @@ describe('scenario 12: large upload resumes after a dropped connection', () => {
       const partialSize = (await stat(path.join(userDir, '.partial', fifth.hash))).size;
       const headRes = await fetch(`${base}/api/media/uploads/${fifth.hash}`, {
         method: 'HEAD',
-        headers: { cookie: user.cookie, origin: BASE, 'tus-resumable': '1.0.0' },
+        headers: {
+          cookie: user.cookie,
+          origin: BASE,
+          'tus-resumable': '1.0.0',
+          'x-sync-account': user.id,
+        },
       });
       const offset = Number(headRes.headers.get('upload-offset'));
       expect(offset).toBeGreaterThan(0);
@@ -182,7 +190,12 @@ describe('scenario 12: large upload resumes after a dropped connection', () => {
     expect(await readdir(path.join(dir, user.id, '.partial'))).toEqual([]);
     const missing = await fetch(`${base}/api/media/missing`, {
       method: 'POST',
-      headers: { cookie: user.cookie, origin: BASE, 'content-type': 'application/json' },
+      headers: {
+        cookie: user.cookie,
+        origin: BASE,
+        'x-sync-account': user.id,
+        'content-type': 'application/json',
+      },
       body: JSON.stringify({ hashes: items.map((i) => i.hash) }),
     });
     expect(await missing.json()).toEqual({ missing: [] });

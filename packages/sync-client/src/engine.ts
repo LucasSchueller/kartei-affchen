@@ -42,8 +42,8 @@ export interface SyncEngineDeps {
    * `afterPull` after the pull (prefetch). Their failures never fail the sync cycle.
    */
   media?: {
-    afterPush?: () => Promise<unknown>;
-    afterPull?: () => Promise<unknown>;
+    afterPush?: (signal: AbortSignal) => Promise<unknown>;
+    afterPull?: (signal: AbortSignal) => Promise<unknown>;
     /** Receives failures of the hooks (they are not rethrown). */
     onError?: (e: unknown) => void;
   };
@@ -58,6 +58,8 @@ export type SyncOutcome =
   | { kind: 'unauthorized' }
   | { kind: 'signedOut' }
   | { kind: 'busy' }
+  /** `stop()` or an account change ended the cycle before its next request. */
+  | { kind: 'aborted' }
   | { kind: 'error'; message: string; retryInMs: number };
 
 export type SyncStatusName =
@@ -97,6 +99,13 @@ const DEFAULT_STATE: SyncState = {
   status: 'idle',
 };
 
+/** The transport as the engine uses it: context added and abort checked by the guard. */
+interface GuardedTransport {
+  hello(r: Parameters<SyncTransport['hello']>[0]): ReturnType<SyncTransport['hello']>;
+  push(r: Parameters<SyncTransport['push']>[0]): ReturnType<SyncTransport['push']>;
+  pull(cursor: number, limit: number, deviceId: string): ReturnType<SyncTransport['pull']>;
+}
+
 class Abort extends Error {
   constructor(readonly outcome: SyncOutcome) {
     super(outcome.kind);
@@ -127,8 +136,27 @@ export class SyncEngine {
   private stopped = false;
   /** Set by 426 until the app is replaced, and by 401 until `setAccount`/manual retry. */
   private blocked: 'updateRequired' | 'unauthorized' | null = null;
+  /** Aborted by `stop()` and by an account change; one per running cycle. */
+  private cycleAbort = new AbortController();
+  private readonly deps: Omit<SyncEngineDeps, 'transport'> & { transport: GuardedTransport };
 
-  constructor(private readonly deps: SyncEngineDeps) {
+  constructor(deps: SyncEngineDeps) {
+    // Every request goes through the guard: no request leaves after stop() or an account change,
+    // and each one carries the account the cycle was started for (ADR 0017 section 10).
+    const raw = deps.transport;
+    const ctx = () => {
+      const signal = this.cycleAbort.signal;
+      if (signal.aborted || this.accountId === null) throw new Abort({ kind: 'aborted' });
+      return { accountId: this.accountId, signal };
+    };
+    this.deps = {
+      ...deps,
+      transport: {
+        hello: (r) => raw.hello(r, ctx()),
+        push: (r) => raw.push(r, ctx()),
+        pull: (cursor, limit, deviceId) => raw.pull(cursor, limit, deviceId, ctx()),
+      },
+    };
     if (!deps.store.sync) throw new Error('SyncEngine needs a store with a sync repository');
     this.sync = deps.store.sync;
     this.lock = deps.lock ?? noLock;
@@ -157,6 +185,7 @@ export class SyncEngine {
 
   /** Sign-in state changed. Signing in clears a 401 pause and starts a cycle. */
   setAccount(accountId: string | null): void {
+    if (accountId !== this.accountId) this.abortCycle();
     this.accountId = accountId;
     if (this.blocked === 'unauthorized') this.blocked = null;
     this.patch({ status: accountId === null ? 'signedOut' : 'idle' });
@@ -230,7 +259,13 @@ export class SyncEngine {
 
   stop(): void {
     this.stopped = true;
+    this.abortCycle();
     this.clearRetry();
+  }
+
+  /** Ends the running cycle at its next request; the next cycle gets a fresh signal. */
+  private abortCycle(): void {
+    this.cycleAbort.abort();
   }
 
   // ---------------------------------------------------------------------------------------
@@ -246,6 +281,8 @@ export class SyncEngine {
   }
 
   private run(mode: Mode): Promise<SyncOutcome> {
+    if (this.cycleAbort.signal.aborted) this.cycleAbort = new AbortController();
+    const signal = this.cycleAbort.signal;
     const p = (async (): Promise<SyncOutcome> => {
       this.patch({ status: 'syncing' });
       let outcome: SyncOutcome;
@@ -253,7 +290,8 @@ export class SyncEngine {
         const res = await this.lock(() => this.cycle(mode));
         outcome = res === 'busy' ? { kind: 'busy' } : res;
       } catch (e) {
-        outcome = this.fail(e);
+        // an aborted cycle is not a failure: no backoff, the caller already moved on
+        outcome = signal.aborted ? { kind: 'aborted' } : this.fail(e);
       }
       this.settle(outcome);
       try {
@@ -282,9 +320,10 @@ export class SyncEngine {
       accountMismatch: 'accountMismatch',
       accountNotEmpty: 'accountMismatch',
       busy: 'idle',
+      aborted: this.accountId === null ? 'signedOut' : 'idle',
     };
     const s = status[o.kind];
-    if (s) this.patch({ status: s });
+    if (s && !(o.kind === 'aborted' && this.stopped)) this.patch({ status: s });
   }
 
   private fail(e: unknown): SyncOutcome {
@@ -301,6 +340,9 @@ export class SyncEngine {
         void this.persistStatus('updateRequired');
         this.patch({ status: 'updateRequired', lastError: message });
         return { kind: 'updateRequired' };
+      // The cookie belongs to another user than this engine's account: same pause as 401, the
+      // host re-reads the account (ADR 0017 section 10) and replaces the engine.
+      case 'accountMismatch':
       case 'unauthorized':
         this.blocked = 'unauthorized';
         this.patch({ status: 'unauthorized', lastError: message });
@@ -417,8 +459,10 @@ export class SyncEngine {
   }
 
   private async mediaHook(name: 'afterPush' | 'afterPull'): Promise<void> {
+    const signal = this.cycleAbort.signal;
+    if (signal.aborted) throw new Abort({ kind: 'aborted' });
     try {
-      await this.deps.media?.[name]?.();
+      await this.deps.media?.[name]?.(signal);
     } catch (e) {
       this.deps.media?.onError?.(e);
     }
