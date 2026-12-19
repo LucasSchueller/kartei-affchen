@@ -184,6 +184,7 @@ export function createLedger(o: LedgerOptions): {
     const clocks = new Map<Id, FieldClocks | undefined>(ids.map((id, i) => [id, rows[i]?.clocks]));
     const written = new Map<Id, FieldClocks>();
     const afters = new Map<Id, object>();
+    const touched = new Map<Id, NonNullable<(typeof rows)[number]>>();
     const entries: Array<{ t: OutboxTable; id: Id; paths: string[] }> = [];
     pairs.forEach((p, i) => {
       const id = ids[i]!;
@@ -198,12 +199,27 @@ export function createLedger(o: LedgerOptions): {
         },
         c.deviceId,
       );
-      if (!res) return;
+      if (!res) {
+        // updatedAt moved without a synced path changing: keep the clock row in step, but only
+        // if it matched the before-image (a stale record must stay detectable)
+        const row = rows[i];
+        if (
+          row &&
+          p.before &&
+          row.updatedAt === stampedUpdatedAtOf(p.before) &&
+          row.updatedAt !== stampedUpdatedAtOf(p.after)
+        ) {
+          touched.set(id, { ...row, updatedAt: stampedUpdatedAtOf(p.after) });
+        }
+        return;
+      }
+      touched.delete(id);
       clocks.set(id, res.clocks);
       written.set(id, res.clocks);
       afters.set(id, p.after);
       entries.push({ t, id, paths: res.paths });
     });
+    if (touched.size > 0) await db.fieldClocks.bulkPut([...touched.values()]);
     if (written.size === 0) return;
     await db.fieldClocks.bulkPut(
       [...written].map(([id, cl]) => ({

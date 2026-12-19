@@ -362,6 +362,60 @@ export function describeSyncContract(
       expect(find(await sync().pending(100), 'decks', d.id)).toBeUndefined();
     });
 
+    describe('writes that move updatedAt without a synced path change', () => {
+      const setup = async () => {
+        const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+        const { cards } = await getStore().notes.create(note(deck.id), [
+          { ordinal: 1, key: 'fwd' },
+        ]);
+        await drain();
+        // default settings may not have a clock row yet; settle that first
+        await sync().repairStaleClocks();
+        await drain();
+        return { deck, card: cards[0]! };
+      };
+
+      it('review then ack leaves no stale clocks', async () => {
+        const { card } = await setup();
+        const after = { ...SCHEDULE, reps: 1, status: 'review' as const };
+        expect(await getStore().reviews.record(logRec(card.id), after, SCHEDULE)).toBe('ok');
+        await drain();
+        expect(await sync().repairStaleClocks()).toBe(0);
+        expect(await sync().outboxSize()).toBe(0);
+      });
+
+      it('setSchedule leaves no stale clocks', async () => {
+        const { card } = await setup();
+        await getStore().cards.setSchedule(card.id, { ...SCHEDULE, reps: 4 });
+        await drain();
+        expect(await sync().repairStaleClocks()).toBe(0);
+      });
+
+      it('a patch that changes no value leaves no stale clocks', async () => {
+        const { deck } = await setup();
+        await getStore().decks.update(deck.id, { name: 'A' });
+        await drain();
+        expect(await sync().repairStaleClocks()).toBe(0);
+      });
+
+      it('a remote delete after a local review survives a restart (repair)', async () => {
+        const { card } = await setup();
+        const after = { ...SCHEDULE, reps: 1, status: 'review' as const };
+        await getStore().reviews.record(logRec(card.id), after, SCHEDULE);
+        await drain();
+        const h = formatHlc({ ms: Date.now() + 60_000, counter: 0, node: REMOTE_NODE });
+        await sync().applyRemote(
+          [{ t: 'cards', id: card.id, f: { deletedAt: { h, v: T0 } } }],
+          [],
+          [],
+        );
+        await drain();
+        expect(await sync().repairStaleClocks()).toBe(0);
+        expect(find(await sync().pending(100), 'cards', card.id)).toBeUndefined();
+        expect((await getStore().cards.get(card.id))?.deletedAt ?? T0).toBe(T0);
+      });
+    });
+
     it('ensureQueued creates a missing outbox row with all paths and keeps existing rows', async () => {
       const id = newId();
       await sync().applyRemote(

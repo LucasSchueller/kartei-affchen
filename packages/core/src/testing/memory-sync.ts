@@ -128,7 +128,15 @@ export function createMemorySync(host: MemorySyncHost): {
         () => hlc().tick(),
         host.deviceId(),
       );
-      if (!res) return;
+      if (!res) {
+        // updatedAt moved without a synced path changing: keep the clock row in step, but only
+        // if it matched the before-image (a stale record must stay detectable)
+        const k = key(t, id);
+        if (before && clocks.has(k) && stamped.get(k) === stampedUpdatedAtOf(before)) {
+          stamped.set(k, stampedUpdatedAtOf(after));
+        }
+        return;
+      }
       clocks.set(key(t, id), res.clocks);
       stamped.set(key(t, id), stampedUpdatedAtOf(after));
       enqueue(t, id, res.paths);
