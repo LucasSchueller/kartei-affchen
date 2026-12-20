@@ -222,24 +222,29 @@ export function createBetterAuth(c: BetterAuthConfig) {
             if (!invited) return false as const;
             return { data: { ...user, emailVerified: true } };
           },
-          after: async (user) => {
+          after: (user) => {
             const flow = oauthCallbackContext.getStore();
-            if (!flow?.claimedId) return;
-            flow.userId = user.id;
-            flow.registered = true;
-            await c.completeInvitation?.(flow.claimedId, user.id);
+            if (flow?.claimedId) {
+              flow.registered = true;
+              flow.pendingUserId = user.id;
+            }
+            return Promise.resolve();
           },
         },
       },
       account: {
         create: {
           before: (account) => Promise.resolve({ data: withoutTokens(account) }),
-          after: (account) => {
+          after: async (account) => {
             const flow = oauthCallbackContext.getStore();
+            // The invitation counts as used only once the account row exists too.
+            if (flow?.claimedId && flow.pendingUserId === account.userId) {
+              await c.completeInvitation?.(flow.claimedId, account.userId);
+              flow.userId = account.userId;
+            }
             if (account.providerId === 'google' && flow && !flow.registered) {
               c.onGoogleLinked?.(account.userId);
             }
-            return Promise.resolve();
           },
         },
         update: {

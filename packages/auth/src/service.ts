@@ -440,12 +440,13 @@ export function createAuth(o: AuthOptions): AuthService {
   const policyProblem = (password: string) =>
     checkPasswordPolicy(password) === null ? null : fail(422, 'weak_password');
 
-  const methodCounts = async (userId: string) => {
-    const accounts = await db
+  type Executor = Pick<Db, 'select'>;
+  const methodCounts = async (userId: string, x: Executor = db) => {
+    const accounts = await x
       .select({ providerId: schema.authAccount.providerId, password: schema.authAccount.password })
       .from(schema.authAccount)
       .where(eq(schema.authAccount.userId, userId));
-    const passkeys = await db
+    const passkeys = await x
       .select({
         id: schema.authPasskey.id,
         name: schema.authPasskey.name,
@@ -774,7 +775,12 @@ export function createAuth(o: AuthOptions): AuthService {
         const url = res.response.url;
         if (typeof url !== 'string' || url === '') throw new Error('google start: no url');
         const lines = [...setCookie, ...res.headers.getSetCookie()];
-        if (intent) lines.push(oauthSetCookie(signOAuthCookie(oauthKey, intent), secureCookies));
+        // A leftover flow cookie from an abandoned register or link attempt must not leak into sign-in.
+        lines.push(
+          intent
+            ? oauthSetCookie(signOAuthCookie(oauthKey, intent), secureCookies)
+            : oauthSetCookie(null, secureCookies),
+        );
         return ok({ url }, lines);
       });
     },
@@ -823,8 +829,19 @@ export function createAuth(o: AuthOptions): AuthService {
         const m = await methodCounts(me.user.id);
         if (!UUID.test(id) || !m.passkeys.some((p) => p.id === id)) return fail(404, 'not_found');
         if (!(await isFresh(me.sessionId))) return fail(403, 'REAUTH_REQUIRED');
-        if (!m.password && !m.google && m.passkeys.length <= 1) return fail(409, 'LAST_METHOD');
-        await auth.api.deletePasskey({ body: { id }, headers: toHeaders(meta) });
+        // Check and delete under a row lock: two parallel deletions must not remove the last two methods.
+        const removed = await db.transaction(async (tx) => {
+          await tx.execute(sql`SELECT id FROM auth_user WHERE id = ${me.user.id} FOR UPDATE`);
+          const cur = await methodCounts(me.user.id, tx);
+          if (!cur.passkeys.some((p) => p.id === id)) return 'gone' as const;
+          if (!cur.password && !cur.google && cur.passkeys.length <= 1) return 'last' as const;
+          await tx
+            .delete(schema.authPasskey)
+            .where(and(eq(schema.authPasskey.id, id), eq(schema.authPasskey.userId, me.user.id)));
+          return 'ok' as const;
+        });
+        if (removed === 'gone') return fail(404, 'not_found');
+        if (removed === 'last') return fail(409, 'LAST_METHOD');
         void notifyUser(me.user.id, 'passkeyRemoved');
         return ok(null, me.setCookie);
       });
@@ -845,9 +862,24 @@ export function createAuth(o: AuthOptions): AuthService {
           );
         if (!linked) return fail(404, 'not_found');
         if (!(await isFresh(me.sessionId))) return fail(403, 'REAUTH_REQUIRED');
-        const m = await methodCounts(me.user.id);
-        if (!m.password && m.passkeys.length === 0) return fail(409, 'LAST_METHOD');
-        await auth.api.unlinkAccount({ body: { accountId: linked.id }, headers: toHeaders(meta) });
+        const removed = await db.transaction(async (tx) => {
+          await tx.execute(sql`SELECT id FROM auth_user WHERE id = ${me.user.id} FOR UPDATE`);
+          const cur = await methodCounts(me.user.id, tx);
+          if (!cur.google) return 'gone' as const;
+          if (!cur.password && cur.passkeys.length === 0) return 'last' as const;
+          await tx
+            .delete(schema.authAccount)
+            .where(
+              and(
+                eq(schema.authAccount.id, linked.id),
+                eq(schema.authAccount.userId, me.user.id),
+                eq(schema.authAccount.providerId, 'google'),
+              ),
+            );
+          return 'ok' as const;
+        });
+        if (removed === 'gone') return fail(404, 'not_found');
+        if (removed === 'last') return fail(409, 'LAST_METHOD');
         void notifyUser(me.user.id, 'googleUnlinked');
         return ok(null, me.setCookie);
       });

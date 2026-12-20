@@ -19,6 +19,8 @@ export interface OAuthCallbackContext {
   invitation: InvitationContext | null;
   claimedId: string | null;
   userId: string | null;
+  /** User row created in this callback, whose account row is still to follow. */
+  pendingUserId?: string | null;
   /** True once this callback created the account (no "Google linked" mail then). */
   registered: boolean;
 }
