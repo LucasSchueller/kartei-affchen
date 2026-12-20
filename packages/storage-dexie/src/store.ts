@@ -208,7 +208,7 @@ function byIndex<T>(table: Table<T, string>, index: string, keys: readonly strin
     .then((rows) =>
       rows
         .filter((r): r is T => r !== undefined)
-        .filter((row) => wanted.has(Dexie.getByKeyPath(row, index) as string)),
+        .filter((row) => wanted.has(Dexie.getByKeyPath(row as object, index) as string)),
     );
 }
 
