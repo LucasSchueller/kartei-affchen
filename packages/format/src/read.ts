@@ -69,6 +69,8 @@ export interface ReadLernpaketOptions {
    * The rule for decks, presets and sources follows (`ifNewer` stays `ifNewer`, otherwise `always`).
    */
   update?: UpdateRule;
+  /** Name of the glossary that takes entries without one (UI text); default `Import`. */
+  fallbackGlossaryName?: string;
   /**
    * Stores an image that a note refers to by path (`![](media/x.webp)`, `image: "media/x.webp"`)
    * like an upload (`ingestImage` in the web app) and returns its media id and size, or `null` to
@@ -775,7 +777,7 @@ export async function readLernpaket(
     notes,
     glossaries,
     glossaryEntries,
-    fallbackGlossaryName: FALLBACK_GLOSSARY_NAME,
+    fallbackGlossaryName: o.fallbackGlossaryName ?? FALLBACK_GLOSSARY_NAME,
     links,
     exams,
     dayPlans,
@@ -788,7 +790,7 @@ export async function readLernpaket(
 
 /** Key of the glossary that takes entries without a glossary (id derived from it, so imports are idempotent). */
 const FALLBACK_GLOSSARY_KEY = 'import';
-/** The format carries no package name; the glossary of loose entries is named like this. */
+/** The format carries no package name; without the option the glossary of loose entries is named like this. */
 const FALLBACK_GLOSSARY_NAME = 'Import';
 
 function linkOf(

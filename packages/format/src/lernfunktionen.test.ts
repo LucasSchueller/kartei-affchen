@@ -177,7 +177,7 @@ describe('glossary, links, exams and day plans in the .lernpaket (ADR 0019 secti
     expect(again.glossaries).toEqual({ created: 0, updated: 0 });
     expect(again.glossaryEntries).toMatchObject({ created: 0, updated: 0, unchanged: 1 });
     expect(again.links).toMatchObject({ created: 0, updated: 0, unchanged: 3 });
-    expect(again.exams).toEqual({ created: 0, updated: 0 });
+    expect(again.exams).toEqual({ created: 0, updated: 0, discarded: 0 });
     expect(again.dayPlans).toEqual({ created: 0, updated: 0 });
   });
 
@@ -224,6 +224,19 @@ describe('glossary, links, exams and day plans in the .lernpaket (ADR 0019 secti
     expect(glossaries.map((g) => g.name).sort()).toEqual(['Import', 'Import']);
     expect(glossaries).toHaveLength(2);
     expect((await target.glossaryEntries.list()).length).toBe(2);
+  });
+
+  it('the fallback glossary takes the name the caller passes', async () => {
+    const s = await seed();
+    const files = unzipSync(await exportBytes(s.store, 'share'));
+    const content = contentOf(await exportBytes(s.store, 'share'));
+    content['glossaries'] = [];
+    content['glossary'] = [{ id: 'e1', term: 'Lose', short: 'x' }];
+    const bytes = zipSync({ ...files, 'content.json': strToU8(JSON.stringify(content)) });
+    const target = createMemoryStore(() => LATER);
+    const read = await readLernpaket(bytes, { registry, fallbackGlossaryName: 'Importiert' });
+    await applyImport(read, target.importWriter, applyOpts(LATER));
+    expect((await target.glossaries.list()).map((g) => g.name)).toEqual(['Importiert']);
   });
 
   it('a link whose source note does not exist is discarded and counted; missing targets are kept', async () => {

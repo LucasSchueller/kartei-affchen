@@ -14,6 +14,7 @@ import {
   type PresetSettings,
   type ReviewLog,
   DEFAULT_USER_SETTINGS,
+  ExamSchema,
 } from '@kartei/core';
 import {
   compareLogs,
@@ -193,7 +194,7 @@ export async function applyImport(
     glossaries: { created: 0, updated: 0 },
     glossaryEntries: { created: 0, updated: 0, unchanged: 0, skippedDeleted: 0 },
     links: { created: 0, updated: 0, unchanged: 0, discarded: 0 },
-    exams: { created: 0, updated: 0 },
+    exams: { created: 0, updated: 0, discarded: 0 },
     dayPlans: { created: 0, updated: 0 },
     unsupported: { ...bundle.unsupported },
     updatedNoteIds: [],
@@ -234,6 +235,8 @@ export async function applyImport(
     return fromFile;
   };
   const seenNoteIds = new Set<Id>();
+  /** File note id to local note id, for notes found by `externalId` under another local id. */
+  const noteIdMap = new Map<Id, Id>();
   const seenExternalIds = new Set<string>();
   const logOwner = new Map<Id, Id>();
 
@@ -313,7 +316,7 @@ export async function applyImport(
     o.onProgress?.({ phase: 'notes', done: Math.min(start + batchSize, total), total });
   }
   if (o.signal?.aborted) return { ...report, aborted: true };
-  await applyExtras(bundle, w, stamp, report);
+  await applyExtras(bundle, w, stamp, report, noteIdMap);
   return report;
 
   async function processNote(bn: BundleNote, ctx: Ctx): Promise<void> {
@@ -330,6 +333,7 @@ export async function applyImport(
       return;
     }
     seenNoteIds.add(input.id);
+    if (local && local.id !== input.id) noteIdMap.set(input.id, local.id);
     if (ext !== undefined) seenExternalIds.add(ext);
 
     if (!local) {
@@ -704,6 +708,7 @@ async function applyExtras(
   w: ImportWriter,
   stamp: () => IsoDateTime,
   report: Required<ImportReport>,
+  noteIdMap: ReadonlyMap<Id, Id>,
 ): Promise<void> {
   const rule = bundle.structureUpdate ?? 'never';
   const batch: NonNullable<Parameters<ImportWriter['commit']>[0]> = {};
@@ -746,7 +751,17 @@ async function applyExtras(
   }
 
   // Links need a live source note; targets may be missing.
-  const links = bundle.links ?? [];
+  const links = (bundle.links ?? []).map((l) => {
+    const from = noteIdMap.get(l.fromNoteId);
+    const to = l.to.noteId === undefined ? undefined : noteIdMap.get(l.to.noteId);
+    return from === undefined && to === undefined
+      ? l
+      : {
+          ...l,
+          ...(from !== undefined ? { fromNoteId: from } : {}),
+          ...(to !== undefined ? { to: { ...l.to, noteId: to } } : {}),
+        };
+  });
   if (links.length > 0) {
     const sources = await w.findNotes({
       externalIds: [],
@@ -762,7 +777,10 @@ async function applyExtras(
     report.links.unchanged += lp.unchanged + lp.stayed.length;
   }
 
-  const exams = bundle.exams ?? [];
+  // Records that the local schema would reject are dropped one by one, never as a partial import.
+  const allExams = bundle.exams ?? [];
+  const exams = allExams.filter((x) => ExamSchema.safeParse(x).success);
+  report.exams.discarded += allExams.length - exams.length;
   if (exams.length > 0) {
     const xp = plan(exams, await w.findExams(exams.map((x) => x.id)), rule);
     batch.exams = xp.write;

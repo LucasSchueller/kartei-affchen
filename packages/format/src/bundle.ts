@@ -135,7 +135,7 @@ export interface ImportReport {
     skippedDeleted: number;
   };
   links?: { created: number; updated: number; unchanged: number; discarded: number };
-  exams?: { created: number; updated: number };
+  exams?: { created: number; updated: number; discarded: number };
   dayPlans?: { created: number; updated: number };
   unsupported: Record<string, number>;
   /** Ids of updated notes, for marking changed cards later. */

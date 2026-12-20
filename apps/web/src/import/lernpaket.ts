@@ -67,6 +67,7 @@ export async function readLernpaketBundle(
     store: Pick<KarteiStore, 'media'> | null;
     registry: CardTypeRegistry;
     update?: UpdateRule;
+    fallbackGlossaryName?: string;
     ingestDeps?: IngestDeps;
     signal?: AbortSignal;
   },
@@ -82,6 +83,7 @@ export async function readLernpaketBundle(
   const read = await readLernpaket(bytes, {
     registry: o.registry,
     ...(o.update ? { update: o.update } : {}),
+    ...(o.fallbackGlossaryName ? { fallbackGlossaryName: o.fallbackGlossaryName } : {}),
     ...(o.signal ? { signal: o.signal } : {}),
     ...(store && deps
       ? {
