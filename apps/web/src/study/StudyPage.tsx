@@ -699,7 +699,7 @@ export function StudyPage() {
       store: options.store,
       rootDeckId: deckId,
       logger,
-      linkedCards: linkedCardsFor(store),
+      linkedCards: linkedCardsFor(options.store),
       pomodoro: options.pomodoro,
       ...(options.cardList ? { cardList: options.cardList } : {}),
       ...(selection ? { selection } : {}),
