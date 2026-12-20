@@ -134,6 +134,9 @@ function ReauthDialog({
           </button>
         </div>
       )}
+      {!offerPassword && !offerPasskey && (
+        <p className="text-sm text-muted">{t('account.settings.reauth.signInAgain')}</p>
+      )}
       {message && (
         <p role="alert" className="ka-notice">
           {message}

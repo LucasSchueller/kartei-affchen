@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next';
 import { AccountShell, Field } from './AccountShell';
 import { DeleteAccountDialog, DeletionOutcome } from './DeleteAccountDialog';
 import { MIN_PASSWORD_LENGTH, type MethodsView, type SessionDevice, type SessionView } from './api';
-import { MethodsSection } from './MethodsSection';
+import { MethodsSection, type Notice } from './MethodsSection';
 import type { ReauthRun } from './reauthRun';
 import { takeOAuthError } from './oauthReturn';
 import { failureText } from './errors';
@@ -71,9 +71,9 @@ export function AccountSettings() {
         returnedError={returnedError}
         reload={loadMethods}
       >
-        {(run) =>
+        {({ run, notify }) =>
           methods !== null && !methods.password ? (
-            <SetPasswordForm run={run} reload={loadMethods} />
+            <SetPasswordForm run={run} notify={notify} reload={loadMethods} />
           ) : (
             <PasswordForm />
           )
@@ -198,7 +198,15 @@ function PasswordForm() {
 }
 
 /** For accounts created through Google or a passkey: they have no password yet. */
-function SetPasswordForm({ run, reload }: { run: ReauthRun; reload: () => Promise<void> }) {
+function SetPasswordForm({
+  run,
+  notify,
+  reload,
+}: {
+  run: ReauthRun;
+  notify: (notice: Notice) => void;
+  reload: () => Promise<void>;
+}) {
   const { t } = useTranslation();
   const { api } = useAccountContext();
   const [newPassword, setNewPassword] = useState('');
@@ -219,7 +227,9 @@ function SetPasswordForm({ run, reload }: { run: ReauthRun; reload: () => Promis
     setBusy(false);
     if (result.ok) {
       setNewPassword('');
-      setMessage({ ok: true, text: t('account.settings.methods.password.setDone') });
+      setMessage(null);
+      // The form is replaced by the change form after the reload: the news goes to the section.
+      notify({ ok: true, text: t('account.settings.methods.password.setDone') });
       await reload();
     } else {
       setMessage({ ok: false, text: failureText(t, result) });

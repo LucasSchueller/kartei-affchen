@@ -899,7 +899,8 @@
         "submit": "Bestätigen",
         "passkey": "Mit Passkey bestätigen",
         "cancel": "Abbrechen",
-        "wrongPassword": "Das Passwort stimmt nicht."
+        "wrongPassword": "Das Passwort stimmt nicht.",
+        "signInAgain": "Melde dich neu an (zum Beispiel mit Google) und versuche es dann noch einmal."
       }
     }
   },

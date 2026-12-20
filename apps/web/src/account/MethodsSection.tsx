@@ -10,7 +10,7 @@ import { useReauth } from './reauth';
 import type { ReauthRun } from './reauthRun';
 import { useAccountContext } from './useAccount';
 
-type Notice = { ok: boolean; text: string } | null;
+export type Notice = { ok: boolean; text: string } | null;
 
 /** Number of ways left to sign in; the server refuses to go below one (409 `LAST_METHOD`). */
 export function methodCount(methods: MethodsView): number {
@@ -31,7 +31,7 @@ export function MethodsSection({
   returnedError: string | null;
   reload: () => Promise<void>;
   /** The password form, which needs the same methods and sits inside this section. */
-  children: (run: ReauthRun) => ReactNode;
+  children: (context: { run: ReauthRun; notify: (notice: Notice) => void }) => ReactNode;
 }) {
   const { t } = useTranslation();
   const { api } = useAccountContext();
@@ -79,7 +79,7 @@ export function MethodsSection({
           )}
         </>
       )}
-      {children(run)}
+      {children({ run, notify: setNotice })}
     </section>
   );
 }
