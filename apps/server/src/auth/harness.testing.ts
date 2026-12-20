@@ -59,6 +59,8 @@ export interface HarnessOptions {
   trustedProxies?: string[];
   hasher?: PasswordHasher;
   adminEmails?: string[];
+  /** Google credentials (the test stubs Google's endpoints through `fetch`). */
+  google?: { clientId: string; clientSecret: string };
   /** Mail path: `stub` (default, reset mails land in `resetMails`), `none` (links only) or a mailer. */
   mail?: 'stub' | 'none' | Mailer;
   /** Operator legal texts; default none. */
@@ -109,6 +111,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
         ? { sendResetLink: null }
         : { mailer: options.mail }),
     ...(options.hasher ? { hasher: options.hasher } : {}),
+    ...(options.google ? { google: options.google } : {}),
   });
 
   const app = createApp({

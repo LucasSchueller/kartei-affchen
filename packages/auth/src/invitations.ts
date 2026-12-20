@@ -47,8 +47,14 @@ export interface InvitationStore {
   >;
   revoke(id: string): Promise<boolean>;
   check(token: string): Promise<{ email: string; expiresAt: string } | InvitationProblem>;
+  /** Like `check`, but returns the id (for the Google flow cookie); nothing is consumed. */
+  peek(token: string): Promise<{ id: string; email: string } | InvitationProblem>;
   /** Marks the invitation used; exactly one of several concurrent callers wins. */
   claim(token: string): Promise<{ id: string; email: string } | InvitationProblem>;
+  /** Like `claim`, for an invitation id (Google flow); `null` if it is no longer open. */
+  claimById(id: string): Promise<{ id: string; email: string } | null>;
+  /** The open invitation with this id, or null (used, revoked, expired, unknown). */
+  openById(id: string): Promise<{ id: string; email: string } | null>;
   /** Undoes `claim` after the account could not be created. */
   release(id: string): Promise<void>;
   complete(id: string, userId: string): Promise<void>;
@@ -207,6 +213,14 @@ export function createInvitationStore(o: { db: Db; now: () => Date }): Invitatio
       return { email: row.email, expiresAt: row.expiresAt.toISOString() };
     },
 
+    async peek(token) {
+      const row = await byToken(token);
+      if (!row || row.usedAt || row.revokedAt || row.expiresAt.getTime() <= o.now().getTime()) {
+        return problemOf(row);
+      }
+      return { id: row.id, email: row.email };
+    },
+
     async claim(token) {
       if (!plausible(token)) return 'invitation_invalid';
       const [won] = await db
@@ -222,6 +236,37 @@ export function createInvitationStore(o: { db: Db; now: () => Date }): Invitatio
         )
         .returning({ id: schema.authInvitation.id, email: schema.authInvitation.email });
       return won ?? problemOf(await byToken(token));
+    },
+
+    async claimById(id) {
+      const [won] = await db
+        .update(schema.authInvitation)
+        .set({ usedAt: o.now() })
+        .where(
+          and(
+            eq(schema.authInvitation.id, id),
+            isNull(schema.authInvitation.usedAt),
+            isNull(schema.authInvitation.revokedAt),
+            gt(schema.authInvitation.expiresAt, o.now()),
+          ),
+        )
+        .returning({ id: schema.authInvitation.id, email: schema.authInvitation.email });
+      return won ?? null;
+    },
+
+    async openById(id) {
+      const [row] = await db
+        .select({ id: schema.authInvitation.id, email: schema.authInvitation.email })
+        .from(schema.authInvitation)
+        .where(
+          and(
+            eq(schema.authInvitation.id, id),
+            isNull(schema.authInvitation.usedAt),
+            isNull(schema.authInvitation.revokedAt),
+            gt(schema.authInvitation.expiresAt, o.now()),
+          ),
+        );
+      return row ?? null;
     },
 
     async release(id) {
