@@ -11,7 +11,7 @@ import { useLive } from '../store/useLive';
 import { LinkedFrom } from '../links/LinkedFrom';
 import { DeckSettingsPanel } from '../presets/DeckSettingsPanel';
 
-function summaryOf(note: Note): string | undefined {
+export function summaryOf(note: Note): string | undefined {
   const def = cardTypeRegistry.get(note.type);
   if (!def) return undefined;
   try {

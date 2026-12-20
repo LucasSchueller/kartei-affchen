@@ -686,7 +686,8 @@
   "nav": {
     "label": "Hauptnavigation",
     "decks": "Stapel",
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "stats": "Statistik"
   },
   "settings": {
     "title": "Einstellungen",
@@ -1351,6 +1352,87 @@
       "duplicateKey": "Diesen Schlüssel gibt es schon.",
       "labelRequired": "Bitte eine Beschriftung eingeben.",
       "saveFailed": "Die Art konnte nicht gespeichert werden."
+    }
+  },
+  "stats": {
+    "title": "Statistik",
+    "loading": "Einen Moment, die Zahlen werden gesammelt.",
+    "error": "Die Statistik konnte nicht geladen werden. Deine Karten sind davon nicht betroffen.",
+    "emptyAll": "Noch keine Wiederholungen. Leg los, wenn du magst.",
+    "heatmap": {
+      "title": "Dein Lernjahr",
+      "hint": "Jeder Tag, an dem du gelernt hast, färbt das Feld. Pausen gehören dazu.",
+      "cell": "{{day}}: {{count}} Wiederholungen",
+      "empty": "Hier wächst mit der Zeit dein Lernjahr.",
+      "tableCaption": "Wiederholungen je Monat",
+      "month": "Monat",
+      "reviews": "Wiederholungen",
+      "activeDays": "Tage mit Lernen",
+      "less": "weniger",
+      "more": "mehr"
+    },
+    "perDay": {
+      "title": "Wiederholungen pro Tag",
+      "hint": "Die letzten 30 Tage.",
+      "empty": "Sobald du wiederholst, siehst du hier, wie viel du schon geschafft hast.",
+      "tableCaption": "Wiederholungen je Tag",
+      "day": "Tag",
+      "new": "Neu",
+      "review": "Wiederholung",
+      "retry": "Fehlerrunde"
+    },
+    "retention": {
+      "title": "Behaltensquote",
+      "hint": "Wie oft du dich an Gelerntes erinnert hast, in den letzten 30 Tagen.",
+      "overall": "Gesamt",
+      "tooFew": "Noch zu wenig Daten für eine verlässliche Zahl. Sie erscheint nach ein paar Wiederholungen von allein.",
+      "value": "{{percent}} %",
+      "answers": "{{count}} Antworten",
+      "tableCaption": "Behaltensquote je Stapel",
+      "deck": "Stapel"
+    },
+    "forecast": {
+      "title": "Das kommt auf dich zu",
+      "hint": "Fällige Karten in den nächsten 30 Tagen. Überfälliges steht bei heute.",
+      "empty": "Noch nichts geplant. Sobald du Karten gelernt hast, siehst du hier, wann sie wiederkommen.",
+      "tableCaption": "Fällige Karten je Tag",
+      "day": "Tag",
+      "due": "Fällig"
+    },
+    "progress": {
+      "title": "Fortschritt pro Stapel",
+      "hint": "Neu, in Arbeit und gefestigt, Kern und Vertiefung getrennt.",
+      "empty": "Lege Karten an, dann siehst du hier, wie sie reifen.",
+      "tableCaption": "Fortschritt je Stapel",
+      "deck": "Stapel",
+      "tier": "Bereich",
+      "kern": "Kern",
+      "vertiefung": "Vertiefung",
+      "new": "Neu",
+      "working": "In Arbeit",
+      "consolidated": "Gefestigt"
+    },
+    "weak": {
+      "title": "Hier lohnt sich ein zweiter Blick",
+      "hint": "Karten, die zuletzt öfter gewackelt haben. Ein Blick in die Notiz hilft oft.",
+      "empty": "Noch keine Karte, die auffällig wackelt. Das ist ein gutes Zeichen.",
+      "card": "{{failed}} von {{answers}} Antworten nicht gewusst",
+      "untitled": "Notiz öffnen"
+    },
+    "fields": {
+      "title": "Felder zum Üben",
+      "hint": "Bildbereiche, die du dir noch merken darfst.",
+      "empty": "Noch keine Felder, die Übung brauchen.",
+      "entry": "Feld {{key}}: {{count}} Mal nicht gewusst"
+    },
+    "exams": {
+      "title": "Prüfungsbereitschaft",
+      "hint": "Geschätzte Erinnerung am Prüfungstag.",
+      "empty": "Noch keine Prüfung eingetragen. Wenn du eine anlegst, siehst du hier, wie weit du bist.",
+      "ready": "{{percent}} % bereit",
+      "learned": "{{learned}} von {{total}} Karten schon gelernt",
+      "noCards": "Noch keine Karten im Umfang.",
+      "date": "Prüfung am {{date}}"
     }
   }
 }
