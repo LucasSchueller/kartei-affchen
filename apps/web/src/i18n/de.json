@@ -1281,5 +1281,76 @@
       "notSaved": "Die Sicherung wurde nicht gespeichert, deshalb wurde nichts gelöscht.",
       "failed": "Das hat gerade nicht geklappt, es wurde nichts gelöscht. Bitte versuche es noch einmal."
     }
+  },
+  "linkKind.relevantFor": "auch relevant für",
+  "linkKind.relevantFor.inverse": "auch wichtig bei",
+  "linkKind.seeAlso": "siehe auch",
+  "linkKind.seeAlso.inverse": "siehe auch",
+  "linkKind.causeOf": "Ursache von",
+  "linkKind.causeOf.inverse": "Folge von",
+  "linkKind.consequenceOf": "Folge von",
+  "linkKind.consequenceOf.inverse": "Ursache von",
+  "linkKind.oppositeOf": "Gegenteil von",
+  "linkKind.oppositeOf.inverse": "Gegenteil von",
+  "linkKind.confusableWith": "Verwechslungsgefahr mit",
+  "linkKind.confusableWith.inverse": "Verwechslungsgefahr mit",
+  "links": {
+    "title": "Verknüpfungen",
+    "boxLabel": "Verknüpfte Karten",
+    "outgoing": "Verknüpft",
+    "incoming": "Verweist hierher",
+    "inDeck": "Stapel: {{deck}}",
+    "targetDeck": "Stapel „{{name}}“",
+    "targetTag": "Tag „{{tag}}“",
+    "openPreview": "Vorschau: {{title}}",
+    "preview": {
+      "title": "Vorschau",
+      "front": "Vorderseite",
+      "back": "Rückseite",
+      "close": "Schließen",
+      "missing": "Diese Karte gibt es nicht (mehr).",
+      "noCards": "Diese Notiz hat keine Karten.",
+      "unsupported": "Diese Karte lässt sich nicht anzeigen."
+    },
+    "editor": {
+      "empty": "Noch keine Verknüpfungen.",
+      "targetType": "Ziel",
+      "typeNote": "Notiz",
+      "typeDeck": "Stapel",
+      "typeTag": "Tag",
+      "search": "Notiz suchen",
+      "searchHint": "Text der Karte eingeben",
+      "noResults": "Keine passende Notiz gefunden.",
+      "pick": "{{title}} auswählen",
+      "chosen": "Ausgewählt: {{title}}",
+      "deck": "Stapel",
+      "deckPlaceholder": "Stapel wählen",
+      "tag": "Tag",
+      "kind": "Art",
+      "note": "Notiz zur Verknüpfung",
+      "add": "Verknüpfung hinzufügen",
+      "remove": "Verknüpfung zu {{target}} entfernen",
+      "pending": "neu",
+      "loadFailed": "Die Verknüpfungen konnten nicht geladen werden.",
+      "saveFailed": "Die Karte wurde gespeichert, die Verknüpfungen aber nicht vollständig."
+    },
+    "linkedFrom": {
+      "title": "Verknüpft von",
+      "none": "Keine Notiz verweist auf diesen Stapel."
+    },
+    "kinds": {
+      "title": "Eigene Verknüpfungsarten",
+      "hint": "Zusätzlich zu den eingebauten Arten. Die Rückwärts-Beschriftung erscheint bei der Zielnotiz.",
+      "key": "Schlüssel",
+      "label": "Beschriftung",
+      "inverse": "Rückwärts-Beschriftung",
+      "add": "Art hinzufügen",
+      "remove": "Art {{label}} entfernen",
+      "empty": "Noch keine eigenen Arten.",
+      "invalidKey": "Der Schlüssel darf nur Buchstaben, Ziffern, Bindestrich und Unterstrich enthalten.",
+      "duplicateKey": "Diesen Schlüssel gibt es schon.",
+      "labelRequired": "Bitte eine Beschriftung eingeben.",
+      "saveFailed": "Die Art konnte nicht gespeichert werden."
+    }
   }
 }

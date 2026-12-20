@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { canEdit, generateCardsChecked, parseFields, type FieldIssue } from '@kartei/card-types';
@@ -10,6 +10,8 @@ import { useStore } from '../store/StoreProvider';
 import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
 import { droppedCardsWithLogs } from './reconcile';
+import { LinksEditor } from '../links/LinksEditor';
+import { applyLinkChanges, loadDrafts, type LinkDraft } from '../links/draft';
 
 const NO_ISSUES: readonly FieldIssue[] = [];
 
@@ -59,10 +61,36 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   const [extra, setExtra] = useState(note?.extra ?? '');
   const [annotation, setAnnotation] = useState(note?.annotation ?? '');
   const [refs, setRefs] = useState<SourceRef[]>(() => [...(note?.sources ?? [])]);
+  const [links, setLinks] = useState<LinkDraft[]>([]);
+  const [storedLinkIds, setStoredLinkIds] = useState<string[]>([]);
+  const [linksReady, setLinksReady] = useState(!note);
+  const [linksFailed, setLinksFailed] = useState(false);
+  const [linkError, setLinkError] = useState(false);
   const [error, setError] = useState(false);
   // Issues appear after the first save attempt and then follow every edit.
   const [attempted, setAttempted] = useState(false);
   const [dropping, setDropping] = useState(0);
+
+  // Stored links are loaded once; saving is held back until then so nothing is dropped.
+  useEffect(() => {
+    if (!note) return;
+    let live = true;
+    loadDrafts(store, note.id, t('note.noSummary')).then(
+      (drafts) => {
+        if (!live) return;
+        setLinks(drafts);
+        setStoredLinkIds(drafts.flatMap((d) => (d.id ? [d.id] : [])));
+        setLinksReady(true);
+      },
+      (err: unknown) => {
+        logActionError('notes', err);
+        if (live) setLinksFailed(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [store, note, t]);
 
   const checked = useMemo(() => {
     if (!def) return undefined;
@@ -110,11 +138,14 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   async function save() {
     if (!def) return;
     setError(false);
+    setLinkError(false);
     setDropping(0);
     try {
       const parsed = parseFields(def, fields, def.version);
       const specs = generateCardsChecked(def, parsed);
+      let savedId: string;
       if (note) {
+        savedId = note.id;
         await store.notes.update(
           note.id,
           {
@@ -129,7 +160,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
           specs,
         );
       } else {
-        await store.notes.create(
+        const created = await store.notes.create(
           {
             deckId,
             type: def.id,
@@ -143,6 +174,18 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
           },
           specs,
         );
+        savedId = created.note.id;
+      }
+      // The note is stored by now; a failing link write must not make it look unsaved.
+      try {
+        if (!linksFailed) {
+          const removed = storedLinkIds.filter((id) => !links.some((l) => l.id === id));
+          await applyLinkChanges(store, savedId, links, removed);
+        }
+      } catch (err) {
+        logActionError('notes', err);
+        setLinkError(true);
+        return;
       }
       await navigate({ to: '/decks/$deckId', params: { deckId } });
     } catch (err) {
@@ -230,6 +273,18 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
           <SourceRefsEditor value={refs} onChange={setRefs} />
         </div>
       </details>
+      {linksFailed ? (
+        <p role="alert" className="ka-notice ka-notice--error text-danger">
+          {t('links.editor.loadFailed')}
+        </p>
+      ) : (
+        <LinksEditor noteId={note?.id} value={links} onChange={setLinks} />
+      )}
+      {linkError && (
+        <p role="alert" className="ka-notice ka-notice--error text-danger">
+          {t('links.editor.saveFailed')}
+        </p>
+      )}
       {error && (
         <p role="alert" className="ka-notice ka-notice--error text-danger">
           {t('note.saveError')}
@@ -256,7 +311,11 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
         </Dialog>
       )}
       <div className="flex gap-2">
-        <button type="submit" className="ka-btn ka-btn--primary">
+        <button
+          type="submit"
+          disabled={!linksReady && !linksFailed}
+          className="ka-btn ka-btn--primary"
+        >
           {t('common.save')}
         </button>
         <Link to="/decks/$deckId" params={{ deckId }} className="ka-btn ka-btn--secondary">
