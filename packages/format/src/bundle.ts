@@ -125,17 +125,18 @@ export interface ImportReport {
   cards: { created: number; restored: number; removed: number };
   logs: { added: number; existing: number; discarded: number };
   decks: { created: number; updated: number };
-  glossaries: { created: number; updated: number };
-  glossaryEntries: {
+  /** The sections below are missing in reports stored by versions before ADR 0019 section 9. */
+  glossaries?: { created: number; updated: number };
+  glossaryEntries?: {
     created: number;
     updated: number;
     unchanged: number;
     /** The entry's glossary was deleted locally and stays deleted. */
     skippedDeleted: number;
   };
-  links: { created: number; updated: number; unchanged: number; discarded: number };
-  exams: { created: number; updated: number };
-  dayPlans: { created: number; updated: number };
+  links?: { created: number; updated: number; unchanged: number; discarded: number };
+  exams?: { created: number; updated: number };
+  dayPlans?: { created: number; updated: number };
   unsupported: Record<string, number>;
   /** Ids of updated notes, for marking changed cards later. */
   updatedNoteIds: Id[];

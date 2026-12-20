@@ -173,11 +173,11 @@ export async function applyImport(
   bundle: ImportBundle,
   w: ImportWriter,
   o: ApplyImportOptions,
-): Promise<ImportReport> {
+): Promise<Required<ImportReport>> {
   const now: Clock = o.now ?? (() => new Date());
   const stamp = (): IsoDateTime => now().toISOString();
   const batchSize = o.batchSize ?? 100;
-  const report: ImportReport = {
+  const report: Required<ImportReport> = {
     notes: {
       created: 0,
       updated: 0,
@@ -703,7 +703,7 @@ async function applyExtras(
   bundle: ImportBundle,
   w: ImportWriter,
   stamp: () => IsoDateTime,
-  report: ImportReport,
+  report: Required<ImportReport>,
 ): Promise<void> {
   const rule = bundle.structureUpdate ?? 'never';
   const batch: NonNullable<Parameters<ImportWriter['commit']>[0]> = {};

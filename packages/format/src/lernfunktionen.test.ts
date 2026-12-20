@@ -35,7 +35,11 @@ async function exportBytes(store: KarteiStore, kind: 'share' | 'backup'): Promis
   return all;
 }
 
-async function load(store: KarteiStore, bytes: Uint8Array, now: Date): Promise<ImportReport> {
+async function load(
+  store: KarteiStore,
+  bytes: Uint8Array,
+  now: Date,
+): Promise<Required<ImportReport>> {
   const read = await readLernpaket(bytes, { registry });
   return applyImport(read, store.importWriter, { ...applyOpts(now), applySettings: true });
 }
@@ -50,7 +54,7 @@ interface Seed {
 
 async function seed(): Promise<Seed> {
   const store = createMemoryStore(() => NOW);
-  const deck = await store.decks.create({ name: 'Pharma' });
+  const deck = await store.decks.create({ parentId: null, name: 'Pharma' });
   const { note } = await store.notes.create(
     {
       deckId: deck.id,
