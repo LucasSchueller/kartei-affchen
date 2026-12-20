@@ -32,7 +32,7 @@ services:
       # LEGAL_IMPRINT_FILE: "/run/secrets/legal_imprint"
       # LEGAL_PRIVACY_FILE: "/run/secrets/legal_privacy"
       # Optional: Anmeldung mit Google (beide Werte nötig; Redirect-URI <BASE_URL>/api/auth/ba/callback/google)
-      # GOOGLE_CLIENT_ID: "<id>"
+      # GOOGLE_CLIENT_ID: "<id>"    # oder GOOGLE_CLIENT_ID_FILE
       # GOOGLE_CLIENT_SECRET_FILE: "/run/secrets/google_client_secret"
     secrets:
       - database_url
@@ -41,6 +41,7 @@ services:
       - smtp_url
       # - legal_imprint
       # - legal_privacy
+      # - google_client_secret
     volumes:
       - media:/data/media
     ports:
@@ -99,5 +100,7 @@ secrets:
   #   file: ./secrets/legal_imprint.md
   # legal_privacy:
   #   file: ./secrets/legal_privacy.md
+  # google_client_secret:
+  #   file: ./secrets/google_client_secret
   postgres_password:
     file: ./secrets/postgres_password
