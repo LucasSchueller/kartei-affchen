@@ -15,6 +15,7 @@ const authTables = {
   auth_rate_limit: schema.authRateLimit,
   auth_lockout: schema.authLockout,
   auth_deleted_user: schema.authDeletedUser,
+  auth_passkey: schema.authPasskey,
 };
 
 describe('account tables (ADR 0012)', () => {
@@ -88,6 +89,15 @@ describe('account tables (ADR 0012)', () => {
       providerId: 'credential',
       userId: userA,
     });
+    await db.insert(schema.authPasskey).values({
+      id: randomUUID(),
+      publicKey: 'pk',
+      userId: userA,
+      credentialID: 'cred-a',
+      counter: 0,
+      deviceType: 'singleDevice',
+      backedUp: false,
+    });
     const invitation = randomUUID();
     await db.insert(schema.authInvitation).values({
       id: invitation,
@@ -102,6 +112,7 @@ describe('account tables (ADR 0012)', () => {
 
     expect(await db.select().from(schema.authSession)).toHaveLength(0);
     expect(await db.select().from(schema.authAccount)).toHaveLength(0);
+    expect(await db.select().from(schema.authPasskey)).toHaveLength(0);
     // Invitations survive, the references are cleared.
     const [inv] = await db.select().from(schema.authInvitation);
     expect(inv).toMatchObject({ id: invitation, createdBy: null, usedBy: null });

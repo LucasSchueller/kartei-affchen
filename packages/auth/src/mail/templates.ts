@@ -16,3 +16,11 @@ export const resetMail = (link: string): MailContent => ({
   subject: de.reset.subject,
   text: fill(de.reset.text, link),
 });
+
+export type NoticeKind = 'passkeyAdded' | 'passkeyRemoved' | 'googleLinked' | 'googleUnlinked';
+
+/** Notice mails about changed sign-in methods (ADR 0020 section 4); they carry no link. */
+export const noticeMail = (kind: NoticeKind): MailContent => ({
+  subject: de[kind].subject,
+  text: de[kind].text,
+});

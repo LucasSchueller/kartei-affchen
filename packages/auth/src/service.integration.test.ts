@@ -439,6 +439,8 @@ describe('auth service on Postgres', () => {
     });
     const tables = getAuthTables(auth.options);
     const drizzleTables: Record<string, object> = schema.authSchema;
+    // The passkey plugin's model must be part of the comparison (ADR 0020 section 5).
+    expect(Object.keys(tables)).toContain('passkey');
     for (const [name, table] of Object.entries(tables)) {
       const drizzleTable = drizzleTables[name];
       expect(drizzleTable, `table ${name}`).toBeDefined();
@@ -449,7 +451,12 @@ describe('auth service on Postgres', () => {
           field.fieldName ?? key
         ];
         expect(column, `${name}.${key}`).toBeDefined();
-        expect(column?.notNull, `${name}.${key} nullability`).toBe(field.required !== false);
+        // Optional in the model: nullable, or NOT NULL with a database default (never stricter
+        // without a default, or an insert that omits the field would fail).
+        const optional = field.required === false;
+        const col = column as { notNull: boolean; hasDefault: boolean } | undefined;
+        const ok = optional ? col?.notNull !== true || col.hasDefault : col?.notNull === true;
+        expect(ok, `${name}.${key} nullability`).toBe(true);
       }
     }
   });

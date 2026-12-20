@@ -73,6 +73,7 @@ export async function startServer(
           mediaDir: config.mediaDir,
           // Empty SMTP_URL: disabled mailer, the admin gets copyable links.
           mailer: createSmtpMailer(config.smtpUrl, config.mailFrom ?? ''),
+          google: config.google ?? null,
         });
   const sync = createSyncService(db);
   const app = createApp({

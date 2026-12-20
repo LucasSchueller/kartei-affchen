@@ -46,6 +46,7 @@ describe('loadConfig', () => {
       authMissing: ['BASE_URL', 'AUTH_SECRET', 'ADMIN_EMAILS'],
       legal: { imprint: null, privacy: null },
       google: undefined,
+      googleMissing: null,
     });
   });
 
@@ -176,9 +177,32 @@ describe('loadConfig', () => {
     expect(problems({ ...base, MAIL_FROM: 'a@b.de' })).toEqual([]);
   });
 
-  it('requires both Google variables or none', () => {
-    expect(problems({ ...base, GOOGLE_CLIENT_ID: 'id' })).toHaveLength(1);
-    expect(problems({ ...base, GOOGLE_CLIENT_SECRET: 'id' })).toHaveLength(1);
+  it('switches Google off, without an error, when only one of its variables is set', () => {
+    const noSecret = loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id' });
+    expect(noSecret.google).toBeUndefined();
+    expect(configWarnings(noSecret)).toContain(
+      'google.off: GOOGLE_CLIENT_SECRET is missing, Google sign-in stays off',
+    );
+    const noId = loadConfig({ ...base, GOOGLE_CLIENT_SECRET: 'sec' });
+    expect(noId.google).toBeUndefined();
+    expect(configWarnings(noId)).toContain(
+      'google.off: GOOGLE_CLIENT_ID is missing, Google sign-in stays off',
+    );
+    const both = loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'sec' });
+    expect(both.google).toEqual({ clientId: 'id', clientSecret: 'sec' });
+    expect(configWarnings(both).some((w) => w.startsWith('google.off'))).toBe(false);
+  });
+
+  it('reads the Google secret from GOOGLE_CLIENT_SECRET_FILE', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kartei-google-'));
+    try {
+      const file = join(dir, 'secret');
+      writeFileSync(file, 'from-file\n');
+      const c = loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET_FILE: file });
+      expect(c.google).toEqual({ clientId: 'id', clientSecret: 'from-file' });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('defaults LOG_LEVEL to info and accepts the four levels', () => {

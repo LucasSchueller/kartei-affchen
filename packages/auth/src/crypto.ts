@@ -1,6 +1,6 @@
 import { createHmac, hkdfSync } from 'node:crypto';
 
-export type KeyPurpose = 'limits' | 'log';
+export type KeyPurpose = 'limits' | 'log' | 'oauth';
 
 /** Derives a 32-byte purpose key from AUTH_SECRET (HKDF-SHA256), so one secret serves several HMAC uses. */
 export function deriveKey(secret: string, purpose: KeyPurpose): Buffer {
