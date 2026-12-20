@@ -1,12 +1,7 @@
 import { CLIENT_IP_HEADER, type BetterAuthInstance } from './better-auth.js';
 import { oauthCallbackContext, type OAuthCallbackContext } from './context.js';
 import type { InvitationStore } from './invitations.js';
-import {
-  OAUTH_COOKIE,
-  oauthSetCookie,
-  readCookie,
-  verifyOAuthCookie,
-} from './oauth-cookie.js';
+import { OAUTH_COOKIE, oauthSetCookie, readCookie, verifyOAuthCookie } from './oauth-cookie.js';
 
 /** Where Better Auth's handler is mounted (`basePath` in `better-auth.ts`). */
 export const BA_BASE_PATH = '/api/auth/ba';
@@ -60,7 +55,7 @@ async function translate(res: Response): Promise<Response> {
     const body = (await res.json()) as { code?: unknown };
     if (typeof body.code === 'string') code = body.code;
   } catch {
-    // keep the generic code
+    code = 'ERROR'; // not JSON: keep the generic code
   }
   const headers = new Headers(res.headers);
   headers.delete('content-length');
