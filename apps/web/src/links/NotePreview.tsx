@@ -121,10 +121,7 @@ export function NotePreview({ noteId, onClose }: { noteId: Id; onClose: () => vo
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            data-autofocus
-            onClick={onClose} className="ka-btn ka-btn--primary">
+          <button type="button" data-autofocus onClick={onClose} className="ka-btn ka-btn--primary">
             <Icon name="close" size={16} />
             {t('links.preview.close')}
           </button>

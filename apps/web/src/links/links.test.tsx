@@ -347,7 +347,9 @@ describe('note editor link drafts', () => {
     expect(within(editor).getByText('entwurf', { exact: false })).toBeVisible();
     await store.notes.update(a.note.id, { tags: ['andere'] }, [{ ordinal: 1, key: 'fwd' }]);
     await new Promise((r) => setTimeout(r, 300));
-    expect(within(screen.getByTestId('links-editor')).getByText('entwurf', { exact: false })).toBeVisible();
+    expect(
+      within(screen.getByTestId('links-editor')).getByText('entwurf', { exact: false }),
+    ).toBeVisible();
   });
 });
 
