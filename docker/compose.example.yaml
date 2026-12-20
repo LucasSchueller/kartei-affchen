@@ -31,7 +31,7 @@ services:
       # Erst einkommentieren (hier, bei secrets: und unten), wenn die Dateien existieren, sonst startet der Stack nicht.
       # LEGAL_IMPRINT_FILE: "/run/secrets/legal_imprint"
       # LEGAL_PRIVACY_FILE: "/run/secrets/legal_privacy"
-      # Ab v0.2, nur wenn Login mit Google aktiv ist
+      # Optional: Anmeldung mit Google (beide Werte nötig; Redirect-URI <BASE_URL>/api/auth/ba/callback/google)
       # GOOGLE_CLIENT_ID: "<id>"
       # GOOGLE_CLIENT_SECRET_FILE: "/run/secrets/google_client_secret"
     secrets:
