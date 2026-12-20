@@ -93,3 +93,15 @@ Migration `0004_passkeys.sql`, rein erweiternd: Tabelle `auth_passkey` nach dem 
 - Opus-Review vor dem Merge (Auth und Sicherheit).
 - Integrationstests mit einem gefälschten Google-Endpunkt (lokaler OIDC-Stub, Better Auth erlaubt eigene Endpunkte über die Provider-Optionen) und mit simulierten WebAuthn-Antworten (SimpleWebAuthn-Testhilfen oder eigener Software-Authenticator im Test). Echte Google- und Passkey-Anmeldung prüft Lucas nach dem Release manuell.
 - Passkeys hängen am Host aus `BASE_URL`. Ein späterer Domainwechsel macht bestehende Passkeys unbrauchbar, Passwort und Google bleiben.
+
+## Nachtrag zur Umsetzung (Review A1)
+
+Abweichungen und Präzisierungen zu Abschnitt 3 und 4, so umgesetzt:
+
+- **`trustedProviders: []`** statt `['google']`. Eine automatische Verknüpfung geschieht nur, wenn beide Seiten die Adresse bestätigt haben (Konto `emailVerified` und Google meldet sie als bestätigt).
+- **`allowUnlinkingAll: true`** mit eigener Regel `LAST_METHOD`: Der Service prüft unter einer Zeilensperre (`SELECT … FROM auth_user WHERE id = $1 FOR UPDATE` in einer Transaktion), dass nach dem Entfernen von Passkey oder Google noch ein Anmeldeweg bleibt. Zwei gleichzeitige Löschungen können so nicht beide durchgehen.
+- **Einladungsprüfung gilt unabhängig vom Modus** (`open` oder `invite`): Ein neues Konto über Google entsteht nur mit passender, offener Einladung. Die Einladung gilt erst als verbraucht, wenn auch die Kontozeile angelegt ist; sonst wird sie wieder freigegeben.
+- **Neue Routen** `POST /api/auth/password/set` (Passwort für Konten ohne Passwort, frische Sitzung) und `POST /api/auth/reauth` (Passwort bestätigen, macht die Sitzung wieder „frisch“).
+- **`delete-account`**: Das Passwort ist optional. Konten ohne Passwort brauchen eine frische Sitzung (sonst 403 `REAUTH_REQUIRED`), Konten mit Passwort müssen es angeben (sonst 422).
+- Beim Start von Google im Modus `signIn` wird ein übrig gebliebenes `ka_oauth`-Cookie immer gelöscht.
+

@@ -1,5 +1,6 @@
 import { createSign, generateKeyPairSync, randomUUID } from 'node:crypto';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { safeReturnTo } from '@kartei/auth';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BASE, PASSWORD, createHarness, type Harness, type Reply } from './harness.testing.js';
 import { SoftwareAuthenticator } from './webauthn.testing.js';
 
@@ -529,5 +530,241 @@ describe('passkeys and Google sign-in (ADR 0020)', () => {
     expect(del.status).toBe(204);
     expect(await count('SELECT count(*) FROM auth_passkey WHERE user_id = $1', [acc.id])).toBe(0);
     expect(await count('SELECT count(*) FROM auth_account WHERE user_id = $1', [acc.id])).toBe(0);
+  });
+
+  it('clears a leftover flow cookie when Google sign-in starts', async () => {
+    const stale = await startGoogle({
+      mode: 'register',
+      invitationToken: await invitation(fresh()),
+    });
+    expect(stale.cookie).toContain('ka_oauth=');
+    const again = await h.call('POST', '/api/auth/google/start', {
+      body: { mode: 'signIn' },
+      cookie: stale.cookie,
+    });
+    expect(again.status).toBe(200);
+    const lines = again.headers.getSetCookie().filter((l) => l.startsWith('ka_oauth='));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^ka_oauth=;.*Max-Age=0/);
+  });
+
+  it('accepts only in-app paths as return target', () => {
+    for (const bad of [
+      '//evil.example',
+      '/\\evil.example',
+      'https://evil.example',
+      'https:',
+      'javascript:alert(1)',
+      '/ok\tpath',
+      '/ok\npath',
+      '/ok\u0000',
+      'evil',
+      '/' + 'a'.repeat(250),
+    ]) {
+      expect([bad, safeReturnTo(bad)]).toEqual([bad, '/decks']);
+    }
+    expect(safeReturnTo('/konto?tab=anmeldung')).toBe('/konto?tab=anmeldung');
+    expect(safeReturnTo(undefined)).toBe('/decks');
+  });
+
+  it('refuses a link callback when another session is signed in', async () => {
+    const email = fresh();
+    const a = await h.newAccount(email);
+    await h.owner.pool.query('UPDATE auth_user SET email_verified = true WHERE id = $1', [a.id]);
+    const b = await h.newAccount(fresh());
+    const flow = await startGoogle({ mode: 'link' }, a.cookie);
+    const res = await callback(
+      { state: flow.state, cookie: jar(flow.cookie, b.cookie) },
+      { sub: randomUUID(), email, email_verified: true },
+    );
+    expect(errorOf(res)).toBe('link_session_changed');
+    expect(
+      await count(
+        `SELECT count(*) FROM auth_account WHERE provider_id = 'google' AND user_id = $1`,
+        [a.id],
+      ),
+    ).toBe(0);
+  });
+
+  it('treats an expired flow cookie as missing', async () => {
+    const email = fresh();
+    const token = await invitation(email);
+    const flow = await startGoogle({ mode: 'register', invitationToken: token });
+    h.clock.offsetMs = 11 * 60 * 1000;
+    try {
+      const res = await callback(flow, { sub: randomUUID(), email, email_verified: true });
+      expect(signedIn(res)).toBe(false);
+    } finally {
+      h.clock.offsetMs = 0;
+    }
+    expect(await count('SELECT count(*) FROM auth_user WHERE email = $1', [email])).toBe(0);
+  });
+
+  it('answers path variants of Better Auth routes with 404', async () => {
+    const acc = await h.newAccount(fresh());
+    for (const [method, path] of [
+      ['GET', '/passkey%2Fgenerate-register-options'],
+      ['GET', '/passkey/generate-register-options/'],
+      ['GET', '//passkey/generate-register-options'],
+      ['GET', '/Passkey/generate-register-options'],
+      ['HEAD', '/passkey/generate-register-options'],
+      ['POST', '/passkey/generate-register-options'],
+    ] as const) {
+      const res = await h.call(method, `${BA}${path}`, { cookie: acc.cookie });
+      expect([method, path, res.status]).toEqual([method, path, 404]);
+    }
+  });
+
+  it('needs a session to create passkey registration options', async () => {
+    const res = await h.call('GET', `${BA}/passkey/generate-register-options`);
+    expect(res.status).toBe(401);
+  });
+
+  it('limits Google start per address', async () => {
+    const peer = '203.0.113.77';
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      statuses.push(
+        (await h.call('POST', '/api/auth/google/start', { body: { mode: 'signIn' }, peer })).status,
+      );
+    }
+    expect(statuses.slice(0, 10).every((s) => s === 200)).toBe(true);
+    expect(statuses[11]).toBe(429);
+  });
+
+  it('deletes a password-less account only with a fresh session', async () => {
+    const { res } = await googleRegister(fresh());
+    expect(signedIn(res)).toBe(true);
+    await ageSession();
+    const stale = await h.call('POST', '/api/auth/delete-account', {
+      cookie: res.cookie,
+      body: {},
+    });
+    expect([stale.status, stale.json['error']]).toEqual([403, 'REAUTH_REQUIRED']);
+
+    const { res: res2 } = await googleRegister(fresh());
+    const done = await h.call('POST', '/api/auth/delete-account', {
+      cookie: res2.cookie,
+      body: {},
+    });
+    expect(done.status).toBe(204);
+  });
+
+  it('asks for the password when the account has one', async () => {
+    const acc = await h.newAccount(fresh());
+    const res = await h.call('POST', '/api/auth/delete-account', { cookie: acc.cookie, body: {} });
+    expect([res.status, res.json['error']]).toEqual([422, 'validation']);
+    expect(await count('SELECT count(*) FROM auth_user WHERE id = $1', [acc.id])).toBe(1);
+  });
+
+  it('keeps one method when two last passkeys are deleted at the same time', async () => {
+    const { res } = await googleRegister(fresh());
+    const cookie = res.cookie;
+    expect((await addPasskey(cookie, new SoftwareAuthenticator('localhost', BASE))).status).toBe(
+      200,
+    );
+    expect((await addPasskey(cookie, new SoftwareAuthenticator('localhost', BASE))).status).toBe(
+      200,
+    );
+    expect((await h.call('POST', '/api/auth/google/unlink', { cookie })).status).toBe(204);
+    const ids = (
+      (await h.call('GET', '/api/auth/methods', { cookie })).json['passkeys'] as Array<{
+        id: string;
+      }>
+    ).map((p) => p.id);
+    expect(ids).toHaveLength(2);
+
+    const results = await Promise.all(
+      ids.map((id) => h.call('POST', '/api/auth/passkeys/delete', { cookie, body: { id } })),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([204, 409]);
+    expect(await count('SELECT count(*) FROM auth_passkey')).toBeGreaterThanOrEqual(1);
+    const left = (await h.call('GET', '/api/auth/methods', { cookie })).json[
+      'passkeys'
+    ] as unknown[];
+    expect(left).toHaveLength(1);
+  });
+
+  it('frees the invitation again when the account row cannot be created', async () => {
+    const email = fresh();
+    const token = await invitation(email);
+    const sub = `boom-${randomUUID()}`;
+    await h.owner.pool.query(`
+      CREATE OR REPLACE FUNCTION test_block_account() RETURNS trigger AS $$
+      BEGIN
+        IF NEW.account_id LIKE 'boom-%' THEN RAISE EXCEPTION 'blocked'; END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql`);
+    await h.owner.pool.query(
+      `CREATE TRIGGER test_block_account BEFORE INSERT ON auth_account
+       FOR EACH ROW EXECUTE FUNCTION test_block_account()`,
+    );
+    try {
+      const flow = await startGoogle({ mode: 'register', invitationToken: token });
+      const res = await callback(flow, { sub, email, email_verified: true });
+      expect(signedIn(res)).toBe(false);
+    } finally {
+      await h.owner.pool.query('DROP TRIGGER test_block_account ON auth_account');
+    }
+    const [inv] = (
+      await h.owner.pool.query<{ used_at: Date | null; used_by: string | null }>(
+        'SELECT used_at, used_by FROM auth_invitation WHERE email = $1',
+        [email],
+      )
+    ).rows;
+    expect(inv?.used_by ?? null).toBeNull();
+    expect(inv?.used_at ?? null).toBeNull();
+    // The right address still registers with the same invitation.
+    const flow2 = await startGoogle({ mode: 'register', invitationToken: token });
+    expect(
+      signedIn(await callback(flow2, { sub: randomUUID(), email, email_verified: true })),
+    ).toBe(true);
+  });
+});
+
+describe('passkey notice mails (ADR 0020)', () => {
+  let h: Harness;
+  const sent: Array<{ to: string; subject: string }> = [];
+
+  beforeAll(async () => {
+    h = await createHarness({
+      mail: {
+        enabled: true,
+        send: (m) => {
+          sent.push({ to: m.to, subject: m.subject });
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  afterAll(async () => {
+    await h.close();
+  });
+
+  it('tells the owner about an added and a removed passkey', async () => {
+    const email = 'notice@example.org';
+    const acc = await h.newAccount(email);
+    const opts = await h.call('GET', `${BA}/passkey/generate-register-options`, {
+      cookie: acc.cookie,
+    });
+    const device = new SoftwareAuthenticator('localhost', BASE);
+    const added = await h.call('POST', `${BA}/passkey/verify-registration`, {
+      cookie: jar(acc.cookie, opts.cookie),
+      body: { response: device.register(opts.json as { challenge: string; user: { id: string } }) },
+    });
+    expect(added.status).toBe(200);
+    expect(sent).toContainEqual({ to: email, subject: 'Passkey hinzugefügt' });
+
+    const id =
+      (
+        (await h.call('GET', '/api/auth/methods', { cookie: acc.cookie })).json[
+          'passkeys'
+        ] as Array<{ id: string }>
+      )[0]?.id ?? '';
+    expect(
+      (await h.call('POST', '/api/auth/passkeys/delete', { cookie: acc.cookie, body: { id } }))
+        .status,
+    ).toBe(204);
+    await vi.waitFor(() => expect(sent).toContainEqual({ to: email, subject: 'Passkey entfernt' }));
   });
 });
