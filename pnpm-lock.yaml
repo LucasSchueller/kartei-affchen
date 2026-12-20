@@ -380,7 +380,11 @@ importers:
         specifier: ^22.20.7
         version: 22.20.7
 
-  packages/glossary: {}
+  packages/glossary:
+    dependencies:
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/links: {}
 
