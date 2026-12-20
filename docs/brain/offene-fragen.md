@@ -2,6 +2,14 @@
 
 ## Offen
 
+* 2026-12-19 · Lucas · (M4) Inventur F1 mit Mellis Datei lokal ausführen und nur die Zahlen schicken: `pnpm --filter @kartei/anki inventory "<datei>"`.
+* 2026-12-19 · Lucas · (M4) Privaten Abnahmetest F14 lokal ausführen (PowerShell): `pnpm turbo run build --filter=@kartei/anki...` und danach `$env:ANKI_PRIVATE_FIXTURE="C:\pfad\sammlung.colpkg"; pnpm --filter @kartei/anki test:integration`. Ausgabe nur Zahlen.
+* 2026-12-19 · Lucas · (M4) Sicherung auf den Server vor M7 für den Pilot gewünscht? Vorschlag nein, Datei-Sicherung mit Erinnerung reicht bis M7.
+* 2026-12-19 · Lucas · (M4) Tag `Anki-Import::Prüfen` für Ersatzweg-Notizen in Ordnung?
+* 2026-12-19 · Melli · (M4) Bildverdeckungen beim Import als „Eins raten“ mit Historie (umgesetzt) oder gleich „Erkunden“ ohne Historie?
+* 2026-12-19 · Melli · (M4) Nutzt sie Textfarben oder Unterstreichung mit Bedeutung (z. B. rot = Cave)? Audio oder Formeln? Der Import entfernt Farben und zählt sie im Bericht.
+* 2026-12-19 · Melli · (M4) Eigene Anki-Optionen (neue Karten pro Tag, Behaltensquote, Lernschritte, Tagesgrenze) übernehmen? Davon hängt F13 ab.
+* 2026-12-19 · Melli · (M4) War FSRS in Anki eingeschaltet? (Erwartung an Fälligkeiten nach dem Import)
 * 2026-12-05 · Lucas · Mailanbieter (Kriterien in Konzept 9.4), wird später entschieden.
 * 2026-12-05 · Lucas · Zeitpunkt für das Apple-Entwicklerkonto (spätestens M9).
 

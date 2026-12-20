@@ -26,6 +26,7 @@
     "@kartei/card-types": "workspace:*",
     "@kartei/core": "workspace:*",
     "@kartei/scheduler": "workspace:*",
+    "fflate": "^0.8.3",
     "uuid": "^14.0.3",
     "zod": "^4.6.7"
   },

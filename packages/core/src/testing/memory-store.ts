@@ -1,6 +1,6 @@
 import { KarteiError, toKarteiError } from '../errors.js';
 import { cardIdFor, newId, nowIso } from '../ids.js';
-import { parseImportBatch } from '../importBatch.js';
+import { parseImportBatch, parseImportReportRecord } from '../importBatch.js';
 import { canMoveDeck, descendantIds, buildDeckTree } from '../tree.js';
 import { positionBetween } from '../positions.js';
 import {
@@ -14,6 +14,7 @@ import {
 import {
   DEFAULT_USER_SETTINGS,
   StoredSessionSchema,
+  UserSettingsSchema,
   type Card,
   type Deck,
   type Media,
@@ -22,7 +23,7 @@ import {
   type Preset,
 } from '../schema/entities.js';
 import type { ReviewLog, StoredSession, UserSettings } from '../schema/entities.js';
-import type { Id } from '../schema/common.js';
+import { IsoDateTimeSchema, type Id } from '../schema/common.js';
 
 const NEW_SCHEDULE = {
   due: '2000-01-01T00:00:00.000Z',
@@ -57,6 +58,8 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
   const fatal = new Set<(e: KarteiError) => void>();
   let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: nowIso(clock) };
   let deviceId: Id | undefined;
+  let lastBackupAt: string | null = null;
+  let lastImportReport: Record<string, unknown> | null = null;
   const listeners = new Set<() => void>();
   const changed = (): void => listeners.forEach((l) => l());
   const live = <T extends { deletedAt: string | null }>(m: Map<Id, T>): T[] =>
@@ -256,6 +259,13 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
             .filter((l) => l.at >= at)
             .sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1)),
         ),
+      firstAtAfter: (since) => {
+        let best: string | null = null;
+        for (const l of logs.values()) {
+          if ((since === null || l.at > since) && (best === null || l.at < best)) best = l.at;
+        }
+        return Promise.resolve(best);
+      },
       listBySession: (sessionId) =>
         Promise.resolve(
           [...logs.values()]
@@ -356,11 +366,26 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
     settings: {
       getUser: () => Promise.resolve(user),
       updateUser: (patch) => {
-        user = { ...user, ...patch, updatedAt: now() };
-        changed();
-        return Promise.resolve(user);
+        return Promise.resolve().then(() => {
+          user = UserSettingsSchema.parse({ ...user, ...patch, updatedAt: now() });
+          changed();
+          return user;
+        });
       },
       getDeviceId: () => Promise.resolve((deviceId ??= newId())),
+      getLastBackupAt: () => Promise.resolve(lastBackupAt),
+      setLastBackupAt: (at) =>
+        Promise.resolve().then(() => {
+          lastBackupAt = IsoDateTimeSchema.parse(at);
+          changed();
+        }),
+      getLastImportReport: () =>
+        Promise.resolve(lastImportReport ? parseImportReportRecord(lastImportReport) : null),
+      setLastImportReport: (report) =>
+        Promise.resolve().then(() => {
+          lastImportReport = parseImportReportRecord(report);
+          changed();
+        }),
     },
     importWriter: {
       findNotes: ({ externalIds, ids }) => {

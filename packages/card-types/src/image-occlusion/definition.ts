@@ -1,3 +1,4 @@
+import { mediaRefs } from '@kartei/content';
 import type { CardRef, CardSpec, CardTypeDefinition, FieldIssue } from '../types.js';
 import { ioFieldsSchema, subItemsOf, type IoFields, type Mask } from './schema.js';
 
@@ -41,7 +42,9 @@ export const imageOcclusionType: CardTypeDefinition<IoFields> = {
     return text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX - 1)}…` : text;
   },
   faces: (fields, card: CardRef) => {
-    const image = fields.image.mediaId ? `![](media:${fields.image.mediaId})` : '';
+    const picture = fields.image.mediaId ? `![](media:${fields.image.mediaId})` : '';
+    const header = fields.header?.trim() ?? '';
+    const image = header === '' ? picture : picture === '' ? header : `${header}\n\n${picture}`;
     const target = card.key.startsWith('s:') ? card.key.slice(2) : undefined;
     const list = subItemsOf(fields)
       .filter((item) => target === undefined || item.id === target)
@@ -60,7 +63,10 @@ export const imageOcclusionType: CardTypeDefinition<IoFields> = {
     fields.masks.forEach((mask, i) => issues.push(...maskIssues(mask, i)));
     return issues;
   },
-  mediaIds: (fields) => (fields.image.mediaId ? [fields.image.mediaId] : []),
+  mediaIds: (fields) => [
+    ...(fields.image.mediaId ? [fields.image.mediaId] : []),
+    ...(fields.header ? mediaRefs(fields.header) : []),
+  ],
   // Only Explore marks single fields; the guess modes have one card per field.
   subItems: (fields) =>
     fields.mode === 'explore'

@@ -84,6 +84,9 @@ importers:
       '@fontsource-variable/lexend':
         specifier: ^5.3.0
         version: 5.3.0
+      '@kartei/anki':
+        specifier: workspace:*
+        version: link:../../packages/anki
       '@kartei/card-types':
         specifier: workspace:*
         version: link:../../packages/card-types
@@ -93,6 +96,9 @@ importers:
       '@kartei/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kartei/format':
+        specifier: workspace:*
+        version: link:../../packages/format
       '@kartei/log':
         specifier: workspace:*
         version: link:../../packages/log
@@ -129,6 +135,9 @@ importers:
       react-konva:
         specifier: ^19.3.2
         version: 19.3.2(@types/react@19.3.3)(konva@10.13.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      sql.js:
+        specifier: ^1.17.0
+        version: 1.17.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -175,6 +184,18 @@ importers:
 
   packages/anki:
     dependencies:
+      '@kartei/card-types':
+        specifier: workspace:*
+        version: link:../card-types
+      '@kartei/content':
+        specifier: workspace:*
+        version: link:../content
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kartei/format':
+        specifier: workspace:*
+        version: link:../format
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
@@ -184,7 +205,13 @@ importers:
       sql.js:
         specifier: ^1.17.0
         version: 1.17.0
+      uuid:
+        specifier: ^14.0.3
+        version: 14.0.3
     devDependencies:
+      '@kartei/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
@@ -321,6 +348,9 @@ importers:
       '@kartei/scheduler':
         specifier: workspace:*
         version: link:../scheduler
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       uuid:
         specifier: ^14.0.3
         version: 14.0.3

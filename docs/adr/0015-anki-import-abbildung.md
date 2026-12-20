@@ -234,3 +234,35 @@ Neue Anki-Bewertungen seit dem ersten Import kommen hinzu, die Karte wird über 
 - Statistik (M8) muss `ANKI_IMPORT_DEVICE_ID` und `import.beforeReset` kennen, wenn sie Geräte oder „gezählt“ auswertet.
 - Fixture-Generator (ADR 0011) muss alle hier genannten Fälle erzeugen. Annahmen über Ankis Speicherformat (IO-Eigenschaften, Add-on-SVG, `factor = 0` bei Vorschau) sind mit **Vorwissen** getroffen und werden mit der lokalen Inventur von Mellis Datei geprüft, bevor der Plan sie als erledigt führt.
 - Sync (M7): Importierte Daten sind gewöhnliche Datensätze und gehen über den normalen Sync. Dieselbe Datei auf zwei Geräten importiert ergibt dieselben IDs und damit keine Duplikate.
+
+## Ergänzungen bei der Umsetzung (F7a, 2026-12-19)
+
+Die Abbildung liegt in `packages/anki/src/mapping/` (`mapAnkiCollection`). Folgende Punkte ließ der Text oben offen und sind so entschieden:
+
+- **Tippen-Antwort.** `{{type:Feld}}` auf der **Frage**seite ist ein Eingabefeld und zählt dort nicht als gezeigtes Feld, auf der Antwortseite schon. „Einfach (Antwort eintippen)“ wird damit eine gewöhnliche Basis-Notiz. Das Eintippen selbst gibt es bei uns nicht.
+- **Bedingungsfelder.** Felder, die in allen Vorlagen nur als Bedingung (`{{#Feld}}`) vorkommen, sind meist Schalter (z. B. „Umgekehrt hinzufügen“). Ein Schalterwert (höchstens drei Buchstaben oder Ziffern, etwa `y`, `1`, `ja`) geht nicht nach `extra`, echter Inhalt schon.
+- **Lückentext ohne Lücke, Karten ohne Gegenstück.** Ergibt der Text keine einzige Lücke, nimmt die Notiz den Ersatzweg. Ebenso, wenn eine Anki-Karte ohne Gegenstück Bewertungen hat (z. B. verschachtelte Lücken `{{c1::a {{c2::b}}}}`, die unser Lückentext nicht kennt, oder Lücken in einem zweiten `cloze:`-Feld). Nur Karten ohne Gegenstück **und** ohne Bewertung gelten als leer und entfallen.
+- **Gefilterte Stapel.** Eine Karte geht nur dann in `originalDeckId` zurück, wenn ihr Stapel gefiltert ist oder fehlt. Ein veraltetes `odid` in einem normalen Stapel wird ignoriert.
+- **Neu trotz Historie.** Anki-Karten mit `type 0`, aber gezählten Bewertungen ohne „Vergessen“-Eintrag (altes Vergessen ohne Revlog) werden bei uns nicht neu. Sie werden als `cards.newWithHistory` gezählt.
+- **Stapel der Notiz** ist der (aufgelöste) Stapel ihrer ersten Karte. Karten in anderen Stapeln werden gezählt (`cards.otherDeck`). Fehlt der Stapel einer Karte in der Sammlung, landet sie im Standardstapel. Fehlende Elternstapel („A::B“ ohne „A“) entstehen über den Namen (`uuidv5("anki-deck-name:A")`).
+- **Bündelart.** Das Anki-Bündel hat `kind: 'backup'`, sonst würde `applyImport` neue Bewertungen vorhandener Karten verwerfen. `update` ist `ifSourceChanged`.
+- **Medienfehler.** Wirft der `MediaResolver`, bricht die Abbildung ab (`MediaResolveError`). Andere Fehler einer Notiz schicken sie in den Ersatzweg, scheitert auch der, fehlt sie und wird gezählt.
+- **Namespace** für alle Anki-IDs: `ANKI_NAMESPACE = 6a2f0d4c-8b1e-5f37-a9c2-4e7d1b0f3a58` (nie ändern).
+
+## Ergänzungen bei der Umsetzung (F7b, 2026-12-19)
+
+Die Abbildung liegt in `packages/anki/src/mapping/io-native.ts`, `io-enhanced.ts`, `io-common.ts`, `io-geometry.ts` und `svg-shapes.ts`. Abschnitt 5 wurde gegen Ankis Quelltext (`rslib/src/image_occlusion`, `ts/routes/image-occlusion/shapes`) und den Quelltext des Add-ons (`ngen.py`) geprüft. Abweichungen und offene Punkte:
+
+- **Felder nach Tag, nicht nach Name.** Anki übersetzt die Feldnamen der Bildverdeckung. Gefunden werden sie über das Feld-`tag` (0 Verdeckung, 1 Bild, 2 Kopfzeile), ohne Tags über die Positionen 0, 1, 2 wie in Anki. Der Leser liefert dafür `AnkiField.tag`; im alten Schema erkennt er Bildverdeckung jetzt auch über die Tags.
+- **Drehung.** `angle` steht in Schritten von 1/10000 Umdrehung (seit Anki 25.07). Rechteck und Ellipse drehen sich um `left/top` in Pixeln, Vielecke ignorieren `angle` wie in Anki. Gedrehte Formen werden Vielecke (Ellipse mit 32 Punkten).
+- **Vieleck-Lage.** Anki verschiebt die Punkte, bis ihre linke obere Ecke auf `left/top` liegt. Wir tun dasselbe.
+- **Mehrere Nummern** (`{{c1,2::…}}`): Die Form gehört zu jeder dieser Gruppen, mit eigener Masken-ID. Nummer 0 (Textbeschriftung) entfällt.
+- **Modus.** `guessOneHideAll`, sobald eine Form `oi=1` trägt (Anki setzt es für die ganze Notiz). Farbe `fill` wird `color`, wenn sie ein Hex-Wert ist.
+- **Koordinaten** werden auf 1e-6 gerundet und auf 0..1 begrenzt; Formen, die danach kleiner als 1e-4 sind, entfallen und werden gezählt (`io.unsupportedShapes`).
+- **Bild.** Gibt der `MediaResolver` für das Bild keine Größe zurück (nicht dekodierbar, fehlt), nimmt die Notiz den Ersatzweg.
+- **Add-on: Maskenebene und Nummern.** Wie im Add-on ist die letzte Gruppe oberster Ebene mit `<title>` die Maskenebene; ohne sie gelten die Elemente oberster Ebene als Knoten. Die Feldnummer eines Knotens kommt aus seiner `id` (`<uuid>-<ao|oa>-<n>`, gleiche `uuid`), sonst aus seiner Position. Nach Bearbeiten im Add-on weicht die Reihenfolge von `n` ab, deshalb hat die ID Vorrang. Formen: `rect`, `ellipse`, `circle`, `polygon`, `polyline`, Gruppen; `transform` vollständig (auch `rotate`, `scale`, `skew`), weil svg-edit Drehungen als `rotate(…)` schreibt. `path`, `line`, `text` entfallen und werden gezählt. Normiert wird auf `width`/`height` der Maskendatei (sonst `viewBox`, sonst Originalgröße des Bildes). Gelesen wird die Maskendatei der zuletzt geänderten Notiz der Gruppe, bei Fehlern die nächste.
+- **Add-on: Zusammenführen.** `note.import.ankiModified` ist der größte `modified`-Wert der Gruppe. Kopfzeile aus der ersten Notiz, `extra` je Notiz nach Abschnitt 2, gleiche Texte nur einmal. Maskendateien werden nicht übernommen und zählen als ungenutzte Medien.
+- **Ersatzweg für Bildverdeckung.** Statt der Vorlage (die bei nativer Bildverdeckung nur die rohe Verdeckungs-Syntax zeigen würde) entsteht je Anki-Karte eine Basis-Notiz: vorne Kopfzeile und Bild, hinten „Feld n“, übrige Felder in `extra`, Tag `Anki-Import::Prüfen`, `externalId = "anki:<guid>:t<ord>"`. Anlass: Maskendatei unlesbar, Bild fehlt, keine gültige Maske, oder eine Anki-Karte mit Bewertungen ohne Gegenstück.
+- **Zahlen im Bericht** unter `stats.io` (übernommen nativ/Add-on, Masken, Textbeschriftungen, nicht übernehmbare Formen, gedreht, Pixel-Notizen, begrenzt, unlesbare Maskendateien, Ersatzweg); `unsupported['anki.ioTextLabels']` und `unsupported['anki.ioShapes']`. `notes.skippedImageOcclusion` entfällt, dafür `notes.imageOcclusion`.
+- **Kopfzeile** zeigt die Lernansicht über dem Bild (ohne Quellenverweise). Bearbeiten im Editor folgt später.
+- **Noch an Mellis Datei zu prüfen (Inventur):** Pixel-Koordinaten (Anki 23.10), ob Add-on-Notizen ohne Maskenebene vorkommen, Anteil der Formen, die entfallen.

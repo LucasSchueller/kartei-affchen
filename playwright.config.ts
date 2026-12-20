@@ -47,5 +47,16 @@ export default defineConfig({
         ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
       },
     },
+    // WebKit (Safari engine) only on request: E2E_WEBKIT=1 after `playwright install webkit`.
+    // Covers encoding in a worker without a WebP encoder (plan M4 F9). Not part of CI.
+    ...(process.env['E2E_WEBKIT']
+      ? [
+          {
+            name: 'webkit',
+            testMatch: '**/medien-worker.spec.ts',
+            use: { ...devices['Desktop Safari'] },
+          },
+        ]
+      : []),
   ],
 });

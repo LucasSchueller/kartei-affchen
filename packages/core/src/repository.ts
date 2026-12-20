@@ -127,6 +127,12 @@ export interface ReviewLogRepository {
   listByCard(cardId: Id): Promise<ReviewLog[]>;
   /** Logs with `at` >= atIso, ascending by (at, id). */
   listSince(atIso: IsoDateTime): Promise<ReviewLog[]>;
+  /**
+   * `at` of the earliest log strictly after `since` (the earliest of all if `since` is null), null
+   * if there is none. One index lookup; used to tell cheaply whether reviews happened since the
+   * last backup.
+   */
+  firstAtAfter(since: IsoDateTime | null): Promise<IsoDateTime | null>;
   /** Logs of one study session, ascending by (at, id). */
   listBySession(sessionId: Id): Promise<ReviewLog[]>;
   /**
@@ -163,6 +169,17 @@ export interface SettingsRepository {
   updateUser(patch: Partial<Omit<UserSettings, 'updatedAt'>>): Promise<UserSettings>;
   /** UUIDv7, created on first call and stored locally. */
   getDeviceId(): Promise<Id>;
+  /** Time of the last backup file made on this device (`meta.lastBackupAt`), null if never. */
+  getLastBackupAt(): Promise<IsoDateTime | null>;
+  /** Records a finished backup; device-local, not part of backups or sync (ADR 0016 section 6). */
+  setLastBackupAt(at: IsoDateTime): Promise<void>;
+  /**
+   * The report of the last import run (`meta.lastImportReport`), null if none. Numbers only, never
+   * content; the shape belongs to the import worker (ADR 0015 section 10). Device-local.
+   */
+  getLastImportReport(): Promise<Record<string, unknown> | null>;
+  /** Replaces the last import report; must be a plain object. Not part of backups or sync. */
+  setLastImportReport(report: Record<string, unknown>): Promise<void>;
 }
 
 /**

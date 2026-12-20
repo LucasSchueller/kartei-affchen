@@ -43,7 +43,13 @@ const deps: IngestDeps = {
   digest: (bytes) =>
     Promise.resolve(createHash('sha256').update(new Uint8Array(bytes)).digest('hex')),
   encode: () =>
-    Promise.resolve({ blob: new Blob(['enc'], { type: 'image/webp' }), width: 2, height: 2 }),
+    Promise.resolve({
+      blob: new Blob(['enc'], { type: 'image/webp' }),
+      width: 2,
+      height: 2,
+      originalWidth: 2,
+      originalHeight: 2,
+    }),
 };
 
 describe('MarkdownPreview with media', () => {

@@ -146,18 +146,19 @@ const NOTETYPES: SpecNotetype[] = [
     cloze: true,
     stockKind: 6,
     css: '#image-occlusion-canvas { position: absolute; }',
+    // German field names: found by Anki's field tags, never by name.
     fields: [
-      { name: 'Occlusion' },
-      { name: 'Image' },
-      { name: 'Header' },
-      { name: 'Back Extra' },
-      { name: 'Comments' },
+      { name: 'Verdeckung', tag: 0 },
+      { name: 'Bild', tag: 1 },
+      { name: 'Kopfzeile', tag: 2 },
+      { name: 'Rückseite Extra', tag: 3 },
+      { name: 'Kommentare', tag: 4 },
     ],
     templates: [
       tpl(
         'Bildverdeckung',
-        '{{#Header}}<div>{{Header}}</div>{{/Header}}<div id="io-header"></div>',
-        '{{Image}}{{Back Extra}}',
+        '{{#Kopfzeile}}<div>{{Kopfzeile}}</div>{{/Kopfzeile}}{{cloze:Verdeckung}}',
+        '{{Bild}}{{Rückseite Extra}}',
       ),
     ],
   },
@@ -238,6 +239,21 @@ export const RICH_MEDIA: Record<string, Uint8Array> = {
       '<g><rect x="150" y="20" width="40" height="40"/><rect x="200" y="20" width="40" height="40"/></g>' +
       '<rect x="20" y="180" width="60" height="30" transform="matrix(1 0 0 1 5 5)"/></svg>',
   ),
+  // Add-on mask as the add-on writes it: the last top-level group (with a title) is the mask
+  // layer, every mask node carries the id `<uuid>-<type>-<n>` (here not in layer order).
+  'gehirn-ao-O.svg': enc.encode(
+    '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="320" height="240">' +
+      '<g><title>Hintergrund</title></g>' +
+      '<g><title>Masken</title>' +
+      '<rect id="5b7c0a2e-1f64-4d0a-9a53-3c2b7d9e8a10-ao-2" x="160" y="120" width="64" height="48" fill="#FFEBA2"/>' +
+      '<rect id="5b7c0a2e-1f64-4d0a-9a53-3c2b7d9e8a10-ao-1" x="32" y="24" width="64" height="48" transform="rotate(30 64 48)"/>' +
+      '<g id="5b7c0a2e-1f64-4d0a-9a53-3c2b7d9e8a10-ao-3"><ellipse cx="80" cy="180" rx="16" ry="12"/>' +
+      '<circle cx="120" cy="180" r="10"/></g></g></svg>',
+  ),
+  /** Not a readable SVG: the add-on notes go the fallback way with their history. */
+  'kaputt-O.svg': enc.encode(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect x="1"',
+  ),
   'gehirn-Q.svg': enc.encode(
     '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240">' +
       '<rect x="20" y="30" width="50" height="30" fill="#ff0000"/></svg>',
@@ -256,7 +272,8 @@ const occlusion = {
     '{{c1::image-occlusion:ellipse:left=.5:top=.5:rx=.1:ry=.05:oi=1}}' +
     '{{c2::image-occlusion:polygon:points=.6,.1 .8,.1 .7,.3:oi=1}}' +
     '{{c2::image-occlusion:text:text=Kern:left=.3:top=.7:scale=1:fs=24}}' +
-    '{{c3::image-occlusion:rect:left=.2:top=.4:width=.2:height=.1:angle=30:oi=1}}',
+    // Anki stores angles in steps of 1/10000 turn: 833 is 30 degrees.
+    '{{c3::image-occlusion:rect:left=.2:top=.4:width=.2:height=.1:angle=833:oi=1}}',
   /** Pixel coordinates (Anki 23.10 stored pixels for a while) on a 200 x 100 image. */
   pixels: '{{c1::image-occlusion:rect:left=40:top=20:width=60:height=30}}',
   /** No `oi`, so the other shapes stay visible. */
@@ -266,7 +283,13 @@ const occlusion = {
 };
 
 const IMG = (name: string) => `<img src="${name}">`;
-const ioAddon = (uuid: string, mode: 'ao' | 'oa', n: number, remarks = ''): string[] => [
+const ioAddon = (
+  uuid: string,
+  mode: 'ao' | 'oa',
+  n: number,
+  remarks = '',
+  originalMask = 'gehirn-O.svg',
+): string[] => [
   `${uuid}-${mode}-${n}`,
   'Gehirn',
   IMG('gehirn.png'),
@@ -277,11 +300,12 @@ const ioAddon = (uuid: string, mode: 'ao' | 'oa', n: number, remarks = ''): stri
   '',
   '',
   IMG('gehirn-Q.svg'),
-  IMG('gehirn-O.svg'),
+  IMG(originalMask),
 ];
 
-const UUID_AO = '5b7c0a2e-1f64-4d0a-9a53-3c2b7d9e8a10';
-const UUID_OA = 'c41d6e08-72a9-4b35-8f1e-a0d3b6c25e77';
+export const UUID_AO = '5b7c0a2e-1f64-4d0a-9a53-3c2b7d9e8a10';
+export const UUID_OA = 'c41d6e08-72a9-4b35-8f1e-a0d3b6c25e77';
+export const UUID_BROKEN = '9e2a4c71-0b3d-4f58-a6e1-7d5c8b2f4a03';
 
 function note(
   id: number,
@@ -319,6 +343,8 @@ export const NOTE = {
   ioAddonB1: 6020,
   ioAddonB2: 6021,
   inDefault: 6022,
+  ioAddonC1: 6023,
+  ioAddonC2: 6024,
   learning: 6030,
   review: 6031,
   relearning: 6032,
@@ -485,7 +511,7 @@ function buildNotes(withDefaultCards: boolean): SpecNote[] {
       'g-ioe-a1',
       NT.occlusionAddon,
       DECK.organelles,
-      ioAddon(UUID_AO, 'ao', 1, 'Hinweis'),
+      ioAddon(UUID_AO, 'ao', 1, 'Hinweis', 'gehirn-ao-O.svg'),
       [0],
       ['gehirn'],
     ),
@@ -494,7 +520,7 @@ function buildNotes(withDefaultCards: boolean): SpecNote[] {
       'g-ioe-a2',
       NT.occlusionAddon,
       DECK.organelles,
-      ioAddon(UUID_AO, 'ao', 2, 'Hinweis'),
+      ioAddon(UUID_AO, 'ao', 2, 'Hinweis', 'gehirn-ao-O.svg'),
       [0],
       ['gehirn', 'lappen'],
     ),
@@ -503,7 +529,7 @@ function buildNotes(withDefaultCards: boolean): SpecNote[] {
       'g-ioe-a3',
       NT.occlusionAddon,
       DECK.organelles,
-      ioAddon(UUID_AO, 'ao', 3, 'Hinweis'),
+      ioAddon(UUID_AO, 'ao', 3, 'Hinweis', 'gehirn-ao-O.svg'),
       [0],
       ['gehirn'],
     ),
@@ -521,6 +547,22 @@ function buildNotes(withDefaultCards: boolean): SpecNote[] {
       NT.occlusionAddon,
       DECK.organelles,
       ioAddon(UUID_OA, 'oa', 2),
+      [0],
+    ),
+    note(
+      NOTE.ioAddonC1,
+      'g-ioe-c1',
+      NT.occlusionAddon,
+      DECK.organelles,
+      ioAddon(UUID_BROKEN, 'ao', 1, '', 'kaputt-O.svg'),
+      [0],
+    ),
+    note(
+      NOTE.ioAddonC2,
+      'g-ioe-c2',
+      NT.occlusionAddon,
+      DECK.organelles,
+      ioAddon(UUID_BROKEN, 'ao', 2, '', 'kaputt-O.svg'),
       [0],
     ),
     sched(NOTE.learning, 'lernend'),
@@ -683,6 +725,24 @@ function buildHistory(cards: RichCard[]): RichRevlog[] {
   entry(NOTE.leech, 1, 0, 3, -600, 0, 0);
   entry(NOTE.leech, 2, 1, 1, -600, 3, 2300);
 
+  // Image occlusion: history on the second field of the native note, on one add-on note of
+  // each group (kept per field after merging, kept on the fallback way).
+  const at = (noteId: number, ord: number, day: number, type: number, ease: number, ivl: number) =>
+    log.push({
+      cardId: cardIdOf(cards, noteId, ord),
+      day,
+      type,
+      ease,
+      ivl,
+      lastIvl: 0,
+      factor: 0,
+      time: 4000,
+    });
+  at(NOTE.ioAll, 1, 1, 0, 3, -600);
+  at(NOTE.ioAll, 1, 3, 1, 3, 3);
+  at(NOTE.ioAddonA2, 0, 1, 0, 3, -600);
+  at(NOTE.ioAddonC1, 0, 1, 0, 3, -600);
+
   // Rescheduled from the browser (type 5).
   set(NOTE.rescheduled, { type: 2, queue: 2, due: 100, ivl: 30, factor: 2500, reps: 2 });
   entry(NOTE.rescheduled, 1, 0, 3, -600, 0, 0);
@@ -767,7 +827,13 @@ function writeRichLegacy(SQL: SqlJsStatic, spec: RichSpec): Uint8Array {
         type: nt.cloze ? 1 : 0,
         css: nt.css,
         sortf: 0,
-        flds: nt.fields.map((f, ord) => ({ name: f.name, ord, sticky: false, rtl: false })),
+        flds: nt.fields.map((f, ord) => ({
+          name: f.name,
+          ord,
+          sticky: false,
+          rtl: false,
+          ...(f.tag === undefined ? {} : { tag: f.tag }),
+        })),
         tmpls: nt.templates.map((t, ord) => ({ name: t.name, ord, qfmt: t.qfmt, afmt: t.afmt })),
       };
     }
@@ -802,6 +868,7 @@ function writeRichV18(SQL: SqlJsStatic, spec: RichSpec): Uint8Array {
           ...encUint(1, 0),
           ...encString(3, 'Arial'),
           ...encUint(4, 20),
+          ...(f.tag === undefined ? [] : encUint(10, f.tag)),
         ]);
         db.run('insert into fields values (?,?,?,?)', [nt.id, ord, f.name, cfg]);
       });

@@ -411,7 +411,10 @@ export async function applyImport(
 
     const desired = specsFor(o.registry, next, bn.cards);
     const fileNewer =
-      bn.update === 'ifNewer' && inputUpdated > local.updatedAt && (bn.cards?.length ?? 0) > 0;
+      bn.update === 'ifNewer' &&
+      bundle.kind !== 'share' &&
+      inputUpdated > local.updatedAt &&
+      (bn.cards?.length ?? 0) > 0;
     await reconcileCards(bn, next, ctx.cardsByNote.get(local.id) ?? [], desired, fileNewer, ctx);
   }
 
@@ -433,6 +436,18 @@ export async function applyImport(
     const byFileId = new Map(fileCards.map((f) => [f.id, f]));
     const specs = desired ?? [];
     const wanted = new Set(specs.map((s) => cardIdFor(noteId, s.key)));
+    // Soft-deleted cards of a backup that the note does not produce any more (their key is gone
+    // from the fields): kept with their logs, so a later change of mode brings the state back.
+    const restoreFile = bundle.origin === 'lernpaket' && bundle.kind === 'backup';
+    const ghosts = new Map<Id, BundleCard>();
+    if (restoreFile && desired !== null) {
+      for (const f of fileCards) {
+        if (f.deletedAt === undefined || f.deletedAt === null) continue;
+        const target =
+          f.key !== undefined ? cardIdFor(noteId, f.key) : noteId === bn.note.id ? f.id : undefined;
+        if (target !== undefined && !wanted.has(target)) ghosts.set(target, f);
+      }
+    }
 
     // file card id -> local card id (only cards that exist after the import)
     const idMap = new Map<Id, Id>();
@@ -440,7 +455,8 @@ export async function applyImport(
     for (const f of fileCards) {
       const target =
         f.key !== undefined ? cardIdFor(noteId, f.key) : noteId === bn.note.id ? f.id : undefined;
-      if (target !== undefined && wanted.has(target)) idMap.set(f.id, target);
+      if (target !== undefined && (wanted.has(target) || ghosts.get(target) === f))
+        idMap.set(f.id, target);
     }
     const incoming = new Map<Id, BundleLog[]>();
     for (const l of bn.logs ?? []) {
@@ -461,34 +477,46 @@ export async function applyImport(
     );
 
     const deckId = note.deckId;
-    for (const spec of specs) {
-      const id = cardIdFor(noteId, spec.key);
-      const fc = byKey.get(spec.key) ?? byFileId.get(id);
+    const entries = [
+      ...specs.map((spec) => {
+        const id = cardIdFor(noteId, spec.key);
+        return {
+          id,
+          ordinal: spec.ordinal,
+          fc: byKey.get(spec.key) ?? byFileId.get(id),
+          ghost: false,
+        };
+      }),
+      ...[...ghosts].map(([id, fc]) => ({ id, ordinal: fc.ordinal, fc, ghost: true })),
+    ];
+    for (const { id, ordinal, fc, ghost } of entries) {
       const ex = byId.get(id);
       let card: Card | undefined;
+      // A backup restored into a new card keeps the stamps of the file.
+      const keepStamps = restoreFile && !ex && fc?.updatedAt !== undefined;
       if (!ex) {
         const t = stamp();
         card = {
           id,
           noteId,
-          ordinal: spec.ordinal,
+          ordinal,
           position: ctx.nextPosition(fc?.position),
           schedule: fc?.schedule ?? initialSchedule(),
           suspended: fc?.suspended ?? false,
           ...(fc?.buriedUntil !== undefined ? { buriedUntil: fc.buriedUntil } : {}),
           ...(fc?.flags !== undefined ? { flags: fc.flags } : {}),
-          createdAt: t,
-          updatedAt: t,
-          deletedAt: null,
+          createdAt: keepStamps ? (fc?.createdAt ?? t) : t,
+          updatedAt: keepStamps ? (fc?.updatedAt ?? t) : t,
+          deletedAt: ghost ? (fc?.deletedAt ?? t) : null,
         };
-        c.cards.created++;
-      } else {
+        if (!ghost) c.cards.created++;
+      } else if (!ghost) {
         let next: Card = ex;
         if (ex.deletedAt !== null) {
           next = { ...next, deletedAt: null };
           c.cards.restored++;
         }
-        if (ex.ordinal !== spec.ordinal) next = { ...next, ordinal: spec.ordinal };
+        if (ex.ordinal !== ordinal) next = { ...next, ordinal };
         if (takeFileValues && fc && (fc.updatedAt ?? '') > ex.updatedAt) {
           next = {
             ...next,
@@ -532,7 +560,12 @@ export async function applyImport(
           ctx.block.logs.push(...done.added);
           c.logs.added += done.added.length;
           const base = card ?? ex;
-          if (base) card = { ...base, schedule: done.schedule, updatedAt: stamp() };
+          if (base)
+            card = {
+              ...base,
+              schedule: done.schedule,
+              updatedAt: keepStamps ? base.updatedAt : stamp(),
+            };
         }
       }
       if (card) ctx.block.cards.push(card);

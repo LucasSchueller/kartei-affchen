@@ -24,16 +24,16 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 }
 
 /**
- * Brings a raw package to `CURRENT_VERSION`. Throws `NOT_A_LERNPAKET` if the manifest
- * is not one, `UNSUPPORTED_VERSION` if the file is newer than this app (nothing is
- * imported partially).
+ * Checks `format` and `version` of a raw manifest and returns the version. Throws
+ * `NOT_A_LERNPAKET` if it is not a lernpaket manifest, `INVALID` for a bad version number and
+ * `UNSUPPORTED_VERSION` if the file is newer than this app. Cheap: readers call it before they
+ * read anything else.
  */
-export function migrateRaw(raw: RawPackage): RawPackage {
-  const m = raw.manifest;
-  if (!isRecord(m) || m['format'] !== 'lernpaket') {
+export function checkManifestVersion(manifest: unknown): number {
+  if (!isRecord(manifest) || manifest['format'] !== 'lernpaket') {
     throw new FormatError('NOT_A_LERNPAKET', 'manifest.json is not a lernpaket manifest', 'format');
   }
-  const version = m['version'];
+  const version = manifest['version'];
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
     throw new FormatError('INVALID', 'manifest version must be a positive integer', 'version');
   }
@@ -44,6 +44,16 @@ export function migrateRaw(raw: RawPackage): RawPackage {
       'version',
     );
   }
+  return version;
+}
+
+/**
+ * Brings a raw package to `CURRENT_VERSION`. Throws `NOT_A_LERNPAKET` if the manifest
+ * is not one, `UNSUPPORTED_VERSION` if the file is newer than this app (nothing is
+ * imported partially).
+ */
+export function migrateRaw(raw: RawPackage): RawPackage {
+  const version = checkManifestVersion(raw.manifest);
   let out = raw;
   for (let n = version; n < CURRENT_VERSION; n++) {
     const step = migrations[n];

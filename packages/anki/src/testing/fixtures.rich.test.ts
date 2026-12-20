@@ -45,9 +45,9 @@ describe.each(RICH_VARIANTS)('%s', (name) => {
     expect(col.schema).toBe(SCHEMA[name]);
     expect(col.decks).toHaveLength(9);
     expect(col.notetypes).toHaveLength(7);
-    expect(col.notes).toHaveLength(withDefaultCards ? 35 : 34);
-    expect(col.cards).toHaveLength(withDefaultCards ? 44 : 43);
-    expect(col.revlog).toHaveLength(34);
+    expect(col.notes).toHaveLength(withDefaultCards ? 37 : 36);
+    expect(col.cards).toHaveLength(withDefaultCards ? 46 : 45);
+    expect(col.revlog).toHaveLength(38);
     expect(col.media.names()).toHaveLength(Object.keys(RICH_MEDIA).length);
     const spec = RICH_SPECS[name];
     expect(col.notes).toHaveLength(spec.notes.length);
@@ -159,7 +159,7 @@ describe.each(RICH_VARIANTS)('%s', (name) => {
       ':ellipse:',
       ':polygon:points=',
       ':text:text=',
-      ':angle=30',
+      ':angle=833',
       ':oi=1',
     ]) {
       expect(all).toContain(part);
@@ -176,7 +176,7 @@ describe.each(RICH_VARIANTS)('%s', (name) => {
 
   it('has add-on image occlusion groups with SVG masks', () => {
     const addon = col.notes.filter((n) => n.notetypeId === NT.occlusionAddon);
-    expect(addon).toHaveLength(5);
+    expect(addon).toHaveLength(7);
     const ids = addon.map((n) => n.fields[0] ?? '');
     const groups = new Map<string, string[]>();
     for (const id of ids) {
@@ -187,8 +187,8 @@ describe.each(RICH_VARIANTS)('%s', (name) => {
         m?.[3] ?? '',
       ]);
     }
-    expect([...groups.values()].map((g) => g.length).sort()).toEqual([2, 3]);
-    expect(addon[0]?.fields[10]).toContain('gehirn-O.svg');
+    expect([...groups.values()].map((g) => g.length).sort()).toEqual([2, 2, 3]);
+    expect(addon[0]?.fields[10]).toContain('gehirn-ao-O.svg');
     const svg = new TextDecoder().decode(col.media.get('gehirn-O.svg') ?? new Uint8Array());
     for (const tag of ['<rect', '<ellipse', '<polygon', '<g ', 'translate(', 'matrix(']) {
       expect(svg).toContain(tag);
@@ -200,7 +200,7 @@ describe.each(RICH_VARIANTS)('%s', (name) => {
   it('has the review history of every kind', () => {
     const count = (f: (r: AnkiCollection['revlog'][number]) => boolean) =>
       col.revlog.filter(f).length;
-    expect([0, 1, 2, 3, 4, 5].map((t) => count((r) => r.type === t))).toEqual([13, 14, 1, 3, 2, 1]);
+    expect([0, 1, 2, 3, 4, 5].map((t) => count((r) => r.type === t))).toEqual([16, 15, 1, 3, 2, 1]);
     expect(count((r) => r.type === 3 && r.factor === 0)).toBe(2);
     expect(count((r) => r.type === 3 && r.factor !== 0)).toBe(1);
     // "Forget": manual entry, ease 0, interval 0, card reset to new.

@@ -3,12 +3,14 @@ import {
   CardSchema,
   DEFAULT_USER_SETTINGS,
   DeckSchema,
+  IsoDateTimeSchema,
   NoteSchema,
   PresetSchema,
   MediaSchema,
   SourceSchema,
   KarteiError,
   parseImportBatch,
+  parseImportReportRecord,
   ReviewLogSchema,
   StoredSessionSchema,
   toKarteiError,
@@ -180,6 +182,8 @@ function guarded<T extends object>(repo: T): T {
 
 const USER_KEY = 'userSettings';
 const DEVICE_KEY = 'deviceId';
+const LAST_BACKUP_KEY = 'lastBackupAt';
+const LAST_IMPORT_REPORT_KEY = 'lastImportReport';
 
 const maxPosition = (items: readonly { position: string }[]): string | null =>
   items.reduce<string | null>((m, x) => (m === null || x.position > m ? x.position : m), null);
@@ -508,6 +512,12 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         (await db.reviewLogs.where('at').aboveOrEqual(atIso).toArray()).sort((a, b) =>
           a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1,
         ),
+      firstAtAfter: async (since) => {
+        const first = await (since === null
+          ? db.reviewLogs.orderBy('at').first()
+          : db.reviewLogs.where('at').above(since).first());
+        return first?.at ?? null;
+      },
       listBySession: async (sessionId) =>
         (await db.reviewLogs.where('sessionId').equals(sessionId).toArray()).sort((a, b) =>
           a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1,
@@ -606,6 +616,29 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
           const id = newId();
           await db.meta.put({ key: DEVICE_KEY, value: id });
           return id;
+        }),
+      getLastBackupAt: () =>
+        ro(async () => {
+          const row = await db.meta.get(LAST_BACKUP_KEY);
+          return typeof row?.value === 'string' ? row.value : null;
+        }),
+      setLastBackupAt: (at) =>
+        rw(async () => {
+          await db.meta.put({ key: LAST_BACKUP_KEY, value: check(IsoDateTimeSchema, at) });
+        }),
+      getLastImportReport: () =>
+        ro(async () => {
+          const row = await db.meta.get(LAST_IMPORT_REPORT_KEY);
+          return row?.value && typeof row.value === 'object'
+            ? (row.value as Record<string, unknown>)
+            : null;
+        }),
+      setLastImportReport: (report) =>
+        rw(async () => {
+          await db.meta.put({
+            key: LAST_IMPORT_REPORT_KEY,
+            value: parseImportReportRecord(report),
+          });
         }),
     },
     live: <T>(query: () => Promise<T>): Subscribable<T> => ({

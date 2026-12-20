@@ -192,6 +192,36 @@ export interface ExportReader {
 - **`annotation`** (eigene Anmerkung) wird nie überschrieben, auch nicht bei `always`.
 - **Medien** sieht der Import-Kern nicht; die Zahlen im Bericht liefert der Ablauf (F11).
 
+## Ergänzung zu Abschnitt 6 (Umsetzung F6)
+
+- **Manifest zuletzt:** Die Zahlen in `counts` stehen erst am Ende fest. Ein Vorlauf zum Zählen hieße, alle Protokolle zweimal zu lesen. Die App schreibt `manifest.json` deshalb als letzten ZIP-Eintrag. „Zuerst gelesen“ gilt für Leser, die über das zentrale Verzeichnis zugreifen (`unzip`, fflate). Die Reihenfolge der Einträge ist nicht Teil des Formats.
+- **Medien vor `content.json`:** Ein erster Durchlauf über die Notizen sammelt Medien- und Quellenverweise, dann werden die Medien geschrieben, dann `content.json` mit den Notizen und nur den Medien, deren Bytes vorhanden waren. Ein dritter Durchlauf liefert die Kartenschlüssel für `cards.jsonl`. Notizen werden also dreimal seitenweise gelesen, Protokolle einmal.
+- **Auswahl beim Teilen:** Ein gewählter Stapel bringt seine Unterstapel mit. Ein gewählter Unterstapel wird im Paket zur Wurzel. Ohne `deckIds` gehen alle lebenden Stapel hinein.
+- **Gelöschte Presets und Quellen** gehören nicht in die Sicherung, wie gelöschte Stapel und Notizen.
+- **Teilen-Menü nur auf Touch-Geräten** (`pointer: coarse`), sonst Download. Desktop-Chrome unter Windows kann zwar Dateien teilen, ein Download ist dort aber das Erwartete. Safari verlangt für `navigator.share` eine frische Nutzergeste. Dauert die Sicherung zu lange, meldet der Browser `NotAllowedError`, und die Oberfläche zeigt „Datei sichern“ für einen zweiten Tipp. Schließt Melli das Teilen-Menü, bleibt die Datei für diesen Knopf bereit.
+- **`meta.lastBackupAt`** steht in der Tabelle `meta` und ist über `SettingsRepository.getLastBackupAt`/`setLastBackupAt` erreichbar (Memory-Store und Dexie, Vertragstest). Es wird gesetzt, wenn die Datei geteilt oder heruntergeladen wurde, nicht beim Abbrechen. Gerätelokal, nicht Teil von Sicherung oder Sync.
+- **Worker:** `apps/web/src/data/export.worker.ts` öffnet eine eigene Dexie-Verbindung und faltet die Stücke alle 8 MB in einen `Blob`, damit der Browser sie aus dem Heap auslagern kann. Abbrechen beendet den Worker.
+
+## Ergänzung zu Abschnitt 3 (Umsetzung F10)
+
+- **Prüfung vor dem Schreiben:** `readLernpaket` liest und prüft alles (Grenzen, Manifest, Version, JSON, Zod, Felder je Kartentyp, Hash und Typ der Medien) und schreibt nichts. Die Version wird gleich nach dem Manifest geprüft, damit eine neuere Datei immer `UNSUPPORTED_VERSION` meldet, auch wenn sonst etwas kaputt ist. Ungültige Notizfelder brechen die ganze Datei ab (`INVALID` mit Pfad), statt einzelne Notizen zu überspringen: Ein Fehler in einer Pipeline soll laut sein. Ausgenommen sind unbekannte Typen und Notizen mit neuerer `typeVersion`.
+- **Grenzen:** Zusätzlich zu 256 MiB je Eintrag und 64 MiB für `content.json` gelten 4 GiB für die Summe der angegebenen Größen und 100.000 Einträge. Maßgeblich ist die Größe im ZIP-Verzeichnis. fflate schneidet bei einer zu kleinen Angabe ab (Speicher bleibt begrenzt), das scheitert dann an JSON oder Hash.
+- **Medien:** Mit `id` und `hash` werden die Bytes geprüft und unverändert zurückgegeben. Der Typ wird an Magic Bytes erkannt und muss zur Familie (`image`/`audio`) des angegebenen `mime` passen; gespeichert wird der erkannte Typ. Die geprüften Medien kommen als Liste mit `bytes()` zurück (je Aufruf neu entpackt), sodass nie alle zugleich entpackt im Speicher liegen. Der Preis ist doppeltes Entpacken (bei unkomprimiert abgelegten Medien ohne Kosten).
+- **Pfadverweise:** `ingestImage` liegt in `apps/web`, deshalb liefert der Leser die Bytes über den Rückruf `ingestPath(pfad, bytes)` und schreibt die Verweise um. Der Rückruf läuft als letzter Schritt und darf nur inhaltsadressierte Medien speichern. `null` verwirft den Pfad; eine Ausnahme beendet das Lesen. Ein verworfenes Markdown-Bild wird aus dem Text entfernt, eine Notiz mit verworfenem `image`-Feld entfällt und wird als `unsupported.notesWithoutImage` gezählt.
+- **Nicht übernommen, nur gezählt (`unsupported`):** Notizen mit `deletedAt`, `links`, `glossary`, Karten und Protokolle ohne Notiz bzw. Karte.
+- **Änderung am Import-Kern für Sicherungen:** `BundleCard` hat `createdAt` und `deletedAt`. Bei `origin: 'lernpaket'` und `kind: 'backup'` legt `applyImport` neue Karten mit den Zeitstempeln der Datei an, und weich gelöschte Karten, die die Notiz nicht mehr erzeugt (Schlüssel aus den Feldern verschwunden), werden samt Protokollen weich gelöscht wiederhergestellt. Ohne das ginge ihr Lernstand beim Wiederherstellen verloren. Teilen und Anki sind unverändert.
+- **Regel für Stapel, Presets, Quellen:** folgt der Notizregel (`ifNewer` → `ifNewer`, `always` → `always`, `ifSourceChanged` → `never`). Fehlende Zeitstempel dieser Datensätze nehmen `manifest.createdAt`, sonst die Uhr.
+- **Ohne Elternstapel in der Datei** ist ein Stapel ungültig (`INVALID`); ein `presetId` ohne Preset in der Datei wird `null`.
+
+## Ergänzung zu Abschnitt 6 (Umsetzung F11, F12)
+
+- **Teilen-Paket im Dialog:** „Lokale Änderungen behalten“ ist bei `.lernpaket` zum Teilen anfangs aus, die Datei gewinnt (`always`, Konzept 4.12, Szenario 7). Bei Anki ist es anfangs an (`ifSourceChanged`). Eine Sicherung bietet keine Option und gilt immer als `ifNewer`.
+- **Teilen und Lernstand:** Auch mit „lokale Änderungen behalten“ (`ifNewer`) ändert ein geteiltes Paket `suspended`, `flags`, `buriedUntil` und `position` vorhandener Karten nie. Nur Sicherungen übernehmen diese Werte, wenn die Datei neuer ist.
+- **Einstellungen einer Sicherung** gehen nur in eine Datenbank ohne lebende Stapel und ohne Notizen. Eine Zustimmung im Dialog für eine nicht leere Datenbank kommt später, bis dahin bleiben die lokalen Einstellungen.
+- **Erinnerung:** zählt nur Bewertungen seit `lastBackupAt` (ein Indexzugriff über `reviews.firstAtAfter`). Bearbeitungen zählen nicht, weil Notizen keinen Index auf `updatedAt` haben. Wurde nie gesichert, zählt das Alter der ältesten Bewertung. `backupReminderDays` liegt in `UserSettings` (Standard 3, 0 = aus) und reist mit der Sicherung.
+- **Daten-Seite `/daten`:** Import, Export, Sicherung und Wiederherstellen an einem Ort. Die Einstellungen verlinken dorthin. „Vorher sichern“ erscheint, sobald Stapel existieren, und lässt sich überspringen.
+- **Analyse ohne Dekodierung:** Die Analyse einer Anki-Datei dekodiert keine Bilder. Für Bildverdeckungen nimmt sie einen Platzhalter von 1000 × 1000 Pixeln, damit die Zählung der Notizen stimmt.
+
 ## Folgen
 
 - Kein neuer Dienst, keine Server-Änderung, keine Umgebungsvariable, keine Dexie-Version.
