@@ -269,6 +269,30 @@ describe('ADR 0019 section 6: card list from outside', () => {
     expect(front(list.getState())).toBe('q');
     list.dispose();
   });
+
+  it('a card list session does not replace the interrupted normal session', async () => {
+    const env = makeEnv();
+    const d = await makeDeck(env.store, 'D', ['p', 'q', 'r']);
+    const make = (cardList?: readonly Id[]) =>
+      createSessionController({
+        store: env.store,
+        rootDeckId: d.deck.id,
+        clock: env.clock,
+        ...(cardList ? { cardList } : {}),
+      });
+    const normal = make();
+    await normal.open();
+    await play(env, normal, [2]);
+    normal.dispose();
+    const list = make([d.cards[2]!.id]);
+    await list.open();
+    await play(env, list, [2]);
+    list.dispose();
+    const again = make();
+    await again.open();
+    expect(again.getState().status).toBe('resumeOffer');
+    again.dispose();
+  });
 });
 
 describe('ADR 0019 section 7: Pomodoro in the session', () => {
