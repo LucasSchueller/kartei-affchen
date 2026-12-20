@@ -19,7 +19,7 @@ Der Schalter erlaubt, ein Release auszuliefern, ohne dass Konten live gehen, auc
 * Bodies werden strikt geprüft (unbekannte Felder, falsche Typen, kaputtes JSON): 422 `validation`.
 * Fehler: `{ "error": <Code>, "retryAfterSeconds"?: number }`, bei 429 zusätzlich der Header `Retry-After`.
 * Die Sitzung steckt im Cookie `kartei.session_token` (mit `https://`-`BASE_URL` `__Secure-` davor), `HttpOnly`, `SameSite=Lax`. Das Token steht **nur** im `Set-Cookie`-Header, nie in Body oder Log. Eine gleitende Verlängerung schickt bei Bedarf ein neues `Set-Cookie` auch bei `GET /api/auth/me`.
-* Grenzen pro IP (Fenster fest, Zähler in Postgres, IPv6 als /64): Anmelden 20 in 10 min, Registrieren und Einladung prüfen 10 in 1 h, „Passwort vergessen“ 5 in 1 h, alle übrigen Routen 120 in 1 min. Über der Grenze: 429 `rate_limited`. Die IP kommt nur über `TRUSTED_PROXIES` (ADR 0003), ein gefälschtes `X-Forwarded-For` eines nicht vertrauten Absenders zählt nicht.
+* Grenzen pro IP (Fenster fest, Zähler in Postgres, IPv6 als /64): Anmelden 20 in 10 min, Registrieren und Einladung prüfen 10 in 1 h, „Passwort vergessen“ 5 in 1 h, Statusabfragen `GET /me` und `GET /meta` 600 in 1 min, alle übrigen Routen 120 in 1 min. Über der Grenze: 429 `rate_limited`. Die IP kommt nur über `TRUSTED_PROXIES` (ADR 0003), ein gefälschtes `X-Forwarded-For` eines nicht vertrauten Absenders zählt nicht.
 * Pro Konto: ab 10 Fehlversuchen in Folge Sperre (5, 10, 20, 40, höchstens 60 min), Antwort 429 `locked` mit `Retry-After`. Ein belegter Passwort-Hasher (Warteschlange voll) ergibt 429 `rate_limited`.
 * `User = { id, email, name, isAdmin }`. `isAdmin` folgt aus `ADMIN_EMAILS`.
 

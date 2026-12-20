@@ -8,11 +8,11 @@ import type { AppEnv } from '../app.js';
  */
 export function ipLimit(
   auth: Pick<AuthService, 'limiter'>,
-  rule: LimitRule | ((path: string) => LimitRule),
+  rule: LimitRule | ((path: string, method: string) => LimitRule),
 ): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const res = await auth.limiter.hit(
-      typeof rule === 'function' ? rule(c.req.path) : rule,
+      typeof rule === 'function' ? rule(c.req.path, c.req.method) : rule,
       ipRateKey(c.get('clientIp')),
     );
     if (!res.allowed) {

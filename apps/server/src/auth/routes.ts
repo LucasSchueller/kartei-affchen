@@ -63,7 +63,12 @@ const bodies = {
 type Ctx = Context<AppEnv>;
 
 /** Which IP rule counts a request; every route without its own rule uses `auth_ip`. */
-function ruleFor(path: string) {
+function ruleFor(path: string, method: string) {
+  // Status reads run on every app start and tab focus; a shared IP (school, family) must not
+  // lock them out. They reveal nothing an attacker could guess.
+  if (method === 'GET' && (path.endsWith('/auth/me') || path.endsWith('/auth/meta'))) {
+    return RULES.authReadIp;
+  }
   if (path.endsWith('/sign-in')) return RULES.signInIp;
   if (path.endsWith('/register') || path.endsWith('/invitation/check')) return RULES.registerIp;
   if (path.endsWith('/password/forgot')) return RULES.forgotIp;
