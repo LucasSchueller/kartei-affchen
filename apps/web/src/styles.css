@@ -65,4 +65,19 @@
   .markdown {
     overflow-wrap: anywhere;
   }
+  /* Glossary terms in card text (ADR 0019 section 2): quiet dotted underline, tap target. */
+  .ka-glossary[data-glossary-entry] {
+    cursor: pointer;
+    border-radius: var(--ka-radius-s);
+    text-decoration: underline dotted;
+    text-decoration-color: var(--ka-primary);
+    text-underline-offset: 3px;
+  }
+  .ka-glossary[data-glossary-entry]:focus-visible {
+    outline: 2px solid var(--ka-primary);
+    outline-offset: 2px;
+  }
+  .ka-glossary--unresolved {
+    color: var(--ka-text-secondary);
+  }
 }

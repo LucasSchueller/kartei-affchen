@@ -22,6 +22,7 @@
     "@kartei/content": "workspace:*",
     "@kartei/core": "workspace:*",
     "@kartei/format": "workspace:*",
+    "@kartei/glossary": "workspace:*",
     "@kartei/log": "workspace:*",
     "@kartei/scheduler": "workspace:*",
     "@kartei/session": "workspace:*",

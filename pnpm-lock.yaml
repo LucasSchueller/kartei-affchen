@@ -108,6 +108,9 @@ importers:
       '@kartei/format':
         specifier: workspace:*
         version: link:../../packages/format
+      '@kartei/glossary':
+        specifier: workspace:*
+        version: link:../../packages/glossary
       '@kartei/log':
         specifier: workspace:*
         version: link:../../packages/log

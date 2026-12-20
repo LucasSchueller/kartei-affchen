@@ -59,6 +59,16 @@ export function SettingsPage() {
           </Link>
         </li>
         <li>
+          <Link to="/glossar" className="ka-card flex items-center gap-3 p-4 no-underline">
+            <Icon name="fileText" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium">{t('settings.glossary')}</span>
+              <span className="text-sm text-muted">{t('settings.glossaryHint')}</span>
+            </span>
+            <Icon name="chevron" />
+          </Link>
+        </li>
+        <li>
           <Link to="/fehlerbericht" className="ka-card flex items-center gap-3 p-4 no-underline">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-medium">{t('settings.errorReport')}</span>
