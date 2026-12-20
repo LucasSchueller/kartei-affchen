@@ -111,12 +111,8 @@
           "name": "auth_account_user_id_auth_user_id_fk",
           "tableFrom": "auth_account",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -250,12 +246,8 @@
           "name": "auth_invitation_created_by_auth_user_id_fk",
           "tableFrom": "auth_invitation",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -263,12 +255,8 @@
           "name": "auth_invitation_used_by_auth_user_id_fk",
           "tableFrom": "auth_invitation",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "used_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["used_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -433,12 +421,8 @@
           "name": "auth_passkey_user_id_auth_user_id_fk",
           "tableFrom": "auth_passkey",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -574,12 +558,8 @@
           "name": "auth_session_user_id_auth_user_id_fk",
           "tableFrom": "auth_session",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -773,12 +753,8 @@
           "name": "sync_device_user_id_auth_user_id_fk",
           "tableFrom": "sync_device",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -786,10 +762,7 @@
       "compositePrimaryKeys": {
         "sync_device_user_id_device_id_pk": {
           "name": "sync_device_user_id_device_id_pk",
-          "columns": [
-            "user_id",
-            "device_id"
-          ]
+          "columns": ["user_id", "device_id"]
         }
       },
       "uniqueConstraints": {},
@@ -798,9 +771,7 @@
           "name": "sync_device_owner",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "kartei_app"
-          ],
+          "to": ["kartei_app"],
           "using": "\"user_id\" = app_current_user_id()",
           "withCheck": "\"user_id\" = app_current_user_id()"
         }
@@ -906,12 +877,8 @@
           "name": "sync_record_user_id_auth_user_id_fk",
           "tableFrom": "sync_record",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -919,11 +886,7 @@
       "compositePrimaryKeys": {
         "sync_record_user_id_tbl_id_pk": {
           "name": "sync_record_user_id_tbl_id_pk",
-          "columns": [
-            "user_id",
-            "tbl",
-            "id"
-          ]
+          "columns": ["user_id", "tbl", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -932,9 +895,7 @@
           "name": "sync_record_owner",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "kartei_app"
-          ],
+          "to": ["kartei_app"],
           "using": "\"user_id\" = app_current_user_id()",
           "withCheck": "\"user_id\" = app_current_user_id()"
         }
@@ -1012,12 +973,8 @@
           "name": "sync_review_log_user_id_auth_user_id_fk",
           "tableFrom": "sync_review_log",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1025,10 +982,7 @@
       "compositePrimaryKeys": {
         "sync_review_log_user_id_id_pk": {
           "name": "sync_review_log_user_id_id_pk",
-          "columns": [
-            "user_id",
-            "id"
-          ]
+          "columns": ["user_id", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -1037,9 +991,7 @@
           "name": "sync_review_log_owner",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "kartei_app"
-          ],
+          "to": ["kartei_app"],
           "using": "\"user_id\" = app_current_user_id()",
           "withCheck": "\"user_id\" = app_current_user_id()"
         }
@@ -1152,12 +1104,8 @@
           "name": "media_blobs_user_id_auth_user_id_fk",
           "tableFrom": "media_blobs",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1165,10 +1113,7 @@
       "compositePrimaryKeys": {
         "media_blobs_user_id_hash_pk": {
           "name": "media_blobs_user_id_hash_pk",
-          "columns": [
-            "user_id",
-            "hash"
-          ]
+          "columns": ["user_id", "hash"]
         }
       },
       "uniqueConstraints": {},
@@ -1177,9 +1122,7 @@
           "name": "media_blobs_owner",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "kartei_app"
-          ],
+          "to": ["kartei_app"],
           "using": "\"user_id\" = app_current_user_id()",
           "withCheck": "\"user_id\" = app_current_user_id()"
         }
@@ -1256,12 +1199,8 @@
           "name": "media_uploads_user_id_auth_user_id_fk",
           "tableFrom": "media_uploads",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1269,10 +1208,7 @@
       "compositePrimaryKeys": {
         "media_uploads_user_id_hash_pk": {
           "name": "media_uploads_user_id_hash_pk",
-          "columns": [
-            "user_id",
-            "hash"
-          ]
+          "columns": ["user_id", "hash"]
         }
       },
       "uniqueConstraints": {},
@@ -1281,9 +1217,7 @@
           "name": "media_uploads_owner",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "kartei_app"
-          ],
+          "to": ["kartei_app"],
           "using": "\"user_id\" = app_current_user_id()",
           "withCheck": "\"user_id\" = app_current_user_id()"
         }

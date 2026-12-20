@@ -25,7 +25,11 @@ export function signOAuthCookie(key: Buffer, data: OAuthCookieData): string {
 }
 
 /** The data if signature and expiry are valid, else null. */
-export function verifyOAuthCookie(key: Buffer, value: string, nowMs: number): OAuthCookieData | null {
+export function verifyOAuthCookie(
+  key: Buffer,
+  value: string,
+  nowMs: number,
+): OAuthCookieData | null {
   const dot = value.indexOf('.');
   if (dot <= 0 || value.length > 1024) return null;
   const payload = value.slice(0, dot);
@@ -33,7 +37,9 @@ export function verifyOAuthCookie(key: Buffer, value: string, nowMs: number): OA
   const expected = Buffer.from(sign(key, payload));
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Partial<OAuthCookieData>;
+    const data = JSON.parse(
+      Buffer.from(payload, 'base64url').toString('utf8'),
+    ) as Partial<OAuthCookieData>;
     if (typeof data.exp !== 'number' || data.exp * 1000 <= nowMs) return null;
     if (data.mode !== 'signIn' && data.mode !== 'register' && data.mode !== 'link') return null;
     return {
