@@ -1,8 +1,13 @@
 import { Dexie, type Table } from 'dexie';
 import type {
   Card,
+  DayPlan,
   Deck,
+  Exam,
+  Glossary,
+  GlossaryEntry,
   Id,
+  Link,
   Media,
   MediaUploadEntry,
   Note,
@@ -61,6 +66,11 @@ export class KarteiDb extends Dexie {
   declare reviewLogs: Table<ReviewLog, string>;
   declare sessions: Table<StoredSession, string>;
   declare sources: Table<Source, string>;
+  declare links: Table<Link, string>;
+  declare glossaries: Table<Glossary, string>;
+  declare glossaryEntries: Table<GlossaryEntry, string>;
+  declare exams: Table<Exam, string>;
+  declare dayPlans: Table<DayPlan, string>;
   declare media: Table<Media, string>;
   declare mediaBlobs: Table<MediaBlobRow, string>;
   declare mediaUploads: Table<MediaUploadEntry, string>;
