@@ -1,6 +1,12 @@
 import { KarteiError, type Id, type IsoDateTime } from '@kartei/core';
 import { createRng, deriveSeed, shuffle } from './rng.js';
-import { type ReviewMode, type Session, type SessionEvent, type SessionState } from './types.js';
+import {
+  MAX_LINKED_PER_FAIL,
+  type ReviewMode,
+  type Session,
+  type SessionEvent,
+  type SessionState,
+} from './types.js';
 
 const UNIT_MS: Readonly<Record<string, number>> = {
   s: 1000,
@@ -44,6 +50,9 @@ export function replay(s: Session): SessionState {
   const learnStep = new Map<Id, number>();
   const removed = new Set<Id>();
   const dismissed = new Set<Id>();
+  /** Linked cards pulled in by failures (ADR 0019 section 3). */
+  const added = new Set<Id>();
+  const inSession = (id: Id): boolean => plan.cardIds.includes(id) || added.has(id);
   /** Cards whose last rating was a pass but whose FSRS step is not over. */
   const stepCards = new Set<Id>();
   /** FSRS due time (ms) of the last rating of a card, if it came back from a learning step. */
@@ -108,6 +117,24 @@ export function replay(s: Session): SessionState {
     advanceRound();
   };
 
+  /** Linked cards of a failure join the next failure round (ADR 0019 section 3). */
+  const addLinked = (e: Extract<SessionEvent, { type: 'rate' }>): void => {
+    if (!e.failed || !config.studyLinkedOnFail || added.has(e.cardId)) return;
+    // Without a failure round there is nowhere to put linked cards.
+    if (config.failedHandling === 'none') return;
+    const max = config.maxRetryRounds;
+    if (config.failedHandling === 'endOfRun' && !(max === null || round < max)) return;
+    let taken = 0;
+    for (const id of e.addCardIds ?? []) {
+      if (taken >= MAX_LINKED_PER_FAIL) break;
+      if (id === e.cardId || inSession(id) || removed.has(id) || dismissed.has(id)) continue;
+      taken += 1;
+      added.add(id);
+      if (config.failedHandling === 'endOfRun') retry.push(id);
+      else queue.push(id);
+    }
+  };
+
   for (const e of s.events) {
     if (ended) break;
     if (e.type !== 'end') now = Math.max(now, Date.parse(e.at));
@@ -126,7 +153,7 @@ export function replay(s: Session): SessionState {
       }
       case 'remove': {
         const gone = new Set(e.cardIds);
-        for (const id of gone) if (plan.cardIds.includes(id)) removed.add(id);
+        for (const id of gone) if (inSession(id)) removed.add(id);
         queue = queue.filter((id) => !gone.has(id));
         retry = retry.filter((id) => !gone.has(id));
         retryStep = retryStep.filter((id) => !gone.has(id));
@@ -134,7 +161,7 @@ export function replay(s: Session): SessionState {
         break;
       }
       case 'dismiss': {
-        if (!plan.cardIds.includes(e.cardId)) break;
+        if (!inSession(e.cardId)) break;
         dismissed.add(e.cardId);
         queue = queue.filter((id) => id !== e.cardId);
         retry = retry.filter((id) => id !== e.cardId);
@@ -184,6 +211,7 @@ export function replay(s: Session): SessionState {
               wait(e.cardId, returnMs, returnMs - learnAhead, 0);
               break;
           }
+          addLinked(e);
           break;
         }
         switch (config.failedHandling) {
@@ -215,6 +243,7 @@ export function replay(s: Session): SessionState {
           case 'none':
             break;
         }
+        addLinked(e);
         break;
       }
     }
@@ -232,7 +261,7 @@ export function replay(s: Session): SessionState {
   let currentMode: ReviewMode | null = null;
   if (current !== null) {
     currentMode =
-      round > 0 || (attempts[current] ?? 0) > 0
+      round > 0 || (attempts[current] ?? 0) > 0 || added.has(current)
         ? 'retryRound'
         : config.selection === 'due'
           ? 'scheduled'
@@ -266,10 +295,11 @@ export function replay(s: Session): SessionState {
     dismissed: [...dismissed],
     pendingSteps: [...stepCards].filter((id) => outstanding.has(id)),
     rated,
+    added: [...added],
     removed: [...removed],
     progress: {
       done: [...done].filter((id) => !removed.has(id)).length,
-      total: planSize - removed.size,
+      total: planSize + added.size - removed.size,
     },
   };
 }

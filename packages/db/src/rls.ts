@@ -36,6 +36,7 @@ export const RLS_EXEMPT: Readonly<Record<string, string>> = {
   auth_rate_limit: AUTH_REASON,
   auth_lockout: AUTH_REASON,
   auth_deleted_user: AUTH_REASON,
+  auth_passkey: AUTH_REASON,
   sync_server: SYNC_SERVER_REASON,
   maintenance_runs: MAINTENANCE_REASON,
 };

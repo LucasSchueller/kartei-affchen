@@ -7,3 +7,4 @@ export {
   type HtmlToMarkdownOptions,
   type HtmlToMarkdownResult,
 } from './html.js';
+export { AUTOLINK_SKIP_SELECTOR, skipsAutoLink } from './autolink.js';

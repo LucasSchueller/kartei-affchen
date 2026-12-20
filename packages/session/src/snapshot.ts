@@ -8,6 +8,7 @@ import {
 } from '@kartei/core';
 import { z } from 'zod';
 import { isTimeEvent, replay } from './engine.js';
+import { PomodoroStateSchema, type PomodoroState } from './timer.js';
 import type { Session, SessionEvent } from './types.js';
 
 export const SESSION_SNAPSHOT_VERSION = 1;
@@ -29,6 +30,8 @@ const SessionConfigSchema = z.looseObject({
   resumeInterrupted: z.boolean(),
   /** Added with M3; absent in older snapshots (both tiers). Unknown values are dropped on restore. */
   tiers: z.array(z.string()).optional(),
+  /** Added with ADR 0019; absent in older snapshots (false). */
+  studyLinkedOnFail: z.boolean().optional(),
 });
 
 const SessionPlanSchema = z.looseObject({
@@ -45,6 +48,8 @@ const SessionEventSchema = z.discriminatedUnion('type', [
     failed: z.boolean(),
     at: IsoDateTimeSchema,
     returnAt: IsoDateTimeSchema.optional(),
+    /** Added with ADR 0019; absent in older snapshots. */
+    addCardIds: z.array(IdSchema).optional(),
   }),
   z.looseObject({ type: z.literal('dismiss'), cardId: IdSchema, at: IsoDateTimeSchema }),
   z.looseObject({ type: z.literal('pull'), at: IsoDateTimeSchema }),
@@ -66,6 +71,8 @@ export const SessionSnapshotSchema = z.looseObject({
   plan: SessionPlanSchema,
   events: z.array(SessionEventSchema),
   failedEver: z.array(IdSchema),
+  /** Pomodoro state (ADR 0019 section 7); absent in older snapshots and without a timer. */
+  timer: PomodoroStateSchema.optional(),
 });
 const KNOWN_KEYS: ReadonlySet<string> = new Set(Object.keys(SessionSnapshotSchema.shape));
 export type SessionSnapshot = z.infer<typeof SessionSnapshotSchema>;
@@ -78,6 +85,7 @@ export interface SnapshotMeta {
   startedAt: IsoDateTime;
   updatedAt: IsoDateTime;
   failedEver: readonly Id[];
+  timer?: PomodoroState | null;
   /** Unknown top-level fields carried over from `RestoreResult.extra`. */
   extra?: Readonly<Record<string, unknown>>;
 }
@@ -98,6 +106,7 @@ export function toSnapshot(s: Session, meta: SnapshotMeta): SessionSnapshot {
       plan: s.plan,
       events: s.events,
       failedEver: meta.failedEver,
+      ...(meta.timer ? { timer: meta.timer } : {}),
     }),
   ) as SessionSnapshot;
 }
@@ -112,6 +121,7 @@ export type RestoreResult =
       removed: readonly Id[];
       /** Cards rated wrong at least once and still in the session (derived from the events). */
       failedEver: readonly Id[];
+      timer: PomodoroState | null;
       /** Unknown top-level snapshot fields, to be passed back to `toSnapshot`. */
       extra: Readonly<Record<string, unknown>>;
     }
@@ -216,6 +226,7 @@ export function restoreSession(raw: unknown, ctx: RestoreContext): RestoreResult
   return {
     kind: 'ok',
     failedEver,
+    timer: snap.timer ?? null,
     extra,
     id: snap.id,
     session: finalSession,

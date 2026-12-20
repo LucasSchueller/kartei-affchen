@@ -1,5 +1,6 @@
 import {
   KarteiError,
+  cardIdFor,
   isKarteiError,
   newId,
   toKarteiError,
@@ -31,6 +32,7 @@ import { dispatch, replay, undo as undoEvent } from './engine.js';
 import {
   dayOptionsOf,
   buildSessionPlan,
+  planFromCardList,
   loadStudyContext,
   selectCards,
   sessionConfigFrom,
@@ -38,6 +40,18 @@ import {
   type StudyContext,
 } from './plan.js';
 import { isFailure, ratingOptions } from './rating.js';
+import {
+  breakDue,
+  extendBreak as extendBreakOf,
+  pomodoroConfigFrom,
+  remainingMs,
+  resumeTimer,
+  skipBreak as skipBreakOf,
+  startBreak,
+  startWork,
+  type PomodoroState,
+} from './timer.js';
+import { MAX_LINKED_PER_FAIL } from './types.js';
 import { restoreSession, toSnapshot, type RestoreResult } from './snapshot.js';
 import type { ReviewMode, Session, SessionConfig, SessionEvent, SessionState } from './types.js';
 
@@ -49,6 +63,19 @@ export interface SessionControllerOptions {
   logger?: Logger;
   /** Replaces `selection` of the resolved root settings for new plans of this controller only. */
   selection?: PresetSettings['selection'];
+  /**
+   * Study exactly these cards in this order instead of a selection (exam study, prework; ADR 0019
+   * sections 5 and 6). Ratings are `offSchedule`; they count for FSRS as `offScheduleRunsAffectFsrs`
+   * says. A stored session of the normal selection is not offered for resuming, and vice versa.
+   */
+  cardList?: readonly Id[];
+  /**
+   * Linked cards of a card (ADR 0019 section 3), best first. Only used when the preset has
+   * `studyLinkedOnFail`. Without it nothing changes. A failing lookup is ignored.
+   */
+  linkedCards?: (cardId: Id) => Promise<readonly Id[]>;
+  /** Runs the Pomodoro timer of the preset (`timer`); off by default (ADR 0019 section 7). */
+  pomodoro?: boolean;
 }
 
 export interface StudyEntry {
@@ -122,6 +149,13 @@ export type ControllerState =
       openFailures: number;
       openSteps: number;
     } & Running)
+  /** Pomodoro break between two cards (ADR 0019 section 7). `remainingMs` 0: waiting for "continue". */
+  | ({
+      status: 'break';
+      endsAt: IsoDateTime;
+      remainingMs: number;
+      progress: { done: number; total: number };
+    } & Running)
   | ({ status: 'finished'; rated: number; failed: number } & Running);
 
 export interface SessionController {
@@ -147,6 +181,12 @@ export interface SessionController {
   /** Leaves the break before a failure round. */
   continueRound(): Promise<void>;
   end(): Promise<void>;
+  /** Pomodoro: ends or skips the break; the next answer time starts after it. */
+  skipBreak(): Promise<void>;
+  /** Pomodoro: break plus 5 minutes. */
+  extendBreak(): Promise<void>;
+  /** Current timer state (null without timer). */
+  getTimer(): PomodoroState | null;
   dispose(): void;
 }
 
@@ -171,6 +211,7 @@ interface SessionMeta {
   extra: Readonly<Record<string, unknown>>;
   /** failedEver of the previous run, kept until the first rating (see `createSessionController`). */
   inheritedFailed: readonly Id[];
+  timer: PomodoroState | null;
 }
 
 const NOOP_LOGGER: Logger = {
@@ -220,6 +261,9 @@ const sameId = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerC
  */
 export function createSessionController(o: SessionControllerOptions): SessionController {
   const { store, rootDeckId } = o;
+  // Card-list sessions get their own record so they never replace the resumable normal session
+  // of the same root deck (and vice versa). Derived, so it is stable across reloads.
+  const storeKey: Id = o.cardList ? cardIdFor(rootDeckId, 'session:card-list') : rootDeckId;
   const clock = o.clock ?? (() => new Date());
   const random = o.random ?? Math.random;
   const log = o.logger ?? NOOP_LOGGER;
@@ -305,6 +349,15 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     };
     if (s.status === 'finished') {
       set({ status: 'finished', rated: s.progress.done, failed: failedList(s).length, ...running });
+    } else if (meta?.timer?.phase === 'break') {
+      const t = meta.timer;
+      set({
+        status: 'break',
+        endsAt: new Date(Date.parse(t.startedAt) + t.lengthMs).toISOString(),
+        remainingMs: remainingMs(t, clock()),
+        progress: s.progress,
+        ...running,
+      });
     } else if (s.round > roundAck) {
       const open = openOf(s);
       set({
@@ -354,12 +407,13 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       await store.sessions.put(
         toSnapshot(session, {
           id: meta.id,
-          rootDeckId,
+          rootDeckId: storeKey,
           status: s.status === 'finished' ? 'finished' : 'active',
           studyDay: meta.studyDay,
           startedAt: meta.startedAt,
           updatedAt: at,
           failedEver: failedList(s),
+          timer: meta.timer,
           extra: { ...meta.extra, inheritedFailed: meta.inheritedFailed },
         }),
       );
@@ -401,9 +455,13 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     }
   }
 
-  async function makeButtons(entry: StudyEntry, cfg: SessionConfig): Promise<RatingButton[]> {
+  async function makeButtons(
+    entry: StudyEntry,
+    cfg: SessionConfig,
+    counts: boolean,
+  ): Promise<RatingButton[]> {
     let previews: Record<Grade, CardSchedule> | null = null;
-    if (cfg.countsForFsrs) {
+    if (counts) {
       try {
         previews = await previewReview({
           cardId: entry.card.id,
@@ -431,6 +489,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     for (;;) {
       const s = replay(session);
       if (s.status === 'finished') return emit();
+      if (meta?.timer?.phase === 'break') return emit();
       // An undo may have taken the session back to an earlier round.
       if (roundAck > s.round) roundAck = s.round;
       if (s.round > roundAck) return emit();
@@ -452,7 +511,11 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         await persist();
         continue;
       }
-      view = { entry, buttons: await makeButtons(entry, config), revealed: false };
+      view = {
+        entry,
+        buttons: await makeButtons(entry, config, config.countsForFsrs && !s.added.includes(id)),
+        revealed: false,
+      };
       shownAt = clock().getTime();
       return emit();
     }
@@ -466,8 +529,9 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     cfg: SessionConfig,
     after: CardSchedule,
     atIso: IsoDateTime,
+    counts: boolean,
   ): IsoDateTime | undefined {
-    if (cfg.selection !== 'due' || !cfg.countsForFsrs || !ctx) return undefined;
+    if (cfg.selection !== 'due' || !counts || !ctx) return undefined;
     if (after.status !== 'learning') return undefined;
     const opts = dayFrame();
     const nextStart = studyDayStart(nextDay(studyDay(atIso, opts)), opts);
@@ -484,7 +548,15 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     return { ...base, timezone: typeof stored === 'string' ? stored : base.timezone };
   }
 
+  /** Where the plan came from; a stored session is only offered to the same kind of start. */
+  const origin = (): 'list' | 'selection' => (o.cardList ? 'list' : 'selection');
+
+  function timerCfg(settings: PresetSettings): ReturnType<typeof pomodoroConfigFrom> {
+    return o.pomodoro ? pomodoroConfigFrom(settings.timer) : null;
+  }
+
   function withSelection(settings: PresetSettings): PresetSettings {
+    if (o.cardList) return { ...settings, selection: 'all' };
     return o.selection ? { ...settings, selection: o.selection } : settings;
   }
 
@@ -504,15 +576,18 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     ctx = { ...ctx, lastRunFailed: [...inherited] };
     config = cfg;
     const seed = Math.floor(random() * 0x100000000) >>> 0;
-    const plan = buildSessionPlan(rootDeckId, ctx, cfg, seed);
+    const plan = o.cardList
+      ? planFromCardList(o.cardList, ctx, seed)
+      : buildSessionPlan(rootDeckId, ctx, cfg, seed);
     const at = nowIso();
     session = { plan, config: cfg, events: [] };
     meta = {
       id: newId(),
       startedAt: at,
       studyDay: studyDay(at, dayOptionsOf(ctx)),
-      extra: { timezone: dayOptionsOf(ctx).timezone },
+      extra: { timezone: dayOptionsOf(ctx).timezone, origin: origin() },
       inheritedFailed: inherited,
+      timer: timerCfg(rootSettings) ? startWork(timerCfg(rootSettings)!, clock()) : null,
     };
     pending = null;
     saveError = null;
@@ -526,6 +601,44 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     });
     await persist();
     await present();
+  }
+
+  /**
+   * Linked cards that may join the failure round: configured, not yet in the session, not
+   * suspended, at most 3. A failing lookup never stops the session.
+   */
+  async function linkedFor(cardId: Id, s: SessionState): Promise<Id[]> {
+    if (!o.linkedCards || !config?.studyLinkedOnFail || !session) return [];
+    if (s.added.includes(cardId)) return [];
+    try {
+      const known = new Set<Id>([
+        ...session.plan.cardIds,
+        ...s.added,
+        ...s.removed,
+        ...s.dismissed,
+        cardId,
+      ]);
+      const out: Id[] = [];
+      for (const id of await o.linkedCards(cardId)) {
+        if (out.length >= MAX_LINKED_PER_FAIL) break;
+        if (known.has(id)) continue;
+        const card = await store.cards.get(id);
+        if (!card || card.suspended) continue;
+        known.add(id);
+        out.push(id);
+      }
+      return out;
+    } catch (e) {
+      log.warn('linked cards not loaded', { cardId, code: toKarteiError(e).code, err: e });
+      return [];
+    }
+  }
+
+  /** Work time over after a rating: the break starts (ADR 0019 section 7). */
+  function checkBreak(): void {
+    if (!meta?.timer || !session) return;
+    if (replay(session).status === 'finished') return;
+    if (breakDue(meta.timer, clock())) meta.timer = startBreak(meta.timer, clock());
   }
 
   /** Finishes the pending write (record, repair, apply); false if it failed again. */
@@ -573,6 +686,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     }
     pending = null;
     saveError = null;
+    if (p.kind === 'rate') checkBreak();
     await persist();
     await present();
     return true;
@@ -590,22 +704,28 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     const rootSettings = settingsOf(c).get(rootDeckId);
     if (!rootSettings) throw new KarteiError('not_found', 'Root deck not found');
     config = sessionConfigFrom(rootSettings, (message) => log.warn(message));
-    const stored = await store.sessions.get(rootDeckId);
+    const stored = await store.sessions.get(storeKey);
     if (stored) {
       const id = stored['id'];
       const at = nowIso();
       const sessionLogs = typeof id === 'string' ? await store.reviews.listBySession(id) : [];
+      const storedOrigin = stored['origin'] === 'list' ? 'list' : 'selection';
       const live = new Set(
-        // Both tiers: a resumed session keeps the tiers it started with, whatever `showTier` says now.
-        selectCards(rootDeckId, c, {
-          ...config,
-          selection: 'all',
-          tiers: ['kern', 'vertiefung'],
-        }).map((card) => card.id),
+        // A card list may span decks outside the root; there every live card counts.
+        storedOrigin === 'list'
+          ? c.cards.filter((card) => !card.suspended).map((card) => card.id)
+          : // Both tiers: a resumed session keeps the tiers it started with, whatever `showTier` says now.
+            selectCards(rootDeckId, c, {
+              ...config,
+              selection: 'all',
+              tiers: ['kern', 'vertiefung'],
+            }).map((card) => card.id),
       );
       const day = studyDay(at, dayOptionsOf(c));
       const r = restoreSession(stored, { studyDay: day, liveCardIds: live, sessionLogs, at });
-      if (r.kind === 'ok') {
+      if (r.kind === 'ok' && storedOrigin !== origin()) {
+        log.info('stored session of another origin not offered', { origin: storedOrigin });
+      } else if (r.kind === 'ok') {
         const s = replay(r.session);
         // Nothing rated yet (or already finished): nothing to resume.
         if (s.status !== 'finished' && s.rated > 0) {
@@ -656,6 +776,11 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
           inheritedFailed: Array.isArray(restored.extra['inheritedFailed'])
             ? restored.extra['inheritedFailed'].filter((x): x is string => typeof x === 'string')
             : [],
+          timer: restored.timer
+            ? resumeTimer(restored.timer, clock())
+            : o.pomodoro && pomodoroConfigFrom(settingsOf(ctx).get(rootDeckId)?.timer)
+              ? startWork(pomodoroConfigFrom(settingsOf(ctx).get(rootDeckId)?.timer)!, clock())
+              : null,
         };
         offer = null;
         // Resuming mid-round does not show the break again.
@@ -708,7 +833,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         const entry = view.entry;
         const before = card.schedule;
         const snapshot = snapshotFromSettings(entry.settings, null, dayFrame());
-        const counts = config.countsForFsrs;
+        const counts = config.countsForFsrs && !s.added.includes(cardId);
         const after = counts
           ? await applyReview({ cardId, before, grade: option.grade, at: atIso, snapshot })
           : before;
@@ -731,14 +856,17 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
           scheduler: snapshot,
           deviceId: await store.settings.getDeviceId(),
         };
-        const returnAt = returnAtOf(config, after, atIso);
+        const returnAt = returnAtOf(config, after, atIso, counts);
+        const failed = isFailure(option.grade);
+        const addCardIds = failed ? await linkedFor(cardId, s) : [];
         const rate: SessionEvent = {
           type: 'rate',
           cardId,
           logId: entryLog.id,
-          failed: isFailure(option.grade),
+          failed,
           at: atIso,
           ...(returnAt ? { returnAt } : {}),
+          ...(addCardIds.length > 0 ? { addCardIds } : {}),
         };
         pending = {
           kind: 'rate',
@@ -816,6 +944,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     },
 
     tick() {
+      if (state.status === 'break' && !disposed && !busy) return emit();
       if (state.status !== 'waiting' || disposed) return;
       // A tick during another operation is not lost: it runs right after it.
       if (busy) tickWanted = true;
@@ -862,6 +991,24 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         await persist();
         emit();
       }),
+
+    skipBreak: () =>
+      exclusive('skipBreak', async () => {
+        if (!session || !meta?.timer || meta.timer.phase !== 'break' || pending) return;
+        meta.timer = skipBreakOf(meta.timer, clock());
+        await persist();
+        await present();
+      }),
+
+    extendBreak: () =>
+      exclusive('extendBreak', async () => {
+        if (!session || !meta?.timer || meta.timer.phase !== 'break' || pending) return;
+        meta.timer = extendBreakOf(meta.timer);
+        await persist();
+        emit();
+      }),
+
+    getTimer: () => meta?.timer ?? null,
 
     dispose() {
       disposed = true;

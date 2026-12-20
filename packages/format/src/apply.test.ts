@@ -158,6 +158,54 @@ async function seeded(): Promise<{ store: KarteiStore; noteId: Id }> {
 }
 
 describe('applyImport (ADR 0016 section 5)', () => {
+  it('links of a note found by externalId point at the local note id', async () => {
+    const { store, noteId } = await seeded();
+    const fileId = newId();
+    const t = '2030-02-20T00:00:00.000Z';
+    const report = await applyImport(
+      bundle([clozeNote(fileId, TWO, 'always', { updatedAt: t })], {
+        links: [
+          {
+            id: newId(),
+            fromNoteId: fileId,
+            to: { noteId: fileId },
+            kind: 'see',
+            createdAt: t,
+            updatedAt: t,
+            deletedAt: null,
+          },
+        ],
+      }),
+      store.importWriter,
+      opts(),
+    );
+    expect(report.links).toMatchObject({ created: 1, discarded: 0 });
+    const [link] = await store.links.list();
+    expect(link).toMatchObject({ fromNoteId: noteId, to: { noteId } });
+  });
+
+  it('an exam the local schema rejects is discarded and counted, the rest is imported', async () => {
+    const store = createMemoryStore();
+    const t = T0;
+    const exam = (name: string, targetRetention: number) => ({
+      id: newId(),
+      name,
+      date: '2030-06-01',
+      scope: { deckIds: [DECK] },
+      targetRetention,
+      createdAt: t,
+      updatedAt: t,
+      deletedAt: null,
+    });
+    const report = await applyImport(
+      bundle([], { exams: [exam('ok', 0.9), exam('bad', 0.2)] }),
+      store.importWriter,
+      opts(),
+    );
+    expect(report.exams).toEqual({ created: 1, updated: 0, discarded: 1 });
+    expect((await store.exams.list()).map((x) => x.name)).toEqual(['ok']);
+  });
+
   it('Szenario 7: corrected package with the same externalId changes the text, keeps the learning state', async () => {
     const { store, noteId } = await seeded();
     const before = await cardsOf(store, noteId);

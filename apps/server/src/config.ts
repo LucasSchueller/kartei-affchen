@@ -73,7 +73,10 @@ export interface Config {
   registrationMode: 'invite' | 'open';
   smtpUrl: string | undefined;
   mailFrom: string | undefined;
+  /** Present only if `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are both set (ADR 0020). */
   google: { clientId: string; clientSecret: string } | undefined;
+  /** Name of the missing Google variable when only one is set (Google stays off, no error). */
+  googleMissing: string | null;
   /** Operator texts (Markdown) for the legal pages; `null` if not provided. */
   legal: { imprint: string | null; privacy: string | null };
   appVersion: string;
@@ -307,13 +310,6 @@ const schema = z
         message: 'is required when SMTP_URL is set',
       });
     }
-    if ((v.GOOGLE_CLIENT_ID === undefined) !== (v.GOOGLE_CLIENT_SECRET === undefined)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['GOOGLE_CLIENT_ID'],
-        message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together or not at all',
-      });
-    }
   });
 
 /** Loads and validates the configuration. Throws {@link ConfigError}; the message never contains values. */
@@ -365,6 +361,12 @@ export function loadConfig(
       v.GOOGLE_CLIENT_ID !== undefined && v.GOOGLE_CLIENT_SECRET !== undefined
         ? { clientId: v.GOOGLE_CLIENT_ID, clientSecret: v.GOOGLE_CLIENT_SECRET }
         : undefined,
+    googleMissing:
+      v.GOOGLE_CLIENT_ID !== undefined && v.GOOGLE_CLIENT_SECRET === undefined
+        ? 'GOOGLE_CLIENT_SECRET'
+        : v.GOOGLE_CLIENT_ID === undefined && v.GOOGLE_CLIENT_SECRET !== undefined
+          ? 'GOOGLE_CLIENT_ID'
+          : null,
     legal: { imprint: v.LEGAL_IMPRINT ?? null, privacy: v.LEGAL_PRIVACY ?? null },
     appVersion: v.APP_VERSION,
     logLevel: v.LOG_LEVEL,
@@ -389,6 +391,9 @@ export function configWarnings(c: Config): string[] {
       c.legal.privacy === null ? 'LEGAL_PRIVACY' : null,
     ].filter((n) => n !== null);
     out.push(`legal.missing: ${missing.join(', ')}`);
+  }
+  if (c.googleMissing !== null) {
+    out.push(`google.off: ${c.googleMissing} is missing, Google sign-in stays off`);
   }
   if (c.registrationMode === 'open' && c.smtpUrl === undefined) {
     out.push('registration.open_without_mail: addresses are not verified without SMTP_URL');

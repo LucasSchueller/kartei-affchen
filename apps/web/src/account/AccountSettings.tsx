@@ -4,7 +4,10 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { AccountShell, Field } from './AccountShell';
 import { DeleteAccountDialog, DeletionOutcome } from './DeleteAccountDialog';
-import { MIN_PASSWORD_LENGTH, type SessionDevice, type SessionView } from './api';
+import { MIN_PASSWORD_LENGTH, type MethodsView, type SessionDevice, type SessionView } from './api';
+import { MethodsSection, type Notice } from './MethodsSection';
+import type { ReauthRun } from './reauthRun';
+import { takeOAuthError } from './oauthReturn';
 import { failureText } from './errors';
 import { formatDate } from './format';
 import { useAccountContext } from './useAccount';
@@ -20,8 +23,28 @@ function deviceText(t: TFunction, d: SessionDevice): string {
 
 /** Account management: name, password, devices, deletion. Needs the server, never the learning UI. */
 export function AccountSettings() {
-  const { state } = useAccountContext();
+  const { state, api } = useAccountContext();
   const { t } = useTranslation();
+  // Read once: Google's round trip may have come back with `?error=`.
+  const [returnedError] = useState(() => takeOAuthError(window.location, window.history));
+  const [methods, setMethods] = useState<MethodsView | null>(null);
+  const [google, setGoogle] = useState(false);
+  const signedIn = state.status === 'signedIn';
+  const loadMethods = useCallback(async () => {
+    const result = await api.methods();
+    if (result.ok) setMethods(result.data);
+  }, [api]);
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    void loadMethods();
+    void api.meta().then((result) => {
+      if (live) setGoogle(result.ok && result.data.google === true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [signedIn, api, loadMethods]);
   // After the server deleted the account the page stays, whatever the sign-in state says.
   const [deleted, setDeleted] = useState<{ alsoLocal: boolean } | null>(null);
   if (deleted) {
@@ -33,12 +56,29 @@ export function AccountSettings() {
   }
   if (state.status === 'unknown') return <p role="status">{t('store.loading')}</p>;
   if (state.status !== 'signedIn') {
+    // A refused Google sign-in comes back here; the sign-in page can explain it.
+    if (returnedError !== null) {
+      return <Navigate to="/anmelden" search={{ error: returnedError }} replace />;
+    }
     return <Navigate to="/einstellungen" replace />;
   }
   return (
     <AccountShell title={t('account.settings.title')}>
       <ProfileForm />
-      <PasswordForm />
+      <MethodsSection
+        methods={methods}
+        googleAvailable={google}
+        returnedError={returnedError}
+        reload={loadMethods}
+      >
+        {({ run, notify }) =>
+          methods !== null && !methods.password ? (
+            <SetPasswordForm run={run} notify={notify} reload={loadMethods} />
+          ) : (
+            <PasswordForm />
+          )
+        }
+      </MethodsSection>
       <Sessions />
       <DeleteSection onDeleted={(alsoLocal) => setDeleted({ alsoLocal })} />
     </AccountShell>
@@ -151,6 +191,73 @@ function PasswordForm() {
       <div>
         <button type="submit" className="ka-btn ka-btn--secondary" disabled={busy}>
           {t('account.settings.password.submit')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** For accounts created through Google or a passkey: they have no password yet. */
+function SetPasswordForm({
+  run,
+  notify,
+  reload,
+}: {
+  run: ReauthRun;
+  notify: (notice: Notice) => void;
+  reload: () => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const { api } = useAccountContext();
+  const [newPassword, setNewPassword] = useState('');
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setMessage({
+        ok: false,
+        text: t('account.errors.passwordTooShort', { min: MIN_PASSWORD_LENGTH }),
+      });
+      return;
+    }
+    setBusy(true);
+    const result = await run(() => api.setPassword(newPassword));
+    setBusy(false);
+    if (result.ok) {
+      setNewPassword('');
+      setMessage(null);
+      // The form is replaced by the change form after the reload: the news goes to the section.
+      notify({ ok: true, text: t('account.settings.methods.password.setDone') });
+      await reload();
+    } else {
+      setMessage({ ok: false, text: failureText(t, result) });
+    }
+  };
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="ka-glass flex flex-col gap-4 p-4">
+      <h4 className="font-semibold">{t('account.settings.methods.password.setTitle')}</h4>
+      <p className="text-sm text-muted">{t('account.settings.methods.password.none')}</p>
+      <Field
+        id="account-set-password"
+        label={t('account.newPassword')}
+        hint={t('account.passwordHint', { min: MIN_PASSWORD_LENGTH })}
+        type="password"
+        autoComplete="new-password"
+        required
+        value={newPassword}
+        onChange={(e) => setNewPassword(e.target.value)}
+      />
+      {message && (
+        <p role={message.ok ? 'status' : 'alert'} className={message.ok ? '' : 'ka-notice'}>
+          {message.text}
+        </p>
+      )}
+      <div>
+        <button type="submit" className="ka-btn ka-btn--secondary" disabled={busy}>
+          {t('account.settings.methods.password.set')}
         </button>
       </div>
     </form>

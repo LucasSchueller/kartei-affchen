@@ -175,6 +175,9 @@ async function load(
       // "keep local changes" means: only newer records from the file win; otherwise the file's own
       // rule holds (`always` for a share, `ifNewer` for a backup, never `always` for a restore)
       ...(write?.options.keepLocalChanges ? { update: 'ifNewer' as const } : {}),
+      ...(write?.options.fallbackGlossaryName
+        ? { fallbackGlossaryName: write.options.fallbackGlossaryName }
+        : {}),
       ...(env.mediaDeps ? { ingestDeps: env.mediaDeps } : {}),
       ...(env.signal ? { signal: env.signal } : {}),
     });

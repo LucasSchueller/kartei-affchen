@@ -95,7 +95,9 @@ export function describeSyncContract(
   getStore: () => KarteiStore,
   /** Writes a deck straight into the table, without stamping (what a pre-v4 image does). */
   writeUnstamped: (store: KarteiStore, deck: Deck) => Promise<void>,
+  options: { learning?: boolean } = {},
 ): void {
+  if (options.learning !== false) describeLearningSyncContract(getStore);
   describe('sync ledger', () => {
     const sync = (): SyncRepository => {
       const s = getStore().sync;
@@ -746,6 +748,242 @@ export function describeSyncContract(
       await sync().reset();
       expect(await sync().getState()).toBeNull();
       expect(await sync().outboxSize()).toBe(0);
+    });
+  });
+}
+
+function remoteRecord(
+  t: string,
+  id: string,
+  h: string,
+  values: Record<string, unknown>,
+): ChangeRecord {
+  const all = { id, createdAt: T0, updatedAt: T0, deletedAt: null, ...values };
+  return {
+    t: t as ChangeRecord['t'],
+    id,
+    f: Object.fromEntries(Object.entries(all).map(([k, v]) => [k, { h, v }])),
+  };
+}
+
+/** Stamping and outbox of the learning-feature repositories (ADR 0017 sections 2 to 5, ADR 0019). */
+function describeLearningSyncContract(getStore: () => KarteiStore): void {
+  describe('sync ledger of learning repositories (ADR 0019 section 1)', () => {
+    const sync = (): SyncRepository => getStore().sync;
+    const drain = async () => {
+      const p = await sync().pending(1000);
+      await sync().ack(p.marks);
+      return p;
+    };
+    const paths = (c: ChangeRecord | undefined): string[] =>
+      Object.keys(c?.f ?? {})
+        .filter((p) => p !== 'updatedAt')
+        .sort();
+    const find = (p: { changes: ChangeRecord[] }, t: string, id: string) =>
+      p.changes.find((c) => c.t === t && c.id === id);
+    const mkNote = async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'D' });
+      const created = await getStore().notes.create(note(deck.id), [{ ordinal: 1, key: 'fwd' }]);
+      return created.note;
+    };
+
+    it('stamps create, update and soft delete of glossaries and entries (ADR 0017 section 2)', async () => {
+      const s = getStore();
+      const g = await s.glossaries.create({ name: 'A' });
+      const e = await s.glossaryEntries.create({
+        glossaryId: g.id,
+        term: 'Aorta',
+        synonyms: ['Hauptschlagader'],
+        short: 'k',
+        sources: [],
+      });
+      const p = await drain();
+      expect(paths(find(p, 'glossaries', g.id))).toEqual(
+        ['createdAt', 'deletedAt', 'id', 'name'].sort(),
+      );
+      expect(paths(find(p, 'glossaryEntries', e.id))).toEqual(
+        expect.arrayContaining(['glossaryId', 'term', 'synonyms', 'short']),
+      );
+      await s.glossaryEntries.update(e.id, { short: 'neu' });
+      expect(paths(find(await drain(), 'glossaryEntries', e.id))).toEqual(['short']);
+      await s.glossaries.update(g.id, { name: 'B' });
+      expect(paths(find(await drain(), 'glossaries', g.id))).toEqual(['name']);
+      // no real change, nothing queued
+      await s.glossaries.update(g.id, { name: 'B' });
+      expect((await sync().pending(10)).changes).toEqual([]);
+    });
+
+    it('glossaries.softDelete stamps deletedAt for the glossary and its entries (ADR 0017 section 2)', async () => {
+      const s = getStore();
+      const g = await s.glossaries.create({ name: 'A' });
+      const e = await s.glossaryEntries.create({
+        glossaryId: g.id,
+        term: 'Aorta',
+        synonyms: [],
+        short: 'k',
+        sources: [],
+      });
+      await drain();
+      await s.glossaries.softDelete(g.id);
+      const p = await sync().pending(10);
+      for (const [t, id] of [
+        ['glossaries', g.id],
+        ['glossaryEntries', e.id],
+      ] as const) {
+        expect(paths(find(p, t, id))).toEqual(['deletedAt']);
+      }
+    });
+
+    it('stamps links and the weak delete by notes.softDelete (ADR 0017 section 2)', async () => {
+      const s = getStore();
+      const a = await mkNote();
+      const b = await mkNote();
+      const out = await s.links.create({
+        fromNoteId: a.id,
+        to: { noteId: b.id },
+        kind: 'seeAlso',
+      });
+      const incoming = await s.links.create({
+        fromNoteId: b.id,
+        to: { noteId: a.id },
+        kind: 'causeOf',
+      });
+      const created = await drain();
+      expect(paths(find(created, 'links', out.id))).toEqual(
+        expect.arrayContaining(['fromNoteId', 'kind', 'to']),
+      );
+      await s.links.update(out.id, { kind: 'oppositeOf' });
+      expect(paths(find(await drain(), 'links', out.id))).toEqual(['kind']);
+      await s.notes.softDelete(a.id);
+      const p = await sync().pending(100);
+      expect(paths(find(p, 'links', out.id))).toEqual(['deletedAt']);
+      expect(find(p, 'links', incoming.id)).toBeUndefined();
+    });
+
+    it('stamps exams per field including scope and shortTerm (ADR 0017 section 2)', async () => {
+      const s = getStore();
+      const e = await s.exams.create({
+        name: 'K',
+        date: '2027-02-01',
+        scope: { deckIds: [], tags: ['Herz'] },
+        targetRetention: 0.9,
+      });
+      expect(paths(find(await drain(), 'exams', e.id))).toEqual(
+        expect.arrayContaining(['date', 'name', 'targetRetention']),
+      );
+      await s.exams.update(e.id, { shortTerm: true });
+      expect(paths(find(await drain(), 'exams', e.id))).toEqual(['shortTerm']);
+      await s.exams.softDelete(e.id);
+      expect(paths(find(await drain(), 'exams', e.id))).toEqual(['deletedAt']);
+    });
+
+    it('dayPlans create into an existing date stamps only the changed fields of that record (ADR 0019 section 1)', async () => {
+      const s = getStore();
+      const a = await s.dayPlans.create({ date: '2027-03-01', kind: 'normal', minutes: 30 });
+      expect(paths(find(await drain(), 'dayPlans', a.id))).toEqual(
+        expect.arrayContaining(['date', 'kind', 'minutes']),
+      );
+      const b = await s.dayPlans.create({ date: '2027-03-01', kind: 'short', minutes: 15 });
+      expect(b.id).toBe(a.id);
+      const p = await drain();
+      expect(p.changes.filter((c) => c.t === 'dayPlans')).toHaveLength(1);
+      expect(paths(find(p, 'dayPlans', a.id))).toEqual(['kind', 'minutes']);
+    });
+
+    describe('two day plan records for one date after a merge (ADR 0019 section 1)', () => {
+      const [older, newer] = [newId(), newId()].sort() as [string, string];
+      const base = { date: '2027-03-05', kind: 'normal', minutes: 30 };
+      const T1 = '2026-06-01T10:00:00.000Z';
+      const T2 = '2026-06-01T11:00:00.000Z';
+      const remote = async (
+        recs: Array<{ id: string; updatedAt: string; kind: string }>,
+      ): Promise<void> => {
+        await getStore().sync.applyRemote(
+          recs.map((r) =>
+            remoteRecord('dayPlans', r.id, OLD(), {
+              ...base,
+              kind: r.kind,
+              updatedAt: r.updatedAt,
+            }),
+          ),
+          [],
+          [],
+        );
+      };
+
+      it('reads the record with the newest updatedAt (ADR 0019 section 1)', async () => {
+        await remote([
+          { id: newer, updatedAt: T1, kind: 'first' },
+          { id: older, updatedAt: T2, kind: 'second' },
+        ]);
+        const s = getStore();
+        expect((await s.dayPlans.getForDate(base.date))?.kind).toBe('second');
+        const range = await s.dayPlans.listRange('2027-03-01', '2027-03-31');
+        expect(range).toHaveLength(1);
+        expect(range[0]?.id).toBe(older);
+        expect(await s.dayPlans.list()).toHaveLength(1);
+      });
+
+      it('breaks a tie of updatedAt by the larger id (ADR 0019 section 1)', async () => {
+        await remote([
+          { id: older, updatedAt: T1, kind: 'older-id' },
+          { id: newer, updatedAt: T1, kind: 'newer-id' },
+        ]);
+        const got = await getStore().dayPlans.getForDate(base.date);
+        expect(got?.id).toBe(newer);
+        expect(got?.kind).toBe('newer-id');
+      });
+
+      it('writes into the found record, not into another one (ADR 0019 section 1)', async () => {
+        await remote([
+          { id: older, updatedAt: T2, kind: 'winner' },
+          { id: newer, updatedAt: T1, kind: 'loser' },
+        ]);
+        const s = getStore();
+        await s.sync.ack((await s.sync.pending(100)).marks);
+        const viaCreate = await s.dayPlans.create({ ...base, kind: 'short', minutes: 15 });
+        expect(viaCreate.id).toBe(older);
+        const viaUpdate = await s.dayPlans.update(newer, { minutes: 20 });
+        expect(viaUpdate.id).toBe(older);
+        const p = await s.sync.pending(100);
+        expect(p.changes.map((c) => c.id)).toEqual([older]);
+        expect(await s.dayPlans.getForDate(base.date)).toMatchObject({
+          kind: 'short',
+          minutes: 20,
+        });
+      });
+
+      it('softDelete clears the date so the older duplicate does not resurface (ADR 0019 section 1)', async () => {
+        await remote([
+          { id: older, updatedAt: T2, kind: 'winner' },
+          { id: newer, updatedAt: T1, kind: 'loser' },
+        ]);
+        const s = getStore();
+        await s.dayPlans.softDelete(older);
+        expect(await s.dayPlans.getForDate(base.date)).toBeUndefined();
+        expect(await s.dayPlans.list()).toEqual([]);
+      });
+    });
+
+    it('applyRemote creates learning records without outbox entries (ADR 0017 section 4)', async () => {
+      const gid = newId();
+      const lid = newId();
+      const h = OLD();
+      await getStore().sync.applyRemote(
+        [
+          remoteRecord('glossaries', gid, h, { name: 'Remote' }),
+          remoteRecord('links', lid, h, {
+            fromNoteId: newId(),
+            to: { tag: 'x' },
+            kind: 'seeAlso',
+          }),
+        ],
+        [],
+        [],
+      );
+      expect(await sync().outboxSize()).toBe(0);
+      expect((await getStore().glossaries.get(gid))?.name).toBe('Remote');
+      expect((await getStore().links.listToTag('x')).map((l) => l.id)).toEqual([lid]);
     });
   });
 }

@@ -31,7 +31,12 @@ export interface SessionConfig {
   mistakesDays?: number;
   /** Only for `selection: 'filter'`. */
   filter?: SessionFilter;
+  /** Failed cards pull in linked cards (ADR 0019 section 3). Missing in old snapshots: false. */
+  studyLinkedOnFail?: boolean;
 }
+
+/** At most this many linked cards join the failure round per failed rating (ADR 0019 section 3). */
+export const MAX_LINKED_PER_FAIL = 3;
 
 export interface SessionPlan {
   cardIds: readonly Id[];
@@ -48,6 +53,11 @@ export type SessionEvent =
       at: IsoDateTime;
       /** FSRS due time of a learning step that ends today; the card comes back (ADR 0013). */
       returnAt?: IsoDateTime;
+      /**
+       * Linked cards that join the next failure round with this failure, without FSRS influence
+       * (ADR 0019 section 3). Part of the rating, so undo withdraws them with it.
+       */
+      addCardIds?: readonly Id[];
     }
   /** Card is done for today: leaves queue, round and wait list, still counts as progress. */
   | { type: 'dismiss'; cardId: Id; at: IsoDateTime }
@@ -84,8 +94,10 @@ export interface SessionState {
   /** Cards still to come back only because of an FSRS learning step (not failures). */
   pendingSteps: readonly Id[];
   rated: number;
+  /** Cards added by `rate.addCardIds` (linked cards); they never count for FSRS. */
+  added: readonly Id[];
   /** Cards removed by `remove` events (addition to the ADR sketch). */
   removed: readonly Id[];
-  /** done = distinct cards rated at least once or dismissed; total = plan size minus removed. */
+  /** done = distinct cards rated at least once or dismissed; total = plan size plus added minus removed. */
   progress: { done: number; total: number };
 }

@@ -426,7 +426,9 @@ describe('readLernpaket: example of format version 1 (ADR 0016 section 4)', () =
 
     expect(calls).toEqual([`media/herz.webp:${String(WEBP.length)}`]);
     expect(read.media.counts).toMatchObject({ pathsResolved: 1, pathsDiscarded: 0 });
-    expect(read.unsupported).toEqual({ glossary: 1, links: 1 });
+    expect(read.unsupported).toEqual({});
+    expect(read.glossaryEntries).toHaveLength(1);
+    expect(read.links).toHaveLength(1);
     expect(read.manifest).toMatchObject({ zukunft: { bleibt: 'erhalten' } });
     const io = read.notes.find((n) => n.note.type === 'image-occlusion');
     expect(io?.note.fields['image']).toEqual({ mediaId, width: 640, height: 480 });

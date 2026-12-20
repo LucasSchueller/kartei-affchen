@@ -1,10 +1,11 @@
+import { passkey } from '@better-auth/passkey';
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError } from 'better-auth/api';
 import { newId } from '@kartei/core';
 import { schema, type Db } from '@kartei/db';
 import type { Logger } from '@kartei/log';
-import { invitationContext, linkSink } from './context.js';
+import { invitationContext, linkSink, oauthCallbackContext } from './context.js';
 import { PASSWORD_MAX, PASSWORD_MIN, PasswordBusyError, type PasswordHasher } from './password.js';
 import { withHashedSessionTokens } from './session-token-hash.js';
 
@@ -12,6 +13,15 @@ import { withHashedSessionTokens } from './session-token-hash.js';
 export const CLIENT_IP_HEADER = 'x-kartei-client-ip';
 export const SESSION_SECONDS = 60 * 24 * 60 * 60;
 export const RESET_TOKEN_SECONDS = 30 * 60;
+/** A session this young counts as freshly signed in (ADR 0020 section 4). */
+export const FRESH_SECONDS = 10 * 60;
+const TOKEN_FIELDS = [
+  'accessToken',
+  'refreshToken',
+  'idToken',
+  'accessTokenExpiresAt',
+  'refreshTokenExpiresAt',
+] as const;
 
 export interface BetterAuthConfig {
   db: Db;
@@ -29,6 +39,25 @@ export interface BetterAuthConfig {
   /** Account deletion hooks (ADR 0012 section 6). */
   beforeDelete?: (user: { id: string; email: string }) => Promise<void>;
   afterDelete?: (user: { id: string; email: string }) => Promise<void>;
+  /** Google sign-in; `null` or missing switches it off (ADR 0020 section 1). */
+  google?: { clientId: string; clientSecret: string } | null;
+  /** Claims an open invitation by id (conditional UPDATE); false if somebody else won. */
+  claimInvitation?: (id: string) => Promise<boolean>;
+  /** Records the account that used a claimed invitation. */
+  completeInvitation?: (id: string, userId: string) => Promise<void>;
+  /** Google was linked to an existing account (not on registration). */
+  onGoogleLinked?: (userId: string) => void;
+}
+
+/** Error for the Google callback: Better Auth turns `code` into `?error=<code>` on the error URL. */
+const callbackError = (code: string): APIError =>
+  new APIError('FORBIDDEN', { code, message: code });
+
+/** Google tokens are never kept: the app uses no Google service (ADR 0020 section 3). */
+function withoutTokens<T extends object>(account: T): T {
+  const out = { ...account } as Record<string, unknown>;
+  for (const f of TOKEN_FIELDS) if (out[f] !== undefined && out[f] !== null) out[f] = null;
+  return out as T;
 }
 
 /** The link users open: the token sits in the fragment, so no proxy log or server sees it. */
@@ -43,6 +72,7 @@ function busy(): APIError {
 
 export function createBetterAuth(c: BetterAuthConfig) {
   const secure = c.baseUrl.startsWith('https:');
+  const base = new URL(c.baseUrl);
   return betterAuth({
     appName: 'Kartei-Affchen',
     baseURL: c.baseUrl,
@@ -74,10 +104,40 @@ export function createBetterAuth(c: BetterAuthConfig) {
     },
     session: {
       expiresIn: SESSION_SECONDS,
+      freshAge: FRESH_SECONDS,
       updateAge: 24 * 60 * 60,
       cookieCache: { enabled: false },
     },
     verification: { storeIdentifier: 'hashed' },
+    plugins: [
+      passkey({
+        rpID: base.hostname,
+        rpName: 'Kartei-Äffchen',
+        origin: base.origin,
+        authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+      }),
+    ],
+    socialProviders: c.google
+      ? {
+          google: {
+            clientId: c.google.clientId,
+            clientSecret: c.google.clientSecret,
+            prompt: 'select_account',
+            includeGrantedScopes: false,
+          },
+        }
+      : {},
+    account: {
+      // No `trustedProviders`: linking then needs Google to report the address as verified, and
+      // `requireLocalEmailVerified` (default) needs the local address confirmed (ADR 0020 section 3).
+      accountLinking: {
+        enabled: true,
+        trustedProviders: [],
+        allowDifferentEmails: false,
+        // Our own route enforces "at least one sign-in method" (LAST_METHOD) before unlinking.
+        allowUnlinkingAll: true,
+      },
+    },
     user: {
       changeEmail: { enabled: false },
       deleteUser: {
@@ -138,15 +198,57 @@ export function createBetterAuth(c: BetterAuthConfig) {
       user: {
         create: {
           // Gatekeeper for every way a user can come into existence (ADR 0012 section 5).
-          before: (user) => {
+          before: async (user) => {
+            const flow = oauthCallbackContext.getStore();
+            if (flow) {
+              // Google: always an invitation for this very address, confirmed by Google.
+              const inv = flow.invitation;
+              if (!inv) throw callbackError('invitation_required');
+              if (user.email.toLowerCase() !== inv.email) {
+                throw callbackError('invitation_email_mismatch');
+              }
+              if (user.emailVerified !== true) throw callbackError('email_not_verified');
+              if (!c.claimInvitation || !(await c.claimInvitation(inv.invitationId))) {
+                throw callbackError('invitation_invalid');
+              }
+              flow.claimedId = inv.invitationId;
+              return { data: { ...user, emailVerified: true, image: null } };
+            }
             const inv = invitationContext.getStore();
             const invited = inv !== undefined && inv.email === user.email;
             const needsInvitation =
               c.registrationMode === 'invite' || c.adminEmails.includes(user.email);
-            if (!needsInvitation) return Promise.resolve({ data: user });
-            if (!invited) return Promise.resolve(false as const);
-            return Promise.resolve({ data: { ...user, emailVerified: true } });
+            if (!needsInvitation) return { data: user };
+            if (!invited) return false as const;
+            return { data: { ...user, emailVerified: true } };
           },
+          after: (user) => {
+            const flow = oauthCallbackContext.getStore();
+            if (flow?.claimedId) {
+              flow.registered = true;
+              flow.pendingUserId = user.id;
+            }
+            return Promise.resolve();
+          },
+        },
+      },
+      account: {
+        create: {
+          before: (account) => Promise.resolve({ data: withoutTokens(account) }),
+          after: async (account) => {
+            const flow = oauthCallbackContext.getStore();
+            // The invitation counts as used only once the account row exists too.
+            if (flow?.claimedId && flow.pendingUserId === account.userId) {
+              await c.completeInvitation?.(flow.claimedId, account.userId);
+              flow.userId = account.userId;
+            }
+            if (account.providerId === 'google' && flow && !flow.registered) {
+              c.onGoogleLinked?.(account.userId);
+            }
+          },
+        },
+        update: {
+          before: (account) => Promise.resolve({ data: withoutTokens(account) }),
         },
       },
     },

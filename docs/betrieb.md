@@ -63,7 +63,7 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 | `SMTP_URL` | nein | leer | Geheimnis (auch `SMTP_URL_FILE`). Ohne Wert zeigt der Admin-Bereich Einladungs- und Reset-Links zum Kopieren |
 | `MAIL_FROM` | wenn SMTP | | Absender, z. B. `Kartei-Äffchen <noreply@post.kartei.amoplex.de>` |
 | `LEGAL_IMPRINT`, `LEGAL_PRIVACY` | nein | leer | Markdown-Texte für Impressum und Datenschutz, höchstens 64 KB je Text; auf dem Server als `LEGAL_IMPRINT_FILE` und `LEGAL_PRIVACY_FILE` (in `compose.example.yaml` auskommentiert: erst aktivieren, wenn die Dateien existieren, sonst startet der Stack nicht). Fehlen sie bei `https://`-`BASE_URL`, warnt der Start mit `legal.missing` |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | nein (ab v0.2) | | Login mit Google |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | nein | | Anmeldung mit Google ([ADR 0020](adr/0020-passkeys-und-google.md)); beide auch als `_FILE` (das Secret ist ein Geheimnis). Nur wenn beide gesetzt sind, ist Google an (`/api/auth/meta`: `google: true`); fehlt eins, startet der Server ohne Google und loggt es. Redirect-URI für die Google Cloud Console: `<BASE_URL>/api/auth/ba/callback/google`. Passkeys brauchen keine Einstellung, hängen aber am Host aus `BASE_URL` |
 
 Leere Werte (auch leere Secret-Dateien) gelten als nicht gesetzt. Optionale Variablen werden geprüft, sobald sie gesetzt sind. `APP_VERSION` setzt das Image selbst. Einzelheiten in `docs/adr/0003-server-konfiguration-gesundheit.md`.
 

@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
+import { CustomLinkKinds } from '../links/CustomLinkKinds';
 import { AccountSection } from '../account/AccountSection';
 import { StoragePersistence } from '../offline/StoragePersistence';
 import { SyncSection } from '../sync/SyncSection';
@@ -24,6 +25,7 @@ export function SettingsPage() {
         </div>
         <StoragePersistence />
       </div>
+      <CustomLinkKinds />
       <AccountSection />
       <SyncSection />
       <h3 className="text-lg font-semibold">{t('settings.more')}</h3>
@@ -52,6 +54,16 @@ export function SettingsPage() {
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-medium">{t('settings.sources')}</span>
               <span className="text-sm text-muted">{t('settings.sourcesHint')}</span>
+            </span>
+            <Icon name="chevron" />
+          </Link>
+        </li>
+        <li>
+          <Link to="/glossar" className="ka-card flex items-center gap-3 p-4 no-underline">
+            <Icon name="fileText" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium">{t('settings.glossary')}</span>
+              <span className="text-sm text-muted">{t('settings.glossaryHint')}</span>
             </span>
             <Icon name="chevron" />
           </Link>

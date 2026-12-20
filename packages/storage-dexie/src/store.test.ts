@@ -416,7 +416,7 @@ describe('migrations', () => {
     const store = await open(idb);
     store.onFatal((e) => seen.push(e.code));
     const newer = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
-    applyMigrations(newer, [...MIGRATIONS, { version: 5, stores: { outbox2: 'id' } }]);
+    applyMigrations(newer, [...MIGRATIONS, { version: 6, stores: { outbox2: 'id' } }]);
     await newer.open();
     expect(seen).toEqual(['version_change']);
     newer.close();
@@ -444,26 +444,59 @@ describe('migrations', () => {
     const future: Migration[] = [
       ...MIGRATIONS,
       {
-        version: 5,
+        version: 6,
         stores: { ...LATEST, outbox2: 'id' },
         upgrade: async (tx) => {
-          order.push(5);
+          order.push(6);
           await tx.table('decks').toCollection().modify({ migrated: true });
         },
       },
       {
-        version: 6,
+        version: 7,
         stores: { ...LATEST, outbox2: 'id' },
-        upgrade: () => void order.push(6),
+        upgrade: () => void order.push(7),
       },
     ];
     const v3 = new Dexie('mig', { indexedDB: idb, IDBKeyRange: FakeKeyRange });
     applyMigrations(v3, future);
     await v3.open();
-    expect(order).toEqual([5, 6]);
+    expect(order).toEqual([6, 7]);
     expect(await v3.table('decks').get('d1')).toMatchObject({ name: 'Old', migrated: true });
     expect(v3.tables.map((x) => x.name)).toContain('outbox2');
     v3.close();
+  });
+
+  it('upgrades version 4 with existing links: back references use the new indexes (ADR 0019 section 1)', async () => {
+    const idb = new IDBFactory();
+    const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+    applyMigrations(
+      raw,
+      MIGRATIONS.filter((m) => m.version <= 4),
+    );
+    const link = (id: string, to: object) => ({
+      id,
+      fromNoteId: 'n1',
+      to,
+      kind: 'related',
+      createdAt: t,
+      updatedAt: t,
+      deletedAt: null,
+    });
+    await raw
+      .table('links')
+      .bulkAdd([
+        link('l1', { noteId: 'n2' }),
+        link('l2', { deckId: 'd9' }),
+        link('l3', { tag: 'x' }),
+      ]);
+    raw.close();
+
+    const store = await open(idb);
+    expect((await store.links.listTo('n2')).map((l) => l.id)).toEqual(['l1']);
+    expect((await store.links.listToDeck('d9')).map((l) => l.id)).toEqual(['l2']);
+    expect((await store.links.listToTag('x')).map((l) => l.id)).toEqual(['l3']);
+    expect((await store.links.listFrom('n1')).map((l) => l.id).sort()).toEqual(['l1', 'l2', 'l3']);
+    store.close();
   });
 
   it('opens a version 3 database with data as version 4 and derives clocks from updatedAt', async () => {
@@ -522,7 +555,7 @@ describe('migrations', () => {
   it('older code opens a newer database and keeps working', async () => {
     const idb = new IDBFactory();
     const newer = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
-    applyMigrations(newer, [...MIGRATIONS, { version: 5, stores: { ...LATEST, outbox2: 'id' } }]);
+    applyMigrations(newer, [...MIGRATIONS, { version: 6, stores: { ...LATEST, outbox2: 'id' } }]);
     await newer.open();
     newer.close();
     const store = await open(idb);
@@ -536,7 +569,7 @@ describe('migrations', () => {
     let notified = 0;
     const store = await open(idb, { onVersionChange: () => notified++ });
     const newer = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
-    applyMigrations(newer, [...MIGRATIONS, { version: 5, stores: { ...LATEST, outbox2: 'id' } }]);
+    applyMigrations(newer, [...MIGRATIONS, { version: 6, stores: { ...LATEST, outbox2: 'id' } }]);
     await newer.open();
     expect(notified).toBe(1);
     newer.close();

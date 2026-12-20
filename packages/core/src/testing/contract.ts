@@ -36,8 +36,10 @@ export function describeKarteiStoreContract(
 
     if (options.sync) {
       if (!options.writeUnstamped) throw new Error('sync contract needs writeUnstamped');
-      describeSyncContract(() => store, options.writeUnstamped);
+      describeSyncContract(() => store, options.writeUnstamped, { learning: true });
     }
+
+    describeLearningRepos(() => store);
 
     describe('decks', () => {
       it('creates, gets and lists decks with managed fields', async () => {
@@ -1008,6 +1010,260 @@ export function describeKarteiStoreContract(
           store.settings.setLastImportReport([] as unknown as Record<string, unknown>),
         ).rejects.toThrow();
       });
+    });
+  });
+}
+
+const T_NOTE = (deckId: string) => ({
+  deckId,
+  type: 'basic',
+  typeVersion: 1,
+  fields: { front: 'f', back: 'b' },
+  tags: [],
+  tier: 'kern' as const,
+  sources: [],
+});
+
+/** Repositories of ADR 0019 section 1 (glossaries, entries, links, exams, day plans). */
+function describeLearningRepos(getStore: () => KarteiStore): void {
+  const entry = (glossaryId: string, term = 'Aorta') => ({
+    glossaryId,
+    term,
+    synonyms: [],
+    short: 'k',
+    sources: [],
+  });
+  const newNote = async (store: KarteiStore) => {
+    const deck = await store.decks.create({ parentId: null, name: 'D' });
+    const { note } = await store.notes.create(T_NOTE(deck.id), [{ ordinal: 1, key: 'fwd' }]);
+    return { deck, note };
+  };
+
+  describe('glossaries and entries (ADR 0019 section 1)', () => {
+    it('creates, gets, lists, updates and keeps unknown fields (section 1)', async () => {
+      const store = getStore();
+      const g = await store.glossaries.create({ name: 'Anatomie', future: { a: 1 } } as never);
+      expect(g.deletedAt).toBeNull();
+      expect(await store.glossaries.get(g.id)).toEqual(g);
+      const u = await store.glossaries.update(g.id, { description: 'd' });
+      expect(u).toMatchObject({ name: 'Anatomie', description: 'd', future: { a: 1 } });
+      expect(u.updatedAt >= g.updatedAt).toBe(true);
+      expect((await store.glossaries.list()).map((x) => x.id)).toEqual([g.id]);
+    });
+
+    it('soft-deleted glossaries and entries are missing from get and list (section 1)', async () => {
+      const store = getStore();
+      const g = await store.glossaries.create({ name: 'A' });
+      const h = await store.glossaries.create({ name: 'B' });
+      const e = await store.glossaryEntries.create(entry(g.id));
+      const e2 = await store.glossaryEntries.create(entry(g.id, 'Vene'));
+      await store.glossaryEntries.softDelete(e2.id);
+      expect(await store.glossaryEntries.get(e2.id)).toBeUndefined();
+      expect((await store.glossaryEntries.list()).map((x) => x.id)).toEqual([e.id]);
+      await store.glossaries.softDelete(h.id);
+      expect(await store.glossaries.get(h.id)).toBeUndefined();
+      expect((await store.glossaries.list()).map((x) => x.id)).toEqual([g.id]);
+    });
+
+    it('listByGlossary and listByGlossaries filter by glossary (section 1)', async () => {
+      const store = getStore();
+      const [g1, g2, g3] = await Promise.all(
+        ['1', '2', '3'].map((name) => store.glossaries.create({ name })),
+      );
+      const a = await store.glossaryEntries.create(entry(g1!.id, 'a1'));
+      const b = await store.glossaryEntries.create(entry(g2!.id, 'b1'));
+      await store.glossaryEntries.create(entry(g3!.id, 'c1'));
+      expect((await store.glossaryEntries.listByGlossary(g1!.id)).map((x) => x.id)).toEqual([a.id]);
+      const both = await store.glossaryEntries.listByGlossaries([g1!.id, g2!.id]);
+      expect(both.map((x) => x.id).sort()).toEqual([a.id, b.id].sort());
+      expect(await store.glossaryEntries.listByGlossaries([])).toEqual([]);
+    });
+
+    it('glossaries.softDelete cascades to the entries of that glossary only (section 1)', async () => {
+      const store = getStore();
+      const g = await store.glossaries.create({ name: 'A' });
+      const other = await store.glossaries.create({ name: 'B' });
+      const e = await store.glossaryEntries.create(entry(g.id));
+      const keep = await store.glossaryEntries.create(entry(other.id));
+      await store.glossaries.softDelete(g.id);
+      expect(await store.glossaryEntries.get(e.id)).toBeUndefined();
+      expect(await store.glossaryEntries.listByGlossary(g.id)).toEqual([]);
+      expect((await store.glossaryEntries.list()).map((x) => x.id)).toEqual([keep.id]);
+    });
+
+    it('rejects update and delete of unknown or deleted records (section 1)', async () => {
+      const store = getStore();
+      const g = await store.glossaries.create({ name: 'A' });
+      await store.glossaries.softDelete(g.id);
+      await expect(store.glossaries.update(g.id, { name: 'x' })).rejects.toBeDefined();
+      await expect(store.glossaries.softDelete(g.id)).rejects.toBeDefined();
+      await expect(store.glossaryEntries.update(newId(), { term: 'x' })).rejects.toBeDefined();
+      await expect(store.glossaryEntries.softDelete(newId())).rejects.toBeDefined();
+    });
+  });
+
+  describe('links (ADR 0019 sections 1 and 3)', () => {
+    it('creates, updates and lists links with unknown fields kept (section 1)', async () => {
+      const store = getStore();
+      const a = await newNote(store);
+      const b = await newNote(store);
+      const l = await store.links.create({
+        fromNoteId: a.note.id,
+        to: { noteId: b.note.id },
+        kind: 'seeAlso',
+        future: 1,
+      } as never);
+      expect(await store.links.get(l.id)).toEqual(l);
+      const u = await store.links.update(l.id, { kind: 'causeOf', note: 'x' });
+      expect(u).toMatchObject({ kind: 'causeOf', note: 'x', future: 1 });
+      expect((await store.links.list()).map((x) => x.id)).toEqual([l.id]);
+    });
+
+    it('listFrom, listTo, listToDeck and listToTag find the right links (section 3)', async () => {
+      const store = getStore();
+      const a = await newNote(store);
+      const b = await newNote(store);
+      const toNote = await store.links.create({
+        fromNoteId: a.note.id,
+        to: { noteId: b.note.id },
+        kind: 'seeAlso',
+      });
+      const toDeck = await store.links.create({
+        fromNoteId: a.note.id,
+        to: { deckId: b.deck.id },
+        kind: 'relevantFor',
+      });
+      const toTag = await store.links.create({
+        fromNoteId: b.note.id,
+        to: { tag: 'Herz' },
+        kind: 'relevantFor',
+      });
+      const ids = (ls: { id: string }[]) => ls.map((x) => x.id).sort();
+      expect(ids(await store.links.listFrom(a.note.id))).toEqual(ids([toNote, toDeck]));
+      expect(ids(await store.links.listFrom(b.note.id))).toEqual([toTag.id]);
+      // back references are read, not stored: b sees the link a made
+      expect(ids(await store.links.listTo(b.note.id))).toEqual([toNote.id]);
+      expect(await store.links.listTo(a.note.id)).toEqual([]);
+      expect(ids(await store.links.listToDeck(b.deck.id))).toEqual([toDeck.id]);
+      expect(ids(await store.links.listToTag('Herz'))).toEqual([toTag.id]);
+      expect(await store.links.listToTag('Lunge')).toEqual([]);
+    });
+
+    it('a soft-deleted link is missing from every list and lookup (section 1)', async () => {
+      const store = getStore();
+      const a = await newNote(store);
+      const b = await newNote(store);
+      const l = await store.links.create({
+        fromNoteId: a.note.id,
+        to: { noteId: b.note.id },
+        kind: 'seeAlso',
+      });
+      await store.links.softDelete(l.id);
+      expect(await store.links.get(l.id)).toBeUndefined();
+      expect(await store.links.list()).toEqual([]);
+      expect(await store.links.listFrom(a.note.id)).toEqual([]);
+      expect(await store.links.listTo(b.note.id)).toEqual([]);
+      await expect(store.links.softDelete(l.id)).rejects.toBeDefined();
+    });
+
+    it('notes.softDelete soft-deletes outgoing links, incoming ones stay (section 1)', async () => {
+      const store = getStore();
+      const a = await newNote(store);
+      const b = await newNote(store);
+      const out = await store.links.create({
+        fromNoteId: a.note.id,
+        to: { noteId: b.note.id },
+        kind: 'seeAlso',
+      });
+      const incoming = await store.links.create({
+        fromNoteId: b.note.id,
+        to: { noteId: a.note.id },
+        kind: 'causeOf',
+      });
+      await store.notes.softDelete(a.note.id);
+      expect(await store.links.get(out.id)).toBeUndefined();
+      expect(await store.links.listTo(b.note.id)).toEqual([]);
+      expect((await store.links.get(incoming.id))?.id).toBe(incoming.id);
+      // the deleted note stays a target, the caller filters it when displaying
+      expect((await store.links.listTo(a.note.id)).map((x) => x.id)).toEqual([incoming.id]);
+    });
+
+    it('decks.softDelete cascades through notes to their outgoing links (section 1)', async () => {
+      const store = getStore();
+      const a = await newNote(store);
+      const l = await store.links.create({
+        fromNoteId: a.note.id,
+        to: { tag: 't' },
+        kind: 'seeAlso',
+      });
+      await store.decks.softDelete(a.deck.id);
+      expect(await store.links.get(l.id)).toBeUndefined();
+    });
+  });
+
+  describe('exams (ADR 0019 sections 1 and 6)', () => {
+    const exam = (over: object = {}) => ({
+      name: 'Klausur',
+      date: '2027-02-01',
+      scope: { deckIds: [], tags: ['Herz'] },
+      targetRetention: 0.9,
+      ...over,
+    });
+
+    it('creates, updates, lists and soft-deletes with tags and shortTerm kept (section 6)', async () => {
+      const store = getStore();
+      const e = await store.exams.create(exam({ shortTerm: true }));
+      expect(await store.exams.get(e.id)).toEqual(e);
+      expect(e).toMatchObject({ shortTerm: true, scope: { tags: ['Herz'] } });
+      const u = await store.exams.update(e.id, { name: 'Neu', shortTerm: false });
+      expect(u).toMatchObject({ name: 'Neu', shortTerm: false });
+      expect((await store.exams.list()).map((x) => x.id)).toEqual([e.id]);
+      await store.exams.softDelete(e.id);
+      expect(await store.exams.get(e.id)).toBeUndefined();
+      expect(await store.exams.list()).toEqual([]);
+      await expect(store.exams.update(e.id, { name: 'x' })).rejects.toBeDefined();
+    });
+  });
+
+  describe('dayPlans (ADR 0019 section 1)', () => {
+    const plan = (date: string, kind = 'normal', minutes = 30) => ({ date, kind, minutes });
+
+    it('getForDate, list and listRange return one record per date in range (section 1)', async () => {
+      const store = getStore();
+      await store.dayPlans.create(plan('2027-03-02'));
+      await store.dayPlans.create(plan('2027-03-01', 'short', 15));
+      await store.dayPlans.create(plan('2027-03-09'));
+      expect((await store.dayPlans.getForDate('2027-03-01'))?.kind).toBe('short');
+      expect(await store.dayPlans.getForDate('2027-04-01')).toBeUndefined();
+      expect((await store.dayPlans.list()).map((p) => p.date)).toEqual([
+        '2027-03-01',
+        '2027-03-02',
+        '2027-03-09',
+      ]);
+      expect(
+        (await store.dayPlans.listRange('2027-03-01', '2027-03-02')).map((p) => p.date),
+      ).toEqual(['2027-03-01', '2027-03-02']);
+    });
+
+    it('create for an existing date writes into that record instead of adding one (section 1)', async () => {
+      const store = getStore();
+      const a = await store.dayPlans.create(plan('2027-03-01'));
+      const b = await store.dayPlans.create(plan('2027-03-01', 'none', 0));
+      expect(b.id).toBe(a.id);
+      expect(await store.dayPlans.list()).toHaveLength(1);
+      expect(await store.dayPlans.getForDate('2027-03-01')).toMatchObject({
+        kind: 'none',
+        minutes: 0,
+      });
+    });
+
+    it('softDelete removes the date from reads (section 1)', async () => {
+      const store = getStore();
+      const a = await store.dayPlans.create(plan('2027-03-01'));
+      await store.dayPlans.softDelete(a.id);
+      expect(await store.dayPlans.getForDate('2027-03-01')).toBeUndefined();
+      expect(await store.dayPlans.listRange('2027-03-01', '2027-03-31')).toEqual([]);
+      await expect(store.dayPlans.update(a.id, { minutes: 5 })).rejects.toBeDefined();
     });
   });
 }

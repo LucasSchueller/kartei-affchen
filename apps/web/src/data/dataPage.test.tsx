@@ -274,6 +274,7 @@ describe('import dialog: backup first', () => {
     expect(client.run.mock.calls[0]?.[1]).toEqual({
       underParentDeck: true,
       keepLocalChanges: false,
+      fallbackGlossaryName: 'Importiert',
     });
   });
 });

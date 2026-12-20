@@ -29,8 +29,10 @@ export type FieldKey =
   | 'reviewLimitPerDay'
   | 'showTier'
   | 'autoLinkGlossary'
+  | 'glossaryIds'
   | 'studyLinkedOnFail'
-  | 'buryRelated';
+  | 'buryRelated'
+  | 'timer';
 
 export type FieldKind =
   | 'enum'
@@ -42,7 +44,9 @@ export type FieldKind =
   | 'steps'
   | 'step'
   | 'tiers'
-  | 'filter';
+  | 'glossaries'
+  | 'filter'
+  | 'timer';
 export type GroupKey = 'session' | 'rating' | 'planning' | 'display';
 
 export interface FieldDef {
@@ -142,12 +146,25 @@ export const FIELDS: readonly FieldDef[] = [
   { key: 'reviewLimitPerDay', group: 'planning', kind: 'int', allowZero: true },
   { key: 'showTier', group: 'session', kind: 'tiers' },
   { key: 'autoLinkGlossary', group: 'display', kind: 'enum', options: ['off', 'first', 'all'] },
+  { key: 'glossaryIds', group: 'display', kind: 'glossaries' },
   { key: 'studyLinkedOnFail', group: 'display', kind: 'bool' },
   { key: 'buryRelated', group: 'display', kind: 'bool' },
+  { key: 'timer', group: 'session', kind: 'timer' },
 ];
 
 export const GROUPS: readonly GroupKey[] = ['session', 'rating', 'planning', 'display'];
 export const TIERS = ['kern', 'vertiefung'] as const;
+
+/** Pomodoro timer: off, or work and break minutes (ADR 0019 section 7). */
+export interface TimerDraft {
+  on: boolean;
+  work: string;
+  rest: string;
+}
+
+/** Suggested values when the timer is switched on (Konzept 4.9). */
+export const TIMER_SUGGESTION = { pomodoroWork: 50, pomodoroBreak: 20 } as const;
+export const TIMER_LIMITS = { work: [5, 120], rest: [1, 60] } as const;
 
 export interface FilterDraft {
   tags: string;
@@ -156,7 +173,7 @@ export interface FilterDraft {
 }
 
 /** Editable form of a value: strings for text inputs, booleans, tier lists, filter parts. */
-export type Draft = string | boolean | string[] | FilterDraft;
+export type Draft = string | boolean | string[] | FilterDraft | TimerDraft;
 
 export type Parsed = { ok: true; value: unknown } | { ok: false; error: string };
 
@@ -188,7 +205,16 @@ export function toDraft(def: FieldDef, value: unknown): Draft {
     case 'step':
       return typeof value === 'string' ? value : '';
     case 'tiers':
+    case 'glossaries':
       return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+    case 'timer': {
+      const v = value as { pomodoroWork?: number; pomodoroBreak?: number } | null | undefined;
+      return {
+        on: Boolean(v),
+        work: String(v?.pomodoroWork ?? TIMER_SUGGESTION.pomodoroWork),
+        rest: String(v?.pomodoroBreak ?? TIMER_SUGGESTION.pomodoroBreak),
+      };
+    }
     case 'filter': {
       const f = (value ?? {}) as { tags?: string[]; tiers?: string[]; cardTypes?: string[] };
       return {
@@ -214,6 +240,7 @@ export function parseDraft(def: FieldDef, draft: Draft, allowEmpty = true): Pars
     case 'bool':
     case 'enum':
     case 'tiers':
+    case 'glossaries':
       value = draft;
       break;
     case 'int':
@@ -255,6 +282,23 @@ export function parseDraft(def: FieldDef, draft: Draft, allowEmpty = true): Pars
       if (text === '') return fail('stepsEmpty');
       if (!/^[1-9]\d*[mhd]$/.test(text)) return fail('steps');
       value = text;
+      break;
+    }
+    case 'timer': {
+      const d = draft as TimerDraft;
+      if (!d.on) {
+        value = null;
+        break;
+      }
+      const work = Number(d.work.trim());
+      const rest = Number(d.rest.trim());
+      const okWork =
+        Number.isInteger(work) && work >= TIMER_LIMITS.work[0] && work <= TIMER_LIMITS.work[1];
+      const okRest =
+        Number.isInteger(rest) && rest >= TIMER_LIMITS.rest[0] && rest <= TIMER_LIMITS.rest[1];
+      if (!okWork) return fail('timerWork');
+      if (!okRest) return fail('timerBreak');
+      value = { pomodoroWork: work, pomodoroBreak: rest };
       break;
     }
     case 'filter': {

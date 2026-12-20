@@ -177,6 +177,7 @@ export function sessionConfigFrom(
     mistakesScope: settings.mistakesScope ?? 'lastRun',
     mistakesDays: settings.mistakesDays ?? 7,
     ...(settings.filter ? { filter: settings.filter } : {}),
+    ...(settings.studyLinkedOnFail ? { studyLinkedOnFail: true } : {}),
   };
 }
 
@@ -441,4 +442,28 @@ export function buildSessionPlan(
   seed: number,
 ): SessionPlan {
   return orderCards(rootId, selectCards(rootId, c, config, config.filter), c, config, seed);
+}
+
+/**
+ * Plan from an ordered card list given from outside (exam study, prework; ADR 0019 sections 5
+ * and 6). The order is kept as given. Unknown, duplicate and suspended cards, and cards of
+ * deleted notes, are dropped. Cards may come from any deck: `deckOf` is the deck of the note.
+ */
+export function planFromCardList(
+  cardIds: readonly Id[],
+  c: StudyContext,
+  seed: number,
+): SessionPlan {
+  const p = prepare(c);
+  const byId = new Map(c.cards.map((card) => [card.id, card]));
+  const ids: Id[] = [];
+  const deckOf: Record<Id, Id> = {};
+  for (const id of cardIds) {
+    const card = byId.get(id);
+    const note = card && p.noteOfCard.get(card.id);
+    if (!card || !note || card.suspended || deckOf[id] !== undefined) continue;
+    deckOf[id] = note.deckId;
+    ids.push(id);
+  }
+  return { cardIds: ids, deckOf, seed };
 }

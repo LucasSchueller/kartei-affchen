@@ -12,7 +12,10 @@ import { TextFacesReview } from '../card-types/TextFacesReview';
 import { useMediaUrls } from '../media/urls';
 import { collectMediaIds } from '@kartei/card-types';
 import type { RevealDetail } from '../card-types/types';
+import { GlossaryLayer } from '../glossary/GlossaryLayer';
 import type { ResolvedCard } from './resolveCard';
+import { LinksBox } from '../links/LinksBox';
+import { NoteRefPreview } from '../links/NoteRefPreview';
 
 function evidenceLabel(
   t: TFunction,
@@ -78,8 +81,7 @@ export interface CardStageProps {
   onFailedSubItemsChange: (ids: readonly string[]) => void;
 }
 
-/** The card of the running session: type view plus the type-independent extras. */
-export function CardStage({
+function CardStageBody({
   entry,
   resolved,
   mode,
@@ -106,7 +108,7 @@ export function CardStage({
   }
   const { Review, fields, ref, faces } = resolved;
   return (
-    <div className="flex flex-col gap-6">
+    <NoteRefPreview className="flex flex-col gap-6">
       {Review ? (
         <div className="flex flex-col gap-4" data-testid="study-card">
           <Review
@@ -126,6 +128,16 @@ export function CardStage({
         <TextFacesReview faces={faces} revealed={revealed} resolveMedia={resolveMedia} />
       )}
       {revealed && <AfterReveal note={entry.note} />}
-    </div>
+      {revealed && <LinksBox noteId={entry.note.id} />}
+    </NoteRefPreview>
+  );
+}
+
+/** The card of the running session: type view plus the type-independent extras. */
+export function CardStage(props: CardStageProps) {
+  return (
+    <GlossaryLayer settings={props.entry.settings}>
+      <CardStageBody {...props} />
+    </GlossaryLayer>
   );
 }

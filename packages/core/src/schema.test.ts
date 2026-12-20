@@ -141,7 +141,7 @@ const valid: Example[] = [
       id: newId(),
       name: 'E',
       date: '2027-01-31',
-      scope: { deckIds: [] },
+      scope: { deckIds: [newId()] },
       targetRetention: 0.9,
       ...ts,
     }),
@@ -206,7 +206,7 @@ describe('schemas', () => {
     expect((link.to as Record<string, unknown>)['future']).toBe(1);
     const exam = ExamSchema.parse({
       ...valid[13]![2](),
-      scope: { deckIds: [], ...x },
+      scope: { deckIds: [newId()], ...x },
     });
     expect((exam.scope as Record<string, unknown>)['future']).toBe(1);
     const settings = PresetSettingsSchema.parse({
@@ -219,6 +219,38 @@ describe('schemas', () => {
       subItems: { a: { failCount: 1, ...x } },
     });
     expect((card.subItems?.['a'] as Record<string, unknown>)['future']).toBe(1);
+  });
+
+  it('Exam scope needs a deck or a tag, shortTerm and tags are optional (ADR 0019 section 6)', () => {
+    const base = valid[13]![2]();
+    const ok = (scope: unknown) => ExamSchema.safeParse({ ...base, scope }).success;
+    expect(ok({ deckIds: [] })).toBe(false);
+    expect(ok({ deckIds: [], tags: [] })).toBe(false);
+    expect(ok({ deckIds: [], tags: ['Herz'] })).toBe(true);
+    expect(ok({ deckIds: [newId()] })).toBe(true);
+    expect(ExamSchema.safeParse({ ...base, shortTerm: true }).success).toBe(true);
+    expect(ExamSchema.safeParse({ ...base, shortTerm: 'yes' }).success).toBe(false);
+  });
+
+  it('UserSettings accepts the planning fields and stays valid without them (ADR 0019 section 1)', () => {
+    const base = {
+      dayStartHour: 4,
+      timezone: null,
+      defaultPresetId: null,
+      updatedAt: ts.updatedAt,
+    };
+    expect(UserSettingsSchema.safeParse(base).success).toBe(true);
+    const full = UserSettingsSchema.safeParse({
+      ...base,
+      dayKinds: [{ key: 'night', label: 'Nacht', minutes: null, color: '#123456' }],
+      defaultDailyMinutes: null,
+      linkKinds: [{ key: 'mnemonic', label: 'Eselsbruecke', inverseLabel: 'Eselsbruecke fuer' }],
+    });
+    expect(full.success).toBe(true);
+    expect(
+      UserSettingsSchema.safeParse({ ...base, dayKinds: [{ key: '', label: 'x', minutes: 1 }] })
+        .success,
+    ).toBe(false);
   });
 
   it('Link.to needs at least one target', () => {

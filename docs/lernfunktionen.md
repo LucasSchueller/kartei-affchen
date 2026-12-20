@@ -1,0 +1,58 @@
+# Lernfunktionen (v0.2)
+
+Überblick für Nutzer und Entwickler. Grundlage: [ADR 0019](adr/0019-lernfunktionen-v02.md). Alles läuft offline, der Sync (ADR 0017) überträgt die Daten wie bisher.
+
+## Glossar
+
+* **Syntax in Karten:** `[[g:Begriff]]`, `[[g:Begriff|Text]]`, `[[g:<uuid>|Text]]`. Der Verweis löst sich beim Anzeigen auf: UUID direkt, sonst Begriff, Synonym oder lateinische Form (ohne Groß- und Kleinschreibung, NFC) in den Glossaren des Presets (`glossaryIds`, leer = alle). Nicht auflösbare Verweise erscheinen als normaler Text.
+* **Auto-Verlinkung** (`packages/glossary`, ohne DOM): Begriffe, Synonyme und lateinische Formen ab 3 Zeichen, nur an Wortgrenzen, längster Treffer zuerst, keine Überlappung. Abkürzungen in Großbuchstaben vergleichen genau. Nicht verlinkt wird in Code, vorhandenen Verweisen, Links und Lücken. Modus `first` (erstes Vorkommen je Eintrag und Kartenseite) oder `all`. Die Notiz bleibt unverändert.
+* **Popup:** Antippen (oder Enter auf dem fokussierten Begriff) zeigt Begriff, lateinische Form, Kurzerklärung und Quelle. „Mehr“ öffnet den vollen Eintrag, die Sitzung läuft weiter. Escape schließt.
+* **Als Karten lernen:** legt für gewählte Einträge Basis-Notizen in einem Stapel an (`externalId = glossary:<entryId>:<variante>`). Ein zweiter Lauf legt nichts doppelt an.
+
+## Verknüpfungen
+
+* **Arten:** `relevantFor`, `seeAlso`, `causeOf`, `consequenceOf`, `oppositeOf`, `confusableWith`, dazu eigene Arten in den Einstellungen. Jede hat eine Beschriftung je Richtung.
+* **Rückverweise** werden nicht gespeichert, sondern beim Lesen über den Index auf dem Ziel gefunden. Ziele sind Notiz, Stapel oder Tag. Gelöschte Zielnotizen werden ausgefiltert, ausgehende Verknüpfungen einer gelöschten Notiz werden mitgelöscht.
+* **`[[n:<id>|Text]]`** im Text öffnet die Vorschau der Zielnotiz.
+* **Fehlerrunde:** Ist `studyLinkedOnFail` im Preset an und eine Karte wird mit „nicht gewusst“ bewertet, kommen bis zu 3 Karten verknüpfter Notizen in die nächste Fehlerrunde. Ohne FSRS-Protokoll, nicht doppelt.
+
+## Freitext und Erklärkarte
+
+* **Freitext:** Eigene Antwort tippen, nach dem Aufdecken neben der Musterlösung. Mit Stichworten werden gefundene und fehlende markiert (Groß/klein und ae/ä egal, Teilwort genügt) und „gekonnt“ vorgeschlagen, wenn alle da sind. Bewertet wird immer vom Menschen. Die getippte Antwort wird nie gespeichert oder nach außen gemeldet.
+* **Erklärkarte:** „Erkläre laut“, optional mit Aufnahme (nur wenn `MediaRecorder` da ist). Aufnahmen bleiben im Speicher der laufenden Karte.
+
+## Dienstplan und Budget
+
+* Pro Datum gibt es eine Tagesart (Standard: Normaler Tag, Wenig Zeit 15 Minuten, Frei, Kein Lernen 0). Eigene Arten und ein Standardbudget sind Nutzerdaten.
+* **Regel: Fälligkeiten bleiben unverändert.** Das Budget wirkt nur auf die Auswahl, sonst stimmte die Neuberechnung aus den Protokollen nicht mehr.
+* Neue Karten heute = `min(newPerDay, floor((Budget − Zeit der fälligen Wiederholungen) / Zeit je neuer Karte))`, nie unter 0. Zeitschätzung: Median der letzten 30 Tage, je Antwort höchstens 60 s (ohne Daten 20 s Wiederholung, 40 s neu).
+* **Sanftes Ende:** Ist das Budget erreicht, wird einmal angeboten aufzuhören. Weiterlernen bleibt möglich.
+* **Vorarbeiten:** Sind die nächsten 3 Tage knapper als ihre Last, bietet ein freier Tag Karten an, die dann fällig werden (`offSchedule`, zählt für FSRS nach Preset).
+
+## Prüfungen
+
+* **Bereitschaft:** Mittelwert der vorhergesagten Abrufwahrscheinlichkeit am Prüfungstag (`forgettingCurve` aus `ts-fsrs`), neue Karten zählen 0. Umfang: Stapel (mit Unterstapeln) oder Tags.
+* **Plan für heute:** Neue Karten verteilt auf die Tage bis 2 Tage vor der Prüfung (`ceil(neu / Tage)`), begrenzt durch das Tagesbudget. Auffrischen nur im Fenster der letzten 7 Tage und nur für Karten unter der Zielquote (Standard 0,9), die erst nach der Prüfung fällig wären. Die Reihenfolge geht nach niedrigster Abrufwahrscheinlichkeit.
+* **Kurzfrist-Modus** („Prüfung in 7 Tagen“): Datum heute + 7, Auffrischen an allen Tagen.
+
+## Pomodoro
+
+Im Preset `timer = { pomodoroWork, pomodoroBreak }` in Minuten (Vorschlag 50/20, null = aus). Ist die Arbeitszeit um, wird die laufende Karte zu Ende bewertet, dann beginnt die Pause. „Pause überspringen“ und „5 Minuten länger“ sind möglich. Die Pause zählt nicht in die Antwortdauer. Der Zustand (Phase, Startzeit) liegt in der gespeicherten Sitzung und geht über Neuladen nicht verloren. Die Zeit läuft nach der Uhr, auch im Hintergrund. Keine Benachrichtigungen.
+
+## Statistik
+
+Alle Tage sind Lerntage nach `dayStartHour` und Zeitzone. Zurückgenommene Bewertungen zählen nie.
+
+| Kennzahl | Formel |
+| --- | --- |
+| Heatmap | Wiederholungen je Lerntag, 365 Tage |
+| Wiederholungen pro Tag | 30 Tage, getrennt neu, Wiederholung, Fehlerrunde |
+| Behaltensquote | Anteil „gekonnt“ (Bewertung > 1) an Protokollen mit `countedForFsrs` und Zustand `review`, 30 Tage. Unter 20 Bewertungen: zu wenig Daten |
+| Prognose | fällige Karten je Lerntag, 30 Tage, Überfälliges zählt zu heute |
+| Fortschritt | neu, in Arbeit (Stabilität < 21 Tage), gefestigt (≥ 21 Tage), je Stapel ohne Unterstapel, getrennt nach Kern und Vertiefung |
+| Schwächste Karten | Fehlerquote 90 Tage, mindestens 4 Bewertungen, höchstens 20 |
+| Schwächste Felder | Bildverdeckungsfelder nach `failCount`, höchstens 20 |
+
+## Austausch
+
+Glossar und Verknüpfungen stehen in jedem Export. Prüfungen und Dienstplan nur in Sicherungen, ein geteiltes Paket enthält sie nicht (sie zählen im Import unter `unsupported`).

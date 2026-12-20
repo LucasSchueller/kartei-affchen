@@ -20,7 +20,12 @@ import {
   StoredSessionSchema,
   UserSettingsSchema,
   type Card,
+  type DayPlan,
   type Deck,
+  type Exam,
+  type Glossary,
+  type GlossaryEntry,
+  type Link,
   type Media,
   type Note,
   type Source,
@@ -60,6 +65,11 @@ export function createMemoryStore(
   const logs = new Map<Id, ReviewLog>();
   const sessions = new Map<Id, StoredSession>();
   const sources = new Map<Id, Source>();
+  const glossaries = new Map<Id, Glossary>();
+  const glossaryEntries = new Map<Id, GlossaryEntry>();
+  const links = new Map<Id, Link>();
+  const exams = new Map<Id, Exam>();
+  const dayPlans = new Map<Id, DayPlan>();
   const media = new Map<Id, Media>();
   const mediaBlobs = new Map<Id, BlobLike>();
   const blobHashes = new Map<Id, string>();
@@ -76,7 +86,19 @@ export function createMemoryStore(
   const changed = (): void => listeners.forEach((l) => l());
   type Rec = Record<string, unknown>;
   const tableMap = (t: SyncedTable): Map<Id, Rec> | undefined =>
-    ({ decks, presets, notes, cards, sources, media })[t as 'decks'];
+    ({
+      decks,
+      presets,
+      notes,
+      cards,
+      sources,
+      links,
+      glossaries,
+      glossaryEntries,
+      exams,
+      dayPlans,
+      media,
+    })[t as 'decks'];
   const { ledger, repo: syncRepo } = createMemorySync({
     get: (t, id) =>
       t === 'settings'
@@ -113,6 +135,54 @@ export function createMemoryStore(
     const v = m.get(id);
     return v && v.deletedAt === null ? v : undefined;
   };
+
+  /** Create/update/delete shared by the plain repositories (the `sources` pattern). */
+  type Stamped = { id: Id; createdAt: string; updatedAt: string; deletedAt: string | null };
+  function simpleCreate<T extends Stamped>(
+    t: SyncedTable,
+    m: Map<Id, T>,
+    input: object & { id?: Id },
+  ): T {
+    const at = now();
+    const v = { ...input, id: input.id ?? newId(), createdAt: at, updatedAt: at, deletedAt: null };
+    put(t, m, v.id, v as unknown as T);
+    changed();
+    return v as unknown as T;
+  }
+  function simpleUpdate<T extends Stamped>(
+    t: SyncedTable,
+    m: Map<Id, T>,
+    id: Id,
+    patch: object,
+  ): Promise<T> {
+    const cur = getLive(m, id);
+    if (!cur) return Promise.reject(new Error(`not found: ${id}`));
+    const next = { ...cur, ...patch, updatedAt: now() };
+    put(t, m, id, next);
+    changed();
+    return Promise.resolve(next);
+  }
+  function simpleDelete<T extends Stamped>(t: SyncedTable, m: Map<Id, T>, id: Id): Promise<void> {
+    const cur = getLive(m, id);
+    if (!cur) return Promise.reject(new Error(`not found: ${id}`));
+    const at = now();
+    put(t, m, id, { ...cur, deletedAt: at, updatedAt: at });
+    changed();
+    return Promise.resolve();
+  }
+  /** Newest `updatedAt` wins per date, ties go to the larger id (ADR 0019 section 1). */
+  const planWins = (a: DayPlan, b: DayPlan): boolean =>
+    a.updatedAt === b.updatedAt ? a.id > b.id : a.updatedAt > b.updatedAt;
+  const resolvedPlans = (): DayPlan[] => {
+    const best = new Map<string, DayPlan>();
+    for (const p of live(dayPlans)) {
+      const cur = best.get(p.date);
+      if (!cur || planWins(p, cur)) best.set(p.date, p);
+    }
+    return [...best.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  };
+  const resolvedPlanFor = (date: string): DayPlan | undefined =>
+    resolvedPlans().find((p) => p.date === date);
 
   function reconcile(note: Note, specs: readonly CardSpec[]): Card[] {
     const t = now();
@@ -205,6 +275,10 @@ export function createMemoryStore(
           for (const c of live(cards)) {
             if (c.noteId === n.id) put('cards', cards, c.id, { ...c, deletedAt: t, updatedAt: t });
           }
+          for (const l of live(links)) {
+            if (l.fromNoteId === n.id)
+              put('links', links, l.id, { ...l, deletedAt: t, updatedAt: t });
+          }
         }
         changed();
         return Promise.resolve();
@@ -269,6 +343,10 @@ export function createMemoryStore(
         put('notes', notes, id, { ...need(notes, id), deletedAt: t, updatedAt: t });
         for (const c of live(cards)) {
           if (c.noteId === id) put('cards', cards, c.id, { ...c, deletedAt: t, updatedAt: t });
+        }
+        // outgoing links go with the note; incoming ones stay (ADR 0019 section 1)
+        for (const l of live(links)) {
+          if (l.fromNoteId === id) put('links', links, l.id, { ...l, deletedAt: t, updatedAt: t });
         }
         changed();
         return Promise.resolve();
@@ -392,6 +470,88 @@ export function createMemoryStore(
         return Promise.resolve();
       },
     },
+    glossaries: {
+      list: () => Promise.resolve(live(glossaries)),
+      get: (id) => Promise.resolve(getLive(glossaries, id)),
+      create: (input) => Promise.resolve(simpleCreate('glossaries', glossaries, input)),
+      update: (id, patch) => simpleUpdate('glossaries', glossaries, id, patch),
+      softDelete: (id) => {
+        const cur = getLive(glossaries, id);
+        if (!cur) return Promise.reject(new Error(`not found: ${id}`));
+        const t = now();
+        put('glossaries', glossaries, id, { ...cur, deletedAt: t, updatedAt: t });
+        for (const e of live(glossaryEntries)) {
+          if (e.glossaryId === id)
+            put('glossaryEntries', glossaryEntries, e.id, { ...e, deletedAt: t, updatedAt: t });
+        }
+        changed();
+        return Promise.resolve();
+      },
+    },
+    glossaryEntries: {
+      list: () => Promise.resolve(live(glossaryEntries)),
+      get: (id) => Promise.resolve(getLive(glossaryEntries, id)),
+      listByGlossary: (gid) =>
+        Promise.resolve(live(glossaryEntries).filter((e) => e.glossaryId === gid)),
+      listByGlossaries: (gids) =>
+        Promise.resolve(live(glossaryEntries).filter((e) => gids.includes(e.glossaryId))),
+      create: (input) => Promise.resolve(simpleCreate('glossaryEntries', glossaryEntries, input)),
+      update: (id, patch) => simpleUpdate('glossaryEntries', glossaryEntries, id, patch),
+      softDelete: (id) => simpleDelete('glossaryEntries', glossaryEntries, id),
+    },
+    links: {
+      list: () => Promise.resolve(live(links)),
+      get: (id) => Promise.resolve(getLive(links, id)),
+      listFrom: (noteId) => Promise.resolve(live(links).filter((l) => l.fromNoteId === noteId)),
+      listTo: (noteId) => Promise.resolve(live(links).filter((l) => l.to.noteId === noteId)),
+      listToDeck: (deckId) => Promise.resolve(live(links).filter((l) => l.to.deckId === deckId)),
+      listToTag: (tag) => Promise.resolve(live(links).filter((l) => l.to.tag === tag)),
+      create: (input) => Promise.resolve(simpleCreate('links', links, input)),
+      update: (id, patch) => simpleUpdate('links', links, id, patch),
+      softDelete: (id) => simpleDelete('links', links, id),
+    },
+    exams: {
+      list: () => Promise.resolve(live(exams)),
+      get: (id) => Promise.resolve(getLive(exams, id)),
+      create: (input) => Promise.resolve(simpleCreate('exams', exams, input)),
+      update: (id, patch) => simpleUpdate('exams', exams, id, patch),
+      softDelete: (id) => simpleDelete('exams', exams, id),
+    },
+    dayPlans: {
+      list: () => Promise.resolve(resolvedPlans()),
+      get: (id) => Promise.resolve(getLive(dayPlans, id)),
+      listRange: (from, to) =>
+        Promise.resolve(resolvedPlans().filter((p) => p.date >= from && p.date <= to)),
+      getForDate: (date) => Promise.resolve(resolvedPlanFor(date)),
+      create: (input) => {
+        const cur = resolvedPlanFor(input.date);
+        if (!cur) return Promise.resolve(simpleCreate('dayPlans', dayPlans, input));
+        const next = { ...cur, kind: input.kind, minutes: input.minutes, updatedAt: now() };
+        put('dayPlans', dayPlans, cur.id, next);
+        changed();
+        return Promise.resolve(next);
+      },
+      update: (id, patch) => {
+        const known = getLive(dayPlans, id);
+        if (!known) return Promise.reject(new Error(`not found: ${id}`));
+        const target = resolvedPlanFor(known.date) ?? known;
+        const next = { ...target, ...patch, updatedAt: now() };
+        put('dayPlans', dayPlans, target.id, next);
+        changed();
+        return Promise.resolve(next);
+      },
+      softDelete: (id) => {
+        const known = getLive(dayPlans, id);
+        if (!known) return Promise.reject(new Error(`not found: ${id}`));
+        const t = now();
+        for (const p of live(dayPlans)) {
+          if (p.date === known.date)
+            put('dayPlans', dayPlans, p.id, { ...p, deletedAt: t, updatedAt: t });
+        }
+        changed();
+        return Promise.resolve();
+      },
+    },
     media: {
       get: (id) => Promise.resolve(getLive(media, id)),
       getBlob: (id) => Promise.resolve(mediaBlobs.get(id)),
@@ -507,6 +667,15 @@ export function createMemoryStore(
       findDecks: (ids) => Promise.resolve(ids.flatMap((id) => decks.get(id) ?? [])),
       findPresets: (ids) => Promise.resolve(ids.flatMap((id) => presets.get(id) ?? [])),
       findSources: (ids) => Promise.resolve(ids.flatMap((id) => sources.get(id) ?? [])),
+      findGlossaries: (ids) => Promise.resolve(ids.flatMap((id) => glossaries.get(id) ?? [])),
+      findGlossaryEntries: (ids) =>
+        Promise.resolve(ids.flatMap((id) => glossaryEntries.get(id) ?? [])),
+      findLinks: (ids) => Promise.resolve(ids.flatMap((id) => links.get(id) ?? [])),
+      findExams: (ids) => Promise.resolve(ids.flatMap((id) => exams.get(id) ?? [])),
+      findDayPlans: (dates) => {
+        const want = new Set(dates);
+        return Promise.resolve([...dayPlans.values()].filter((p) => want.has(p.date)));
+      },
       findLogIds: (ids) => Promise.resolve(ids.filter((id) => logs.has(id))),
       lastCardPosition: () =>
         Promise.resolve(
@@ -536,6 +705,12 @@ export function createMemoryStore(
         for (const d of parsed.decks ?? []) put('decks', decks, d.id, d);
         for (const n of parsed.notes ?? []) put('notes', notes, n.id, n);
         for (const c of parsed.cards ?? []) put('cards', cards, c.id, c);
+        for (const g of parsed.glossaries ?? []) put('glossaries', glossaries, g.id, g);
+        for (const e of parsed.glossaryEntries ?? [])
+          put('glossaryEntries', glossaryEntries, e.id, e);
+        for (const l of parsed.links ?? []) put('links', links, l.id, l);
+        for (const x of parsed.exams ?? []) put('exams', exams, x.id, x);
+        for (const d of parsed.dayPlans ?? []) put('dayPlans', dayPlans, d.id, d);
         let logsAdded = 0;
         let logsSkipped = 0;
         for (const l of parsed.logs ?? []) {

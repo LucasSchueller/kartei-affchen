@@ -102,11 +102,16 @@ export function ImportDialog({
     abort.current = ctl;
     setState({ step: 'running', progress: null, cancelling: false });
     try {
-      const report = await client.run(file, options, {
-        signal: ctl.signal,
-        onProgress: (progress) => setState((s) => (s.step === 'running' ? { ...s, progress } : s)),
-        ...(onWritten ? { onWritten } : {}),
-      });
+      const report = await client.run(
+        file,
+        { ...options, fallbackGlossaryName: t('import.fallbackGlossary') },
+        {
+          signal: ctl.signal,
+          onProgress: (progress) =>
+            setState((s) => (s.step === 'running' ? { ...s, progress } : s)),
+          ...(onWritten ? { onWritten } : {}),
+        },
+      );
       setState({ step: 'report', report });
     } catch (e) {
       if (isAbort(e)) setState({ step: 'stopped' });

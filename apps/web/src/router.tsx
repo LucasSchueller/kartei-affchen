@@ -21,7 +21,11 @@ import { EditNotePage, NewNotePage } from './notes/NoteEditorPage';
 import { PresetPage } from './presets/PresetPage';
 import { PresetsPage } from './presets/PresetsPage';
 import { StudyPage } from './study/StudyPage';
+import { PlanningPage } from './planning/PlanningPage';
+import { ExamsPage } from './exams/ExamsPage';
 import { SourcesPage } from './sources/SourcesPage';
+import { GlossariesPage } from './glossary/GlossariesPage';
+import { GlossaryPage } from './glossary/GlossaryPage';
 import { ForgotPasswordPage } from './account/ForgotPasswordPage';
 import { InvitationPage } from './account/InvitationPage';
 import { ResetPasswordPage } from './account/ResetPasswordPage';
@@ -30,6 +34,7 @@ import { SignInPage } from './account/SignInPage';
 import { AccountSettings } from './account/AccountSettings';
 import { AdminPage } from './admin/AdminPage';
 import { LegalPage } from './legal/LegalPage';
+import { StatsPage } from './stats/StatsPage';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -59,6 +64,14 @@ function RootLayout() {
           <Link to="/decks" className="ka-tabbar__item">
             <Icon name="stacks" />
             {t('nav.decks')}
+          </Link>
+          <Link to="/planung" className="ka-tabbar__item">
+            <Icon name="calendar" />
+            {t('nav.planning')}
+          </Link>
+          <Link to="/statistik" className="ka-tabbar__item">
+            <Icon name="chart" />
+            {t('nav.stats')}
           </Link>
           <Link to="/einstellungen" className="ka-tabbar__item">
             <Icon name="settings" />
@@ -108,10 +121,17 @@ const editNoteRoute = createRoute({
 const studyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/study/$deckId',
-  validateSearch: (search: Record<string, unknown>): { selection?: 'all' | 'mistakes' } =>
-    search['selection'] === 'all' || search['selection'] === 'mistakes'
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { selection?: 'all' | 'mistakes'; list?: string } => ({
+    ...(search['selection'] === 'all' || search['selection'] === 'mistakes'
       ? { selection: search['selection'] }
-      : {},
+      : {}),
+    // Card list of a planned session, `exam:` or `prework:` plus id or date (ADR 0019 sections 5 and 6).
+    ...(typeof search['list'] === 'string' && /^(exam|prework):[\w-]+$/.test(search['list'])
+      ? { list: search['list'] }
+      : {}),
+  }),
   component: bounded.StudyPage,
 });
 
@@ -127,6 +147,12 @@ const settingsRoute = createRoute({
   component: withBoundary('settings', SettingsPage),
 });
 
+const statsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/statistik',
+  component: withBoundary('stats', StatsPage),
+});
+
 const dataRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/daten',
@@ -139,6 +165,18 @@ const sourcesRoute = createRoute({
   component: withBoundary('sources', SourcesPage),
 });
 
+const glossariesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/glossar',
+  component: withBoundary('glossary', GlossariesPage),
+});
+
+const glossaryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/glossar/$glossaryId',
+  component: withBoundary('glossary', GlossaryPage),
+});
+
 const presetsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets',
@@ -149,6 +187,18 @@ const presetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets/$presetId',
   component: PresetPage,
+});
+
+const planningRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/planung',
+  component: withBoundary('planning', PlanningPage),
+});
+
+const examsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/pruefungen',
+  component: withBoundary('exams', ExamsPage),
 });
 
 const accountRoutes = (
@@ -205,10 +255,15 @@ const routeTree = rootRoute.addChildren([
   editNoteRoute,
   studyRoute,
   settingsRoute,
+  statsRoute,
   dataRoute,
   sourcesRoute,
+  glossariesRoute,
+  glossaryRoute,
   presetsRoute,
   presetRoute,
+  planningRoute,
+  examsRoute,
 ]);
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */

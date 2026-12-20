@@ -1,6 +1,11 @@
 import { Dexie, liveQuery, type Table } from 'dexie';
 import {
   CardSchema,
+  DayPlanSchema,
+  ExamSchema,
+  GlossaryEntrySchema,
+  GlossarySchema,
+  LinkSchema,
   DEFAULT_USER_SETTINGS,
   DeckSchema,
   IsoDateTimeSchema,
@@ -29,6 +34,7 @@ import {
   type ImportWriter,
   type CardSchedule,
   type CardSpec,
+  type DayPlan,
   type Deck,
   type Id,
   type MediaUploadEntry,
@@ -202,7 +208,7 @@ function byIndex<T>(table: Table<T, string>, index: string, keys: readonly strin
     .then((rows) =>
       rows
         .filter((r): r is T => r !== undefined)
-        .filter((row) => wanted.has((row as Record<string, string>)[index] as string)),
+        .filter((row) => wanted.has(Dexie.getByKeyPath(row as object, index) as string)),
     );
 }
 
@@ -293,6 +299,11 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     db.reviewLogs,
     db.sessions,
     db.sources,
+    db.links,
+    db.glossaries,
+    db.glossaryEntries,
+    db.exams,
+    db.dayPlans,
     db.media,
     db.mediaBlobs,
     db.mediaUploads,
@@ -406,6 +417,16 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
       'notes',
       notes.map((before, i) => ({ before, after: nextNotes[i]! })),
     );
+    // outgoing links go with the note; incoming ones stay (ADR 0019 section 1)
+    const links = (await byIndex(db.links, 'fromNoteId', noteIds)).filter(
+      (l) => l.deletedAt === null,
+    );
+    const nextLinks = links.map((l) => ({ ...l, deletedAt: t, updatedAt: t }));
+    await db.links.bulkPut(nextLinks);
+    await ledger.stampMany(
+      'links',
+      links.map((before, i) => ({ before, after: nextLinks[i]! })),
+    );
     const cards = (await byIndex(db.cards, 'noteId', noteIds)).filter((c) => c.deletedAt === null);
     const nextCards = cards.map((c) => ({ ...c, deletedAt: t, updatedAt: t }));
     await db.cards.bulkPut(nextCards);
@@ -434,6 +455,64 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     ro: roAll,
   });
   flushLedger = () => ledger.flush();
+
+  /** Create, update and soft delete of a synced table; stamping happens in the same transaction. */
+  function simpleRepo<T extends { id: string; deletedAt: string | null }>(
+    t: SyncedTable,
+    table: Table<T, string>,
+    schema: Parser<T>,
+  ) {
+    return {
+      list: (): Promise<T[]> =>
+        table.toArray().then((rows) => rows.filter((r) => r.deletedAt === null)),
+      get: (id: Id): Promise<T | undefined> => table.get(id).then(alive),
+      create: (input: object & { id?: Id }): Promise<T> =>
+        rw(async () => {
+          const at = now();
+          const rec = check(schema, {
+            ...input,
+            id: input.id ?? newId(),
+            createdAt: at,
+            updatedAt: at,
+            deletedAt: null,
+          });
+          await table.add(rec);
+          await ledger.stamp(t, undefined, rec);
+          return rec;
+        }),
+      update: (id: Id, patch: object): Promise<T> =>
+        rw(() => patchEntity(t, table, schema, id, patch)),
+      softDelete: (id: Id): Promise<void> =>
+        rw(async () => {
+          await patchEntity(t, table, schema, id, { deletedAt: now() });
+        }),
+    };
+  }
+
+  /** Live plans of one date, or of all dates (ADR 0019 section 1). */
+  const livePlans = (date?: string): Promise<DayPlan[]> =>
+    (date === undefined
+      ? db.dayPlans.toArray()
+      : db.dayPlans.where('date').equals(date).toArray()
+    ).then((rows) => rows.filter((p) => p.deletedAt === null));
+  /** Newest `updatedAt` wins per date, ties go to the larger id. */
+  const resolvePlans = (plans: readonly DayPlan[]): DayPlan[] => {
+    const best = new Map<string, DayPlan>();
+    for (const p of plans) {
+      const cur = best.get(p.date);
+      if (!cur || (p.updatedAt === cur.updatedAt ? p.id > cur.id : p.updatedAt > cur.updatedAt))
+        best.set(p.date, p);
+    }
+    return [...best.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  };
+  const resolvedPlanFor = (date: string): Promise<DayPlan | undefined> =>
+    livePlans(date).then((rows) => resolvePlans(rows)[0]);
+
+  const glossaries = simpleRepo('glossaries', db.glossaries, GlossarySchema);
+  const glossaryEntries = simpleRepo('glossaryEntries', db.glossaryEntries, GlossaryEntrySchema);
+  const links = simpleRepo('links', db.links, LinkSchema);
+  const exams = simpleRepo('exams', db.exams, ExamSchema);
+  const dayPlanBase = simpleRepo('dayPlans', db.dayPlans, DayPlanSchema);
 
   const raw: Omit<KarteiStore, 'importWriter' | 'exportReader'> = {
     sync: ledger.repo,
@@ -598,6 +677,89 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         await db.sessions.put(check(StoredSessionSchema, record));
       },
       delete: (rootDeckId) => db.sessions.delete(rootDeckId),
+    },
+    glossaries: {
+      ...glossaries,
+      softDelete: (id) =>
+        rw(async () => {
+          await need(db.glossaries, id);
+          const t = now();
+          await patchEntity('glossaries', db.glossaries, GlossarySchema, id, { deletedAt: t });
+          const entries = (
+            await db.glossaryEntries.where('glossaryId').equals(id).toArray()
+          ).filter((e) => e.deletedAt === null);
+          const next = entries.map((e) => ({ ...e, deletedAt: t, updatedAt: t }));
+          await db.glossaryEntries.bulkPut(next);
+          await ledger.stampMany(
+            'glossaryEntries',
+            entries.map((before, i) => ({ before, after: next[i]! })),
+          );
+        }),
+    },
+    glossaryEntries: {
+      ...glossaryEntries,
+      listByGlossary: (glossaryId) =>
+        byIndex(db.glossaryEntries, 'glossaryId', [glossaryId]).then((rows) =>
+          rows.filter((e) => e.deletedAt === null),
+        ),
+      listByGlossaries: (glossaryIds) =>
+        byIndex(db.glossaryEntries, 'glossaryId', glossaryIds).then((rows) =>
+          rows.filter((e) => e.deletedAt === null),
+        ),
+    },
+    links: {
+      ...links,
+      listFrom: (noteId) =>
+        byIndex(db.links, 'fromNoteId', [noteId]).then((rows) =>
+          rows.filter((l) => l.deletedAt === null),
+        ),
+      listTo: (noteId) =>
+        byIndex(db.links, 'to.noteId', [noteId]).then((rows) =>
+          rows.filter((l) => l.deletedAt === null),
+        ),
+      listToDeck: (deckId) =>
+        byIndex(db.links, 'to.deckId', [deckId]).then((rows) =>
+          rows.filter((l) => l.deletedAt === null),
+        ),
+      listToTag: (tag) =>
+        byIndex(db.links, 'to.tag', [tag]).then((rows) => rows.filter((l) => l.deletedAt === null)),
+    },
+    exams,
+    dayPlans: {
+      list: () => livePlans().then(resolvePlans),
+      get: dayPlanBase.get,
+      listRange: (from, to) =>
+        livePlans().then((rows) =>
+          resolvePlans(rows).filter((p) => p.date >= from && p.date <= to),
+        ),
+      getForDate: (date) => resolvedPlanFor(date),
+      create: (input) =>
+        rw(async () => {
+          const cur = await resolvedPlanFor(input.date);
+          if (!cur) return dayPlanBase.create(input);
+          return patchEntity('dayPlans', db.dayPlans, DayPlanSchema, cur.id, {
+            kind: input.kind,
+            minutes: input.minutes,
+          });
+        }),
+      update: (id, patch) =>
+        rw(async () => {
+          const known = await need(db.dayPlans, id);
+          const target = (await resolvedPlanFor(known.date)) ?? known;
+          return patchEntity('dayPlans', db.dayPlans, DayPlanSchema, target.id, patch);
+        }),
+      softDelete: (id) =>
+        rw(async () => {
+          const known = await need(db.dayPlans, id);
+          const t = now();
+          const same = await livePlans(known.date);
+          const next = same.map((p) => ({ ...p, deletedAt: t, updatedAt: t }));
+          await db.dayPlans.bulkPut(next);
+          await ledger.stampMany(
+            'dayPlans',
+            same.map((before, i) => ({ before, after: next[i]! })),
+          );
+        }),
     },
     sources: {
       list: () => db.sources.toArray().then((rows) => rows.filter((s) => s.deletedAt === null)),
@@ -788,6 +950,13 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
       db.presets.bulkGet([...ids]).then((rows) => rows.filter((p): p is Preset => p !== undefined)),
     findSources: (ids) =>
       db.sources.bulkGet([...ids]).then((rows) => rows.filter((s): s is Source => s !== undefined)),
+    findGlossaries: async (ids) =>
+      (await db.glossaries.bulkGet([...ids])).flatMap((g) => (g ? [g] : [])),
+    findGlossaryEntries: async (ids) =>
+      (await db.glossaryEntries.bulkGet([...ids])).flatMap((e) => (e ? [e] : [])),
+    findLinks: async (ids) => (await db.links.bulkGet([...ids])).flatMap((l) => (l ? [l] : [])),
+    findExams: async (ids) => (await db.exams.bulkGet([...ids])).flatMap((x) => (x ? [x] : [])),
+    findDayPlans: (dates) => byEquals(db.dayPlans, 'date', dates),
     findLogIds: async (ids) =>
       (await db.reviewLogs.bulkGet([...ids])).flatMap((l) => (l ? [l.id] : [])),
     lastCardPosition: async () => (await db.cards.orderBy('position').last())?.position ?? null,
@@ -820,6 +989,11 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         await upsert('decks', db.decks, b.decks);
         await upsert('notes', db.notes, b.notes);
         await upsert('cards', db.cards, b.cards);
+        await upsert('glossaries', db.glossaries, b.glossaries);
+        await upsert('glossaryEntries', db.glossaryEntries, b.glossaryEntries);
+        await upsert('links', db.links, b.links);
+        await upsert('exams', db.exams, b.exams);
+        await upsert('dayPlans', db.dayPlans, b.dayPlans);
         let logsAdded = 0;
         let logsSkipped = 0;
         if (b.logs) {
@@ -885,6 +1059,11 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     settings: guarded(raw.settings),
     sessions: guarded(raw.sessions),
     sources: guarded(raw.sources),
+    glossaries: guarded(raw.glossaries),
+    glossaryEntries: guarded(raw.glossaryEntries),
+    links: guarded(raw.links),
+    exams: guarded(raw.exams),
+    dayPlans: guarded(raw.dayPlans),
     media: guarded(raw.media),
     sync: guarded(raw.sync),
   };

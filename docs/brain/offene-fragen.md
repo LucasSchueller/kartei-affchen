@@ -60,3 +60,15 @@
 - 2026-12-05 · Melli (über Lucas) · (M3) Fehlerrunde bei Bildverdeckung: Nur die als falsch markierten Felder verdecken? Antwort: Alles verdeckt. Folge: Plan M3 ist anzupassen (bisherige Annahme: nur falsche Felder verdecken).
 - 2026-12-05 · Melli (über Lucas) · (M3) Lückentext „alle in einer Karte“: Lücken einzeln antippen? Antwort: Lücken einzeln antippen. Folge: Plan M3 ist anzupassen (bisherige Annahme: alle auf einmal).
 - 2026-12-05 · Melli (über Lucas) · (M3) Lernkarten einer ausgeblendeten Ebene bleiben unbegrenzt überfällig, bis die Ebene wieder sichtbar ist? Antwort: Ja. Folge: Annahme bestätigt.
+
+## M8 Lernfunktionen
+
+Gearbeitet wird mit der Empfehlung, bis Lucas anders entscheidet (Quelle: `docs/plan/m8.md`).
+
+1. Das Tagesbudget verschiebt keine Fälligkeiten, sondern begrenzt neue Karten, beendet sanft und schlägt Vorarbeiten vor (ADR 0019 Abschnitt 5). **Empfehlung ja**, sonst stimmt die Neuberechnung aus Protokollen nicht mehr.
+2. Neutrale Standard-Tagesarten („Normaler Tag“, „Wenig Zeit“, „Frei“, „Kein Lernen“), Melli legt Schule, Wache usw. selbst an? **Empfehlung ja** (nichts auf einen Beruf zuschneiden).
+3. Sprachaufnahmen der Erklärkarte nur während der Karte, nie gespeichert? **Empfehlung ja**, Speichern frühestens mit M9.
+4. Google: keine Tokens speichern, Verknüpfen nur bei gleicher bestätigter Adresse? **Empfehlung ja.**
+5. Prüfungen und Dienstplan nur in Sicherungen, nicht in geteilten Paketen? **Empfehlung ja.**
+6. Lucas legt in der Google Cloud Console einen OAuth-Client (Webanwendung) an, Redirect-URI `https://kartei.amoplex.de/api/auth/ba/callback/google`, und gibt ID und Secret direkt an den Server-Koordinator (Nachricht 013). Passt das? **Empfehlung ja.**
+

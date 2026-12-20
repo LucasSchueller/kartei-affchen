@@ -8,9 +8,11 @@ import { NoteList, type NoteItem } from './NoteList';
 import { useStore } from '../store/StoreProvider';
 import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
+import { LinkedFrom } from '../links/LinkedFrom';
 import { DeckSettingsPanel } from '../presets/DeckSettingsPanel';
+import { ExamHint } from '../exams/ExamHint';
 
-function summaryOf(note: Note): string | undefined {
+export function summaryOf(note: Note): string | undefined {
   const def = cardTypeRegistry.get(note.type);
   if (!def) return undefined;
   try {
@@ -127,7 +129,9 @@ export function DeckPage() {
               {t('note.saveError')}
             </p>
           )}
+          <ExamHint deckId={deckId} />
           <DeckSettingsPanel deckId={deckId} />
+          <LinkedFrom deckId={deckId} />
           {items.length === 0 && <p>{t('note.empty')}</p>}
           {items.length > 0 && (
             <NoteList

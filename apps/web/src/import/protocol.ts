@@ -17,6 +17,8 @@ export interface ImportOptions {
   underParentDeck: boolean;
   /** True: an edit made here wins over a changed source (rule `ifSourceChanged`); false: the file always wins. */
   keepLocalChanges: boolean;
+  /** Name (UI text) of the glossary that takes loose glossary entries of a Lernpaket. */
+  fallbackGlossaryName?: string;
 }
 
 export const DEFAULT_IMPORT_OPTIONS: ImportOptions = {
