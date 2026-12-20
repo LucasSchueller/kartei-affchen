@@ -174,6 +174,15 @@ describe('ADR 0019 section 3: linked cards in the failure round', () => {
     c2.dispose();
   });
 
+  it('adds no linked cards when failed cards are not repeated', async () => {
+    const t = await setup({ studyLinkedOnFail: true, failedHandling: 'none' }, () => []);
+    const c = t.make({ linked: () => Promise.resolve([t.x1.id]) });
+    await c.open();
+    expect(await play(t.env, c, [1, 2])).toEqual(['A', 'B']);
+    expect(c.getState().status).toBe('finished');
+    c.dispose();
+  });
+
   it('a failing lookup never stops the session', async () => {
     const t = await setup({ studyLinkedOnFail: true }, () => []);
     const c = t.make({
