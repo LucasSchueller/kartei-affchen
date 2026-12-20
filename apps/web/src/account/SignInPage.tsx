@@ -1,8 +1,17 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { AccountShell, Field } from './AccountShell';
-import { failureText } from './errors';
+import { failureText, oauthErrorText } from './errors';
+import { takeOAuthError } from './oauthReturn';
+import { navigateTo } from './navigation';
+import {
+  cancelPasskeyCeremony,
+  conditionalUiAvailable,
+  passkeysSupported,
+  signInWithPasskey,
+  type CeremonyResult,
+} from './passkeys';
 import { useAccountContext } from './useAccount';
 
 /** Sign-in form under the settings. Never a gate: learning works without an account. */
@@ -14,6 +23,72 @@ export function SignInPage() {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Read once: the error Google's round trip came back with (the address bar is cleaned).
+  const [returned] = useState(() => takeOAuthError(window.location, window.history));
+  const [conditional, setConditional] = useState(false);
+  const live = useRef(true);
+
+  const signedOut = state.status === 'signedOut';
+  const server = state.status === 'signedOut' ? state.server : null;
+  const passkeyOffered = server !== null && server.passkeys !== false && passkeysSupported();
+
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+      void cancelPasskeyCeremony();
+    };
+  }, []);
+
+  const finishPasskey = (result: CeremonyResult<Parameters<typeof adopt>[0]>): void => {
+    if (!live.current) return;
+    if (result.ok) {
+      adopt(result.data);
+      void navigate({ to: '/einstellungen' });
+    } else if (result.reason === 'server') {
+      setMessage(failureText(t, result.failure));
+    } else if (result.reason === 'browser' || result.reason === 'unsupported') {
+      setMessage(t('account.errors.passkey_browser'));
+    }
+    // 'cancelled': the person chose otherwise, no message
+  };
+
+  // Conditional UI: the e-mail field offers saved passkeys; picking one signs in.
+  useEffect(() => {
+    if (!signedOut || !passkeyOffered) return;
+    let cancelled = false;
+    void conditionalUiAvailable().then((available) => {
+      if (!cancelled && available) setConditional(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [signedOut, passkeyOffered]);
+  useEffect(() => {
+    if (!conditional) return;
+    void signInWithPasskey(api, true).then(finishPasskey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- started once when the field is ready
+  }, [conditional, api]);
+
+  const withPasskey = async () => {
+    setBusy(true);
+    setMessage(null);
+    const result = await signInWithPasskey(api, false);
+    if (live.current) setBusy(false);
+    finishPasskey(result);
+  };
+
+  const withGoogle = async () => {
+    setBusy(true);
+    setMessage(null);
+    const result = await api.googleStart({ mode: 'signIn', returnTo: '/einstellungen' });
+    if (result.ok) {
+      navigateTo(result.data.url);
+      return;
+    }
+    setBusy(false);
+    setMessage(failureText(t, result));
+  };
 
   if (state.status === 'signedIn') {
     return (
@@ -56,39 +131,66 @@ export function SignInPage() {
           {t(unconfigured ? 'account.errors.auth_unconfigured' : 'account.unavailable')}
         </p>
       ) : (
-        <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
-          <Field
-            id="account-email"
-            label={t('account.email')}
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <Field
-            id="account-password"
-            label={t('account.password')}
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          {message && (
+        <div className="flex flex-col gap-5">
+          {(returned || message) && (
             <p role="alert" className="ka-notice">
-              {message}
+              {message ?? (returned ? oauthErrorText(t, returned) : null)}
             </p>
           )}
-          <div className="flex items-center gap-4">
-            <button type="submit" className="ka-btn ka-btn--primary" disabled={busy}>
-              {t('account.signIn.submit')}
-            </button>
-            <Link to="/passwort-vergessen" className="ka-link">
-              {t('account.signIn.forgot')}
-            </Link>
-          </div>
-        </form>
+          {(passkeyOffered || server?.google === true) && (
+            <div className="flex flex-col gap-3">
+              {passkeyOffered && (
+                <button
+                  type="button"
+                  className="ka-btn ka-btn--primary"
+                  disabled={busy}
+                  onClick={() => void withPasskey()}
+                >
+                  {t('account.signIn.passkey')}
+                </button>
+              )}
+              {server?.google === true && (
+                <button
+                  type="button"
+                  className="ka-btn ka-btn--secondary"
+                  disabled={busy}
+                  onClick={() => void withGoogle()}
+                >
+                  {t('account.signIn.google')}
+                </button>
+              )}
+              <p className="text-sm text-muted">{t('account.signIn.or')}</p>
+            </div>
+          )}
+          <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
+            <Field
+              id="account-email"
+              label={t('account.email')}
+              type="email"
+              autoComplete={conditional ? 'username webauthn' : 'username'}
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Field
+              id="account-password"
+              label={t('account.password')}
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <div className="flex items-center gap-4">
+              <button type="submit" className="ka-btn ka-btn--primary" disabled={busy}>
+                {t('account.signIn.submit')}
+              </button>
+              <Link to="/passwort-vergessen" className="ka-link">
+                {t('account.signIn.forgot')}
+              </Link>
+            </div>
+          </form>
+        </div>
       )}
     </AccountShell>
   );
