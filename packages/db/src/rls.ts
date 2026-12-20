@@ -21,6 +21,11 @@ export function ownedByUser(tableName: string, column = 'user_id') {
 const AUTH_REASON =
   'Account table (ADR 0012): read by Better Auth and the lockout logic before an identity exists; only packages/auth accesses it.';
 
+const SYNC_SERVER_REASON =
+  'Single row with the instance id (ADR 0017 section 7), no user data; kartei_app may only read it.';
+const MAINTENANCE_REASON =
+  'Run times of daily maintenance jobs (ADR 0018 section 5), no user data, written by the maintenance job only.';
+
 /** Tables in `public` without user reference: table name -> reason. */
 export const RLS_EXEMPT: Readonly<Record<string, string>> = {
   auth_user: AUTH_REASON,
@@ -31,4 +36,16 @@ export const RLS_EXEMPT: Readonly<Record<string, string>> = {
   auth_rate_limit: AUTH_REASON,
   auth_lockout: AUTH_REASON,
   auth_deleted_user: AUTH_REASON,
+  sync_server: SYNC_SERVER_REASON,
+  maintenance_runs: MAINTENANCE_REASON,
+};
+
+/**
+ * Tables where `kartei_app` deliberately lacks some of the four rights
+ * (append-only, ADR 0017 section 7): table name -> rights it must NOT have.
+ * Rows disappear only via the account cascade and `sync_purge_deleted`.
+ */
+export const RLS_RIGHTS_EXCEPTIONS: Readonly<Record<string, readonly string[]>> = {
+  sync_record: ['DELETE'],
+  sync_review_log: ['DELETE'],
 };

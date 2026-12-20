@@ -8,8 +8,16 @@ import { useEffect, useSyncExternalStore } from 'react';
 let running = 0;
 const listeners = new Set<() => void>();
 
+const endListeners = new Set<() => void>();
+
 function emit(): void {
   for (const l of listeners) l();
+}
+
+/** Called whenever the last running session ends (sync trigger, ADR 0017 section 12). */
+export function onStudyEnded(listener: () => void): () => void {
+  endListeners.add(listener);
+  return () => void endListeners.delete(listener);
 }
 
 /** Marks a session as running; returns the function that ends it. */
@@ -22,6 +30,7 @@ export function beginStudy(): () => void {
     ended = true;
     running -= 1;
     emit();
+    if (running === 0) for (const l of endListeners) l();
   };
 }
 

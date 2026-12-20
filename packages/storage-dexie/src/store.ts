@@ -31,55 +31,35 @@ import {
   type CardSpec,
   type Deck,
   type Id,
-  type Media,
+  type MediaUploadEntry,
   type Source,
   type KarteiStore,
   type Note,
   type Preset,
   type ReviewLog,
-  type StoredSession,
   type Subscribable,
   type UserSettings,
 } from '@kartei/core';
 import { DB_NAME, applyMigrations } from './schema.js';
+import { KarteiDb, type MediaBlobRow } from './db.js';
+import { createLedger } from './ledger.js';
+import type { SyncedTable } from '@kartei/sync-protocol';
 
 export interface OpenDexieStoreOptions {
   name?: string;
   indexedDB?: IDBFactory;
   IDBKeyRange?: typeof IDBKeyRange;
   now?: () => Date;
+  /** Recorded with quarantined sync items (ADR 0017 section 5). */
+  appVersion?: string;
   /** Called when another tab upgrades the database or blocks our upgrade; the app shows a reload hint. */
   onVersionChange?: () => void;
   /** Called with the same events as `store.onFatal` (also those before the store is returned). */
   onFatal?: (e: KarteiError) => void;
 }
 
-interface MetaRow {
-  key: string;
-  value: unknown;
-}
-
-interface MediaBlobRow {
-  id: string;
-  blob: Blob;
-}
-
 interface Parser<T> {
   parse(value: unknown): T;
-}
-
-// `declare` is essential: a plain field would overwrite the table properties Dexie defines.
-class KarteiDb extends Dexie {
-  declare meta: Table<MetaRow, string>;
-  declare decks: Table<Deck, string>;
-  declare presets: Table<Preset, string>;
-  declare notes: Table<Note, string>;
-  declare cards: Table<Card, string>;
-  declare reviewLogs: Table<ReviewLog, string>;
-  declare sessions: Table<StoredSession, string>;
-  declare sources: Table<Source, string>;
-  declare media: Table<Media, string>;
-  declare mediaBlobs: Table<MediaBlobRow, string>;
 }
 
 const NEW_SCHEDULE: CardSchedule = {
@@ -184,6 +164,14 @@ const USER_KEY = 'userSettings';
 const DEVICE_KEY = 'deviceId';
 const LAST_BACKUP_KEY = 'lastBackupAt';
 const LAST_IMPORT_REPORT_KEY = 'lastImportReport';
+
+const uploadEntry = (hash: string, mediaId: Id, state: 'pending' | 'done'): MediaUploadEntry => ({
+  hash,
+  mediaId,
+  state,
+  attempts: 0,
+  nextAttemptAt: 0,
+});
 
 const maxPosition = (items: readonly { position: string }[]): string | null =>
   items.reduce<string | null>((m, x) => (m === null || x.position > m ? x.position : m), null);
@@ -296,27 +284,35 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
   }
 
   const check = <T>(schema: Parser<T>, value: unknown): T => schema.parse(value);
+  const allTables = [
+    db.meta,
+    db.decks,
+    db.presets,
+    db.notes,
+    db.cards,
+    db.reviewLogs,
+    db.sessions,
+    db.sources,
+    db.media,
+    db.mediaBlobs,
+    db.mediaUploads,
+    db.fieldClocks,
+    db.outbox,
+    db.syncQuarantine,
+  ];
+  // the ledger is created below; `rw` flushes it inside the transaction (HLC, outbox counter)
+  let flushLedger: () => Promise<void> = () => Promise.resolve();
   const rw = <R>(fn: () => Promise<R>): Promise<R> =>
     db
-      .transaction(
-        'rw',
-        [
-          db.meta,
-          db.decks,
-          db.presets,
-          db.notes,
-          db.cards,
-          db.reviewLogs,
-          db.sessions,
-          db.sources,
-          db.media,
-          db.mediaBlobs,
-        ],
-        fn,
-      )
+      .transaction('rw', allTables, async () => {
+        const r = await fn();
+        await flushLedger();
+        return r;
+      })
       .catch((e: unknown) => {
         throw translateError(e);
       });
+  const roAll = <R>(fn: () => Promise<R>): Promise<R> => db.transaction('r', allTables, fn);
   const ro = <R>(fn: () => Promise<R>): Promise<R> => db.transaction('r', [db.meta], fn);
 
   const alive = <T extends { deletedAt: string | null }>(x: T | undefined): T | undefined =>
@@ -333,13 +329,17 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
   };
 
   async function patchEntity<T extends { id: string; deletedAt: string | null }>(
+    t: SyncedTable,
     table: Table<T, string>,
     schema: Parser<T>,
     id: Id,
     patch: object,
   ): Promise<T> {
-    const next = check(schema, { ...(await need(table, id)), ...patch, updatedAt: now() });
-    await table.put(next);
+    ledger.prefetch(t, id);
+    const before = await need(table, id);
+    const next = check(schema, { ...before, ...patch, updatedAt: now() });
+    // issued together: keeps the transaction short (see ledger `stampMany`)
+    await Promise.all([table.put(next), ledger.stamp(t, before, next)]);
     return next;
   }
 
@@ -356,32 +356,39 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
       const cur = byId.get(id);
       if (cur) {
         if (cur.deletedAt !== null || cur.ordinal !== spec.ordinal) {
-          await db.cards.put(
-            check(CardSchema, { ...cur, ordinal: spec.ordinal, deletedAt: null, updatedAt: t }),
-          );
+          const upd = check(CardSchema, {
+            ...cur,
+            ordinal: spec.ordinal,
+            deletedAt: null,
+            updatedAt: t,
+          });
+          await db.cards.put(upd);
+          await ledger.stamp('cards', cur, upd);
         }
         continue;
       }
       // last position via the `position` index (schema version 2): no table scan
       tail ??= (await db.cards.orderBy('position').last())?.position ?? null;
       tail = positionBetween(tail, null);
-      await db.cards.add(
-        check(CardSchema, {
-          id,
-          noteId: note.id,
-          ordinal: spec.ordinal,
-          position: tail,
-          schedule: { ...NEW_SCHEDULE },
-          suspended: false,
-          createdAt: t,
-          updatedAt: t,
-          deletedAt: null,
-        }),
-      );
+      const created = check(CardSchema, {
+        id,
+        noteId: note.id,
+        ordinal: spec.ordinal,
+        position: tail,
+        schedule: { ...NEW_SCHEDULE },
+        suspended: false,
+        createdAt: t,
+        updatedAt: t,
+        deletedAt: null,
+      });
+      await db.cards.add(created);
+      await ledger.stamp('cards', undefined, created);
     }
     for (const c of existing) {
       if (c.deletedAt === null && !wanted.has(c.id)) {
-        await db.cards.put(check(CardSchema, { ...c, deletedAt: t, updatedAt: t }));
+        const gone = check(CardSchema, { ...c, deletedAt: t, updatedAt: t });
+        await db.cards.put(gone);
+        await ledger.stamp('cards', c, gone);
       }
     }
     return (await db.cards.where('noteId').equals(note.id).toArray()).filter(
@@ -393,9 +400,19 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     const notes = (await db.notes.bulkGet([...noteIds])).filter(
       (n): n is Note => n !== undefined && n.deletedAt === null,
     );
-    await db.notes.bulkPut(notes.map((n) => ({ ...n, deletedAt: t, updatedAt: t })));
+    const nextNotes = notes.map((n) => ({ ...n, deletedAt: t, updatedAt: t }));
+    await db.notes.bulkPut(nextNotes);
+    await ledger.stampMany(
+      'notes',
+      notes.map((before, i) => ({ before, after: nextNotes[i]! })),
+    );
     const cards = (await byIndex(db.cards, 'noteId', noteIds)).filter((c) => c.deletedAt === null);
-    await db.cards.bulkPut(cards.map((c) => ({ ...c, deletedAt: t, updatedAt: t })));
+    const nextCards = cards.map((c) => ({ ...c, deletedAt: t, updatedAt: t }));
+    await db.cards.bulkPut(nextCards);
+    await ledger.stampMany(
+      'cards',
+      cards.map((before, i) => ({ before, after: nextCards[i]! })),
+    );
   }
 
   async function readUser(): Promise<UserSettings> {
@@ -404,7 +421,22 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     return { ...DEFAULT_USER_SETTINGS, updatedAt: '1970-01-01T00:00:00.000Z' };
   }
 
+  const ledger = createLedger({
+    db,
+    nowMs: () => clock().getTime(),
+    readUser: () => readUser(),
+    writeUser: async (user) => {
+      await db.meta.put({ key: USER_KEY, value: user });
+    },
+    newCardSchedule: () => ({ ...NEW_SCHEDULE }),
+    appVersion: o.appVersion ?? 'dev',
+    rw,
+    ro: roAll,
+  });
+  flushLedger = () => ledger.flush();
+
   const raw: Omit<KarteiStore, 'importWriter' | 'exportReader'> = {
+    sync: ledger.repo,
     decks: {
       list: () => liveDecks(),
       get: async (id) => alive(await db.decks.get(id)),
@@ -423,9 +455,10 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
             deletedAt: null,
           });
           await db.decks.add(deck);
+          await ledger.stamp('decks', undefined, deck);
           return deck;
         }),
-      update: (id, patch) => rw(() => patchEntity(db.decks, DeckSchema, id, patch)),
+      update: (id, patch) => rw(() => patchEntity('decks', db.decks, DeckSchema, id, patch)),
       move: (id, parentId, position) =>
         rw(async () => {
           const decks = await liveDecks();
@@ -433,7 +466,7 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
           if (!canMoveDeck(decks, id, parentId)) {
             throw new Error('cannot move a deck into its own subtree');
           }
-          return patchEntity(db.decks, DeckSchema, id, { parentId, position });
+          return patchEntity('decks', db.decks, DeckSchema, id, { parentId, position });
         }),
       softDelete: (id) =>
         rw(async () => {
@@ -442,8 +475,12 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
           if (ids.length === 0) throw new Error(`not found: ${id}`);
           const t = now();
           const set = new Set(ids);
-          await db.decks.bulkPut(
-            decks.filter((d) => set.has(d.id)).map((d) => ({ ...d, deletedAt: t, updatedAt: t })),
+          const hit = decks.filter((d) => set.has(d.id));
+          const nextDecks = hit.map((d) => ({ ...d, deletedAt: t, updatedAt: t }));
+          await db.decks.bulkPut(nextDecks);
+          await ledger.stampMany(
+            'decks',
+            hit.map((before, i) => ({ before, after: nextDecks[i]! })),
           );
           const noteIds = (await byIndex(db.notes, 'deckId', ids)).map((n) => n.id);
           await softDeleteNotes(noteIds, t);
@@ -463,12 +500,13 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
             deletedAt: null,
           });
           await db.presets.add(preset);
+          await ledger.stamp('presets', undefined, preset);
           return preset;
         }),
-      update: (id, patch) => rw(() => patchEntity(db.presets, PresetSchema, id, patch)),
+      update: (id, patch) => rw(() => patchEntity('presets', db.presets, PresetSchema, id, patch)),
       softDelete: (id) =>
         rw(async () => {
-          await patchEntity(db.presets, PresetSchema, id, { deletedAt: now() });
+          await patchEntity('presets', db.presets, PresetSchema, id, { deletedAt: now() });
         }),
     },
     notes: {
@@ -486,11 +524,12 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
             deletedAt: null,
           });
           await db.notes.add(note);
+          await ledger.stamp('notes', undefined, note);
           return { note, cards: await reconcile(note, specs) };
         }),
       update: (id, patch, specs) =>
         rw(async () => {
-          const note = await patchEntity(db.notes, NoteSchema, id, patch);
+          const note = await patchEntity('notes', db.notes, NoteSchema, id, patch);
           return { note, cards: await reconcile(note, specs) };
         }),
       softDelete: (id) =>
@@ -503,8 +542,9 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
       get: async (id) => alive(await db.cards.get(id)),
       listByNotes: async (noteIds) =>
         (await byIndex(db.cards, 'noteId', noteIds)).filter((c) => c.deletedAt === null),
-      update: (id, patch) => rw(() => patchEntity(db.cards, CardSchema, id, patch)),
-      setSchedule: (id, schedule) => rw(() => patchEntity(db.cards, CardSchema, id, { schedule })),
+      update: (id, patch) => rw(() => patchEntity('cards', db.cards, CardSchema, id, patch)),
+      setSchedule: (id, schedule) =>
+        rw(() => patchEntity('cards', db.cards, CardSchema, id, { schedule })),
     },
     reviews: {
       listByCard: (cardId) => db.reviewLogs.where('cardId').equals(cardId).toArray(),
@@ -534,11 +574,16 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
           if (!card) return 'gone' as const;
           // the log is the source of truth: appended once (idempotent over id), even if stale
           const fresh = known === undefined;
-          if (fresh) await db.reviewLogs.add(entry);
+          if (fresh) {
+            await db.reviewLogs.add(entry);
+            await ledger.stampLogs([entry]);
+          }
           const note = await db.notes.get(card.noteId);
           if (card.deletedAt !== null || !note || note.deletedAt !== null) return 'gone' as const;
           if (scheduleEquals(card.schedule, expectedBefore)) {
-            await db.cards.put(check(CardSchema, { ...card, schedule: after, updatedAt: now() }));
+            const next = check(CardSchema, { ...card, schedule: after, updatedAt: now() });
+            await db.cards.put(next);
+            await ledger.stamp('cards', card, next);
             return 'ok' as const;
           }
           // a retry after the state was already applied is not stale
@@ -568,12 +613,13 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
             deletedAt: null,
           });
           await db.sources.add(source);
+          await ledger.stamp('sources', undefined, source);
           return source;
         }),
-      update: (id, patch) => rw(() => patchEntity(db.sources, SourceSchema, id, patch)),
+      update: (id, patch) => rw(() => patchEntity('sources', db.sources, SourceSchema, id, patch)),
       softDelete: (id) =>
         rw(async () => {
-          await patchEntity(db.sources, SourceSchema, id, { deletedAt: now() });
+          await patchEntity('sources', db.sources, SourceSchema, id, { deletedAt: now() });
         }),
     },
     media: {
@@ -593,20 +639,90 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
             deletedAt: null,
           });
           await db.media.add(record);
-          await db.mediaBlobs.put({ id: record.id, blob: blob as Blob });
+          await db.mediaBlobs.put({ id: record.id, blob: blob as Blob, hash: record.hash });
+          await db.mediaUploads.put(uploadEntry(record.hash, record.id, 'pending'));
+          await ledger.stamp('media', undefined, record);
           return record;
         }),
+      getBlobHash: (id) => db.mediaBlobs.get(id).then((row) => row?.hash),
+      putBlob: (id, hash, blob) =>
+        rw(async () => {
+          const rec = await db.media.get(id);
+          if (!rec || rec.hash !== hash) return 'stale' as const;
+          const row = await db.mediaBlobs.get(id);
+          if (row && row.hash === hash) return 'unchanged' as const;
+          await db.mediaBlobs.put({ id, blob: blob as Blob, hash });
+          await db.mediaUploads.put(uploadEntry(hash, id, 'done'));
+          return 'stored' as const;
+        }),
+      listMissingBlobs: (limit) =>
+        roAll(async () => {
+          const out: Array<{ id: Id; hash: string }> = [];
+          for (const m of await db.media.toArray()) {
+            if (out.length >= limit) break;
+            if (m.deletedAt !== null) continue;
+            const ids = await db.mediaBlobs.where('hash').equals(m.hash).primaryKeys();
+            if (!ids.includes(m.id)) out.push({ id: m.id, hash: m.hash });
+          }
+          return out;
+        }),
+      listDueUploads: (at, limit) =>
+        db.mediaUploads
+          .where('[state+nextAttemptAt]')
+          .between(['pending', Dexie.minKey], ['pending', at], true, true)
+          .limit(limit)
+          .toArray()
+          .then((rows) => rows.map((u) => ({ hash: u.hash, mediaId: u.mediaId }))),
+      markUploaded: (hashes) =>
+        rw(async () => {
+          const rows = await db.mediaUploads.bulkGet([...hashes]);
+          await db.mediaUploads.bulkPut(
+            rows.flatMap((u) => (u ? [{ ...u, state: 'done' as const }] : [])),
+          );
+        }),
+      markUploadRetry: (hash, nextAttemptAt, error) =>
+        rw(async () => {
+          const u = await db.mediaUploads.get(hash);
+          if (u) {
+            await db.mediaUploads.put({
+              ...u,
+              state: 'pending',
+              attempts: u.attempts + 1,
+              nextAttemptAt,
+              lastError: error,
+            });
+          }
+        }),
+      markUploadFailed: (hash, error) =>
+        rw(async () => {
+          const u = await db.mediaUploads.get(hash);
+          if (u) {
+            await db.mediaUploads.put({
+              ...u,
+              state: 'failed',
+              attempts: u.attempts + 1,
+              lastError: error,
+            });
+          }
+        }),
+      enqueueAllUploads: () =>
+        rw(async () => {
+          const entries: MediaUploadEntry[] = [];
+          await db.mediaBlobs.toCollection().each((row: MediaBlobRow) => {
+            if (row.hash) entries.push(uploadEntry(row.hash, row.id, 'pending'));
+          });
+          await db.mediaUploads.bulkPut(entries);
+        }),
+      getUpload: (hash) => db.mediaUploads.get(hash),
     },
     settings: {
       getUser: () => ro(() => readUser()),
       updateUser: (patch) =>
         rw(async () => {
-          const next = check(UserSettingsSchema, {
-            ...(await readUser()),
-            ...patch,
-            updatedAt: now(),
-          });
+          const before = await readUser();
+          const next = check(UserSettingsSchema, { ...before, ...patch, updatedAt: now() });
           await db.meta.put({ key: USER_KEY, value: next });
+          await ledger.stamp('settings', before, next);
           return next;
         }),
       getDeviceId: () =>
@@ -686,11 +802,24 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         return Dexie.Promise.reject(toKarteiError(e));
       }
       return rw(async () => {
-        if (b.presets) await db.presets.bulkPut(b.presets);
-        if (b.sources) await db.sources.bulkPut(b.sources);
-        if (b.decks) await db.decks.bulkPut(b.decks);
-        if (b.notes) await db.notes.bulkPut(b.notes);
-        if (b.cards) await db.cards.bulkPut(b.cards);
+        const upsert = async <T extends { id: string }>(
+          t: SyncedTable,
+          table: Table<T, string>,
+          rows: readonly T[] | undefined,
+        ): Promise<void> => {
+          if (!rows || rows.length === 0) return;
+          const before = await table.bulkGet(rows.map((r) => r.id));
+          await table.bulkPut([...rows]);
+          await ledger.stampMany(
+            t,
+            rows.map((after, i) => ({ before: before[i], after })),
+          );
+        };
+        await upsert('presets', db.presets, b.presets);
+        await upsert('sources', db.sources, b.sources);
+        await upsert('decks', db.decks, b.decks);
+        await upsert('notes', db.notes, b.notes);
+        await upsert('cards', db.cards, b.cards);
         let logsAdded = 0;
         let logsSkipped = 0;
         if (b.logs) {
@@ -701,9 +830,14 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
             else fresh.set(l.id, l);
           });
           await db.reviewLogs.bulkAdd([...fresh.values()]);
+          await ledger.stampLogs([...fresh.values()]);
           logsAdded = fresh.size;
         }
-        if (b.settings) await db.meta.put({ key: USER_KEY, value: b.settings });
+        if (b.settings) {
+          const before = await readUser();
+          await db.meta.put({ key: USER_KEY, value: b.settings });
+          await ledger.stamp('settings', before, b.settings);
+        }
         return { logsAdded, logsSkipped };
       });
     },
@@ -752,6 +886,7 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     sessions: guarded(raw.sessions),
     sources: guarded(raw.sources),
     media: guarded(raw.media),
+    sync: guarded(raw.sync),
   };
   await store.settings.getDeviceId();
   return store;

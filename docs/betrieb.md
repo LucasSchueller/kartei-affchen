@@ -58,6 +58,8 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 | `REGISTRATION_MODE` | nein | `invite` | `invite` oder `open` |
 | `ADMIN_EMAILS` | Stufe 2 | | kommagetrennte Mailadressen mit Admin-Rechten |
 | `MEDIA_DIR` | nein | `/data/media` | Ablage der Mediendateien, `/gesund` meldet den freien Platz dort |
+| `MEDIA_MAX_FILE_MB` | nein | `32` | größte einzelne Mediendatei in MB (ganze Zahl ab 1), wird als `Tus-Max-Size` gemeldet; ungültige Werte verhindern den Start ([ADR 0018](adr/0018-medien-sync.md)) |
+| `MEDIA_QUOTA_MB` | nein | `2048` | Speicher je Nutzer für Medien in MB (fertige Dateien plus offene Uploads), `0` = ohne Grenze; ungültige Werte verhindern den Start |
 | `SMTP_URL` | nein | leer | Geheimnis (auch `SMTP_URL_FILE`). Ohne Wert zeigt der Admin-Bereich Einladungs- und Reset-Links zum Kopieren |
 | `MAIL_FROM` | wenn SMTP | | Absender, z. B. `Kartei-Äffchen <noreply@post.kartei.amoplex.de>` |
 | `LEGAL_IMPRINT`, `LEGAL_PRIVACY` | nein | leer | Markdown-Texte für Impressum und Datenschutz, höchstens 64 KB je Text; auf dem Server als `LEGAL_IMPRINT_FILE` und `LEGAL_PRIVACY_FILE` (in `compose.example.yaml` auskommentiert: erst aktivieren, wenn die Dateien existieren, sonst startet der Stack nicht). Fehlen sie bei `https://`-`BASE_URL`, warnt der Start mit `legal.missing` |

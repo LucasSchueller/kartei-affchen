@@ -12,3 +12,4 @@ export * from './repository.js';
 export * from './treeMoves.js';
 export * from './errors.js';
 export * from './importBatch.js';
+export * from './sync-ledger.js';

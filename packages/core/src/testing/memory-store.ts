@@ -1,3 +1,6 @@
+import { SETTINGS_RECORD_ID, type SyncedTable } from '@kartei/sync-protocol';
+import { createMemorySync } from './memory-sync.js';
+import type { SyncRepository } from '../sync-ledger.js';
 import { KarteiError, toKarteiError } from '../errors.js';
 import { cardIdFor, newId, nowIso } from '../ids.js';
 import { parseImportBatch, parseImportReportRecord } from '../importBatch.js';
@@ -9,6 +12,7 @@ import {
   type BlobLike,
   type CardSpec,
   type KarteiStore,
+  type MediaUploadEntry,
   type Subscribable,
 } from '../repository.js';
 import {
@@ -42,7 +46,10 @@ const NEW_SCHEDULE = {
  * In-memory reference implementation of KarteiStore: validates the contract suite itself
  * and serves as test double for UI code. Not durable, no cross-tab behaviour.
  */
-export function createMemoryStore(clock: () => Date = () => new Date()): KarteiStore {
+export function createMemoryStore(
+  clock: () => Date = () => new Date(),
+  options: { appVersion?: string } = {},
+): KarteiStore & { sync: SyncRepository } {
   let tick = 0;
   // strictly increasing timestamps, so "updatedAt rises" holds even within one millisecond
   const now = (): string => new Date(Math.max(clock().getTime(), 0) + tick++).toISOString();
@@ -55,6 +62,11 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
   const sources = new Map<Id, Source>();
   const media = new Map<Id, Media>();
   const mediaBlobs = new Map<Id, BlobLike>();
+  const blobHashes = new Map<Id, string>();
+  const uploads = new Map<string, MediaUploadEntry>();
+  const enqueueUpload = (hash: string, mediaId: Id, state: 'pending' | 'done'): void => {
+    uploads.set(hash, { hash, mediaId, state, attempts: 0, nextAttemptAt: 0 });
+  };
   const fatal = new Set<(e: KarteiError) => void>();
   let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: nowIso(clock) };
   let deviceId: Id | undefined;
@@ -62,6 +74,34 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
   let lastImportReport: Record<string, unknown> | null = null;
   const listeners = new Set<() => void>();
   const changed = (): void => listeners.forEach((l) => l());
+  type Rec = Record<string, unknown>;
+  const tableMap = (t: SyncedTable): Map<Id, Rec> | undefined =>
+    ({ decks, presets, notes, cards, sources, media })[t as 'decks'];
+  const { ledger, repo: syncRepo } = createMemorySync({
+    get: (t, id) =>
+      t === 'settings'
+        ? id === SETTINGS_RECORD_ID
+          ? { ...user }
+          : undefined
+        : tableMap(t)?.get(id),
+    put: (t, record) => {
+      if (t === 'settings') user = record as UserSettings;
+      else tableMap(t)?.set(record.id as Id, record);
+    },
+    remove: (t, id) => void tableMap(t)?.delete(id),
+    all: (t) => (t === 'settings' ? [{ ...user }] : [...(tableMap(t)?.values() ?? [])]),
+    logs,
+    deviceId: () => (deviceId ??= newId()),
+    now: () => clock().getTime(),
+    changed,
+    newCardSchedule: () => ({ ...NEW_SCHEDULE }),
+    appVersion: options.appVersion ?? 'memory',
+  });
+  /** Stores a record and stamps field clocks and outbox (ADR 0017 section 2). */
+  const put = <T extends object>(t: SyncedTable, m: Map<Id, T>, id: Id, v: T): void => {
+    ledger.stamp(t, m.get(id), v);
+    m.set(id, v);
+  };
   const live = <T extends { deletedAt: string | null }>(m: Map<Id, T>): T[] =>
     [...m.values()].filter((x) => x.deletedAt === null);
   const need = <T extends { deletedAt: string | null }>(m: Map<Id, T>, id: Id): T => {
@@ -83,14 +123,14 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
       const existing = cards.get(id);
       if (existing) {
         if (existing.deletedAt !== null)
-          cards.set(id, { ...existing, deletedAt: null, updatedAt: t });
+          put('cards', cards, id, { ...existing, deletedAt: null, updatedAt: t });
       } else {
         const last =
           [...cards.values()]
             .map((c) => c.position)
             .sort()
             .pop() ?? null;
-        cards.set(id, {
+        put('cards', cards, id, {
           id,
           noteId: note.id,
           ordinal: spec.ordinal,
@@ -105,13 +145,14 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
     }
     for (const c of cards.values()) {
       if (c.noteId === note.id && c.deletedAt === null && !wanted.has(c.id)) {
-        cards.set(c.id, { ...c, deletedAt: t, updatedAt: t });
+        put('cards', cards, c.id, { ...c, deletedAt: t, updatedAt: t });
       }
     }
     return live(cards).filter((c) => c.noteId === note.id);
   }
 
-  const store: KarteiStore = {
+  const store: KarteiStore & { sync: SyncRepository } = {
+    sync: syncRepo,
     decks: {
       list: () => Promise.resolve(live(decks)),
       get: (id) => Promise.resolve(getLive(decks, id)),
@@ -133,13 +174,13 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
           updatedAt: t,
           deletedAt: null,
         };
-        decks.set(deck.id, deck);
+        put('decks', decks, deck.id, deck);
         changed();
         return Promise.resolve(deck);
       },
       update: (id, patch) => {
         const next = { ...need(decks, id), ...patch, updatedAt: now() };
-        decks.set(id, next);
+        put('decks', decks, id, next);
         changed();
         return Promise.resolve(next);
       },
@@ -149,7 +190,7 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
           return Promise.reject(new Error('cannot move a deck into its own subtree'));
         }
         const next = { ...cur, parentId, position, updatedAt: now() };
-        decks.set(id, next);
+        put('decks', decks, id, next);
         changed();
         return Promise.resolve(next);
       },
@@ -157,12 +198,12 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         const ids = new Set(descendantIds(buildDeckTree(live(decks)), id));
         const t = now();
         for (const d of live(decks))
-          if (ids.has(d.id)) decks.set(d.id, { ...d, deletedAt: t, updatedAt: t });
+          if (ids.has(d.id)) put('decks', decks, d.id, { ...d, deletedAt: t, updatedAt: t });
         for (const n of live(notes)) {
           if (!ids.has(n.deckId)) continue;
-          notes.set(n.id, { ...n, deletedAt: t, updatedAt: t });
+          put('notes', notes, n.id, { ...n, deletedAt: t, updatedAt: t });
           for (const c of live(cards)) {
-            if (c.noteId === n.id) cards.set(c.id, { ...c, deletedAt: t, updatedAt: t });
+            if (c.noteId === n.id) put('cards', cards, c.id, { ...c, deletedAt: t, updatedAt: t });
           }
         }
         changed();
@@ -181,19 +222,19 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
           updatedAt: t,
           deletedAt: null,
         };
-        presets.set(p.id, p);
+        put('presets', presets, p.id, p);
         changed();
         return Promise.resolve(p);
       },
       update: (id, patch) => {
         const next = { ...need(presets, id), ...patch, updatedAt: now() };
-        presets.set(id, next);
+        put('presets', presets, id, next);
         changed();
         return Promise.resolve(next);
       },
       softDelete: (id) => {
         const t = now();
-        presets.set(id, { ...need(presets, id), deletedAt: t, updatedAt: t });
+        put('presets', presets, id, { ...need(presets, id), deletedAt: t, updatedAt: t });
         changed();
         return Promise.resolve();
       },
@@ -211,23 +252,23 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
           updatedAt: t,
           deletedAt: null,
         };
-        notes.set(note.id, note);
+        put('notes', notes, note.id, note);
         const result = { note, cards: reconcile(note, specs) };
         changed();
         return Promise.resolve(result);
       },
       update: (id, patch, specs) => {
         const note = { ...need(notes, id), ...patch, updatedAt: now() };
-        notes.set(id, note);
+        put('notes', notes, id, note);
         const result = { note, cards: reconcile(note, specs) };
         changed();
         return Promise.resolve(result);
       },
       softDelete: (id) => {
         const t = now();
-        notes.set(id, { ...need(notes, id), deletedAt: t, updatedAt: t });
+        put('notes', notes, id, { ...need(notes, id), deletedAt: t, updatedAt: t });
         for (const c of live(cards)) {
-          if (c.noteId === id) cards.set(c.id, { ...c, deletedAt: t, updatedAt: t });
+          if (c.noteId === id) put('cards', cards, c.id, { ...c, deletedAt: t, updatedAt: t });
         }
         changed();
         return Promise.resolve();
@@ -239,13 +280,13 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         Promise.resolve(live(cards).filter((c) => noteIds.includes(c.noteId))),
       update: (id, patch) => {
         const next = { ...need(cards, id), ...patch, updatedAt: now() };
-        cards.set(id, next);
+        put('cards', cards, id, next);
         changed();
         return Promise.resolve(next);
       },
       setSchedule: (id, schedule) => {
         const next = { ...need(cards, id), schedule, updatedAt: now() };
-        cards.set(id, next);
+        put('cards', cards, id, next);
         changed();
         return Promise.resolve(next);
       },
@@ -282,14 +323,17 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         const card = cards.get(log.cardId);
         if (!card) return Promise.resolve('gone' as const);
         const fresh = !logs.has(log.id);
-        if (fresh) logs.set(log.id, log);
+        if (fresh) {
+          logs.set(log.id, log);
+          ledger.stampLog(log);
+        }
         const note = notes.get(card.noteId);
         if (card.deletedAt !== null || !note || note.deletedAt !== null) {
           if (fresh) changed();
           return Promise.resolve('gone' as const);
         }
         if (scheduleEquals(card.schedule, expectedBefore)) {
-          cards.set(card.id, { ...card, schedule: after, updatedAt: now() });
+          put('cards', cards, card.id, { ...card, schedule: after, updatedAt: now() });
           changed();
           return Promise.resolve('ok' as const);
         }
@@ -327,7 +371,7 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
           updatedAt: t,
           deletedAt: null,
         };
-        sources.set(s.id, s);
+        put('sources', sources, s.id, s);
         changed();
         return Promise.resolve(s);
       },
@@ -335,7 +379,7 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         const cur = getLive(sources, id);
         if (!cur) return Promise.reject(new Error(`not found: ${id}`));
         const next = { ...cur, ...patch, updatedAt: now() };
-        sources.set(id, next);
+        put('sources', sources, id, next);
         changed();
         return Promise.resolve(next);
       },
@@ -343,7 +387,7 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         const cur = getLive(sources, id);
         if (!cur) return Promise.reject(new Error(`not found: ${id}`));
         const t = now();
-        sources.set(id, { ...cur, deletedAt: t, updatedAt: t });
+        put('sources', sources, id, { ...cur, deletedAt: t, updatedAt: t });
         changed();
         return Promise.resolve();
       },
@@ -357,17 +401,80 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
         if (known) return Promise.resolve(known);
         const t = now();
         const m: Media = { ...meta, createdAt: t, updatedAt: t, deletedAt: null };
-        media.set(m.id, m);
+        put('media', media, m.id, m);
         mediaBlobs.set(m.id, blob);
+        blobHashes.set(m.id, m.hash);
+        enqueueUpload(m.hash, m.id, 'pending');
         changed();
         return Promise.resolve(m);
       },
+      getBlobHash: (id) => Promise.resolve(blobHashes.get(id)),
+      putBlob: (id, hash, blob) => {
+        const rec = media.get(id);
+        if (!rec || rec.hash !== hash) return Promise.resolve('stale' as const);
+        if (blobHashes.get(id) === hash && mediaBlobs.has(id)) {
+          return Promise.resolve('unchanged' as const);
+        }
+        mediaBlobs.set(id, blob);
+        blobHashes.set(id, hash);
+        enqueueUpload(hash, id, 'done');
+        changed();
+        return Promise.resolve('stored' as const);
+      },
+      listMissingBlobs: (limit) =>
+        Promise.resolve(
+          live(media)
+            .filter((m) => blobHashes.get(m.id) !== m.hash)
+            .slice(0, limit)
+            .map((m) => ({ id: m.id, hash: m.hash })),
+        ),
+      listDueUploads: (at, limit) =>
+        Promise.resolve(
+          [...uploads.values()]
+            .filter((u) => u.state === 'pending' && u.nextAttemptAt <= at)
+            .sort((a, b) => a.nextAttemptAt - b.nextAttemptAt)
+            .slice(0, limit)
+            .map((u) => ({ hash: u.hash, mediaId: u.mediaId })),
+        ),
+      markUploaded: (hashes) => {
+        for (const h of hashes) {
+          const u = uploads.get(h);
+          if (u) uploads.set(h, { ...u, state: 'done' });
+        }
+        return Promise.resolve();
+      },
+      markUploadRetry: (hash, nextAttemptAt, error) => {
+        const u = uploads.get(hash);
+        if (u) {
+          uploads.set(hash, {
+            ...u,
+            state: 'pending',
+            attempts: u.attempts + 1,
+            nextAttemptAt,
+            lastError: error,
+          });
+        }
+        return Promise.resolve();
+      },
+      markUploadFailed: (hash, error) => {
+        const u = uploads.get(hash);
+        if (u)
+          uploads.set(hash, { ...u, state: 'failed', attempts: u.attempts + 1, lastError: error });
+        return Promise.resolve();
+      },
+      enqueueAllUploads: () => {
+        for (const [id, hash] of blobHashes) enqueueUpload(hash, id, 'pending');
+        return Promise.resolve();
+      },
+      getUpload: (hash) => Promise.resolve(uploads.get(hash)),
     },
     settings: {
       getUser: () => Promise.resolve(user),
       updateUser: (patch) => {
         return Promise.resolve().then(() => {
-          user = UserSettingsSchema.parse({ ...user, ...patch, updatedAt: now() });
+          const next = UserSettingsSchema.parse({ ...user, ...patch, updatedAt: now() });
+          ledger.stamp('settings', user, next);
+          user = next;
           changed();
           return user;
         });
@@ -424,21 +531,25 @@ export function createMemoryStore(clock: () => Date = () => new Date()): KarteiS
           return Promise.reject(toKarteiError(e));
         }
         // validated up front and map writes cannot fail: all or nothing
-        for (const p of parsed.presets ?? []) presets.set(p.id, p);
-        for (const s of parsed.sources ?? []) sources.set(s.id, s);
-        for (const d of parsed.decks ?? []) decks.set(d.id, d);
-        for (const n of parsed.notes ?? []) notes.set(n.id, n);
-        for (const c of parsed.cards ?? []) cards.set(c.id, c);
+        for (const p of parsed.presets ?? []) put('presets', presets, p.id, p);
+        for (const s of parsed.sources ?? []) put('sources', sources, s.id, s);
+        for (const d of parsed.decks ?? []) put('decks', decks, d.id, d);
+        for (const n of parsed.notes ?? []) put('notes', notes, n.id, n);
+        for (const c of parsed.cards ?? []) put('cards', cards, c.id, c);
         let logsAdded = 0;
         let logsSkipped = 0;
         for (const l of parsed.logs ?? []) {
           if (logs.has(l.id)) logsSkipped++;
           else {
             logs.set(l.id, l);
+            ledger.stampLog(l);
             logsAdded++;
           }
         }
-        if (parsed.settings) user = parsed.settings;
+        if (parsed.settings) {
+          ledger.stamp('settings', user, parsed.settings);
+          user = parsed.settings;
+        }
         changed();
         return Promise.resolve({ logsAdded, logsSkipped });
       },

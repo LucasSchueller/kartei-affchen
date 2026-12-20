@@ -1,8 +1,11 @@
+import { logger } from './errors/logger';
 import { registerSW } from 'virtual:pwa-register';
 
 export interface PwaHandle {
   /** Activates the waiting service worker and reloads. Call only on user request. */
   reload: () => void;
+  /** Asks the browser to look for a new service worker (a waiting one raises `onNeedRefresh`). */
+  checkForUpdate: () => void;
 }
 
 /**
@@ -10,6 +13,17 @@ export interface PwaHandle {
  * `onNeedRefresh` fires when a new version is waiting.
  */
 export function setupPwa(onNeedRefresh: () => void): PwaHandle {
-  const update = registerSW({ onNeedRefresh });
-  return { reload: () => void update(true) };
+  let registration: ServiceWorkerRegistration | undefined;
+  const update = registerSW({
+    onNeedRefresh,
+    onRegisteredSW: (_url, r) => {
+      registration = r;
+    },
+  });
+  return {
+    reload: () => void update(true),
+    checkForUpdate: () => {
+      registration?.update().catch((e: unknown) => logger.warn('update check failed', { err: e }));
+    },
+  };
 }

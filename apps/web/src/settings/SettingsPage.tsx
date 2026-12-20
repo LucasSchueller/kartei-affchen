@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import { AccountSection } from '../account/AccountSection';
 import { StoragePersistence } from '../offline/StoragePersistence';
+import { SyncSection } from '../sync/SyncSection';
 import { MascotToggle } from '../theme/mascot';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
@@ -24,6 +25,7 @@ export function SettingsPage() {
         <StoragePersistence />
       </div>
       <AccountSection />
+      <SyncSection />
       <h3 className="text-lg font-semibold">{t('settings.more')}</h3>
       <ul className="flex flex-col gap-2">
         <li>

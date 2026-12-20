@@ -7,7 +7,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkDatabase, createDb, withUser } from './client.js';
 import { migrationsFolder } from './migrate.js';
-import { RLS_EXEMPT } from './rls.js';
+import { RLS_EXEMPT, RLS_RIGHTS_EXCEPTIONS } from './rls.js';
 import { createTestDatabase, TEST_APP_PASSWORD, type TestDatabase } from './testing.js';
 
 const MIGRATION_COUNT = readdirSync(migrationsFolder).filter((f) => f.endsWith('.sql')).length;
@@ -285,7 +285,10 @@ describe('row level security and withUser', () => {
     expect(tables.map((t) => t.relname)).toContain('probe');
     for (const t of tables) {
       if (t.relname in RLS_EXEMPT) continue;
-      expect(t, t.relname).toMatchObject({ relrowsecurity: true, privs: 4 });
+      expect(t, t.relname).toMatchObject({
+        relrowsecurity: true,
+        privs: 4 - (RLS_RIGHTS_EXCEPTIONS[t.relname]?.length ?? 0),
+      });
       expect(t.policies, t.relname).toBeGreaterThanOrEqual(1);
     }
   });

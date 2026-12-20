@@ -1,0 +1,79 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSync } from './useSync';
+
+const STATUS_KEY = {
+  idle: 'sync.status.idle',
+  syncing: 'sync.status.syncing',
+  retrying: 'sync.status.retrying',
+  dataLoss: 'sync.status.dataLoss',
+  accountMismatch: 'sync.status.accountMismatch',
+  updateRequired: 'sync.status.updateRequired',
+  unauthorized: 'sync.status.unauthorized',
+  signedOut: 'sync.status.signedOut',
+} as const;
+
+const MEDIA_ISSUE_KEY = {
+  quota: 'sync.media.quota',
+  unauthorized: 'sync.media.unauthorized',
+  failed: 'sync.media.failed',
+} as const;
+
+/** Sync status in the settings: state, last success, open changes, error, manual sync. */
+export function SyncSection() {
+  const { t, i18n } = useTranslation();
+  const { engine, view, mediaIssue } = useSync();
+  const [busy, setBusy] = useState(false);
+  if (!engine || !view) return null;
+
+  const last = view.lastSuccessAt
+    ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(view.lastSuccessAt),
+      )
+    : null;
+  const syncNow = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      await engine.syncNow();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="ka-glass flex flex-col gap-2 p-4" data-testid="sync-section">
+      <h3 className="font-medium">{t('sync.title')}</h3>
+      <p role="status" className="text-sm">
+        {t(STATUS_KEY[view.status])}
+      </p>
+      <p className="text-sm text-muted">
+        {last ? t('sync.lastSync', { when: last }) : t('sync.neverSynced')}
+      </p>
+      {last === null && <p className="text-sm text-muted">{t('sync.firstHint')}</p>}
+      <p className="text-sm text-muted">{t('sync.pending', { count: view.pending })}</p>
+      {view.stuck > 0 && (
+        <p className="text-sm text-muted">{t('sync.stuck', { count: view.stuck })}</p>
+      )}
+      {view.lastError && view.failures > 0 && (
+        <p role="alert" className="text-sm text-danger">
+          {t('sync.error')}
+        </p>
+      )}
+      {mediaIssue && (
+        <p role="alert" className="text-sm text-danger" data-testid="media-issue">
+          {t(MEDIA_ISSUE_KEY[mediaIssue])}
+        </p>
+      )}
+      <div>
+        <button
+          type="button"
+          className="ka-btn ka-btn--secondary"
+          disabled={busy || view.status === 'syncing'}
+          onClick={() => void syncNow()}
+        >
+          {t('sync.now')}
+        </button>
+      </div>
+    </div>
+  );
+}

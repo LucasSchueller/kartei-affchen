@@ -50,12 +50,21 @@ importers:
       '@kartei/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@kartei/db':
         specifier: workspace:*
         version: link:../../packages/db
       '@kartei/log':
         specifier: workspace:*
         version: link:../../packages/log
+      '@kartei/sync-protocol':
+        specifier: workspace:*
+        version: link:../../packages/sync-protocol
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(@types/sql.js@1.16.1)(kysely@0.29.9)(pg@8.23.1)(sql.js@1.17.0)
       hono:
         specifier: ^4.13.23
         version: 4.13.23
@@ -63,12 +72,12 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@kartei/sync-client':
+        specifier: workspace:*
+        version: link:../../packages/sync-client
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
-      drizzle-orm:
-        specifier: ^0.45.4
-        version: 0.45.4(@types/pg@8.23.1)(@types/sql.js@1.16.1)(kysely@0.29.9)(pg@8.23.1)(sql.js@1.17.0)
 
   apps/web:
     dependencies:
@@ -111,6 +120,12 @@ importers:
       '@kartei/storage-dexie':
         specifier: workspace:*
         version: link:../../packages/storage-dexie
+      '@kartei/sync-client':
+        specifier: workspace:*
+        version: link:../../packages/sync-client
+      '@kartei/sync-protocol':
+        specifier: workspace:*
+        version: link:../../packages/sync-protocol
       '@kartei/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -304,6 +319,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@kartei/sync-protocol':
+        specifier: workspace:*
+        version: link:../sync-protocol
       fractional-indexing:
         specifier: ^4.0.0
         version: 4.0.0
@@ -420,6 +438,9 @@ importers:
       '@kartei/core':
         specifier: workspace:*
         version: link:../core
+      '@kartei/sync-protocol':
+        specifier: workspace:*
+        version: link:../sync-protocol
       dexie:
         specifier: ~4.4.7
         version: 4.4.7
@@ -428,9 +449,28 @@ importers:
         specifier: ~6.2.9
         version: 6.2.9
 
-  packages/sync-client: {}
+  packages/sync-client:
+    dependencies:
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kartei/sync-protocol':
+        specifier: workspace:*
+        version: link:../sync-protocol
+    devDependencies:
+      '@kartei/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
 
-  packages/sync-protocol: {}
+  packages/sync-protocol:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
 
   packages/ui:
     dependencies:
