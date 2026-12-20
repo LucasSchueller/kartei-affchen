@@ -82,6 +82,12 @@ export const MIGRATIONS: readonly Migration[] = [
       }
     },
   },
+  {
+    // ADR 0019 section 1: back references of links are read by target. Only an index is added
+    // (the tables exist since version 1); no data migration.
+    version: 5,
+    stores: { links: 'id, fromNoteId, to.noteId, to.deckId, to.tag' },
+  },
 ];
 
 /** Registers all versions on a Dexie instance. */

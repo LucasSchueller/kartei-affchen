@@ -25,11 +25,6 @@ export function describeKarteiStoreContract(
     sync?: boolean;
     /** Required with `sync`: writes a deck without stamping field clocks. */
     writeUnstamped?: (store: KarteiStore, deck: Deck) => Promise<void>;
-    /**
-     * Skips the tests of the learning-feature repositories (glossaries, glossary entries, links,
-     * exams, day plans; ADR 0019). Only for a store that does not implement them yet.
-     */
-    skipLearningRepos?: boolean;
   } = {},
 ): void {
   describe('KarteiStore contract', () => {
@@ -41,12 +36,10 @@ export function describeKarteiStoreContract(
 
     if (options.sync) {
       if (!options.writeUnstamped) throw new Error('sync contract needs writeUnstamped');
-      describeSyncContract(() => store, options.writeUnstamped, {
-        learning: !options.skipLearningRepos,
-      });
+      describeSyncContract(() => store, options.writeUnstamped, { learning: true });
     }
 
-    if (!options.skipLearningRepos) describeLearningRepos(() => store);
+    describeLearningRepos(() => store);
 
     describe('decks', () => {
       it('creates, gets and lists decks with managed fields', async () => {

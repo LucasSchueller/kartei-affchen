@@ -8,7 +8,12 @@ import {
 } from '@kartei/sync-protocol';
 import {
   CardSchema,
+  DayPlanSchema,
   DeckSchema,
+  ExamSchema,
+  GlossaryEntrySchema,
+  GlossarySchema,
+  LinkSchema,
   MediaSchema,
   NoteSchema,
   PresetSchema,
@@ -46,6 +51,11 @@ const SCHEMAS: Partial<Record<SyncedTable, { safeParse(v: unknown): SafeResult }
   notes: NoteSchema,
   cards: CardSchema,
   sources: SourceSchema,
+  links: LinkSchema,
+  glossaries: GlossarySchema,
+  glossaryEntries: GlossaryEntrySchema,
+  exams: ExamSchema,
+  dayPlans: DayPlanSchema,
   media: MediaSchema,
   settings: UserSettingsSchema,
 };
@@ -56,8 +66,13 @@ const TABLE_ORDER: readonly SyncedTable[] = [
   'presets',
   'sources',
   'decks',
+  'glossaries',
   'notes',
   'cards',
+  'glossaryEntries',
+  'links',
+  'exams',
+  'dayPlans',
   'media',
 ];
 
@@ -324,6 +339,11 @@ export function createLedger(o: LedgerOptions): {
         notes: db.notes,
         cards: db.cards,
         sources: db.sources,
+        links: db.links,
+        glossaries: db.glossaries,
+        glossaryEntries: db.glossaryEntries,
+        exams: db.exams,
+        dayPlans: db.dayPlans,
         media: db.media,
       }) as Partial<Record<SyncedTable, unknown>>
     )[t] as Table<Rec, string> | undefined;
