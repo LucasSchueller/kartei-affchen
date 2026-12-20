@@ -55,7 +55,7 @@ async function signIn(
   await page.goto('/anmelden');
   await page.getByLabel('E-Mail-Adresse').fill(email);
   await page.getByLabel('Passwort', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   if (expectSuccess) await expect(page).toHaveURL(/\/einstellungen$/);
 }
 
@@ -118,12 +118,13 @@ test('accounts: invite, register, sign in, see users, sign out everywhere, delet
     melli.watch.expectFailedRequest = true;
     await melli.page.getByRole('button', { name: 'Auf allen Geräten abmelden' }).click();
     await expect(melli.page.getByRole('link', { name: /^Anmelden/ })).toBeVisible();
-    melli.watch.expectFailedRequest = false;
 
+    // Reads still in flight from the account page may answer 401 after the revocation.
     await melli.page.goto('/decks');
     await expect(
       melli.page.getByRole('link', { name: 'Lokaler Stapel', exact: true }),
     ).toBeVisible();
+    melli.watch.expectFailedRequest = false;
   });
 
   await test.step('the account is deleted and the old credentials stop working', async () => {

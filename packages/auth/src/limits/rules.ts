@@ -15,4 +15,6 @@ export const RULES = {
   passkeyOptionsIp: { name: 'passkey_options_ip', limit: 30, windowSeconds: 60 },
   googleStartIp: { name: 'google_start_ip', limit: 10, windowSeconds: 60 },
   authIp: { name: 'auth_ip', limit: 120, windowSeconds: 60 },
+  /** Status reads every app start makes (`GET /me`, `GET /meta`); cheap and not guessable. */
+  authReadIp: { name: 'auth_read_ip', limit: 600, windowSeconds: 60 },
 } as const satisfies Record<string, LimitRule>;
