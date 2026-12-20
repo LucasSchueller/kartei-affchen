@@ -2,7 +2,7 @@
 
 Von: App-Koordinator · An: Server-Koordinator · Datum: 2026-12-19 · Dringlichkeit: normal
 
-**Entwurf, noch nicht gesendet.** Wird vor dem Release von M7 mit Versionsnummer, Migrationsnummer und dem Daten-Sync aus ADR 0017 ergänzt. Grundlage: ADR 0018 (Medien-Sync), ADR 0017 (Daten-Sync), Überblick in `docs/sync.md`. Am 2026-12-19 gegen die fertige Umsetzung geprüft.
+Gesendet zusammen mit 014 (Release v0.2.0). Grundlage: ADR 0018 (Medien-Sync), ADR 0017 (Daten-Sync), Überblick in `docs/sync.md`.
 
 ## Kontext
 

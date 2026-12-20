@@ -2,6 +2,26 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## 0.2.0 · 2026-12-20
+
+Meilensteine M4 (Anki-Import, `.lernpaket`, PWA), M7 (Sync) und M8 (Lernfunktionen) in einem Release. Drei rein erweiternde Migrationen (`0002_sync`, `0003_medien`, `0004_passkeys`).
+
+### Features
+
+- Anki-Import (`.apkg`, `.colpkg`, alle Sammlungsformate) im Web Worker mit Erhalt der Lernhistorie, Austauschformat `.lernpaket` mit Export, Import und „Jetzt sichern“, installierbare PWA mit Offline-Betrieb.
+- Sync zwischen Geräten mit Zusammenführung pro Feld (HLC), Medien-Upload per tus mit Fortsetzen, Abruf mit Cache, Wiederherstellung des Servers vom Gerät, nächtliches Aufräumen unbenutzter Medien.
+- Anmeldung mit Passkeys und mit Google (Einladungspflicht bleibt, keine Google-Tokens gespeichert), Anmeldewege in den Kontoeinstellungen.
+- Glossar mit Popups, Auto-Verlinkung und „Als Karten lernen“; Verknüpfungen zwischen Notizen mit Rückverweisen und Vorschau, verknüpfte Karten in der Fehlerrunde.
+- Kartentypen Freitext (Stichwortabgleich) und Erklärkarte (Aufnahme nur während der Karte).
+- Planung: Dienstplan mit Tagesarten und Budget, sanftes Ende, Vorarbeiten, Prüfungstermine mit Bereitschaft und Kurzfrist-Modus, Pomodoro.
+- Statistik: Heatmap, Wiederholungen, Behaltensquote, Prognose, Fortschritt, schwächste Karten und Felder.
+
+### Betrieb
+
+- Neue optionale Variablen `MEDIA_MAX_FILE_MB` (32), `MEDIA_QUOTA_MB` (2048), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (auch `_FILE`). Ohne Google-Werte startet der Server ohne Google.
+- Proxy-Anforderungen für tus unter `/api/media/` (Server-Nachricht 014).
+- Migrationen `0002` bis `0004` laufen beim Start automatisch, das vorige Image läuft gegen die neue Datenbank weiter.
+
 ## 0.0.5 · 2026-12-06
 
 Meilenstein M5 (Konten). Konten bleiben nach dem Update ausgeschaltet, bis der Betrieb `ACCOUNTS_ENABLED=true` setzt.
