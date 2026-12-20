@@ -155,7 +155,17 @@ describe('scenario 12: large upload resumes after a dropped connection', () => {
 
       const fifth = items[4]!;
       const userDir = path.join(dir, user.id);
-      const partialSize = (await stat(path.join(userDir, '.partial', fifth.hash))).size;
+      // The client gives up as soon as the connection drops, but the server may still be writing
+      // bytes it already received. Wait until the partial file stops growing: the file size is
+      // the only truth for the offset (ADR 0018 section 2).
+      const partialFile = path.join(userDir, '.partial', fifth.hash);
+      let partialSize = (await stat(partialFile)).size;
+      for (let i = 0; i < 100; i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        const next = (await stat(partialFile)).size;
+        if (next === partialSize) break;
+        partialSize = next;
+      }
       const headRes = await fetch(`${base}/api/media/uploads/${fifth.hash}`, {
         method: 'HEAD',
         headers: {
