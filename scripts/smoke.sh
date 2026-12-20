@@ -71,8 +71,11 @@ case "$invite_link" in
   *) echo "dist/cli.js invite: unexpected output (not an invitation link)" >&2; exit 1 ;;
 esac
 
+# Eigene Einladung für e2e/passkeys.spec.ts (virtueller WebAuthn-Authenticator).
+passkey_invite="$("${compose[@]}" exec -T app node dist/cli.js invite passkey@example.test)"
+
 # E2E_BASE_URL muss zum Origin von BASE_URL (compose.ci.yaml) passen, sonst greift der CSRF-Schutz.
-E2E_BASE_URL="http://localhost:3000" E2E_ADMIN_INVITE="$invite_link" \
+E2E_BASE_URL="http://localhost:3000" E2E_ADMIN_INVITE="$invite_link" E2E_PASSKEY_INVITE="$passkey_invite" \
   E2E_EXPECT_VERSION="$e2e_version" pnpm test:e2e
 
 # Zweiter Start: die Migrationen müssen erneut fehlerfrei laufen.

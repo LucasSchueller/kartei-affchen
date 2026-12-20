@@ -10,7 +10,28 @@ export interface AuthUser {
 export interface ServerInfo {
   registrationMode: 'invite' | 'open';
   mail: boolean;
+  /** Google sign-in is configured on the server (ADR 0020). Absent on older servers. */
+  google?: boolean;
+  /** The server accepts passkeys. Absent on older servers. */
+  passkeys?: boolean;
 }
+
+export interface PasskeyView {
+  id: string;
+  name: string;
+  createdAt: string;
+  deviceType: string;
+  backedUp: boolean;
+}
+
+/** `GET /api/auth/methods`: every way this account can sign in. */
+export interface MethodsView {
+  password: boolean;
+  google: { linked: boolean; email?: string };
+  passkeys: PasskeyView[];
+}
+
+export type GoogleMode = 'signIn' | 'register' | 'link';
 
 export interface SessionDevice {
   browser: string | null;
@@ -72,7 +93,11 @@ export type AuthErrorCode =
   | 'weak_password'
   | 'token_invalid'
   | 'mail_unavailable'
-  | 'auth_unconfigured';
+  | 'auth_unconfigured'
+  | 'REAUTH_REQUIRED'
+  | 'LAST_METHOD'
+  | 'password_set'
+  | 'not_found';
 
 /** Outcome of a call: success, a server answer with an error, or no answer at all (offline). */
 export type ApiResult<T> =
@@ -89,6 +114,7 @@ export type ApiResult<T> =
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 const TIMEOUT_MS = 8000;
+const BA = '/api/auth/ba';
 
 async function call<T>(
   fetchFn: FetchLike,
@@ -150,6 +176,27 @@ export interface AuthApi {
   changePassword(currentPassword: string, newPassword: string): Promise<ApiResult<null>>;
   updateProfile(name: string): Promise<ApiResult<{ user: AuthUser }>>;
   deleteAccount(password: string): Promise<ApiResult<null>>;
+  /** `GET /api/auth/meta`: what the server offers (Google, passkeys). */
+  meta(): Promise<ApiResult<ServerInfo>>;
+  methods(): Promise<ApiResult<MethodsView>>;
+  renamePasskey(id: string, name: string): Promise<ApiResult<null>>;
+  deletePasskey(id: string): Promise<ApiResult<null>>;
+  /** Returns the address Google's sign-in page lives at; the caller navigates there. */
+  googleStart(input: {
+    mode: GoogleMode;
+    invitationToken?: string;
+    returnTo?: string;
+  }): Promise<ApiResult<{ url: string }>>;
+  googleUnlink(): Promise<ApiResult<null>>;
+  /** For accounts without a password (created through Google or a passkey). */
+  setPassword(newPassword: string): Promise<ApiResult<null>>;
+  /** Confirms the password and gets a fresh session (answer to `403 REAUTH_REQUIRED`). */
+  reauth(password: string): Promise<ApiResult<{ user: AuthUser }>>;
+  /** WebAuthn steps (request and answer of the browser's ceremony, ADR 0020 section 2). */
+  passkeyRegisterOptions(): Promise<ApiResult<unknown>>;
+  passkeyVerifyRegistration(response: unknown, name: string | null): Promise<ApiResult<unknown>>;
+  passkeyAuthOptions(): Promise<ApiResult<unknown>>;
+  passkeyVerifyAuthentication(response: unknown): Promise<ApiResult<unknown>>;
   /** Admin area (`/api/admin/*`, contract in docs/plan/m5.md). */
   admin: {
     invitations(): Promise<ApiResult<{ invitations: InvitationView[] }>>;
@@ -187,6 +234,28 @@ export function createAuthApi(fetchFn: FetchLike = (i, init) => fetch(i, init)):
       call(fetchFn, 'POST', '/api/auth/password/change', { currentPassword, newPassword }),
     updateProfile: (name) => call(fetchFn, 'PATCH', '/api/auth/profile', { name }, true),
     deleteAccount: (password) => call(fetchFn, 'POST', '/api/auth/delete-account', { password }),
+    meta: () => call(fetchFn, 'GET', '/api/auth/meta', undefined, true),
+    methods: () => call(fetchFn, 'GET', '/api/auth/methods', undefined, true),
+    renamePasskey: (id, name) => call(fetchFn, 'POST', '/api/auth/passkeys/rename', { id, name }),
+    deletePasskey: (id) => call(fetchFn, 'POST', '/api/auth/passkeys/delete', { id }),
+    googleStart: (input) => call(fetchFn, 'POST', '/api/auth/google/start', input, true),
+    googleUnlink: () => call(fetchFn, 'POST', '/api/auth/google/unlink'),
+    setPassword: (newPassword) => call(fetchFn, 'POST', '/api/auth/password/set', { newPassword }),
+    reauth: (password) => call(fetchFn, 'POST', '/api/auth/reauth', { password }, true),
+    passkeyRegisterOptions: () =>
+      call(fetchFn, 'GET', `${BA}/passkey/generate-register-options`, undefined, true),
+    passkeyVerifyRegistration: (response, name) =>
+      call(
+        fetchFn,
+        'POST',
+        `${BA}/passkey/verify-registration`,
+        name === null ? { response } : { response, name },
+        true,
+      ),
+    passkeyAuthOptions: () =>
+      call(fetchFn, 'GET', `${BA}/passkey/generate-authenticate-options`, undefined, true),
+    passkeyVerifyAuthentication: (response) =>
+      call(fetchFn, 'POST', `${BA}/passkey/verify-authentication`, { response }, true),
     admin: {
       invitations: () => call(fetchFn, 'GET', '/api/admin/invitations', undefined, true),
       invite: (email) => call(fetchFn, 'POST', '/api/admin/invitations', { email }, true),

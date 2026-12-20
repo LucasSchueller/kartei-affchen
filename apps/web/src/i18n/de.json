@@ -721,7 +721,11 @@
       "title": "Anmelden",
       "hint": "Optional. Zum Lernen brauchst du kein Konto.",
       "submit": "Anmelden",
-      "forgot": "Passwort vergessen?"
+      "forgot": "Passwort vergessen?",
+      "or": "oder mit Adresse und Passwort",
+      "passkey": "Mit Passkey anmelden",
+      "google": "Mit Google anmelden",
+      "passkeyBusy": "Passkey wird geprüft …"
     },
     "invitation": {
       "title": "Einladung annehmen",
@@ -730,7 +734,13 @@
       "submit": "Konto anlegen",
       "done": "Dein Konto ist angelegt, du bist angemeldet.",
       "installedHint": "Nutzt du die installierte App auf dem Home-Bildschirm, melde dich dort einmal mit deinen Daten an. Sie teilt sich die Anmeldung nicht mit dem Browser.",
-      "toDecks": "Zu den Stapeln"
+      "toDecks": "Zu den Stapeln",
+      "google": "Mit Google registrieren",
+      "googleHint": "Nutze das Google-Konto zu {{email}}.",
+      "or": "oder mit Passwort",
+      "passkeyOffer": "Du kannst jetzt einen Passkey hinzufügen und dich künftig ohne Passwort anmelden.",
+      "passkeyAdd": "Passkey hinzufügen",
+      "passkeyAdded": "Passkey hinzugefügt."
     },
     "forgot": {
       "title": "Passwort vergessen",
@@ -765,7 +775,28 @@
       "csrf": "Anmeldung von dieser Adresse aus nicht möglich. Bitte die App über die offizielle Adresse öffnen.",
       "unknown": "Das hat nicht geklappt. Bitte versuche es später noch einmal.",
       "forbidden": "Dafür fehlt die Berechtigung.",
-      "unauthorized": "Du bist nicht mehr angemeldet."
+      "unauthorized": "Du bist nicht mehr angemeldet.",
+      "REAUTH_REQUIRED": "Bitte bestätige zuerst, dass du es bist.",
+      "LAST_METHOD": "Das ist dein letzter Anmeldeweg. Lege zuerst einen anderen fest (Passwort, Passkey oder Google), sonst könntest du dich nicht mehr anmelden.",
+      "password_set": "Du hast schon ein Passwort. Nutze „Passwort ändern“.",
+      "not_found": "Das gibt es nicht mehr. Bitte lade die Seite neu.",
+      "passkey_failed": "Der Passkey konnte nicht bestätigt werden. Bitte versuche es noch einmal.",
+      "passkey_browser": "Dieses Gerät oder dieser Browser konnte keinen Passkey verwenden.",
+      "passkey_duplicate": "Dieser Passkey ist für dein Konto schon hinterlegt.",
+      "passkey_unsupported": "Dieser Browser unterstützt keine Passkeys.",
+      "oauth": {
+        "invitation_required": "Für neue Konten brauchst du eine Einladung. Öffne den Link aus deiner Einladung.",
+        "invitation_email_mismatch": "Diese Einladung gilt für eine andere Adresse. Nimm das Google-Konto mit der eingeladenen Adresse.",
+        "email_not_verified": "Google hat diese Adresse nicht als bestätigt gemeldet. Bitte bestätige sie bei Google.",
+        "invitation_invalid": "Diese Einladung ist nicht mehr gültig. Bitte öffne den Link noch einmal oder lass dir eine neue schicken.",
+        "link_session_changed": "Du hast dich währenddessen neu angemeldet. Bitte starte das Verknüpfen noch einmal.",
+        "account_already_linked_to_different_user": "Dieses Google-Konto gehört schon zu einem anderen Konto.",
+        "unable_to_link_account": "Google konnte nicht verknüpft werden. Das Google-Konto muss dieselbe, bestätigte Adresse haben wie dein Konto.",
+        "access_denied": "Die Anmeldung bei Google wurde abgebrochen.",
+        "state_mismatch": "Die Anmeldung bei Google ist abgelaufen. Bitte starte sie noch einmal.",
+        "please_restart_the_process": "Die Anmeldung bei Google ist abgelaufen. Bitte starte sie noch einmal.",
+        "unknown": "Die Anmeldung mit Google hat nicht geklappt. Bitte versuche es noch einmal."
+      }
     },
     "manage": "Konto verwalten",
     "manageHint": "Name, Passwort, Geräte und Löschen",
@@ -816,6 +847,60 @@
         "done": "Dein Konto ist gelöscht. Die Daten auf diesem Gerät sind erhalten.",
         "doneWiped": "Dein Konto und alle Daten auf diesem Gerät sind gelöscht.",
         "restart": "Neu starten"
+      },
+      "methods": {
+        "title": "Anmeldewege",
+        "intro": "So kannst du dich anmelden. Mindestens ein Weg bleibt immer erhalten.",
+        "unavailable": "Die Anmeldewege lassen sich gerade nicht laden.",
+        "passkeys": {
+          "title": "Passkeys",
+          "intro": "Mit einem Passkey meldest du dich per Fingerabdruck, Gesichtserkennung oder Gerätecode an, ganz ohne Passwort.",
+          "empty": "Noch kein Passkey hinterlegt.",
+          "addedOn": "Hinzugefügt am {{date}}",
+          "synced": "Wird mit deinem Konto beim Gerätehersteller gesichert",
+          "deviceBound": "Nur auf diesem Gerät",
+          "nameLabel": "Name des neuen Passkeys (optional)",
+          "namePlaceholder": "z. B. Laptop",
+          "add": "Passkey hinzufügen",
+          "added": "Passkey hinzugefügt.",
+          "rename": "Umbenennen",
+          "renameNamed": "Umbenennen: {{name}}",
+          "renameLabel": "Neuer Name",
+          "renameSave": "Namen speichern",
+          "renamed": "Name gespeichert.",
+          "remove": "Entfernen",
+          "removeNamed": "Entfernen: {{name}}",
+          "removed": "Passkey entfernt.",
+          "unsupported": "Dieser Browser unterstützt keine Passkeys.",
+          "cancel": "Abbrechen"
+        },
+        "google": {
+          "title": "Google",
+          "linked": "Verknüpft mit {{email}}",
+          "linkedNoEmail": "Verknüpft",
+          "notLinked": "Nicht verknüpft. Die Adresse des Google-Kontos muss deiner Adresse entsprechen.",
+          "link": "Mit Google verknüpfen",
+          "unlink": "Verknüpfung trennen",
+          "unlinked": "Google ist getrennt.",
+          "redirecting": "Weiter zu Google …"
+        },
+        "password": {
+          "title": "Passwort",
+          "none": "Du hast noch kein Passwort. Lege eines fest, um dich auch mit Adresse und Passwort anzumelden.",
+          "setTitle": "Passwort festlegen",
+          "set": "Passwort festlegen",
+          "setDone": "Passwort festgelegt."
+        }
+      },
+      "reauth": {
+        "title": "Bitte bestätige, dass du es bist",
+        "intro": "Für diese Änderung brauchen wir eine frische Bestätigung.",
+        "password": "Dein Passwort",
+        "submit": "Bestätigen",
+        "passkey": "Mit Passkey bestätigen",
+        "cancel": "Abbrechen",
+        "wrongPassword": "Das Passwort stimmt nicht.",
+        "signInAgain": "Melde dich neu an (zum Beispiel mit Google) und versuche es dann noch einmal."
       }
     }
   },

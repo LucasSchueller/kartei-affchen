@@ -18,7 +18,40 @@ const KNOWN = new Set([
   'forbidden',
   'unauthorized',
   'csrf',
+  'REAUTH_REQUIRED',
+  'LAST_METHOD',
+  'password_set',
+  'not_found',
 ]);
+
+/** Better Auth's passkey codes that all mean "the passkey ceremony did not work". */
+const PASSKEY_FAILED = new Set([
+  'AUTHENTICATION_FAILED',
+  'CHALLENGE_NOT_FOUND',
+  'FAILED_TO_VERIFY_REGISTRATION',
+  'PASSKEY_NOT_FOUND',
+]);
+
+/** `?error=` values the server and Better Auth send back from Google (text under `account.errors.oauth.*`). */
+const OAUTH_ERRORS = new Set([
+  'invitation_required',
+  'invitation_email_mismatch',
+  'email_not_verified',
+  'invitation_invalid',
+  'link_session_changed',
+  'account_already_linked_to_different_user',
+  'unable_to_link_account',
+  'access_denied',
+  'state_mismatch',
+  'please_restart_the_process',
+]);
+
+/** Text for the error code Google's round trip came back with. Unknown codes get a calm default. */
+export function oauthErrorText(t: TFunction, code: string): string {
+  return OAUTH_ERRORS.has(code)
+    ? t(`account.errors.oauth.${code}`)
+    : t('account.errors.oauth.unknown');
+}
 
 /**
  * Text for a failed call. A missing answer is not an error but "not possible right now"
@@ -37,6 +70,7 @@ export function failureText(
       });
     }
   }
+  if (PASSKEY_FAILED.has(result.error)) return t('account.errors.passkey_failed');
   return KNOWN.has(result.error)
     ? t(`account.errors.${result.error}`)
     : t('account.errors.unknown');
