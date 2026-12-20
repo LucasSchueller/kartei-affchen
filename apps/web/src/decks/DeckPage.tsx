@@ -9,6 +9,7 @@ import { useStore } from '../store/StoreProvider';
 import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
 import { DeckSettingsPanel } from '../presets/DeckSettingsPanel';
+import { ExamHint } from '../exams/ExamHint';
 
 function summaryOf(note: Note): string | undefined {
   const def = cardTypeRegistry.get(note.type);
@@ -127,6 +128,7 @@ export function DeckPage() {
               {t('note.saveError')}
             </p>
           )}
+          <ExamHint deckId={deckId} />
           <DeckSettingsPanel deckId={deckId} />
           {items.length === 0 && <p>{t('note.empty')}</p>}
           {items.length > 0 && (

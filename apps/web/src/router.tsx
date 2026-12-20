@@ -21,6 +21,8 @@ import { EditNotePage, NewNotePage } from './notes/NoteEditorPage';
 import { PresetPage } from './presets/PresetPage';
 import { PresetsPage } from './presets/PresetsPage';
 import { StudyPage } from './study/StudyPage';
+import { PlanningPage } from './planning/PlanningPage';
+import { ExamsPage } from './exams/ExamsPage';
 import { SourcesPage } from './sources/SourcesPage';
 import { ForgotPasswordPage } from './account/ForgotPasswordPage';
 import { InvitationPage } from './account/InvitationPage';
@@ -59,6 +61,10 @@ function RootLayout() {
           <Link to="/decks" className="ka-tabbar__item">
             <Icon name="stacks" />
             {t('nav.decks')}
+          </Link>
+          <Link to="/planung" className="ka-tabbar__item">
+            <Icon name="listChecks" />
+            {t('nav.planning')}
           </Link>
           <Link to="/einstellungen" className="ka-tabbar__item">
             <Icon name="settings" />
@@ -108,10 +114,17 @@ const editNoteRoute = createRoute({
 const studyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/study/$deckId',
-  validateSearch: (search: Record<string, unknown>): { selection?: 'all' | 'mistakes' } =>
-    search['selection'] === 'all' || search['selection'] === 'mistakes'
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { selection?: 'all' | 'mistakes'; list?: string } => ({
+    ...(search['selection'] === 'all' || search['selection'] === 'mistakes'
       ? { selection: search['selection'] }
-      : {},
+      : {}),
+    // Card list of a planned session, `exam:` or `prework:` plus id or date (ADR 0019 sections 5 and 6).
+    ...(typeof search['list'] === 'string' && /^(exam|prework):[\w-]+$/.test(search['list'])
+      ? { list: search['list'] }
+      : {}),
+  }),
   component: bounded.StudyPage,
 });
 
@@ -149,6 +162,18 @@ const presetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets/$presetId',
   component: PresetPage,
+});
+
+const planningRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/planung',
+  component: withBoundary('planning', PlanningPage),
+});
+
+const examsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/pruefungen',
+  component: withBoundary('exams', ExamsPage),
 });
 
 const accountRoutes = (
@@ -209,6 +234,8 @@ const routeTree = rootRoute.addChildren([
   sourcesRoute,
   presetsRoute,
   presetRoute,
+  planningRoute,
+  examsRoute,
 ]);
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */

@@ -556,7 +556,9 @@
       "steps": "Lernschritte bestehen aus Zahl und Einheit, zum Beispiel 1m, 10m, 1d (m = Minuten, h = Stunden, d = Tage).",
       "stepsEmpty": "Mindestens ein Lernschritt ist nötig.",
       "invalid": "Dieser Wert ist nicht erlaubt.",
-      "nameRequired": "Der Name darf nicht leer sein."
+      "nameRequired": "Der Name darf nicht leer sein.",
+      "timerWork": "Die Lernzeit muss eine ganze Zahl zwischen 5 und 120 Minuten sein.",
+      "timerBreak": "Die Pause muss eine ganze Zahl zwischen 1 und 60 Minuten sein."
     },
     "field": {
       "selection": {
@@ -633,6 +635,12 @@
       "orderDue": {
         "label": "Reihenfolge bei fälligen Karten",
         "hint": "Gilt nur für „Fällige Karten“. Gemischt nach Fälligkeit hilft beim täglichen Lernen, weil ähnliche Karten nicht in Blöcken kommen. Ganze Durchgänge behalten die Reihenfolge oben."
+      },
+      "timer": {
+        "label": "Lernzeit mit Pausen (Pomodoro)",
+        "work": "Lernzeit in Minuten ({{min}} bis {{max}})",
+        "break": "Pause in Minuten ({{min}} bis {{max}})",
+        "hint": "Nach der Lernzeit wird die aktuelle Karte noch zu Ende bewertet, dann beginnt eine Pause. Vorschlag: 50 Minuten lernen, 20 Minuten Pause."
       }
     },
     "option": {
@@ -686,7 +694,8 @@
   "nav": {
     "label": "Hauptnavigation",
     "decks": "Stapel",
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "planning": "Planung"
   },
   "settings": {
     "title": "Einstellungen",
@@ -1280,6 +1289,130 @@
       "notEmpty": "Dieses Konto enthält schon Daten. Übernehmen geht nur bei einem leeren Konto.",
       "notSaved": "Die Sicherung wurde nicht gespeichert, deshalb wurde nichts gelöscht.",
       "failed": "Das hat gerade nicht geklappt, es wurde nichts gelöscht. Bitte versuche es noch einmal."
+    }
+  },
+  "dayKind": {
+    "normal": "Normaler Tag",
+    "short": "Wenig Zeit",
+    "free": "Frei",
+    "none": "Kein Lernen"
+  },
+  "planning": {
+    "title": "Planung",
+    "intro": "Sag dem Äffchen, wie viel Zeit du an welchem Tag hast. Es passt die neuen Karten daran an, ohne etwas zu verschieben.",
+    "toExams": "Prüfungen",
+    "error": "Das konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
+    "minutes_one": "{{count}} Minute",
+    "minutes_other": "{{count}} Minuten",
+    "minutesNone": "ohne Zeitgrenze",
+    "calendar": {
+      "prev": "Vorheriger Monat",
+      "next": "Nächster Monat",
+      "dayWithKind": "{{date}}, {{kind}}"
+    },
+    "pick": {
+      "title": "Tagesart für {{date}}",
+      "standard": "Standard (kein Eintrag)",
+      "hint": "Tipp auf einen Tag, um seine Tagesart zu wählen."
+    },
+    "kinds": {
+      "title": "Tagesarten",
+      "hint": "Jede Tagesart hat eine Zeit in Minuten. Leer heißt ohne Zeitgrenze, 0 heißt kein Lernen. Eigene Arten kannst du frei benennen.",
+      "name": "Name",
+      "minutes": "Minuten",
+      "noLimit": "ohne Grenze",
+      "newName": "Neue Tagesart",
+      "newMinutes": "Minuten",
+      "add": "Hinzufügen",
+      "invalid": "Bitte gib einen Namen und eine ganze Zahl von Minuten ein (oder lass das Feld leer)."
+    },
+    "default": {
+      "title": "Standardbudget",
+      "label": "Minuten pro Tag ohne Eintrag",
+      "hint": "Gilt für alle Tage, denen du keine Tagesart gegeben hast. Leer heißt ohne Zeitgrenze."
+    },
+    "today": {
+      "minutes_one": "Heute: {{count}} Minute",
+      "minutes_other": "Heute: {{count}} Minuten",
+      "noLimit": "Heute: ohne Zeitgrenze"
+    },
+    "prework": {
+      "text_one": "Vorarbeiten für {{weekday}}: heute passt noch {{count}} Karte dazu.",
+      "text_other": "Vorarbeiten für {{weekday}}: heute passen noch {{count}} Karten dazu.",
+      "start": "Vorarbeiten starten"
+    },
+    "gentleEnd": {
+      "title": "Dein Ziel für heute ist geschafft",
+      "body": "Stark gemacht. Du kannst jetzt aufhören oder, wenn du magst, einfach weiterlernen.",
+      "continue": "Weiterlernen",
+      "stop": "Für heute aufhören"
+    }
+  },
+  "exams": {
+    "title": "Prüfungen",
+    "toPlanning": "Zur Planung",
+    "new": "Neue Prüfung",
+    "empty": "Noch keine Prüfung eingetragen. Wenn ein Termin ansteht, plant das Äffchen die Karten dafür mit.",
+    "error": "Das konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
+    "inDays_one": "in {{count}} Tag",
+    "inDays_other": "in {{count}} Tagen",
+    "today": "heute",
+    "past": "vorbei",
+    "shortTermTag": "Kurzfrist-Modus",
+    "readiness": "Bereitschaft: {{percent}} %",
+    "readinessLabel": "Bereitschaft für die Prüfung",
+    "learned": "{{learned}} von {{total}} Karten schon einmal gelernt",
+    "feasible": {
+      "all": "Alle {{total}} neuen Karten sind mit deinem Budget bis zur Prüfung machbar.",
+      "some": "Mit deinem Budget schaffst du bis zur Prüfung etwa {{achievable}} von {{total}} neuen Karten.",
+      "hint": "Mehr Minuten pro Tag oder der Kurzfrist-Modus können helfen."
+    },
+    "study_one": "Für diese Prüfung lernen ({{count}} Karte)",
+    "study_other": "Für diese Prüfung lernen ({{count}} Karten)",
+    "nothingToday": "Für heute ist bei dieser Prüfung nichts offen.",
+    "passedHint": "Die Prüfung liegt hinter dir. Du kannst sie löschen, wenn du sie nicht mehr brauchst.",
+    "edit": "Prüfung {{name}} bearbeiten",
+    "delete": "Prüfung {{name}} löschen",
+    "deleteTitle": "Prüfung „{{name}}“ löschen?",
+    "deleteBody": "Deine Karten und der Lernstand bleiben erhalten.",
+    "deleteConfirm": "Löschen",
+    "hint": "Für „{{name}}“ am {{date}} wird dieser Stapel mitgeplant.",
+    "hintLink": "Zu den Prüfungen",
+    "form": {
+      "newTitle": "Neue Prüfung",
+      "editTitle": "Prüfung bearbeiten",
+      "name": "Name",
+      "date": "Datum",
+      "inSevenDays": "Prüfung in 7 Tagen",
+      "shortTerm": "Kurzfrist-Modus (alle Tage bis zur Prüfung auffrischen)",
+      "decks": "Stapel",
+      "decksHint": "Unterstapel gehören dazu.",
+      "tags": "Tags (durch Komma getrennt, optional)",
+      "retention": "Zielquote in Prozent",
+      "retentionHint": "Wie viel du am Prüfungstag voraussichtlich noch wissen möchtest, 70 bis 99.",
+      "invalid": {
+        "name": "Bitte gib einen Namen ein.",
+        "date": "Bitte wähle ein Datum.",
+        "scope": "Wähle mindestens einen Stapel oder gib einen Tag an.",
+        "retention": "Die Zielquote muss zwischen 70 und 99 Prozent liegen."
+      }
+    }
+  },
+  "pomodoro": {
+    "clock": {
+      "work": "Lernzeit: noch {{time}}",
+      "last": "Lernzeit um: diese Karte noch, dann Pause"
+    },
+    "break": {
+      "title": "Zeit für eine Pause",
+      "overTitle": "Die Pause ist um",
+      "overClock": "0:00",
+      "progress": "Fortschritt der Pause",
+      "hint": "Steh kurz auf, trink etwas. Deine Karten warten.",
+      "overHint": "Mach weiter, wenn du bereit bist.",
+      "skip": "Pause überspringen",
+      "extend": "5 Minuten länger",
+      "continue": "Weiter lernen"
     }
   }
 }
