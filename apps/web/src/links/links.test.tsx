@@ -6,7 +6,7 @@ import { I18nextProvider } from 'react-i18next';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { type Deck, type KarteiStore, type Note } from '@kartei/core';
 import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { initI18n } from '../i18n';
 import { AppRouter, createAppRouter } from '../router';
@@ -281,6 +281,50 @@ describe('note editor links section', () => {
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(async () => expect(await store.links.listToDeck(deck.id)).toHaveLength(1));
     expect(await store.links.listToTag('sepsis')).toHaveLength(1);
+  });
+});
+
+describe('note editor link drafts', () => {
+  async function addTagLink(user: ReturnType<typeof userEvent.setup>, tag: string) {
+    const editor = await screen.findByTestId('links-editor');
+    await user.selectOptions(within(editor).getByLabelText('Ziel'), 'Tag');
+    await user.clear(within(editor).getByLabelText('Tag'));
+    await user.type(within(editor).getByLabelText('Tag'), tag);
+    await user.click(within(editor).getByRole('button', { name: 'Verknüpfung hinzufügen' }));
+  }
+
+  it('does not create the note or written links twice when a retry follows a failed link write', async () => {
+    const user = userEvent.setup();
+    await renderApp(`/decks/${deck.id}/notes/new`);
+    await user.type(await screen.findByLabelText('Vorderseite'), 'Neu');
+    await user.type(screen.getByLabelText('Rückseite'), 'Alt');
+    await addTagLink(user, 'eins');
+    await addTagLink(user, 'zwei');
+    const original = store.links.create.bind(store.links);
+    let calls = 0;
+    const spy = vi.spyOn(store.links, 'create').mockImplementation((input) => {
+      calls += 1;
+      return calls === 2 ? Promise.reject(new Error('disk full')) : original(input);
+    });
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    await screen.findAllByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(async () => expect(await store.links.listToTag('zwei')).toHaveLength(1));
+    expect(await store.notes.listByDecks([deck.id])).toHaveLength(1);
+    expect(await store.links.listToTag('eins')).toHaveLength(1);
+  });
+
+  it('keeps unsaved link drafts when the note is emitted again by the live query', async () => {
+    const a = await addBasicNote(store, deck, 'Sepsis', 'x');
+    const user = userEvent.setup();
+    await renderApp(`/notes/${a.note.id}`);
+    await addTagLink(user, 'entwurf');
+    const editor = screen.getByTestId('links-editor');
+    expect(within(editor).getByText('entwurf', { exact: false })).toBeVisible();
+    await store.notes.update(a.note.id, { tags: ['andere'] }, [{ ordinal: 1, key: 'fwd' }]);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(within(screen.getByTestId('links-editor')).getByText('entwurf', { exact: false })).toBeVisible();
   });
 });
 

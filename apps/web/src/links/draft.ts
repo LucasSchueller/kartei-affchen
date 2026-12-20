@@ -48,16 +48,27 @@ export async function applyLinkChanges(
   fromNoteId: Id,
   drafts: readonly LinkDraft[],
   removedIds: readonly Id[],
+  progress?: LinkProgress,
 ): Promise<void> {
-  for (const id of removedIds) await store.links.softDelete(id);
-  for (const draft of drafts) {
+  for (const id of removedIds) {
+    await store.links.softDelete(id);
+    progress?.removed?.(id);
+  }
+  for (const [index, draft] of drafts.entries()) {
     if (draft.id) continue;
     const note = draft.note.trim();
-    await store.links.create({
+    const created = await store.links.create({
       fromNoteId,
       to: draft.target,
       kind: draft.kind,
       ...(note ? { note } : {}),
     });
+    progress?.created?.(index, created.id);
   }
+}
+
+/** Reports finished writes so a caller can keep them when a later write fails. */
+export interface LinkProgress {
+  removed?: (id: Id) => void;
+  created?: (index: number, id: Id) => void;
 }
