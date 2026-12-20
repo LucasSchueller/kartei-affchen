@@ -30,6 +30,7 @@ import { SignInPage } from './account/SignInPage';
 import { AccountSettings } from './account/AccountSettings';
 import { AdminPage } from './admin/AdminPage';
 import { LegalPage } from './legal/LegalPage';
+import { StatsPage } from './stats/StatsPage';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -59,6 +60,10 @@ function RootLayout() {
           <Link to="/decks" className="ka-tabbar__item">
             <Icon name="stacks" />
             {t('nav.decks')}
+          </Link>
+          <Link to="/statistik" className="ka-tabbar__item">
+            <Icon name="listChecks" />
+            {t('nav.stats')}
           </Link>
           <Link to="/einstellungen" className="ka-tabbar__item">
             <Icon name="settings" />
@@ -125,6 +130,12 @@ const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/einstellungen',
   component: withBoundary('settings', SettingsPage),
+});
+
+const statsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/statistik',
+  component: withBoundary('stats', StatsPage),
 });
 
 const dataRoute = createRoute({
@@ -205,6 +216,7 @@ const routeTree = rootRoute.addChildren([
   editNoteRoute,
   studyRoute,
   settingsRoute,
+  statsRoute,
   dataRoute,
   sourcesRoute,
   presetsRoute,
