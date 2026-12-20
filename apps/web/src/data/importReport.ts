@@ -25,6 +25,21 @@ export function reportLines(run: ImportRunReport): ReportLine[] {
     { key: 'logsDiscarded', count: r.logs.discarded },
     { key: 'decksCreated', count: r.decks.created },
     { key: 'decksUpdated', count: r.decks.updated },
+    // Reports stored by older versions lack these sections (ADR 0019 section 9).
+    { key: 'glossariesCreated', count: r.glossaries?.created ?? 0 },
+    { key: 'glossariesUpdated', count: r.glossaries?.updated ?? 0 },
+    { key: 'glossaryEntriesCreated', count: r.glossaryEntries?.created ?? 0 },
+    { key: 'glossaryEntriesUpdated', count: r.glossaryEntries?.updated ?? 0 },
+    { key: 'glossaryEntriesUnchanged', count: r.glossaryEntries?.unchanged ?? 0 },
+    { key: 'glossaryEntriesSkippedDeleted', count: r.glossaryEntries?.skippedDeleted ?? 0 },
+    { key: 'linksCreated', count: r.links?.created ?? 0 },
+    { key: 'linksUpdated', count: r.links?.updated ?? 0 },
+    { key: 'linksUnchanged', count: r.links?.unchanged ?? 0 },
+    { key: 'linksDiscarded', count: r.links?.discarded ?? 0 },
+    { key: 'examsCreated', count: r.exams?.created ?? 0 },
+    { key: 'examsUpdated', count: r.exams?.updated ?? 0 },
+    { key: 'dayPlansCreated', count: r.dayPlans?.created ?? 0 },
+    { key: 'dayPlansUpdated', count: r.dayPlans?.updated ?? 0 },
   ];
   for (const [code, count] of Object.entries(r.unsupported)) {
     lines.push({ key: `unsupported.${code}`, count });

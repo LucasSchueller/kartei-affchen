@@ -22,7 +22,17 @@ export const LERNPAKET_MIME = 'application/vnd.kartei-affchen.lernpaket+zip';
 export const LOGS_PER_FILE = 5000;
 
 /** What the export reads: the export path, media blobs and (for backups) the user settings. */
-export type ExportStore = Pick<KarteiStore, 'exportReader' | 'media' | 'settings'>;
+export type ExportStore = Pick<
+  KarteiStore,
+  | 'exportReader'
+  | 'media'
+  | 'settings'
+  | 'glossaries'
+  | 'glossaryEntries'
+  | 'links'
+  | 'exams'
+  | 'dayPlans'
+>;
 
 export type ExportPhase = 'notes' | 'media' | 'cards' | 'logs' | 'done';
 
@@ -208,6 +218,11 @@ export async function* exportLernpaket(
   const presetsAll = (await r.listPresets()).filter((p) => p.deletedAt === null);
   const sourcesAll = (await r.listSources()).filter((s) => s.deletedAt === null);
   const mediaAll = (await r.listMedia()).filter((m) => m.deletedAt === null);
+  // Glossary and links go into every export, exams and day plans only into backups (ADR 0019
+  // section 9). Only live records: the repositories do not list soft-deleted ones.
+  const glossaries = await store.glossaries.list();
+  const glossaryEntries = await store.glossaryEntries.list();
+  const linksAll = await store.links.list();
   abort();
 
   // Pass 1: which notes go in, and what they refer to.
@@ -227,6 +242,13 @@ export async function* exportLernpaket(
     }
     if (page.length < pageSize) break;
   }
+  const links = linksAll.filter((l) => wanted.has(l.fromNoteId));
+  for (const e of glossaryEntries) {
+    if (e.image !== undefined) mediaRefs.add(e.image.toLowerCase());
+    for (const s of e.sources) sourceRefs.add(s.sourceId);
+  }
+  for (const g of glossaries)
+    if (g.defaultSourceId !== undefined) sourceRefs.add(g.defaultSourceId);
 
   // Media first: only media whose blob is there are listed, so no entry points to a missing file.
   const mediaOut: Record<string, unknown>[] = [];
@@ -281,8 +303,13 @@ export async function* exportLernpaket(
     presets,
     decks: decks.map((d) => packageDeck(d, deckIds, livePresetIds)),
     media: mediaOut,
+    glossaries,
+    glossary: glossaryEntries,
+    links,
   };
   if (backup) {
+    tail['exams'] = await store.exams.list();
+    tail['dayPlans'] = await store.dayPlans.list();
     const settings: Partial<UserSettings> = { ...(await store.settings.getUser()) };
     delete settings.updatedAt;
     tail['settings'] = settings;

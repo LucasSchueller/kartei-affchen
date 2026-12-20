@@ -9,7 +9,10 @@ ZIP mit `manifest.json` (zuerst gelesen), `content.json`, optional `progress/car
 Die Reihenfolge der Einträge im ZIP ist nicht festgelegt. Leser finden die Einträge über das zentrale Verzeichnis. Die App schreibt `manifest.json` als letzten Eintrag, weil erst dann die Zahlen in `counts` feststehen (siehe Export).
 
 * **Manifest:** `format: "lernpaket"`, `version: 1`, `kind` (`share`, Standard, oder `backup`), `includesProgress` (Standard `false`), optional `createdAt`, `createdBy`, `counts`, `cardTypes`.
-* **Inhalt:** `sources`, `presets`, `decks`, `notes`, `media`, `glossary`, bei Sicherungen `settings`. Alle Listen sind optional.
+* **Inhalt:** `sources`, `presets`, `decks`, `notes`, `media`, `glossaries`, `glossary` (Einträge), `links`, bei Sicherungen zusätzlich `exams`, `dayPlans` und `settings`. Alle Listen sind optional.
+  * `glossaries`: `id`, `name`, optional `description`, `defaultSourceId`. `glossary`: `id`, `term`, optional `glossaryId`, `synonyms`, `latin`, `short`, `long`, `sources`, `image` (Medien-ID). Ein Eintrag ohne `glossaryId` oder mit unbekanntem Glossar kommt in ein Glossar „Import“ (feste ID, wird nur einmal angelegt).
+  * `links`: `id`, `fromNoteId`, `to` (`noteId`, `deckId` oder `tag`), `kind`, optional `note`. Zusätzlich dürfen Notizen ein eigenes `links`-Feld ohne ID tragen, die ID wird dann aus Notiz, Art und Ziel abgeleitet.
+  * `exams` (`id`, `name`, `date`, `scope`, `targetRetention`, `shortTerm`) und `dayPlans` (`date`, `kind`, `minutes`) stehen nur in Sicherungen, nie in geteilten Paketen. In einer geteilten Datei werden sie beim Import ignoriert und im Bericht gezählt.
 * **Lernstand:** eine Karte beziehungsweise ein Protokoll je JSON-Zeile. `fsrsBefore` und `fsrsAfter` dürfen fehlen, sie werden beim Import neu berechnet.
 
 ## Regeln für Pipelines
@@ -20,7 +23,7 @@ Die Reihenfolge der Einträge im ZIP ist nicht festgelegt. Leser finden die Eint
 * **`fields`** werden gegen das Schema des Kartentyps geprüft. Ein unbekannter Typ ist gültig, die Felder bleiben unverändert erhalten.
 * **Medien:** kanonisch `![](media:<id>)` und `image: { mediaId, width, height }`. Beim Einlesen sind auch Pfade erlaubt (`![](media/herz.webp)`, `image: "media/herz.webp"`).
 * **Unbekannte Felder** bleiben in allen Datensätzen erhalten (neue optionale Felder erhöhen die Version nicht).
-* **Glossar und Verknüpfungen** sind gültig, werden aber bis M8 nur im Bericht gezählt.
+* **Glossar und Verknüpfungen** werden importiert (ADR 0019 Abschnitt 9), idempotent über die ID und nach der Aktualisierungsregel der Datei (`ifNewer` bei Sicherungen, `always` beim Teilen). Lokal gelöschte Datensätze bleiben gelöscht, ein Eintrag eines lokal gelöschten Glossars wird übersprungen. Eine Verknüpfung, deren Quellnotiz nach dem Import nicht lokal existiert, wird verworfen und im Bericht gezählt. Ziele dürfen fehlen. Dienstplan: ein Datensatz je Datum, ein vorhandener lokaler Tag wird ersetzt statt verdoppelt.
 
 ## Versionen
 
@@ -64,7 +67,7 @@ Reihenfolge der Prüfungen:
 5. **Medien** (siehe unten).
 6. **Pfadverweise** über `ingestPath` (als letzter Schritt).
 
-Umsetzung ins Bundle: Stapel werden Eltern vor Kindern sortiert, `position` fehlend wird nach Reihenfolge im Array vergeben, `settings` wird zu `overrides`. Notizen mit `deletedAt`, `links` und das Glossar werden nicht übernommen, sondern in `unsupported` gezählt (`deletedNotes`, `links`, `glossary`), ebenso Karten und Protokolle ohne zugehörige Notiz bzw. Karte (`orphanCards`, `orphanLogs`). Regel zum Aktualisieren: Sicherung `ifNewer`, Teilen `always`, mit `update` überschreibbar. Die Regel für Stapel, Presets und Quellen folgt (`ifNewer` bleibt, `always` bleibt, `ifSourceChanged` wird `never`).
+Umsetzung ins Bundle: Stapel werden Eltern vor Kindern sortiert, `position` fehlend wird nach Reihenfolge im Array vergeben, `settings` wird zu `overrides`. Notizen mit `deletedAt` werden nicht übernommen, sondern in `unsupported` gezählt (`deletedNotes`), ebenso Karten und Protokolle ohne zugehörige Notiz bzw. Karte (`orphanCards`, `orphanLogs`). Regel zum Aktualisieren: Sicherung `ifNewer`, Teilen `always`, mit `update` überschreibbar. Die Regel für Stapel, Presets und Quellen folgt (`ifNewer` bleibt, `always` bleibt, `ifSourceChanged` wird `never`).
 
 ### Medienregeln
 

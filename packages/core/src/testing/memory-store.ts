@@ -667,6 +667,15 @@ export function createMemoryStore(
       findDecks: (ids) => Promise.resolve(ids.flatMap((id) => decks.get(id) ?? [])),
       findPresets: (ids) => Promise.resolve(ids.flatMap((id) => presets.get(id) ?? [])),
       findSources: (ids) => Promise.resolve(ids.flatMap((id) => sources.get(id) ?? [])),
+      findGlossaries: (ids) => Promise.resolve(ids.flatMap((id) => glossaries.get(id) ?? [])),
+      findGlossaryEntries: (ids) =>
+        Promise.resolve(ids.flatMap((id) => glossaryEntries.get(id) ?? [])),
+      findLinks: (ids) => Promise.resolve(ids.flatMap((id) => links.get(id) ?? [])),
+      findExams: (ids) => Promise.resolve(ids.flatMap((id) => exams.get(id) ?? [])),
+      findDayPlans: (dates) => {
+        const want = new Set(dates);
+        return Promise.resolve([...dayPlans.values()].filter((p) => want.has(p.date)));
+      },
       findLogIds: (ids) => Promise.resolve(ids.filter((id) => logs.has(id))),
       lastCardPosition: () =>
         Promise.resolve(
@@ -696,6 +705,12 @@ export function createMemoryStore(
         for (const d of parsed.decks ?? []) put('decks', decks, d.id, d);
         for (const n of parsed.notes ?? []) put('notes', notes, n.id, n);
         for (const c of parsed.cards ?? []) put('cards', cards, c.id, c);
+        for (const g of parsed.glossaries ?? []) put('glossaries', glossaries, g.id, g);
+        for (const e of parsed.glossaryEntries ?? [])
+          put('glossaryEntries', glossaryEntries, e.id, e);
+        for (const l of parsed.links ?? []) put('links', links, l.id, l);
+        for (const x of parsed.exams ?? []) put('exams', exams, x.id, x);
+        for (const d of parsed.dayPlans ?? []) put('dayPlans', dayPlans, d.id, d);
         let logsAdded = 0;
         let logsSkipped = 0;
         for (const l of parsed.logs ?? []) {

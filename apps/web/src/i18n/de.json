@@ -1069,13 +1069,27 @@
       "logsDiscarded": "Bewertungen verworfen",
       "decksCreated": "Stapel neu",
       "decksUpdated": "Stapel aktualisiert",
+      "glossariesCreated": "Glossare neu",
+      "glossariesUpdated": "Glossare aktualisiert",
+      "glossaryEntriesCreated": "Glossareinträge neu",
+      "glossaryEntriesUpdated": "Glossareinträge aktualisiert",
+      "glossaryEntriesUnchanged": "Glossareinträge unverändert",
+      "glossaryEntriesSkippedDeleted": "Glossareinträge übersprungen, Glossar lokal gelöscht",
+      "linksCreated": "Verknüpfungen neu",
+      "linksUpdated": "Verknüpfungen aktualisiert",
+      "linksUnchanged": "Verknüpfungen unverändert",
+      "linksDiscarded": "Verknüpfungen verworfen, Quellnotiz fehlt",
+      "examsCreated": "Prüfungen neu",
+      "examsUpdated": "Prüfungen aktualisiert",
+      "dayPlansCreated": "Dienstplan-Tage neu",
+      "dayPlansUpdated": "Dienstplan-Tage aktualisiert",
       "unsupported": {
-        "glossary": "Glossareinträge nicht übernommen",
         "orphanCards": "Karten ohne Notiz nicht übernommen",
         "orphanLogs": "Bewertungen ohne Karte nicht übernommen",
         "deletedNotes": "Gelöschte Notizen nicht übernommen",
         "notesWithoutImage": "Notizen ohne Bild nicht übernommen",
-        "links": "Verknüpfungen nicht übernommen"
+        "exams": "Prüfungen aus geteiltem Paket nicht übernommen",
+        "dayPlans": "Dienstplan aus geteiltem Paket nicht übernommen"
       }
     },
     "hint": {

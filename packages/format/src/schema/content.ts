@@ -85,12 +85,59 @@ export const PackageMediaSchema = z.looseObject({
   file: z.string().min(1),
 });
 
-/** Glossary and links are valid but not imported before M8 (ADR 0016 section 1). */
+export const PackageGlossarySchema = z.looseObject({
+  id: PackageIdSchema,
+  name: z.string().min(1),
+  description: z.string().optional(),
+  defaultSourceId: PackageIdSchema.optional(),
+  ...stamps,
+});
+
+/** Glossary entry (ADR 0019 section 9). Without `glossaryId` it belongs to the fallback glossary. */
 export const PackageGlossaryEntrySchema = z.looseObject({
   id: PackageIdSchema,
+  glossaryId: PackageIdSchema.optional(),
   term: z.string().min(1),
+  synonyms: z.array(z.string()).optional(),
+  latin: z.string().optional(),
   short: z.string().optional(),
+  long: z.string().optional(),
   sources: z.array(PackageSourceRefSchema).optional(),
+  /** Id of a medium in `media`. */
+  image: PackageIdSchema.optional(),
+  ...stamps,
+});
+
+/** Link with its own id (top level of `content.json`), idempotent over `id`. */
+export const PackageLinkRecordSchema = z.looseObject({
+  id: PackageIdSchema,
+  fromNoteId: PackageIdSchema,
+  ...PackageLinkSchema.shape,
+  ...stamps,
+});
+
+/** Backups only. */
+export const PackageExamSchema = z.looseObject({
+  id: PackageIdSchema,
+  name: z.string().min(1),
+  date: z.string().min(1),
+  scope: z.looseObject({
+    deckIds: z.array(PackageIdSchema).default([]),
+    tags: z.array(z.string()).optional(),
+    query: z.string().optional(),
+  }),
+  targetRetention: z.number(),
+  shortTerm: z.boolean().optional(),
+  ...stamps,
+});
+
+/** Backups only; one record per date, identified by `date`. */
+export const PackageDayPlanSchema = z.looseObject({
+  id: PackageIdSchema.optional(),
+  date: z.string().min(1),
+  kind: z.string().min(1),
+  minutes: z.number().nonnegative(),
+  ...stamps,
 });
 
 /** `content.json`. */
@@ -100,7 +147,11 @@ export const ContentSchema = z.looseObject({
   decks: z.array(PackageDeckSchema).default([]),
   notes: z.array(PackageNoteSchema).default([]),
   media: z.array(PackageMediaSchema).default([]),
+  glossaries: z.array(PackageGlossarySchema).default([]),
   glossary: z.array(PackageGlossaryEntrySchema).default([]),
+  links: z.array(PackageLinkRecordSchema).default([]),
+  exams: z.array(PackageExamSchema).default([]),
+  dayPlans: z.array(PackageDayPlanSchema).default([]),
   /** Backups only: `UserSettings` without `updatedAt`. */
   settings: UserSettingsSchema.omit({ updatedAt: true }).partial().optional(),
 });

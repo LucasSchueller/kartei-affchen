@@ -1,8 +1,13 @@
 import type {
   CardSchedule,
+  DayPlan,
   Deck,
+  Exam,
+  Glossary,
+  GlossaryEntry,
   Id,
   IsoDateTime,
+  Link,
   Note,
   OmitKnown,
   Preset,
@@ -82,6 +87,17 @@ export interface ImportBundle {
   structureUpdate?: 'never' | 'always' | 'ifNewer';
   notes: BundleNote[];
   settings?: Partial<UserSettings>;
+  /**
+   * Glossary, links, exams and day plans (ADR 0019 section 9). Records of the file, ids already
+   * local; they follow `structureUpdate` like decks. Day plans and exams only come from backups.
+   */
+  glossaries?: Glossary[];
+  glossaryEntries?: GlossaryEntry[];
+  /** Name for a glossary that entries refer to but that exists neither in the file nor locally. */
+  fallbackGlossaryName?: string;
+  links?: Link[];
+  exams?: Exam[];
+  dayPlans?: DayPlan[];
   unsupported: Record<string, number>;
 }
 
@@ -109,6 +125,17 @@ export interface ImportReport {
   cards: { created: number; restored: number; removed: number };
   logs: { added: number; existing: number; discarded: number };
   decks: { created: number; updated: number };
+  glossaries: { created: number; updated: number };
+  glossaryEntries: {
+    created: number;
+    updated: number;
+    unchanged: number;
+    /** The entry's glossary was deleted locally and stays deleted. */
+    skippedDeleted: number;
+  };
+  links: { created: number; updated: number; unchanged: number; discarded: number };
+  exams: { created: number; updated: number };
+  dayPlans: { created: number; updated: number };
   unsupported: Record<string, number>;
   /** Ids of updated notes, for marking changed cards later. */
   updatedNoteIds: Id[];
