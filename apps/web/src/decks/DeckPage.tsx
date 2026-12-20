@@ -10,6 +10,7 @@ import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
 import { LinkedFrom } from '../links/LinkedFrom';
 import { DeckSettingsPanel } from '../presets/DeckSettingsPanel';
+import { ExamHint } from '../exams/ExamHint';
 
 export function summaryOf(note: Note): string | undefined {
   const def = cardTypeRegistry.get(note.type);
@@ -128,6 +129,7 @@ export function DeckPage() {
               {t('note.saveError')}
             </p>
           )}
+          <ExamHint deckId={deckId} />
           <DeckSettingsPanel deckId={deckId} />
           <LinkedFrom deckId={deckId} />
           {items.length === 0 && <p>{t('note.empty')}</p>}

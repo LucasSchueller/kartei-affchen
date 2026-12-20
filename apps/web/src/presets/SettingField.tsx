@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLive } from '../store/useLive';
+import { TimerField } from './TimerField';
 import {
   TIERS,
   draftText,
@@ -64,7 +65,11 @@ function GlossaryChoice({
 const inputClass = 'ka-input disabled:bg-primary-soft';
 
 /** One setting: editable draft with validation; valid drafts are committed right away. */
-export function SettingField({
+export function SettingField(props: SettingFieldProps) {
+  return props.def.kind === 'timer' ? <TimerField {...props} /> : <PlainSettingField {...props} />;
+}
+
+function PlainSettingField({
   def,
   value,
   disabled = false,

@@ -13,6 +13,7 @@ const OVERRIDE_FALLBACK: Record<string, unknown> = {
   filter: {},
   sessionSteps: ['1m', '10m'],
   orderDue: { order: 'due', subdeckMode: 'mixed' },
+  timer: null,
 };
 
 /** Preset choice and per-setting overrides of one deck, with the origin of every value. */

@@ -1,0 +1,258 @@
+import { useEffect, useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import type { Exam } from '@kartei/core';
+import { Icon, Progress } from '@kartei/ui';
+import { Mascot } from '../theme/mascot';
+import { logActionError } from '../errors/logAction';
+import { useStore } from '../store/StoreProvider';
+import { useLive } from '../store/useLive';
+import { formatDate } from '../planning/calendar';
+import { loadExamOverviews, type ExamOverview } from './examData';
+import { ExamForm, type ExamDraft } from './ExamForm';
+
+function useMinute(): number {
+  const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
+  useEffect(() => {
+    const id = window.setInterval(() => setMinute(Math.floor(Date.now() / 60_000)), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return minute;
+}
+
+function whenText(t: TFunction, daysToExam: number): string {
+  if (daysToExam === 0) return t('exams.today');
+  return daysToExam < 0 ? t('exams.past') : t('exams.inDays', { count: daysToExam });
+}
+
+function ExamCardView({
+  overview,
+  onEdit,
+  onDelete,
+}: {
+  overview: ExamOverview;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { exam, plan, readiness, daysToExam } = overview;
+  const percent = Math.round(readiness.readiness * 100);
+  const when = whenText(t, daysToExam);
+  const canStudy = overview.rootDeckId !== null && plan.sessionIds.length !== 0;
+  return (
+    <li className="ka-glass flex flex-col gap-3 p-4" data-testid="exam-card">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="truncate text-lg font-semibold">{exam.name}</h3>
+          <p className="text-sm text-secondary">
+            {formatDate(exam.date, i18n.language, {
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            })}
+            {' · '}
+            {when}
+            {exam.shortTerm ? ` · ${t('exams.shortTermTag')}` : ''}
+          </p>
+        </div>
+        <div className="flex gap-1">
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={t('exams.edit', { name: exam.name })}
+            className="ka-btn ka-btn--glass ka-btn--icon"
+          >
+            <Icon name="edit" size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={t('exams.delete', { name: exam.name })}
+            className="ka-btn ka-btn--glass ka-btn--icon"
+          >
+            <Icon name="trash" size={16} />
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <p data-testid="exam-readiness">{t('exams.readiness', { percent })}</p>
+        <Progress label={t('exams.readinessLabel')} done={percent} total={100} />
+        <p className="text-sm text-muted">
+          {t('exams.learned', { learned: readiness.learned, total: readiness.total })}
+        </p>
+      </div>
+      {!plan.passed && plan.newTotal > 0 && (
+        <p className="text-sm" data-testid="exam-feasible">
+          {plan.feasible.achievable >= plan.feasible.total
+            ? t('exams.feasible.all', { total: plan.feasible.total })
+            : t('exams.feasible.some', {
+                achievable: plan.feasible.achievable,
+                total: plan.feasible.total,
+              })}
+        </p>
+      )}
+      {!plan.passed && plan.feasible.achievable < plan.feasible.total && (
+        <p className="text-sm text-muted">{t('exams.feasible.hint')}</p>
+      )}
+      {plan.passed && <p className="text-sm text-muted">{t('exams.passedHint')}</p>}
+      {!plan.passed && !canStudy && <p className="text-sm text-muted">{t('exams.nothingToday')}</p>}
+      {!plan.passed && canStudy && (
+        <Link
+          to="/study/$deckId"
+          params={{ deckId: overview.rootDeckId! }}
+          search={{ list: `exam:${exam.id}` }}
+          className="ka-btn ka-btn--primary self-start"
+        >
+          {t('exams.study', { count: plan.sessionIds.length })}
+        </Link>
+      )}
+    </li>
+  );
+}
+
+/** Exams: list with readiness and plan, create, edit, delete (ADR 0019 section 6). */
+export function ExamsPage() {
+  const { t } = useTranslation();
+  const store = useStore();
+  const minute = useMinute();
+  const live = useLive(
+    async (s) => ({
+      ...(await loadExamOverviews(s, t)),
+      decks: await s.decks.list(),
+    }),
+    // `minute` only triggers the re-run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [minute, t],
+  );
+  const [dialog, setDialog] = useState<
+    { kind: 'new' } | { kind: 'edit'; exam: Exam } | { kind: 'delete'; exam: Exam } | null
+  >(null);
+  const [error, setError] = useState(false);
+
+  async function run(action: () => Promise<unknown>) {
+    try {
+      setError(false);
+      await action();
+    } catch (err) {
+      logActionError('exams', err);
+      setError(true);
+    }
+  }
+
+  function save(draft: ExamDraft, existing: Exam | undefined) {
+    setDialog(null);
+    const scope = {
+      deckIds: draft.deckIds,
+      ...(draft.tags.length > 0 ? { tags: draft.tags } : {}),
+    };
+    const fields = {
+      name: draft.name,
+      date: draft.date,
+      scope,
+      targetRetention: draft.targetRetention,
+      shortTerm: draft.shortTerm,
+    };
+    void run(() =>
+      existing ? store.exams.update(existing.id, fields) : store.exams.create(fields),
+    );
+  }
+
+  const data = live.status === 'ready' ? live.value : undefined;
+  return (
+    <section className="flex flex-col gap-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col">
+          <Link to="/planung" className="ka-link text-sm">
+            {t('exams.toPlanning')}
+          </Link>
+          <h2 className="text-2xl font-semibold">{t('exams.title')}</h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => setDialog({ kind: 'new' })}
+          className="ka-btn ka-btn--primary ka-btn--compact"
+        >
+          <Icon name="plus" size={16} />
+          {t('exams.new')}
+        </button>
+      </div>
+      {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
+      {error && (
+        <p role="alert" className="ka-notice">
+          {t('exams.error')}
+        </p>
+      )}
+      {data && data.overviews.length === 0 && (
+        <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
+          <Mascot mood="curious" size={120} label={t('aeffchen.curious')} />
+          <p className="max-w-xs">{t('exams.empty')}</p>
+        </div>
+      )}
+      {data && data.overviews.length > 0 && (
+        <ul className="flex flex-col gap-4">
+          {data.overviews.map((o) => (
+            <ExamCardView
+              key={o.exam.id}
+              overview={o}
+              onEdit={() => setDialog({ kind: 'edit', exam: o.exam })}
+              onDelete={() => setDialog({ kind: 'delete', exam: o.exam })}
+            />
+          ))}
+        </ul>
+      )}
+      {data && dialog?.kind === 'new' && (
+        <ExamForm
+          decks={data.decks}
+          today={data.today}
+          onSubmit={(d) => save(d, undefined)}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {data && dialog?.kind === 'edit' && (
+        <ExamForm
+          key={dialog.exam.id}
+          decks={data.decks}
+          today={data.today}
+          initial={dialog.exam}
+          onSubmit={(d) => save(d, dialog.exam)}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'delete' && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="exam-delete-title"
+          className="ka-dialog max-w-none"
+        >
+          <h3 id="exam-delete-title" className="text-lg font-semibold">
+            {t('exams.deleteTitle', { name: dialog.exam.name })}
+          </h3>
+          <p>{t('exams.deleteBody')}</p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setDialog(null)}
+              className="ka-btn ka-btn--secondary"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const exam = dialog.exam;
+                setDialog(null);
+                void run(() => store.exams.softDelete(exam.id));
+              }}
+              className="ka-btn ka-btn--danger"
+            >
+              {t('exams.deleteConfirm')}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
