@@ -435,6 +435,18 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
   });
   flushLedger = () => ledger.flush();
 
+  /** Every method throws until M8 L2 implements the repository on Dexie. */
+  function notImplementedRepo<T>(): T {
+    return new Proxy(
+      {},
+      {
+        get: () => () => {
+          throw new Error('not implemented (M8 L2)');
+        },
+      },
+    ) as T;
+  }
+
   const raw: Omit<KarteiStore, 'importWriter' | 'exportReader'> = {
     sync: ledger.repo,
     decks: {
@@ -599,6 +611,12 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
       },
       delete: (rootDeckId) => db.sessions.delete(rootDeckId),
     },
+    // M8 L2 replaces these stubs with Dexie implementations (ADR 0019 section 1).
+    glossaries: notImplementedRepo(),
+    glossaryEntries: notImplementedRepo(),
+    links: notImplementedRepo(),
+    exams: notImplementedRepo(),
+    dayPlans: notImplementedRepo(),
     sources: {
       list: () => db.sources.toArray().then((rows) => rows.filter((s) => s.deletedAt === null)),
       get: (id) => db.sources.get(id).then(alive),
