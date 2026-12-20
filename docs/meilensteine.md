@@ -203,6 +203,15 @@ Aufgaben: Passkeys, Login mit Google (Einladungspflicht beachten), Glossar mit P
 
 Server: `apple-app-site-association` durchreichen, Google-Secrets. Abschluss: Tag `v0.2.0`.
 
+Plan und Aufträge: [`docs/plan/m8.md`](plan/m8.md). Nutzerdoku: [`docs/lernfunktionen.md`](lernfunktionen.md).
+
+**Abschlusskriterien (manueller Test, Lucas, nach Release):**
+
+- Mit Passkey auf Laptop und iPhone anmelden, Google verknüpfen und damit anmelden.
+- Ein Glossar mit drei Begriffen anlegen, Auto-Verlinkung „erstes Vorkommen“ einschalten, eine Karte lernen und das Popup öffnen.
+- Zwei Notizen verknüpfen, eine nicht wissen, die andere kommt in der Fehlerrunde.
+- Eine Prüfung in 7 Tagen anlegen, Tag „Wenig Zeit“ setzen, Sitzung starten.
+
 ## M9 · iOS-App (v0.3)
 
 Voraussetzung: Apple-Entwicklerkonto (Lucas).

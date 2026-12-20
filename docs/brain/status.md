@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-19 · M5 released als `v0.0.5`. M7 Sync umgesetzt auf Branch `claude/project-thread-rk5u9s` (baut auf dem M4-Integrationsstand auf, PR #10 nach `dev`). Alle Aufträge S1 bis S7 und M1 bis M9 fertig, lokal grün (Lint, Typen, Unit, Integration gegen Postgres 16, 36 Playwright-E2E). Opus-Reviews je Welle und am Meilensteinende, gefundene Blocker behoben.
+Stand: 2026-12-20 · M8 (Lernfunktionen v0.2) umgesetzt auf `claude/project-thread-2aiwqg`, baut auf dem M7-Branch auf. Lokal grün: Lint, Typen, Unit, Integration, 42 Playwright-E2E. Opus-Reviews je Teil. Release `v0.2.0` erst nach M4-/M7-Freigabe und aufgefüllten Action-Minuten.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
@@ -9,7 +9,11 @@ Stand: 2026-12-19 · M5 released als `v0.0.5`. M7 Sync umgesetzt auf Branch `cla
 * M3 · Kartentypen: **abgeschlossen**, released als `v0.0.4`.
 * M4 · Anki und PWA: **fertig bis auf Abnahme mit Mellis Datei**. F1 bis F12 und F14 (ohne privaten Lauf) auf `claude/project-thread-9iak3b`, Opus-Review freigegeben, Nacharbeiten erledigt. F13 wartet auf Melli.
 * M5 · Konten: **abgeschlossen**, released als `v0.0.5`. Server hat Konten freigeschaltet (011), Lucas hat Admin-Konto, Rechtstexte eingebunden.
+* M8 · Lernfunktionen: **umgesetzt, lokal grün**, Branch `claude/project-thread-2aiwqg`, noch nicht gemergt. Abnahme: `docs/plan/m8.md` (Manueller Test), Doku `docs/lernfunktionen.md`.
 * M7 · Sync: **umgesetzt, lokal grün**, Branch `claude/project-thread-rk5u9s`, noch nicht gemergt. Manueller Test mit zwei Geräten steht aus.
+
+## Als Nächstes
+0. M8: Fragen in `offene-fragen.md` beantworten lassen, manueller Test nach Release (`docs/plan/m8.md`).
 
 ## Als Nächstes (M7)
 1. Lucas: manueller Test mit zwei Geräten und Flugmodus, Ablauf in `docs/plan/m7.md` Abschnitt 8.
@@ -31,6 +35,7 @@ Stand: 2026-12-19 · M5 released als `v0.0.5`. M7 Sync umgesetzt auf Branch `cla
 * GitHub-Action-Minuten sind aufgebraucht. Es wurde nichts ausgelöst, Workflows laufen erst wieder nach Auffüllen.
 
 ## Wartet auf Server
+* Nachricht 013 (Google-Secrets, Redirect-URI, Migration `0004`): Entwurf, erst mit Release v0.2.0 senden.
 * Wiederherstellungstest der Sicherung (offen).
 * Sicherung außer Haus (restic): zurückgestellt.
 

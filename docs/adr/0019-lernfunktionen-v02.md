@@ -153,3 +153,24 @@ Ton: Überschriften und leere Zustände ermutigend („Noch keine Wiederholungen
 - Kein Lastausgleich über Fälligkeiten. Wenn sich im Pilot zeigt, dass Vorarbeiten und angepasste neue Karten nicht reichen, kann ein späteres ADR einen reproduzierbaren Ausgleich (z. B. Streuung nur innerhalb des deterministischen Fuzz-Bereichs nach festen Tagesarten) prüfen.
 - Auto-Verlinkung kostet Rechenzeit beim Anzeigen jeder Karte. Der Leistungstest begrenzt das.
 - Aufnahmen der Erklärkarte gehen beim Verlassen der Karte verloren. Das ist Absicht (Datenschutz, Speicher). Speichern kann mit M9 kommen.
+
+## Nachtrag zur Umsetzung
+
+Abweichungen und Entscheidungen aus M8, am Code geprüft.
+
+* **Mindestlänge 3 auch für Abkürzungen.** „RR“ wird nie automatisch verlinkt, ist aber über `[[g:RR]]` auflösbar.
+* **`findMatches`-Offsets** beziehen sich auf den NFC-normalisierten Text (`normalizeText`); Aufrufer setzen den Textknoten zuerst auf diese Form.
+* **`[[n:…]]`** wird als `a.ka-note-ref` mit `data-note-ref`, aber ohne `href` gerendert. Tastaturzugang ist offen.
+* **Standard-Tagesarten** haben die Schlüssel `normal`, `short`, `free`, `none` (`packages/core/src/planning-defaults.ts`), Beschriftung über i18n (`dayKind.*`).
+* **Dexie-Stubs entfernt.** `byIndex` liest mit `Dexie.getByKeyPath`, dadurch auch für verschachtelte Indizes wie `to.noteId`.
+* **`Link.to`** ist im Sync ein einzelnes Feld, nicht je Unterfeld.
+* **Listen-Sitzungen** (fremde Kartenliste, Prüfung, Vorarbeiten) haben `origin: 'list'` und einen eigenen Speicherschlüssel.
+* **Verknüpfte Karten** werden am `rate`-Ereignis aufgenommen, nicht bei `failedHandling: 'none'`, und lösen selbst keine weiteren aus.
+* **Pause** endet nur über den Knopf (Weiter, Überspringen); eine bei der Wiederaufnahme abgelaufene Pause gilt als beendet.
+* **Auffang-Glossar „Importiert“** kommt über i18n (`fallbackGlossary`).
+* **Import:** Ungültige Prüfungen werden einzeln verworfen und unter `exams.discarded` gezählt.
+* **Geteilte Pakete** zählen Prüfungen und Dienstplan im Import unter `unsupported`.
+* **Freitext** meldet die getippte Antwort nie nach außen (keine Ereignisse, kein Protokoll).
+* **Statistik:** „gekonnt“ heißt Bewertung > 1; der Fortschritt zählt je Stapel ohne Unterstapel.
+* **Navigation:** Neue Einträge Planung und Statistik mit den neuen Icons `calendar` und `chart`.
+
