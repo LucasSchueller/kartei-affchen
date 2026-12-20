@@ -10,16 +10,17 @@
 * 2026-12-19 · Melli · (M4) Nutzt sie Textfarben oder Unterstreichung mit Bedeutung (z. B. rot = Cave)? Audio oder Formeln? Der Import entfernt Farben und zählt sie im Bericht.
 * 2026-12-19 · Melli · (M4) Eigene Anki-Optionen (neue Karten pro Tag, Behaltensquote, Lernschritte, Tagesgrenze) übernehmen? Davon hängt F13 ab.
 * 2026-12-19 · Melli · (M4) War FSRS in Anki eingeschaltet? (Erwartung an Fälligkeiten nach dem Import)
-* 2026-12-19 · Lucas · (M7) Erste Anmeldung mit lokalen Daten an ein Konto mit Daten: automatisch zusammenführen oder nach Hinweis? Derzeit passiver Hinweis, Abgleich startet sofort. Empfehlung: ja, nach Hinweis.
 * 2026-12-19 · Lucas · (M7) ReviewLog.at mit Serverzeit korrigieren? Empfehlung: nein.
-* 2026-12-19 · Lucas · (M7) Grabsteine dauerhaft behalten? Empfehlung: ja.
-* 2026-12-19 · Lucas · (M7) Jedes Gerät lädt alle Bilder, Auswahl je Stapel später? Empfehlung: ja.
-* 2026-12-19 · Lucas · (M7) Grenzen 2 GB je Nutzer und 32 MB je Datei? Empfehlung: ja.
 * 2026-12-19 · Lucas · (M7) Manueller Test mit zwei Geräten und Flugmodus (Ablauf in `docs/plan/m7.md` Abschnitt 8) durchführen und Ergebnis schicken.
 * 2026-12-05 · Lucas · Mailanbieter (Kriterien in Konzept 9.4), wird später entschieden.
 * 2026-12-05 · Lucas · Zeitpunkt für das Apple-Entwicklerkonto (spätestens M9).
 
 ## Beantwortet
+
+* 2026-12-19 · Lucas · (M7) Erste Anmeldung mit lokalen Daten an ein Konto mit Daten: automatisch zusammenführen oder nach Hinweis? Derzeit passiver Hinweis, Abgleich startet sofort. **Antwort (2026-12-20):** ja, nach Hinweis.
+* 2026-12-19 · Lucas · (M7) Grabsteine dauerhaft behalten? **Antwort (2026-12-20):** ja.
+* 2026-12-19 · Lucas · (M7) Jedes Gerät lädt alle Bilder, Auswahl je Stapel später? **Antwort (2026-12-20):** ja.
+* 2026-12-19 · Lucas · (M7) Grenzen 2 GB je Nutzer und 32 MB je Datei? **Antwort (2026-12-20):** ja.
 
 * 2026-12-05 · Melli · Umfang „Nur Fehler“: **Entschieden nach Recherche (ADR 0013, von Lucas angenommen):** jede Karte, die in der Runde mindestens einmal falsch war, auch wenn sie später gekonnt wurde.
 * 2026-12-05 · Melli · (M3) Auswahlfragen: App zeigt nach „Prüfen“ eine hervorgehobene Empfehlung, Melli bestätigt mit einem Tipp. **Antwort:** „find ich gut mit Tipp“. Folge: aktuelles Verhalten (C13) bleibt.
