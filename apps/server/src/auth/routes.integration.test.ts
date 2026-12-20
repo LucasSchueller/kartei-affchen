@@ -297,6 +297,21 @@ describe('/api/auth routes on Postgres', () => {
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
   });
 
+  it('lets many app starts behind one IP read /me and /meta, other routes stay at auth_ip', async () => {
+    // Shared IPs (school, family, CI smoke run) start the app often; status reads must not run
+    // into the 120/min auth_ip rule, but the rest of /api/auth still does (ADR 0012 section 4).
+    const peer = '203.0.113.202';
+    for (let i = 0; i < 130; i++) {
+      const me = await h.call('GET', '/api/auth/me', { peer });
+      const meta = await h.call('GET', '/api/auth/meta', { peer });
+      expect([me.status, meta.status]).toEqual([200, 200]);
+    }
+    let last = 0;
+    for (let i = 0; i < 121; i++)
+      last = (await h.call('GET', '/api/auth/sessions', { peer })).status;
+    expect(last).toBe(429);
+  });
+
   it('resets the password with a link token, ends all sessions, rejects a used token', async () => {
     const email = fresh();
     const { cookie } = await h.newAccount(email);

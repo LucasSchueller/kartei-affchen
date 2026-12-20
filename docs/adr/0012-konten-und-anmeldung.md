@@ -82,6 +82,7 @@ RETURNING hits, window_start + $2::interval AS resets_at;
 | `register_ip` | IP | 10 in 1 h (Einladung prüfen und annehmen) |
 | `forgot_ip` | IP | 5 in 1 h |
 | `forgot_account` | Adresse | 3 in 1 h |
+| `auth_read_ip` | IP | 600 in 1 min (`GET /api/auth/me` und `GET /api/auth/meta`, Nachtrag v0.2.0: geteilte IPs starten die App oft) |
 | `auth_ip` | IP | 120 in 1 min (alle übrigen `/api/auth/*`) |
 
 **Sperre pro Konto** (`auth_lockout`, Subjekt `HMAC-SHA256(lower(trim(email)))`, Schlüssel per HKDF aus `AUTH_SECRET` abgeleitet): Fehlversuche zählen bei Anmelden, Passwort ändern und Konto löschen. Ab **10 Fehlversuchen** in Folge (Entscheidung Lucas, 2026-12-05) gilt eine Sperre von `min(5 min · 2^(Stufe), 60 min)`, danach löst jeder weitere Fehlversuch die nächste Stufe aus (5, 10, 20, 40, 60, 60 … min). Eine erfolgreiche Anmeldung, ein Passwort-Reset oder das Entsperren durch den Admin setzt alles zurück, 24 h ohne Fehlversuch ebenso. Die Berechnung ist eine reine Funktion `applyFailure(state, now, policy)` mit Unit-Tests, geschrieben wird in einer Transaktion mit `SELECT … FOR UPDATE`.
