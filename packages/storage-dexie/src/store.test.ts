@@ -35,6 +35,8 @@ const open = (idb = new IDBFactory(), extra: Parameters<typeof openDexieStore>[0
 let contractIdb = new IDBFactory();
 describeKarteiStoreContract(() => open((contractIdb = new IDBFactory())), {
   sync: true,
+  // TODO(M8 L2): remove once the Dexie repositories of ADR 0019 section 1 exist
+  skipLearningRepos: true,
   writeUnstamped: async (_store, deck) => {
     const raw = new Dexie(DB_NAME, { indexedDB: contractIdb, IDBKeyRange: FakeKeyRange });
     await raw.open();
