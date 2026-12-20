@@ -90,7 +90,11 @@ describe('examPlanForToday: new cards (ADR 0019 section 6)', () => {
 
   it('uses at least one day, also for an exam tomorrow', () => {
     const p = examPlanForToday(
-      base({ cards: newCards(50), exam: { date: '2026-03-11', targetRetention: 0.9 }, newPerDay: 5 }),
+      base({
+        cards: newCards(50),
+        exam: { date: '2026-03-11', targetRetention: 0.9 },
+        newPerDay: 5,
+      }),
     );
     expect(p.newCardDays).toBe(1);
     expect(p.newToday).toBe(50);
@@ -98,9 +102,7 @@ describe('examPlanForToday: new cards (ADR 0019 section 6)', () => {
 
   it('is limited by the day budget and tells honestly how many fit', () => {
     // 10 min a day = 600 s = 15 new cards of 40 s; 8 days = 120 of 200
-    const p = examPlanForToday(
-      base({ cards: newCards(200), defaultDailyMinutes: 10 }),
-    );
+    const p = examPlanForToday(base({ cards: newCards(200), defaultDailyMinutes: 10 }));
     expect(p.newToday).toBe(15);
     expect(p.feasible).toEqual({ achievable: 120, total: 200 });
   });

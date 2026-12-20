@@ -1,9 +1,4 @@
-import {
-  DEFAULT_SETTINGS,
-  type CardSchedule,
-  type DayPlan,
-  type ReviewLog,
-} from '@kartei/core';
+import { DEFAULT_SETTINGS, type CardSchedule, type DayPlan, type ReviewLog } from '@kartei/core';
 import { initialSchedule, snapshotFromSettings } from '../fsrs.js';
 
 export const uuid = (n: number): string =>
@@ -12,7 +7,11 @@ export const uuid = (n: number): string =>
 const SNAP = snapshotFromSettings(DEFAULT_SETTINGS);
 
 /** A review schedule: learned at `lastReview`, due after `scheduledDays`. */
-export function reviewSchedule(lastReview: string, stability: number, scheduledDays = 5): CardSchedule {
+export function reviewSchedule(
+  lastReview: string,
+  stability: number,
+  scheduledDays = 5,
+): CardSchedule {
   return {
     ...initialSchedule(),
     state: 2,
@@ -42,7 +41,11 @@ export interface LogOpts {
 let seq = 1;
 export function log(o: LogOpts): ReviewLog {
   const state = o.state ?? 2;
-  const before: CardSchedule = { ...initialSchedule(), state, status: state === 0 ? 'new' : 'review' };
+  const before: CardSchedule = {
+    ...initialSchedule(),
+    state,
+    status: state === 0 ? 'new' : 'review',
+  };
   return {
     id: uuid(o.id ?? 0x100000 + seq++),
     cardId: uuid(o.cardId ?? 1),
@@ -60,7 +63,12 @@ export function log(o: LogOpts): ReviewLog {
   };
 }
 
-export function plan(date: string, kind: string, minutes: number, updatedAt = '2026-01-01T00:00:00.000Z'): DayPlan {
+export function plan(
+  date: string,
+  kind: string,
+  minutes: number,
+  updatedAt = '2026-01-01T00:00:00.000Z',
+): DayPlan {
   return {
     id: uuid(0x200000 + seq++),
     date,

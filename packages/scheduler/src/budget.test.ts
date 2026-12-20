@@ -35,7 +35,14 @@ describe('dayBudget (ADR 0019 section 5, rule 1)', () => {
     const older = plan('2026-03-10', 'shift', 0, '2026-01-01T00:00:00.000Z');
     const newer = plan('2026-03-10', 'free', 0, '2026-02-01T00:00:00.000Z');
     expect(dayBudget('2026-03-10', [newer, older], kinds, 30)).toBeNull();
-    expect(dayBudget('2026-03-10', [{ ...newer, deletedAt: '2026-02-02T00:00:00.000Z' }, older], kinds, 30)).toBe(10);
+    expect(
+      dayBudget(
+        '2026-03-10',
+        [{ ...newer, deletedAt: '2026-02-02T00:00:00.000Z' }, older],
+        kinds,
+        30,
+      ),
+    ).toBe(10);
   });
 });
 
