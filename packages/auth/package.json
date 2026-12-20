@@ -22,6 +22,7 @@
     "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.29",
     "@kartei/core": "workspace:*",
     "@kartei/db": "workspace:*",
     "@kartei/log": "workspace:*",

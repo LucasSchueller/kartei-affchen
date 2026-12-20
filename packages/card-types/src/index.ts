@@ -1,6 +1,8 @@
 import { basicType } from './basic/definition.js';
 import { choiceType } from './choice/definition.js';
 import { clozeType } from './cloze/definition.js';
+import { explainType } from './explain/definition.js';
+import { freeTextType } from './free-text/definition.js';
 import { imageOcclusionType } from './image-occlusion/definition.js';
 import type { CardRef, CardSpec, CardTypeDefinition } from './types.js';
 
@@ -16,6 +18,16 @@ export {
 export { choiceType, orderOptions } from './choice/definition.js';
 export { clozeFieldsSchema, type ClozeFields } from './cloze/schema.js';
 export { clozeType } from './cloze/definition.js';
+export { explainFieldsSchema, type ExplainFields } from './explain/schema.js';
+export { explainType } from './explain/definition.js';
+export { freeTextFieldsSchema, type FreeTextFields } from './free-text/schema.js';
+export {
+  freeTextType,
+  hasKeywords,
+  matchKeywords,
+  normalizeForMatch,
+  type KeywordMatch,
+} from './free-text/definition.js';
 export * from './image-occlusion/index.js';
 
 export const packageName = '@kartei/card-types';
@@ -60,7 +72,7 @@ export function generateCardsChecked<F>(def: CardTypeDefinition<F>, fields: F): 
 
 /** All built-in card types, in display order. */
 export function builtinCardTypes(): readonly CardTypeDefinition<unknown>[] {
-  return [basicType, choiceType, imageOcclusionType, clozeType];
+  return [basicType, choiceType, freeTextType, explainType, imageOcclusionType, clozeType];
 }
 
 /** True if this app version can edit the note (its type version is not newer than the definition). */
