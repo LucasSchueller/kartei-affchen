@@ -155,6 +155,29 @@ describe('link box (ADR 0019 section 3)', () => {
     await waitFor(() => expect(screen.queryByTestId('note-preview')).toBeNull());
   });
 
+  it('is modal, focuses the dialog, keeps Tab inside and returns focus to the trigger on close', async () => {
+    const { a } = await pair('seeAlso');
+    const user = userEvent.setup();
+    await renderPlain(
+      <NoteRefPreview>
+        <LinksBox noteId={a.note.id} />
+      </NoteRefPreview>,
+    );
+    const trigger = await screen.findByRole('button', { name: /Vorschau: Organversagen/ });
+    await user.click(trigger);
+    const dialog = await screen.findByTestId('note-preview');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    const close = within(dialog).getByRole('button', { name: 'Schließen' });
+    await waitFor(() => expect(close).toHaveFocus());
+    await user.tab();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await user.tab({ shift: true });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('note-preview')).toBeNull());
+    expect(trigger).toHaveFocus();
+  });
+
   it('opens the same preview from a [[n:...]] reference in the text', async () => {
     const { b } = await pair('seeAlso');
     const user = userEvent.setup();

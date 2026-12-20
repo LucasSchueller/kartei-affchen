@@ -30,8 +30,10 @@ export function useStudyOptions(
   tRef.current = t;
   const [options, setOptions] = useState<StudyOptions | null>(null);
   useEffect(() => {
-    const tr: typeof t = ((...args: Parameters<typeof t>) =>
-      (tRef.current as (...a: unknown[]) => string)(...args)) as typeof t;
+    // Always the current language, without making the language a dependency.
+    /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return */
+    const tr = ((...args: any[]) => (tRef.current as any)(...args)) as typeof t;
+    /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return */
     let cancelled = false;
     setOptions(null);
     async function resolve(): Promise<StudyOptions> {

@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type HTMLAttributes,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { deckStyleVars } from '../deckStyle.js';
 
@@ -297,6 +298,7 @@ export function Progress({ label, done, total }: ProgressProps) {
 }
 
 export interface DialogProps extends HTMLAttributes<HTMLDivElement> {
+  ref?: Ref<HTMLDivElement>;
   role?: 'dialog' | 'alertdialog';
   labelledBy: string;
 }
