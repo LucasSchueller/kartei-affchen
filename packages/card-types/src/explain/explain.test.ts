@@ -9,7 +9,7 @@ describe('explain type', () => {
     expect(explainType.fieldsSchema.parse({ prompt: 'p', answer: 'a' })).toMatchObject({
       extra: '',
     });
-    expect(explainType.grade).toBeUndefined();
+    expect(Object.hasOwn(explainType, 'grade')).toBe(false);
   });
 
   it('generates one card and is registered', () => {

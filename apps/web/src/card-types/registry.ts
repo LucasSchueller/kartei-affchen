@@ -2,6 +2,8 @@ import { builtinCardTypes, createRegistry } from '@kartei/card-types';
 import { basicView } from './basic/BasicView';
 import { clozeView } from './cloze/ClozeView';
 import { choiceView } from './choice/ChoiceView';
+import { explainView } from './explain/ExplainView';
+import { freeTextView } from './free-text/FreeTextView';
 import { ioView } from './image-occlusion/ioView';
 import type { CardTypeView } from './types';
 
@@ -13,6 +15,8 @@ const views = new Map<string, CardTypeView<unknown>>([
   ['basic', basicView as unknown as CardTypeView<unknown>],
   ['cloze', clozeView as unknown as CardTypeView<unknown>],
   ['choice', choiceView as unknown as CardTypeView<unknown>],
+  ['free-text', freeTextView as unknown as CardTypeView<unknown>],
+  ['explain', explainView as unknown as CardTypeView<unknown>],
   ['image-occlusion', ioView as unknown as CardTypeView<unknown>],
 ]);
 

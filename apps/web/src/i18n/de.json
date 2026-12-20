@@ -290,6 +290,44 @@
         "noCloze": "Der Text braucht mindestens eine Lücke, zum Beispiel {{c1::Antwort}}."
       }
     },
+    "freeText": {
+      "label": "Freitext",
+      "prompt": "Frage",
+      "answer": "Musterlösung",
+      "extra": "Zusatz",
+      "keywords": "Stichworte",
+      "keywordsHint": "Ein Stichwort pro Zeile. Groß- und Kleinschreibung und Umlaute spielen keine Rolle, ein Wortteil genügt. Ohne Stichworte gibt es keine Empfehlung.",
+      "preview": "Vorschau {{field}}",
+      "yourAnswer": "Deine Antwort",
+      "modelAnswer": "Musterlösung",
+      "noAnswer": "Nichts eingegeben.",
+      "found": "gefunden",
+      "missing": "fehlt",
+      "validation": {
+        "promptEmpty": "Die Frage darf nicht leer sein.",
+        "answerEmpty": "Die Musterlösung darf nicht leer sein."
+      }
+    },
+    "explain": {
+      "label": "Erklärkarte",
+      "prompt": "Aufgabe",
+      "answer": "Musterlösung",
+      "extra": "Zusatz",
+      "preview": "Vorschau {{field}}",
+      "speakAloud": "Erkläre laut",
+      "record": "Aufnehmen",
+      "recordAgain": "Neu aufnehmen",
+      "stop": "Aufnahme beenden",
+      "denied": "Das Mikrofon ist nicht verfügbar oder nicht erlaubt.",
+      "notSaved": "Die Aufnahme bleibt nur auf diesem Gerät im Speicher und wird nie gespeichert.",
+      "yourRecording": "Deine Aufnahme",
+      "modelAnswer": "Musterlösung",
+      "discard": "Aufnahme verwerfen",
+      "validation": {
+        "promptEmpty": "Die Aufgabe darf nicht leer sein.",
+        "answerEmpty": "Die Musterlösung darf nicht leer sein."
+      }
+    },
     "choice": {
       "label": "Auswahl",
       "question": "Frage",
