@@ -5,8 +5,8 @@ import { GlossaryRefTool } from '../glossary/GlossaryRefTool';
 import { insertAtCursor, mediaMarkdown } from './insert';
 
 /**
- * Tools of a Markdown text field: "insert image" puts `![](media:<id>)` at the cursor position,
- * "Glossar-Verweis" puts `[[g:<id>|Text]]` there.
+ * Tools of a Markdown text field: "insert image" adds an image reference at the cursor position,
+ * "Glossar-Verweis" adds a glossary reference there.
  */
 export function MarkdownImageInput({
   textareaRef,

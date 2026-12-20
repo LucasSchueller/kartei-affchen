@@ -70,7 +70,7 @@ export function subscribeGlossaryData(
           for (const l of created.listeners) l(data);
         },
         error(error) {
-          logger.warn('glossary data failed', { reason: String(error) });
+          logger.debug('glossary data failed', { reason: String(error) });
         },
       });
     created.stop = () => sub.unsubscribe();
