@@ -22,6 +22,8 @@ import { PresetPage } from './presets/PresetPage';
 import { PresetsPage } from './presets/PresetsPage';
 import { StudyPage } from './study/StudyPage';
 import { SourcesPage } from './sources/SourcesPage';
+import { GlossariesPage } from './glossary/GlossariesPage';
+import { GlossaryPage } from './glossary/GlossaryPage';
 import { ForgotPasswordPage } from './account/ForgotPasswordPage';
 import { InvitationPage } from './account/InvitationPage';
 import { ResetPasswordPage } from './account/ResetPasswordPage';
@@ -139,6 +141,18 @@ const sourcesRoute = createRoute({
   component: withBoundary('sources', SourcesPage),
 });
 
+const glossariesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/glossar',
+  component: withBoundary('glossary', GlossariesPage),
+});
+
+const glossaryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/glossar/$glossaryId',
+  component: withBoundary('glossary', GlossaryPage),
+});
+
 const presetsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets',
@@ -207,6 +221,8 @@ const routeTree = rootRoute.addChildren([
   settingsRoute,
   dataRoute,
   sourcesRoute,
+  glossariesRoute,
+  glossaryRoute,
   presetsRoute,
   presetRoute,
 ]);

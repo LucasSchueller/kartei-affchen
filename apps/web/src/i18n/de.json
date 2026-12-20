@@ -501,6 +501,9 @@
     "intro": "Ein Preset bündelt Einstellungen für das Lernen. Stapel erben es von ihrem Elternstapel und können einzelne Werte überschreiben.",
     "listLabel": "Presets",
     "empty": "Noch keine Presets.",
+    "glossaries": {
+      "none": "Es gibt noch kein Glossar."
+    },
     "newName": "Name des neuen Presets",
     "create": "Preset anlegen",
     "defaultPreset": "Standard-Preset",
@@ -616,6 +619,10 @@
       "autoLinkGlossary": {
         "label": "Glossar automatisch verlinken"
       },
+      "glossaryIds": {
+        "label": "Glossare dieses Presets",
+        "hint": "Daraus kommen verlinkte Begriffe und Glossar-Verweise. Ohne Auswahl gelten alle Glossare."
+      },
       "studyLinkedOnFail": {
         "label": "Verknüpfte Karten bei Fehlern mitlernen"
       },
@@ -700,6 +707,8 @@
     "errorReportHint": "Fehler ansehen, kopieren oder herunterladen",
     "sources": "Quellen",
     "sourcesHint": "Bücher und Skripte, auf die Karten verweisen",
+    "glossary": "Glossar",
+    "glossaryHint": "Begriffe erklären und beim Lernen antippen",
     "legal": "Rechtliches",
     "impressum": "Impressum",
     "datenschutz": "Datenschutzerklärung",
@@ -970,6 +979,81 @@
     "deleteBodyUsed_one": "Die Quelle verschwindet aus der Liste. {{count}} Karte verweist darauf und zeigt dann „Quelle entfernt“.",
     "deleteBodyUsed_other": "Die Quelle verschwindet aus der Liste. {{count}} Karten verweisen darauf und zeigen dann „Quelle entfernt“.",
     "deleteConfirm": "Löschen"
+  },
+  "glossary": {
+    "title": "Glossar",
+    "backToSettings": "Zurück zu den Einstellungen",
+    "back": "Zurück zu den Glossaren",
+    "intro": "Hier sammelst du Begriffe mit Erklärung. Beim Lernen tippst du einen Begriff an und siehst die Kurzerklärung.",
+    "create": "Neues Glossar",
+    "empty": "Noch kein Glossar angelegt.",
+    "listLabel": "Glossare",
+    "glossaryForm": "Glossar",
+    "entryForm": "Eintrag",
+    "entryCount_one": "{{count}} Eintrag",
+    "entryCount_other": "{{count}} Einträge",
+    "notFound": "Dieses Glossar gibt es nicht.",
+    "saveError": "Das Glossar konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+    "edit": "Glossar {{name}} bearbeiten",
+    "delete": "Glossar {{name}} löschen",
+    "deleteTitle": "Glossar {{name}} löschen?",
+    "deleteBody_one": "Das Glossar und sein {{count}} Eintrag verschwinden aus der Liste.",
+    "deleteBody_other": "Das Glossar und seine {{count}} Einträge verschwinden aus der Liste.",
+    "deleteConfirm": "Löschen",
+    "fields": {
+      "name": "Name",
+      "description": "Beschreibung",
+      "defaultSource": "Standardquelle",
+      "noSource": "Keine",
+      "term": "Begriff",
+      "latin": "Lateinische Form",
+      "synonyms": "Synonyme",
+      "synonymsHint": "mit Komma getrennt",
+      "short": "Kurzerklärung",
+      "long": "Ausführliche Erklärung",
+      "image": "Bild",
+      "removeImage": "Bild entfernen"
+    },
+    "errors": {
+      "nameRequired": "Bitte einen Namen angeben.",
+      "termRequired": "Bitte einen Begriff angeben."
+    },
+    "entries": {
+      "create": "Neuer Eintrag",
+      "search": "Einträge durchsuchen",
+      "empty": "In diesem Glossar gibt es noch keine Einträge.",
+      "noMatch": "Dazu gibt es keinen Eintrag.",
+      "listLabel": "Einträge",
+      "select": "{{term}} auswählen",
+      "edit": "Eintrag {{term}} bearbeiten",
+      "delete": "Eintrag {{term}} löschen"
+    },
+    "learn": {
+      "open": "Als Karten lernen",
+      "title": "Als Karten lernen",
+      "intro_one": "Aus {{count}} Eintrag wird eine Karte: Begriff auf der Vorderseite, Kurzerklärung auf der Rückseite. Ausgewählte Einträge zählen, ohne Auswahl alle.",
+      "intro_other": "Aus {{count}} Einträgen werden Karten: Begriff auf der Vorderseite, Kurzerklärung auf der Rückseite. Ausgewählte Einträge zählen, ohne Auswahl alle.",
+      "deck": "Stapel",
+      "noDeck": "Lege zuerst einen Stapel an.",
+      "withLatin": "Zusätzlich Latein zu Deutsch",
+      "run": "Karten anlegen",
+      "close": "Schließen",
+      "result": "{{created}} neu angelegt, {{existing}} gab es schon.",
+      "incomplete": "{{count}} ohne Erklärung übersprungen.",
+      "error": "Die Karten konnten nicht angelegt werden. Bitte noch einmal versuchen."
+    },
+    "popup": {
+      "more": "Mehr",
+      "close": "Schließen",
+      "synonyms": "Auch: {{list}}",
+      "noShort": "Keine Kurzerklärung."
+    },
+    "refTool": {
+      "button": "Glossar-Verweis",
+      "title": "Glossar-Verweis einfügen",
+      "search": "Begriff suchen",
+      "none": "Dazu gibt es keinen Eintrag."
+    }
   },
   "admin": {
     "title": "Verwaltung",

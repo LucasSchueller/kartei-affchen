@@ -12,6 +12,7 @@ import { TextFacesReview } from '../card-types/TextFacesReview';
 import { useMediaUrls } from '../media/urls';
 import { collectMediaIds } from '@kartei/card-types';
 import type { RevealDetail } from '../card-types/types';
+import { GlossaryLayer } from '../glossary/GlossaryLayer';
 import type { ResolvedCard } from './resolveCard';
 
 function evidenceLabel(
@@ -78,8 +79,7 @@ export interface CardStageProps {
   onFailedSubItemsChange: (ids: readonly string[]) => void;
 }
 
-/** The card of the running session: type view plus the type-independent extras. */
-export function CardStage({
+function CardStageBody({
   entry,
   resolved,
   mode,
@@ -127,5 +127,14 @@ export function CardStage({
       )}
       {revealed && <AfterReveal note={entry.note} />}
     </div>
+  );
+}
+
+/** The card of the running session: type view plus the type-independent extras. */
+export function CardStage(props: CardStageProps) {
+  return (
+    <GlossaryLayer settings={props.entry.settings}>
+      <CardStageBody {...props} />
+    </GlossaryLayer>
   );
 }

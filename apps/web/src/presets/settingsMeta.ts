@@ -29,6 +29,7 @@ export type FieldKey =
   | 'reviewLimitPerDay'
   | 'showTier'
   | 'autoLinkGlossary'
+  | 'glossaryIds'
   | 'studyLinkedOnFail'
   | 'buryRelated';
 
@@ -42,6 +43,7 @@ export type FieldKind =
   | 'steps'
   | 'step'
   | 'tiers'
+  | 'glossaries'
   | 'filter';
 export type GroupKey = 'session' | 'rating' | 'planning' | 'display';
 
@@ -142,6 +144,7 @@ export const FIELDS: readonly FieldDef[] = [
   { key: 'reviewLimitPerDay', group: 'planning', kind: 'int', allowZero: true },
   { key: 'showTier', group: 'session', kind: 'tiers' },
   { key: 'autoLinkGlossary', group: 'display', kind: 'enum', options: ['off', 'first', 'all'] },
+  { key: 'glossaryIds', group: 'display', kind: 'glossaries' },
   { key: 'studyLinkedOnFail', group: 'display', kind: 'bool' },
   { key: 'buryRelated', group: 'display', kind: 'bool' },
 ];
@@ -188,6 +191,7 @@ export function toDraft(def: FieldDef, value: unknown): Draft {
     case 'step':
       return typeof value === 'string' ? value : '';
     case 'tiers':
+    case 'glossaries':
       return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
     case 'filter': {
       const f = (value ?? {}) as { tags?: string[]; tiers?: string[]; cardTypes?: string[] };
@@ -214,6 +218,7 @@ export function parseDraft(def: FieldDef, draft: Draft, allowEmpty = true): Pars
     case 'bool':
     case 'enum':
     case 'tiers':
+    case 'glossaries':
       value = draft;
       break;
     case 'int':
