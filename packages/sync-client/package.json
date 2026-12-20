@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
     }
   },
   "files": [
@@ -20,5 +24,12 @@
     "lint": "eslint .",
     "test": "vitest run --root . --config ../../vitest.config.unit.ts --passWithNoTests",
     "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests"
+  },
+  "dependencies": {
+    "@kartei/core": "workspace:*",
+    "@kartei/sync-protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@kartei/scheduler": "workspace:*"
   }
 }

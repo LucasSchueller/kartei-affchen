@@ -1,0 +1,179 @@
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { ExportProgress } from '@kartei/format';
+import { logActionError } from '../errors/logAction';
+import { logger } from '../errors/logger';
+import { useStore } from '../store/StoreProvider';
+import { useLive } from '../store/useLive';
+import { reminderDays } from './backupReminder';
+import { backupFileName, shareOrDownload, type ShareEnv } from './backup';
+import { ExportFailedError, runExportInWorker, type ExportRunner } from './client';
+
+type State =
+  | { status: 'idle' }
+  | { status: 'running'; progress: ExportProgress | null }
+  | { status: 'ready'; blob: Blob; name: string }
+  | { status: 'done' }
+  | { status: 'error' };
+
+export interface BackupSectionProps {
+  /** Export runner (tests); default: the export worker. */
+  runExport?: ExportRunner;
+  /** Share and download (tests); default: the browser. */
+  shareEnv?: ShareEnv;
+}
+
+function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/**
+ * Settings row "Jetzt sichern" (ADR 0016 section 6): writes a backup `.lernpaket` in a worker and
+ * hands it to the share sheet or the downloads, then records `lastBackupAt`.
+ */
+export function BackupSection({ runExport = runExportInWorker, shareEnv }: BackupSectionProps) {
+  const { t } = useTranslation();
+  const store = useStore();
+  const last = useLive((s) => s.settings.getLastBackupAt());
+  const user = useLive((s) => s.settings.getUser());
+  const [state, setState] = useState<State>({ status: 'idle' });
+  const abort = useRef<AbortController | null>(null);
+
+  async function handOver(blob: Blob, name: string) {
+    const outcome = await shareOrDownload(blob, name, shareEnv);
+    if (outcome === 'shared' || outcome === 'downloaded') {
+      await store.settings.setLastBackupAt(new Date().toISOString());
+      setState({ status: 'done' });
+    } else {
+      setState({ status: 'ready', blob, name });
+    }
+  }
+
+  async function start() {
+    const ctl = new AbortController();
+    abort.current = ctl;
+    setState({ status: 'running', progress: null });
+    try {
+      const { blob } = await runExport(
+        { kind: 'backup', includeProgress: true, createdBy: `Kartei-Äffchen ${__APP_VERSION__}` },
+        (progress) => setState({ status: 'running', progress }),
+        ctl.signal,
+      );
+      await handOver(blob, backupFileName());
+    } catch (e) {
+      if (ctl.signal.aborted) {
+        setState({ status: 'idle' });
+        return;
+      }
+      logger.error('backup failed', {
+        code: e instanceof ExportFailedError ? e.code : 'unknown',
+        err: e,
+      });
+      setState({ status: 'error' });
+    } finally {
+      abort.current = null;
+    }
+  }
+
+  async function retryHandOver(blob: Blob, name: string) {
+    try {
+      await handOver(blob, name);
+    } catch (e) {
+      logger.error('handing over the backup failed', { err: e });
+      setState({ status: 'error' });
+    }
+  }
+
+  function changeDays(raw: string) {
+    const n = Number(raw);
+    if (raw.trim() === '' || !Number.isInteger(n) || n < 0 || n > 365) return;
+    store.settings.updateUser({ backupReminderDays: n }).catch((e: unknown) => {
+      logActionError('backup', e);
+    });
+  }
+
+  const lastAt = last.status === 'ready' ? last.value : null;
+  return (
+    <div className="flex flex-col gap-2" data-testid="backup-section">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="font-medium">{t('backup.title')}</h3>
+        <span data-testid="backup-last" className="text-sm text-secondary">
+          {lastAt ? t('backup.last', { date: formatDateTime(lastAt) }) : t('backup.never')}
+        </span>
+      </div>
+      <p className="text-sm text-muted">{t('backup.hint')}</p>
+      {user.status === 'ready' && (
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          <span>{t('backup.reminder.settingLabel')}</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={365}
+            step={1}
+            data-testid="backup-reminder-days"
+            className="ka-input w-20"
+            defaultValue={reminderDays(user.value)}
+            aria-describedby="backup-reminder-days-hint"
+            onChange={(e) => changeDays(e.target.value)}
+          />
+          <span id="backup-reminder-days-hint" className="text-muted">
+            {t('backup.reminder.settingHint')}
+          </span>
+        </label>
+      )}
+      {state.status === 'running' ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span role="status" className="text-sm">
+            {state.progress && state.progress.phase !== 'done'
+              ? t(`backup.phase.${state.progress.phase}`, { count: state.progress.done })
+              : t('backup.preparing')}
+          </span>
+          <button
+            type="button"
+            className="ka-btn ka-btn--secondary ka-btn--compact"
+            onClick={() => abort.current?.abort()}
+          >
+            {t('backup.cancel')}
+          </button>
+        </div>
+      ) : state.status === 'ready' ? (
+        <div className="flex flex-col gap-2">
+          <p role="status" className="text-sm">
+            {t('backup.ready')}
+          </p>
+          <button
+            type="button"
+            className="ka-btn ka-btn--primary ka-btn--compact self-start"
+            onClick={() => void retryHandOver(state.blob, state.name)}
+          >
+            {t('backup.save')}
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {state.status === 'done' && (
+            <p role="status" className="text-sm">
+              {t('backup.done')}
+            </p>
+          )}
+          {state.status === 'error' && (
+            <p role="alert" className="text-sm text-danger">
+              {t('backup.failed')}
+            </p>
+          )}
+          <button
+            type="button"
+            className="ka-btn ka-btn--secondary ka-btn--compact self-start"
+            onClick={() => void start()}
+          >
+            {t('backup.now')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -81,6 +81,53 @@ function citations(children: RootContent[], st: State): RootContent[] {
   return out;
 }
 
+// `[[g:term]]`, `[[g:term|text]]`, `[[n:<id>|text]]` (ADR 0019, sections 2 and 3). The reserved
+// private-use range (cloze markers) is excluded so a reference never swallows a cloze.
+const REF_RE = /\[\[([gn]):([^\][|\uE000-\uE0FF]{1,200}?)(?:\|([^\][\uE000-\uE0FF]{1,300}))?\]\]/g;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Splits text nodes into text and glossary / note reference nodes. Unknown shapes stay literal. */
+function references(nodes: RootContent[]): RootContent[] {
+  if (!nodes.some((n) => n.type === 'text' && n.value.includes('[['))) return nodes;
+  // `[[g:Begriff` is parsed as text + text directive (already turned back into text); rejoin.
+  const children: RootContent[] = [];
+  for (const n of nodes) {
+    const prev = children.at(-1);
+    if (n.type === 'text' && prev?.type === 'text') prev.value += n.value;
+    else children.push(n.type === 'text' ? { ...n } : n);
+  }
+  const out: RootContent[] = [];
+  for (const child of children) {
+    if (child.type !== 'text' || !child.value.includes('[[')) {
+      out.push(child);
+      continue;
+    }
+    let last = 0;
+    for (const m of child.value.matchAll(REF_RE)) {
+      const ref = (m[2] ?? '').trim();
+      const label = (m[3] ?? (m[1] === 'g' ? ref : '')).trim();
+      // A note reference needs an id and a text; a glossary reference needs a non-empty target.
+      if (ref === '' || (m[1] === 'n' && (!UUID_RE.test(ref) || label === ''))) continue;
+      if (m.index > last) out.push({ type: 'text', value: child.value.slice(last, m.index) });
+      const note = m[1] === 'n';
+      out.push({
+        type: 'emphasis',
+        data: {
+          hName: note ? 'a' : 'span',
+          hProperties: note
+            ? { className: ['ka-note-ref'], dataNoteRef: ref.toLowerCase() }
+            : { className: ['ka-glossary'], dataGlossaryRef: ref },
+        },
+        children: [{ type: 'text', value: label === '' ? ref : label }],
+      });
+      last = m.index + m[0].length;
+    }
+    if (last === 0) out.push(child);
+    else if (last < child.value.length) out.push({ type: 'text', value: child.value.slice(last) });
+  }
+  return out;
+}
+
 interface Info {
   starts: readonly number[];
   ends: readonly number[];
@@ -330,7 +377,7 @@ function transform(parent: Parent, st: State, inLink = false): void {
     if ('children' in child) transform(child, st, inLink || child.type === 'link');
     return child;
   });
-  if (!inLink) parent.children = citations(parent.children, st);
+  if (!inLink) parent.children = citations(references(parent.children), st);
   if (st.items.length > 0) {
     const merged = mergeClozes(parent.children, st);
     parent.children = merged.children;
@@ -343,8 +390,17 @@ const schema: Options = {
   attributes: {
     ...defaultSchema.attributes,
     aside: [['className', 'box', 'box-merke', 'box-cave', 'box-vertiefung']],
+    // `a` keeps its default attributes; the reference attributes are the only additions.
+    a: [
+      ...(defaultSchema.attributes?.a ?? []).filter(
+        (x) => (Array.isArray(x) ? x[0] : x) !== 'className',
+      ),
+      ['className', 'ka-note-ref'],
+      ['dataNoteRef', UUID_RE],
+    ],
     span: [
-      ['className', 'cloze', 'cloze-hidden', 'cloze-revealed', 'beleg'],
+      ['className', 'cloze', 'cloze-hidden', 'cloze-revealed', 'beleg', 'ka-glossary'],
+      ['dataGlossaryRef', /^[^\uE000-\uF8FF<>"]{1,200}$/u],
       ['dataCloze', /^\d{1,3}$/],
       ['dataClozeIndex', /^\d{1,4}$/],
       ['dataBeleg', /^[a-z0-9-]{1,64}$/],

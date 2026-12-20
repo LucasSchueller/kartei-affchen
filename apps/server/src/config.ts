@@ -11,6 +11,8 @@ export const CONFIG_VARIABLES = [
   'TRUSTED_PROXIES',
   'PORT',
   'MEDIA_DIR',
+  'MEDIA_MAX_FILE_MB',
+  'MEDIA_QUOTA_MB',
   'BASE_URL',
   'AUTH_SECRET',
   'ACCOUNTS_ENABLED',
@@ -53,6 +55,10 @@ export interface Config {
   trustedProxies: string[];
   port: number;
   mediaDir: string;
+  /** Largest single media file in MB (`MEDIA_MAX_FILE_MB`, ADR 0018 section 4). */
+  mediaMaxFileMb: number;
+  /** Media storage per user in MB, `0` = unlimited (`MEDIA_QUOTA_MB`, ADR 0018 section 4). */
+  mediaQuotaMb: number;
   /** Public origin from `BASE_URL`, also set if accounts are off. */
   baseUrl: string | undefined;
   /** `null` while one of the three account variables is missing (accounts off). */
@@ -67,7 +73,10 @@ export interface Config {
   registrationMode: 'invite' | 'open';
   smtpUrl: string | undefined;
   mailFrom: string | undefined;
+  /** Present only if `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are both set (ADR 0020). */
   google: { clientId: string; clientSecret: string } | undefined;
+  /** Name of the missing Google variable when only one is set (Google stays off, no error). */
+  googleMissing: string | null;
   /** Operator texts (Markdown) for the legal pages; `null` if not provided. */
   legal: { imprint: string | null; privacy: string | null };
   appVersion: string;
@@ -159,6 +168,28 @@ const legalText = z
     error: `must be at most ${LEGAL_MAX_BYTES / 1024} KB`,
   });
 
+/** Whole number of MB; `min` 1 for sizes that must exist, 0 where it means "unlimited". */
+const megabytes = (fallback: number, min: number) =>
+  z
+    .string()
+    .optional()
+    .transform((s, ctx) => {
+      if (s === undefined) return fallback;
+      const t = s.trim();
+      const n = Number(t);
+      if (!/^\d+$/.test(t) || !Number.isSafeInteger(n) || n < min) {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            min === 0
+              ? 'must be a whole number of MB, 0 or more'
+              : 'must be a whole number of MB, 1 or more',
+        });
+        return z.NEVER;
+      }
+      return n;
+    });
+
 const schema = z
   .object({
     DATABASE_URL: databaseUrl('DATABASE_URL', true),
@@ -197,6 +228,8 @@ const schema = z
       .optional()
       .transform((s) => s ?? '/data/media')
       .refine((s) => isAbsolute(s), { error: 'must be an absolute path' }),
+    MEDIA_MAX_FILE_MB: megabytes(32, 1),
+    MEDIA_QUOTA_MB: megabytes(2048, 0),
     BASE_URL: optionalText.transform((s, ctx) => {
       if (s === undefined) return undefined;
       const url = parseUrl(s);
@@ -277,13 +310,6 @@ const schema = z
         message: 'is required when SMTP_URL is set',
       });
     }
-    if ((v.GOOGLE_CLIENT_ID === undefined) !== (v.GOOGLE_CLIENT_SECRET === undefined)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['GOOGLE_CLIENT_ID'],
-        message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together or not at all',
-      });
-    }
   });
 
 /** Loads and validates the configuration. Throws {@link ConfigError}; the message never contains values. */
@@ -322,6 +348,8 @@ export function loadConfig(
     trustedProxies: v.TRUSTED_PROXIES,
     port: v.PORT,
     mediaDir: v.MEDIA_DIR,
+    mediaMaxFileMb: v.MEDIA_MAX_FILE_MB,
+    mediaQuotaMb: v.MEDIA_QUOTA_MB,
     baseUrl: v.BASE_URL,
     auth,
     accountsEnabled: v.ACCOUNTS_ENABLED,
@@ -333,6 +361,12 @@ export function loadConfig(
       v.GOOGLE_CLIENT_ID !== undefined && v.GOOGLE_CLIENT_SECRET !== undefined
         ? { clientId: v.GOOGLE_CLIENT_ID, clientSecret: v.GOOGLE_CLIENT_SECRET }
         : undefined,
+    googleMissing:
+      v.GOOGLE_CLIENT_ID !== undefined && v.GOOGLE_CLIENT_SECRET === undefined
+        ? 'GOOGLE_CLIENT_SECRET'
+        : v.GOOGLE_CLIENT_ID === undefined && v.GOOGLE_CLIENT_SECRET !== undefined
+          ? 'GOOGLE_CLIENT_ID'
+          : null,
     legal: { imprint: v.LEGAL_IMPRINT ?? null, privacy: v.LEGAL_PRIVACY ?? null },
     appVersion: v.APP_VERSION,
     logLevel: v.LOG_LEVEL,
@@ -357,6 +391,9 @@ export function configWarnings(c: Config): string[] {
       c.legal.privacy === null ? 'LEGAL_PRIVACY' : null,
     ].filter((n) => n !== null);
     out.push(`legal.missing: ${missing.join(', ')}`);
+  }
+  if (c.googleMissing !== null) {
+    out.push(`google.off: ${c.googleMissing} is missing, Google sign-in stays off`);
   }
   if (c.registrationMode === 'open' && c.smtpUrl === undefined) {
     out.push('registration.open_without_mail: addresses are not verified without SMTP_URL');

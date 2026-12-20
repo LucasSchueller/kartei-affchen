@@ -16,21 +16,29 @@ const MODES = ['perCloze', 'single'] as const;
 function ClozePreview({ fields }: { fields: ClozeFields }) {
   const { t } = useTranslation();
   const ids = useMemo(() => mediaRefs(fields.text), [fields.text]);
-  const { resolve, missing } = useMediaUrls(ids);
+  const { resolve, missing, fetching, canFetch } = useMediaUrls(ids);
   const resolveSource = useResolveSource();
-  const label = t('media.missing');
+  const label = t(canFetch ? 'media.unavailable' : 'media.missing');
+  const loadingLabel = t('media.loading');
   const cards = useMemo(
     () =>
       clozeType.generateCards(fields).map((spec) => {
         const faces = clozeType.faces(fields, spec);
-        const html = renderMarkdown(replaceMissingMedia(faces.front, missing, `_${label}_`), {
-          resolveMedia: resolve,
-          resolveSource,
-          ...(faces.cloze ? { cloze: { active: faces.cloze.active, reveal: false } } : {}),
-        });
+        const html = renderMarkdown(
+          replaceMissingMedia(
+            replaceMissingMedia(faces.front, fetching, `_${loadingLabel}_`),
+            missing,
+            `_${label}_`,
+          ),
+          {
+            resolveMedia: resolve,
+            resolveSource,
+            ...(faces.cloze ? { cloze: { active: faces.cloze.active, reveal: false } } : {}),
+          },
+        );
         return { key: spec.key, ordinal: spec.ordinal, html };
       }),
-    [fields, missing, label, resolve, resolveSource],
+    [fields, missing, fetching, label, loadingLabel, resolve, resolveSource],
   );
   if (cards.length === 0) return null;
   return (

@@ -2,7 +2,15 @@ import { APIError } from 'better-auth/api';
 import { and, eq, lt, ne, or, sql } from 'drizzle-orm';
 import { schema, type Db, type Tx } from '@kartei/db';
 import type { Logger } from '@kartei/log';
-import { CLIENT_IP_HEADER, createBetterAuth } from './better-auth.js';
+import { CLIENT_IP_HEADER, FRESH_SECONDS, createBetterAuth } from './better-auth.js';
+import { createBaHandler } from './ba-handler.js';
+import { deriveKey } from './crypto.js';
+import {
+  OAUTH_COOKIE_SECONDS,
+  oauthSetCookie,
+  signOAuthCookie,
+  type OAuthCookieData,
+} from './oauth-cookie.js';
 import { ipRateKey } from './limits/ip.js';
 import { RULES } from './limits/rules.js';
 import { createAuthLimiter, type AuthLimiter } from './limits/store.js';
@@ -15,7 +23,7 @@ import {
   type InvitationView,
 } from './invitations.js';
 import type { Mailer } from './mail/mailer.js';
-import { invitationMail, resetMail } from './mail/templates.js';
+import { invitationMail, noticeMail, resetMail, type NoticeKind } from './mail/templates.js';
 import {
   checkPasswordPolicy,
   createPasswordHasher,
@@ -43,6 +51,8 @@ export interface AuthOptions {
   removeMediaDir?: (dir: string) => Promise<void>;
   /** Replaceable in tests to observe hash calls. */
   hasher?: PasswordHasher;
+  /** Google credentials; without them (or with one missing) Google stays off (ADR 0020). */
+  google?: { clientId: string; clientSecret: string } | null;
 }
 
 export interface RequestMeta {
@@ -82,7 +92,12 @@ export type AuthErrorCode =
   | 'token_invalid'
   | 'mail_unavailable'
   | 'validation'
-  | 'not_found';
+  | 'not_found'
+  | 'password_set'
+  /** Removing this sign-in method would leave none (409). */
+  | 'LAST_METHOD'
+  /** The session is older than 10 minutes (403); confirm again with password, passkey or Google. */
+  | 'REAUTH_REQUIRED';
 
 export type AuthResult<T> =
   | { ok: true; value: T; setCookie: string[] }
@@ -148,7 +163,53 @@ export interface AdminService {
   revokeInvitation(id: string, actorId?: string | null): Promise<boolean>;
 }
 
+export interface PasskeyView {
+  id: string;
+  name: string | null;
+  createdAt: string;
+  deviceType: string;
+  backedUp: boolean;
+}
+
+export interface MethodsView {
+  password: boolean;
+  google: { linked: boolean; email?: string };
+  passkeys: PasskeyView[];
+}
+
+export type GoogleStartInput = {
+  mode: 'signIn' | 'register' | 'link';
+  invitationToken?: string;
+  returnTo?: string;
+};
+
+/** Relative in-app path only (no scheme, no `//`, no backslash), else the default. */
+export function safeReturnTo(value: string | undefined): string {
+  if (value === undefined || value.length > 200) return '/decks';
+  if (!value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u001f]/.test(value)) {
+    return '/decks';
+  }
+  return value;
+}
+
 export interface AuthService {
+  /** True if Google sign-in is configured. */
+  readonly googleEnabled: boolean;
+  /**
+   * Better Auth's HTTP handler behind the positive list (`/api/auth/ba/*`, ADR 0020 section 2).
+   * Takes a Fetch request, returns the Fetch response (with its `Set-Cookie` headers).
+   */
+  handleBa(request: Request, meta: RequestMeta): Promise<Response>;
+  /** Starts Google sign-in, registration (with invitation) or linking; `value.url` is where to go. */
+  googleStart(input: GoogleStartInput, meta: RequestMeta): Promise<AuthResult<{ url: string }>>;
+  methods(meta: RequestMeta): Promise<AuthResult<MethodsView>>;
+  renamePasskey(id: string, name: string, meta: RequestMeta): Promise<AuthResult<null>>;
+  deletePasskey(id: string, meta: RequestMeta): Promise<AuthResult<null>>;
+  unlinkGoogle(meta: RequestMeta): Promise<AuthResult<null>>;
+  /** For accounts without a password; needs a fresh session. */
+  setPassword(newPassword: string, meta: RequestMeta): Promise<AuthResult<null>>;
+  /** Confirms the password again: ends the current session and starts a fresh one (new cookie). */
+  reauth(password: string, meta: RequestMeta): Promise<AuthResult<AuthUser>>;
   /**
    * Current session, or null. `setCookie` is non-empty when the sliding expiry renewed the cookie.
    * The values are complete `Set-Cookie` lines and may only be emitted as `Set-Cookie` response
@@ -185,8 +246,12 @@ export interface AuthService {
   createResetLink(email: string): Promise<string | null>;
   resetPassword(input: { token: string; newPassword: string }): Promise<AuthResult<null>>;
   checkInvitation(token: string): Promise<AuthResult<{ email: string; expiresAt: string }>>;
-  /** Deletes the account after a password check; the wrong password counts for the lock. */
-  deleteAccount(password: string, meta: RequestMeta): Promise<AuthResult<null>>;
+  /**
+   * Deletes the account after a password check; the wrong password counts for the lock.
+   * Without `password` only accounts that have none (passkey or Google only) can be deleted,
+   * and only with a fresh session.
+   */
+  deleteAccount(password: string | undefined, meta: RequestMeta): Promise<AuthResult<null>>;
   admin: AdminService;
   /** Cleanup and media removal for deleted accounts; safe to call from several instances. */
   maintenance(): Promise<MaintenanceReport>;
@@ -284,11 +349,31 @@ export function createAuth(o: AuthOptions): AuthService {
     beforeDelete: (user) => deletion.before(user),
     afterDelete: (user) => deletion.after({ id: user.id, email: normEmail(user.email) }),
     adminEmails: o.adminEmails.map(normEmail),
+    google: o.google ?? null,
+    claimInvitation: async (id) => (await invitations.claimById(id)) !== null,
+    completeInvitation: (id, userId) => invitations.complete(id, userId),
+    onGoogleLinked: (userId) => {
+      void notifyUser(userId, 'googleLinked');
+    },
     onPasswordReset: async (user) => {
       await limiter.reset(user.email);
       await dropResetTokens(user.id);
     },
   });
+
+  /** Sends a notice mail about a changed sign-in method; never throws, does nothing without a mailer. */
+  async function notifyUser(userId: string, kind: NoticeKind): Promise<void> {
+    if (!mailer) return;
+    try {
+      const [row] = await db
+        .select({ email: schema.authUser.email })
+        .from(schema.authUser)
+        .where(eq(schema.authUser.id, userId));
+      if (row) await mailer.send({ to: row.email, ...noticeMail(kind) });
+    } catch {
+      log.error('auth.mail_failed', { kind });
+    }
+  }
 
   /** Open reset tokens are stored hashed with the user id as value; drop all of them. */
   async function dropResetTokens(userId: string): Promise<void> {
@@ -354,6 +439,61 @@ export function createAuth(o: AuthOptions): AuthService {
 
   const policyProblem = (password: string) =>
     checkPasswordPolicy(password) === null ? null : fail(422, 'weak_password');
+
+  type Executor = Pick<Db, 'select'>;
+  const methodCounts = async (userId: string, x: Executor = db) => {
+    const accounts = await x
+      .select({ providerId: schema.authAccount.providerId, password: schema.authAccount.password })
+      .from(schema.authAccount)
+      .where(eq(schema.authAccount.userId, userId));
+    const passkeys = await x
+      .select({
+        id: schema.authPasskey.id,
+        name: schema.authPasskey.name,
+        createdAt: schema.authPasskey.createdAt,
+        deviceType: schema.authPasskey.deviceType,
+        backedUp: schema.authPasskey.backedUp,
+      })
+      .from(schema.authPasskey)
+      .where(eq(schema.authPasskey.userId, userId))
+      .orderBy(schema.authPasskey.createdAt);
+    return {
+      password: accounts.some((a) => a.providerId === 'credential' && a.password !== null),
+      google: accounts.some((a) => a.providerId === 'google'),
+      passkeys,
+    };
+  };
+
+  /** True if the session started less than 10 minutes ago (ADR 0020 section 4). */
+  async function isFresh(sessionId: string): Promise<boolean> {
+    const [row] = await db
+      .select({ createdAt: schema.authSession.createdAt })
+      .from(schema.authSession)
+      .where(eq(schema.authSession.id, sessionId));
+    return row !== undefined && now().getTime() - row.createdAt.getTime() < FRESH_SECONDS * 1000;
+  }
+
+  const oauthKey = deriveKey(o.secret, 'oauth');
+  const secureCookies = o.baseUrl.startsWith('https:');
+  const google = o.google ?? null;
+
+  const baHandler = createBaHandler({
+    auth,
+    baseUrl: o.baseUrl,
+    secure: secureCookies,
+    googleEnabled: google !== null,
+    oauthKey,
+    invitations,
+    now,
+    sessionUserId: async (cookie) => {
+      const me = await currentSession({ clientIp: '0.0.0.0', userAgent: null, cookie });
+      return me?.user.id ?? null;
+    },
+    onPasskeyAdded: async (cookie) => {
+      const me = await currentSession({ clientIp: '0.0.0.0', userAgent: null, cookie });
+      if (me) await notifyUser(me.user.id, 'passkeyAdded');
+    },
+  });
 
   /** Creates an account; in `invite` mode only inside an invitation context. */
   async function createAccount(
@@ -580,6 +720,215 @@ export function createAuth(o: AuthOptions): AuthService {
   const service: AuthService = {
     limiter,
     admin,
+    googleEnabled: google !== null,
+
+    handleBa(request, meta) {
+      return baHandler(request, { clientIp: meta.clientIp, cookie: meta.cookie });
+    },
+
+    googleStart(input, meta) {
+      return guarded(async () => {
+        if (google === null) return fail(404, 'not_found');
+        const returnTo = safeReturnTo(input.returnTo);
+        const exp = Math.floor(now().getTime() / 1000) + OAUTH_COOKIE_SECONDS;
+        let intent: OAuthCookieData | null = null;
+        let setCookie: string[] = [];
+        let errorPath = '/konto';
+        if (input.mode === 'register') {
+          errorPath = '/einladung';
+          if (input.invitationToken === undefined) return fail(422, 'validation');
+          const inv = await invitations.peek(input.invitationToken);
+          if (typeof inv === 'string') return invitationFailure(inv);
+          intent = { mode: 'register', invitationId: inv.id, exp };
+        } else if (input.mode === 'link') {
+          const me = await currentSession(meta);
+          if (!me) return fail(401, 'unauthorized');
+          if (!(await isFresh(me.sessionId))) return fail(403, 'REAUTH_REQUIRED');
+          intent = { mode: 'link', userId: me.user.id, exp };
+          setCookie = me.setCookie;
+        }
+        // The flow cookie travels with the state cookie Better Auth sets.
+        const headers = toHeaders(input.mode === 'link' ? meta : { ...meta, cookie: null });
+        const res =
+          input.mode === 'link'
+            ? await auth.api.linkSocialAccount({
+                body: {
+                  provider: 'google',
+                  callbackURL: returnTo,
+                  errorCallbackURL: errorPath,
+                  disableRedirect: true,
+                },
+                headers,
+                returnHeaders: true,
+              })
+            : await auth.api.signInSocial({
+                body: {
+                  provider: 'google',
+                  callbackURL: returnTo,
+                  errorCallbackURL: errorPath,
+                  requestSignUp: input.mode === 'register',
+                  disableRedirect: true,
+                },
+                headers,
+                returnHeaders: true,
+              });
+        const url = res.response.url;
+        if (typeof url !== 'string' || url === '') throw new Error('google start: no url');
+        const lines = [...setCookie, ...res.headers.getSetCookie()];
+        // A leftover flow cookie from an abandoned register or link attempt must not leak into sign-in.
+        lines.push(
+          intent
+            ? oauthSetCookie(signOAuthCookie(oauthKey, intent), secureCookies)
+            : oauthSetCookie(null, secureCookies),
+        );
+        return ok({ url }, lines);
+      });
+    },
+
+    methods(meta) {
+      return guarded(async () => {
+        const me = await currentSession(meta);
+        if (!me) return fail(401, 'unauthorized');
+        const m = await methodCounts(me.user.id);
+        return ok(
+          {
+            password: m.password,
+            google: m.google ? { linked: true, email: me.user.email } : { linked: false },
+            passkeys: m.passkeys.map((p) => ({
+              id: p.id,
+              name: p.name,
+              createdAt: p.createdAt.toISOString(),
+              deviceType: p.deviceType,
+              backedUp: p.backedUp,
+            })),
+          },
+          me.setCookie,
+        );
+      });
+    },
+
+    renamePasskey(id, rawName, meta) {
+      return guarded(async () => {
+        const me = await currentSession(meta);
+        if (!me) return fail(401, 'unauthorized');
+        const name = rawName.normalize('NFC').trim();
+        if (name === '' || [...name].length > 60 || /\p{Cc}/u.test(name)) {
+          return fail(422, 'validation');
+        }
+        const m = await methodCounts(me.user.id);
+        if (!UUID.test(id) || !m.passkeys.some((p) => p.id === id)) return fail(404, 'not_found');
+        await auth.api.updatePasskey({ body: { id, name }, headers: toHeaders(meta) });
+        return ok(null, me.setCookie);
+      });
+    },
+
+    deletePasskey(id, meta) {
+      return guarded(async () => {
+        const me = await currentSession(meta);
+        if (!me) return fail(401, 'unauthorized');
+        const m = await methodCounts(me.user.id);
+        if (!UUID.test(id) || !m.passkeys.some((p) => p.id === id)) return fail(404, 'not_found');
+        if (!(await isFresh(me.sessionId))) return fail(403, 'REAUTH_REQUIRED');
+        // Check and delete under a row lock: two parallel deletions must not remove the last two methods.
+        const removed = await db.transaction(async (tx) => {
+          await tx.execute(sql`SELECT id FROM auth_user WHERE id = ${me.user.id} FOR UPDATE`);
+          const cur = await methodCounts(me.user.id, tx);
+          if (!cur.passkeys.some((p) => p.id === id)) return 'gone' as const;
+          if (!cur.password && !cur.google && cur.passkeys.length <= 1) return 'last' as const;
+          await tx
+            .delete(schema.authPasskey)
+            .where(and(eq(schema.authPasskey.id, id), eq(schema.authPasskey.userId, me.user.id)));
+          return 'ok' as const;
+        });
+        if (removed === 'gone') return fail(404, 'not_found');
+        if (removed === 'last') return fail(409, 'LAST_METHOD');
+        void notifyUser(me.user.id, 'passkeyRemoved');
+        return ok(null, me.setCookie);
+      });
+    },
+
+    unlinkGoogle(meta) {
+      return guarded(async () => {
+        const me = await currentSession(meta);
+        if (!me) return fail(401, 'unauthorized');
+        const [linked] = await db
+          .select({ id: schema.authAccount.id })
+          .from(schema.authAccount)
+          .where(
+            and(
+              eq(schema.authAccount.userId, me.user.id),
+              eq(schema.authAccount.providerId, 'google'),
+            ),
+          );
+        if (!linked) return fail(404, 'not_found');
+        if (!(await isFresh(me.sessionId))) return fail(403, 'REAUTH_REQUIRED');
+        const removed = await db.transaction(async (tx) => {
+          await tx.execute(sql`SELECT id FROM auth_user WHERE id = ${me.user.id} FOR UPDATE`);
+          const cur = await methodCounts(me.user.id, tx);
+          if (!cur.google) return 'gone' as const;
+          if (!cur.password && cur.passkeys.length === 0) return 'last' as const;
+          await tx
+            .delete(schema.authAccount)
+            .where(
+              and(
+                eq(schema.authAccount.id, linked.id),
+                eq(schema.authAccount.userId, me.user.id),
+                eq(schema.authAccount.providerId, 'google'),
+              ),
+            );
+          return 'ok' as const;
+        });
+        if (removed === 'gone') return fail(404, 'not_found');
+        if (removed === 'last') return fail(409, 'LAST_METHOD');
+        void notifyUser(me.user.id, 'googleUnlinked');
+        return ok(null, me.setCookie);
+      });
+    },
+
+    setPassword(newPassword, meta) {
+      return guarded(async () => {
+        const me = await currentSession(meta);
+        if (!me) return fail(401, 'unauthorized');
+        if (!(await isFresh(me.sessionId))) return fail(403, 'REAUTH_REQUIRED');
+        if ((await methodCounts(me.user.id)).password) return fail(409, 'password_set');
+        const weak = policyProblem(newPassword);
+        if (weak) return weak;
+        await auth.api.setPassword({ body: { newPassword }, headers: toHeaders(meta) });
+        return ok(null, me.setCookie);
+      });
+    },
+
+    reauth(password, meta) {
+      return guarded(async () => {
+        const me = await currentSession(meta);
+        if (!me) return fail(401, 'unauthorized');
+        const locked = await lockedOut(me.user.email, meta);
+        if (locked) return locked;
+        const length = [...password.normalize('NFC')].length;
+        if (length < PASSWORD_MIN || length > PASSWORD_MAX) {
+          await failedPassword(me.user.email, meta);
+          return fail(401, 'invalid_credentials');
+        }
+        if (!(await methodCounts(me.user.id)).password) return fail(422, 'validation');
+        try {
+          const res = await auth.api.signInEmail({
+            body: { email: me.user.email, password },
+            headers: toHeaders({ ...meta, cookie: null }),
+            returnHeaders: true,
+          });
+          await limiter.reset(me.user.email);
+          // The old session is replaced, not kept next to the fresh one.
+          await db.delete(schema.authSession).where(eq(schema.authSession.id, me.sessionId));
+          return ok(me.user, res.headers.getSetCookie());
+        } catch (err) {
+          if (isApiError(err) && err.statusCode === 401) {
+            await failedPassword(me.user.email, meta);
+            return fail(401, 'invalid_credentials');
+          }
+          throw err;
+        }
+      });
+    },
 
     async me(meta) {
       try {
@@ -831,6 +1180,17 @@ export function createAuth(o: AuthOptions): AuthService {
       return guarded(async () => {
         const me = await currentSession(meta);
         if (!me) return fail(401, 'unauthorized');
+        if (password === undefined) {
+          // Accounts without a password (passkey, Google): a fresh session stands in for it.
+          if ((await methodCounts(me.user.id)).password) return fail(422, 'validation');
+          if (!(await isFresh(me.sessionId))) return fail(403, 'REAUTH_REQUIRED');
+          const res = await auth.api.deleteUser({
+            body: {},
+            headers: toHeaders(meta),
+            returnHeaders: true,
+          });
+          return ok(null, res.headers.getSetCookie());
+        }
         const locked = await lockedOut(me.user.email, meta);
         if (locked) return locked;
         const length = [...password.normalize('NFC')].length;

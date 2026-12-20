@@ -161,3 +161,21 @@ export function countToday(
   }
   return out;
 }
+
+/** Calendar arithmetic on study-day strings (YYYY-MM-DD); no time zone involved. */
+export function shiftDay(day: string, n: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) throw new RangeError(`Invalid study day: ${day}`);
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + n));
+  return fmtDay(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+
+/** Whole days from `a` to `b` (positive when `b` is later). */
+export function daysBetween(a: string, b: string): number {
+  const p = (s: string): number => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) throw new RangeError(`Invalid study day: ${s}`);
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  };
+  return Math.round((p(b) - p(a)) / 86_400_000);
+}

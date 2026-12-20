@@ -25,3 +25,9 @@ export type Clock = () => Date;
 export function nowIso(clock: Clock = () => new Date()): IsoDateTime {
   return clock().toISOString();
 }
+
+/**
+ * Fixed device id of all review logs written by imports (ADR 0015); never change. Statistics
+ * use it to tell imported history from logs of a real device.
+ */
+export const ANKI_IMPORT_DEVICE_ID = 'f1c3b7a0-4d52-5e86-9a1b-6c0d2e9f7a34';

@@ -204,6 +204,21 @@ describe('IoReview guess one', () => {
 });
 
 describe('IoReview without image', () => {
+  it('shows the header taken over from Anki above the image', async () => {
+    await setup({
+      fields: { ...fieldsOf('guessOneHideAll'), header: '**Herz** und Lunge' },
+      cardKey: 's:a',
+    });
+    const header = screen.getByTestId('io-header');
+    expect(header).toHaveTextContent('Herz und Lunge');
+    expect(header.querySelector('strong')).not.toBeNull();
+  });
+
+  it('shows no header block without a header', async () => {
+    await setup({ fields: fieldsOf('explore'), cardKey: 'all' });
+    expect(screen.queryByTestId('io-header')).toBeNull();
+  });
+
   it('shows a placeholder and keeps the fields usable as a list', async () => {
     const { calls, user } = await setup({
       fields: fieldsOf('explore'),

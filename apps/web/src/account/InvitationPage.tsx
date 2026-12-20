@@ -3,7 +3,10 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { AccountShell, Field } from './AccountShell';
 import { MIN_PASSWORD_LENGTH } from './api';
-import { failureText } from './errors';
+import { failureText, oauthErrorText } from './errors';
+import { navigateTo } from './navigation';
+import { takeOAuthError } from './oauthReturn';
+import { addPasskey, passkeysSupported } from './passkeys';
 import { readFragmentToken } from './fragmentToken';
 import { useAccountContext } from './useAccount';
 
@@ -16,14 +19,25 @@ type Check =
 /** Accepts an invitation (`/einladung#t=...`): shows the invited address, asks name and password. */
 export function InvitationPage() {
   const { t } = useTranslation();
-  const { api, adopt } = useAccountContext();
+  const { state, api, adopt } = useAccountContext();
   // Read once: the fragment is removed from the address bar while reading.
   const [token] = useState(() => readFragmentToken(window.location, window.history));
+  // Google sends the person back here with `?error=` when the registration was refused.
+  const [returned] = useState(() => takeOAuthError(window.location, window.history));
   const [check, setCheck] = useState<Check>(
     token === null
-      ? { step: 'failed', message: t('account.errors.invitation_invalid') }
+      ? {
+          step: 'failed',
+          message:
+            returned === null
+              ? t('account.errors.invitation_invalid')
+              : oauthErrorText(t, returned),
+        }
       : { step: 'checking' },
   );
+  const googleOffered = state.status === 'signedOut' && state.server?.google === true;
+  const [passkeyMessage, setPasskeyMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [passkeyAdded, setPasskeyAdded] = useState(false);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -66,6 +80,34 @@ export function InvitationPage() {
     }
   };
 
+  const withGoogle = async () => {
+    if (token === null) return;
+    setBusy(true);
+    setMessage(null);
+    const result = await api.googleStart({ mode: 'register', invitationToken: token });
+    if (result.ok) {
+      navigateTo(result.data.url);
+      return;
+    }
+    setBusy(false);
+    setMessage(failureText(t, result));
+  };
+
+  const addFirstPasskey = async () => {
+    setPasskeyMessage(null);
+    const result = await addPasskey(api, '');
+    if (result.ok) {
+      setPasskeyAdded(true);
+      setPasskeyMessage({ ok: true, text: t('account.invitation.passkeyAdded') });
+    } else if (result.reason === 'server') {
+      setPasskeyMessage({ ok: false, text: failureText(t, result.failure) });
+    } else if (result.reason === 'duplicate') {
+      setPasskeyMessage({ ok: false, text: t('account.errors.passkey_duplicate') });
+    } else if (result.reason !== 'cancelled') {
+      setPasskeyMessage({ ok: false, text: t('account.errors.passkey_browser') });
+    }
+  };
+
   return (
     <AccountShell title={t('account.invitation.title')}>
       {check.step === 'checking' && <p role="status">{t('account.invitation.checking')}</p>}
@@ -75,42 +117,82 @@ export function InvitationPage() {
         </p>
       )}
       {check.step === 'ready' && (
-        <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
-          <p>{t('account.invitation.intro', { email: check.email })}</p>
-          <Field
-            id="account-name"
-            label={t('account.name')}
-            autoComplete="name"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <Field
-            id="account-new-password"
-            label={t('account.password')}
-            hint={t('account.passwordHint', { min: MIN_PASSWORD_LENGTH })}
-            type="password"
-            autoComplete="new-password"
-            error={passwordError}
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          {message && (
-            <p role="alert" className="ka-notice">
-              {message}
-            </p>
+        <div className="flex flex-col gap-5">
+          {googleOffered && (
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                className="ka-btn ka-btn--secondary"
+                disabled={busy}
+                onClick={() => void withGoogle()}
+              >
+                {t('account.invitation.google')}
+              </button>
+              <p className="text-sm text-muted">
+                {t('account.invitation.googleHint', { email: check.email })}
+              </p>
+              <p className="text-sm text-muted">{t('account.invitation.or')}</p>
+            </div>
           )}
-          <div>
-            <button type="submit" className="ka-btn ka-btn--primary" disabled={busy}>
-              {t('account.invitation.submit')}
-            </button>
-          </div>
-        </form>
+          <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
+            <p>{t('account.invitation.intro', { email: check.email })}</p>
+            <Field
+              id="account-name"
+              label={t('account.name')}
+              autoComplete="name"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <Field
+              id="account-new-password"
+              label={t('account.password')}
+              hint={t('account.passwordHint', { min: MIN_PASSWORD_LENGTH })}
+              type="password"
+              autoComplete="new-password"
+              error={passwordError}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            {message && (
+              <p role="alert" className="ka-notice">
+                {message}
+              </p>
+            )}
+            <div>
+              <button type="submit" className="ka-btn ka-btn--primary" disabled={busy}>
+                {t('account.invitation.submit')}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
       {check.step === 'done' && (
         <div className="flex flex-col gap-3">
           <p role="status">{t('account.invitation.done')}</p>
+          {passkeysSupported() && !passkeyAdded && (
+            <div className="ka-glass flex flex-col gap-2 p-3">
+              <p className="text-sm">{t('account.invitation.passkeyOffer')}</p>
+              <div>
+                <button
+                  type="button"
+                  className="ka-btn ka-btn--secondary"
+                  onClick={() => void addFirstPasskey()}
+                >
+                  {t('account.invitation.passkeyAdd')}
+                </button>
+              </div>
+            </div>
+          )}
+          {passkeyMessage && (
+            <p
+              role={passkeyMessage.ok ? 'status' : 'alert'}
+              className={passkeyMessage.ok ? '' : 'ka-notice'}
+            >
+              {passkeyMessage.text}
+            </p>
+          )}
           <p className="ka-notice">{t('account.invitation.installedHint')}</p>
           <div>
             <Link to="/decks" className="ka-btn ka-btn--primary no-underline">

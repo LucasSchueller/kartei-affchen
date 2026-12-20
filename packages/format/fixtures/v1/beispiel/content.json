@@ -1,0 +1,83 @@
+{
+  "sources": [
+    {
+      "id": "src-ns",
+      "short": "NS",
+      "title": "Beispiel-Lehrbuch",
+      "year": 2023,
+      "license": "nur Eigengebrauch"
+    },
+    { "id": "src-saa", "short": "SAA", "title": "Beispiel-Algorithmen", "version": "2025-04-30" }
+  ],
+  "decks": [
+    { "id": "d-pharma", "parentId": null, "name": "Pharmakologie", "color": "#7c3aed" },
+    {
+      "id": "d-ass",
+      "parentId": "d-pharma",
+      "name": "ASS",
+      "settings": { "order": "fixed", "failedHandling": "endOfRun" }
+    },
+    { "id": "d-anatomie", "name": "Anatomie" }
+  ],
+  "notes": [
+    {
+      "id": "n-ass-dosis-iv",
+      "externalId": "beispiel/ass/dosis-iv",
+      "deckId": "d-ass",
+      "type": "basic",
+      "tier": "kern",
+      "tags": ["SAA", "Kardio::ACS"],
+      "fields": {
+        "front": "Beispielfrage zur Dosis?",
+        "back": "Beispielantwort [SAA 43]"
+      },
+      "sources": [{ "sourceId": "src-saa", "page": "43" }],
+      "links": [{ "to": { "tag": "Kardio::ACS" }, "kind": "auch relevant für" }],
+      "pipelineHinweis": 42
+    },
+    {
+      "id": "n-herz-anatomie",
+      "deckId": "d-anatomie",
+      "type": "image-occlusion",
+      "fields": {
+        "image": "media/herz.webp",
+        "mode": "explore",
+        "masks": [
+          {
+            "id": "m1",
+            "shape": "rect",
+            "x": 0.12,
+            "y": 0.3,
+            "w": 0.18,
+            "h": 0.06,
+            "answer": "Aorta"
+          },
+          {
+            "id": "m2",
+            "shape": "ellipse",
+            "x": 0.55,
+            "y": 0.62,
+            "w": 0.1,
+            "h": 0.08,
+            "answer": "linker Ventrikel",
+            "group": "g1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "n-unbekannter-typ",
+      "deckId": "d-anatomie",
+      "type": "zukunftstyp",
+      "fields": { "irgendwas": [1, 2, 3] }
+    }
+  ],
+  "glossary": [
+    {
+      "id": "g-orthopnoe",
+      "term": "Orthopnoe",
+      "short": "Atemnot, die sich im Liegen verstärkt",
+      "sources": [{ "sourceId": "src-ns", "page": "529" }]
+    }
+  ]
+}

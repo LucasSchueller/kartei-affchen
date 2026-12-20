@@ -7,6 +7,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cardIdFor, newId, type Card, type ReviewLog } from '@kartei/core';
 import { describeKarteiStoreContract } from '@kartei/core/testing';
+import { hlcFromIso } from '@kartei/sync-protocol';
 import {
   DB_NAME,
   MIGRATIONS,
@@ -31,7 +32,16 @@ const open = (idb = new IDBFactory(), extra: Parameters<typeof openDexieStore>[0
   openDexieStore({ indexedDB: idb, IDBKeyRange: FakeKeyRange, ...extra });
 
 // every contract test gets its own empty fake database
-describeKarteiStoreContract(() => open());
+let contractIdb = new IDBFactory();
+describeKarteiStoreContract(() => open((contractIdb = new IDBFactory())), {
+  sync: true,
+  writeUnstamped: async (_store, deck) => {
+    const raw = new Dexie(DB_NAME, { indexedDB: contractIdb, IDBKeyRange: FakeKeyRange });
+    await raw.open();
+    await raw.table('decks').put(deck);
+    raw.close();
+  },
+});
 
 const baseNote = (deckId: string) => ({
   deckId,
@@ -406,7 +416,7 @@ describe('migrations', () => {
     const store = await open(idb);
     store.onFatal((e) => seen.push(e.code));
     const newer = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
-    applyMigrations(newer, [...MIGRATIONS, { version: 4, stores: { outbox: 'id' } }]);
+    applyMigrations(newer, [...MIGRATIONS, { version: 6, stores: { outbox2: 'id' } }]);
     await newer.open();
     expect(seen).toEqual(['version_change']);
     newer.close();
@@ -434,32 +444,118 @@ describe('migrations', () => {
     const future: Migration[] = [
       ...MIGRATIONS,
       {
-        version: 4,
-        stores: { ...LATEST, outbox: 'id' },
+        version: 6,
+        stores: { ...LATEST, outbox2: 'id' },
         upgrade: async (tx) => {
-          order.push(4);
+          order.push(6);
           await tx.table('decks').toCollection().modify({ migrated: true });
         },
       },
       {
-        version: 5,
-        stores: { ...LATEST, outbox: 'id' },
-        upgrade: () => void order.push(5),
+        version: 7,
+        stores: { ...LATEST, outbox2: 'id' },
+        upgrade: () => void order.push(7),
       },
     ];
     const v3 = new Dexie('mig', { indexedDB: idb, IDBKeyRange: FakeKeyRange });
     applyMigrations(v3, future);
     await v3.open();
-    expect(order).toEqual([4, 5]);
+    expect(order).toEqual([6, 7]);
     expect(await v3.table('decks').get('d1')).toMatchObject({ name: 'Old', migrated: true });
-    expect(v3.tables.map((x) => x.name)).toContain('outbox');
+    expect(v3.tables.map((x) => x.name)).toContain('outbox2');
     v3.close();
+  });
+
+  it('upgrades version 4 with existing links: back references use the new indexes (ADR 0019 section 1)', async () => {
+    const idb = new IDBFactory();
+    const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+    applyMigrations(
+      raw,
+      MIGRATIONS.filter((m) => m.version <= 4),
+    );
+    const link = (id: string, to: object) => ({
+      id,
+      fromNoteId: 'n1',
+      to,
+      kind: 'related',
+      createdAt: t,
+      updatedAt: t,
+      deletedAt: null,
+    });
+    await raw
+      .table('links')
+      .bulkAdd([
+        link('l1', { noteId: 'n2' }),
+        link('l2', { deckId: 'd9' }),
+        link('l3', { tag: 'x' }),
+      ]);
+    raw.close();
+
+    const store = await open(idb);
+    expect((await store.links.listTo('n2')).map((l) => l.id)).toEqual(['l1']);
+    expect((await store.links.listToDeck('d9')).map((l) => l.id)).toEqual(['l2']);
+    expect((await store.links.listToTag('x')).map((l) => l.id)).toEqual(['l3']);
+    expect((await store.links.listFrom('n1')).map((l) => l.id).sort()).toEqual(['l1', 'l2', 'l3']);
+    store.close();
+  });
+
+  it('opens a version 3 database with data as version 4 and derives clocks from updatedAt', async () => {
+    const idb = new IDBFactory();
+    const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+    applyMigrations(
+      raw,
+      MIGRATIONS.filter((m) => m.version <= 3),
+    );
+    const deckId = newId();
+    const mediaId = newId();
+    const hash = 'ab'.repeat(32);
+    const updated = '2026-02-03T04:05:06.000Z';
+    await raw.table('decks').add({
+      id: deckId,
+      parentId: null,
+      archived: false,
+      name: 'V3',
+      position: 'a0',
+      presetId: null,
+      createdAt: t,
+      updatedAt: updated,
+      deletedAt: null,
+    });
+    await raw
+      .table('media')
+      .add({ id: mediaId, mime: 'image/webp', hash, createdAt: t, updatedAt: t, deletedAt: null });
+    await raw
+      .table('mediaBlobs')
+      .add({ id: mediaId, blob: new Blob(['x'], { type: 'image/webp' }) });
+    raw.close();
+
+    const store = await open(idb);
+    expect((await store.decks.get(deckId))?.name).toBe('V3');
+    // legacy data is not queued, clocks derive from updatedAt for every path
+    expect(await store.sync.outboxSize()).toBe(0);
+    const scan = await store.sync.scanAll(null, 100);
+    const deck = scan.changes.find((c) => c.id === deckId)!;
+    const device = await store.settings.getDeviceId();
+    const expected = hlcFromIso(updated, device);
+    expect(deck.f.name?.h).toBe(expected);
+    expect(deck.f.parentId?.h).toBe(expected);
+    // the first edit stamps only the changed path with a newer clock, others keep derived ones
+    await store.decks.update(deckId, { name: 'V4' });
+    const p = await store.sync.pending(10);
+    const change = p.changes.find((c) => c.id === deckId)!;
+    expect(Object.keys(change.f).filter((k) => k !== 'updatedAt')).toEqual(['name']);
+    expect(change.f.name!.h > expected).toBe(true);
+    // blob hash backfilled and an upload queued
+    expect(await store.media.getBlobHash(mediaId)).toBe(hash);
+    expect(await store.media.listDueUploads(0, 10)).toEqual([{ hash, mediaId }]);
+    expect(await store.media.listMissingBlobs(10)).toEqual([]);
+    store.close();
   });
 
   it('older code opens a newer database and keeps working', async () => {
     const idb = new IDBFactory();
     const newer = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
-    applyMigrations(newer, [...MIGRATIONS, { version: 4, stores: { ...LATEST, outbox: 'id' } }]);
+    applyMigrations(newer, [...MIGRATIONS, { version: 6, stores: { ...LATEST, outbox2: 'id' } }]);
     await newer.open();
     newer.close();
     const store = await open(idb);
@@ -473,7 +569,7 @@ describe('migrations', () => {
     let notified = 0;
     const store = await open(idb, { onVersionChange: () => notified++ });
     const newer = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
-    applyMigrations(newer, [...MIGRATIONS, { version: 4, stores: { ...LATEST, outbox: 'id' } }]);
+    applyMigrations(newer, [...MIGRATIONS, { version: 6, stores: { ...LATEST, outbox2: 'id' } }]);
     await newer.open();
     expect(notified).toBe(1);
     newer.close();
@@ -563,6 +659,96 @@ describe('error translation', () => {
     expect(await store.media.get(id)).toBeUndefined();
     expect(await store.media.getBlob(id)).toBeUndefined();
     expect(await store.media.list()).toEqual([]);
+    store.close();
+  });
+
+  it('import commit is atomic: a quota error while appending logs leaves nothing of the block', async () => {
+    const idb = new IDBFactory();
+    const store = await open(idb);
+    const t = '2026-01-01T00:00:00.000Z';
+    const deck = {
+      id: newId(),
+      parentId: null,
+      name: 'D',
+      position: 'a0',
+      presetId: null,
+      archived: false,
+      createdAt: t,
+      updatedAt: t,
+      deletedAt: null,
+    };
+    const note = { ...baseNote(deck.id), id: newId(), createdAt: t, updatedAt: t, deletedAt: null };
+    const schedule = {
+      due: t,
+      lastReview: null,
+      stability: 0,
+      difficulty: 0,
+      state: 0,
+      status: 'new' as const,
+      reps: 0,
+      lapses: 0,
+      scheduledDays: 0,
+      learningStep: 0,
+    };
+    const card = {
+      id: cardIdFor(note.id, 'fwd'),
+      noteId: note.id,
+      ordinal: 1,
+      position: 'a0',
+      schedule,
+      suspended: false,
+      createdAt: t,
+      updatedAt: t,
+      deletedAt: null,
+    };
+    const log = (): ReviewLog => ({
+      id: newId(),
+      cardId: card.id,
+      at: t,
+      rating: 3,
+      durationMs: 0,
+      mode: 'scheduled',
+      countedForFsrs: true,
+      kind: 'review',
+      fsrsBefore: schedule,
+      fsrsAfter: schedule,
+      scheduler: {
+        model: 'FSRS-6',
+        adapter: 1,
+        desiredRetention: 0.9,
+        learningSteps: [],
+        relearningSteps: [],
+        maximumInterval: 36500,
+        enableFuzz: false,
+        weightsId: null,
+      },
+      deviceId: newId(),
+    });
+    const batch = { decks: [deck], notes: [note], cards: [card], logs: [log(), log(), log()] };
+    // the disk fills up when the second log is added, after deck, note and card were written
+    const proto = FakeObjectStore.prototype as { add: (...a: unknown[]) => unknown };
+    const original = proto.add;
+    let logAdds = 0;
+    proto.add = function (this: { name: string }, ...args: unknown[]): unknown {
+      if (this.name === 'reviewLogs' && ++logAdds === 2) {
+        throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+      }
+      return original.apply(this, args);
+    };
+    try {
+      await expect(store.importWriter.commit(batch)).rejects.toMatchObject({
+        code: 'storage_quota',
+      });
+      expect(logAdds).toBe(2);
+    } finally {
+      proto.add = original;
+    }
+    expect(await store.importWriter.findDecks([deck.id])).toEqual([]);
+    expect(await store.importWriter.findNotes({ externalIds: [], ids: [note.id] })).toEqual([]);
+    expect(await store.importWriter.listCardsByNotes([note.id])).toEqual([]);
+    expect(await store.importWriter.listLogsByCards([card.id])).toEqual([]);
+    // the same block can be written once space is back
+    expect(await store.importWriter.commit(batch)).toEqual({ logsAdded: 3, logsSkipped: 0 });
     store.close();
   });
 

@@ -132,7 +132,7 @@ describe('log mirror', () => {
     const stored = await mirror.readAll();
     expect(stored.length).toBeLessThanOrEqual(20 + 50);
     expect(stored.at(-1)?.msg).toBe('entry 129');
-    expect(mirror.dbVersion()).toBe(3);
+    expect(mirror.dbVersion()).toBe(5);
     store.close();
 
     const store2 = await openDexieStore();

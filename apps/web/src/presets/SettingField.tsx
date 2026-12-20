@@ -1,5 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLive } from '../store/useLive';
+import { TimerField } from './TimerField';
 import {
   TIERS,
   draftText,
@@ -23,10 +25,51 @@ export interface SettingFieldProps {
   children?: ReactNode;
 }
 
+/** Glossaries a preset links and resolves in; none ticked means all glossaries. */
+function GlossaryChoice({
+  selected,
+  disabled,
+  labelledBy,
+  onChange,
+}: {
+  selected: readonly string[];
+  disabled: boolean;
+  labelledBy: string;
+  onChange: (next: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const glossaries = useLive((s) => s.glossaries.list(), []);
+  const list = glossaries.status === 'ready' ? glossaries.value : [];
+  if (glossaries.status === 'ready' && list.length === 0) {
+    return <p className="text-secondary">{t('presets.glossaries.none')}</p>;
+  }
+  return (
+    <div className="flex flex-col gap-1" role="group" aria-labelledby={labelledBy}>
+      {list.map((g) => (
+        <label key={g.id} className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={selected.includes(g.id)}
+            disabled={disabled}
+            onChange={(e) =>
+              onChange(e.target.checked ? [...selected, g.id] : selected.filter((x) => x !== g.id))
+            }
+          />
+          {g.name}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 const inputClass = 'ka-input disabled:bg-primary-soft';
 
 /** One setting: editable draft with validation; valid drafts are committed right away. */
-export function SettingField({
+export function SettingField(props: SettingFieldProps) {
+  return props.def.kind === 'timer' ? <TimerField {...props} /> : <PlainSettingField {...props} />;
+}
+
+function PlainSettingField({
   def,
   value,
   disabled = false,
@@ -131,6 +174,16 @@ export function SettingField({
         </div>
       );
       break;
+    case 'glossaries':
+      control = (
+        <GlossaryChoice
+          selected={draft as string[]}
+          disabled={disabled}
+          labelledBy={`${id}-label`}
+          onChange={change}
+        />
+      );
+      break;
     case 'filter': {
       const f = draft as FilterDraft;
       control = (
@@ -193,7 +246,7 @@ export function SettingField({
       );
   }
 
-  const grouped = def.kind === 'tiers' || def.kind === 'filter';
+  const grouped = def.kind === 'tiers' || def.kind === 'filter' || def.kind === 'glossaries';
   return (
     <div className="flex flex-col gap-1 border-t border-line-subtle py-2">
       {grouped ? (

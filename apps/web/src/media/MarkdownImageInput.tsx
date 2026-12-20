@@ -1,9 +1,13 @@
 import { useRef, type RefObject } from 'react';
 import { ImageInput } from './ImageInput';
 import type { IngestDeps } from './ingest';
+import { GlossaryRefTool } from '../glossary/GlossaryRefTool';
 import { insertAtCursor, mediaMarkdown } from './insert';
 
-/** "Insert image" for a Markdown text field: puts `![](media:<id>)` at the cursor position. */
+/**
+ * Tools of a Markdown text field: "insert image" adds an image reference at the cursor position,
+ * "Glossar-Verweis" adds a glossary reference there.
+ */
 export function MarkdownImageInput({
   textareaRef,
   value,
@@ -20,23 +24,26 @@ export function MarkdownImageInput({
   const latest = useRef(value);
   latest.current = value;
   return (
-    <ImageInput
-      pasteTarget={textareaRef}
-      {...(deps ? { deps } : {})}
-      onImage={(media) => {
-        const area = textareaRef.current;
-        const current = latest.current;
-        // selectionStart/End survive blur, so the position of the last cursor is used
-        const at = area
-          ? { start: area.selectionStart, end: area.selectionEnd }
-          : { start: current.length, end: current.length };
-        const next = insertAtCursor(current, at, mediaMarkdown(media.id));
-        onValue(next.value);
-        requestAnimationFrame(() => {
-          area?.focus();
-          area?.setSelectionRange(next.caret, next.caret);
-        });
-      }}
-    />
+    <>
+      <ImageInput
+        pasteTarget={textareaRef}
+        {...(deps ? { deps } : {})}
+        onImage={(media) => {
+          const area = textareaRef.current;
+          const current = latest.current;
+          // selectionStart/End survive blur, so the position of the last cursor is used
+          const at = area
+            ? { start: area.selectionStart, end: area.selectionEnd }
+            : { start: current.length, end: current.length };
+          const next = insertAtCursor(current, at, mediaMarkdown(media.id));
+          onValue(next.value);
+          requestAnimationFrame(() => {
+            area?.focus();
+            area?.setSelectionRange(next.caret, next.caret);
+          });
+        }}
+      />
+      <GlossaryRefTool textareaRef={textareaRef} value={value} onValue={onValue} />
+    </>
   );
 }

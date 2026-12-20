@@ -290,6 +290,44 @@
         "noCloze": "Der Text braucht mindestens eine Lücke, zum Beispiel {{c1::Antwort}}."
       }
     },
+    "freeText": {
+      "label": "Freitext",
+      "prompt": "Frage",
+      "answer": "Musterlösung",
+      "extra": "Zusatz",
+      "keywords": "Stichworte",
+      "keywordsHint": "Ein Stichwort pro Zeile. Groß- und Kleinschreibung und Umlaute spielen keine Rolle, ein Wortteil genügt. Ohne Stichworte gibt es keine Empfehlung.",
+      "preview": "Vorschau {{field}}",
+      "yourAnswer": "Deine Antwort",
+      "modelAnswer": "Musterlösung",
+      "noAnswer": "Nichts eingegeben.",
+      "found": "gefunden",
+      "missing": "fehlt",
+      "validation": {
+        "promptEmpty": "Die Frage darf nicht leer sein.",
+        "answerEmpty": "Die Musterlösung darf nicht leer sein."
+      }
+    },
+    "explain": {
+      "label": "Erklärkarte",
+      "prompt": "Aufgabe",
+      "answer": "Musterlösung",
+      "extra": "Zusatz",
+      "preview": "Vorschau {{field}}",
+      "speakAloud": "Erkläre laut",
+      "record": "Aufnehmen",
+      "recordAgain": "Neu aufnehmen",
+      "stop": "Aufnahme beenden",
+      "denied": "Das Mikrofon ist nicht verfügbar oder nicht erlaubt.",
+      "notSaved": "Die Aufnahme bleibt nur auf diesem Gerät im Speicher und wird nie gespeichert.",
+      "yourRecording": "Deine Aufnahme",
+      "modelAnswer": "Musterlösung",
+      "discard": "Aufnahme verwerfen",
+      "validation": {
+        "promptEmpty": "Die Aufgabe darf nicht leer sein.",
+        "answerEmpty": "Die Musterlösung darf nicht leer sein."
+      }
+    },
     "choice": {
       "label": "Auswahl",
       "question": "Frage",
@@ -463,6 +501,9 @@
     "intro": "Ein Preset bündelt Einstellungen für das Lernen. Stapel erben es von ihrem Elternstapel und können einzelne Werte überschreiben.",
     "listLabel": "Presets",
     "empty": "Noch keine Presets.",
+    "glossaries": {
+      "none": "Es gibt noch kein Glossar."
+    },
     "newName": "Name des neuen Presets",
     "create": "Preset anlegen",
     "defaultPreset": "Standard-Preset",
@@ -518,7 +559,9 @@
       "steps": "Lernschritte bestehen aus Zahl und Einheit, zum Beispiel 1m, 10m, 1d (m = Minuten, h = Stunden, d = Tage).",
       "stepsEmpty": "Mindestens ein Lernschritt ist nötig.",
       "invalid": "Dieser Wert ist nicht erlaubt.",
-      "nameRequired": "Der Name darf nicht leer sein."
+      "nameRequired": "Der Name darf nicht leer sein.",
+      "timerWork": "Die Lernzeit muss eine ganze Zahl zwischen 5 und 120 Minuten sein.",
+      "timerBreak": "Die Pause muss eine ganze Zahl zwischen 1 und 60 Minuten sein."
     },
     "field": {
       "selection": {
@@ -578,6 +621,10 @@
       "autoLinkGlossary": {
         "label": "Glossar automatisch verlinken"
       },
+      "glossaryIds": {
+        "label": "Glossare dieses Presets",
+        "hint": "Daraus kommen verlinkte Begriffe und Glossar-Verweise. Ohne Auswahl gelten alle Glossare."
+      },
       "studyLinkedOnFail": {
         "label": "Verknüpfte Karten bei Fehlern mitlernen"
       },
@@ -595,6 +642,12 @@
       "orderDue": {
         "label": "Reihenfolge bei fälligen Karten",
         "hint": "Gilt nur für „Fällige Karten“. Gemischt nach Fälligkeit hilft beim täglichen Lernen, weil ähnliche Karten nicht in Blöcken kommen. Ganze Durchgänge behalten die Reihenfolge oben."
+      },
+      "timer": {
+        "label": "Lernzeit mit Pausen (Pomodoro)",
+        "work": "Lernzeit in Minuten ({{min}} bis {{max}})",
+        "break": "Pause in Minuten ({{min}} bis {{max}})",
+        "hint": "Nach der Lernzeit wird die aktuelle Karte noch zu Ende bewertet, dann beginnt eine Pause. Vorschlag: 50 Minuten lernen, 20 Minuten Pause."
       }
     },
     "option": {
@@ -648,7 +701,9 @@
   "nav": {
     "label": "Hauptnavigation",
     "decks": "Stapel",
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "stats": "Statistik",
+    "planning": "Planung"
   },
   "settings": {
     "title": "Einstellungen",
@@ -662,9 +717,13 @@
     "errorReportHint": "Fehler ansehen, kopieren oder herunterladen",
     "sources": "Quellen",
     "sourcesHint": "Bücher und Skripte, auf die Karten verweisen",
+    "glossary": "Glossar",
+    "glossaryHint": "Begriffe erklären und beim Lernen antippen",
     "legal": "Rechtliches",
     "impressum": "Impressum",
-    "datenschutz": "Datenschutzerklärung"
+    "datenschutz": "Datenschutzerklärung",
+    "data": "Daten",
+    "dataHint": "Importieren, exportieren und sichern"
   },
   "account": {
     "backToSettings": "Zurück zu den Einstellungen",
@@ -681,7 +740,11 @@
       "title": "Anmelden",
       "hint": "Optional. Zum Lernen brauchst du kein Konto.",
       "submit": "Anmelden",
-      "forgot": "Passwort vergessen?"
+      "forgot": "Passwort vergessen?",
+      "or": "oder mit Adresse und Passwort",
+      "passkey": "Mit Passkey anmelden",
+      "google": "Mit Google anmelden",
+      "passkeyBusy": "Passkey wird geprüft …"
     },
     "invitation": {
       "title": "Einladung annehmen",
@@ -690,7 +753,13 @@
       "submit": "Konto anlegen",
       "done": "Dein Konto ist angelegt, du bist angemeldet.",
       "installedHint": "Nutzt du die installierte App auf dem Home-Bildschirm, melde dich dort einmal mit deinen Daten an. Sie teilt sich die Anmeldung nicht mit dem Browser.",
-      "toDecks": "Zu den Stapeln"
+      "toDecks": "Zu den Stapeln",
+      "google": "Mit Google registrieren",
+      "googleHint": "Nutze das Google-Konto zu {{email}}.",
+      "or": "oder mit Passwort",
+      "passkeyOffer": "Du kannst jetzt einen Passkey hinzufügen und dich künftig ohne Passwort anmelden.",
+      "passkeyAdd": "Passkey hinzufügen",
+      "passkeyAdded": "Passkey hinzugefügt."
     },
     "forgot": {
       "title": "Passwort vergessen",
@@ -725,7 +794,28 @@
       "csrf": "Anmeldung von dieser Adresse aus nicht möglich. Bitte die App über die offizielle Adresse öffnen.",
       "unknown": "Das hat nicht geklappt. Bitte versuche es später noch einmal.",
       "forbidden": "Dafür fehlt die Berechtigung.",
-      "unauthorized": "Du bist nicht mehr angemeldet."
+      "unauthorized": "Du bist nicht mehr angemeldet.",
+      "REAUTH_REQUIRED": "Bitte bestätige zuerst, dass du es bist.",
+      "LAST_METHOD": "Das ist dein letzter Anmeldeweg. Lege zuerst einen anderen fest (Passwort, Passkey oder Google), sonst könntest du dich nicht mehr anmelden.",
+      "password_set": "Du hast schon ein Passwort. Nutze „Passwort ändern“.",
+      "not_found": "Das gibt es nicht mehr. Bitte lade die Seite neu.",
+      "passkey_failed": "Der Passkey konnte nicht bestätigt werden. Bitte versuche es noch einmal.",
+      "passkey_browser": "Dieses Gerät oder dieser Browser konnte keinen Passkey verwenden.",
+      "passkey_duplicate": "Dieser Passkey ist für dein Konto schon hinterlegt.",
+      "passkey_unsupported": "Dieser Browser unterstützt keine Passkeys.",
+      "oauth": {
+        "invitation_required": "Für neue Konten brauchst du eine Einladung. Öffne den Link aus deiner Einladung.",
+        "invitation_email_mismatch": "Diese Einladung gilt für eine andere Adresse. Nimm das Google-Konto mit der eingeladenen Adresse.",
+        "email_not_verified": "Google hat diese Adresse nicht als bestätigt gemeldet. Bitte bestätige sie bei Google.",
+        "invitation_invalid": "Diese Einladung ist nicht mehr gültig. Bitte öffne den Link noch einmal oder lass dir eine neue schicken.",
+        "link_session_changed": "Du hast dich währenddessen neu angemeldet. Bitte starte das Verknüpfen noch einmal.",
+        "account_already_linked_to_different_user": "Dieses Google-Konto gehört schon zu einem anderen Konto.",
+        "unable_to_link_account": "Google konnte nicht verknüpft werden. Das Google-Konto muss dieselbe, bestätigte Adresse haben wie dein Konto.",
+        "access_denied": "Die Anmeldung bei Google wurde abgebrochen.",
+        "state_mismatch": "Die Anmeldung bei Google ist abgelaufen. Bitte starte sie noch einmal.",
+        "please_restart_the_process": "Die Anmeldung bei Google ist abgelaufen. Bitte starte sie noch einmal.",
+        "unknown": "Die Anmeldung mit Google hat nicht geklappt. Bitte versuche es noch einmal."
+      }
     },
     "manage": "Konto verwalten",
     "manageHint": "Name, Passwort, Geräte und Löschen",
@@ -776,6 +866,60 @@
         "done": "Dein Konto ist gelöscht. Die Daten auf diesem Gerät sind erhalten.",
         "doneWiped": "Dein Konto und alle Daten auf diesem Gerät sind gelöscht.",
         "restart": "Neu starten"
+      },
+      "methods": {
+        "title": "Anmeldewege",
+        "intro": "So kannst du dich anmelden. Mindestens ein Weg bleibt immer erhalten.",
+        "unavailable": "Die Anmeldewege lassen sich gerade nicht laden.",
+        "passkeys": {
+          "title": "Passkeys",
+          "intro": "Mit einem Passkey meldest du dich per Fingerabdruck, Gesichtserkennung oder Gerätecode an, ganz ohne Passwort.",
+          "empty": "Noch kein Passkey hinterlegt.",
+          "addedOn": "Hinzugefügt am {{date}}",
+          "synced": "Wird mit deinem Konto beim Gerätehersteller gesichert",
+          "deviceBound": "Nur auf diesem Gerät",
+          "nameLabel": "Name des neuen Passkeys (optional)",
+          "namePlaceholder": "z. B. Laptop",
+          "add": "Passkey hinzufügen",
+          "added": "Passkey hinzugefügt.",
+          "rename": "Umbenennen",
+          "renameNamed": "Umbenennen: {{name}}",
+          "renameLabel": "Neuer Name",
+          "renameSave": "Namen speichern",
+          "renamed": "Name gespeichert.",
+          "remove": "Entfernen",
+          "removeNamed": "Entfernen: {{name}}",
+          "removed": "Passkey entfernt.",
+          "unsupported": "Dieser Browser unterstützt keine Passkeys.",
+          "cancel": "Abbrechen"
+        },
+        "google": {
+          "title": "Google",
+          "linked": "Verknüpft mit {{email}}",
+          "linkedNoEmail": "Verknüpft",
+          "notLinked": "Nicht verknüpft. Die Adresse des Google-Kontos muss deiner Adresse entsprechen.",
+          "link": "Mit Google verknüpfen",
+          "unlink": "Verknüpfung trennen",
+          "unlinked": "Google ist getrennt.",
+          "redirecting": "Weiter zu Google …"
+        },
+        "password": {
+          "title": "Passwort",
+          "none": "Du hast noch kein Passwort. Lege eines fest, um dich auch mit Adresse und Passwort anzumelden.",
+          "setTitle": "Passwort festlegen",
+          "set": "Passwort festlegen",
+          "setDone": "Passwort festgelegt."
+        }
+      },
+      "reauth": {
+        "title": "Bitte bestätige, dass du es bist",
+        "intro": "Für diese Änderung brauchen wir eine frische Bestätigung.",
+        "password": "Dein Passwort",
+        "submit": "Bestätigen",
+        "passkey": "Mit Passkey bestätigen",
+        "cancel": "Abbrechen",
+        "wrongPassword": "Das Passwort stimmt nicht.",
+        "signInAgain": "Melde dich neu an (zum Beispiel mit Google) und versuche es dann noch einmal."
       }
     }
   },
@@ -802,6 +946,8 @@
     "paste": "Aus Zwischenablage",
     "busy": "Bild wird verarbeitet …",
     "missing": "Bild fehlt",
+    "loading": "Bild wird geladen …",
+    "unavailable": "Bild noch nicht verfügbar",
     "error": {
       "type": "Dieses Dateiformat wird nicht unterstützt. Erlaubt sind Fotos und Rastergrafiken (kein SVG).",
       "size": "Die Datei ist größer als 30 MB.",
@@ -843,6 +989,81 @@
     "deleteBodyUsed_one": "Die Quelle verschwindet aus der Liste. {{count}} Karte verweist darauf und zeigt dann „Quelle entfernt“.",
     "deleteBodyUsed_other": "Die Quelle verschwindet aus der Liste. {{count}} Karten verweisen darauf und zeigen dann „Quelle entfernt“.",
     "deleteConfirm": "Löschen"
+  },
+  "glossary": {
+    "title": "Glossar",
+    "backToSettings": "Zurück zu den Einstellungen",
+    "back": "Zurück zu den Glossaren",
+    "intro": "Hier sammelst du Begriffe mit Erklärung. Beim Lernen tippst du einen Begriff an und siehst die Kurzerklärung.",
+    "create": "Neues Glossar",
+    "empty": "Noch kein Glossar angelegt.",
+    "listLabel": "Glossare",
+    "glossaryForm": "Glossar",
+    "entryForm": "Eintrag",
+    "entryCount_one": "{{count}} Eintrag",
+    "entryCount_other": "{{count}} Einträge",
+    "notFound": "Dieses Glossar gibt es nicht.",
+    "saveError": "Das Glossar konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+    "edit": "Glossar {{name}} bearbeiten",
+    "delete": "Glossar {{name}} löschen",
+    "deleteTitle": "Glossar {{name}} löschen?",
+    "deleteBody_one": "Das Glossar und sein {{count}} Eintrag verschwinden aus der Liste.",
+    "deleteBody_other": "Das Glossar und seine {{count}} Einträge verschwinden aus der Liste.",
+    "deleteConfirm": "Löschen",
+    "fields": {
+      "name": "Name",
+      "description": "Beschreibung",
+      "defaultSource": "Standardquelle",
+      "noSource": "Keine",
+      "term": "Begriff",
+      "latin": "Lateinische Form",
+      "synonyms": "Synonyme",
+      "synonymsHint": "mit Komma getrennt",
+      "short": "Kurzerklärung",
+      "long": "Ausführliche Erklärung",
+      "image": "Bild",
+      "removeImage": "Bild entfernen"
+    },
+    "errors": {
+      "nameRequired": "Bitte einen Namen angeben.",
+      "termRequired": "Bitte einen Begriff angeben."
+    },
+    "entries": {
+      "create": "Neuer Eintrag",
+      "search": "Einträge durchsuchen",
+      "empty": "In diesem Glossar gibt es noch keine Einträge.",
+      "noMatch": "Dazu gibt es keinen Eintrag.",
+      "listLabel": "Einträge",
+      "select": "{{term}} auswählen",
+      "edit": "Eintrag {{term}} bearbeiten",
+      "delete": "Eintrag {{term}} löschen"
+    },
+    "learn": {
+      "open": "Als Karten lernen",
+      "title": "Als Karten lernen",
+      "intro_one": "Aus {{count}} Eintrag wird eine Karte: Begriff auf der Vorderseite, Kurzerklärung auf der Rückseite. Ausgewählte Einträge zählen, ohne Auswahl alle.",
+      "intro_other": "Aus {{count}} Einträgen werden Karten: Begriff auf der Vorderseite, Kurzerklärung auf der Rückseite. Ausgewählte Einträge zählen, ohne Auswahl alle.",
+      "deck": "Stapel",
+      "noDeck": "Lege zuerst einen Stapel an.",
+      "withLatin": "Zusätzlich Latein zu Deutsch",
+      "run": "Karten anlegen",
+      "close": "Schließen",
+      "result": "{{created}} neu angelegt, {{existing}} gab es schon.",
+      "incomplete": "{{count}} ohne Erklärung übersprungen.",
+      "error": "Die Karten konnten nicht angelegt werden. Bitte noch einmal versuchen."
+    },
+    "popup": {
+      "more": "Mehr",
+      "close": "Schließen",
+      "synonyms": "Auch: {{list}}",
+      "noShort": "Keine Kurzerklärung."
+    },
+    "refTool": {
+      "button": "Glossar-Verweis",
+      "title": "Glossar-Verweis einfügen",
+      "search": "Begriff suchen",
+      "none": "Dazu gibt es keinen Eintrag."
+    }
   },
   "admin": {
     "title": "Verwaltung",
@@ -897,5 +1118,539 @@
     "loading": "Wird geladen …",
     "missing": "Noch nicht hinterlegt",
     "offline": "Der Text kann gerade nicht geladen werden. Sobald du wieder online bist, erscheint er hier."
+  },
+  "backup": {
+    "title": "Sicherung",
+    "hint": "Speichert alle Stapel, Karten, Lernstände, Bilder und Einstellungen in einer Datei. Auf dem iPad „In Dateien sichern“ wählen, zum Beispiel in iCloud Drive.",
+    "never": "Noch keine Sicherung auf diesem Gerät",
+    "last": "Zuletzt am {{date}}",
+    "now": "Jetzt sichern",
+    "preparing": "Sicherung wird vorbereitet …",
+    "phase": {
+      "media_one": "{{count}} Bild gesichert …",
+      "media_other": "{{count}} Bilder gesichert …",
+      "notes_one": "{{count}} Notiz gesichert …",
+      "notes_other": "{{count}} Notizen gesichert …",
+      "cards_one": "{{count}} Karte gesichert …",
+      "cards_other": "{{count}} Karten gesichert …",
+      "logs_one": "{{count}} Bewertung gesichert …",
+      "logs_other": "{{count}} Bewertungen gesichert …"
+    },
+    "cancel": "Abbrechen",
+    "ready": "Die Sicherungsdatei ist fertig.",
+    "save": "Datei sichern",
+    "done": "Sicherung erstellt.",
+    "failed": "Die Sicherung ist fehlgeschlagen. Bitte noch einmal versuchen.",
+    "reminder": {
+      "text": "Seit der letzten Sicherung hast du gelernt. Sichere deine Daten, damit nichts verloren geht.",
+      "action": "Jetzt sichern",
+      "settingLabel": "Erinnern nach (Tagen)",
+      "settingHint": "0 schaltet die Erinnerung aus."
+    }
+  },
+  "import": {
+    "fallbackGlossary": "Importiert",
+    "error": {
+      "unsupported_format": "Dieses Dateiformat kann nicht importiert werden. Erwartet wird eine .apkg-, .colpkg- oder .lernpaket-Datei.",
+      "not_enough_space": "Auf diesem Gerät ist zu wenig Speicherplatz frei. Bitte Platz schaffen und noch einmal versuchen.",
+      "unreadable": "Die Datei lässt sich nicht lesen. Bitte noch einmal auswählen.",
+      "media_failed": "Bilder oder Audiodateien konnten nicht gespeichert werden.",
+      "lernpaket_not_a_zip": "Das ist keine Lernpaket-Datei.",
+      "lernpaket_not_a_lernpaket": "Die Datei ist kein Lernpaket (es fehlt das Manifest).",
+      "lernpaket_unsupported_version": "Das Lernpaket ist neuer als die App. Bitte die App aktualisieren.",
+      "lernpaket_bad_json": "Das Lernpaket ist beschädigt (unlesbare Daten).",
+      "lernpaket_invalid": "Das Lernpaket enthält ungültige Daten. Es wurde nichts übernommen.",
+      "lernpaket_too_large": "Das Lernpaket ist zu groß oder enthält zu große Einträge.",
+      "anki_not_a_zip": "Das ist keine Anki-Paketdatei.",
+      "anki_no_collection": "Im Paket fehlt die Sammlung.",
+      "anki_dummy_only": "Das Paket wurde ohne die neueste Anki-Version exportiert und enthält keine Karten. Bitte in Anki mit „Kompatibilität für ältere Versionen“ neu exportieren.",
+      "anki_bad_database": "Die Datenbank im Paket ist beschädigt.",
+      "anki_bad_media_list": "Die Medienliste im Paket ist beschädigt.",
+      "anki_bad_compression": "Das Paket ist falsch komprimiert oder beschädigt.",
+      "anki_bad_protobuf": "Das Paket enthält Daten, die nicht gelesen werden können.",
+      "anki_bad_schema": "Diese Anki-Version wird nicht unterstützt.",
+      "anki_bad_archive": "Die Paketdatei ist beschädigt.",
+      "anki_too_large": "Das Paket ist zu groß für dieses Gerät.",
+      "not_found": "Ein benötigter Eintrag wurde nicht gefunden.",
+      "gone": "Ein Eintrag wurde inzwischen gelöscht.",
+      "stale": "Die Daten haben sich währenddessen geändert. Bitte noch einmal versuchen.",
+      "validation": "Die Datei enthält ungültige Daten.",
+      "storage_quota": "Der Speicher des Browsers ist voll.",
+      "storage_unavailable": "Der Speicher des Browsers ist nicht verfügbar.",
+      "version_change": "Die App wurde in einem anderen Fenster aktualisiert. Bitte die Seite neu laden.",
+      "blocked": "Ein anderes Fenster blockiert die Datenbank. Bitte andere Fenster der App schließen.",
+      "conflict": "Die Daten stehen im Widerspruch zu vorhandenen Daten.",
+      "network": "Die Verbindung ist ausgefallen.",
+      "unknown": "Der Import ist fehlgeschlagen. Bitte noch einmal versuchen."
+    },
+    "title": "Datei importieren",
+    "titleRestore": "Sicherung wiederherstellen",
+    "pickHint": "Wähle eine .apkg-, .colpkg- oder .lernpaket-Datei. Es wird erst etwas gespeichert, wenn du den Import startest.",
+    "pickRestoreHint": "Wähle eine Sicherungsdatei mit der Endung .lernpaket.",
+    "pickFile": "Datei",
+    "analysing": "Datei wird geprüft …",
+    "restoreLabel": "Sicherung wiederherstellen",
+    "notABackup": "Diese Datei ist keine Sicherung.",
+    "count": {
+      "decks": "Stapel",
+      "notes": "Notizen",
+      "cards": "Karten",
+      "logs": "Bewertungen",
+      "media": "Medien"
+    },
+    "space": "Platzbedarf: etwa {{size}} MB",
+    "options": "Optionen",
+    "option": {
+      "parent": "Alles unter dem Elternstapel „Anki-Import“ ablegen",
+      "keepLocal": "Lokale Änderungen behalten"
+    },
+    "start": "Importieren",
+    "startRestore": "Wiederherstellen",
+    "backupFirst": {
+      "body": "Es sind schon Daten auf diesem Gerät. Möchtest du vorher eine Sicherung machen?",
+      "now": "Vorher sichern",
+      "skip": "Ohne Sicherung weiter"
+    },
+    "starting": "Import startet …",
+    "phase": {
+      "read": "Datei wird gelesen …",
+      "analyse": "Inhalt wird geprüft …",
+      "media": "Medien werden gespeichert …",
+      "notes": "{{done}} von {{total}} Notizen gespeichert …",
+      "finish": "Import wird abgeschlossen …"
+    },
+    "keepOpen": "Bitte lass die App geöffnet, bis der Import fertig ist.",
+    "cancelling": "Import wird abgebrochen …",
+    "stopped": "Der Import wurde abgebrochen.",
+    "again": "Noch einmal importieren",
+    "otherFile": "Andere Datei wählen",
+    "close": "Schließen",
+    "report": {
+      "title": "Importbericht",
+      "titleAborted": "Importbericht (abgebrochen)",
+      "done": "Der Import ist fertig.",
+      "aborted": "Der Import wurde abgebrochen. Schon gespeicherte Daten bleiben erhalten.",
+      "nothing": "Es gab nichts zu übernehmen.",
+      "copy": "Bericht kopieren",
+      "copied": "Bericht kopiert.",
+      "copyFailed": "Das Kopieren hat nicht geklappt.",
+      "notesCreated": "Notizen neu",
+      "notesUpdated": "Notizen aktualisiert",
+      "notesUnchanged": "Notizen unverändert",
+      "notesConflicts": "Notizen mit Konflikt, lokale Fassung behalten",
+      "notesSkippedDeleted": "Notizen übersprungen, lokal gelöscht",
+      "notesSkippedInvalid": "Notizen übersprungen, ungültig",
+      "notesSkippedDeckDeleted": "Notizen übersprungen, Stapel gelöscht",
+      "cardsCreated": "Karten neu",
+      "cardsRestored": "Karten wiederhergestellt",
+      "cardsRemoved": "Karten entfernt",
+      "logsAdded": "Bewertungen neu",
+      "logsExisting": "Bewertungen schon vorhanden",
+      "logsDiscarded": "Bewertungen verworfen",
+      "decksCreated": "Stapel neu",
+      "decksUpdated": "Stapel aktualisiert",
+      "glossariesCreated": "Glossare neu",
+      "glossariesUpdated": "Glossare aktualisiert",
+      "glossaryEntriesCreated": "Glossareinträge neu",
+      "glossaryEntriesUpdated": "Glossareinträge aktualisiert",
+      "glossaryEntriesUnchanged": "Glossareinträge unverändert",
+      "glossaryEntriesSkippedDeleted": "Glossareinträge übersprungen, Glossar lokal gelöscht",
+      "linksCreated": "Verknüpfungen neu",
+      "linksUpdated": "Verknüpfungen aktualisiert",
+      "linksUnchanged": "Verknüpfungen unverändert",
+      "linksDiscarded": "Verknüpfungen verworfen, Quellnotiz fehlt",
+      "examsCreated": "Prüfungen neu",
+      "examsUpdated": "Prüfungen aktualisiert",
+      "dayPlansCreated": "Dienstplan-Tage neu",
+      "dayPlansUpdated": "Dienstplan-Tage aktualisiert",
+      "unsupported": {
+        "orphanCards": "Karten ohne Notiz nicht übernommen",
+        "orphanLogs": "Bewertungen ohne Karte nicht übernommen",
+        "deletedNotes": "Gelöschte Notizen nicht übernommen",
+        "notesWithoutImage": "Notizen ohne Bild nicht übernommen",
+        "exams": "Prüfungen aus geteiltem Paket nicht übernommen",
+        "dayPlans": "Dienstplan aus geteiltem Paket nicht übernommen"
+      }
+    },
+    "hint": {
+      "unknownNotetype_one": "{{count}} Notiz mit unbekanntem Notiztyp",
+      "unknownNotetype_other": "{{count}} Notizen mit unbekanntem Notiztyp",
+      "fallbackNotes_one": "{{count}} Notiz wird als einfache Karten übernommen",
+      "fallbackNotes_other": "{{count}} Notizen werden als einfache Karten übernommen",
+      "imageOcclusionFallback_one": "{{count}} Bildverdeckung wird als einfache Karte übernommen",
+      "imageOcclusionFallback_other": "{{count}} Bildverdeckungen werden als einfache Karten übernommen",
+      "imageOcclusionShapesLeftOut_one": "{{count}} Form der Bildverdeckung wird ausgelassen",
+      "imageOcclusionShapesLeftOut_other": "{{count}} Formen der Bildverdeckung werden ausgelassen",
+      "skippedNoCards_one": "{{count}} Notiz ohne Karten wird übersprungen",
+      "skippedNoCards_other": "{{count}} Notizen ohne Karten werden übersprungen",
+      "skippedError_one": "{{count}} Notiz lässt sich nicht lesen und wird übersprungen",
+      "skippedError_other": "{{count}} Notizen lassen sich nicht lesen und werden übersprungen",
+      "mediaMissing_one": "{{count}} Medium fehlt in der Datei",
+      "mediaMissing_other": "{{count}} Medien fehlen in der Datei",
+      "mediaSvg_one": "{{count}} SVG-Grafik wird nicht übernommen",
+      "mediaSvg_other": "{{count}} SVG-Grafiken werden nicht übernommen",
+      "stateWithoutHistory_one": "{{count}} Karte hat einen Lernstand ohne Verlauf und startet neu",
+      "stateWithoutHistory_other": "{{count}} Karten haben einen Lernstand ohne Verlauf und starten neu",
+      "formattingSimplified_one": "{{count}} Notiz verliert etwas Formatierung",
+      "formattingSimplified_other": "{{count}} Notizen verlieren etwas Formatierung",
+      "mediaDiscarded_one": "{{count}} Medium wird verworfen",
+      "mediaDiscarded_other": "{{count}} Medien werden verworfen",
+      "unsupportedContent_one": "{{count}} Eintrag wird nicht unterstützt und ausgelassen",
+      "unsupportedContent_other": "{{count}} Einträge werden nicht unterstützt und ausgelassen"
+    }
+  },
+  "data": {
+    "title": "Daten",
+    "import": {
+      "title": "Importieren",
+      "hint": "Karten aus Anki (.apkg, .colpkg) oder aus einem Lernpaket übernehmen.",
+      "open": "Datei importieren",
+      "last": "Letzter Import am {{date}}"
+    },
+    "export": {
+      "title": "Exportieren",
+      "hint": "Stapel als Lernpaket weitergeben, mit oder ohne Lernstand.",
+      "open": "Lernpaket erstellen"
+    },
+    "restore": {
+      "title": "Wiederherstellen",
+      "hint": "Eine Sicherungsdatei einlesen. Vorhandene Daten bleiben erhalten.",
+      "open": "Sicherung wiederherstellen"
+    }
+  },
+  "export": {
+    "title": "Lernpaket erstellen",
+    "scope": "Was soll hinein?",
+    "scopeAll": "Alles",
+    "scopeDeck": "Ein Stapel",
+    "deck": "Stapel",
+    "deckHint": "Unterstapel kommen mit.",
+    "withProgress": "Mit Lernstand",
+    "withProgressHint": "Der Lernstand der Karten wird mitgegeben. Gut für ein eigenes zweites Gerät.",
+    "withoutProgressHint": "Nur Inhalte. Die Person, die das Paket bekommt, fängt neu an.",
+    "start": "Erstellen",
+    "preparing": "Lernpaket wird vorbereitet …",
+    "ready": "Die Datei ist fertig.",
+    "done": "Lernpaket erstellt.",
+    "failed": "Das Lernpaket konnte nicht erstellt werden. Bitte noch einmal versuchen."
+  },
+  "sync": {
+    "title": "Abgleich",
+    "status": {
+      "idle": "Bereit.",
+      "syncing": "Gleicht gerade ab …",
+      "retrying": "Der Abgleich klappt gerade nicht und wird später erneut versucht.",
+      "dataLoss": "Der Server hat Daten verloren. Bitte entscheide, wie es weitergeht.",
+      "accountMismatch": "Dieses Gerät gehört zu einem anderen Konto. Bitte entscheide, wie es weitergeht.",
+      "updateRequired": "Für den Abgleich ist ein Update der App nötig. Du kannst bis dahin ganz normal weiterlernen.",
+      "unauthorized": "Bitte melde dich erneut an, damit der Abgleich weiterläuft.",
+      "signedOut": "Nicht angemeldet, es wird nichts abgeglichen."
+    },
+    "lastSync": "Letzter Abgleich: {{when}}",
+    "neverSynced": "Noch nicht abgeglichen.",
+    "firstHint": "Beim ersten Abgleich werden die Daten dieses Geräts in dein Konto übernommen und mit den vorhandenen zusammengeführt. Es geht nichts verloren.",
+    "pending_one": "{{count}} Änderung wartet auf den Abgleich.",
+    "pending_other": "{{count}} Änderungen warten auf den Abgleich.",
+    "stuck_one": "{{count}} Änderung wird erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
+    "stuck_other": "{{count}} Änderungen werden erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
+    "error": "Der letzte Abgleich ist fehlgeschlagen. Deine Daten auf diesem Gerät sind sicher.",
+    "now": "Jetzt abgleichen",
+    "media": {
+      "quota": "Der Speicherplatz für Bilder auf dem Server ist voll. Die Bilder bleiben auf diesem Gerät und werden nicht übertragen.",
+      "unauthorized": "Bitte melde dich erneut an, damit die Bilder übertragen werden.",
+      "failed": "Einige Bilder konnten nicht auf den Server übertragen werden. Sie bleiben auf diesem Gerät."
+    },
+    "dataLoss": {
+      "title": "Der Server hat Daten verloren",
+      "body": "Der Stand auf dem Server ist älter als der Stand dieses Geräts, zum Beispiel nach dem Zurückspielen einer Sicherung. Du kannst den Server aus diesem Gerät wiederherstellen. Lernen kannst du in der Zwischenzeit ganz normal.",
+      "restore": "Server aus diesem Gerät wiederherstellen",
+      "ignore": "Ignorieren",
+      "failed": "Das hat gerade nicht geklappt. Bitte versuche es später noch einmal."
+    },
+    "mismatch": {
+      "title": "Anderes Konto",
+      "body": "Dieses Gerät enthält Daten eines anderen Kontos. Es wird nichts abgeglichen, bis du dich entscheidest. Deine Daten bleiben unverändert.",
+      "exportAndClear": "Exportieren und lokale Daten löschen",
+      "adopt": "Lokale Daten in dieses Konto übernehmen",
+      "notEmpty": "Dieses Konto enthält schon Daten. Übernehmen geht nur bei einem leeren Konto.",
+      "notSaved": "Die Sicherung wurde nicht gespeichert, deshalb wurde nichts gelöscht.",
+      "failed": "Das hat gerade nicht geklappt, es wurde nichts gelöscht. Bitte versuche es noch einmal."
+    }
+  },
+  "linkKind.relevantFor": "auch relevant für",
+  "linkKind.relevantFor.inverse": "auch wichtig bei",
+  "linkKind.seeAlso": "siehe auch",
+  "linkKind.seeAlso.inverse": "siehe auch",
+  "linkKind.causeOf": "Ursache von",
+  "linkKind.causeOf.inverse": "Folge von",
+  "linkKind.consequenceOf": "Folge von",
+  "linkKind.consequenceOf.inverse": "Ursache von",
+  "linkKind.oppositeOf": "Gegenteil von",
+  "linkKind.oppositeOf.inverse": "Gegenteil von",
+  "linkKind.confusableWith": "Verwechslungsgefahr mit",
+  "linkKind.confusableWith.inverse": "Verwechslungsgefahr mit",
+  "links": {
+    "title": "Verknüpfungen",
+    "boxLabel": "Verknüpfte Karten",
+    "outgoing": "Verknüpft",
+    "incoming": "Verweist hierher",
+    "inDeck": "Stapel: {{deck}}",
+    "targetDeck": "Stapel „{{name}}“",
+    "targetTag": "Tag „{{tag}}“",
+    "openPreview": "Vorschau: {{title}}",
+    "preview": {
+      "title": "Vorschau",
+      "front": "Vorderseite",
+      "back": "Rückseite",
+      "close": "Schließen",
+      "missing": "Diese Karte gibt es nicht (mehr).",
+      "noCards": "Diese Notiz hat keine Karten.",
+      "unsupported": "Diese Karte lässt sich nicht anzeigen."
+    },
+    "editor": {
+      "empty": "Noch keine Verknüpfungen.",
+      "targetType": "Ziel",
+      "typeNote": "Notiz",
+      "typeDeck": "Stapel",
+      "typeTag": "Tag",
+      "search": "Notiz suchen",
+      "searchHint": "Text der Karte eingeben",
+      "noResults": "Keine passende Notiz gefunden.",
+      "pick": "{{title}} auswählen",
+      "chosen": "Ausgewählt: {{title}}",
+      "deck": "Stapel",
+      "deckPlaceholder": "Stapel wählen",
+      "tag": "Tag",
+      "kind": "Art",
+      "note": "Notiz zur Verknüpfung",
+      "add": "Verknüpfung hinzufügen",
+      "remove": "Verknüpfung zu {{target}} entfernen",
+      "pending": "neu",
+      "loadFailed": "Die Verknüpfungen konnten nicht geladen werden.",
+      "saveFailed": "Die Karte wurde gespeichert, die Verknüpfungen aber nicht vollständig."
+    },
+    "linkedFrom": {
+      "title": "Verknüpft von",
+      "none": "Keine Notiz verweist auf diesen Stapel."
+    },
+    "kinds": {
+      "title": "Eigene Verknüpfungsarten",
+      "hint": "Zusätzlich zu den eingebauten Arten. Die Rückwärts-Beschriftung erscheint bei der Zielnotiz.",
+      "key": "Schlüssel",
+      "label": "Beschriftung",
+      "inverse": "Rückwärts-Beschriftung",
+      "add": "Art hinzufügen",
+      "remove": "Art {{label}} entfernen",
+      "empty": "Noch keine eigenen Arten.",
+      "invalidKey": "Der Schlüssel darf nur Buchstaben, Ziffern, Bindestrich und Unterstrich enthalten.",
+      "duplicateKey": "Diesen Schlüssel gibt es schon.",
+      "labelRequired": "Bitte eine Beschriftung eingeben.",
+      "saveFailed": "Die Art konnte nicht gespeichert werden."
+    }
+  },
+  "stats": {
+    "title": "Statistik",
+    "loading": "Einen Moment, die Zahlen werden gesammelt.",
+    "error": "Die Statistik konnte nicht geladen werden. Deine Karten sind davon nicht betroffen.",
+    "emptyAll": "Noch keine Wiederholungen. Leg los, wenn du magst.",
+    "heatmap": {
+      "title": "Dein Lernjahr",
+      "hint": "Jeder Tag, an dem du gelernt hast, färbt das Feld. Pausen gehören dazu.",
+      "cell": "{{day}}: {{count}} Wiederholungen",
+      "empty": "Hier wächst mit der Zeit dein Lernjahr.",
+      "tableCaption": "Wiederholungen je Monat",
+      "month": "Monat",
+      "reviews": "Wiederholungen",
+      "activeDays": "Tage mit Lernen",
+      "less": "weniger",
+      "more": "mehr"
+    },
+    "perDay": {
+      "title": "Wiederholungen pro Tag",
+      "hint": "Die letzten 30 Tage.",
+      "empty": "Sobald du wiederholst, siehst du hier, wie viel du schon geschafft hast.",
+      "tableCaption": "Wiederholungen je Tag",
+      "day": "Tag",
+      "new": "Neu",
+      "review": "Wiederholung",
+      "retry": "Fehlerrunde"
+    },
+    "retention": {
+      "title": "Behaltensquote",
+      "hint": "Wie oft du dich an Gelerntes erinnert hast, in den letzten 30 Tagen.",
+      "overall": "Gesamt",
+      "tooFew": "Noch zu wenig Daten für eine verlässliche Zahl. Sie erscheint nach ein paar Wiederholungen von allein.",
+      "value": "{{percent}} %",
+      "answers": "{{count}} Antworten",
+      "tableCaption": "Behaltensquote je Stapel",
+      "deck": "Stapel"
+    },
+    "forecast": {
+      "title": "Das kommt auf dich zu",
+      "hint": "Fällige Karten in den nächsten 30 Tagen. Überfälliges steht bei heute.",
+      "empty": "Noch nichts geplant. Sobald du Karten gelernt hast, siehst du hier, wann sie wiederkommen.",
+      "tableCaption": "Fällige Karten je Tag",
+      "day": "Tag",
+      "due": "Fällig"
+    },
+    "progress": {
+      "title": "Fortschritt pro Stapel",
+      "hint": "Neu, in Arbeit und gefestigt, Kern und Vertiefung getrennt.",
+      "empty": "Lege Karten an, dann siehst du hier, wie sie reifen.",
+      "tableCaption": "Fortschritt je Stapel",
+      "deck": "Stapel",
+      "tier": "Bereich",
+      "kern": "Kern",
+      "vertiefung": "Vertiefung",
+      "new": "Neu",
+      "working": "In Arbeit",
+      "consolidated": "Gefestigt"
+    },
+    "weak": {
+      "title": "Hier lohnt sich ein zweiter Blick",
+      "hint": "Karten, die zuletzt öfter gewackelt haben. Ein Blick in die Notiz hilft oft.",
+      "empty": "Noch keine Karte, die auffällig wackelt. Das ist ein gutes Zeichen.",
+      "card": "{{failed}} von {{answers}} Antworten nicht gewusst",
+      "untitled": "Notiz öffnen"
+    },
+    "fields": {
+      "title": "Felder zum Üben",
+      "hint": "Bildbereiche, die du dir noch merken darfst.",
+      "empty": "Noch keine Felder, die Übung brauchen.",
+      "entry": "Feld {{key}}: {{count}} Mal nicht gewusst"
+    },
+    "exams": {
+      "title": "Prüfungsbereitschaft",
+      "hint": "Geschätzte Erinnerung am Prüfungstag.",
+      "empty": "Noch keine Prüfung eingetragen. Wenn du eine anlegst, siehst du hier, wie weit du bist.",
+      "ready": "{{percent}} % bereit",
+      "learned": "{{learned}} von {{total}} Karten schon gelernt",
+      "noCards": "Noch keine Karten im Umfang.",
+      "date": "Prüfung am {{date}}"
+    }
+  },
+  "dayKind": {
+    "normal": "Normaler Tag",
+    "short": "Wenig Zeit",
+    "free": "Frei",
+    "none": "Kein Lernen"
+  },
+  "planning": {
+    "title": "Planung",
+    "intro": "Sag dem Äffchen, wie viel Zeit du an welchem Tag hast. Es passt die neuen Karten daran an, ohne etwas zu verschieben.",
+    "toExams": "Prüfungen",
+    "error": "Das konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
+    "minutes_one": "{{count}} Minute",
+    "minutes_other": "{{count}} Minuten",
+    "minutesNone": "ohne Zeitgrenze",
+    "calendar": {
+      "prev": "Vorheriger Monat",
+      "next": "Nächster Monat",
+      "dayWithKind": "{{date}}, {{kind}}"
+    },
+    "pick": {
+      "title": "Tagesart für {{date}}",
+      "standard": "Standard (kein Eintrag)",
+      "hint": "Tipp auf einen Tag, um seine Tagesart zu wählen."
+    },
+    "kinds": {
+      "title": "Tagesarten",
+      "hint": "Jede Tagesart hat eine Zeit in Minuten. Leer heißt ohne Zeitgrenze, 0 heißt kein Lernen. Eigene Arten kannst du frei benennen.",
+      "name": "Name",
+      "minutes": "Minuten",
+      "noLimit": "ohne Grenze",
+      "newName": "Neue Tagesart",
+      "newMinutes": "Minuten",
+      "add": "Hinzufügen",
+      "invalid": "Bitte gib einen Namen und eine ganze Zahl von Minuten ein (oder lass das Feld leer)."
+    },
+    "default": {
+      "title": "Standardbudget",
+      "label": "Minuten pro Tag ohne Eintrag",
+      "hint": "Gilt für alle Tage, denen du keine Tagesart gegeben hast. Leer heißt ohne Zeitgrenze."
+    },
+    "today": {
+      "minutes_one": "Heute: {{count}} Minute",
+      "minutes_other": "Heute: {{count}} Minuten",
+      "noLimit": "Heute: ohne Zeitgrenze"
+    },
+    "prework": {
+      "text_one": "Vorarbeiten für {{weekday}}: heute passt noch {{count}} Karte dazu.",
+      "text_other": "Vorarbeiten für {{weekday}}: heute passen noch {{count}} Karten dazu.",
+      "start": "Vorarbeiten starten"
+    },
+    "gentleEnd": {
+      "title": "Dein Ziel für heute ist geschafft",
+      "body": "Stark gemacht. Du kannst jetzt aufhören oder, wenn du magst, einfach weiterlernen.",
+      "continue": "Weiterlernen",
+      "stop": "Für heute aufhören"
+    }
+  },
+  "exams": {
+    "title": "Prüfungen",
+    "toPlanning": "Zur Planung",
+    "new": "Neue Prüfung",
+    "empty": "Noch keine Prüfung eingetragen. Wenn ein Termin ansteht, plant das Äffchen die Karten dafür mit.",
+    "error": "Das konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
+    "inDays_one": "in {{count}} Tag",
+    "inDays_other": "in {{count}} Tagen",
+    "today": "heute",
+    "past": "vorbei",
+    "shortTermTag": "Kurzfrist-Modus",
+    "readiness": "Bereitschaft: {{percent}} %",
+    "readinessLabel": "Bereitschaft für die Prüfung",
+    "learned": "{{learned}} von {{total}} Karten schon einmal gelernt",
+    "feasible": {
+      "all": "Alle {{total}} neuen Karten sind mit deinem Budget bis zur Prüfung machbar.",
+      "some": "Mit deinem Budget schaffst du bis zur Prüfung etwa {{achievable}} von {{total}} neuen Karten.",
+      "hint": "Mehr Minuten pro Tag oder der Kurzfrist-Modus können helfen."
+    },
+    "study_one": "Für diese Prüfung lernen ({{count}} Karte)",
+    "study_other": "Für diese Prüfung lernen ({{count}} Karten)",
+    "nothingToday": "Für heute ist bei dieser Prüfung nichts offen.",
+    "passedHint": "Die Prüfung liegt hinter dir. Du kannst sie löschen, wenn du sie nicht mehr brauchst.",
+    "edit": "Prüfung {{name}} bearbeiten",
+    "delete": "Prüfung {{name}} löschen",
+    "deleteTitle": "Prüfung „{{name}}“ löschen?",
+    "deleteBody": "Deine Karten und der Lernstand bleiben erhalten.",
+    "deleteConfirm": "Löschen",
+    "hint": "Für „{{name}}“ am {{date}} wird dieser Stapel mitgeplant.",
+    "hintLink": "Zu den Prüfungen",
+    "form": {
+      "newTitle": "Neue Prüfung",
+      "editTitle": "Prüfung bearbeiten",
+      "name": "Name",
+      "date": "Datum",
+      "inSevenDays": "Prüfung in 7 Tagen",
+      "shortTerm": "Kurzfrist-Modus (alle Tage bis zur Prüfung auffrischen)",
+      "decks": "Stapel",
+      "decksHint": "Unterstapel gehören dazu.",
+      "tags": "Tags (durch Komma getrennt, optional)",
+      "retention": "Zielquote in Prozent",
+      "retentionHint": "Wie viel du am Prüfungstag voraussichtlich noch wissen möchtest, 70 bis 99.",
+      "invalid": {
+        "name": "Bitte gib einen Namen ein.",
+        "date": "Bitte wähle ein Datum.",
+        "scope": "Wähle mindestens einen Stapel oder gib einen Tag an.",
+        "retention": "Die Zielquote muss zwischen 70 und 99 Prozent liegen."
+      }
+    }
+  },
+  "pomodoro": {
+    "clock": {
+      "work": "Lernzeit: noch {{time}}",
+      "last": "Lernzeit um: diese Karte noch, dann Pause"
+    },
+    "break": {
+      "title": "Zeit für eine Pause",
+      "overTitle": "Die Pause ist um",
+      "overClock": "0:00",
+      "progress": "Fortschritt der Pause",
+      "hint": "Steh kurz auf, trink etwas. Deine Karten warten.",
+      "overHint": "Mach weiter, wenn du bereit bist.",
+      "skip": "Pause überspringen",
+      "extend": "5 Minuten länger",
+      "continue": "Weiter lernen"
+    }
   }
 }

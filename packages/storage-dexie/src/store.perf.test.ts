@@ -2,7 +2,14 @@
 import { Dexie } from 'dexie';
 import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cardIdFor, newId, type Card, type KarteiStore, type Note } from '@kartei/core';
+import {
+  cardIdFor,
+  newId,
+  type Card,
+  type KarteiStore,
+  type Note,
+  type ReviewLog,
+} from '@kartei/core';
 import { DB_NAME, applyMigrations, openDexieStore, useIndexedDbGlobals } from './index.js';
 
 let restoreGlobals: () => void;
@@ -84,4 +91,106 @@ describe('performance', () => {
     expect(elapsed).toBeLessThan(1000);
     store.close();
   }, 30_000);
+
+  it('imports 1000 notes, 3000 cards and 50000 logs in blocks of 100 notes in under 30 s, and again idempotently', async () => {
+    const store = await open();
+    const t = '2026-01-01T00:00:00.000Z';
+    const schedule = {
+      due: t,
+      lastReview: null,
+      stability: 0,
+      difficulty: 0,
+      state: 0,
+      status: 'new' as const,
+      reps: 0,
+      lapses: 0,
+      scheduledDays: 0,
+      learningStep: 0,
+    };
+    const deck = {
+      id: newId(),
+      parentId: null,
+      name: 'Big',
+      position: 'a0',
+      presetId: null,
+      archived: false,
+      createdAt: t,
+      updatedAt: t,
+      deletedAt: null,
+    };
+    const scheduler = {
+      model: 'FSRS-6' as const,
+      adapter: 1 as const,
+      desiredRetention: 0.9,
+      learningSteps: [],
+      relearningSteps: [],
+      maximumInterval: 36500,
+      enableFuzz: false,
+      weightsId: null,
+    };
+    const deviceId = newId();
+    const blocks: Parameters<KarteiStore['importWriter']['commit']>[0][] = [];
+    for (let b = 0; b < 10; b++) {
+      const notes: Note[] = [];
+      const cards: Card[] = [];
+      const logs: ReviewLog[] = [];
+      for (let i = 0; i < 100; i++) {
+        const noteId = newId();
+        notes.push({
+          ...baseNote(deck.id),
+          id: noteId,
+          externalId: `n-${b}-${i}`,
+          createdAt: t,
+          updatedAt: t,
+          deletedAt: null,
+        });
+        for (const key of ['a', 'b', 'c']) {
+          const id = cardIdFor(noteId, key);
+          cards.push({
+            id,
+            noteId,
+            ordinal: 1,
+            position: 'a0',
+            schedule,
+            suspended: false,
+            createdAt: t,
+            updatedAt: t,
+            deletedAt: null,
+          });
+          for (let k = 0; k < 17; k++) {
+            logs.push({
+              id: newId(),
+              cardId: id,
+              at: new Date(Date.UTC(2026, 0, 1, 0, 0, logs.length)).toISOString(),
+              rating: 3,
+              durationMs: 0,
+              mode: 'scheduled',
+              countedForFsrs: true,
+              kind: 'review',
+              fsrsBefore: schedule,
+              fsrsAfter: schedule,
+              scheduler,
+              deviceId,
+            });
+          }
+        }
+      }
+      blocks.push({ ...(b === 0 ? { decks: [deck] } : {}), notes, cards, logs });
+    }
+    const start = performance.now();
+    let added = 0;
+    for (const block of blocks) {
+      await store.importWriter.findNotes({
+        externalIds: block.notes!.map((n) => n.externalId!),
+        ids: [],
+      });
+      added += (await store.importWriter.commit(block)).logsAdded;
+    }
+    const elapsed = performance.now() - start;
+    expect(added).toBe(51_000);
+    expect(elapsed).toBeLessThan(30_000);
+    const again = await store.importWriter.commit(blocks[0]!);
+    expect(again.logsAdded).toBe(0);
+    store.close();
+  }, 60_000);
 });

@@ -23,12 +23,17 @@ import { ErrorPanel } from '../errors/ErrorPanel';
 import { Mascot } from '../theme/mascot';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
+import { linkedCardsFor } from '../links/data';
 import { useLive } from '../store/useLive';
 import type { RevealDetail } from '../card-types/types';
 import { CardStage } from './CardStage';
 import { recommendedValue, resolveCard } from './resolveCard';
 import { formatInterval } from './interval';
 import { useReportStudyRunning } from '../offline/studyGate';
+import { GentleEnd } from '../planning/GentleEnd';
+import { PomodoroBreak } from '../planning/PomodoroBreak';
+import { PomodoroClock } from '../planning/PomodoroClock';
+import { useStudyOptions } from '../planning/useStudyOptions';
 
 const UNDO_KEY = 'Z';
 
@@ -501,6 +506,7 @@ function SessionView({
       state.status === 'active' ||
       state.status === 'waiting' ||
       state.status === 'roundBreak' ||
+      state.status === 'break' ||
       state.status === 'resumeOffer',
   );
 
@@ -566,6 +572,9 @@ function SessionView({
       <p role="status" aria-live="polite" className="text-sm text-muted">
         {undone ? t('study.undone') : ''}
       </p>
+      <PomodoroClock controller={controller} />
+      <GentleEnd controller={controller} />
+      {state.status === 'break' && <PomodoroBreak state={state} controller={controller} />}
       {state.status === 'loading' && <p role="status">{t('store.loading')}</p>}
       {state.status === 'error' && errorObject && (
         <ErrorPanel
@@ -675,18 +684,24 @@ const SELECTIONS: readonly { value: Selection; label: string }[] = [
 export function StudyPage() {
   const { t } = useTranslation();
   const { deckId } = useParams({ from: '/study/$deckId' });
-  const { selection } = useSearch({ from: '/study/$deckId' });
+  const { selection, list } = useSearch({ from: '/study/$deckId' });
   const store = useStore();
+  // Budget-limited store, card list of an exam or prework session, and the timer (ADR 0019).
+  const options = useStudyOptions(store, deckId, list);
   const deck = useLive((s) => s.decks.get(deckId), [deckId]);
 
   // One controller per mounted page, deck and quick choice. Created in an effect so that a
   // disposed controller (React strict mode, navigation) is never reused.
   const [controller, setController] = useState<SessionController | null>(null);
   useEffect(() => {
+    if (!options) return;
     const created = createSessionController({
-      store,
+      store: options.store,
       rootDeckId: deckId,
       logger,
+      linkedCards: linkedCardsFor(options.store),
+      pomodoro: options.pomodoro,
+      ...(options.cardList ? { cardList: options.cardList } : {}),
       ...(selection ? { selection } : {}),
     });
     setController(created);
@@ -695,7 +710,7 @@ export function StudyPage() {
       created.dispose();
       setController(null);
     };
-  }, [store, deckId, selection]);
+  }, [options, deckId, selection]);
 
   const deckValue = deck.status === 'ready' ? deck.value : undefined;
   // Focus mode: the app header is hidden by CSS while this page is mounted.

@@ -13,6 +13,16 @@ export interface AuthRoutesOptions {
   mail: boolean;
 }
 
+/** What the web app may learn before signing in (`GET /api/auth/meta`, ADR 0020 section 1). */
+function serverInfo(auth: AuthService, options: AuthRoutesOptions) {
+  return {
+    registrationMode: options.registrationMode,
+    mail: options.mail,
+    google: auth.googleEnabled,
+    passkeys: true,
+  };
+}
+
 const email = z.string().max(254);
 const password = z.string().max(1024);
 const token = z.string().min(1).max(512);
@@ -38,7 +48,16 @@ const bodies = {
   forgot: z.strictObject({ email }),
   reset: z.strictObject({ token, newPassword: password }),
   profile: z.strictObject({ name }),
-  deleteAccount: z.strictObject({ password }),
+  deleteAccount: z.strictObject({ password: password.optional() }),
+  googleStart: z.strictObject({
+    mode: z.enum(['signIn', 'register', 'link']),
+    invitationToken: token.optional(),
+    returnTo: z.string().max(200).optional(),
+  }),
+  passkeyRename: z.strictObject({ id: z.string().max(64), name: z.string().max(400) }),
+  passkeyDelete: z.strictObject({ id: z.string().max(64) }),
+  setPassword: z.strictObject({ newPassword: password }),
+  reauth: z.strictObject({ password }),
 } as const;
 
 type Ctx = Context<AppEnv>;
@@ -48,6 +67,11 @@ function ruleFor(path: string) {
   if (path.endsWith('/sign-in')) return RULES.signInIp;
   if (path.endsWith('/register') || path.endsWith('/invitation/check')) return RULES.registerIp;
   if (path.endsWith('/password/forgot')) return RULES.forgotIp;
+  // Passkey sign-in counts like a password sign-in, per IP; failures never count for the
+  // account lock (there is no address to guess).
+  if (path.endsWith('/ba/passkey/verify-authentication')) return RULES.signInIp;
+  if (path.includes('/ba/passkey/generate-')) return RULES.passkeyOptionsIp;
+  if (path.endsWith('/google/start')) return RULES.googleStartIp;
   return RULES.authIp;
 }
 
@@ -107,9 +131,14 @@ export function createAuthRoutes(auth: AuthService, options: AuthRoutesOptions):
     if (me) setCookies(c, me.setCookie);
     return c.json({
       user: me?.user ?? null,
-      server: { registrationMode: options.registrationMode, mail: options.mail },
+      server: serverInfo(auth, options),
     });
   });
+
+  app.get('/meta', (c) => c.json(serverInfo(auth, options)));
+
+  // Better Auth behind a positive list; everything else under /ba/ is 404 (ADR 0020 section 2).
+  app.all('/ba/*', (c) => auth.handleBa(c.req.raw, requestMeta(c)));
 
   app.post('/sign-in', async (c) => {
     const b = await parse(c, bodies.signIn);
@@ -196,6 +225,49 @@ export function createAuthRoutes(auth: AuthService, options: AuthRoutesOptions):
     const b = await parse(c, bodies.deleteAccount);
     if (!b) return invalid(c);
     return answer(c, await auth.deleteAccount(b.password, requestMeta(c)), () => noContent(c));
+  });
+
+  app.post('/google/start', async (c) => {
+    const b = await parse(c, bodies.googleStart);
+    if (!b) return invalid(c);
+    const input = {
+      mode: b.mode,
+      ...(b.invitationToken === undefined ? {} : { invitationToken: b.invitationToken }),
+      ...(b.returnTo === undefined ? {} : { returnTo: b.returnTo }),
+    };
+    return answer(c, await auth.googleStart(input, requestMeta(c)), (v) => c.json({ url: v.url }));
+  });
+
+  app.post('/google/unlink', async (c) =>
+    answer(c, await auth.unlinkGoogle(requestMeta(c)), () => noContent(c)),
+  );
+
+  app.get('/methods', async (c) =>
+    answer(c, await auth.methods(requestMeta(c)), (methods) => c.json(methods)),
+  );
+
+  app.post('/passkeys/rename', async (c) => {
+    const b = await parse(c, bodies.passkeyRename);
+    if (!b) return invalid(c);
+    return answer(c, await auth.renamePasskey(b.id, b.name, requestMeta(c)), () => noContent(c));
+  });
+
+  app.post('/passkeys/delete', async (c) => {
+    const b = await parse(c, bodies.passkeyDelete);
+    if (!b) return invalid(c);
+    return answer(c, await auth.deletePasskey(b.id, requestMeta(c)), () => noContent(c));
+  });
+
+  app.post('/password/set', async (c) => {
+    const b = await parse(c, bodies.setPassword);
+    if (!b) return invalid(c);
+    return answer(c, await auth.setPassword(b.newPassword, requestMeta(c)), () => noContent(c));
+  });
+
+  app.post('/reauth', async (c) => {
+    const b = await parse(c, bodies.reauth);
+    if (!b) return invalid(c);
+    return answer(c, await auth.reauth(b.password, requestMeta(c)), (user) => c.json({ user }));
   });
 
   return app;

@@ -8,6 +8,8 @@ import { useStore } from '../store/StoreProvider';
 import { requestPersistenceOnce } from '../offline/persist';
 import { logActionError } from '../errors/logAction';
 import { loadStudyContext, deckCounts } from '@kartei/session';
+import { BackupReminder } from '../data/BackupReminder';
+import { TodayPlan } from '../planning/TodayPlan';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
 import { DeckTree } from './DeckTree';
 import {
@@ -117,6 +119,8 @@ export function DecksPage() {
           )}
         </div>
       </div>
+      <BackupReminder />
+      <TodayPlan />
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xl font-semibold">{t('deck.title')}</h3>
         <div className="flex items-center gap-4">

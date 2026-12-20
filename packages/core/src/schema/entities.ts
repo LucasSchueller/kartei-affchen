@@ -147,14 +147,42 @@ export const ReviewLogSchema = z.looseObject({
 });
 export type ReviewLog = z.infer<typeof ReviewLogSchema>;
 
+export const DayKindSchema = z.looseObject({
+  key: z.string().min(1),
+  label: z.string(),
+  minutes: z.number().nonnegative().nullable(),
+  color: z.string().optional(),
+});
+export type DayKind = z.infer<typeof DayKindSchema>;
+
+export const LinkKindSchema = z.looseObject({
+  key: z.string().min(1),
+  label: z.string(),
+  inverseLabel: z.string().optional(),
+});
+export type LinkKindDef = z.infer<typeof LinkKindSchema>;
+
 export const UserSettingsSchema = z.looseObject({
   dayStartHour: z.number().int().min(0).max(23),
   /** null = device time zone. */
   timezone: z.string().nullable(),
   defaultPresetId: IdSchema.nullable(),
+  /**
+   * Days after the last backup until the home page reminds of a new one; 0 = off. Missing means
+   * `DEFAULT_BACKUP_REMINDER_DAYS` (optional so older data and backups stay valid, ADR 0016).
+   */
+  backupReminderDays: z.number().int().min(0).max(365).optional(),
+  /** Day kinds of the duty plan; `minutes: null` = no limit. Missing = `DEFAULT_DAY_KINDS` (ADR 0019 section 1). */
+  dayKinds: z.array(DayKindSchema).optional(),
+  /** Budget for days without a plan entry; null or missing = no limit. */
+  defaultDailyMinutes: z.number().nonnegative().nullable().optional(),
+  /** Custom link kinds in addition to `BUILTIN_LINK_KINDS`. */
+  linkKinds: z.array(LinkKindSchema).optional(),
   updatedAt: IsoDateTimeSchema,
 });
 export type UserSettings = z.infer<typeof UserSettingsSchema>;
+
+export const DEFAULT_BACKUP_REMINDER_DAYS = 3;
 
 export const DEFAULT_USER_SETTINGS = {
   dayStartHour: 4,
@@ -229,8 +257,19 @@ export const ExamSchema = z.looseObject({
   id: IdSchema,
   name: z.string().min(1),
   date: IsoDateSchema,
-  scope: z.looseObject({ deckIds: z.array(IdSchema), query: z.string().optional() }),
+  scope: z
+    .looseObject({
+      deckIds: z.array(IdSchema),
+      /** A card belongs to the exam if its note is in a deck or carries one of the tags. */
+      tags: z.array(z.string().min(1)).optional(),
+      query: z.string().optional(),
+    })
+    .refine((s) => s.deckIds.length > 0 || (s.tags?.length ?? 0) > 0, {
+      message: 'exam scope needs at least one deck or tag',
+    }),
   targetRetention: z.number().min(0.7).max(0.99),
+  /** Short-term mode ("exam in 7 days"). */
+  shortTerm: z.boolean().optional(),
   ...timestampShape,
 });
 export type Exam = z.infer<typeof ExamSchema>;
@@ -239,7 +278,8 @@ export const DayPlanSchema = z.looseObject({
   id: IdSchema,
   date: IsoDateSchema,
   kind: z.string().min(1),
-  minutes: z.number().nonnegative(),
+  /** `null` = no limit (kept when the day kind is deleted later). */
+  minutes: z.number().nonnegative().nullable(),
   ...timestampShape,
 });
 export type DayPlan = z.infer<typeof DayPlanSchema>;
@@ -250,6 +290,13 @@ export const MediaSchema = z.looseObject({
   hash: z.string().min(1),
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
+  /**
+   * Pixel size of the original image before scaling down (EXIF orientation applied). Needed to
+   * convert pixel coordinates of imported occlusion shapes (ADR 0015 section 5). Optional:
+   * records stored before M4 lack it.
+   */
+  originalWidth: z.number().int().positive().optional(),
+  originalHeight: z.number().int().positive().optional(),
   /** Size in bytes of the stored blob (ADR 0010). */
   size: z.number().int().nonnegative().optional(),
   /** Original file name, for display in the editor only. */

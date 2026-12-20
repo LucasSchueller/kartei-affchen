@@ -36,6 +36,8 @@ describe('loadConfig', () => {
     expect(c).toMatchObject({
       port: 3000,
       mediaDir: '/data/media',
+      mediaMaxFileMb: 32,
+      mediaQuotaMb: 2048,
       registrationMode: 'invite',
       appVersion: '0.0.0-dev',
       trustedProxies: ['172.18.0.0/16', '::1'],
@@ -44,6 +46,7 @@ describe('loadConfig', () => {
       authMissing: ['BASE_URL', 'AUTH_SECRET', 'ADMIN_EMAILS'],
       legal: { imprint: null, privacy: null },
       google: undefined,
+      googleMissing: null,
     });
   });
 
@@ -52,6 +55,8 @@ describe('loadConfig', () => {
       ...base,
       PORT: '8080',
       MEDIA_DIR: '/srv/media',
+      MEDIA_MAX_FILE_MB: '64',
+      MEDIA_QUOTA_MB: '0',
       BASE_URL: 'https://kartei.amoplex.de/',
       AUTH_SECRET: 'x'.repeat(32),
       REGISTRATION_MODE: 'open',
@@ -63,6 +68,8 @@ describe('loadConfig', () => {
       APP_VERSION: '1.2.3+abc1234',
     });
     expect(c.port).toBe(8080);
+    expect(c.mediaMaxFileMb).toBe(64);
+    expect(c.mediaQuotaMb).toBe(0);
     expect(c.baseUrl).toBe('https://kartei.amoplex.de');
     expect(c.auth).toEqual({
       baseUrl: 'https://kartei.amoplex.de',
@@ -136,6 +143,13 @@ describe('loadConfig', () => {
     ['PORT', '80a'],
     ['PORT', '1.5'],
     ['MEDIA_DIR', 'relative/path'],
+    ['MEDIA_MAX_FILE_MB', '0'],
+    ['MEDIA_MAX_FILE_MB', '-1'],
+    ['MEDIA_MAX_FILE_MB', '1.5'],
+    ['MEDIA_MAX_FILE_MB', '32MB'],
+    ['MEDIA_QUOTA_MB', '-1'],
+    ['MEDIA_QUOTA_MB', '2.5'],
+    ['MEDIA_QUOTA_MB', 'unlimited'],
     ['BASE_URL', 'http://example.org'],
     ['BASE_URL', 'https://example.org/app'],
     ['BASE_URL', 'kartei.amoplex.de'],
@@ -163,9 +177,32 @@ describe('loadConfig', () => {
     expect(problems({ ...base, MAIL_FROM: 'a@b.de' })).toEqual([]);
   });
 
-  it('requires both Google variables or none', () => {
-    expect(problems({ ...base, GOOGLE_CLIENT_ID: 'id' })).toHaveLength(1);
-    expect(problems({ ...base, GOOGLE_CLIENT_SECRET: 'id' })).toHaveLength(1);
+  it('switches Google off, without an error, when only one of its variables is set', () => {
+    const noSecret = loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id' });
+    expect(noSecret.google).toBeUndefined();
+    expect(configWarnings(noSecret)).toContain(
+      'google.off: GOOGLE_CLIENT_SECRET is missing, Google sign-in stays off',
+    );
+    const noId = loadConfig({ ...base, GOOGLE_CLIENT_SECRET: 'sec' });
+    expect(noId.google).toBeUndefined();
+    expect(configWarnings(noId)).toContain(
+      'google.off: GOOGLE_CLIENT_ID is missing, Google sign-in stays off',
+    );
+    const both = loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'sec' });
+    expect(both.google).toEqual({ clientId: 'id', clientSecret: 'sec' });
+    expect(configWarnings(both).some((w) => w.startsWith('google.off'))).toBe(false);
+  });
+
+  it('reads the Google secret from GOOGLE_CLIENT_SECRET_FILE', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kartei-google-'));
+    try {
+      const file = join(dir, 'secret');
+      writeFileSync(file, 'from-file\n');
+      const c = loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET_FILE: file });
+      expect(c.google).toEqual({ clientId: 'id', clientSecret: 'from-file' });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('defaults LOG_LEVEL to info and accepts the four levels', () => {

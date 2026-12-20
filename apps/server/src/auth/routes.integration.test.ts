@@ -58,7 +58,10 @@ describe('/api/auth routes on Postgres', () => {
   it('/me works without a session and reports the server mode', async () => {
     const res = await h.call('GET', '/api/auth/me');
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ user: null, server: { registrationMode: 'open', mail: false } });
+    expect(res.json).toEqual({
+      user: null,
+      server: { registrationMode: 'open', mail: false, google: false, passkeys: true },
+    });
     expect((await h.call('GET', '/gesund')).json['accounts']).toBe(true);
   });
 
@@ -185,13 +188,17 @@ describe('/api/auth routes on Postgres', () => {
       ['POST', '/api/auth/password/forgot'],
       ['POST', '/api/auth/password/reset'],
       ['PATCH', '/api/auth/profile'],
-      ['POST', '/api/auth/delete-account'],
     ];
     for (const [method, path] of routes) {
       for (const over of [{ body: {} }, { raw: '{not json' }, { body: { extra: 1 } }]) {
         const res = await h.call(method, path, over);
         expect([path, res.status, res.json['error']]).toEqual([path, 422, 'validation']);
       }
+    }
+    // The password is optional here (accounts without one confirm with a fresh sign-in).
+    for (const over of [{ raw: '{not json' }, { body: { extra: 1 } }]) {
+      const res = await h.call('POST', '/api/auth/delete-account', over);
+      expect([res.status, res.json['error']]).toEqual([422, 'validation']);
     }
   });
 

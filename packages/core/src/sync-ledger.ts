@@ -1,0 +1,301 @@
+import {
+  LOCAL_ONLY_FIELDS,
+  SETTINGS_RECORD_ID,
+  changedPaths,
+  fieldMapValues,
+  fromPaths,
+  hlcFromIso,
+  MAX_DRIFT_MS,
+  parseHlc,
+  mergeFields,
+  toPaths,
+  type ChangeRecord,
+  type FieldMap,
+  type Hlc,
+  type Path,
+  type SyncedTable,
+} from '@kartei/sync-protocol';
+import type { Id, IsoDateTime } from './schema/common.js';
+import type { ReviewLog } from './schema/entities.js';
+
+/** Table name used in the outbox; review logs travel on their own channel (ADR 0017 section 2). */
+export type OutboxTable = SyncedTable | 'reviewLogs';
+
+/** Field clocks of one record: path -> HLC. Paths absent from the record are removed fields. */
+export type FieldClocks = Record<Path, Hlc>;
+
+/** Local sync state, stored in `meta` under `sync.state` (ADR 0017 section 2). */
+export interface SyncState {
+  accountId: string | null;
+  instanceId: string | null;
+  cursor: number;
+  lastPushSeq: number;
+  clockOffsetMs: number;
+  lastSuccessAt: IsoDateTime | null;
+  status: 'idle' | 'dataLoss' | 'accountMismatch' | 'updateRequired';
+  /**
+   * Set before an initial, adopt or restore upload starts and cleared only after `uploadAll`
+   * finished. While set, every cycle resumes the upload from `after` (null: from the start).
+   * Absent in states written by older versions (additive).
+   */
+  fullUploadPending?: { after: ScanCursor | null } | null;
+}
+
+/** Identifies an outbox row at one revision; `ack` only removes rows still at `rev`. */
+export interface OutboxMark {
+  t: OutboxTable;
+  id: Id;
+  rev: number;
+}
+
+export interface RecordKey {
+  t: SyncedTable;
+  id: Id;
+}
+
+/** Position of `scanAll`: the last item of the previous page. */
+export interface ScanCursor {
+  t: OutboxTable;
+  id: Id;
+}
+
+/** Bookkeeping inside a write transaction; implemented by every store (ADR 0017 section 2). */
+export interface SyncLedgerTx {
+  /**
+   * Field clocks and outbox for a written record. `before` is the stored record (undefined if
+   * new). Nothing happens if no synced path changed (for example `cards.setSchedule`).
+   */
+  stamp(t: SyncedTable, before: object | undefined, after: object): void;
+  /** Outbox entry for a newly stored review log (no field clocks). */
+  stampLog(log: ReviewLog): void;
+}
+
+export interface SyncRepository {
+  getState(): Promise<SyncState | null>;
+  setState(s: SyncState): Promise<void>;
+  /** Oldest outbox rows (at most `limit` changes and logs together) as message parts. */
+  pending(
+    limit: number,
+  ): Promise<{ changes: ChangeRecord[]; logs: ReviewLog[]; marks: OutboxMark[] }>;
+  /** Removes only rows whose `rev` still equals the mark. */
+  ack(marks: readonly OutboxMark[]): Promise<void>;
+  /**
+   * Merges foreign changes without outbox entries and without re-stamping; observes every
+   * remote HLC. `cardsToRecompute` lists locally present cards with new logs or newly arrived;
+   * the caller recomputes `schedule` and writes it with `cards.setSchedule`.
+   */
+  applyRemote(
+    changes: readonly ChangeRecord[],
+    logs: readonly unknown[],
+    purged: readonly RecordKey[],
+  ): Promise<{ cardsToRecompute: Id[]; quarantined: number }>;
+  /** All records with clocks, then all logs, in pages (initial and restore upload). */
+  scanAll(
+    after: ScanCursor | null,
+    limit: number,
+  ): Promise<{ changes: ChangeRecord[]; logs: ReviewLog[]; next: ScanCursor | null }>;
+  outboxSize(): Promise<number>;
+  /** Deletes clocks, outbox, quarantine and sync state (the HLC stays monotonic). */
+  reset(): Promise<void>;
+  /**
+   * Tries quarantined items again. `applied` counts the items that went through;
+   * `cardsToRecompute` lists locally present cards whose logs or record arrived now (the caller
+   * recomputes `schedule` as after `applyRemote`).
+   */
+  retryQuarantine(): Promise<{ applied: number; cardsToRecompute: Id[] }>;
+  /** Marks (without payload) of every outbox row, oldest first. */
+  outboxMarks(): Promise<OutboxMark[]>;
+  /**
+   * Re-stamps the field clocks of the rows' paths with one fresh HLC from the corrected clock
+   * (value unchanged), for rows the server refused as `clockAhead` (ADR 0017 section 1). The
+   * new HLC is the corrected device time with counter 0, deliberately not bound to the last HLC
+   * (which may itself lie in the future).
+   * Rows stay queued (their `rev` is bumped). Returns the number of restamped rows.
+   */
+  restamp(marks: readonly OutboxMark[]): Promise<number>;
+  /**
+   * Creates an outbox row (all paths) for each existing record that has none, so a refused
+   * full-upload record (`clockAhead`) is not lost and takes the restamp path. Existing rows stay.
+   */
+  ensureQueued(keys: ReadonlyArray<{ t: OutboxTable; id: Id }>): Promise<void>;
+  /**
+   * Finds records whose edits were never stamped (written by a rolled-back older image: no clock
+   * row, or `updatedAt` newer than every field clock, see `hasStaleClocks`), stamps all their
+   * paths with a fresh HLC and queues them. Scans every record, so call it rarely (engine start,
+   * full uploads). Returns the number of repaired records.
+   */
+  repairStaleClocks(): Promise<number>;
+  /** Remembers cards whose schedule recompute failed, so a later cycle retries them. */
+  queueRecompute(ids: readonly Id[]): Promise<void>;
+  /** Cards still waiting for a recompute (failed earlier); cards that vanished are dropped. */
+  recomputeQueue(): Promise<Id[]>;
+  /** Removes cards from the recompute queue after a successful recompute. */
+  clearRecompute(ids: readonly Id[]): Promise<void>;
+}
+
+/** Id of a record of a synced table (the settings record has a fixed id). */
+export function syncRecordId(t: SyncedTable, record: object): Id {
+  return t === 'settings' ? SETTINGS_RECORD_ID : (record as { id: Id }).id;
+}
+
+/** Clocks for legacy data without a clock row: every path gets `updatedAt ?? createdAt`. */
+export function deriveClocks(
+  t: SyncedTable,
+  record: object,
+  deviceId: Id,
+  offsetMs = 0,
+): FieldClocks {
+  const r = record as Record<string, unknown>;
+  const iso = [r.updatedAt, r.createdAt].find((x): x is string => typeof x === 'string');
+  const ms = iso === undefined ? Number.NaN : Date.parse(iso);
+  // `offsetMs` moves raw device time to server time, so a skewed device does not stamp the future
+  const h = hlcFromIso(
+    Number.isNaN(ms) ? new Date(0).toISOString() : new Date(ms + offsetMs).toISOString(),
+    deviceId,
+  );
+  const out: FieldClocks = {};
+  for (const p of Object.keys(toPaths(t, r))) out[p] = h;
+  return out;
+}
+
+/**
+ * New clocks for a written record, or null if no synced path changed. `existing` are the stored
+ * clocks (undefined: derived from `before`). Changed paths get one new HLC from `tick` (called only if something changed), others keep theirs.
+ */
+export function stampRecord(
+  t: SyncedTable,
+  before: object | undefined,
+  after: object,
+  existing: FieldClocks | undefined,
+  tick: () => Hlc,
+  deviceId: Id,
+): { clocks: FieldClocks; paths: Path[] } | null {
+  const b = before as Record<string, unknown> | undefined;
+  const a = after as Record<string, unknown>;
+  const paths = changedPaths(t, b, a);
+  if (paths.length === 0) return null;
+  const clocks: FieldClocks = { ...(existing ?? (b ? deriveClocks(t, b, deviceId) : {})) };
+  const hlc = tick();
+  for (const p of paths) clocks[p] = hlc;
+  if (a.updatedAt !== undefined) clocks.updatedAt = hlc;
+  return { clocks, paths };
+}
+
+/**
+ * Wire form of a record: the given paths (default: every path with a clock or value). Paths
+ * without a value become `del`. `updatedAt` rides along whenever anything is sent.
+ */
+export function buildChange(
+  t: SyncedTable,
+  record: object,
+  clocks: FieldClocks,
+  paths?: readonly Path[],
+): ChangeRecord {
+  const values = toPaths(t, record as Record<string, unknown>);
+  const wanted = new Set(paths ?? [...Object.keys(values), ...Object.keys(clocks)]);
+  if (wanted.size > 0 && 'updatedAt' in values) wanted.add('updatedAt');
+  const f: ChangeRecord['f'] = {};
+  for (const p of [...wanted].sort()) {
+    const h = clocks[p];
+    if (!h) continue;
+    f[p] = p in values ? { h, v: values[p] } : { h, del: true };
+  }
+  return { t, id: syncRecordId(t, record), f };
+}
+
+/**
+ * Merges a remote change into the local record. Returns the new record (local-only fields kept
+ * from `local`), the new clocks and the changed paths. The caller validates the record.
+ */
+export function mergeRemote(
+  t: SyncedTable,
+  local: object | undefined,
+  localClocks: FieldClocks | undefined,
+  change: ChangeRecord,
+  deviceId: Id,
+): { record: Record<string, unknown>; clocks: FieldClocks; changed: Path[] } {
+  const l = local as Record<string, unknown> | undefined;
+  const clocks = localClocks ?? (l ? deriveClocks(t, l, deviceId) : {});
+  const values = l ? toPaths(t, l) : {};
+  const localMap: FieldMap = {};
+  for (const [p, h] of Object.entries(clocks)) {
+    localMap[p] = p in values ? { h, v: values[p] } : { h, del: true };
+  }
+  for (const [p, v] of Object.entries(values))
+    localMap[p] ??= { h: hlcFromIso(new Date(0).toISOString(), deviceId), v };
+  const localOnly = (LOCAL_ONLY_FIELDS as Record<string, readonly string[]>)[t] ?? [];
+  // local-only fields (card.schedule) are never taken from the wire
+  const remoteMap: FieldMap = Object.fromEntries(
+    Object.entries(change.f).filter(([p]) => !localOnly.includes(p.split('/')[0]!)),
+  );
+  const { merged, changed } = mergeFields(localMap, remoteMap);
+  const record = fromPaths(t, fieldMapValues(merged));
+  for (const k of localOnly) if (l && k in l) record[k] = l[k];
+  const newClocks: FieldClocks = {};
+  for (const [p, fv] of Object.entries(merged)) newClocks[p] = fv.h;
+  return { record, clocks: newClocks, changed };
+}
+
+/**
+ * Decides whether the stored last HLC must be reset after a `clockAhead` restamp (ADR 0017
+ * section 1). Returns `fresh` if `last` lies more than `MAX_DRIFT_MS` ahead of the corrected
+ * time (it was issued while the device clock was wrong; without a reset every later stamp would
+ * stay in the future and be refused again), otherwise `last` unchanged.
+ *
+ * Monotonicity: the HLC only needs to be monotonic relative to values that other devices can
+ * still hold. Values more than `MAX_DRIFT_MS` in the future are ignored by `HlcClock.receive`
+ * everywhere and were refused by the server, so lowering below them cannot reorder accepted
+ * writes. A `last` within the drift window is kept, so ordinary restamps never move backwards.
+ * Rows restamped with `fresh` already carry a newer clock than the refused ones.
+ */
+export function resetLastIfAhead(last: Hlc | null, fresh: Hlc): Hlc | null {
+  if (!last) return last;
+  return parseHlc(last).ms - parseHlc(fresh).ms > MAX_DRIFT_MS ? fresh : last;
+}
+
+/**
+ * True if the record was changed after its field clocks were last written, which only happens
+ * when an older image (without stamping) wrote it. `stampedUpdatedAt` is the `updatedAt` value
+ * stored next to the clocks when they were written (local stamp or remote merge). It is compared
+ * by equality only: `updatedAt` is the raw time of whichever device wrote the record, while HLCs
+ * are offset-corrected, so any time comparison would flag records of skewed devices. Clock rows
+ * from before this field existed (`undefined`) are never stale (conservative: no restamp).
+ */
+export function hasStaleClocks(record: object, stampedUpdatedAt: string | undefined): boolean {
+  const iso = (record as Record<string, unknown>).updatedAt;
+  if (typeof iso !== 'string' || stampedUpdatedAt === undefined) return false;
+  return iso !== stampedUpdatedAt;
+}
+
+/** The `updatedAt` value to store with a clock row for `record` (undefined if it has none). */
+export function stampedUpdatedAtOf(record: object): string | undefined {
+  const iso = (record as Record<string, unknown>).updatedAt;
+  return typeof iso === 'string' ? iso : undefined;
+}
+
+/**
+ * Clocks used when building changes for a scan: derived if there is no clock row, and for a
+ * stale record (see `hasStaleClocks`) every value path is treated as changed at `updatedAt`
+ * (the before-image is unknown, so the changed paths cannot be told apart).
+ */
+export function effectiveClocks(
+  t: SyncedTable,
+  record: object,
+  stored: FieldClocks | undefined,
+  stampedUpdatedAt: string | undefined,
+  deviceId: Id,
+  offsetMs: number,
+): FieldClocks {
+  if (!stored) return deriveClocks(t, record, deviceId, offsetMs);
+  if (!hasStaleClocks(record, stampedUpdatedAt)) return stored;
+  const iso = (record as { updatedAt: string }).updatedAt;
+  const h = hlcFromIso(new Date(Date.parse(iso) + offsetMs).toISOString(), deviceId);
+  const out: FieldClocks = { ...stored };
+  for (const p of Object.keys(toPaths(t, record as Record<string, unknown>))) out[p] = h;
+  return out;
+}
+
+/** Paths of a record that carry a value (what `repairStaleClocks` stamps and queues). */
+export function valuePaths(t: SyncedTable, record: object): Path[] {
+  return Object.keys(toPaths(t, record as Record<string, unknown>));
+}

@@ -45,6 +45,8 @@ export interface Harness {
   owner: ReturnType<typeof createDb>;
   /** Runtime connection (role kartei_app). */
   runtime: ReturnType<typeof createDb>;
+  /** Shifts the auth service clock (tests of expiry); 0 by default. */
+  clock: { offsetMs: number };
   /** Every log line written by the app and the auth service. */
   logs: string[];
   /** Reset links sent by the (stubbed) mail path. */
@@ -59,6 +61,8 @@ export interface HarnessOptions {
   trustedProxies?: string[];
   hasher?: PasswordHasher;
   adminEmails?: string[];
+  /** Google credentials (the test stubs Google's endpoints through `fetch`). */
+  google?: { clientId: string; clientSecret: string };
   /** Mail path: `stub` (default, reset mails land in `resetMails`), `none` (links only) or a mailer. */
   mail?: 'stub' | 'none' | Mailer;
   /** Operator legal texts; default none. */
@@ -84,6 +88,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
   const logs: string[] = [];
   const log = createServerLogger('debug', (line) => logs.push(line));
   const resetMails: Array<{ email: string; link: string }> = [];
+  const clock = { offsetMs: 0 };
   let peer = '10.0.0.1';
   let seq = 0;
   // Default sender: a fresh address per call, so per-IP rate limits only bite where a test asks for it.
@@ -95,6 +100,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
     baseUrl: BASE,
     secret: 'harness-secret-that-is-long-enough-for-hkdf',
     registrationMode: 'open',
+    now: () => new Date(Date.now() + clock.offsetMs),
     adminEmails: options.adminEmails ?? ['admin@example.org'],
     log: log.child({ scope: 'auth' }),
     mediaDir: join(dir, 'media'),
@@ -109,6 +115,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
         ? { sendResetLink: null }
         : { mailer: options.mail }),
     ...(options.hasher ? { hasher: options.hasher } : {}),
+    ...(options.google ? { google: options.google } : {}),
   });
 
   const app = createApp({
@@ -158,6 +165,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
     owner,
     runtime,
     logs,
+    clock,
     resetMails,
     call,
     async newAccount(email, password = PASSWORD) {

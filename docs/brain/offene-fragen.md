@@ -2,10 +2,25 @@
 
 ## Offen
 
+* 2026-12-19 · Lucas · (M4) Inventur F1 mit Mellis Datei lokal ausführen und nur die Zahlen schicken: `pnpm --filter @kartei/anki inventory "<datei>"`.
+* 2026-12-19 · Lucas · (M4) Privaten Abnahmetest F14 lokal ausführen (PowerShell): `pnpm turbo run build --filter=@kartei/anki...` und danach `$env:ANKI_PRIVATE_FIXTURE="C:\pfad\sammlung.colpkg"; pnpm --filter @kartei/anki test:integration`. Ausgabe nur Zahlen.
+* 2026-12-19 · Lucas · (M4) Sicherung auf den Server vor M7 für den Pilot gewünscht? Vorschlag nein, Datei-Sicherung mit Erinnerung reicht bis M7.
+* 2026-12-19 · Lucas · (M4) Tag `Anki-Import::Prüfen` für Ersatzweg-Notizen in Ordnung?
+* 2026-12-19 · Melli · (M4) Bildverdeckungen beim Import als „Eins raten“ mit Historie (umgesetzt) oder gleich „Erkunden“ ohne Historie?
+* 2026-12-19 · Melli · (M4) Nutzt sie Textfarben oder Unterstreichung mit Bedeutung (z. B. rot = Cave)? Audio oder Formeln? Der Import entfernt Farben und zählt sie im Bericht.
+* 2026-12-19 · Melli · (M4) Eigene Anki-Optionen (neue Karten pro Tag, Behaltensquote, Lernschritte, Tagesgrenze) übernehmen? Davon hängt F13 ab.
+* 2026-12-19 · Melli · (M4) War FSRS in Anki eingeschaltet? (Erwartung an Fälligkeiten nach dem Import)
+* 2026-12-19 · Lucas · (M7) ReviewLog.at mit Serverzeit korrigieren? Empfehlung: nein.
+* 2026-12-19 · Lucas · (M7) Manueller Test mit zwei Geräten und Flugmodus (Ablauf in `docs/plan/m7.md` Abschnitt 8) durchführen und Ergebnis schicken.
 * 2026-12-05 · Lucas · Mailanbieter (Kriterien in Konzept 9.4), wird später entschieden.
 * 2026-12-05 · Lucas · Zeitpunkt für das Apple-Entwicklerkonto (spätestens M9).
 
 ## Beantwortet
+
+* 2026-12-19 · Lucas · (M7) Erste Anmeldung mit lokalen Daten an ein Konto mit Daten: automatisch zusammenführen oder nach Hinweis? Derzeit passiver Hinweis, Abgleich startet sofort. **Antwort (2026-12-20):** ja, nach Hinweis.
+* 2026-12-19 · Lucas · (M7) Grabsteine dauerhaft behalten? **Antwort (2026-12-20):** ja.
+* 2026-12-19 · Lucas · (M7) Jedes Gerät lädt alle Bilder, Auswahl je Stapel später? **Antwort (2026-12-20):** ja.
+* 2026-12-19 · Lucas · (M7) Grenzen 2 GB je Nutzer und 32 MB je Datei? **Antwort (2026-12-20):** ja.
 
 * 2026-12-05 · Melli · Umfang „Nur Fehler“: **Entschieden nach Recherche (ADR 0013, von Lucas angenommen):** jede Karte, die in der Runde mindestens einmal falsch war, auch wenn sie später gekonnt wurde.
 * 2026-12-05 · Melli · (M3) Auswahlfragen: App zeigt nach „Prüfen“ eine hervorgehobene Empfehlung, Melli bestätigt mit einem Tipp. **Antwort:** „find ich gut mit Tipp“. Folge: aktuelles Verhalten (C13) bleibt.
@@ -45,3 +60,15 @@
 - 2026-12-05 · Melli (über Lucas) · (M3) Fehlerrunde bei Bildverdeckung: Nur die als falsch markierten Felder verdecken? Antwort: Alles verdeckt. Folge: Plan M3 ist anzupassen (bisherige Annahme: nur falsche Felder verdecken).
 - 2026-12-05 · Melli (über Lucas) · (M3) Lückentext „alle in einer Karte“: Lücken einzeln antippen? Antwort: Lücken einzeln antippen. Folge: Plan M3 ist anzupassen (bisherige Annahme: alle auf einmal).
 - 2026-12-05 · Melli (über Lucas) · (M3) Lernkarten einer ausgeblendeten Ebene bleiben unbegrenzt überfällig, bis die Ebene wieder sichtbar ist? Antwort: Ja. Folge: Annahme bestätigt.
+
+## M8 Lernfunktionen
+
+Gearbeitet wird mit der Empfehlung, bis Lucas anders entscheidet (Quelle: `docs/plan/m8.md`).
+
+1. Das Tagesbudget verschiebt keine Fälligkeiten, sondern begrenzt neue Karten, beendet sanft und schlägt Vorarbeiten vor (ADR 0019 Abschnitt 5). **Empfehlung ja**, sonst stimmt die Neuberechnung aus Protokollen nicht mehr.
+2. Neutrale Standard-Tagesarten („Normaler Tag“, „Wenig Zeit“, „Frei“, „Kein Lernen“), Melli legt Schule, Wache usw. selbst an? **Empfehlung ja** (nichts auf einen Beruf zuschneiden).
+3. Sprachaufnahmen der Erklärkarte nur während der Karte, nie gespeichert? **Empfehlung ja**, Speichern frühestens mit M9.
+4. Google: keine Tokens speichern, Verknüpfen nur bei gleicher bestätigter Adresse? **Empfehlung ja.**
+5. Prüfungen und Dienstplan nur in Sicherungen, nicht in geteilten Paketen? **Empfehlung ja.**
+6. Lucas legt in der Google Cloud Console einen OAuth-Client (Webanwendung) an, Redirect-URI `https://kartei.amoplex.de/api/auth/ba/callback/google`, und gibt ID und Secret direkt an den Server-Koordinator (Nachricht 013). Passt das? **Empfehlung ja.**
+
