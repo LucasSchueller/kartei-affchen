@@ -42,7 +42,7 @@ export function useStudyOptions(
     }
     void resolve()
       .catch((err: unknown) => {
-        logActionError('planning', err);
+        if (!cancelled) logActionError('planning', err);
         return { store, pomodoro: true } satisfies StudyOptions;
       })
       .then((o) => {
