@@ -950,6 +950,13 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
       db.presets.bulkGet([...ids]).then((rows) => rows.filter((p): p is Preset => p !== undefined)),
     findSources: (ids) =>
       db.sources.bulkGet([...ids]).then((rows) => rows.filter((s): s is Source => s !== undefined)),
+    findGlossaries: async (ids) =>
+      (await db.glossaries.bulkGet([...ids])).flatMap((g) => (g ? [g] : [])),
+    findGlossaryEntries: async (ids) =>
+      (await db.glossaryEntries.bulkGet([...ids])).flatMap((e) => (e ? [e] : [])),
+    findLinks: async (ids) => (await db.links.bulkGet([...ids])).flatMap((l) => (l ? [l] : [])),
+    findExams: async (ids) => (await db.exams.bulkGet([...ids])).flatMap((x) => (x ? [x] : [])),
+    findDayPlans: (dates) => byEquals(db.dayPlans, 'date', dates),
     findLogIds: async (ids) =>
       (await db.reviewLogs.bulkGet([...ids])).flatMap((l) => (l ? [l.id] : [])),
     lastCardPosition: async () => (await db.cards.orderBy('position').last())?.position ?? null,
@@ -982,6 +989,11 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         await upsert('decks', db.decks, b.decks);
         await upsert('notes', db.notes, b.notes);
         await upsert('cards', db.cards, b.cards);
+        await upsert('glossaries', db.glossaries, b.glossaries);
+        await upsert('glossaryEntries', db.glossaryEntries, b.glossaryEntries);
+        await upsert('links', db.links, b.links);
+        await upsert('exams', db.exams, b.exams);
+        await upsert('dayPlans', db.dayPlans, b.dayPlans);
         let logsAdded = 0;
         let logsSkipped = 0;
         if (b.logs) {
