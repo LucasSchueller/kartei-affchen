@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
+import { CustomLinkKinds } from '../links/CustomLinkKinds';
 import { AccountSection } from '../account/AccountSection';
 import { StoragePersistence } from '../offline/StoragePersistence';
 import { SyncSection } from '../sync/SyncSection';
@@ -24,6 +25,7 @@ export function SettingsPage() {
         </div>
         <StoragePersistence />
       </div>
+      <CustomLinkKinds />
       <AccountSection />
       <SyncSection />
       <h3 className="text-lg font-semibold">{t('settings.more')}</h3>

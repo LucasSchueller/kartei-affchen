@@ -8,6 +8,7 @@ import { NoteList, type NoteItem } from './NoteList';
 import { useStore } from '../store/StoreProvider';
 import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
+import { LinkedFrom } from '../links/LinkedFrom';
 import { DeckSettingsPanel } from '../presets/DeckSettingsPanel';
 
 function summaryOf(note: Note): string | undefined {
@@ -128,6 +129,7 @@ export function DeckPage() {
             </p>
           )}
           <DeckSettingsPanel deckId={deckId} />
+          <LinkedFrom deckId={deckId} />
           {items.length === 0 && <p>{t('note.empty')}</p>}
           {items.length > 0 && (
             <NoteList

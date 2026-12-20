@@ -23,6 +23,7 @@ import { ErrorPanel } from '../errors/ErrorPanel';
 import { Mascot } from '../theme/mascot';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
+import { linkedCardsFor } from '../links/data';
 import { useLive } from '../store/useLive';
 import type { RevealDetail } from '../card-types/types';
 import { CardStage } from './CardStage';
@@ -687,6 +688,7 @@ export function StudyPage() {
       store,
       rootDeckId: deckId,
       logger,
+      linkedCards: linkedCardsFor(store),
       ...(selection ? { selection } : {}),
     });
     setController(created);

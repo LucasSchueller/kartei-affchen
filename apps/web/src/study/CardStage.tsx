@@ -13,6 +13,8 @@ import { useMediaUrls } from '../media/urls';
 import { collectMediaIds } from '@kartei/card-types';
 import type { RevealDetail } from '../card-types/types';
 import type { ResolvedCard } from './resolveCard';
+import { LinksBox } from '../links/LinksBox';
+import { NoteRefPreview } from '../links/NoteRefPreview';
 
 function evidenceLabel(
   t: TFunction,
@@ -106,7 +108,7 @@ export function CardStage({
   }
   const { Review, fields, ref, faces } = resolved;
   return (
-    <div className="flex flex-col gap-6">
+    <NoteRefPreview className="flex flex-col gap-6">
       {Review ? (
         <div className="flex flex-col gap-4" data-testid="study-card">
           <Review
@@ -126,6 +128,7 @@ export function CardStage({
         <TextFacesReview faces={faces} revealed={revealed} resolveMedia={resolveMedia} />
       )}
       {revealed && <AfterReveal note={entry.note} />}
-    </div>
+      {revealed && <LinksBox noteId={entry.note.id} />}
+    </NoteRefPreview>
   );
 }
