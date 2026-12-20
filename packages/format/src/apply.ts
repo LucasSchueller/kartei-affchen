@@ -4,7 +4,9 @@ import {
   type Card,
   type CardSpec,
   type Clock,
+  type DayPlan,
   type Deck,
+  type Glossary,
   type Id,
   type ImportWriter,
   type IsoDateTime,
@@ -171,11 +173,11 @@ export async function applyImport(
   bundle: ImportBundle,
   w: ImportWriter,
   o: ApplyImportOptions,
-): Promise<ImportReport> {
+): Promise<Required<ImportReport>> {
   const now: Clock = o.now ?? (() => new Date());
   const stamp = (): IsoDateTime => now().toISOString();
   const batchSize = o.batchSize ?? 100;
-  const report: ImportReport = {
+  const report: Required<ImportReport> = {
     notes: {
       created: 0,
       updated: 0,
@@ -188,6 +190,11 @@ export async function applyImport(
     cards: { created: 0, restored: 0, removed: 0 },
     logs: { added: 0, existing: 0, discarded: 0 },
     decks: { created: 0, updated: 0 },
+    glossaries: { created: 0, updated: 0 },
+    glossaryEntries: { created: 0, updated: 0, unchanged: 0, skippedDeleted: 0 },
+    links: { created: 0, updated: 0, unchanged: 0, discarded: 0 },
+    exams: { created: 0, updated: 0 },
+    dayPlans: { created: 0, updated: 0 },
     unsupported: { ...bundle.unsupported },
     updatedNoteIds: [],
     aborted: false,
@@ -305,6 +312,8 @@ export async function applyImport(
     report.updatedNoteIds.push(...counters.updatedNoteIds);
     o.onProgress?.({ phase: 'notes', done: Math.min(start + batchSize, total), total });
   }
+  if (o.signal?.aborted) return { ...report, aborted: true };
+  await applyExtras(bundle, w, stamp, report);
   return report;
 
   async function processNote(bn: BundleNote, ctx: Ctx): Promise<void> {
@@ -641,4 +650,157 @@ function takeNew<T extends { id: Id; updatedAt: IsoDateTime; deletedAt: IsoDateT
     if (stable(ex) === stable(x)) return false;
     return rule === 'always' || x.updatedAt > ex.updatedAt;
   });
+}
+
+type Plan<T> = { write: T[]; created: number; updated: number; unchanged: number; stayed: T[] };
+
+/** Timestamps never count as a content change. */
+function sameContent(a: object, b: object): boolean {
+  const strip = (x: object): object => {
+    const { createdAt, updatedAt, deletedAt, ...rest } = x as Record<string, unknown>;
+    void createdAt;
+    void updatedAt;
+    void deletedAt;
+    return rest;
+  };
+  return stable(strip(a)) === stable(strip(b));
+}
+
+/**
+ * Per-record decision for glossaries, entries, links and exams (ADR 0016 section 5, ADR 0019
+ * section 9): new records are written, live local records follow the rule ('never' keeps them,
+ * 'always' replaces changed ones, 'ifNewer' replaces if the file's record is newer), locally
+ * deleted records stay deleted. `stayed` are the locally deleted ones.
+ */
+function plan<T extends { id: Id; updatedAt: IsoDateTime; deletedAt: IsoDateTime | null }>(
+  fromFile: readonly T[],
+  local: readonly T[],
+  rule: 'never' | 'always' | 'ifNewer',
+): Plan<T> {
+  const byId = new Map(local.map((x) => [x.id, x]));
+  const out: Plan<T> = { write: [], created: 0, updated: 0, unchanged: 0, stayed: [] };
+  for (const x of fromFile) {
+    const ex = byId.get(x.id);
+    if (!ex) {
+      out.write.push(x);
+      out.created++;
+    } else if (ex.deletedAt !== null) {
+      out.stayed.push(x);
+    } else if (rule === 'never' || sameContent(ex, x)) {
+      out.unchanged++;
+    } else if (rule === 'always' || x.updatedAt > ex.updatedAt) {
+      out.write.push(x);
+      out.updated++;
+    } else {
+      out.unchanged++;
+    }
+  }
+  return out;
+}
+
+/** Glossaries, entries, links, exams and day plans of the bundle, in one transaction. */
+async function applyExtras(
+  bundle: ImportBundle,
+  w: ImportWriter,
+  stamp: () => IsoDateTime,
+  report: Required<ImportReport>,
+): Promise<void> {
+  const rule = bundle.structureUpdate ?? 'never';
+  const batch: NonNullable<Parameters<ImportWriter['commit']>[0]> = {};
+
+  // Glossaries: entries whose glossary is in neither the file nor the store get a new one.
+  const entries = bundle.glossaryEntries ?? [];
+  const fileGlossaries = bundle.glossaries ?? [];
+  if (fileGlossaries.length + entries.length > 0) {
+    const wanted = new Set([
+      ...fileGlossaries.map((g) => g.id),
+      ...entries.map((e) => e.glossaryId),
+    ]);
+    const localG = await w.findGlossaries([...wanted]);
+    const known = new Set([...fileGlossaries.map((g) => g.id), ...localG.map((g) => g.id)]);
+    const t = stamp();
+    const made: Glossary[] = [];
+    for (const id of new Set(entries.map((e) => e.glossaryId))) {
+      if (known.has(id)) continue;
+      made.push({
+        id,
+        name: bundle.fallbackGlossaryName ?? 'Import',
+        createdAt: t,
+        updatedAt: t,
+        deletedAt: null,
+      });
+    }
+    const gp = plan(fileGlossaries, localG, rule);
+    const deletedG = new Set(localG.filter((g) => g.deletedAt !== null).map((g) => g.id));
+    batch.glossaries = [...gp.write, ...made];
+    report.glossaries.created += gp.created + made.length;
+    report.glossaries.updated += gp.updated;
+    const live = entries.filter((e) => !deletedG.has(e.glossaryId));
+    report.glossaryEntries.skippedDeleted += entries.length - live.length;
+    const ep = plan(live, await w.findGlossaryEntries(live.map((e) => e.id)), rule);
+    batch.glossaryEntries = ep.write;
+    report.glossaryEntries.created += ep.created;
+    report.glossaryEntries.updated += ep.updated;
+    report.glossaryEntries.unchanged += ep.unchanged;
+    report.glossaryEntries.skippedDeleted += ep.stayed.length;
+  }
+
+  // Links need a live source note; targets may be missing.
+  const links = bundle.links ?? [];
+  if (links.length > 0) {
+    const sources = await w.findNotes({
+      externalIds: [],
+      ids: [...new Set(links.map((l) => l.fromNoteId))],
+    });
+    const liveNotes = new Set(sources.filter((n) => n.deletedAt === null).map((n) => n.id));
+    const usable = links.filter((l) => liveNotes.has(l.fromNoteId));
+    report.links.discarded += links.length - usable.length;
+    const lp = plan(usable, await w.findLinks(usable.map((l) => l.id)), rule);
+    batch.links = lp.write;
+    report.links.created += lp.created;
+    report.links.updated += lp.updated;
+    report.links.unchanged += lp.unchanged + lp.stayed.length;
+  }
+
+  const exams = bundle.exams ?? [];
+  if (exams.length > 0) {
+    const xp = plan(exams, await w.findExams(exams.map((x) => x.id)), rule);
+    batch.exams = xp.write;
+    report.exams.created += xp.created;
+    report.exams.updated += xp.updated;
+  }
+
+  // Day plans: one record per date. An existing live record of the date is the one to replace.
+  const plans = bundle.dayPlans ?? [];
+  if (plans.length > 0) {
+    const local = await w.findDayPlans(plans.map((p) => p.date));
+    const byDate = new Map<string, DayPlan[]>();
+    for (const p of local) byDate.set(p.date, [...(byDate.get(p.date) ?? []), p]);
+    const resolved: DayPlan[] = [];
+    const mine: DayPlan[] = [];
+    for (const p of plans) {
+      const records = byDate.get(p.date) ?? [];
+      const liveOnes = records
+        .filter((r) => r.deletedAt === null)
+        .sort((a, b) =>
+          a.updatedAt === b.updatedAt ? (a.id < b.id ? 1 : -1) : a.updatedAt < b.updatedAt ? 1 : -1,
+        );
+      const target = liveOnes[0];
+      if (target) {
+        resolved.push(target);
+        mine.push({ ...p, id: target.id });
+      } else if (records.length === 0) {
+        mine.push(p);
+      }
+    }
+    const dp = plan(mine, resolved, rule);
+    batch.dayPlans = dp.write;
+    report.dayPlans.created += dp.created;
+    report.dayPlans.updated += dp.updated;
+  }
+
+  for (const k of Object.keys(batch) as (keyof typeof batch)[]) {
+    if ((batch[k] as unknown[]).length === 0) delete batch[k];
+  }
+  if (Object.keys(batch).length > 0) await w.commit(batch);
 }

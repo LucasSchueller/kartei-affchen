@@ -2,7 +2,12 @@ import { KarteiError } from './errors.js';
 import type { ImportBatch } from './repository.js';
 import {
   CardSchema,
+  DayPlanSchema,
   DeckSchema,
+  ExamSchema,
+  GlossaryEntrySchema,
+  GlossarySchema,
+  LinkSchema,
   NoteSchema,
   PresetSchema,
   ReviewLogSchema,
@@ -40,6 +45,12 @@ export function parseImportBatch(batch: ImportBatch): ImportBatch {
   if (batch.notes) out.notes = parseAll(NoteSchema, batch.notes, 'note');
   if (batch.cards) out.cards = parseAll(CardSchema, batch.cards, 'card');
   if (batch.logs) out.logs = parseAll(ReviewLogSchema, batch.logs, 'log');
+  if (batch.glossaries) out.glossaries = parseAll(GlossarySchema, batch.glossaries, 'glossary');
+  if (batch.glossaryEntries)
+    out.glossaryEntries = parseAll(GlossaryEntrySchema, batch.glossaryEntries, 'glossaryEntry');
+  if (batch.links) out.links = parseAll(LinkSchema, batch.links, 'link');
+  if (batch.exams) out.exams = parseAll(ExamSchema, batch.exams, 'exam');
+  if (batch.dayPlans) out.dayPlans = parseAll(DayPlanSchema, batch.dayPlans, 'dayPlan');
   if (batch.settings) out.settings = parseAll(UserSettingsSchema, [batch.settings], 'settings')[0]!;
   return out;
 }

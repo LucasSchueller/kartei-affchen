@@ -1,10 +1,16 @@
 import { collectMediaIds, type CardTypeRegistry } from '@kartei/card-types';
 import {
+  dayPlanIdFor,
   positionBetween,
   type Clock,
+  type DayPlan,
   type Deck,
+  type Exam,
+  type Glossary,
+  type GlossaryEntry,
   type Id,
   type IsoDateTime,
+  type Link,
   type Media,
   type NewEntity,
   type Preset,
@@ -530,7 +536,6 @@ export async function readLernpaket(
   const count = (k: string, n: number): void => {
     if (n > 0) unsupported[k] = (unsupported[k] ?? 0) + n;
   };
-  count('glossary', content.glossary.length);
 
   const presetIds = new Set(content.presets.map((p) => p.id));
   const presets: Preset[] = content.presets.map((p) => ({
@@ -597,13 +602,12 @@ export async function readLernpaket(
   const notes: BundleNote[] = [];
   let deletedNotes = 0;
   let lostImageNotes = 0;
-  let links = 0;
+  const noteLinks: Link[] = [];
   for (const n of content.notes) {
     if (n.deletedAt !== undefined && n.deletedAt !== null) {
       deletedNotes++;
       continue;
     }
-    if (n.links !== undefined) links += n.links.length;
     const def = typeOf(n);
     const { links: _links, deletedAt: _deleted, sources: refs, ...rest } = n;
     void _links;
@@ -648,6 +652,19 @@ export async function readLernpaket(
     }) as NoteInput;
     const cards = cardsByNote.get(n.id);
     const logs = logsByNote.get(n.id);
+    for (const l of n.links ?? []) {
+      noteLinks.push(
+        linkOf(
+          localId(
+            'link',
+            `${n.id}|${l.kind}|${l.to.noteId ?? ''}|${l.to.deckId ?? ''}|${l.to.tag ?? ''}`,
+          ),
+          input.id,
+          l,
+          st,
+        ),
+      );
+    }
     notes.push({
       note: input,
       update,
@@ -658,7 +675,95 @@ export async function readLernpaket(
   }
   count('deletedNotes', deletedNotes);
   count('notesWithoutImage', lostImageNotes);
-  count('links', links);
+
+  // Glossary, links, exams, day plans (ADR 0019 section 9).
+  const backup = manifest.kind === 'backup';
+  const glossaries: Glossary[] = [];
+  const seenGlossaries = new Set<string>();
+  for (const g of content.glossaries) {
+    const id = localId('glossary', g.id);
+    if ((g.deletedAt !== undefined && g.deletedAt !== null) || seenGlossaries.has(id)) continue;
+    seenGlossaries.add(id);
+    const { defaultSourceId, ...rest } = g;
+    glossaries.push({
+      ...(rest as object),
+      id,
+      name: g.name,
+      ...(defaultSourceId !== undefined
+        ? { defaultSourceId: localId('source', defaultSourceId) }
+        : {}),
+      ...stamps(g),
+    });
+  }
+  const fallbackId = localId('glossary', FALLBACK_GLOSSARY_KEY);
+  const mediaLocal = new Set(items.map((i) => i.meta.id));
+  const glossaryEntries: GlossaryEntry[] = [];
+  const seenEntries = new Set<string>();
+  for (const e of content.glossary) {
+    const id = localId('glossaryEntry', e.id);
+    if ((e.deletedAt !== undefined && e.deletedAt !== null) || seenEntries.has(id)) continue;
+    seenEntries.add(id);
+    const { glossaryId, synonyms, short, sources: refs, image, ...rest } = e;
+    const imageId =
+      image === undefined ? undefined : (mediaIds.get(image) ?? localId('media', image));
+    glossaryEntries.push({
+      ...(rest as object),
+      id,
+      glossaryId: glossaryId === undefined ? fallbackId : localId('glossary', glossaryId),
+      term: e.term,
+      synonyms: synonyms ?? [],
+      short: short ?? '',
+      sources: (refs ?? []).map((r) => ({ ...r, sourceId: localId('source', r.sourceId) })),
+      ...(imageId !== undefined && mediaLocal.has(imageId) ? { image: imageId } : {}),
+      ...stamps(e),
+    });
+  }
+  const links: Link[] = [];
+  const seenLinks = new Set<string>();
+  for (const l of [
+    ...content.links.flatMap((r) =>
+      r.deletedAt !== undefined && r.deletedAt !== null
+        ? []
+        : [linkOf(localId('link', r.id), localId('note', r.fromNoteId), r, stamps(r))],
+    ),
+    ...noteLinks,
+  ]) {
+    if (seenLinks.has(l.id)) continue;
+    seenLinks.add(l.id);
+    links.push(l);
+  }
+  const exams: Exam[] = [];
+  const dayPlans: DayPlan[] = [];
+  if (backup) {
+    const seenExams = new Set<string>();
+    for (const x of content.exams) {
+      const id = localId('exam', x.id);
+      if ((x.deletedAt !== undefined && x.deletedAt !== null) || seenExams.has(id)) continue;
+      seenExams.add(id);
+      exams.push({
+        ...(x as object),
+        id,
+        scope: {
+          ...x.scope,
+          deckIds: x.scope.deckIds.map((d) => localId('deck', d)),
+        },
+        ...stamps(x),
+      } as Exam);
+    }
+    const seenDates = new Set<string>();
+    for (const p of content.dayPlans) {
+      if ((p.deletedAt !== undefined && p.deletedAt !== null) || seenDates.has(p.date)) continue;
+      seenDates.add(p.date);
+      dayPlans.push({
+        ...(p as object),
+        id: p.id === undefined ? dayPlanIdFor(p.date) : localId('dayPlan', p.id),
+        ...stamps(p),
+      } as DayPlan);
+    }
+  } else {
+    count('exams', content.exams.length);
+    count('dayPlans', content.dayPlans.length);
+  }
 
   return {
     origin: 'lernpaket',
@@ -668,10 +773,49 @@ export async function readLernpaket(
     decks,
     structureUpdate: update === 'ifNewer' ? 'ifNewer' : update === 'always' ? 'always' : 'never',
     notes,
+    glossaries,
+    glossaryEntries,
+    fallbackGlossaryName: FALLBACK_GLOSSARY_NAME,
+    links,
+    exams,
+    dayPlans,
     ...(content.settings ? { settings: content.settings as Partial<UserSettings> } : {}),
     unsupported,
     media: { items, counts: mediaCounts },
     manifest,
+  };
+}
+
+/** Key of the glossary that takes entries without a glossary (id derived from it, so imports are idempotent). */
+const FALLBACK_GLOSSARY_KEY = 'import';
+/** The format carries no package name; the glossary of loose entries is named like this. */
+const FALLBACK_GLOSSARY_NAME = 'Import';
+
+function linkOf(
+  id: string,
+  fromNoteId: string,
+  l: {
+    to: { noteId?: string | undefined; deckId?: string | undefined; tag?: string | undefined };
+    kind: string;
+    note?: string | undefined;
+  },
+  st: { createdAt: string; updatedAt: string; deletedAt?: string | null },
+): Link {
+  const { noteId, deckId, tag, ...toRest } = l.to as Record<string, unknown> & typeof l.to;
+  return {
+    id,
+    fromNoteId,
+    to: {
+      ...toRest,
+      ...(noteId !== undefined ? { noteId: localId('note', noteId) } : {}),
+      ...(deckId !== undefined ? { deckId: localId('deck', deckId) } : {}),
+      ...(tag !== undefined ? { tag } : {}),
+    },
+    kind: l.kind,
+    ...(l.note !== undefined ? { note: l.note } : {}),
+    createdAt: st.createdAt,
+    updatedAt: st.updatedAt,
+    deletedAt: null,
   };
 }
 

@@ -333,6 +333,12 @@ export interface ImportBatch {
   cards?: Card[];
   logs?: ReviewLog[];
   settings?: UserSettings;
+  /** ADR 0019 section 9; upserted by id like notes. */
+  glossaries?: Glossary[];
+  glossaryEntries?: GlossaryEntry[];
+  links?: Link[];
+  exams?: Exam[];
+  dayPlans?: DayPlan[];
 }
 
 /**
@@ -346,6 +352,13 @@ export interface ImportWriter {
   /** Presets and sources with these ids, including soft-deleted ones. */
   findPresets(ids: readonly Id[]): Promise<Preset[]>;
   findSources(ids: readonly Id[]): Promise<Source[]>;
+  /** Glossaries, entries, links and exams with these ids, including soft-deleted ones. */
+  findGlossaries(ids: readonly Id[]): Promise<Glossary[]>;
+  findGlossaryEntries(ids: readonly Id[]): Promise<GlossaryEntry[]>;
+  findLinks(ids: readonly Id[]): Promise<Link[]>;
+  findExams(ids: readonly Id[]): Promise<Exam[]>;
+  /** All day plan records (soft-deleted included) of these dates (YYYY-MM-DD). */
+  findDayPlans(dates: readonly string[]): Promise<DayPlan[]>;
   /** Which of these log ids exist already (for any card). */
   findLogIds(ids: readonly Id[]): Promise<Id[]>;
   /** Largest card position of all cards (soft-deleted included), null if there are none. */
