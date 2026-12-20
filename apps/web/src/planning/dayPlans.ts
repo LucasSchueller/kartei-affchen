@@ -8,7 +8,7 @@ export async function setDayKind(
   kind: Pick<DayKindView, 'key' | 'minutes'>,
 ): Promise<void> {
   const existing = await store.dayPlans.getForDate(date);
-  const minutes = kind.minutes ?? 0;
+  const minutes = kind.minutes;
   if (existing) await store.dayPlans.update(existing.id, { kind: kind.key, minutes });
   else await store.dayPlans.create({ date, kind: kind.key, minutes });
 }

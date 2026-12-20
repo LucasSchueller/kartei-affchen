@@ -66,7 +66,7 @@ export function log(o: LogOpts): ReviewLog {
 export function plan(
   date: string,
   kind: string,
-  minutes: number,
+  minutes: number | null,
   updatedAt = '2026-01-01T00:00:00.000Z',
 ): DayPlan {
   return {
