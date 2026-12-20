@@ -174,3 +174,8 @@ Abweichungen und Entscheidungen aus M8, am Code geprüft.
 * **Statistik:** „gekonnt“ heißt Bewertung > 1; der Fortschritt zählt je Stapel ohne Unterstapel.
 * **Navigation:** Neue Einträge Planung und Statistik mit den neuen Icons `calendar` und `chart`.
 
+
+### Nachtrag nach dem Web-Review (2026-12-20)
+
+- `DayPlan.minutes` ist `number | null`; `null` heißt „ohne Grenze“, damit ein Tag nicht auf 0 Minuten fällt, wenn seine Tagesart später gelöscht wird. Ältere Clients kennen `null` nicht, synchronisieren aber auch nicht (Sync kommt mit demselben Release v0.2.0), deshalb kein Verträglichkeitsproblem.
+- Dialoge der Lernfunktionen (Pomodoro-Pause, Notiz-Vorschau) halten den Fokus über `apps/web/src/a11y/useDialogFocus.ts`. Der Hinweis „Ziel für heute geschafft“ (`GentleEnd`) folgt noch.
