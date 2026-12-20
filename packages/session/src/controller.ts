@@ -1,5 +1,6 @@
 import {
   KarteiError,
+  cardIdFor,
   isKarteiError,
   newId,
   toKarteiError,
@@ -260,6 +261,9 @@ const sameId = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerC
  */
 export function createSessionController(o: SessionControllerOptions): SessionController {
   const { store, rootDeckId } = o;
+  // Card-list sessions get their own record so they never replace the resumable normal session
+  // of the same root deck (and vice versa). Derived, so it is stable across reloads.
+  const storeKey: Id = o.cardList ? cardIdFor(rootDeckId, 'session:card-list') : rootDeckId;
   const clock = o.clock ?? (() => new Date());
   const random = o.random ?? Math.random;
   const log = o.logger ?? NOOP_LOGGER;
@@ -403,7 +407,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       await store.sessions.put(
         toSnapshot(session, {
           id: meta.id,
-          rootDeckId,
+          rootDeckId: storeKey,
           status: s.status === 'finished' ? 'finished' : 'active',
           studyDay: meta.studyDay,
           startedAt: meta.startedAt,
@@ -700,7 +704,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     const rootSettings = settingsOf(c).get(rootDeckId);
     if (!rootSettings) throw new KarteiError('not_found', 'Root deck not found');
     config = sessionConfigFrom(rootSettings, (message) => log.warn(message));
-    const stored = await store.sessions.get(rootDeckId);
+    const stored = await store.sessions.get(storeKey);
     if (stored) {
       const id = stored['id'];
       const at = nowIso();

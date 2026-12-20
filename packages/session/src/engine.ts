@@ -120,6 +120,8 @@ export function replay(s: Session): SessionState {
   /** Linked cards of a failure join the next failure round (ADR 0019 section 3). */
   const addLinked = (e: Extract<SessionEvent, { type: 'rate' }>): void => {
     if (!e.failed || !config.studyLinkedOnFail || added.has(e.cardId)) return;
+    // Without a failure round there is nowhere to put linked cards.
+    if (config.failedHandling === 'none') return;
     const max = config.maxRetryRounds;
     if (config.failedHandling === 'endOfRun' && !(max === null || round < max)) return;
     let taken = 0;

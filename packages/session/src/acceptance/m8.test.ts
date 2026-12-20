@@ -174,6 +174,15 @@ describe('ADR 0019 section 3: linked cards in the failure round', () => {
     c2.dispose();
   });
 
+  it('adds no linked cards when failed cards are not repeated', async () => {
+    const t = await setup({ studyLinkedOnFail: true, failedHandling: 'none' }, () => []);
+    const c = t.make({ linked: () => Promise.resolve([t.x1.id]) });
+    await c.open();
+    expect(await play(t.env, c, [1, 2])).toEqual(['A', 'B']);
+    expect(c.getState().status).toBe('finished');
+    c.dispose();
+  });
+
   it('a failing lookup never stops the session', async () => {
     const t = await setup({ studyLinkedOnFail: true }, () => []);
     const c = t.make({
@@ -268,6 +277,30 @@ describe('ADR 0019 section 6: card list from outside', () => {
     expect(list.getState().status).toBe('active');
     expect(front(list.getState())).toBe('q');
     list.dispose();
+  });
+
+  it('a card list session does not replace the interrupted normal session', async () => {
+    const env = makeEnv();
+    const d = await makeDeck(env.store, 'D', ['p', 'q', 'r']);
+    const make = (cardList?: readonly Id[]) =>
+      createSessionController({
+        store: env.store,
+        rootDeckId: d.deck.id,
+        clock: env.clock,
+        ...(cardList ? { cardList } : {}),
+      });
+    const normal = make();
+    await normal.open();
+    await play(env, normal, [2]);
+    normal.dispose();
+    const list = make([d.cards[2]!.id]);
+    await list.open();
+    await play(env, list, [2]);
+    list.dispose();
+    const again = make();
+    await again.open();
+    expect(again.getState().status).toBe('resumeOffer');
+    again.dispose();
   });
 });
 
