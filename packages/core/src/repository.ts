@@ -4,7 +4,12 @@ import type { SyncRepository } from './sync-ledger.js';
 import type {
   Card,
   CardSchedule,
+  DayPlan,
   Deck,
+  Exam,
+  Glossary,
+  GlossaryEntry,
+  Link,
   Media,
   Note,
   Preset,
@@ -201,6 +206,74 @@ export interface SourceRepository {
   softDelete(id: Id): Promise<void>;
 }
 
+/** Same shape as `SourceRepository`; update and softDelete of an unknown or deleted id reject. */
+export interface GlossaryRepository {
+  list(): Promise<Glossary[]>;
+  get(id: Id): Promise<Glossary | undefined>;
+  create(input: NewEntity<Glossary>): Promise<Glossary>;
+  update(id: Id, patch: Patch<Glossary>): Promise<Glossary>;
+  /** Cascades to the glossary's entries in one transaction (ADR 0019 section 1). */
+  softDelete(id: Id): Promise<void>;
+}
+
+export interface GlossaryEntryRepository {
+  list(): Promise<GlossaryEntry[]>;
+  get(id: Id): Promise<GlossaryEntry | undefined>;
+  listByGlossary(glossaryId: Id): Promise<GlossaryEntry[]>;
+  listByGlossaries(glossaryIds: readonly Id[]): Promise<GlossaryEntry[]>;
+  create(input: NewEntity<GlossaryEntry>): Promise<GlossaryEntry>;
+  update(id: Id, patch: Patch<GlossaryEntry>): Promise<GlossaryEntry>;
+  softDelete(id: Id): Promise<void>;
+}
+
+/**
+ * Only the direction the user linked is stored; back references are read with `listTo*`
+ * (ADR 0019 section 3). `listTo*` does not filter by the state of the source note: incoming links
+ * of deleted notes are filtered by the caller when displaying.
+ */
+export interface LinkRepository {
+  list(): Promise<Link[]>;
+  get(id: Id): Promise<Link | undefined>;
+  /** Outgoing links of a note. */
+  listFrom(noteId: Id): Promise<Link[]>;
+  /** Links that target this note (back references). */
+  listTo(noteId: Id): Promise<Link[]>;
+  listToDeck(deckId: Id): Promise<Link[]>;
+  listToTag(tag: string): Promise<Link[]>;
+  create(input: NewEntity<Link>): Promise<Link>;
+  update(id: Id, patch: Patch<Link>): Promise<Link>;
+  softDelete(id: Id): Promise<void>;
+}
+
+export interface ExamRepository {
+  list(): Promise<Exam[]>;
+  get(id: Id): Promise<Exam | undefined>;
+  create(input: NewEntity<Exam>): Promise<Exam>;
+  update(id: Id, patch: Patch<Exam>): Promise<Exam>;
+  softDelete(id: Id): Promise<void>;
+}
+
+/**
+ * One live record per date is the rule, but two devices may create one each offline. Reads pick,
+ * per date, the live record with the newest `updatedAt` (ties: larger `id`); `create` and
+ * `update` write into that record instead of adding another (ADR 0019 section 1).
+ */
+export interface DayPlanRepository {
+  /** One resolved record per date, ascending by date. */
+  list(): Promise<DayPlan[]>;
+  /** By record id; a record that lost the per-date resolution is still returned. */
+  get(id: Id): Promise<DayPlan | undefined>;
+  /** Resolved records with `fromDate <= date <= toDate` (YYYY-MM-DD), ascending by date. */
+  listRange(fromDate: string, toDate: string): Promise<DayPlan[]>;
+  getForDate(date: string): Promise<DayPlan | undefined>;
+  /** Writes into the resolved record of `input.date` if there is one, else creates it. */
+  create(input: NewEntity<DayPlan>): Promise<DayPlan>;
+  /** Writes into the resolved record of the date of record `id` (not necessarily `id`). */
+  update(id: Id, patch: Omit<Patch<DayPlan>, 'date'>): Promise<DayPlan>;
+  /** Soft-deletes every live record of the date of record `id`, so no older duplicate resurfaces. */
+  softDelete(id: Id): Promise<void>;
+}
+
 export interface MediaRepository {
   get(id: Id): Promise<Media | undefined>;
   getBlob(id: Id): Promise<BlobLike | undefined>;
@@ -321,6 +394,11 @@ export interface KarteiStore {
   settings: SettingsRepository;
   sessions: SessionRepository;
   sources: SourceRepository;
+  glossaries: GlossaryRepository;
+  glossaryEntries: GlossaryEntryRepository;
+  links: LinkRepository;
+  exams: ExamRepository;
+  dayPlans: DayPlanRepository;
   media: MediaRepository;
   importWriter: ImportWriter;
   exportReader: ExportReader;

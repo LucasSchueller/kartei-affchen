@@ -2,7 +2,12 @@ import { HlcClock, formatHlc, type ChangeRecord, type SyncedTable } from '@karte
 import type { Id } from '../schema/common.js';
 import {
   CardSchema,
+  DayPlanSchema,
   DeckSchema,
+  ExamSchema,
+  GlossaryEntrySchema,
+  GlossarySchema,
+  LinkSchema,
   MediaSchema,
   NoteSchema,
   PresetSchema,
@@ -39,6 +44,11 @@ const SCHEMAS: Partial<Record<SyncedTable, { safeParse(v: unknown): SafeResult }
   notes: NoteSchema,
   cards: CardSchema,
   sources: SourceSchema,
+  links: LinkSchema,
+  glossaries: GlossarySchema,
+  glossaryEntries: GlossaryEntrySchema,
+  exams: ExamSchema,
+  dayPlans: DayPlanSchema,
   media: MediaSchema,
   settings: UserSettingsSchema,
 };
@@ -49,8 +59,13 @@ const TABLE_ORDER: readonly SyncedTable[] = [
   'presets',
   'sources',
   'decks',
+  'glossaries',
   'notes',
   'cards',
+  'glossaryEntries',
+  'links',
+  'exams',
+  'dayPlans',
   'media',
 ];
 
