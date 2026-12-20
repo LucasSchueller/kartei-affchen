@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cardRefFor, collectMediaIds, parseFields } from '@kartei/card-types';
 import { renderMarkdown } from '@kartei/content';
 import { Dialog, Icon } from '@kartei/ui';
 import type { Id, KarteiStore } from '@kartei/core';
+import { useDialogFocus } from '../a11y/useDialogFocus';
 import { cardTypeRegistry } from '../card-types/registry';
 import { logActionError } from '../errors/logAction';
 import { useMediaUrls } from '../media/urls';
@@ -61,8 +62,7 @@ export function NotePreview({ noteId, onClose }: { noteId: Id; onClose: () => vo
   const loaded = live.status === 'ready' ? live.value : undefined;
   const mediaIds = useMemo(() => (loaded?.kind === 'ok' ? loaded.mediaIds : []), [loaded]);
   const { resolve } = useMediaUrls(mediaIds);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => closeRef.current?.focus(), []);
+  const focus = useDialogFocus();
 
   const html = useMemo(
     () =>
@@ -85,10 +85,12 @@ export function NotePreview({ noteId, onClose }: { noteId: Id; onClose: () => vo
       onKeyDown={(e) => {
         // The session's shortcuts listen on the window: keep them out while this is open.
         e.stopPropagation();
+        focus.onKeyDown(e);
         if (e.key === 'Escape') onClose();
       }}
     >
       <Dialog
+        ref={focus.ref}
         labelledBy="note-preview-title"
         aria-modal="true"
         data-testid="note-preview"
@@ -119,7 +121,7 @@ export function NotePreview({ noteId, onClose }: { noteId: Id; onClose: () => vo
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          <button ref={closeRef} type="button" onClick={onClose} className="ka-btn ka-btn--primary">
+          <button type="button" data-autofocus onClick={onClose} className="ka-btn ka-btn--primary">
             <Icon name="close" size={16} />
             {t('links.preview.close')}
           </button>

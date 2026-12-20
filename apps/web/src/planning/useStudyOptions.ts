@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Id, KarteiStore } from '@kartei/core';
 import { logActionError } from '../errors/logAction';
@@ -25,20 +25,27 @@ export function useStudyOptions(
   list: string | undefined,
 ): StudyOptions | null {
   const { t } = useTranslation();
+  // A language change must not rebuild the options: that would restart a running session.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [options, setOptions] = useState<StudyOptions | null>(null);
   useEffect(() => {
+    // Always the current language, without making the language a dependency.
+    /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return */
+    const tr = ((...args: any[]) => (tRef.current as any)(...args)) as typeof t;
+    /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return */
     let cancelled = false;
     setOptions(null);
     async function resolve(): Promise<StudyOptions> {
       if (list?.startsWith('exam:')) {
-        const cardList = await examSessionIds(store, list.slice(5), t);
+        const cardList = await examSessionIds(store, list.slice(5), tr);
         return { store, pomodoro: true, cardList };
       }
       if (list?.startsWith('prework:')) {
-        const work = preworkFor(await loadPlanningContext(store, new Date(), t));
+        const work = preworkFor(await loadPlanningContext(store, new Date(), tr));
         return { store, pomodoro: true, cardList: work?.cardIds ?? [] };
       }
-      return { store: await withBudgetLimit(store, deckId, t), pomodoro: true };
+      return { store: await withBudgetLimit(store, deckId, tr), pomodoro: true };
     }
     void resolve()
       .catch((err: unknown) => {
@@ -51,6 +58,6 @@ export function useStudyOptions(
     return () => {
       cancelled = true;
     };
-  }, [store, deckId, list, t]);
+  }, [store, deckId, list]);
   return options;
 }

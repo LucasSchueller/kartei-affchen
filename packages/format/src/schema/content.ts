@@ -136,7 +136,7 @@ export const PackageDayPlanSchema = z.looseObject({
   id: PackageIdSchema.optional(),
   date: z.string().min(1),
   kind: z.string().min(1),
-  minutes: z.number().nonnegative(),
+  minutes: z.number().nonnegative().nullable(),
   ...stamps,
 });
 

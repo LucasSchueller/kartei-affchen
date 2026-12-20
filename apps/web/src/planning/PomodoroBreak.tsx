@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Progress } from '@kartei/ui';
+import { Dialog, Progress } from '@kartei/ui';
 import type { ControllerState, SessionController } from '@kartei/session';
+import { useDialogFocus } from '../a11y/useDialogFocus';
 import { Mascot } from '../theme/mascot';
 
 type BreakState = Extract<ControllerState, { status: 'break' }>;
@@ -39,10 +40,13 @@ export function PomodoroBreak({
   const over = remaining === 0;
   const length = controller.getTimer()?.lengthMs ?? Math.max(remaining, 1);
   const blocked = state.saveError !== null;
+  const focus = useDialogFocus();
   return (
-    <div
-      role="dialog"
-      aria-labelledby="pomodoro-break-title"
+    <Dialog
+      ref={focus.ref}
+      onKeyDown={focus.onKeyDown}
+      labelledBy="pomodoro-break-title"
+      aria-modal="true"
       className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center"
     >
       <Mascot mood="rest" size={120} label={t('aeffchen.rest')} />
@@ -80,6 +84,6 @@ export function PomodoroBreak({
           {t('pomodoro.break.extend')}
         </button>
       </div>
-    </div>
+    </Dialog>
   );
 }

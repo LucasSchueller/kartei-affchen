@@ -25,6 +25,10 @@ describe('dayBudget (ADR 0019 section 5, rule 1)', () => {
     expect(dayBudget('2026-03-10', [plan('2026-03-10', 'free', 5)], kinds, 30)).toBeNull();
   });
 
+  it('stays without a limit when the kind is gone and the plan stores null', () => {
+    expect(dayBudget('2026-03-10', [plan('2026-03-10', 'deleted', null)], kinds, 30)).toBeNull();
+  });
+
   it('uses neutral default kinds when the user defined none', () => {
     expect(DEFAULT_DAY_KINDS.map((k) => k.key)).toEqual(['normal', 'low', 'free', 'off']);
     expect(dayBudget('2026-03-10', [plan('2026-03-10', 'low', 0)], undefined, 45)).toBe(15);

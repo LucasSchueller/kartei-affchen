@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { canEdit, generateCardsChecked, parseFields, type FieldIssue } from '@kartei/card-types';
@@ -70,12 +70,18 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   // Issues appear after the first save attempt and then follow every edit.
   const [attempted, setAttempted] = useState(false);
   const [dropping, setDropping] = useState(0);
+  // Set once the note exists in the store, so a retry after a failed link write updates it.
+  const [savedId, setSavedId] = useState<string | undefined>(undefined);
+  const noteId = note?.id;
+  const tRef = useRef(t);
+  tRef.current = t;
 
-  // Stored links are loaded once; saving is held back until then so nothing is dropped.
+  // Stored links are loaded once per note; saving is held back until then so nothing is dropped.
+  // Later live outputs of the note must not overwrite drafts the user has not saved yet.
   useEffect(() => {
-    if (!note) return;
+    if (!noteId) return;
     let live = true;
-    loadDrafts(store, note.id, t('note.noSummary')).then(
+    loadDrafts(store, noteId, tRef.current('note.noSummary')).then(
       (drafts) => {
         if (!live) return;
         setLinks(drafts);
@@ -90,7 +96,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
     return () => {
       live = false;
     };
-  }, [store, note, t]);
+  }, [store, noteId]);
 
   const checked = useMemo(() => {
     if (!def) return undefined;
@@ -143,13 +149,14 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
     try {
       const parsed = parseFields(def, fields, def.version);
       const specs = generateCardsChecked(def, parsed);
-      let savedId: string;
-      if (note) {
-        savedId = note.id;
+      const existingId = note?.id ?? savedId;
+      let linkFrom: string;
+      if (existingId) {
+        linkFrom = existingId;
         await store.notes.update(
-          note.id,
+          existingId,
           {
-            fields: { ...note.fields, ...(parsed as Record<string, unknown>) },
+            fields: { ...(note?.fields ?? {}), ...(parsed as Record<string, unknown>) },
             typeVersion: def.version,
             tags: parseTags(tags),
             tier,
@@ -174,16 +181,30 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
           },
           specs,
         );
-        savedId = created.note.id;
+        linkFrom = created.note.id;
+        setSavedId(linkFrom);
       }
       // The note is stored by now; a failing link write must not make it look unsaved.
+      let drafts = links;
+      let stored = storedLinkIds;
       try {
         if (!linksFailed) {
           const removed = storedLinkIds.filter((id) => !links.some((l) => l.id === id));
-          await applyLinkChanges(store, savedId, links, removed);
+          await applyLinkChanges(store, linkFrom, links, removed, {
+            removed: (id) => {
+              stored = stored.filter((s) => s !== id);
+            },
+            created: (index, id) => {
+              drafts = drafts.map((d, i) => (i === index ? { ...d, id } : d));
+              stored = [...stored, id];
+            },
+          });
         }
       } catch (err) {
         logActionError('notes', err);
+        // Keep what was written: a retry must not create these links a second time.
+        setLinks(drafts);
+        setStoredLinkIds(stored);
         setLinkError(true);
         return;
       }

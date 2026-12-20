@@ -278,7 +278,8 @@ export const DayPlanSchema = z.looseObject({
   id: IdSchema,
   date: IsoDateSchema,
   kind: z.string().min(1),
-  minutes: z.number().nonnegative(),
+  /** `null` = no limit (kept when the day kind is deleted later). */
+  minutes: z.number().nonnegative().nullable(),
   ...timestampShape,
 });
 export type DayPlan = z.infer<typeof DayPlanSchema>;
