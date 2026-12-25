@@ -32,7 +32,7 @@ export function useDialogFocus() {
       if (previous?.isConnected) previous.focus();
     };
   }, [previous]);
-  const onKeyDown = (event: KeyboardEvent) => {
+  const onKeyDown = (event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'preventDefault'>) => {
     if (event.key !== 'Tab' || !ref.current) return;
     const items = focusables(ref.current);
     if (items.length === 0) {

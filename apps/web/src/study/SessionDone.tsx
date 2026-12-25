@@ -32,6 +32,8 @@ export interface SessionDoneProps {
   bestStreak: number;
   /** What this session studied; decides which next steps make sense. */
   selection: 'all' | 'mistakes' | undefined;
+  /** Exam or prework cards: the quick choices would study something else, so they are left out. */
+  cardList: boolean;
   /** Notices and save errors of the session. */
   children?: ReactNode;
   undo: ReactNode;
@@ -45,6 +47,7 @@ export function SessionDone({
   stopped,
   bestStreak,
   selection,
+  cardList,
   children,
   undo,
 }: SessionDoneProps) {
@@ -89,7 +92,7 @@ export function SessionDone({
         <Link to="/decks" className="ka-btn ka-btn--primary">
           {t('study.backToDecks')}
         </Link>
-        {failed > 0 && selection !== 'mistakes' && (
+        {failed > 0 && !cardList && selection !== 'mistakes' && (
           <Link
             to="/study/$deckId"
             params={{ deckId }}
@@ -99,7 +102,7 @@ export function SessionDone({
             {t('study.practiceMistakes')}
           </Link>
         )}
-        {!studied && !stopped && selection !== 'all' && (
+        {!studied && !stopped && !cardList && selection !== 'all' && (
           <Link
             to="/study/$deckId"
             params={{ deckId }}

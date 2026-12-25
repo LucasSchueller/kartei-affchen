@@ -638,7 +638,7 @@
       },
       "maxRetryRounds": {
         "label": "Höchstens so viele Wiederholungen",
-        "hint": "Leer bedeutet, bis du alles gewusst hast. 0 bedeutet keine Wiederholung."
+        "hint": "0 bedeutet keine Wiederholung. Ohne Angabe geht es weiter, bis du alles gewusst hast."
       },
       "offScheduleRunsAffectFsrs": {
         "label": "Zusätzliche Durchgänge zählen für die Planung",
@@ -749,7 +749,7 @@
         "interleaved-mixed": "Abwechselnd gemischt"
       }
     },
-    "deckPresetHint": "Die Vorlage liefert die Werte unten. Was du hier änderst, gilt nur für diesen Stapel und seine Unterstapel.",
+    "deckPresetHint": "Die Vorlage liefert die Werte unten. Was du hier änderst, gilt nur für diesen Stapel und für Unterstapel ohne eigene Vorlage.",
     "manage": "Vorlagen verwalten",
     "changedCount_one": "{{count}} Wert angepasst",
     "changedCount_other": "{{count}} Werte angepasst",
@@ -780,7 +780,7 @@
         "endOfRun": "Erst alle Karten einmal, dann eine Runde mit denen, die du nicht wusstest.",
         "afterNCards": "Die Karte taucht nach ein paar anderen Karten wieder auf.",
         "learningSteps": "Die Karte kommt nach festen Zeiten wieder, wie in Anki.",
-        "none": "Keine eigene Fehlerrunde. Neue Karten können durch ihre Lernschritte trotzdem noch einmal kommen."
+        "none": "Keine eigene Fehlerrunde. Karten in Lernschritten können am selben Tag trotzdem noch einmal kommen."
       },
       "ratingScheme": {
         "binary": "Zwei Knöpfe, gewusst oder nicht gewusst. Am schnellsten.",

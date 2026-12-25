@@ -57,6 +57,17 @@ describe('deck page', () => {
     expect(screen.queryByTestId('note-list')).not.toBeInTheDocument();
   });
 
+  it('asks before deleting a card with the focus on cancel', async () => {
+    const deck = await store.decks.create({ parentId: null, name: 'Herz' });
+    await addBasicNote(store, deck, 'Frage', 'Antwort');
+    await renderAt(`/decks/${deck.id}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /löschen/ }));
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(await store.notes.listByDecks([deck.id])).toHaveLength(1);
+  });
+
   it('opens the share dialog for this deck and gives the focus back on Escape', async () => {
     const deck = await store.decks.create({ parentId: null, name: 'Herz' });
     await renderAt(`/decks/${deck.id}`);
@@ -67,6 +78,9 @@ describe('deck page', () => {
     // The deck is fixed, so there is no choice of scope.
     expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
     expect(within(dialog).getByRole('checkbox', { name: 'Mit Lernstand' })).not.toBeChecked();
+    // A stray click beside the dialog neither closes it nor breaks Escape.
+    await user.click(document.querySelector('.ka-scrim')!);
+    expect(dialog).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(share).toHaveFocus();

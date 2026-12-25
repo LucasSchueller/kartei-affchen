@@ -88,7 +88,7 @@ function UndoButton({
       type="button"
       disabled={disabled}
       onClick={() => {
-        void controller.undo().then(onUndone);
+        void undoRating(controller).then(onUndone);
       }}
       className="ka-btn ka-btn--glass ka-btn--compact"
     >
@@ -318,6 +318,18 @@ function RoundBreak({
 
 type ActiveState = Extract<ControllerState, { status: 'active' }>;
 
+const undoing = new WeakSet<SessionController>();
+
+/** Undo; ratings pressed while it is still saving are held back (the controller drops them). */
+async function undoRating(controller: SessionController) {
+  undoing.add(controller);
+  try {
+    return await controller.undo();
+  } finally {
+    undoing.delete(controller);
+  }
+}
+
 let controllerCounter = 0;
 const controllerKeys = new WeakMap<SessionController, number>();
 
@@ -396,6 +408,7 @@ function ActiveSession({
 
   const rate = useCallback(
     (value: number) => {
+      if (undoing.has(controller)) return;
       onAction();
       // One rating per showing: a double tap is ignored by the controller and must not count.
       const live = controller.getState();
@@ -529,11 +542,13 @@ function SessionView({
   controller,
   deckId,
   selection,
+  cardList,
   color,
 }: {
   controller: SessionController;
   deckId: Id;
   selection: Selection;
+  cardList: boolean;
   color: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -593,7 +608,7 @@ function SessionView({
         ) {
           if (live.canUndo && live.saveError === null) {
             e.preventDefault();
-            void controller.undo().then(markUndone);
+            void undoRating(controller).then(markUndone);
           }
         }
         return;
@@ -664,6 +679,7 @@ function SessionView({
           stopped={hadCards && state.rated === 0}
           bestStreak={streak.best}
           selection={selection}
+          cardList={cardList}
           undo={
             <UndoButton
               controller={controller}
@@ -830,6 +846,7 @@ export function StudyPage() {
           controller={controller}
           deckId={deckId}
           selection={selection}
+          cardList={list !== undefined}
           color={deckValue?.color}
         />
       )}

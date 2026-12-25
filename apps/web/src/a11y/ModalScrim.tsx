@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialogFocus } from './useDialogFocus';
 
@@ -23,20 +23,24 @@ export function ModalScrim({ onClose, children }: ModalScrimProps) {
       root.style.overflow = before;
     };
   }, []);
+  // On the document: the focus drops to the body when a focused button gets disabled or the scrim
+  // is clicked, and Escape and Tab have to keep working then.
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') onClose?.();
+    else focus.onKeyDown(event);
+  };
+  const latest = useRef(onKey);
+  useEffect(() => {
+    latest.current = onKey;
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => latest.current(event);
+    document.addEventListener('keydown', listener);
+    return () => document.removeEventListener('keydown', listener);
+  }, []);
   // In a portal, because a parent with `backdrop-filter` would become the containing block.
   return createPortal(
-    <div
-      ref={focus.ref}
-      className="ka-scrim"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && onClose) {
-          event.stopPropagation();
-          onClose();
-          return;
-        }
-        focus.onKeyDown(event);
-      }}
-    >
+    <div ref={focus.ref} className="ka-scrim">
       {children}
     </div>,
     document.body,

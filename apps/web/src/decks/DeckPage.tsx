@@ -269,17 +269,18 @@ export function DeckPage() {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => void confirmDelete()}
-                className="ka-btn ka-btn--danger"
-              >
-                {t('note.deleteConfirm')}
-              </button>
-              <button
-                type="button"
+                data-autofocus
                 onClick={() => setDeleting(null)}
                 className="ka-btn ka-btn--secondary"
               >
                 {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmDelete()}
+                className="ka-btn ka-btn--danger"
+              >
+                {t('note.deleteConfirm')}
               </button>
             </div>
           </div>
