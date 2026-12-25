@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, TabBar } from '@kartei/ui';
+import { GraphPage } from './links/GraphPage';
 import { BrowserPage } from './browser/BrowserPage';
 import { validateBrowserSearch } from './browser/search';
 import { DataPage } from './data/DataPage';
@@ -226,6 +227,14 @@ const mockExamRoute = createRoute({
   component: withBoundary('exams', MockExamPage),
 });
 
+const graphRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/verknuepfungen',
+  validateSearch: (search: Record<string, unknown>): { notiz?: string } =>
+    typeof search['notiz'] === 'string' && search['notiz'] !== '' ? { notiz: search['notiz'] } : {},
+  component: withBoundary('links', GraphPage),
+});
+
 const accountRoutes = (
   [
     ['/anmelden', SignInPage],
@@ -292,6 +301,7 @@ const routeTree = rootRoute.addChildren([
   examsRoute,
   mockExamRoute,
   pairRoute,
+  graphRoute,
 ]);
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */

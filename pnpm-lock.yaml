@@ -114,6 +114,9 @@ importers:
       '@kartei/glossary':
         specifier: workspace:*
         version: link:../../packages/glossary
+      '@kartei/links':
+        specifier: workspace:*
+        version: link:../../packages/links
       '@kartei/log':
         specifier: workspace:*
         version: link:../../packages/log

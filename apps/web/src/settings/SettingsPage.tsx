@@ -6,6 +6,7 @@ import { AccountSection } from '../account/AccountSection';
 import { StoragePersistence } from '../offline/StoragePersistence';
 import { SyncSection } from '../sync/SyncSection';
 import { MascotToggle } from '../theme/mascot';
+import { ReadingSettings } from '../theme/ReadingSettings';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
 /** Device-local settings, the backup, and the entry points to presets and the error report. */
@@ -24,6 +25,9 @@ export function SettingsPage() {
           <MascotToggle />
         </div>
         <StoragePersistence />
+      </div>
+      <div className="ka-glass p-4">
+        <ReadingSettings />
       </div>
       <CustomLinkKinds />
       <AccountSection />
@@ -64,6 +68,15 @@ export function SettingsPage() {
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-medium">{t('settings.glossary')}</span>
               <span className="text-sm text-muted">{t('settings.glossaryHint')}</span>
+            </span>
+            <Icon name="chevron" />
+          </Link>
+        </li>
+        <li>
+          <Link to="/verknuepfungen" className="ka-card flex items-center gap-3 p-4 no-underline">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium">{t('settings.links')}</span>
+              <span className="text-sm text-muted">{t('settings.linksHint')}</span>
             </span>
             <Icon name="chevron" />
           </Link>

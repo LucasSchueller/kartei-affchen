@@ -16,6 +16,8 @@
 * **`[[n:<id>|Text]]`** im Text öffnet die Vorschau der Zielnotiz.
 * **Fehlerrunde:** Ist `studyLinkedOnFail` im Preset an und eine Karte wird mit „nicht gewusst“ bewertet, kommen bis zu 3 Karten verknüpfter Notizen in die nächste Fehlerrunde. Ohne FSRS-Protokoll, nicht doppelt.
 
+* **Netzansicht** (`/verknuepfungen`, Einstieg in den Einstellungen und im Kasten beim Lernen): Notizen (Kreis), Stapel (Quadrat) und Tags (Raute) als SVG mit Stapelfilter, Zoom und Verschieben; dieselben Verbindungen darunter als Liste. Antippen einer Notiz öffnet die Vorschau. Mit `?notiz=<id>` nur die Nachbarschaft bis Tiefe 2. Höchstens 150 Knoten (die nächsten bzw. am besten vernetzten), mit Hinweis. Notizen archivierter Stapel fehlen. Aufbau und Layout (kleine Kräfte-Simulation ohne Zufall, ohne Bibliothek) liegen in `packages/links`.
+
 ## Freitext und Erklärkarte
 
 * **Freitext:** Eigene Antwort tippen, nach dem Aufdecken neben der Musterlösung. Mit Stichworten werden gefundene und fehlende markiert (Groß/klein und ae/ä egal, Teilwort genügt) und „gekonnt“ vorgeschlagen, wenn alle da sind. Bewertet wird immer vom Menschen. Die getippte Antwort wird nie gespeichert oder nach außen gemeldet.
@@ -86,3 +88,17 @@ Zeichenfläche unter der Karte (`apps/web/src/study/ScratchPad.tsx`), per Stift-
 ## Abfragen zu zweit
 
 Unter `/zu-zweit/<deckId>`, Einstieg im Auswahlmenü der Lernansicht. Eine Person hält das Gerät und sieht Frage und Lösung zugleich, die andere antwortet mündlich. Alle Karten des Stapels mit Unterstapeln in zufälliger Reihenfolge (`selection: 'all'`, ohne ausgesetzte Karten und archivierte Stapel). „Gewusst“, „Nicht gewusst“, „Weiter“ (Tasten 2, 1, Pfeil rechts), Hinweis auf Rollentausch alle 3, 5 oder 10 Karten, Ergebnis am Ende. Es wird **nichts** geschrieben, weder Protokolle noch Lernstand. Gezeigt werden die Textseiten des Typs; Bildverdeckung nutzt ihre eigene Ansicht (`solutionNeedsReview`), damit die gefragte Stelle erkennbar ist.
+
+## Neue Version einer Quelle
+
+Konzept 4.7. Wird beim Bearbeiten einer Quelle eine neue, nicht leere Version gespeichert, fragt die App, ob alle Karten der belegenden Notizen als „zu prüfen“ markiert werden sollen (`card.flags`, Wert `review-needed`; andere Flags bleiben). Gezählt werden die Belege der Notiz, nicht Zitate `[KÜRZEL 12]` im Text. Je Quelle führt ein Link in den Kartenbrowser (`quelle:KÜRZEL ist:prüfen`). In der Lernansicht steht nach dem Aufdecken „Zu prüfen“ mit dem Knopf „Geprüft“, der die Markierung entfernt. Der Lernstand bleibt unberührt.
+
+## Lastschätzung
+
+Konzept 4.8. „So viel kommt auf dich zu“ (Statistik) zeigt die geschätzten Minuten der nächsten 30 Lerntage, wenn weiter `newPerDay` neue Karten beginnen (`packages/scheduler/src/load.ts`, Zeiten aus `estimateSeconds`).
+
+* Vorhandene Fälligkeiten zählen einmal am Fälligkeitstag (Überfälliges heute). Ihre späteren Wiederholungen im Zeitraum werden nicht simuliert, die Schätzung liegt dort eher niedrig.
+* Eine neue Karte wird mit `ts-fsrs` durchgespielt (immer „Gut“, ohne Streuung, Behaltensquote und Lernschritte des Presets). Die erste Antwort kostet die Zeit einer neuen Karte, jede weitere die einer Wiederholung.
+* Vergessen: Jede Wiederholung wird mit Wahrscheinlichkeit `1 − Behaltensquote` um eine Antwort teurer.
+* Tageslimits gelten je Stapel samt Unterstapeln. Archivierte Stapel und ausgesetzte Karten zählen nicht.
+* Hinweis auf der Planungsseite nur, wenn mindestens die Hälfte der 30 Tage ein Budget hat (in der Regel über das Standardbudget), ihre Last im Schnitt darüber liegt und überhaupt neue Karten anstehen.
