@@ -98,7 +98,7 @@ function unzstd(data: Uint8Array, what: string, maxBytes: number): Uint8Array {
 }
 
 /** Extracts the named zip entries, enforcing the per-entry size limit before inflating. */
-function extract(
+export function extract(
   zip: Uint8Array,
   wanted: string[],
   limits: Required<ReadLimits>,

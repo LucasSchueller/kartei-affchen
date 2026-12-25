@@ -1151,7 +1151,7 @@
   "import": {
     "fallbackGlossary": "Importiert",
     "error": {
-      "unsupported_format": "Dieses Dateiformat kann nicht importiert werden. Erwartet wird eine .apkg-, .colpkg- oder .lernpaket-Datei.",
+      "unsupported_format": "Dieses Dateiformat kann nicht importiert werden. Erwartet wird eine .apkg-, .colpkg-, CrowdAnki-ZIP- oder .lernpaket-Datei.",
       "not_enough_space": "Auf diesem Gerät ist zu wenig Speicherplatz frei. Bitte Platz schaffen und noch einmal versuchen.",
       "unreadable": "Die Datei lässt sich nicht lesen. Bitte noch einmal auswählen.",
       "media_failed": "Bilder oder Audiodateien konnten nicht gespeichert werden.",
@@ -1185,7 +1185,7 @@
     },
     "title": "Datei importieren",
     "titleRestore": "Sicherung wiederherstellen",
-    "pickHint": "Wähle eine .apkg-, .colpkg- oder .lernpaket-Datei. Es wird erst etwas gespeichert, wenn du den Import startest.",
+    "pickHint": "Wähle eine .apkg-, .colpkg-, CrowdAnki-ZIP- oder .lernpaket-Datei. Es wird erst etwas gespeichert, wenn du den Import startest.",
     "pickRestoreHint": "Wähle eine Sicherungsdatei mit der Endung .lernpaket.",
     "pickFile": "Datei",
     "analysing": "Datei wird geprüft …",
@@ -1303,7 +1303,7 @@
     "title": "Daten",
     "import": {
       "title": "Importieren",
-      "hint": "Karten aus Anki (.apkg, .colpkg) oder aus einem Lernpaket übernehmen.",
+      "hint": "Karten aus Anki (.apkg, .colpkg, CrowdAnki-ZIP) oder aus einem Lernpaket übernehmen.",
       "open": "Datei importieren",
       "last": "Letzter Import am {{date}}"
     },
@@ -1711,11 +1711,15 @@
   },
   "ankiExport": {
     "cardTitle": "Für Anki",
-    "cardHint": "Stapel als Anki-Paket (.apkg) exportieren, damit du jederzeit zurück zu Anki kannst.",
+    "cardHint": "Stapel als Anki-Paket (.apkg) oder im CrowdAnki-Format exportieren, damit du jederzeit zurück zu Anki kannst.",
     "open": "Für Anki exportieren",
     "title": "Für Anki exportieren",
     "scope": "Was soll hinein?",
     "scopeAll": "Alle Stapel",
+    "format": "Format",
+    "formatApkg": "Anki-Paket (.apkg)",
+    "formatCrowdAnki": "CrowdAnki (ZIP)",
+    "crowdAnkiHint": "Ein Ordner mit Textdatei und Medien zum gemeinsamen Pflegen. Er enthält nie einen Lernstand.",
     "withProgress": "Mit Lernstand",
     "withProgressHint": "Fälligkeiten und Bewertungen werden mitgegeben. Beim Import in Anki den Lernfortschritt mit einschließen.",
     "withoutProgressHint": "Nur Inhalte. In Anki sind alle Karten neu.",

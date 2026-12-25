@@ -1,6 +1,7 @@
 import {
   mapAnkiCollection,
   readAnkiPackage,
+  readCrowdAnki,
   type AnkiCollection,
   type AnkiMappingStats,
   type MediaResolver,
@@ -63,10 +64,12 @@ export interface FlowEnv {
 /** Format by file name; the content is checked by the reader (`.lernpaket` through its manifest). */
 export function detectFormat(name: string): {
   format: ImportFormat;
-  container?: 'apkg' | 'colpkg';
+  container?: 'apkg' | 'colpkg' | 'crowdanki';
 } {
   const ext = /\.([^.]+)$/.exec(name.toLowerCase())?.[1];
   if (ext === 'apkg' || ext === 'colpkg') return { format: 'anki', container: ext };
+  // A zipped CrowdAnki folder; it goes the same way as an Anki file.
+  if (ext === 'zip') return { format: 'anki', container: 'crowdanki' };
   if (ext === 'lernpaket') return { format: 'lernpaket' };
   throw new ImportFlowError('unsupported_format');
 }
@@ -76,7 +79,7 @@ const phase = (env: FlowEnv, p: ImportProgressMessage['phase'], done = 0, total 
 
 async function readAnki(
   file: Blob,
-  container: 'apkg' | 'colpkg',
+  container: 'apkg' | 'colpkg' | 'crowdanki',
   env: FlowEnv,
 ): Promise<AnkiCollection> {
   phase(env, 'read', 0, 1);
@@ -87,7 +90,10 @@ async function readAnki(
     // a file that vanished or cannot be read (permissions, storage pressure)
     throw new ImportFlowError('unreadable');
   }
-  const collection = await readAnkiPackage(bytes, { ...env.readOptions, container });
+  const collection =
+    container === 'crowdanki'
+      ? await readCrowdAnki(bytes, env.readOptions)
+      : await readAnkiPackage(bytes, { ...env.readOptions, container });
   phase(env, 'read', 1, 1);
   return collection;
 }

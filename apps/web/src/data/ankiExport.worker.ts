@@ -1,5 +1,11 @@
 import '../zod-config';
-import { AnkiError, buildExportModel, readExportSource, writeApkg } from '@kartei/anki';
+import {
+  AnkiError,
+  buildExportModel,
+  readExportSource,
+  writeApkg,
+  writeCrowdAnki,
+} from '@kartei/anki';
 import { toKarteiError, type KarteiStore } from '@kartei/core';
 import { openDexieStore } from '@kartei/storage-dexie';
 import sqlWasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
@@ -17,15 +23,15 @@ async function run(job: AnkiExportJob): Promise<void> {
   try {
     // Own connection; it steps aside if another tab upgrades the database.
     store = await openDexieStore({ onVersionChange: () => store?.close() });
-    const source = await readExportSource(store, {
-      deckIds: job.deckIds,
-      includeProgress: job.includeProgress,
-    });
-    const model = buildExportModel(source, job);
-    const chunks = await writeApkg(model, {
-      getMedia: (id) => source.getMedia(id),
-      sqlJs: { locateFile: () => sqlWasmUrl },
-    });
+    // CrowdAnki has no place for learning progress.
+    const includeProgress = job.format === 'apkg' && job.includeProgress;
+    const source = await readExportSource(store, { deckIds: job.deckIds, includeProgress });
+    const model = buildExportModel(source, { includeProgress, labels: job.labels });
+    const getMedia = (id: string) => source.getMedia(id);
+    const chunks =
+      job.format === 'crowdanki'
+        ? await writeCrowdAnki(model, { getMedia })
+        : await writeApkg(model, { getMedia, sqlJs: { locateFile: () => sqlWasmUrl } });
     const blob = new Blob(chunks as BlobPart[], { type: 'application/zip' });
     scope.postMessage({ type: 'done', blob, report: model.report });
   } catch (e) {

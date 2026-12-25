@@ -40,7 +40,7 @@ export function AnkiExportDialog({
   const { t } = useTranslation();
   const store = useStore();
   const options = useMemo(() => deckPathOptions(decks), [decks]);
-  const format: AnkiExportFormat = 'apkg';
+  const [format, setFormat] = useState<AnkiExportFormat>('apkg');
   const [deckId, setDeckId] = useState('');
   const [withProgress, setWithProgress] = useState(false);
   const [state, setState] = useState<State>({ status: 'idle' });
@@ -73,7 +73,7 @@ export function AnkiExportDialog({
         {
           format,
           ...deckIds,
-          includeProgress: withProgress,
+          includeProgress: format === 'apkg' && withProgress,
           labels: {
             sources: t('ankiExport.label.sources'),
             page: t('ankiExport.label.page'),
@@ -85,7 +85,7 @@ export function AnkiExportDialog({
       );
       const name = exportFileName(deckId === '' ? 'alles' : 'stapel').replace(
         /\.lernpaket$/,
-        `.${format}`,
+        format === 'apkg' ? '.apkg' : '-crowdanki.zip',
       );
       await handOver(blob, name, report);
     } catch (e) {
@@ -143,18 +143,41 @@ export function AnkiExportDialog({
             ))}
           </select>
         </label>
-        <label className="flex items-start gap-2">
-          <input
-            type="checkbox"
-            data-testid="anki-export-progress"
-            checked={withProgress}
-            onChange={(e) => setWithProgress(e.target.checked)}
-          />
-          <span>{t('ankiExport.withProgress')}</span>
+        <label className="flex flex-col gap-1">
+          <span>{t('ankiExport.format')}</span>
+          <select
+            data-testid="anki-export-format"
+            className="ka-input"
+            value={format}
+            onChange={(e) => {
+              setFormat(e.target.value === 'crowdanki' ? 'crowdanki' : 'apkg');
+              setState({ status: 'idle' });
+            }}
+          >
+            <option value="apkg">{t('ankiExport.formatApkg')}</option>
+            <option value="crowdanki">{t('ankiExport.formatCrowdAnki')}</option>
+          </select>
         </label>
-        <p className="text-sm text-muted">
-          {withProgress ? t('ankiExport.withProgressHint') : t('ankiExport.withoutProgressHint')}
-        </p>
+        {format === 'apkg' ? (
+          <>
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                data-testid="anki-export-progress"
+                checked={withProgress}
+                onChange={(e) => setWithProgress(e.target.checked)}
+              />
+              <span>{t('ankiExport.withProgress')}</span>
+            </label>
+            <p className="text-sm text-muted">
+              {withProgress
+                ? t('ankiExport.withProgressHint')
+                : t('ankiExport.withoutProgressHint')}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted">{t('ankiExport.crowdAnkiHint')}</p>
+        )}
       </fieldset>
       {state.status === 'license' && (
         <div role="alert" className="flex flex-col gap-1 text-sm" data-testid="anki-export-license">

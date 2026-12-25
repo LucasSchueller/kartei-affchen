@@ -1,7 +1,7 @@
 import type { ExportLabels, ExportReport } from '@kartei/anki';
 import type { Id } from '@kartei/core';
 
-export type AnkiExportFormat = 'apkg';
+export type AnkiExportFormat = 'apkg' | 'crowdanki';
 
 export interface AnkiExportJob {
   format: AnkiExportFormat;

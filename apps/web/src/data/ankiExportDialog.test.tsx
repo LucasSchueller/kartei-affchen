@@ -90,4 +90,19 @@ describe('anki export dialog', () => {
     expect(await screen.findByTestId('anki-export-report')).toBeVisible();
     expect(runExport).toHaveBeenCalledTimes(1);
   });
+
+  it('offers CrowdAnki without learning progress', async () => {
+    const { store } = await storeWithNote();
+    const { runExport, download } = await setup(store);
+    await userEvent.click(screen.getByTestId('anki-export-progress'));
+    await userEvent.selectOptions(screen.getByTestId('anki-export-format'), 'crowdanki');
+    expect(screen.queryByTestId('anki-export-progress')).toBeNull();
+    await userEvent.click(screen.getByTestId('anki-export-start'));
+    await screen.findByTestId('anki-export-report');
+    expect(runExport.mock.calls[0]?.[0]).toMatchObject({
+      format: 'crowdanki',
+      includeProgress: false,
+    });
+    expect(download.mock.calls[0]?.[1]).toMatch(/-crowdanki\.zip$/);
+  });
 });
