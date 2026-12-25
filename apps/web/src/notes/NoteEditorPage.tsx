@@ -239,10 +239,12 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   const input = 'ka-input';
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
-      <p className="flex items-center gap-2 text-secondary">
-        <Icon name={iconFor(def.icon)} size={18} />
-        {t(def.labelKey)}
-      </p>
+      {note && (
+        <p className="flex items-center gap-2 text-secondary">
+          <Icon name={iconFor(def.icon)} size={18} />
+          {t(def.labelKey)}
+        </p>
+      )}
       <Editor fields={fields} onChange={setFields} issues={issues} />
       {checked?.cards !== undefined && (
         <p className="text-secondary" data-testid="card-count">
@@ -364,7 +366,11 @@ export function NewNotePage() {
         role="radiogroup"
         aria-label={t('note.type')}
         className="ka-tabs"
-        style={{ gridAutoFlow: 'row', gridTemplateColumns: 'repeat(auto-fit, minmax(9rem, 1fr))' }}
+        style={{
+          borderRadius: 'var(--ka-radius-l)',
+          gridAutoFlow: 'row',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(9rem, 1fr))',
+        }}
       >
         {types.map((def) => (
           <button
@@ -375,7 +381,7 @@ export function NewNotePage() {
             onClick={() => setTypeId(def.id)}
             className={`ka-tab gap-2${def.id === typeId ? ' active' : ''}`}
           >
-            <Icon name={iconFor(def.icon)} size={18} />
+            <Icon name={iconFor(def.icon)} size={18} className="shrink-0" />
             {t(def.labelKey)}
           </button>
         ))}

@@ -5,6 +5,7 @@
 @layer components {
   .ka-focusable,
   .ka-btn,
+  .ka-tool,
   .ka-input,
   .ka-tab,
   .ka-rate,
@@ -13,6 +14,7 @@
     outline: none;
   }
   .ka-btn:focus-visible,
+  .ka-tool:focus-visible,
   .ka-input:focus-visible,
   .ka-tab:focus-visible,
   .ka-rate:focus-visible,
@@ -134,6 +136,41 @@
     width: 44px;
     min-height: 44px;
     padding: 0;
+  }
+
+  /* Tools of a text field: one row of small buttons, icon above a short label. */
+  .ka-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ka-space-1);
+  }
+  .ka-toolbar__wide {
+    flex-basis: 100%;
+  }
+  .ka-tool {
+    display: inline-flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 64px;
+    max-width: 96px;
+    min-height: 48px;
+    border-radius: var(--ka-radius-s);
+    color: var(--ka-text-secondary);
+    font-size: 12px;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .ka-tool:hover:not(:disabled),
+  .ka-tool[aria-expanded='true'] {
+    background: var(--ka-surface-solid);
+    color: var(--ka-text);
+  }
+  .ka-tool:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
 
   .ka-btn-text {

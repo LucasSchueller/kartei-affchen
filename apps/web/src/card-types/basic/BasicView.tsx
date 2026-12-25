@@ -39,14 +39,16 @@ function BasicEditor({ fields, onChange, issues }: EditorProps<BasicFields>) {
             value={fields[name]}
             onValue={(value) => onChange({ ...fields, [name]: value })}
           />
-          <div
-            data-testid={`preview-${name}`}
-            role="group"
-            aria-label={t('cardTypes.basic.preview', { field: t(`cardTypes.basic.${name}`) })}
-            className="ka-notice p-2"
-          >
-            <MarkdownPreview source={fields[name]} />
-          </div>
+          {fields[name].trim() !== '' && (
+            <div
+              data-testid={`preview-${name}`}
+              role="group"
+              aria-label={t('cardTypes.basic.preview', { field: t(`cardTypes.basic.${name}`) })}
+              className="ka-notice p-2"
+            >
+              <MarkdownPreview source={fields[name]} />
+            </div>
+          )}
         </div>
       ))}
       <label className="flex items-center gap-2">

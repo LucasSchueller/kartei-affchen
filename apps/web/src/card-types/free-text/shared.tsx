@@ -61,13 +61,15 @@ export function MarkdownField({
           </p>
         ))}
       <MarkdownImageInput textareaRef={ref} value={value} onValue={onValue} />
-      <div
-        role="group"
-        aria-label={t(`${i18nBase}.preview`, { field: t(`${i18nBase}.${name}`) })}
-        className="ka-notice p-2"
-      >
-        <MarkdownPreview source={value} />
-      </div>
+      {value.trim() !== '' && (
+        <div
+          role="group"
+          aria-label={t(`${i18nBase}.preview`, { field: t(`${i18nBase}.${name}`) })}
+          className="ka-notice p-2"
+        >
+          <MarkdownPreview source={value} />
+        </div>
+      )}
     </div>
   );
 }

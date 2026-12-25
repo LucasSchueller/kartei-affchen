@@ -1052,6 +1052,13 @@
       "generic": "Das Bild konnte nicht gespeichert werden.",
       "noClipboardImage": "In der Zwischenablage liegt kein Bild.",
       "clipboard": "Die Zwischenablage ist nicht verfügbar."
+    },
+    "tools": "Einfügen in den Text",
+    "pasteImage": "Bild aus der Zwischenablage einfügen",
+    "short": {
+      "insert": "Bild",
+      "camera": "Foto",
+      "paste": "Einfügen"
     }
   },
   "sources": {
@@ -1159,7 +1166,8 @@
       "button": "Glossar-Verweis",
       "title": "Glossar-Verweis einfügen",
       "search": "Begriff suchen",
-      "none": "Dazu gibt es keinen Eintrag."
+      "none": "Dazu gibt es keinen Eintrag.",
+      "short": "Glossar"
     }
   },
   "admin": {
@@ -1527,7 +1535,8 @@
       "remove": "Verknüpfung zu {{target}} entfernen",
       "pending": "neu",
       "loadFailed": "Die Verknüpfungen konnten nicht geladen werden.",
-      "saveFailed": "Die Karte wurde gespeichert, die Verknüpfungen aber nicht vollständig."
+      "saveFailed": "Die Karte wurde gespeichert, die Verknüpfungen aber nicht vollständig.",
+      "new": "Neue Verknüpfung"
     },
     "linkedFrom": {
       "title": "Verknüpft von",

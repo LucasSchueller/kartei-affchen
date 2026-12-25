@@ -62,6 +62,10 @@ Alle Animationen stehen in `packages/ui/src/components.css` und nutzen die Zeite
 
 Modale Dialoge liegen in `ModalScrim` (`apps/web/src/a11y/ModalScrim.tsx`): abgedunkelter Hintergrund, Fokus bleibt im Dialog und kehrt danach zurück, Escape schließt. Ein Tipp daneben schließt nicht, damit nichts Eingetipptes verloren geht.
 
+## Karten-Editor
+
+Unter jedem Textfeld steht eine Werkzeugleiste (`ka-toolbar` mit `ka-tool`): Symbol mit kurzer Beschriftung darunter, der volle Name steht im `aria-label`. Neue Kartentypen bekommen sie über `MarkdownField` oder `MarkdownImageInput`. Die Vorschau erscheint erst, wenn im Feld etwas steht. Seltenes wie „Mehr“ und „Neue Verknüpfung“ ist zugeklappt.
+
 ## Schrift und Lizenz
 
 Lexend wird lokal aus dem npm-Paket `@fontsource-variable/lexend` eingebunden, nur die Teilmenge Latin (deckt deutsche Umlaute ab). Es wird nichts von einem Schriftdienst geladen. Lexend steht unter der SIL Open Font License 1.1, der Lizenztext liegt im Paket (`@fontsource-variable/lexend/LICENSE`) und wird mit ausgeliefert, sofern das Paket verteilt wird. Der `@font-face` steht in `apps/web/src/styles.css`.

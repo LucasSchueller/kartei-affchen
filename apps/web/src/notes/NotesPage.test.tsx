@@ -100,6 +100,20 @@ describe('notes', () => {
     expect(screen.getByTestId('preview-front').querySelector('script')).toBeNull();
   });
 
+  it('shows the preview only once there is text and names the tools of each field', async () => {
+    const user = userEvent.setup();
+    await renderApp(`/decks/${deck.id}/notes/new`);
+    const front = await screen.findByLabelText('Vorderseite');
+    expect(screen.queryByTestId('preview-front')).toBeNull();
+    await user.type(front, 'Herz');
+    expect(screen.getByTestId('preview-front')).toHaveTextContent('Herz');
+    expect(screen.queryByTestId('preview-back')).toBeNull();
+    const [tools] = screen.getAllByRole('group', { name: 'Einfügen in den Text' });
+    for (const name of ['Bild einfügen', 'Foto aufnehmen', 'Glossar-Verweis']) {
+      expect(within(tools!).getByRole('button', { name })).toBeVisible();
+    }
+  });
+
   it('edits keeping card ids and schedule; unchecking reverse soft-deletes card 2', async () => {
     const user = userEvent.setup();
     const created = await store.notes.create(

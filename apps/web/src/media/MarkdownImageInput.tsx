@@ -1,4 +1,5 @@
 import { useRef, type RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ImageInput } from './ImageInput';
 import type { IngestDeps } from './ingest';
 import { GlossaryRefTool } from '../glossary/GlossaryRefTool';
@@ -20,12 +21,14 @@ export function MarkdownImageInput({
   /** Replaceable encoder (tests). */
   deps?: IngestDeps;
 }) {
+  const { t } = useTranslation();
   // Processing is asynchronous: apply the insertion to the text as it is when the image is ready.
   const latest = useRef(value);
   latest.current = value;
   return (
-    <>
+    <div role="group" aria-label={t('media.tools')} className="ka-toolbar">
       <ImageInput
+        compact
         pasteTarget={textareaRef}
         {...(deps ? { deps } : {})}
         onImage={(media) => {
@@ -44,6 +47,6 @@ export function MarkdownImageInput({
         }}
       />
       <GlossaryRefTool textareaRef={textareaRef} value={value} onValue={onValue} />
-    </>
+    </div>
   );
 }
