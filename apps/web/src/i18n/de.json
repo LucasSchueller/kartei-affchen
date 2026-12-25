@@ -2069,5 +2069,11 @@
       "solution": "Lösung",
       "again": "Neue Probeklausur"
     }
+  },
+  "scratchPad": {
+    "title": "Kritzelblock",
+    "canvas": "Zeichenfläche zum Mitschreiben, wird nicht gespeichert",
+    "undo": "Strich zurück",
+    "clear": "Leeren"
   }
 }

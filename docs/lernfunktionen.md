@@ -78,3 +78,7 @@ Unter `/probeklausur` (Einstieg auf der Prüfungsseite, mit `?pruefung=<id>` vor
 * **Auswertung:** `grade` bewertet, Freitext schätzt der Mensch neben der Musterlösung ein. Unbeantwortete Fragen gelten im Ergebnis als nicht richtig.
 * **Protokolle:** geschrieben erst mit der Auswertung (bei Freitext nach der Selbsteinschätzung), Modus `exam`, richtig = 3, falsch = 1, je Karte einmal. Unbeantwortete Fragen werden nicht protokolliert. „Zählt für die Planung“ (Standard aus) rechnet wie eine Sitzung, sonst `countedForFsrs: false` und unveränderter Zustand. Getippter Text wird nie gespeichert. Die Log-IDs stehen beim Start fest, „Erneut speichern“ erzeugt keine Dubletten.
 * **Falsche jetzt üben:** Kartenliste `?list=mock:<id>` der Lernansicht, nur für diesen Tab (`sessionStorage`).
+
+## Kritzelblock
+
+Zeichenfläche unter der Karte (`apps/web/src/study/ScratchPad.tsx`), per Stift-Knopf ein- und ausblendbar; die Wahl liegt nur lokal (`kartei.scratchPad`). Druck wirkt beim Stift auf die Strichstärke. Sobald ein Stift benutzt wurde, zeichnen Finger bis zum Neuladen der App nicht mehr (Handballen). „Strich zurück“ und „Leeren“. Die Zeichnung bleibt nach dem Aufdecken sichtbar, gehört zur gezeigten Karte und wird nie gespeichert.

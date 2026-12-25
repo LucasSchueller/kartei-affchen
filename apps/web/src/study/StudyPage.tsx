@@ -27,6 +27,7 @@ import { linkedCardsFor } from '../links/data';
 import { useLive } from '../store/useLive';
 import type { RevealDetail } from '../card-types/types';
 import { CardStage } from './CardStage';
+import { ScratchPad } from './ScratchPad';
 import { CardMenu, LeechHint } from './CardMenu';
 import { recommendedValue, resolveCard } from './resolveCard';
 import { formatInterval } from './interval';
@@ -440,6 +441,7 @@ function ActiveSession({
           onFailedSubItemsChange={onFailedSubItemsChange}
         />
       </div>
+      <ScratchPad />
       {state.revealed && <LeechHint entry={entry} />}
       <Notice notice={state.notice} />
       {saveErrorObject && (
