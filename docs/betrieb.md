@@ -107,6 +107,7 @@ Der Server schreibt JSON-Zeilen nach stdout (`docker logs kartei-app`), eine pro
 * `fields.reqId` entspricht dem Antwort-Header `X-Request-Id`; Fehlerantworten (500) enthalten sie als `requestId`. Ein eingehender `X-Request-Id` (8 bis 128 Zeichen aus `A-Za-z0-9._-`) wird nur von Absendern aus `TRUSTED_PROXIES` übernommen, sonst vergibt der Server eine UUIDv7.
 * Protokolliert werden nie Query-Strings, Header, Cookies, Bodies oder Zugangsdaten (auch nicht in `DATABASE_URL`). `/gesund` erzeugt keine Zugriffszeilen.
 * Unerwartete Fehler erscheinen mit `"level":"error"`, `"msg":"unhandled request error"` und dem Objekt `err` (`name`, gekürzte `message`, `stack`) auf oberster Ebene neben `fields`. `route` ist das Routenmuster (z. B. `/boom/:id`), bei unbekannten Pfaden der Pfad ohne Query.
+* Ist die Datenbank weg, antwortet die App mit 503 `unavailable`, bei voller Platte mit 507 `storage_full`. Bricht Postgres eine Verbindung ab (etwa beim Neustart), steht `database.connection_lost` im Log, und die App läuft weiter. Bei einem nicht abgefangenen Fehler schreibt sie eine Zeile und endet mit Code 1, der Container startet dann neu.
 * Die Client-IP steht bewusst nicht im Zugriffslog.
 * Auf dem Server werden die Container-Logs auf 3 × 10 MB rotiert. `LOG_LEVEL=debug` nur vorübergehend setzen.
 

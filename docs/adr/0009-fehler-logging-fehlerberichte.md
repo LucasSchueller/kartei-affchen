@@ -96,3 +96,12 @@ function consoleSink(): LogSink;                                                
 ### Nachtrag (Review M2-B1)
 
 Die Übersetzung der Dexie-Fehler gilt für alle Repository-Methoden (auch Lesezugriffe und `sessions`) und für Fehler in `live`. `AbortError` mit verschachteltem `QuotaExceededError` (`inner`/`cause`) wird zu `storage_quota`, Zod-Fehler werden zu `validation` ohne Feldinhalte. `reviews.record` wirft `conflict`, wenn eine bekannte `log.id` mit anderem Inhalt kommt (0008).
+
+### Nachtrag (Prüfung der Fehlerbehandlung, 2026-12-25)
+
+- Neuer Code `storage_interrupted` für abgebrochene Speichervorgänge. Vorher landeten sie in `unknown`.
+- Server antwortet bei Ausfall der Datenbank mit 503 `unavailable` und bei voller Platte mit 507 `storage_full` statt mit 500. Clients können so zwischen „später erneut“ und „Fehler“ unterscheiden, und niemand wird wegen eines Ausfalls abgemeldet.
+- Nach `uncaughtException` und `unhandledRejection` endet der Server mit Code 1. Ein Weiterlaufen in unbekanntem Zustand ist riskanter als ein kurzer Neustart.
+- Speichernde Aktionen in der Oberfläche laufen über `useAction`, Formulare bleiben bei einem Fehler offen.
+- Ein Datensatz, den der Server ablehnt, blockiert den übrigen Sync nicht mehr. Er bleibt auf dem Gerät und wird angezeigt.
+- Stacks aus Safari und Firefox (`name@url:zeile:spalte`) bleiben im Bericht erhalten, vorher wurden sie ganz verworfen.
