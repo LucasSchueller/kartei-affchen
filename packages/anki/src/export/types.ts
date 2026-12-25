@@ -19,6 +19,9 @@ export interface ExportLabels {
   page: string;
   annotation: string;
   keywords: string;
+  /** Placeholders for media that are not on this device. */
+  imageMissing: string;
+  audioMissing: string;
 }
 
 export type NotetypeKey = 'basic' | 'basicReversed' | 'cloze' | 'imageOcclusion';

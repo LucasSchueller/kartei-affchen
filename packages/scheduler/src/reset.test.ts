@@ -69,8 +69,10 @@ describe('reset', () => {
   it('also discards a review stamped by a clock that ran ahead', async () => {
     const ahead = await review(initialSchedule(), 3, '2027-01-01T10:00:00.000Z');
     const back = reset([ahead], '2026-12-02T10:00:00.000Z');
-    expect(Date.parse(back.at)).toBeGreaterThan(Date.parse(ahead.at));
     expect(await recomputeSchedule(CARD, [ahead, back])).toEqual(initialSchedule());
+    // reviews after the reset count right away, not only once the other clock is reached
+    const again = await review(initialSchedule(), 3, '2026-12-03T10:00:00.000Z');
+    expect(await recomputeSchedule(CARD, [ahead, back, again])).toEqual(again.fsrsAfter);
   });
 
   it('is no review for limits, time estimates and error lists', () => {

@@ -80,7 +80,7 @@ describe('card menu while studying', () => {
     await user.keyboard('s');
     await screen.findByText('Frage B');
     await user.keyboard('b');
-    await screen.findByText('Gerade ist nichts fällig.');
+    await screen.findByText('Bis zum nächsten Mal');
     expect(await suspended(a.id)).toBe(true);
     await waitFor(async () => expect((await store.cards.get(b.id))!.buriedUntil).toBeDefined());
   });

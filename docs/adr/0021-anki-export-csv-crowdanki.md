@@ -34,6 +34,8 @@ Konzept 4.12 verlangt CSV-Import, einen Anki-Export (damit man jederzeit zurück
 
 ### Ergänzung im Import-Kern
 
+Eigene Kartentypen (Tabelle, Reihenfolge, Zuordnung, Auswahl) gehen als einfache Karten hinaus. Kommt so ein Paket zurück, bleibt die ursprüngliche Notiz unangetastet: Weicht der Kartentyp ab und stammt die Notiz nicht aus Anki, gilt das als Konflikt. Teile einer aufgeteilten Notiz tragen `partOf` und werden übersprungen, solange das Original vorhanden ist. Auf einem Gerät ohne Original kommen alle Teile an.
+
 Eine aus Anki kommende Bewertung mit derselben Karte und derselben Millisekunde wie eine vorhandene gilt als vorhanden. Ohne diese Regel würde ein Verlauf, der die App als `.apkg` verlässt und zurückkommt, doppelt gezählt (die Protokoll-ID ist dann eine andere).
 
 ### CrowdAnki
@@ -44,7 +46,7 @@ ZIP eines Ordners `<Stapel>/deck.json` plus `<Stapel>/media/`. Gibt es mehrere o
 
 - Eigener kleiner Parser in `packages/csv` (keine Abhängigkeit). UTF-8, sonst Windows-1252. Trennzeichen `;`, Tab oder Komma. Höchstens 5 MB.
 - Zellen sind Text: Markdown- und HTML-Zeichen werden maskiert.
-- `externalId` aus der ID-Spalte, sonst `csv:<deckId>:<UUIDv5 der Vorderseite>`.
+- `externalId` ist `csv:<deckId>:id:<Wert der ID-Spalte>`, ohne ID-Spalte `csv:<deckId>:<UUIDv5 der Vorderseite>`. Der Stapel gehört dazu, weil viele Listen ihre Zeilen einfach durchzählen.
 - Ein erneuter Import ersetzt nur zugeordnete Spalten. Stapel, Quellen, Umkehrkarte und nicht zugeordnete Werte bleiben. Eine Notiz eines anderen Kartentyps wird nie verändert.
 - Alle Notizen werden in einer Transaktion geschrieben (ein neuer Stapel davor in einer eigenen).
 

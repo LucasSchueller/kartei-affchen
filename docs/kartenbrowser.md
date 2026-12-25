@@ -33,6 +33,6 @@ Bricht eine Aktion ab, bleiben die bereits gespeicherten Änderungen erhalten, d
 
 ## Zurücksetzen
 
-Zurücksetzen schreibt ein Protokoll `kind: 'reset'`. Die Neuberechnung (`recomputeSchedule`) wendet nur Bewertungen an, die nach dem neuesten Reset liegen (Reihenfolge Zeitpunkt, dann ID). Dadurch bleibt der Reset beim Abgleich zwischen Geräten erhalten. Statistik, Tageslimits und Fehlerlisten zählen das Protokoll nicht als Wiederholung; frühere Antworten bleiben in der Statistik.
+Zurücksetzen schreibt ein Protokoll `kind: 'reset'`. Die Neuberechnung (`recomputeSchedule`) wendet nur Bewertungen an, die nach dem neuesten Reset liegen (Reihenfolge Zeitpunkt, dann ID). Protokolle, die wegen einer vorgehenden Uhr auf einem anderen Gerät scheinbar nach dem Reset liegen, nennt er in `discards`. Sie zählen ebenfalls nicht mehr. Dadurch bleibt der Reset beim Abgleich zwischen Geräten erhalten. Statistik, Tageslimits und Fehlerlisten zählen das Protokoll nicht als Wiederholung; frühere Antworten bleiben in der Statistik.
 
-Eine ältere App-Version kennt die Protokollart nicht und rechnet beim Abgleich den alten Stand aus, bis sie aktualisiert ist.
+Eine ältere App-Version kennt die Protokollart nicht und rechnet beim Abgleich den alten Stand aus, bis sie aktualisiert ist. Nach dem Update rechnet die App beim ersten Abgleich einmalig alle Karten mit einem Reset neu (`sync.resetsApplied` im lokalen Speicher).

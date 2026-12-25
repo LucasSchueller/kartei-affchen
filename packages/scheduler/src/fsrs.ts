@@ -8,7 +8,7 @@ import type {
 } from '@kartei/core';
 import { DefaultScheduler, type StepUnit } from 'ts-fsrs';
 import { fromStudyDayShifted, studyDayShiftMs, type DayOptions } from './day.js';
-import { lastReset } from './reset.js';
+import { resetFilter } from './reset.js';
 import { effectiveLogs } from './undo.js';
 
 /** FSRS rating: 1 again, 2 hard, 3 good, 4 easy. */
@@ -246,20 +246,17 @@ export function compareLogs(a: ReviewLog, b: ReviewLog): number {
 /**
  * Rebuilds a card's schedule from its logs (ADR 0007): only effective logs (ADR 0008, not withdrawn by an 'undo') of this card with
  * `kind: 'review'` and `countedForFsrs`, sorted by (at, id), each applied with the
- * snapshot stored in the log. A 'reset' log discards everything up to it in that order.
+ * snapshot stored in the log. A 'reset' log voids everything up to it and the logs it names.
  * Unknown kinds are skipped, not an error.
  */
 export async function recomputeSchedule(
   cardId: Id,
   logs: readonly ReviewLog[],
 ): Promise<CardSchedule> {
-  const reset = lastReset(cardId, logs);
+  const isVoid = resetFilter(cardId, logs);
   const relevant = effectiveLogs(logs)
     .filter(
-      (l) =>
-        l.cardId.toLowerCase() === cardId.toLowerCase() &&
-        l.countedForFsrs &&
-        (!reset || compareLogs(l, reset) > 0),
+      (l) => l.cardId.toLowerCase() === cardId.toLowerCase() && l.countedForFsrs && !isVoid(l),
     )
     .sort(compareLogs);
   let state = initialSchedule();

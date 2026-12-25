@@ -10,7 +10,7 @@ import { htmlToMarkdown, type HtmlDropped } from '@kartei/content';
 import type { BundleCard, BundleLog, BundleNote } from '@kartei/format';
 import type { AnkiCard, AnkiNote, AnkiNotetype, AnkiRevlogEntry } from '../types.js';
 import { conditionOnlyFields, type NotetypeClass } from './classify.js';
-import { noteExternalId, noteIdFor, templateExternalId } from './ids.js';
+import { noteExternalId, noteIdFor, splitOriginOf, templateExternalId } from './ids.js';
 import { mapRevlog, type RevlogStats } from './revlog.js';
 import { renderTemplate, templateRefs } from './template.js';
 import { ioFallback } from './io-common.js';
@@ -256,7 +256,9 @@ export function bundleNote(
   nowMs: number,
 ): BundleNote {
   const createdAt = createdAtOf(note, nowMs);
+  const partOf = splitOriginOf(t.externalId);
   return {
+    ...(partOf !== undefined ? { partOf } : {}),
     update: 'ifSourceChanged',
     note: {
       id: t.noteId,

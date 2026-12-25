@@ -17,9 +17,8 @@ import {
 import {
   createResetLog,
   effectiveLogs,
-  compareLogs,
   initialSchedule,
-  lastReset,
+  resetFilter,
   recomputeSchedule,
   shiftDay,
   snapshotFromSettings,
@@ -166,8 +165,8 @@ export async function resetCards(
     const note = card && (await store.notes.get(card.noteId));
     if (!card || !note) return 'skipped';
     const logs = await store.reviews.listByCard(id);
-    const last = lastReset(id, logs);
-    const fresh = effectiveLogs(logs).every((l) => last && compareLogs(l, last) < 0);
+    const isVoid = resetFilter(id, logs);
+    const fresh = effectiveLogs(logs).every(isVoid);
     if (fresh && scheduleEquals(card.schedule, initialSchedule())) return 'unchanged';
     const [decks, presets, user, deviceId] = await Promise.all([
       store.decks.list(),

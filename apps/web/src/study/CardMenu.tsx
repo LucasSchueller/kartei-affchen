@@ -39,10 +39,13 @@ export function CardMenu({
   controller,
   entry,
   disabled,
+  onSetAside,
 }: {
   controller: SessionController;
   entry: StudyEntry;
   disabled: boolean;
+  /** Undo also takes back setting a card aside, so the page must know about it. */
+  onSetAside: () => void;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -58,11 +61,12 @@ export function CardMenu({
       const key = e.key.toLowerCase();
       if (key !== SUSPEND_KEY && key !== BURY_KEY) return;
       e.preventDefault();
+      onSetAside();
       void (key === SUSPEND_KEY ? controller.suspendCurrent() : controller.buryCurrent());
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [controller]);
+  }, [controller, onSetAside]);
 
   return (
     <div
@@ -92,6 +96,7 @@ export function CardMenu({
             disabled={disabled}
             onClick={() => {
               setOpen(false);
+              onSetAside();
               void controller.suspendCurrent();
             }}
           />
@@ -101,6 +106,7 @@ export function CardMenu({
             disabled={disabled}
             onClick={() => {
               setOpen(false);
+              onSetAside();
               void controller.buryCurrent();
             }}
           />

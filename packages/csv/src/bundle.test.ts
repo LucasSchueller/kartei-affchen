@@ -71,6 +71,22 @@ describe('csv import', () => {
     expect(second.notes[0]?.fields['front']).toBe('Neu');
   });
 
+  it('does not touch another list that uses the same IDs', async () => {
+    const store = createMemoryStore();
+    await run(store, '1;Herz;Pumpe\n', { externalId: 0, front: 1, back: 2 });
+    const other = await store.decks.create({ parentId: null, name: 'Andere' });
+    const { records } = csvRecords(
+      parseCsv('1;Adrenalin;Dosis\n', ';').rows,
+      { externalId: 0, front: 1, back: 2 },
+      other.id,
+    );
+    const found = await store.importWriter.findNotes({
+      externalIds: records.map((r) => r.externalId),
+      ids: [],
+    });
+    expect(found).toEqual([]);
+  });
+
   it('lists rows without a front and duplicates with their line', () => {
     const rows = parseCsv(';x\na;1\na;2\nb;3\n', ';').rows;
     const { records, issues } = csvRecords(rows, { front: 0, back: 1 }, DECK);

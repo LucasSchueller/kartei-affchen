@@ -54,6 +54,26 @@ const baseNote = (deckId: string) => ({
 });
 
 describe('openDexieStore', () => {
+  it('recomputes cards once whose reset an older app version stored without applying it', async () => {
+    const idb = new IDBFactory();
+    const a = await open(idb);
+    const deck = await a.decks.create({ parentId: null, name: 'A' });
+    const { cards } = await a.notes.create(baseNote(deck.id), [{ ordinal: 1, key: 'f' }]);
+    const card = cards[0]!;
+    a.close();
+    // as the old version left it: the log is there, nothing is queued
+    const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+    await raw.open();
+    await raw.table('reviewLogs').put({ id: newId(), cardId: card.id, kind: 'reset' });
+    raw.close();
+
+    const b = await open(idb);
+    expect(await b.sync.recomputeQueue()).toEqual([card.id]);
+    await b.sync.clearRecompute([card.id]);
+    expect(await b.sync.recomputeQueue()).toEqual([]);
+    b.close();
+  });
+
   it('keeps all data after closing and reopening the same database', async () => {
     const idb = new IDBFactory();
     const a = await open(idb);

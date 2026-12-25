@@ -18,7 +18,7 @@ Alles auf der Seite „Daten“ (`/daten`), ohne Server. Die Gründe für die Re
 | Externe ID | stabile Kennung der Zeile | ID, Externe ID |
 
 - **Format:** Trennzeichen `;`, `,` oder Tab. Felder mit Trennzeichen, Anführungszeichen oder Zeilenumbruch stehen in `"…"`, ein `"` darin wird verdoppelt. UTF-8 (mit oder ohne BOM), sonst Windows-1252. Höchstens 5 MB.
-- **Erneuter Import:** Mit ID-Spalte wird die Karte über die ID erkannt, ohne sie über Zielstapel und Vorderseite. Geänderte Werte werden aktualisiert, der Lernstand bleibt. Nicht zugeordnete Spalten überschreiben nichts. In der App gelöschte Karten bleiben gelöscht.
+- **Erneuter Import:** Mit ID-Spalte wird die Karte über Zielstapel und ID erkannt, ohne sie über Zielstapel und Vorderseite. Zwei Listen mit denselben IDs in verschiedenen Stapeln berühren sich nicht. Geänderte Werte werden aktualisiert, der Lernstand bleibt. Nicht zugeordnete Spalten überschreiben nichts. In der App gelöschte Karten bleiben gelöscht.
 
 ## Für Anki exportieren
 

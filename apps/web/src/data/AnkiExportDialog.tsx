@@ -79,6 +79,8 @@ export function AnkiExportDialog({
             page: t('ankiExport.label.page'),
             annotation: t('ankiExport.label.annotation'),
             keywords: t('ankiExport.label.keywords'),
+            imageMissing: t('ankiExport.label.imageMissing'),
+            audioMissing: t('ankiExport.label.audioMissing'),
           },
         },
         ctl.signal,

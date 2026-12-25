@@ -268,7 +268,7 @@ export async function applyImport(
       externalIds: slice.flatMap((b) =>
         b.note.externalId === undefined ? [] : [b.note.externalId],
       ),
-      ids: slice.map((b) => b.note.id),
+      ids: slice.flatMap((b) => (b.partOf === undefined ? [b.note.id] : [b.note.id, b.partOf])),
     });
     const localNotes = found.filter((n) => n.deletedAt === null);
     const cardsByNote = new Map<Id, Card[]>();
@@ -334,6 +334,11 @@ export async function applyImport(
       c.notes.skippedInvalid++;
       return;
     }
+    const whole = bn.partOf === undefined ? undefined : live.find((n) => n.id === bn.partOf);
+    if (whole && importMeta(whole)?.ankiModified === undefined) {
+      c.notes.unchanged++;
+      return;
+    }
     seenNoteIds.add(input.id);
     if (local && local.id !== input.id) noteIdMap.set(input.id, local.id);
     if (ext !== undefined) seenExternalIds.add(ext);
@@ -380,7 +385,15 @@ export async function applyImport(
     let contentChanged = false;
     let conflict = false;
     const sameContent = contentKey(local) === contentKey(input);
-    if (bn.update === 'always') {
+    if (
+      bundle.origin === 'anki' &&
+      local.type !== input.type &&
+      importMeta(local)?.ankiModified === undefined
+    ) {
+      // Our own export writes most card types as plain cards (ADR 0021). Coming back, such a copy
+      // must never replace the original: its structure and its cards would be lost.
+      conflict = true;
+    } else if (bn.update === 'always') {
       contentChanged = !sameContent;
     } else if (bn.update === 'ifNewer') {
       contentChanged = !sameContent && inputUpdated > local.updatedAt;

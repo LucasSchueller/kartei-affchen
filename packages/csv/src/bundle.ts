@@ -123,7 +123,8 @@ export function csvRecords(
       issues.push({ line: row.line, code: 'invalidId' });
       continue;
     }
-    const externalId = given !== '' ? given : csvExternalId(deckId, front);
+    // Bound to the target deck: two lists that both number their rows 1, 2, 3 are different cards.
+    const externalId = given !== '' ? `csv:${deckId}:id:${given}` : csvExternalId(deckId, front);
     if (seen.has(externalId)) {
       issues.push({ line: row.line, code: 'duplicate' });
       continue;

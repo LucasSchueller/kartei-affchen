@@ -2188,7 +2188,9 @@
       "sources": "Quellen",
       "page": "S.",
       "annotation": "Anmerkung",
-      "keywords": "Stichworte"
+      "keywords": "Stichworte",
+      "imageMissing": "Bild fehlt",
+      "audioMissing": "Audio fehlt"
     }
   },
   "mockExam": {

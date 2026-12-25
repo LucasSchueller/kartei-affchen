@@ -80,6 +80,8 @@ export const HLC_KEY = 'sync.hlc';
 export const STATE_KEY = 'sync.state';
 export const OUTBOX_SEQ_KEY = 'sync.outboxSeq';
 export const RECOMPUTE_KEY = 'sync.recompute';
+/** Set once the reset logs an older app version stored without applying them are queued. */
+export const RESETS_APPLIED_KEY = 'sync.resetsApplied';
 const DEVICE_KEY = 'deviceId';
 
 interface TxCtx {
@@ -675,7 +677,15 @@ export function createLedger(o: LedgerOptions): {
       }),
     recomputeQueue: () =>
       o.rw(async () => {
-        const cur = await readQueue();
+        let cur = await readQueue();
+        // App versions before resets existed stored a pulled reset log without applying it. Once
+        // after the update, every card with such a log is recomputed (ADR 0007).
+        if (!(await db.meta.get(RESETS_APPLIED_KEY))) {
+          const reset = await db.reviewLogs.filter((l) => l.kind === 'reset').toArray();
+          cur = [...new Set([...cur, ...reset.map((l) => l.cardId)])];
+          await db.meta.put({ key: RECOMPUTE_KEY, value: cur });
+          await db.meta.put({ key: RESETS_APPLIED_KEY, value: true });
+        }
         const present = (await db.cards.bulkGet(cur)).flatMap((x) => (x ? [x.id] : []));
         if (present.length !== cur.length)
           await db.meta.put({ key: RECOMPUTE_KEY, value: present });

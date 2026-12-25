@@ -55,3 +55,9 @@ Jedes Protokoll wird mit den Einstellungen nachgerechnet, die beim Lernen galten
 - Rückgängig machen einer Bewertung, Zurücksetzen und manuelles Umplanen brauchen eigene Protokollarten (z. B. `kind: 'reset'`, Rating `Manual`), Entscheidung in M2.
 - `ReviewLog.kind` ist ein offener String (0005): Die Neuberechnung überspringt unbekannte Arten und lässt solche Protokolle unverändert erhalten.
 - Leech-Erkennung, Tagesbudget in Minuten, Dienstplan und Prüfungen bauen auf diesen Funktionen auf (M2, M6).
+
+## Nachtrag 2026-12-25: Lernstand zurücksetzen
+
+- `kind: 'reset'` verwirft alle Bewertungen bis einschließlich seiner Position in der Reihenfolge `(at, id)`. Der Verlauf bleibt erhalten, Statistik und Tageslimits zählen den Reset nicht.
+- Der Reset behält seine echte Uhrzeit. Bewertungen mit späterem Zeitpunkt, die beim Zurücksetzen schon da waren (vorgehende Uhr), stehen in `discards`. Den Reset hinter sie zu schieben hätte alle echten Bewertungen bis dahin verschluckt.
+- Ältere App-Versionen speichern den Reset, wenden ihn aber nicht an. Nach dem Update nimmt der lokale Speicher betroffene Karten einmalig in die Neuberechnung auf. Dafür genügt ein Merker, das Datenbankschema bleibt gleich und ein Rollback möglich.

@@ -369,6 +369,7 @@ function ActiveSession({
   saveErrorObject,
   onAction,
   onRated,
+  onSetAside,
   onUndone,
 }: {
   controller: SessionController;
@@ -379,6 +380,7 @@ function ActiveSession({
   saveErrorObject: KarteiError | null;
   onAction: () => void;
   onRated: (known: boolean) => void;
+  onSetAside: () => void;
   onUndone: (done: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -476,7 +478,12 @@ function ActiveSession({
           </span>
         )}
         <Mascot mood="focus" size={32} />
-        <CardMenu controller={controller} entry={entry} disabled={saveError !== null} />
+        <CardMenu
+          controller={controller}
+          entry={entry}
+          disabled={saveError !== null}
+          onSetAside={onSetAside}
+        />
       </div>
       <div
         className="ka-glass ka-study-card ka-card-in flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
@@ -575,6 +582,8 @@ function SessionView({
       state.status === 'break' ||
       state.status === 'resumeOffer',
   );
+
+  const setAside = useCallback(() => addToStreak(null), [addToStreak]);
 
   // Announce only if the undo was really executed and saved.
   const markUndone = (done: boolean): void => {
@@ -739,6 +748,7 @@ function SessionView({
           saveErrorObject={saveErrorObject}
           onAction={() => setUndone(false)}
           onRated={addToStreak}
+          onSetAside={setAside}
           onUndone={markUndone}
         />
       )}

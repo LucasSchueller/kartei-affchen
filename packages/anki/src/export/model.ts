@@ -267,7 +267,7 @@ export function buildExportModel(source: ExportSource, o: BuildOptions): ExportM
       media.set(name, m.id);
       return name;
     },
-    html: (markdown) => fieldHtml(markdown, (id) => ctx.fileName(id)),
+    html: (markdown) => fieldHtml(markdown, (id) => ctx.fileName(id), o.labels),
   };
 
   const notes: ExportNote[] = [];

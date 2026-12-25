@@ -19,7 +19,14 @@ import { ankiGuid, buildExportModel } from './model.js';
 import { countLicensed, readExportSource } from './source.js';
 
 const registry = createRegistry(builtinCardTypes());
-const labels = { sources: 'Quellen', page: 'S.', annotation: 'Anmerkung', keywords: 'Stichworte' };
+const labels = {
+  sources: 'Quellen',
+  page: 'S.',
+  annotation: 'Anmerkung',
+  keywords: 'Stichworte',
+  imageMissing: 'Bild fehlt',
+  audioMissing: 'Audio fehlt',
+};
 const day = { timezone: 'Europe/Berlin', dayStartHour: DEFAULT_USER_SETTINGS.dayStartHour };
 const IMAGE = '0a1b2c3d-0000-5000-8000-000000000001';
 const AUDIO = '0a1b2c3d-0000-5000-8000-000000000002';
@@ -243,6 +250,52 @@ describe('apkg export', () => {
     // Into an empty store the history arrives.
     const fresh = createMemoryStore();
     expect((await importInto(fresh, bundle)).logs.added).toBe(1);
+  });
+
+  it('never turns own card types into plain cards when their export comes back', async () => {
+    const store = createMemoryStore();
+    const deck = await store.decks.create({ name: 'Eigene', parentId: null });
+    const table = await addNote(store, deck.id, 'table', {
+      title: 'Werte',
+      rows: [
+        { id: 'r1', label: 'Puls', value: '60' },
+        { id: 'r2', label: 'SpO2', value: '98' },
+      ],
+      mode: 'perRow',
+    });
+    const sequence = await addNote(store, deck.id, 'sequence', {
+      prompt: 'Reihenfolge',
+      steps: [
+        { id: 'a', text: 'eins' },
+        { id: 'b', text: 'zwei' },
+      ],
+    });
+    const { bundle } = await readBack((await exportApkg(store, true)).bytes);
+    for (const note of [table, sequence]) {
+      // edited since the export, so the content differs in any case
+      await store.notes.update(
+        note.note.id,
+        { tags: ['neu'] },
+        generateCardsChecked(registry.get(note.note.type)!, note.note.fields as never),
+      );
+    }
+    const before = await store.notes.listByDecks([deck.id]);
+    const cards = await store.cards.listByNotes(before.map((n) => n.id));
+    // 'always' is what the import dialog sets for "replace my changes"
+    for (const update of ['ifSourceChanged', 'always'] as const) {
+      const report = await importInto(store, {
+        ...bundle,
+        notes: bundle.notes.map((n) => ({ ...n, update })),
+      });
+      expect(report.notes).toMatchObject({ created: 0, updated: 0 });
+      expect(await store.notes.listByDecks([deck.id])).toEqual(before);
+      expect(await store.cards.listByNotes(before.map((n) => n.id))).toEqual(cards);
+    }
+
+    // Another device without the originals still gets every part.
+    const fresh = createMemoryStore();
+    expect((await importInto(fresh, bundle)).notes.created).toBe(bundle.notes.length);
+    expect(bundle.notes.length).toBeGreaterThanOrEqual(3);
   });
 
   it('exports one deck with its sub-decks and full names', async () => {

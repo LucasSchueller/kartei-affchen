@@ -27,12 +27,12 @@ export function lastReset(cardId: Id, logs: readonly ReviewLog[]): ReviewLog | u
 /**
  * Log that puts a card back to new (ADR 0007): the recomputation only applies reviews after it.
  * It is no review (kind 'reset', not counted for FSRS), so statistics and limits ignore it.
- * `at` is moved behind the newest existing log, so a clock that ran ahead on another device
- * cannot keep an old review alive.
+ * Logs that lie at or after the reset (another device's clock ran ahead) are named in `discards`:
+ * moving the reset behind them instead would swallow real reviews until that moment.
  */
 export function createResetLog(i: ResetLogInput): ReviewLog {
-  let atMs = Date.parse(i.at);
-  for (const l of i.logs) atMs = Math.max(atMs, Date.parse(l.at) + 1);
+  const atMs = Date.parse(i.at);
+  const discards = i.logs.filter((l) => Date.parse(l.at) >= atMs).map((l) => l.id);
   return {
     id: i.id,
     cardId: i.cardId,
@@ -43,9 +43,24 @@ export function createResetLog(i: ResetLogInput): ReviewLog {
     mode: 'scheduled',
     countedForFsrs: false,
     kind: 'reset',
+    ...(discards.length > 0 ? { discards } : {}),
     fsrsBefore: i.before,
     fsrsAfter: initialSchedule(),
     scheduler: i.snapshot,
     deviceId: i.deviceId,
   };
+}
+
+/** Whether a log is void because the card was reset after it (or because the reset names it). */
+export function resetFilter(cardId: Id, logs: readonly ReviewLog[]): (log: ReviewLog) => boolean {
+  const last = lastReset(cardId, logs);
+  if (!last) return () => false;
+  const named = new Set(
+    logs.flatMap((l) =>
+      l.kind === 'reset' && l.cardId.toLowerCase() === cardId.toLowerCase()
+        ? (l.discards ?? [])
+        : [],
+    ),
+  );
+  return (log) => named.has(log.id) || compareLogs(log, last) <= 0;
 }

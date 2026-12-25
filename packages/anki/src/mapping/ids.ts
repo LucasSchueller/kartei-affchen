@@ -16,6 +16,12 @@ export const templateExternalId = (guid: string, ord: number): string => `anki:$
 /** GUIDs our own export derives from a note id (ADR 0021): they lead back to that note. */
 const OWN_EXTERNAL_ID = /^anki:ka~([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
+/** GUID of a further part of a note that the export had to split into one note per card. */
+const OWN_PART = /^anki:ka~([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})~/;
+
+/** Id of the note this one was split from by our own export, if it was. */
+export const splitOriginOf = (externalId: string): Id | undefined => OWN_PART.exec(externalId)?.[1];
+
 /** Local note id from an external id. */
 export const noteIdFor = (externalId: string): Id =>
   OWN_EXTERNAL_ID.exec(externalId)?.[1] ?? uuidv5(externalId, ANKI_NAMESPACE);
