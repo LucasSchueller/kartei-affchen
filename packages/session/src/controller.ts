@@ -179,10 +179,11 @@ export interface SessionController {
   pull(): Promise<void>;
   /** Takes the shown card out for today after repeated failures (`canDismiss`). */
   dismiss(): Promise<void>;
-  /** Pauses the shown card (`suspended`) and takes it out of the session, without a rating. */
-  suspendCurrent(): Promise<void>;
+  /** Pauses the shown card (`suspended`) and takes it out of the session, without a rating.
+   * False if nothing was done, for example while another action is running. */
+  suspendCurrent(): Promise<boolean>;
   /** Buries the shown card until the next study day and takes it out of the session. */
-  buryCurrent(): Promise<void>;
+  buryCurrent(): Promise<boolean>;
   /** What the last successful `undo` took back. */
   getLastUndo(): 'rating' | 'cardAction' | null;
   /** Leaves the break before a failure round. */
@@ -709,8 +710,8 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
   }
 
   /** Suspend or bury the shown card: card field first, then the session event. */
-  async function setAside(action: 'suspend' | 'bury'): Promise<void> {
-    if (!session || state.status !== 'active' || pending) return;
+  async function setAside(action: 'suspend' | 'bury'): Promise<boolean> {
+    if (!session || state.status !== 'active' || pending) return false;
     if (notice === 'removedCard') notice = null;
     const cardId = replay(session).current as Id;
     const atIso = nowIso();
@@ -720,7 +721,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       notice = 'removedCard';
       await persist();
       await present();
-      return;
+      return false;
     }
     const until = action === 'bury' ? nextStudyDayStart(atIso) : undefined;
     const event: SessionEvent = {
@@ -742,6 +743,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
     };
     log.info('card set aside', { cardId, action });
     await commit();
+    return true;
   }
 
   /** Work time over after a rating: the break starts (ADR 0019 section 7). */
@@ -1130,9 +1132,21 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         await present();
       }),
 
-    suspendCurrent: () => exclusive('suspend', () => setAside('suspend')),
+    suspendCurrent: async () => {
+      let accepted = false;
+      await exclusive('suspend', async () => {
+        accepted = await setAside('suspend');
+      });
+      return accepted;
+    },
 
-    buryCurrent: () => exclusive('bury', () => setAside('bury')),
+    buryCurrent: async () => {
+      let accepted = false;
+      await exclusive('bury', async () => {
+        accepted = await setAside('bury');
+      });
+      return accepted;
+    },
 
     getLastUndo: () => lastUndo,
 

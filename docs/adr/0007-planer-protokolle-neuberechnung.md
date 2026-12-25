@@ -59,5 +59,6 @@ Jedes Protokoll wird mit den Einstellungen nachgerechnet, die beim Lernen galten
 ## Nachtrag 2026-12-25: Lernstand zurücksetzen
 
 - `kind: 'reset'` verwirft alle Bewertungen bis einschließlich seiner Position in der Reihenfolge `(at, id)`. Der Verlauf bleibt erhalten, Statistik und Tageslimits zählen den Reset nicht.
-- Der Reset behält seine echte Uhrzeit. Bewertungen mit späterem Zeitpunkt, die beim Zurücksetzen schon da waren (vorgehende Uhr), stehen in `discards`. Den Reset hinter sie zu schieben hätte alle echten Bewertungen bis dahin verschluckt.
+- Der Reset behält seine echte Uhrzeit. Bewertungen mit späterem Zeitpunkt, die beim Zurücksetzen schon da waren (vorgehende Uhr), stehen in `discards`. Den Reset hinter sie zu schieben hätte alle echten Bewertungen bis dahin verschluckt. Ein in `discards` genannter früherer Reset zählt selbst auch nicht mehr.
+- Bekannte Grenze: Setzt ein Gerät mit vorgehender Uhr eine Karte zurück, zählen Bewertungen anderer Geräte erst ab dieser Uhrzeit. Ein weiterer Reset hebt das auf.
 - Ältere App-Versionen speichern den Reset, wenden ihn aber nicht an. Nach dem Update nimmt der lokale Speicher betroffene Karten einmalig in die Neuberechnung auf. Dafür genügt ein Merker, das Datenbankschema bleibt gleich und ein Rollback möglich.

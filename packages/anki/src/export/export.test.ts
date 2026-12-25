@@ -296,6 +296,15 @@ describe('apkg export', () => {
     const fresh = createMemoryStore();
     expect((await importInto(fresh, bundle)).notes.created).toBe(bundle.notes.length);
     expect(bundle.notes.length).toBeGreaterThanOrEqual(3);
+
+    // Deleted in the app stays deleted, for every part.
+    await store.notes.softDelete(table.note.id);
+    await store.notes.softDelete(sequence.note.id);
+    const afterDelete = await importInto(store, bundle);
+    expect(afterDelete.notes).toMatchObject({
+      created: 0,
+      skippedDeleted: bundle.notes.length,
+    });
   });
 
   it('exports one deck with its sub-decks and full names', async () => {

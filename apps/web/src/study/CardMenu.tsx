@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
@@ -50,6 +50,16 @@ export function CardMenu({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
+  const setAside = useCallback(
+    async (action: 'suspend' | 'bury') => {
+      const done = await (action === 'suspend'
+        ? controller.suspendCurrent()
+        : controller.buryCurrent());
+      if (done) onSetAside();
+    },
+    [controller, onSetAside],
+  );
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target;
@@ -61,12 +71,11 @@ export function CardMenu({
       const key = e.key.toLowerCase();
       if (key !== SUSPEND_KEY && key !== BURY_KEY) return;
       e.preventDefault();
-      onSetAside();
-      void (key === SUSPEND_KEY ? controller.suspendCurrent() : controller.buryCurrent());
+      void setAside(key === SUSPEND_KEY ? 'suspend' : 'bury');
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [controller, onSetAside]);
+  }, [controller, setAside]);
 
   return (
     <div
@@ -96,8 +105,7 @@ export function CardMenu({
             disabled={disabled}
             onClick={() => {
               setOpen(false);
-              onSetAside();
-              void controller.suspendCurrent();
+              void setAside('suspend');
             }}
           />
           <MenuItem
@@ -106,8 +114,7 @@ export function CardMenu({
             disabled={disabled}
             onClick={() => {
               setOpen(false);
-              onSetAside();
-              void controller.buryCurrent();
+              void setAside('bury');
             }}
           />
           <Link to="/notes/$noteId" params={{ noteId: entry.note.id }} className="ka-menu__item">

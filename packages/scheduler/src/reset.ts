@@ -14,11 +14,22 @@ export interface ResetLogInput {
   snapshot: SchedulerSnapshot;
 }
 
-/** The newest 'reset' log of a card by (at, id), if there is one. */
+const isResetOf = (cardId: Id, l: ReviewLog): boolean =>
+  l.kind === 'reset' && l.cardId.toLowerCase() === cardId.toLowerCase();
+
+/** Ids of all logs that a reset of the card names. */
+const discardedIds = (cardId: Id, logs: readonly ReviewLog[]): Set<Id> =>
+  new Set(logs.flatMap((l) => (isResetOf(cardId, l) ? (l.discards ?? []) : [])));
+
+/**
+ * The newest 'reset' log of a card by (at, id), if there is one. A reset that a later one names
+ * does not count: stamped by a clock that ran ahead, it would swallow real reviews.
+ */
 export function lastReset(cardId: Id, logs: readonly ReviewLog[]): ReviewLog | undefined {
+  const discarded = discardedIds(cardId, logs);
   let last: ReviewLog | undefined;
   for (const l of logs) {
-    if (l.kind !== 'reset' || l.cardId.toLowerCase() !== cardId.toLowerCase()) continue;
+    if (!isResetOf(cardId, l) || discarded.has(l.id)) continue;
     if (!last || compareLogs(l, last) > 0) last = l;
   }
   return last;
@@ -55,12 +66,6 @@ export function createResetLog(i: ResetLogInput): ReviewLog {
 export function resetFilter(cardId: Id, logs: readonly ReviewLog[]): (log: ReviewLog) => boolean {
   const last = lastReset(cardId, logs);
   if (!last) return () => false;
-  const named = new Set(
-    logs.flatMap((l) =>
-      l.kind === 'reset' && l.cardId.toLowerCase() === cardId.toLowerCase()
-        ? (l.discards ?? [])
-        : [],
-    ),
-  );
+  const named = discardedIds(cardId, logs);
   return (log) => named.has(log.id) || compareLogs(log, last) <= 0;
 }

@@ -334,9 +334,13 @@ export async function applyImport(
       c.notes.skippedInvalid++;
       return;
     }
-    const whole = bn.partOf === undefined ? undefined : live.find((n) => n.id === bn.partOf);
-    if (whole && importMeta(whole)?.ankiModified === undefined) {
-      c.notes.unchanged++;
+    const whole = bn.partOf === undefined ? undefined : ctx.found.find((n) => n.id === bn.partOf);
+    // On another device the first part took the id of the original; then the parts belong together.
+    const wholeIsPart =
+      whole?.externalId !== undefined && !!ext?.startsWith(`${whole.externalId}~`);
+    if (whole && !wholeIsPart) {
+      if (whole.deletedAt !== null) c.notes.skippedDeleted++;
+      else c.notes.unchanged++;
       return;
     }
     seenNoteIds.add(input.id);

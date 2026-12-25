@@ -132,6 +132,7 @@ test('mnemonic: take the letters from the word and uncover them', async ({ page 
   await expect(page.getByTestId('mnemonic-card')).not.toContainText('Osten');
   await page.getByRole('button', { name: 'Alle aufdecken' }).click();
   await expect(rows.nth(1)).toContainText('Osten');
+  await expect(page.getByRole('button', { name: /^Gewusst/ })).toBeVisible();
   await page.keyboard.press('2');
   await rated(page).toBe(1);
   expect(errors).toEqual([]);

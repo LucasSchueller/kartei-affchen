@@ -75,6 +75,13 @@ describe('reset', () => {
     expect(await recomputeSchedule(CARD, [ahead, back, again])).toEqual(again.fsrsAfter);
   });
 
+  it('replaces an earlier reset stamped by a clock that ran ahead', async () => {
+    const ahead = reset([], '2026-12-02T10:00:00.000Z');
+    const back = reset([ahead], '2026-12-01T10:00:00.000Z');
+    const again = await review(initialSchedule(), 3, '2026-12-01T11:00:00.000Z');
+    expect(await recomputeSchedule(CARD, [ahead, back, again])).toEqual(again.fsrsAfter);
+  });
+
   it('is no review for limits, time estimates and error lists', () => {
     const back = reset([], '2026-12-02T10:00:00.000Z');
     expect(effectiveLogs([back])).toEqual([]);

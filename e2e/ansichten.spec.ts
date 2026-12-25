@@ -18,6 +18,7 @@ async function addNote(
   }
   if (options.link) {
     const editor = page.getByTestId('links-editor');
+    await editor.getByText('Neue Verknüpfung').click();
     await editor.getByLabel('Notiz suchen').fill(options.link);
     await editor.getByRole('button', { name: `${options.link} auswählen` }).click();
     await editor.getByRole('button', { name: 'Verknüpfung hinzufügen' }).click();
