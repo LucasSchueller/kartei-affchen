@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-20 · Release `v0.2.0` (M4, M7, M8) ist live gegangen, Workflow grün. Tag `v0.2.0` setzt Lucas, Server-Nachrichten 012 bis 014 gehen an den Server-Koordinator.
+Stand: 2026-12-25 · Gesammelter PR „Fehlende Funktionen“ nach `dev` liegt zur Durchsicht bei Lucas (siehe Journal 2026-12-25). Letzter Release: Release `v0.2.0` (M4, M7, M8) ist live gegangen, Workflow grün. Tag `v0.2.0` setzt Lucas, Server-Nachrichten 012 bis 014 gehen an den Server-Koordinator.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
@@ -12,7 +12,10 @@ Stand: 2026-12-20 · Release `v0.2.0` (M4, M7, M8) ist live gegangen, Workflow g
 * M7 · Sync: **released mit `v0.2.0`**. Manueller Test mit zwei Geräten steht aus (`docs/plan/m7.md` Abschnitt 8).
 * M8 · Lernfunktionen: **released mit `v0.2.0`**. Manueller Test nach `docs/plan/m8.md`, Doku `docs/lernfunktionen.md`.
 
+* M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind im PR vorgezogen. Offen bleiben iOS-App, Abo-Stapel, Lernplan-Ansicht und KI.
+
 ## Als Nächstes
+0. Lucas: PR nach `dev` durchsehen und freigeben, danach Release planen (Docker-Smoke-Test läuft erst dort).
 1. Lucas: Tag `v0.2.0` auf `9fd56c5` setzen und `/gesund` auf Version 0.2.0 prüfen.
 2. Lucas: Nachrichten 012, 013 und 014 an den Server-Koordinator weitergeben (Proxy für tus/Medien, Google-Secrets, Migration).
 3. Manuelle Tests M7 (zwei Geräte, Flugmodus) und M8 (Passkeys, Google, Planung, Prüfungen).

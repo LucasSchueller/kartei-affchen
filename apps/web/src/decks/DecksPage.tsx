@@ -158,9 +158,9 @@ export function DecksPage() {
       </div>
       <BackupReminder />
       <TodayPlan />
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xl font-semibold">{t('deck.title')}</h3>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 whitespace-nowrap">
           {roots.length > 0 && (
             <Link to="/karten" className="ka-link ka-btn-text">
               {t('browser.open')}
