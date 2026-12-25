@@ -1,13 +1,18 @@
 import { useState } from 'react';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { buildDeckTree, compareByPosition, descendantIds, reorder, type Note } from '@kartei/core';
 import { parseFields } from '@kartei/card-types';
+import { deckCounts, loadStudyContext } from '@kartei/session';
+import { Icon, deckStyleVars } from '@kartei/ui';
+import { ModalScrim } from '../a11y/ModalScrim';
+import { ExportDialog } from '../data/ExportDialog';
 import { cardTypeRegistry } from '../card-types/registry';
 import { NoteList, type NoteItem } from './NoteList';
 import { useStore } from '../store/StoreProvider';
 import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
+import { Mascot } from '../theme/mascot';
 import { LinkedFrom } from '../links/LinkedFrom';
 import { DeckSettingsPanel } from '../presets/DeckSettingsPanel';
 import { ExamHint } from '../exams/ExamHint';
@@ -22,11 +27,19 @@ export function summaryOf(note: Note): string | undefined {
   }
 }
 
-/** Card list of a deck (optionally with its sub-decks) with a summary per note. */
+const TABS = [
+  { tab: undefined, label: 'deck.tabCards' },
+  { tab: 'einstellungen', label: 'deck.tabSettings' },
+] as const;
+
+/** Deck page: study, share, the card list and the learning settings in a second view. */
 export function DeckPage() {
   const { t } = useTranslation();
   const store = useStore();
   const { deckId } = useParams({ from: '/decks/$deckId' });
+  const { tab } = useSearch({ from: '/decks/$deckId' });
+  const [sorting, setSorting] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [withChildren, setWithChildren] = useState(true);
   const [deleting, setDeleting] = useState<Note | null>(null);
   const [error, setError] = useState(false);
@@ -35,14 +48,28 @@ export function DeckPage() {
     async (s) => {
       const decks = await s.decks.list();
       const deck = decks.find((d) => d.id === deckId);
-      if (!deck) return { deck: undefined, names: new Map<string, string>(), notes: [], cards: [] };
+      if (!deck)
+        return {
+          deck: undefined,
+          names: new Map<string, string>(),
+          notes: [],
+          cards: [],
+          hasChildren: false,
+        };
       const ids = withChildren ? descendantIds(buildDeckTree(decks), deckId) : [deckId];
       const notes = await s.notes.listByDecks(ids);
       const cards = await s.cards.listByNotes(notes.map((n) => n.id));
-      return { deck, names: new Map(decks.map((d) => [d.id, d.name])), notes, cards };
+      const hasChildren = decks.some((d) => d.parentId === deckId);
+      return { deck, names: new Map(decks.map((d) => [d.id, d.name])), notes, cards, hasChildren };
     },
     [deckId, withChildren],
   );
+
+  const counts = useLive(
+    async (s) => deckCounts(await loadStudyContext(s, new Date())).get(deckId),
+    [deckId],
+  );
+  const count = counts.status === 'ready' ? counts.value : undefined;
 
   async function confirmDelete() {
     const note = deleting;
@@ -96,82 +123,167 @@ export function DeckPage() {
     }
   }
 
+  const canStudy = items.length > 0 || data?.hasChildren === true;
+
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-5">
       <Link to="/decks" className="ka-link">
         {t('common.back')}
       </Link>
       {data && !data.deck && <p>{t('deck.notFound')}</p>}
       {data?.deck && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-2xl font-semibold">{data.deck.name}</h2>
-            <div className="flex gap-2">
-              <Link
-                to="/decks/$deckId/notes/new"
-                params={{ deckId }}
-                className="ka-btn ka-btn--primary"
-              >
-                {t('note.new')}
-              </Link>
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className={`ka-deck-dot flex size-12 items-center justify-center ${data.deck.color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
+              style={data.deck.color ? deckStyleVars(data.deck.color) : undefined}
+            >
+              {data.deck.icon ?? <Icon name="stacks" />}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <h2 className="text-2xl font-semibold break-words">{data.deck.name}</h2>
+              {count && (
+                <p className="text-sm text-muted" data-testid="deck-page-counts">
+                  {t('study.counts', { due: count.due, new: count.new })}
+                </p>
+              )}
             </div>
           </div>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={withChildren}
-              onChange={(e) => setWithChildren(e.target.checked)}
-            />
-            {t('note.withChildren')}
-          </label>
-          {error && (
-            <p role="alert" className="ka-notice ka-notice--error text-danger">
-              {t('note.saveError')}
-            </p>
+          <div className="flex flex-wrap gap-2">
+            {canStudy && (
+              <Link to="/study/$deckId" params={{ deckId }} className="ka-btn ka-btn--primary">
+                <Icon name="play" size={16} />
+                {t('study.start')}
+              </Link>
+            )}
+            <Link
+              to="/decks/$deckId/notes/new"
+              params={{ deckId }}
+              className={`ka-btn ${items.length > 0 ? 'ka-btn--secondary' : 'ka-btn--primary'}`}
+            >
+              <Icon name="plus" size={16} />
+              {t('note.new')}
+            </Link>
+            <button
+              type="button"
+              aria-label={t('deck.share')}
+              className="ka-btn ka-btn--secondary px-3 sm:px-5"
+              onClick={() => setSharing(true)}
+            >
+              <Icon name="share" size={16} />
+              {/* Icon only on phones, so all three actions fit in one row. */}
+              <span className="hidden sm:inline">{t('deck.share')}</span>
+            </button>
+          </div>
+          <nav aria-label={t('deck.tabs')} className="ka-tabs">
+            {/* Links, so the back button and a reload keep the view. */}
+            {TABS.map((item) => (
+              <Link
+                key={item.label}
+                to="/decks/$deckId"
+                params={{ deckId }}
+                search={item.tab ? { tab: item.tab } : {}}
+                activeOptions={{ exact: true, includeSearch: true }}
+                replace
+                className="ka-tab"
+              >
+                {t(item.label)}
+              </Link>
+            ))}
+          </nav>
+          {tab === 'einstellungen' ? (
+            <DeckSettingsPanel deckId={deckId} />
+          ) : (
+            <>
+              <ExamHint deckId={deckId} />
+              {data.hasChildren && (
+                <label className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={withChildren}
+                    onChange={(e) => setWithChildren(e.target.checked)}
+                    className="size-5 accent-[var(--ka-primary)]"
+                  />
+                  {t('note.withChildren')}
+                </label>
+              )}
+              {error && (
+                <p role="alert" className="ka-notice ka-notice--error text-danger">
+                  {t('note.saveError')}
+                </p>
+              )}
+              {items.length === 0 && (
+                <div className="ka-glass flex flex-col items-center gap-2 px-5 py-6 text-center">
+                  <Mascot mood="curious" size={120} label={t('aeffchen.curious')} />
+                  <p>{t('note.empty')}</p>
+                  <p className="text-sm text-muted">{t('note.emptyHint')}</p>
+                </div>
+              )}
+              {items.length > 1 && (
+                <button
+                  type="button"
+                  aria-pressed={sorting}
+                  onClick={() => setSorting((v) => !v)}
+                  className="ka-link ka-btn-text self-end"
+                >
+                  {t(sorting ? 'note.sortDone' : 'note.sort')}
+                </button>
+              )}
+              {items.length > 0 && (
+                <NoteList
+                  items={items}
+                  deckId={deckId}
+                  names={data.names}
+                  sorting={sorting}
+                  onMove={(id, index) => void moveNote(id, index)}
+                  onDelete={setDeleting}
+                />
+              )}
+              <LinkedFrom deckId={deckId} />
+            </>
           )}
-          <ExamHint deckId={deckId} />
-          <DeckSettingsPanel deckId={deckId} />
-          <LinkedFrom deckId={deckId} />
-          {items.length === 0 && <p>{t('note.empty')}</p>}
-          {items.length > 0 && (
-            <NoteList
-              items={items}
-              deckId={deckId}
-              names={data.names}
-              onMove={(id, index) => void moveNote(id, index)}
-              onDelete={setDeleting}
-            />
+          {sharing && (
+            <ModalScrim onClose={() => setSharing(false)}>
+              <ExportDialog
+                decks={[data.deck]}
+                fixedDeck={data.deck}
+                onClose={() => setSharing(false)}
+              />
+            </ModalScrim>
           )}
         </>
       )}
       {deleting && (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="note-delete-title"
-          className="ka-dialog max-w-none"
-        >
-          <h3 id="note-delete-title" className="font-semibold">
-            {t('note.deleteTitle')}
-          </h3>
-          <p>{t('note.deleteBody')}</p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => void confirmDelete()}
-              className="ka-btn ka-btn--danger"
-            >
-              {t('note.deleteConfirm')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeleting(null)}
-              className="ka-btn ka-btn--secondary"
-            >
-              {t('common.cancel')}
-            </button>
+        <ModalScrim onClose={() => setDeleting(null)}>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="note-delete-title"
+            className="ka-dialog"
+          >
+            <h3 id="note-delete-title" className="font-semibold">
+              {t('note.deleteTitle')}
+            </h3>
+            <p>{t('note.deleteBody')}</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => void confirmDelete()}
+                className="ka-btn ka-btn--danger"
+              >
+                {t('note.deleteConfirm')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleting(null)}
+                className="ka-btn ka-btn--secondary"
+              >
+                {t('common.cancel')}
+              </button>
+            </div>
           </div>
-        </div>
+        </ModalScrim>
       )}
     </section>
   );

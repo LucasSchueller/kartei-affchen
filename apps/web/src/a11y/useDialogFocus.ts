@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -14,8 +14,11 @@ function focusables(root: HTMLElement): HTMLElement[] {
  */
 export function useDialogFocus() {
   const ref = useRef<HTMLDivElement>(null);
+  // Read while rendering: an `autoFocus` inside the dialog has moved the focus before effects run.
+  const [previous] = useState(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
   useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const root = ref.current;
     if (root) {
       const first = root.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(root)[0];
@@ -28,7 +31,7 @@ export function useDialogFocus() {
     return () => {
       if (previous?.isConnected) previous.focus();
     };
-  }, []);
+  }, [previous]);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Tab' || !ref.current) return;
     const items = focusables(ref.current);

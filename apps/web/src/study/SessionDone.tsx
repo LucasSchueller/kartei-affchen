@@ -1,0 +1,116 @@
+import type { CSSProperties, ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import type { Id } from '@kartei/core';
+import { Mascot } from '../theme/mascot';
+import { STREAK_FROM } from './streak';
+
+const CONFETTI = Array.from({ length: 28 }, (_, i) => ({
+  '--ka-confetti-x': `${(i * 37) % 100}%`,
+  '--ka-confetti-drift': `${((i * 53) % 60) - 30}px`,
+  '--ka-confetti-delay': `${(i * 71) % 500}ms`,
+  '--ka-confetti-turn': `${180 + ((i * 97) % 540)}deg`,
+}));
+
+/** Falls once over the card; pure decoration, hidden when motion is reduced. */
+function Confetti() {
+  return (
+    <span aria-hidden="true" className="ka-confetti" data-testid="confetti">
+      {CONFETTI.map((style, i) => (
+        <span key={i} data-tone={i % 4} style={style as CSSProperties} />
+      ))}
+    </span>
+  );
+}
+
+export interface SessionDoneProps {
+  deckId: Id;
+  rated: number;
+  failed: number;
+  /** Stopped by the user before the first rating, although cards are left. */
+  stopped: boolean;
+  bestStreak: number;
+  /** What this session studied; decides which next steps make sense. */
+  selection: 'all' | 'mistakes' | undefined;
+  /** Notices and save errors of the session. */
+  children?: ReactNode;
+  undo: ReactNode;
+}
+
+/** End of a session: a short celebration and a clear next step. */
+export function SessionDone({
+  deckId,
+  rated,
+  failed,
+  stopped,
+  bestStreak,
+  selection,
+  children,
+  undo,
+}: SessionDoneProps) {
+  const { t } = useTranslation();
+  const studied = rated !== 0;
+  return (
+    <div className="ka-glass ka-pop-in relative flex flex-col items-center gap-3 px-5 py-6 text-center">
+      {studied && <Confetti />}
+      <div role="status" className="flex flex-col items-center gap-2">
+        {studied ? (
+          <Mascot
+            mood="celebrate"
+            size={150}
+            label={t('aeffchen.celebrate')}
+            className="ka-aeffchen--jump"
+          />
+        ) : (
+          <Mascot
+            mood="rest"
+            size={150}
+            label={t('aeffchen.rest')}
+            className="ka-aeffchen--breathe"
+          />
+        )}
+        <h3 className="text-[32px] leading-tight font-semibold">
+          {t(studied ? 'study.doneTitle' : stopped ? 'study.stoppedTitle' : 'study.emptyTitle')}
+        </h3>
+        <p>
+          {studied
+            ? t('study.doneBody', { count: rated })
+            : t(stopped ? 'study.stoppedBody' : 'study.nothingDue')}
+        </p>
+        {failed > 0 && <p>{t('study.failedCount', { count: failed })}</p>}
+        {bestStreak >= STREAK_FROM && (
+          <p className="ka-pill" data-testid="best-streak">
+            {t('study.bestStreak', { count: bestStreak })}
+          </p>
+        )}
+      </div>
+      {children}
+      <div className="flex flex-wrap justify-center gap-2">
+        <Link to="/decks" className="ka-btn ka-btn--primary">
+          {t('study.backToDecks')}
+        </Link>
+        {failed > 0 && selection !== 'mistakes' && (
+          <Link
+            to="/study/$deckId"
+            params={{ deckId }}
+            search={{ selection: 'mistakes' }}
+            className="ka-btn ka-btn--secondary"
+          >
+            {t('study.practiceMistakes')}
+          </Link>
+        )}
+        {!studied && !stopped && selection !== 'all' && (
+          <Link
+            to="/study/$deckId"
+            params={{ deckId }}
+            search={{ selection: 'all' }}
+            className="ka-btn ka-btn--secondary"
+          >
+            {t('study.practiceAll')}
+          </Link>
+        )}
+      </div>
+      {undo}
+    </div>
+  );
+}

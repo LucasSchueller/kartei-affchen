@@ -6,6 +6,7 @@ import { AccountSection } from '../account/AccountSection';
 import { StoragePersistence } from '../offline/StoragePersistence';
 import { SyncSection } from '../sync/SyncSection';
 import { MascotToggle } from '../theme/mascot';
+import { MotionToggle } from '../theme/motion';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
 /** Device-local settings, the backup, and the entry points to presets and the error report. */
@@ -23,9 +24,9 @@ export function SettingsPage() {
           <h3 className="font-medium">{t('settings.mascot')}</h3>
           <MascotToggle />
         </div>
+        <MotionToggle />
         <StoragePersistence />
       </div>
-      <CustomLinkKinds />
       <AccountSection />
       <SyncSection />
       <h3 className="text-lg font-semibold">{t('settings.more')}</h3>
@@ -78,6 +79,7 @@ export function SettingsPage() {
           </Link>
         </li>
       </ul>
+      <CustomLinkKinds />
       <h3 className="text-lg font-semibold">{t('settings.legal')}</h3>
       <ul className="flex flex-col gap-2">
         {(['impressum', 'datenschutz'] as const).map((page) => (

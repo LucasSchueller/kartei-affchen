@@ -14,8 +14,9 @@ export interface AeffchenProps {
 }
 
 /**
- * The monkey on its cloud. Flat artwork without outlines, always static: it never animates, so it
- * is safe next to a card being studied and under `prefers-reduced-motion`.
+ * The monkey on its cloud. Flat artwork without outlines, static by default, so it is safe next to
+ * a card being studied. Between cards and at the end callers may add `ka-aeffchen--jump` or
+ * `ka-aeffchen--breathe`; both stop under `prefers-reduced-motion`.
  */
 export function Aeffchen({ mood, size = 116, label, className }: AeffchenProps) {
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };

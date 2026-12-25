@@ -114,7 +114,7 @@ describe('sign in', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     // The rest of the settings and the navigation to the decks are untouched.
     expect(screen.getByRole('link', { name: 'Stapel' })).toBeInTheDocument();
-    expect(screen.getByText('Presets')).toBeInTheDocument();
+    expect(screen.getByText('Lernvorlagen')).toBeInTheDocument();
   });
 
   it('offers no dead entry while the server has no accounts: no section, routes lead to settings', async () => {
@@ -132,7 +132,7 @@ describe('sign in', () => {
   it('hides the entry too when the server is unreachable and never offered accounts', async () => {
     const { fetchFn } = fakeServer(null);
     await renderAt('/einstellungen', fetchFn);
-    expect(await screen.findByText('Presets')).toBeInTheDocument();
+    expect(await screen.findByText('Lernvorlagen')).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText(/Anmelden/)).not.toBeInTheDocument();
   });

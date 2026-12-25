@@ -41,6 +41,7 @@ test('create a card, edit it and see it in the list (offline-first, survives rel
   await page.getByRole('button', { name: 'Speichern' }).click();
   const rows = page.getByTestId('note-list').getByRole('listitem');
   await expect(rows.nth(1)).toContainText('Zweite Karte');
+  await page.getByRole('button', { name: 'Sortieren' }).click();
   await page.getByRole('button', { name: 'Zweite Karte nach oben' }).click();
   await expect(rows.nth(0)).toContainText('Zweite Karte');
 

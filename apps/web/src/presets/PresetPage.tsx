@@ -6,7 +6,7 @@ import { useStore } from '../store/StoreProvider';
 import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
-import { FIELDS, GROUPS } from './settingsMeta';
+import { SettingGroups } from './SettingGroups';
 
 /** All settings of one preset, grouped; valid values are saved immediately. */
 export function PresetPage() {
@@ -48,6 +48,9 @@ export function PresetPage() {
     void run(() => store.presets.update(presetId, { settings }));
   }
 
+  const stored: Record<string, unknown> = preset ? definedOnly(preset.settings) : {};
+  const values = { ...DEFAULT_SETTINGS, ...stored };
+
   return (
     <section className="flex flex-col gap-4">
       <Link to="/presets" className="ka-link">
@@ -62,7 +65,7 @@ export function PresetPage() {
               {t('presets.saveError')}
             </p>
           )}
-          <form onSubmit={rename} className="flex items-end gap-2">
+          <form onSubmit={rename} className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1">
               <span>{t('presets.name')}</span>
               <input
@@ -86,28 +89,18 @@ export function PresetPage() {
             </p>
           )}
           <p className="text-secondary">{t('presets.unsetHint')}</p>
-          {GROUPS.map((group) => {
-            const values: PresetSettings = {
-              ...DEFAULT_SETTINGS,
-              ...definedOnly(preset.settings),
-            };
-            const fields = FIELDS.filter(
-              (f) => f.group === group && (!f.visible || f.visible(values)),
-            );
-            return (
-              <fieldset key={group} className="flex flex-col">
-                <legend className="text-lg font-semibold">{t(`presets.group.${group}`)}</legend>
-                {fields.map((def) => (
-                  <SettingField
-                    key={def.key}
-                    def={def}
-                    value={(values as Record<string, unknown>)[def.key]}
-                    onCommit={(v) => commit(def.key, v)}
-                  />
-                ))}
-              </fieldset>
-            );
-          })}
+          <SettingGroups
+            values={values}
+            changed={(key) => stored[key] !== undefined}
+            renderField={(def) => (
+              <SettingField
+                key={def.key}
+                def={def}
+                value={(values as Record<string, unknown>)[def.key]}
+                onCommit={(v) => commit(def.key, v)}
+              />
+            )}
+          />
         </>
       )}
     </section>

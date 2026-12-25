@@ -13,9 +13,11 @@ import { AppRouter, createAppRouter } from './router';
 import { StoreProvider } from './store/StoreProvider';
 import { SyncProvider } from './sync/SyncProvider';
 import { initTheme } from './theme/ThemeToggle';
+import { initMotion } from './theme/motion';
 import './styles.css';
 
 initTheme();
+initMotion();
 installGlobalHandlers();
 const router = createAppRouter();
 

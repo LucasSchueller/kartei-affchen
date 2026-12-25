@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { Preset } from '@kartei/core';
+import { ModalScrim } from '../a11y/ModalScrim';
 import { useStore } from '../store/StoreProvider';
 import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
@@ -104,34 +105,36 @@ export function PresetsPage() {
         </ul>
       )}
       {deleting && (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="preset-delete-title"
-          className="ka-dialog max-w-none"
-        >
-          <h3 id="preset-delete-title" className="text-lg font-semibold">
-            {t('presets.deleteTitle', { name: deleting.name })}
-          </h3>
-          <p>{t('presets.deleteBody')}</p>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setDeleting(null)}
-              className="ka-btn ka-btn--secondary"
-            >
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              onClick={() => confirmDelete(deleting)}
-              className="ka-btn ka-btn--danger"
-            >
-              {t('presets.deleteConfirm')}
-            </button>
+        <ModalScrim onClose={() => setDeleting(null)}>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="preset-delete-title"
+            className="ka-dialog"
+          >
+            <h3 id="preset-delete-title" className="text-lg font-semibold">
+              {t('presets.deleteTitle', { name: deleting.name })}
+            </h3>
+            <p>{t('presets.deleteBody')}</p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setDeleting(null)}
+                className="ka-btn ka-btn--secondary"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => confirmDelete(deleting)}
+                className="ka-btn ka-btn--danger"
+              >
+                {t('presets.deleteConfirm')}
+              </button>
+            </div>
           </div>
-        </div>
+        </ModalScrim>
       )}
     </section>
   );

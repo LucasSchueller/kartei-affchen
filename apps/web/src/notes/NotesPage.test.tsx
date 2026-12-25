@@ -251,6 +251,7 @@ describe('note order', () => {
     await screen.findByTestId('note-list');
     expect(titles()).toEqual(['A', 'B', 'C']);
 
+    await user.click(screen.getByRole('button', { name: 'Sortieren' }));
     const button = screen.getByRole('button', { name: 'C nach oben' });
     button.focus();
     await user.keyboard('{Enter}');

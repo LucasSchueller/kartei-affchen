@@ -342,7 +342,7 @@ describe('glossary pages and tool', () => {
   it('offers the glossaries as a preset setting', async () => {
     const preset = await store.presets.create({ name: 'Mit Glossar', settings: {} });
     const user = await renderApp(`/presets/${preset.id}`);
-    const group = await screen.findByRole('group', { name: 'Glossare dieses Presets' });
+    const group = await screen.findByRole('group', { name: 'Verwendete Glossare' });
     await user.click(await within(group).findByRole('checkbox', { name: 'Klinik' }));
     await waitFor(async () =>
       expect((await store.presets.get(preset.id))?.settings.glossaryIds).toEqual([glossary.id]),

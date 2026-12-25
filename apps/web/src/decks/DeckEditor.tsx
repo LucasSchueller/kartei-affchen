@@ -59,7 +59,7 @@ export function DeckEditor({ mode, initial, onSubmit, onCancel }: DeckEditorProp
       aria-modal="true"
       aria-labelledby="deck-editor-title"
       onSubmit={submit}
-      className="ka-dialog max-w-none"
+      className="ka-dialog"
     >
       <h2 id="deck-editor-title" className="text-lg font-semibold">
         {title}
