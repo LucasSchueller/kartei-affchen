@@ -105,6 +105,9 @@ importers:
       '@kartei/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kartei/csv':
+        specifier: workspace:*
+        version: link:../../packages/csv
       '@kartei/format':
         specifier: workspace:*
         version: link:../../packages/format
@@ -353,6 +356,31 @@ importers:
       fast-check:
         specifier: ^4.11.0
         version: 4.11.0
+
+  packages/csv:
+    dependencies:
+      '@kartei/card-types':
+        specifier: workspace:*
+        version: link:../card-types
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kartei/format':
+        specifier: workspace:*
+        version: link:../format
+      uuid:
+        specifier: ^14.0.3
+        version: 14.0.3
+    devDependencies:
+      '@kartei/content':
+        specifier: workspace:*
+        version: link:../content
+      '@kartei/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
 
   packages/db:
     dependencies:

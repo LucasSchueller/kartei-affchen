@@ -13,8 +13,12 @@ export const noteExternalId = (guid: string): string => `anki:${guid}`;
 /** External id of one template of a note that goes the fallback way (ADR 0015 section 4). */
 export const templateExternalId = (guid: string, ord: number): string => `anki:${guid}:t${ord}`;
 
+/** GUIDs our own export derives from a note id (ADR 0021): they lead back to that note. */
+const OWN_EXTERNAL_ID = /^anki:ka~([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
 /** Local note id from an external id. */
-export const noteIdFor = (externalId: string): Id => uuidv5(externalId, ANKI_NAMESPACE);
+export const noteIdFor = (externalId: string): Id =>
+  OWN_EXTERNAL_ID.exec(externalId)?.[1] ?? uuidv5(externalId, ANKI_NAMESPACE);
 
 /** Local deck id of an Anki deck (the default deck and missing parents go by name). */
 export const deckIdFor = (ankiDeckId: number): Id =>

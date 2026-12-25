@@ -21,6 +21,7 @@
     "@kartei/card-types": "workspace:*",
     "@kartei/content": "workspace:*",
     "@kartei/core": "workspace:*",
+    "@kartei/csv": "workspace:*",
     "@kartei/format": "workspace:*",
     "@kartei/glossary": "workspace:*",
     "@kartei/log": "workspace:*",
