@@ -12,10 +12,12 @@ import { setupPwa, type PwaHandle } from './pwa';
 import { AppRouter, createAppRouter } from './router';
 import { StoreProvider } from './store/StoreProvider';
 import { SyncProvider } from './sync/SyncProvider';
+import { initReading } from './theme/reading';
 import { initTheme } from './theme/ThemeToggle';
 import './styles.css';
 
 initTheme();
+initReading();
 installGlobalHandlers();
 const router = createAppRouter();
 

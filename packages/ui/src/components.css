@@ -3,6 +3,20 @@
  * no literal colours. Text sizes follow the canvas scale (minimum 11 px, touch targets 44 px).
  */
 @layer components {
+  /* Card content (`.ka-reading`, concept 4.10). Only non-default choices change anything, so the
+   * layout stays as designed with "normal". */
+  :root[data-text-size] .ka-reading.markdown,
+  :root[data-text-size] .ka-reading .markdown {
+    font-size: calc(1em * var(--ka-reading-scale));
+  }
+  :root[data-text-size] .ka-reading .markdown .markdown {
+    font-size: 1em;
+  }
+  :root[data-line-spacing] .ka-reading .markdown,
+  :root[data-line-spacing] .ka-reading .markdown :is(p, li, td, th, blockquote) {
+    line-height: var(--ka-reading-line-height);
+  }
+
   .ka-focusable,
   .ka-btn,
   .ka-input,

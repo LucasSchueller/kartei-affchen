@@ -108,7 +108,7 @@ function CardStageBody({
   }
   const { Review, fields, ref, faces } = resolved;
   return (
-    <NoteRefPreview className="flex flex-col gap-6">
+    <NoteRefPreview className="ka-reading flex flex-col gap-6">
       {Review ? (
         <div className="flex flex-col gap-4" data-testid="study-card">
           <Review
