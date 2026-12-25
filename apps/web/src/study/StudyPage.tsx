@@ -27,6 +27,7 @@ import { linkedCardsFor } from '../links/data';
 import { useLive } from '../store/useLive';
 import type { RevealDetail } from '../card-types/types';
 import { CardStage } from './CardStage';
+import { CardMenu, LeechHint } from './CardMenu';
 import { recommendedValue, resolveCard } from './resolveCard';
 import { formatInterval } from './interval';
 import { useReportStudyRunning } from '../offline/studyGate';
@@ -423,6 +424,7 @@ function ActiveSession({
       <div className="flex items-center justify-between gap-3">
         <Progress state={state} />
         <Mascot mood="focus" size={32} />
+        <CardMenu controller={controller} entry={entry} disabled={saveError !== null} />
       </div>
       <div
         className="ka-glass ka-study-card flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
@@ -438,6 +440,7 @@ function ActiveSession({
           onFailedSubItemsChange={onFailedSubItemsChange}
         />
       </div>
+      {state.revealed && <LeechHint entry={entry} />}
       <Notice notice={state.notice} />
       {saveErrorObject && (
         <ErrorPanel
@@ -570,7 +573,9 @@ function SessionView({
     <>
       {/* Always mounted so screen readers announce the text when it appears. */}
       <p role="status" aria-live="polite" className="text-sm text-muted">
-        {undone ? t('study.undone') : ''}
+        {undone
+          ? t(controller.getLastUndo() === 'cardAction' ? 'study.cardMenu.undone' : 'study.undone')
+          : ''}
       </p>
       <PomodoroClock controller={controller} />
       <GentleEnd controller={controller} />

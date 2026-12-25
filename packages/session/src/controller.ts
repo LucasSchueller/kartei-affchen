@@ -1,5 +1,6 @@
 import {
   KarteiError,
+  archivedDeckIds,
   cardIdFor,
   isKarteiError,
   newId,
@@ -178,6 +179,12 @@ export interface SessionController {
   pull(): Promise<void>;
   /** Takes the shown card out for today after repeated failures (`canDismiss`). */
   dismiss(): Promise<void>;
+  /** Pauses the shown card (`suspended`) and takes it out of the session, without a rating. */
+  suspendCurrent(): Promise<void>;
+  /** Buries the shown card until the next study day and takes it out of the session. */
+  buryCurrent(): Promise<void>;
+  /** What the last successful `undo` took back. */
+  getLastUndo(): 'rating' | 'cardAction' | null;
   /** Leaves the break before a failure round. */
   continueRound(): Promise<void>;
   end(): Promise<void>;
@@ -190,16 +197,30 @@ export interface SessionController {
   dispose(): void;
 }
 
-/** A log that is written but not yet fully applied; retried with the same log id. */
+type CardPatch = Parameters<KarteiStore['cards']['update']>[1];
+
+interface CardWrite {
+  cardId: Id;
+  patch: CardPatch;
+}
+
+/** A save that is not yet fully applied; retried with the same log id and card values. */
 interface Pending {
-  kind: 'rate' | 'undo';
-  log: ReviewLog;
-  before: CardSchedule;
-  after: CardSchedule;
-  /** Only counted ratings change the card state; others skip the compare-and-set repair. */
-  touchesSchedule: boolean;
-  /** record: log not stored yet; recompute: log stored, state must be recomputed; apply: done. */
-  stage: 'record' | 'recompute' | 'apply';
+  kind: 'rate' | 'undo' | 'cardAction';
+  /** Review or undo log; absent for suspend/bury, which write no log. */
+  entry?: {
+    log: ReviewLog;
+    before: CardSchedule;
+    after: CardSchedule;
+    /** Only counted ratings change the card state; others skip the compare-and-set repair. */
+    touchesSchedule: boolean;
+  };
+  /** Card fields written after the log (suspend, bury and their undo). */
+  writes: CardWrite[];
+  /** The card the action is about; a missing card here removes it from the session. */
+  cardId: Id;
+  /** record: log not stored yet; recompute: log stored, state must be recomputed; then writes. */
+  stage: 'record' | 'recompute' | 'write';
   gone: boolean;
   apply: (s: Session, gone: boolean) => Session;
 }
@@ -283,6 +304,7 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
   let session: Session | null = null;
   let meta: SessionMeta | null = null;
   let pending: Pending | null = null;
+  let lastUndo: 'rating' | 'cardAction' | null = null;
   let saveError: ErrorCode | null = null;
   let notice: SessionNotice | null = null;
   let view: { entry: StudyEntry; buttons: readonly RatingButton[]; revealed: boolean } | null =
@@ -624,6 +646,8 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         if (known.has(id)) continue;
         const card = await store.cards.get(id);
         if (!card || card.suspended) continue;
+        const deckId = ctx?.notes.find((n) => n.id === card.noteId)?.deckId;
+        if (ctx && deckId !== undefined && archivedDeckIds(ctx.decks).has(deckId)) continue;
         known.add(id);
         out.push(id);
       }
@@ -632,6 +656,92 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       log.warn('linked cards not loaded', { cardId, code: toKarteiError(e).code, err: e });
       return [];
     }
+  }
+
+  /** Start of the study day after `at`. */
+  function nextStudyDayStart(atIso: IsoDateTime): IsoDateTime {
+    const opts = dayFrame();
+    return studyDayStart(nextDay(studyDay(atIso, opts)), opts);
+  }
+
+  /**
+   * Related cards to bury with this first counted rating (`buryRelated`, only selection `due`):
+   * same note, not rated in this session, not suspended, buried or in a learning step.
+   */
+  async function relatedOf(card: Card, s: SessionState, atIso: IsoDateTime): Promise<Id[]> {
+    try {
+      const now = Date.parse(atIso);
+      return (await store.cards.listByNotes([card.noteId]))
+        .filter(
+          (c) =>
+            c.id !== card.id &&
+            !c.deletedAt &&
+            !c.suspended &&
+            !(c.buriedUntil !== undefined && Date.parse(c.buriedUntil) > now) &&
+            c.schedule.state !== 1 &&
+            c.schedule.state !== 3 &&
+            s.attempts[c.id] === undefined,
+        )
+        .map((c) => c.id);
+    } catch (e) {
+      log.warn('related cards not loaded', {
+        cardId: card.id,
+        code: toKarteiError(e).code,
+        err: e,
+      });
+      return [];
+    }
+  }
+
+  /** Writes that lift a bury again; cards changed since (another value) are left alone. */
+  async function unburyWrites(
+    ids: readonly Id[],
+    until: IsoDateTime,
+    previous?: IsoDateTime,
+  ): Promise<CardWrite[]> {
+    const out: CardWrite[] = [];
+    for (const cardId of ids) {
+      const card = await store.cards.get(cardId);
+      if (card?.buriedUntil !== until) continue;
+      out.push({ cardId, patch: { buriedUntil: previous } });
+    }
+    return out;
+  }
+
+  /** Suspend or bury the shown card: card field first, then the session event. */
+  async function setAside(action: 'suspend' | 'bury'): Promise<void> {
+    if (!session || state.status !== 'active' || pending) return;
+    if (notice === 'removedCard') notice = null;
+    const cardId = replay(session).current as Id;
+    const atIso = nowIso();
+    const card = await store.cards.get(cardId);
+    if (!card) {
+      session = dispatch(session, { type: 'remove', cardIds: [cardId], at: atIso });
+      notice = 'removedCard';
+      await persist();
+      await present();
+      return;
+    }
+    const until = action === 'bury' ? nextStudyDayStart(atIso) : undefined;
+    const event: SessionEvent = {
+      type: 'setAside',
+      cardId,
+      at: atIso,
+      action,
+      ...(until ? { until } : {}),
+      ...(until && card.buriedUntil ? { previousBuriedUntil: card.buriedUntil } : {}),
+    };
+    pending = {
+      kind: 'cardAction',
+      cardId,
+      writes: [{ cardId, patch: until ? { buriedUntil: until } : { suspended: true } }],
+      stage: 'write',
+      gone: false,
+      apply: (cur, gone) =>
+        dispatch(cur, gone ? { type: 'remove', cardIds: [cardId], at: atIso } : event),
+    };
+    log.info('card set aside', { cardId, action });
+    await commit();
   }
 
   /** Work time over after a rating: the break starts (ADR 0019 section 7). */
@@ -654,35 +764,49 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
   async function commitPending(): Promise<boolean> {
     const p = pending;
     if (!p || !session) return true;
+    const missing = (e: unknown): boolean =>
+      isKarteiError(e) && (e.code === 'not_found' || e.code === 'gone');
     try {
+      const entry = p.entry;
       if (p.stage === 'record') {
-        const r = await store.reviews.record(p.log, p.after, p.before);
-        if (r === 'gone') p.gone = true;
-        p.stage = r === 'stale' && p.touchesSchedule ? 'recompute' : 'apply';
-        if (r === 'stale')
-          log.info('card changed elsewhere, recomputing', { cardId: p.log.cardId });
+        if (entry) {
+          const r = await store.reviews.record(entry.log, entry.after, entry.before);
+          if (r === 'gone') p.gone = true;
+          p.stage = r === 'stale' && entry.touchesSchedule ? 'recompute' : 'write';
+          if (r === 'stale') log.info('card changed elsewhere, recomputing', { cardId: p.cardId });
+        }
       }
       if (p.stage === 'recompute' && !p.gone) {
         try {
-          const logs = await store.reviews.listByCard(p.log.cardId);
-          await store.cards.setSchedule(p.log.cardId, await recomputeSchedule(p.log.cardId, logs));
+          const logs = await store.reviews.listByCard(p.cardId);
+          await store.cards.setSchedule(p.cardId, await recomputeSchedule(p.cardId, logs));
         } catch (e) {
-          if (!isKarteiError(e) || (e.code !== 'not_found' && e.code !== 'gone')) throw e;
+          if (!missing(e)) throw e;
           p.gone = true;
         }
-        p.stage = 'apply';
+      }
+      p.stage = 'write';
+      // Repeating a write is harmless: it sets the same value again.
+      for (const w of p.writes) {
+        if (p.gone) break;
+        try {
+          await store.cards.update(w.cardId, w.patch);
+        } catch (e) {
+          if (!missing(e)) throw e;
+          if (w.cardId === p.cardId) p.gone = true;
+        }
       }
     } catch (e) {
       const ke = toKarteiError(e);
       saveError = ke.code;
-      log.warn('rating not saved', { code: ke.code, stage: p.stage, logId: p.log.id, err: e });
+      log.warn('save failed', { code: ke.code, stage: p.stage, cardId: p.cardId, err: e });
       emit();
       return false;
     }
     session = p.apply(session, p.gone);
     if (p.gone) {
       notice = 'removedCard';
-      log.info('card gone while saving', { cardId: p.log.cardId });
+      log.info('card gone while saving', { cardId: p.cardId });
     }
     pending = null;
     saveError = null;
@@ -713,7 +837,11 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
       const live = new Set(
         // A card list may span decks outside the root; there every live card counts.
         storedOrigin === 'list'
-          ? c.cards.filter((card) => !card.suspended).map((card) => card.id)
+          ? planFromCardList(
+              c.cards.map((card) => card.id),
+              c,
+              0,
+            ).cardIds
           : // Both tiers: a resumed session keeps the tiers it started with, whatever `showTier` says now.
             selectCards(rootDeckId, c, {
               ...config,
@@ -859,6 +987,13 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         const returnAt = returnAtOf(config, after, atIso, counts);
         const failed = isFailure(option.grade);
         const addCardIds = failed ? await linkedFor(cardId, s) : [];
+        const bury =
+          config.selection === 'due' &&
+          counts &&
+          s.attempts[cardId] === undefined &&
+          entry.settings.buryRelated;
+        const buriedIds = bury ? await relatedOf(card, s, atIso) : [];
+        const until = buriedIds.length > 0 ? nextStudyDayStart(atIso) : undefined;
         const rate: SessionEvent = {
           type: 'rate',
           cardId,
@@ -867,13 +1002,15 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
           at: atIso,
           ...(returnAt ? { returnAt } : {}),
           ...(addCardIds.length > 0 ? { addCardIds } : {}),
+          ...(until ? { buried: { until, cardIds: buriedIds } } : {}),
         };
         pending = {
           kind: 'rate',
-          log: entryLog,
-          before,
-          after,
-          touchesSchedule: counts,
+          entry: { log: entryLog, before, after, touchesSchedule: counts },
+          cardId,
+          writes: until
+            ? buriedIds.map((id) => ({ cardId: id, patch: { buriedUntil: until } }))
+            : [],
           stage: 'record',
           gone: false,
           apply: (cur, gone) =>
@@ -894,7 +1031,32 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         const r = undoEvent(session);
         if (!r) return;
         notice = notice === 'snapshotFailed' ? notice : null;
-        const { cardId, logId } = r.target;
+        const restored = r.session;
+        if (r.event.type === 'setAside') {
+          const { cardId, action, until, previousBuriedUntil } = r.event;
+          const writes: CardWrite[] =
+            action === 'suspend'
+              ? [{ cardId, patch: { suspended: false } }]
+              : until
+                ? await unburyWrites([cardId], until, previousBuriedUntil)
+                : [];
+          pending = {
+            kind: 'cardAction',
+            cardId,
+            writes,
+            stage: 'write',
+            gone: false,
+            apply: (_cur, gone) =>
+              gone
+                ? dispatch(restored, { type: 'remove', cardIds: [cardId], at: nowIso() })
+                : restored,
+          };
+          done = await commit();
+          if (done) lastUndo = 'cardAction';
+          return;
+        }
+        const { cardId, logId, buried } = r.event;
+        const writes = buried ? await unburyWrites(buried.cardIds, buried.until) : [];
         const logs = await store.reviews.listByCard(cardId);
         const target = logs.find((l) => sameId(l.id, logId));
         if (!target) {
@@ -926,19 +1088,18 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         const touches = target.countedForFsrs;
         const after = touches ? await recomputeSchedule(cardId, [...logs, undoLog]) : before;
         undoLog.fsrsAfter = after;
-        const restored = r.session;
         pending = {
           kind: 'undo',
-          log: undoLog,
-          before,
-          after,
-          touchesSchedule: touches,
+          entry: { log: undoLog, before, after, touchesSchedule: touches },
+          cardId,
+          writes,
           stage: 'record',
           gone: false,
           apply: (_cur, gone) =>
             gone ? dispatch(restored, { type: 'remove', cardIds: [cardId], at: atIso }) : restored,
         };
         done = await commit();
+        if (done) lastUndo = 'rating';
       });
       return done;
     },
@@ -968,6 +1129,12 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
         await persist();
         await present();
       }),
+
+    suspendCurrent: () => exclusive('suspend', () => setAside('suspend')),
+
+    buryCurrent: () => exclusive('bury', () => setAside('bury')),
+
+    getLastUndo: () => lastUndo,
 
     continueRound: () =>
       exclusive('continueRound', async () => {

@@ -1,11 +1,11 @@
 import type { Card } from './schema/entities.js';
 
-/** Lapses from which a card counts as a problem card (leech). */
+/** Failures (FSRS lapses) from which a card counts as a problem card (concept 4.8). */
 export const LEECH_LAPSES = 8;
 
-/** Entry of `card.flags` for cards the user wants to check ("zu prüfen"). */
-export const REVIEW_NEEDED_FLAG = 'review-needed';
-
-export function isLeech(card: Card): boolean {
+export function isLeech(card: Pick<Card, 'schedule'>): boolean {
   return card.schedule.lapses >= LEECH_LAPSES;
 }
+
+/** Card flag: the card should be reviewed by the user. */
+export const REVIEW_NEEDED_FLAG = 'review-needed';
