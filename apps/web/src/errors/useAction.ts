@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { toKarteiError, type KarteiError } from '@kartei/core';
 import { logActionError } from './logAction';
 
@@ -7,6 +7,13 @@ export interface Action {
   error: KarteiError | null;
   /** Runs a user action. Logs and keeps a failure; answers whether it worked. Never rejects. */
   run: (action: () => Promise<unknown>) => Promise<boolean>;
+  /**
+   * Like `run`, for forms that create something: while one is under way a second submit does
+   * nothing (and answers `false`), so a double tap never stores the same thing twice.
+   */
+  runOnce: (action: () => Promise<unknown>) => Promise<boolean>;
+  /** A `runOnce` is under way: disable the submit button. */
+  busy: boolean;
   clear: () => void;
 }
 
@@ -30,6 +37,22 @@ export function useAction(area: string): Action {
     },
     [area],
   );
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const runOnce = useCallback(
+    async (action: () => Promise<unknown>): Promise<boolean> => {
+      if (pending.current) return false;
+      pending.current = true;
+      setBusy(true);
+      try {
+        return await run(action);
+      } finally {
+        pending.current = false;
+        setBusy(false);
+      }
+    },
+    [run],
+  );
   const clear = useCallback(() => setError(null), []);
-  return { error, run, clear };
+  return { error, run, runOnce, busy, clear };
 }

@@ -90,11 +90,11 @@ Auslöser (`SyncReason`) sind App-Start (`start`), Anmeldung oder Ende einer Ler
 
 ## Fehler im Client
 
-* **Pakete teilen.** Lehnt der Server ein Paket mit 413 oder 400 `validation` ab, halbiert die Engine es, bis der einzelne Datensatz gefunden ist. Der Rest wird übertragen. Ein einzelner Datensatz mit 413 gilt als `tooLarge`. Ein einzelner mit 400 zählt als `refused`, bleibt in der Outbox und wird in der Oberfläche genannt. Nach mehr als 20 abgelehnten Datensätzen bricht der Durchlauf ab, dann liegt der Fehler eher am Server.
+* **Pakete teilen.** Lehnt der Server ein Paket mit 413 oder 400 `validation` ab, halbiert die Engine es, bis der einzelne Datensatz gefunden ist. Der Rest wird übertragen. Ein einzelner Datensatz mit 413 gilt als `tooLarge`. Ein einzelner mit 400 zählt als `refused`, bleibt in der Outbox und wird in der Oberfläche genannt. Abgelehnte Datensätze sendet das Gerät erst nach einer Stunde, nach einer Änderung oder beim manuellen Sync erneut. Nach mehr als 20 Ablehnungen in einem Paket bleibt der Rest für den nächsten Durchlauf liegen, der Abruf läuft trotzdem. Wurde dabei gar nichts angenommen, endet der Durchlauf mit einem Fehler, dann liegt es eher am Server.
 * **Nicht speicherbarer Text** (etwa ein Nullzeichen) führt beim Server zu 400 `validation` und nicht zu 500.
-* **Zeitgrenzen.** Daten und Uploads höchstens 5 Minuten je Anfrage, Bilder 20 Sekunden bis zu den Headern und 2 Minuten insgesamt.
+* **Zeitgrenzen.** Daten und Uploads höchstens 5 Minuten je Anfrage. Beim Laden von Bildern 20 Sekunden bis zu den Headern, danach bricht erst eine Pause von 30 Sekunden ohne neue Daten ab. Langsame Verbindungen kommen so ans Ziel.
 * **Fehlerart.** `lastErrorKind` (`SyncErrorKind`) unterscheidet Netz, Server und weitere Ursachen für passende Texte. `onProblem` meldet Probleme an das Protokoll, mit `requestId` des Servers.
-* **Bilder.** Ein fehlgeschlagenes Bild hält die übrigen nicht auf. Nach drei Fehlern in Folge endet der Durchlauf. 401 pausiert den Sync. Ist das Gerät voll, sagt die Oberfläche das.
+* **Bilder.** Ein fehlgeschlagenes Bild hält die übrigen nicht auf. Beim Laden endet der Durchlauf nach drei Fehlern in Folge, beim Hochladen beim ersten Netzfehler. Kann der Server eine einzelne Datei nicht lesen, meldet er sie als vorhanden und protokolliert `media file unreadable`. 401 pausiert den Sync. Ist das Gerät voll, sagt die Oberfläche das.
 
 ## Umgebungsvariablen
 

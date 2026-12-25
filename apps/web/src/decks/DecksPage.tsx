@@ -42,11 +42,11 @@ export function DecksPage() {
   // `live` re-runs the query after writes (cards, logs, decks). Passing time alone changes
   // what is due (learning steps, day change), so the query also re-runs every minute.
   const minute = useMinute();
-  // `minute` only triggers the re-run; the query itself reads the clock.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [minute]);
+  const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [], {
+    refresh: minute,
+  });
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const { error, run, clear } = useAction('decks');
+  const { error, run, runOnce, busy, clear } = useAction('decks');
   const [editMode, setEditMode] = useState(false);
 
   const decks = useMemo(() => (live.status === 'ready' ? live.value : NO_DECKS), [live]);
@@ -77,7 +77,7 @@ export function DecksPage() {
     if (!current || current.kind === 'delete') return;
     let done: boolean;
     if (current.kind === 'create') {
-      done = await run(async () => {
+      done = await runOnce(async () => {
         await store.decks.create({
           parentId: current.parentId,
           name: value.name,
@@ -90,7 +90,7 @@ export function DecksPage() {
     } else {
       const deck = byId.get(current.id);
       // Cleared color/icon are removed by writing undefined over the stored value.
-      done = await run(() =>
+      done = await runOnce(() =>
         store.decks.update(current.id, {
           name: value.name,
           ...(value.color || deck?.color ? { color: value.color } : {}),
@@ -98,7 +98,8 @@ export function DecksPage() {
         }),
       );
     }
-    if (done) setDialog(null);
+    // Another dialog may have been opened meanwhile.
+    if (done) setDialog((d) => (d === current ? null : d));
   }
 
   const editing = dialog?.kind === 'edit' ? byId.get(dialog.id) : undefined;
@@ -176,6 +177,7 @@ export function DecksPage() {
         <DeckEditor
           key="create"
           mode={dialog.parentId ? 'createChild' : 'create'}
+          busy={busy}
           notice={<ActionErrorNotice error={error} lead={t('deck.error')} />}
           onSubmit={(value) => void submit(value)}
           onCancel={() => openDialog(null)}
@@ -190,6 +192,7 @@ export function DecksPage() {
             color: editing.color,
             icon: editing.icon,
           }}
+          busy={busy}
           notice={<ActionErrorNotice error={error} lead={t('deck.error')} />}
           onSubmit={(value) => void submit(value)}
           onCancel={() => openDialog(null)}

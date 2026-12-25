@@ -28,13 +28,13 @@ function LearnPanel({
   const [deckId, setDeckId] = useState('');
   const [withLatin, setWithLatin] = useState(false);
   const [result, setResult] = useState<LearnAsCardsResult | null>(null);
-  const { error, run } = useAction('glossary');
+  const { error, runOnce, busy } = useAction('glossary');
   const chosen = deckId || list[0]?.id || '';
   const hasLatin = entries.some((e) => e.latin?.trim());
 
   async function learn() {
     setResult(null);
-    await run(async () =>
+    await runOnce(async () =>
       setResult(await learnEntriesAsCards(store, { entries, deckId: chosen, withLatin })),
     );
   }
@@ -78,7 +78,7 @@ function LearnPanel({
       <div className="flex gap-2">
         <button
           type="button"
-          disabled={chosen === ''}
+          disabled={busy || chosen === ''}
           onClick={() => void learn()}
           className="ka-btn ka-btn--primary"
         >
@@ -177,7 +177,7 @@ export function GlossaryPage() {
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
             await store.glossaryEntries.create({ ...value, glossaryId });
-            setMode({ kind: 'idle' });
+            setMode((m) => (m === mode ? { kind: 'idle' } : m));
           }}
         />
       )}
@@ -188,7 +188,7 @@ export function GlossaryPage() {
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
             await store.glossaryEntries.update(mode.entry.id, entryPatch(value));
-            setMode({ kind: 'idle' });
+            setMode((m) => (m === mode ? { kind: 'idle' } : m));
           }}
         />
       )}

@@ -45,7 +45,7 @@ function SourceForm({ initial, others, onSubmit, onCancel }: FormProps) {
   const { t } = useTranslation();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<SourceFormErrors>({});
-  const { error, run } = useAction('sources');
+  const { error, runOnce, busy } = useAction('sources');
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -55,7 +55,7 @@ function SourceForm({ initial, others, onSubmit, onCancel }: FormProps) {
       return;
     }
     setErrors({});
-    await run(() => onSubmit(parsed.value));
+    await runOnce(() => onSubmit(parsed.value));
   }
 
   return (
@@ -93,7 +93,7 @@ function SourceForm({ initial, others, onSubmit, onCancel }: FormProps) {
       </div>
       <ActionErrorNotice error={error} lead={t('sources.saveError')} />
       <div className="flex gap-2">
-        <button type="submit" className="ka-btn ka-btn--primary">
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
           {t('common.save')}
         </button>
         <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
@@ -164,7 +164,7 @@ export function SourcesPage() {
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
             await store.sources.create(value);
-            setMode({ kind: 'idle' });
+            setMode((m) => (m === mode ? { kind: 'idle' } : m));
           }}
         />
       )}
@@ -176,7 +176,7 @@ export function SourcesPage() {
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
             await store.sources.update(mode.source.id, sourcePatch(value));
-            setMode({ kind: 'idle' });
+            setMode((m) => (m === mode ? { kind: 'idle' } : m));
           }}
         />
       )}

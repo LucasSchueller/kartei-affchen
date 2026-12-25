@@ -124,16 +124,15 @@ export function ExamsPage() {
       ...(await loadExamOverviews(s, t)),
       decks: await s.decks.list(),
     }),
-    // `minute` only triggers the re-run.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [minute, t],
-    { critical: true },
+    [t],
+    { critical: true, refresh: minute },
   );
   const [dialog, setDialog] = useState<ExamDialog | null>(null);
-  const { error, run, clear } = useAction('exams');
+  const { error, run, runOnce, busy, clear } = useAction('exams');
 
   /** The form stays open until the exam is stored, so a failure never costs the input. */
   async function save(draft: ExamDraft, existing: Exam | undefined) {
+    const current = dialog;
     const scope = {
       deckIds: draft.deckIds,
       ...(draft.tags.length > 0 ? { tags: draft.tags } : {}),
@@ -145,10 +144,10 @@ export function ExamsPage() {
       targetRetention: draft.targetRetention,
       shortTerm: draft.shortTerm,
     };
-    const done = await run(() =>
+    const done = await runOnce(() =>
       existing ? store.exams.update(existing.id, fields) : store.exams.create(fields),
     );
-    if (done) setDialog(null);
+    if (done) setDialog((d) => (d === current ? null : d));
   }
 
   function openDialog(next: ExamDialog | null) {
@@ -201,6 +200,7 @@ export function ExamsPage() {
         <ExamForm
           decks={data.decks}
           today={data.today}
+          busy={busy}
           notice={<ActionErrorNotice error={error} lead={t('exams.error')} />}
           onSubmit={(d) => void save(d, undefined)}
           onCancel={() => openDialog(null)}
@@ -212,6 +212,7 @@ export function ExamsPage() {
           decks={data.decks}
           today={data.today}
           initial={dialog.exam}
+          busy={busy}
           notice={<ActionErrorNotice error={error} lead={t('exams.error')} />}
           onSubmit={(d) => void save(d, dialog.exam)}
           onCancel={() => openDialog(null)}

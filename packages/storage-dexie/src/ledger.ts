@@ -624,14 +624,17 @@ export function createLedger(o: LedgerOptions): {
     ensureQueued: (keys) =>
       o.rw(async () => {
         const c = await ctx();
-        const real = keys.filter((k) => k.t !== 'reviewLogs');
-        const rows = await db.outbox.bulkGet(real.map((k) => [k.t, k.id]));
+        const rows = await db.outbox.bulkGet(keys.map((k) => [k.t, k.id]));
         const entries: Array<{ t: OutboxTable; id: Id; paths: string[] }> = [];
-        for (const [i, k] of real.entries()) {
+        for (const [i, k] of keys.entries()) {
           if (rows[i]) continue;
-          const rec = await getRecord(k.t as SyncedTable, k.id);
+          if (k.t === 'reviewLogs') {
+            if (await db.reviewLogs.get(k.id)) entries.push({ t: k.t, id: k.id, paths: [] });
+            continue;
+          }
+          const rec = await getRecord(k.t, k.id);
           if (!rec) continue;
-          const cl = await clocksOf(k.t as SyncedTable, rec, c.deviceId);
+          const cl = await clocksOf(k.t, rec, c.deviceId);
           entries.push({ t: k.t, id: k.id, paths: Object.keys(cl) });
         }
         await enqueue(c, entries);

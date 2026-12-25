@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { recomputeSchedule } from '@kartei/scheduler';
 import type { PushRequest } from '@kartei/sync-protocol';
 import { SyncServerError } from '@kartei/sync-protocol/testing';
@@ -521,6 +521,74 @@ describe('failures that must not block everything else', () => {
     const b = makeDevice(world, server);
     await b.engine.syncNow();
     expect(await b.store.decks.list()).toHaveLength(10);
+  });
+
+  it('a restore queues a refused log instead of losing it silently', async () => {
+    const world = new World();
+    const a = makeDevice(world, newServer(world));
+    const { cards } = await seedDeck(a, 1);
+    const log = await review(a, cards[0]!.id, 3, world.t);
+    await a.engine.syncNow();
+    expect(a.engine.getStatus().pending).toBe(0);
+    const server = pickyServer(world, (r) =>
+      r.logs.some((l) => l.id === log.id) ? new SyncServerError(400, 'validation') : null,
+    );
+    const a2 = makeDevice(world, server, { engine: { store: a.store } });
+    expect((await a2.engine.syncNow()).kind).toBe('dataLoss');
+    expect((await a2.engine.restoreServerFromDevice()).kind).toBe('ok');
+    expect(a2.engine.getStatus()).toMatchObject({ pending: 1, refused: 1 });
+  });
+
+  it('many broken entries neither block the pull nor hide the entries behind them', async () => {
+    const world = new World();
+    const server = pickyServer(world, (r) =>
+      nameOf(r).includes('broken') ? new SyncServerError(400, 'validation') : null,
+    );
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server);
+    await a.engine.syncNow();
+    await b.engine.syncNow();
+    await b.store.decks.create({ parentId: null, name: 'from b' });
+    await b.engine.syncNow();
+    await a.store.decks.create({ parentId: null, name: 'first' });
+    for (let i = 0; i < 30; i++) await a.store.decks.create({ parentId: null, name: 'broken' });
+    await a.store.decks.create({ parentId: null, name: 'last' });
+    const seqs: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      a.engine.request('interval');
+      await flush();
+      await vi.waitFor(() => expect(a.engine.getStatus().status).toBe('idle'));
+      seqs.push((await a.store.sync.getState())!.lastPushSeq);
+    }
+    expect((await a.store.decks.list()).map((d) => d.name)).toContain('from b');
+    expect(a.engine.getStatus()).toMatchObject({ pending: 30, refused: 30 });
+    expect(seqs).toEqual([...seqs].sort((x, y) => x - y)); // never goes back
+    // Known ones are not sent again until something changes.
+    a.calls.length = 0;
+    a.engine.request('interval');
+    await flush();
+    await vi.waitFor(() => expect(a.engine.getStatus().status).toBe('idle'));
+    expect(a.calls.filter((c) => c.method === 'push')).toHaveLength(0);
+  });
+
+  it('a throwing problem callback does not stop later cycles', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server, {
+      engine: {
+        onProblem: () => {
+          throw new Error('broken host');
+        },
+      },
+    });
+    const real = server.push.bind(server);
+    server.push = () => {
+      throw new SyncServerError(400, 'other');
+    };
+    await a.store.decks.create({ parentId: null, name: 'x' });
+    expect(await a.engine.syncNow()).toMatchObject({ kind: 'error' });
+    server.push = real;
+    expect(await a.engine.syncNow()).toMatchObject({ kind: 'ok' });
   });
 
   it('fails the cycle instead of flooding the server when every entry is refused', async () => {

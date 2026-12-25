@@ -80,6 +80,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   // Set once the note exists in the store, so a retry after a failed link write updates it.
   const [savedId, setSavedId] = useState<string | undefined>(undefined);
   const noteId = note?.id;
+  const saving = useRef(false);
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -149,6 +150,17 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   const { Editor } = view;
 
   async function save() {
+    // A double tap must not store the note twice.
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await saveOnce();
+    } finally {
+      saving.current = false;
+    }
+  }
+
+  async function saveOnce() {
     if (!def) return;
     setError(null);
     setLinkError(null);

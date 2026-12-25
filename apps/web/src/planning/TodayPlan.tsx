@@ -36,9 +36,8 @@ export function TodayPlan() {
         prework: prework && rootDeck ? { ...prework, rootDeck } : null,
       };
     },
-    // `minute` only triggers the re-run.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [minute, t],
+    [t],
+    { refresh: minute },
   );
   if (live.status !== 'ready') return null;
   const { budget, kinds, prework } = live.value;

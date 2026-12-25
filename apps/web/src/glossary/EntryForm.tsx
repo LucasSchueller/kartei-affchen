@@ -21,7 +21,7 @@ export function EntryForm({
   const { t } = useTranslation();
   const [values, setValues] = useState(initial);
   const [termMissing, setTermMissing] = useState(false);
-  const { error, run } = useAction('glossary');
+  const { error, runOnce, busy } = useAction('glossary');
   const { resolve } = useMediaUrls(values.image ? [values.image] : []);
   const image = values.image ? resolve(values.image) : undefined;
   const set = <K extends keyof EntryFormValues>(key: K, value: EntryFormValues[K]) =>
@@ -35,7 +35,7 @@ export function EntryForm({
       return;
     }
     setTermMissing(false);
-    await run(() => onSubmit(parsed.value));
+    await runOnce(() => onSubmit(parsed.value));
   }
 
   return (
@@ -119,7 +119,7 @@ export function EntryForm({
       </div>
       <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
       <div className="flex gap-2">
-        <button type="submit" className="ka-btn ka-btn--primary">
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
           {t('common.save')}
         </button>
         <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">

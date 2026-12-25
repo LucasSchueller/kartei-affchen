@@ -23,10 +23,10 @@ Grundlage: ADR 0009. Dieser Stand beschreibt die Oberfläche (M2-B11).
 
 | Helfer | Wofür |
 |---|---|
-| `useAction(area)` | Jede Aktion, die speichert. `run(fn)` protokolliert einen Fehler, hält ihn in `error` und antwortet mit `true` oder `false`. Formulare schließen nur bei `true`, damit Eingaben nicht verloren gehen. |
+| `useAction(area)` | Jede Aktion, die speichert. `run(fn)` protokolliert einen Fehler, hält ihn in `error` und antwortet mit `true` oder `false`. Formulare schließen nur bei `true`, damit Eingaben nicht verloren gehen. `runOnce(fn)` und `busy` verhindern, dass ein doppelter Tipp zweimal anlegt. |
 | `<ActionErrorNotice error lead />` | Zeigt diesen Fehler mit Ursache und nächstem Schritt, bei Bedarf mit „Neu laden“. |
-| `useLive(…)` | Lesezugriffe. Versucht es nach 250, 1000 und 4000 ms erneut und behält den letzten Stand. Mit `{ critical: true }` geht ein endgültiger Fehler an die `ErrorBoundary`. |
-| `limitedFetch({ headersMs, totalMs })` | Jede Netzabfrage. Kein Aufruf darf unbegrenzt warten. |
+| `useLive(…)` | Lesezugriffe. Versucht es nach 250, 1000 und 4000 ms erneut, danach alle 30 Sekunden und bei Rückkehr in die App. Behält den letzten Stand und meldet über `backgroundError`, dass er veraltet sein kann. Reine Auslöser wie die Minute gehören in `refresh`, nicht in die Abhängigkeiten. Mit `{ critical: true }` geht ein endgültiger Fehler an die `ErrorBoundary`. |
+| `limitedFetch({ headersMs, totalMs, idleMs })` | Jede Netzabfrage. Kein Aufruf darf unbegrenzt warten. |
 | `isOutage(err)` | Unterscheidet „Server gerade nicht da“ von „abgemeldet“ oder „abgelehnt“. |
 | `describeWorkerError`, `logWorkerError` | Fehler aus Import und Export im Web Worker ins Protokoll bringen, ohne Inhalte. |
 

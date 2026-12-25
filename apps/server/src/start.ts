@@ -105,6 +105,7 @@ export async function startServer(
           db,
           mediaDir: config.mediaDir,
           ...mediaLimits(config.mediaMaxFileMb, config.mediaQuotaMb),
+          log: log.child({ scope: 'media' }),
         }),
       );
     },

@@ -26,11 +26,20 @@ export interface DeckEditorProps {
   initial?: Partial<DeckEditorValue>;
   /** Shown above the buttons, e.g. why saving failed. */
   notice?: ReactNode;
+  /** Saving is under way: no second submit. */
+  busy?: boolean;
   onSubmit: (value: DeckEditorValue) => void;
   onCancel: () => void;
 }
 
-export function DeckEditor({ mode, initial, notice, onSubmit, onCancel }: DeckEditorProps) {
+export function DeckEditor({
+  mode,
+  initial,
+  notice,
+  busy = false,
+  onSubmit,
+  onCancel,
+}: DeckEditorProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(initial?.name ?? '');
   const [color, setColor] = useState(initial?.color ?? '');
@@ -129,7 +138,7 @@ export function DeckEditor({ mode, initial, notice, onSubmit, onCancel }: DeckEd
         </button>
         <button
           type="submit"
-          disabled={!nameValid || !colorValid}
+          disabled={busy || !nameValid || !colorValid}
           className="ka-btn ka-btn--primary"
         >
           {t('common.save')}

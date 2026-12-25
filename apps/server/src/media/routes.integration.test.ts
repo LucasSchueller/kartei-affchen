@@ -569,6 +569,9 @@ describe('missing (ADR 0018 section 2)', () => {
     // A link to itself: `stat` fails with ELOOP, as it would with EIO on a broken disk.
     symlinkSync(hash, file);
     expect((await create(data)).status).toBe(500);
+    // ... and the file does not keep the others from being asked for.
+    const unknown = sha(png(316));
+    expect(await missing([hash, unknown])).toEqual([unknown]);
     rmSync(file);
     writeFileSync(file, data);
     expect(await missing([hash])).toEqual([]);

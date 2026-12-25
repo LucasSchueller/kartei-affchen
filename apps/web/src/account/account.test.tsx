@@ -155,6 +155,7 @@ describe('account state', () => {
     for (const [gesund, me] of [
       [() => json(503, { status: 'error' }), () => json(503, { error: 'unavailable' })],
       [accountsOn, () => new Response('<html>Anmeldung im WLAN</html>', { status: 200 })],
+      [accountsOn, () => new Response('Not Found', { status: 404 })],
     ] as [Handler, Handler][]) {
       localStorage.setItem('kartei.account', copy);
       const { fetchFn } = fakeServer({ 'GET /gesund': gesund, 'GET /api/auth/me': me });

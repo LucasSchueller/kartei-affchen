@@ -32,20 +32,19 @@ export function DataPage({
   // The import runs in a worker with its own connection. `onWritten` bumps `written`, so the
   // queries of this page re-run even if the change notice of Dexie does not cross contexts.
   const [written, setWritten] = useState(0);
-  // `written` only forces a re-run of the queries.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const decks = useLive((s) => s.decks.list(), [written]);
+  const decks = useLive((s) => s.decks.list(), [], { refresh: written });
   const lastReport = useLive(
     async (s) => parseStoredReport(await s.settings.getLastImportReport()),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [written],
+    [],
+    { refresh: written },
   );
   const deckList = decks.status === 'ready' ? decks.value : [];
   const report = lastReport.status === 'ready' ? lastReport.value : null;
 
   const dialogProps = {
     client,
-    hasData: deckList.length > 0,
+    // Unknown counts as data: rather offer a backup too often than overwrite something.
+    hasData: decks.status !== 'ready' || deckList.length > 0,
     runExport,
     ...(shareEnv ? { shareEnv } : {}),
     ...(copy ? { copy } : {}),

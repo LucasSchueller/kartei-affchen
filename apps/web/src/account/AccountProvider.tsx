@@ -56,8 +56,9 @@ export function AccountProvider({
     } else if (
       result.kind === 'http' &&
       (result.error === 'auth_unconfigured' || result.status === 404) &&
-      // 200 without JSON is the login page of a Wi-Fi portal if we know there are accounts here.
-      !(copy && result.status === 200)
+      // Known account: a 200 page (Wi-Fi portal) or a bare 404 (proxy during an update) does not
+      // come from our server, so it says nothing about the session.
+      !(copy && (result.status === 200 || result.error === 'unknown'))
     ) {
       clearCopy();
       setState({ status: 'signedOut', server: null, reason: 'unconfigured' });

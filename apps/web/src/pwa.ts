@@ -8,6 +8,9 @@ export interface PwaHandle {
   checkForUpdate: () => void;
 }
 
+/** Longest wait for the new service worker to take over. */
+const TAKEOVER_MS = 3_000;
+
 /**
  * Registers the service worker with the "prompt" strategy: no automatic reload.
  * `onNeedRefresh` fires when a new version is waiting.
@@ -23,7 +26,10 @@ export function setupPwa(onNeedRefresh: () => void): PwaHandle {
   });
   return {
     reload: () => {
-      // The button must do something even if the new version cannot be activated.
+      // `update` only wakes a waiting worker; the reload follows once that one took over. The
+      // button must also do something without a waiting worker or if it never takes over.
+      if (!registration?.waiting) return window.location.reload();
+      setTimeout(() => window.location.reload(), TAKEOVER_MS);
       update(true).catch((e: unknown) => {
         logger.warn('update failed', { err: e });
         window.location.reload();

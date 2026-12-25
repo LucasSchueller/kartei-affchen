@@ -15,13 +15,13 @@ export function PresetsPage() {
   const user = useLive((s) => s.settings.getUser(), []);
   const [name, setName] = useState('');
   const [deleting, setDeleting] = useState<Preset | null>(null);
-  const { error, run } = useAction('presets');
+  const { error, run, runOnce, busy } = useAction('presets');
 
   function create(event: FormEvent) {
     event.preventDefault();
     const trimmed = name.trim();
     if (trimmed === '') return;
-    void run(() => store.presets.create({ name: trimmed, settings: {} })).then((done) => {
+    void runOnce(() => store.presets.create({ name: trimmed, settings: {} })).then((done) => {
       if (done) setName('');
     });
   }
@@ -67,7 +67,11 @@ export function PresetsPage() {
           <span>{t('presets.newName')}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} className="ka-input" />
         </label>
-        <button type="submit" disabled={name.trim() === ''} className="ka-btn ka-btn--primary">
+        <button
+          type="submit"
+          disabled={busy || name.trim() === ''}
+          className="ka-btn ka-btn--primary"
+        >
           {t('presets.create')}
         </button>
       </form>

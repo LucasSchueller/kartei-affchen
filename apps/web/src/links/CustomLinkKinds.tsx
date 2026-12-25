@@ -49,7 +49,7 @@ export function CustomLinkKinds() {
       </h3>
       <p className="text-sm text-muted">{t('links.kinds.hint')}</p>
       {kinds.length === 0 ? (
-        <p className="text-secondary">{t('links.kinds.empty')}</p>
+        live.status === 'ready' && <p className="text-secondary">{t('links.kinds.empty')}</p>
       ) : (
         <ul className="flex flex-col gap-2" data-testid="custom-kinds">
           {kinds.map((k) => (

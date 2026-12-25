@@ -18,7 +18,7 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
   const [description, setDescription] = useState(initial?.description ?? '');
   const [sourceId, setSourceId] = useState(initial?.defaultSourceId ?? '');
   const [invalid, setInvalid] = useState(false);
-  const { error, run } = useAction('glossary');
+  const { error, runOnce, busy } = useAction('glossary');
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -28,7 +28,7 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
     }
     setInvalid(false);
     const desc = description.trim();
-    const done = await run(async () => {
+    const done = await runOnce(async () => {
       if (initial) {
         await store.glossaries.update(initial.id, {
           name: name.trim(),
@@ -88,7 +88,7 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
       </label>
       <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
       <div className="flex gap-2">
-        <button type="submit" className="ka-btn ka-btn--primary">
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
           {t('common.save')}
         </button>
         <button type="button" onClick={onDone} className="ka-btn ka-btn--secondary">

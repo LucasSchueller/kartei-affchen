@@ -28,12 +28,22 @@ export interface ExamFormProps {
   initial?: Exam;
   /** Shown above the buttons, e.g. why saving failed. */
   notice?: ReactNode;
+  /** Saving is under way: no second submit. */
+  busy?: boolean;
   onSubmit: (draft: ExamDraft) => void;
   onCancel: () => void;
 }
 
 /** Create or edit an exam. "Exam in 7 days" fills date and short-term mode (ADR 0019 section 6). */
-export function ExamForm({ decks, today, initial, notice, onSubmit, onCancel }: ExamFormProps) {
+export function ExamForm({
+  decks,
+  today,
+  initial,
+  notice,
+  busy = false,
+  onSubmit,
+  onCancel,
+}: ExamFormProps) {
   const { t } = useTranslation();
   const id = useId();
   const [name, setName] = useState(initial?.name ?? '');
@@ -164,7 +174,7 @@ export function ExamForm({ decks, today, initial, notice, onSubmit, onCancel }: 
         <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
           {t('common.cancel')}
         </button>
-        <button type="submit" className="ka-btn ka-btn--primary">
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
           {t('common.save')}
         </button>
       </div>
