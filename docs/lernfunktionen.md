@@ -56,3 +56,14 @@ Alle Tage sind Lerntage nach `dayStartHour` und Zeitzone. Zurückgenommene Bewer
 ## Austausch
 
 Glossar und Verknüpfungen stehen in jedem Export. Prüfungen und Dienstplan nur in Sicherungen, ein geteiltes Paket enthält sie nicht (sie zählen im Import unter `unsupported`).
+
+## Karten aussetzen, zurückstellen, archivieren
+
+Konzept 4.1 und 4.8.
+
+* **Aussetzen** (Menü „Karte“ in der Lernansicht oder Taste `S`): `Card.suspended`. Die Karte kommt in keiner Auswahl mehr dran, bis sie wieder freigegeben wird.
+* **Bis morgen zurückstellen** (Menü oder Taste `B`): `Card.buriedUntil` ist der Beginn des nächsten Lerntags (`dayStartHour`, Zeitzone der Sitzung). Nur die Auswahl „fällig“ überspringt zurückgestellte Karten.
+* Beides nimmt die Karte ohne Bewertungsprotokoll aus der laufenden Sitzung, auch aus Fehlerrunde und Lernschritten. Die Gesamtzahl im Fortschritt sinkt um eins, die Karte steht nicht mehr in der Fehlerliste dieser Sitzung. `Z` nimmt die letzte Aktion zurück (Karte und Sitzung), auch nach dem Fortsetzen.
+* **Verwandte Karten zurückstellen** (`buryRelated`, je Stapel): nur bei der Auswahl „fällig“. Geplant wird höchstens eine Karte je Notiz; mit der ersten gezählten Bewertung werden die übrigen Karten der Notiz bis zum nächsten Lerntag zurückgestellt. Karten in Lernschritten sind ausgenommen. Rückgängig hebt das wieder auf.
+* **Problemkarten:** ab 8 Fehlschlägen (`LEECH_LAPSES`) erscheint nach dem Aufdecken ein Hinweis mit Link zum Bearbeiten. Es wird nichts automatisch ausgesetzt.
+* **Archivieren** (Stapel bearbeiten): Der Stapel samt Unterstapeln fehlt in Übersicht, Zählern, Sitzungen, Planung, Prüfungen und allem Vorausschauenden der Statistik (Prognose, Fortschritt, Schwachstellen). Heatmap und Behaltensquote zeigen die Vergangenheit weiter vollständig. Unten auf der Stapelseite lässt er sich unter „Archiviert“ wieder hervorholen.
