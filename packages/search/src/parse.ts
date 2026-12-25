@@ -50,6 +50,12 @@ const TYPE_ALIASES = new Map<string, string>([
   ['erklaeren', 'explain'],
   ['bildverdeckung', 'image-occlusion'],
   ['bild', 'image-occlusion'],
+  ['pfeilkette', 'sequence'],
+  ['reihenfolge', 'sequence'],
+  ['steckbrief', 'table'],
+  ['tabelle', 'table'],
+  ['zuordnen', 'match'],
+  ['merkwort', 'mnemonic'],
 ]);
 
 const STATE_ALIASES = new Map<string, CardStateFilter>([

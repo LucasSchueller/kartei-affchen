@@ -2,6 +2,7 @@ import { builtinCardTypes, createRegistry } from '@kartei/card-types';
 import {
   DEFAULT_SETTINGS,
   newId,
+  resolveSettings,
   type Deck,
   type Id,
   type KarteiStore,
@@ -9,13 +10,14 @@ import {
 } from '@kartei/core';
 import { createMemoryStore } from '@kartei/core/testing';
 import { applyReview, snapshotFromSettings } from '@kartei/scheduler';
-import { unzipSync } from 'fflate';
+import { unzipSync, zipSync } from 'fflate';
 import { describe, expect, it, vi } from 'vitest';
 import {
   applyImport,
   checkNoteFields,
   exportLernpaket,
   parsePackage,
+  readLernpaket,
   type BundleNote,
   type ExportOptions,
   type ImportBundle,
@@ -209,6 +211,31 @@ function parsed(files: Record<string, Uint8Array>) {
   });
 }
 
+/** Shares decks and imports the package into an empty store, like a recipient. */
+async function shareInto(store: KarteiStore, deckIds: Id[] | undefined): Promise<KarteiStore> {
+  const files = await run(store, {
+    ...base,
+    kind: 'share',
+    ...(deckIds ? { deckIds } : {}),
+    includeProgress: false,
+  });
+  const target = createMemoryStore(() => NOW);
+  const read = await readLernpaket(zipSync(files), { registry: importOpts.registry });
+  await applyImport(read, target.importWriter, importOpts);
+  return target;
+}
+
+async function settingsOf(store: KarteiStore, deckId: Id) {
+  const byId = <T extends { id: Id }>(l: T[]) => new Map(l.map((x) => [x.id, x]));
+  const user = await store.settings.getUser();
+  return resolveSettings(
+    deckId,
+    byId(await store.decks.list()),
+    byId(await store.presets.list()),
+    user.defaultPresetId,
+  );
+}
+
 describe('exportLernpaket (ADR 0016 sections 1 and 6)', () => {
   it('share without progress: chosen deck with sub-decks, no cards or logs, only their media', async () => {
     const s = await seeded();
@@ -245,6 +272,53 @@ describe('exportLernpaket (ADR 0016 sections 1 and 6)', () => {
     expect(p.content.decks[0]).toMatchObject({ id: A1, parentId: null });
     expect(p.content.notes.map((n) => n.id)).toEqual([s.basicA1]);
     expect(p.cards.map((c) => c.noteId)).toEqual([s.basicA1]);
+  });
+
+  it('a shared sub-deck keeps the settings it inherits from decks outside the package', async () => {
+    const store = createMemoryStore(() => NOW);
+    const preset = await store.presets.create({
+      name: 'Prüfung',
+      settings: { newPerDay: 5, desiredRetention: 0.95 },
+    });
+    const root = await store.decks.create({ parentId: null, name: 'Weit oben' });
+    await store.decks.update(root.id, { overrides: { buryRelated: true } });
+    const top = await store.decks.create({ parentId: root.id, name: 'Pharma' });
+    await store.decks.update(top.id, {
+      presetId: preset.id,
+      overrides: { newPerDay: 7, order: 'random' },
+    });
+    const mid = await store.decks.create({ parentId: top.id, name: 'Analgetika' });
+    await store.decks.update(mid.id, { overrides: { newPerDay: 9 } });
+    const leaf = await store.decks.create({ parentId: mid.id, name: 'Opioide' });
+
+    const target = await shareInto(store, [mid.id]);
+
+    // same effective settings on both sides, for the chosen deck and the deck below it
+    for (const id of [mid.id, leaf.id])
+      expect(await settingsOf(target, id)).toEqual(await settingsOf(store, id));
+    expect((await settingsOf(target, mid.id)).newPerDay).toBe(9);
+    expect((await settingsOf(target, mid.id)).order).toBe('random');
+    // the preset replaces what lies above it, so the topmost deck's override is not taken along
+    expect((await target.decks.get(mid.id))?.overrides).toEqual({ newPerDay: 9, order: 'random' });
+    expect((await target.presets.list()).map((p) => p.name)).toEqual(['Prüfung']);
+    // the deck below still inherits instead of carrying a copy
+    expect(await target.decks.get(leaf.id)).toMatchObject({ parentId: mid.id, presetId: null });
+  });
+
+  it('a shared deck that only follows the default preset takes it along', async () => {
+    const store = createMemoryStore(() => NOW);
+    const preset = await store.presets.create({ name: 'Standard', settings: { newPerDay: 3 } });
+    await store.settings.updateUser({ defaultPresetId: preset.id });
+    const d = await store.decks.create({ parentId: null, name: 'Pharma' });
+
+    for (const deckIds of [[d.id], undefined]) {
+      const target = await shareInto(store, deckIds);
+      expect(await settingsOf(target, d.id)).toEqual(await settingsOf(store, d.id));
+      expect((await target.settings.getUser()).defaultPresetId).toBeNull();
+    }
+    // a backup restores the default preset itself and leaves the deck as it is
+    const p = parsed(await run(store, { ...base, kind: 'backup', includeProgress: true }));
+    expect(p.content.decks[0]?.presetId).toBeNull();
   });
 
   it('share with progress leaves out soft-deleted cards and their logs', async () => {

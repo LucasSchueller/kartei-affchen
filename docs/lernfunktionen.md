@@ -55,7 +55,7 @@ Alle Tage sind Lerntage nach `dayStartHour` und Zeitzone. Zurückgenommene Bewer
 
 ## Austausch
 
-Glossar und Verknüpfungen stehen in jedem Export. Prüfungen und Dienstplan nur in Sicherungen, ein geteiltes Paket enthält sie nicht (sie zählen im Import unter `unsupported`).
+Verknüpfungen stehen in jedem Export. Das Glossar ist in Sicherungen und beim Teilen aller Stapel vollständig enthalten, beim Teilen einzelner Stapel nur mit den Einträgen, die deren Karten zeigen. Prüfungen und Dienstplan nur in Sicherungen, ein geteiltes Paket enthält sie nicht (sie zählen im Import unter `unsupported`).
 
 ## Karten aussetzen, zurückstellen, archivieren
 

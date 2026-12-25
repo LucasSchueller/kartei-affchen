@@ -409,6 +409,9 @@ importers:
       '@kartei/core':
         specifier: workspace:*
         version: link:../core
+      '@kartei/glossary':
+        specifier: workspace:*
+        version: link:../glossary
       '@kartei/scheduler':
         specifier: workspace:*
         version: link:../scheduler

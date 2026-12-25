@@ -1807,7 +1807,7 @@
       "not": "-wort oder -tag:Kardio schließt aus",
       "tag": "tag:Kardio (auch Untertags wie Kardio::ACS)",
       "tier": "ebene:kern oder ebene:vertiefung",
-      "type": "typ:basis, lückentext, auswahl, freitext, erklärkarte, bildverdeckung",
+      "type": "typ:basis, lückentext, auswahl, freitext, erklärkarte, bildverdeckung, pfeilkette, steckbrief, zuordnen, merkwort",
       "deck": "stapel:Name (mit Unterstapeln), bei Leerzeichen stapel:\"Innere Medizin\"",
       "source": "quelle:Kürzel",
       "due": "fällig:heute",

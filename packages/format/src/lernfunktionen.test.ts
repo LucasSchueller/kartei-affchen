@@ -17,10 +17,15 @@ const applyOpts = (now: Date) => ({
   now: () => now,
 });
 
-async function exportBytes(store: KarteiStore, kind: 'share' | 'backup'): Promise<Uint8Array> {
+async function exportBytes(
+  store: KarteiStore,
+  kind: 'share' | 'backup',
+  deckIds?: Id[],
+): Promise<Uint8Array> {
   const parts: Uint8Array[] = [];
   for await (const c of exportLernpaket(store, {
     kind,
+    ...(deckIds ? { deckIds } : {}),
     includeProgress: kind === 'backup',
     createdBy: 'test',
     now: () => NOW,
@@ -148,6 +153,95 @@ describe('glossary, links, exams and day plans in the .lernpaket (ADR 0019 secti
     expect((await target.links.list()).length).toBe(3);
     expect(await target.exams.list()).toEqual([]);
     expect(await target.dayPlans.list()).toEqual([]);
+  });
+
+  it('sharing one deck takes only the glossary entries its cards show, with their image and source', async () => {
+    const store = createMemoryStore(() => NOW);
+    const src = async (short: string) => (await store.sources.create({ short, title: short })).id;
+    const img = async () => {
+      const id = newId();
+      const data = new Uint8Array([1]);
+      await store.media.put(
+        { id, mime: 'image/webp', hash: id },
+        { size: 1, type: 'image/webp', arrayBuffer: () => Promise.resolve(data.buffer) },
+      );
+      return id;
+    };
+    const [used, other, longImg, otherImg] = [
+      await src('NS'),
+      await src('AP'),
+      await img(),
+      await img(),
+    ];
+    const terms = await store.glossaries.create({ name: 'Begriffe', defaultSourceId: used });
+    const drugs = await store.glossaries.create({ name: 'Medikamente', defaultSourceId: other });
+    const entry = (glossaryId: Id, term: string, over: object = {}) =>
+      store.glossaryEntries.create({
+        glossaryId,
+        term,
+        synonyms: [],
+        short: term,
+        sources: [],
+        ...over,
+      });
+    await entry(terms.id, 'Orthopnoe', { long: `![](media:${longImg})` });
+    await entry(terms.id, 'Dyspnoe', { synonyms: ['Atemnot'] });
+    const byId = await entry(terms.id, 'Zyanose');
+    await entry(terms.id, 'Ikterus', { image: otherImg });
+    await entry(drugs.id, 'Morphin');
+
+    const deck = async (name: string, autoLinkGlossary: 'off' | 'all') => {
+      const d = await store.decks.create({ parentId: null, name });
+      await store.decks.update(d.id, { overrides: { autoLinkGlossary, glossaryIds: [terms.id] } });
+      return d.id;
+    };
+    const add = (deckId: Id, front: string, back: string) =>
+      store.notes.create(
+        {
+          deckId,
+          type: 'basic',
+          typeVersion: 1,
+          fields: { front, back, reverse: false },
+          tags: [],
+          tier: 'kern',
+          sources: [],
+        },
+        [{ ordinal: 1, key: 'f' }],
+      );
+    const manual = await deck('Nur Verweise', 'off');
+    await add(manual, 'Was ist [[g:orthopnoe|das]]?', `Atemnot, [[g:${byId.id}|blau]], Ikterus`);
+    const auto = await deck('Automatisch', 'all');
+    // Morphin is in a glossary this deck does not use
+    await add(auto, 'Bei **Atemnot**', 'Morphin');
+
+    const shared = async (id: Id) => {
+      const c = contentOf(await exportBytes(store, 'share', [id])) as Record<
+        string,
+        Record<string, string>[]
+      >;
+      const pick = (list: string, key: string) => (c[list] ?? []).map((x) => x[key]).sort();
+      return {
+        terms: pick('glossary', 'term'),
+        glossaries: pick('glossaries', 'name'),
+        sources: pick('sources', 'short'),
+        media: pick('media', 'id'),
+      };
+    };
+    expect(await shared(manual)).toEqual({
+      terms: ['Orthopnoe', 'Zyanose'],
+      glossaries: ['Begriffe'],
+      sources: ['NS'],
+      media: [longImg],
+    });
+    expect(await shared(auto)).toEqual({
+      terms: ['Dyspnoe'],
+      glossaries: ['Begriffe'],
+      sources: ['NS'],
+      media: [],
+    });
+    // all decks and backups keep the whole glossary
+    for (const kind of ['share', 'backup'] as const)
+      expect(contentOf(await exportBytes(store, kind))['glossary']).toHaveLength(5);
   });
 
   it('a share file that contains exams or day plans does not import them and counts them', async () => {
