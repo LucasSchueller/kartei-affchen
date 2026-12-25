@@ -39,6 +39,7 @@ describe('limitedFetch', () => {
     const answers = (_i: RequestInfo | URL, init?: RequestInit) => {
       signal = init?.signal;
       const stream = new ReadableStream<Uint8Array>({ start: (c) => void (body = c) });
+      signal?.addEventListener('abort', () => body.error(new TypeError('aborted')));
       return Promise.resolve(new Response(stream, { headers: { 'content-type': 'image/png' } }));
     };
     const res = await limitedFetch({ idleMs: 100 }, answers)('/x');
@@ -54,9 +55,13 @@ describe('limitedFetch', () => {
     expect(await text).toBe('AAAAA');
 
     const stuck = await limitedFetch({ idleMs: 100 }, answers)('/x');
-    void stuck.text().catch(() => undefined);
+    const end = stuck.text().then(
+      () => 'complete',
+      () => 'gave up',
+    );
     await vi.advanceTimersByTimeAsync(110);
     expect(signal?.aborted).toBe(true);
+    expect(await end).toBe('gave up');
   });
 
   it('still follows the signal of the caller', async () => {
