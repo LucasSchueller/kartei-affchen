@@ -1150,7 +1150,21 @@
     "deleteBody": "Die Quelle verschwindet aus der Liste. Kein Beleg verweist darauf.",
     "deleteBodyUsed_one": "Die Quelle verschwindet aus der Liste. {{count}} Karte verweist darauf und zeigt dann „Quelle entfernt“.",
     "deleteBodyUsed_other": "Die Quelle verschwindet aus der Liste. {{count}} Karten verweisen darauf und zeigen dann „Quelle entfernt“.",
-    "deleteConfirm": "Löschen"
+    "deleteConfirm": "Löschen",
+    "review": {
+      "title_one": "{{count}} Karte mit {{short}} als „zu prüfen“ markieren?",
+      "title_other": "{{count}} Karten mit {{short}} als „zu prüfen“ markieren?",
+      "body": "Du hast die Version geändert. Markierte Karten findest du im Kartenbrowser und beim Lernen wieder. Ihr Lernstand bleibt, wie er ist.",
+      "yes": "Markieren",
+      "no": "Nicht markieren",
+      "done_one": "{{count}} Karte ist als „zu prüfen“ markiert.",
+      "done_other": "{{count}} Karten sind als „zu prüfen“ markiert.",
+      "failed": "Die Quelle ist gespeichert, aber nicht alle Karten konnten markiert werden. Im Kartenbrowser kannst du das nachholen.",
+      "show": "Zu prüfende Karten zu {{short}}",
+      "flag": "Zu prüfen",
+      "checked": "Geprüft",
+      "clearFailed": "Das konnte nicht gespeichert werden. Bitte noch einmal versuchen."
+    }
   },
   "glossary": {
     "title": "Glossar",

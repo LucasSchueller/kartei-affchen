@@ -67,3 +67,7 @@ Konzept 4.1 und 4.8.
 * **Verwandte Karten zurückstellen** (`buryRelated`, je Stapel): nur bei der Auswahl „fällig“. Geplant wird höchstens eine Karte je Notiz; mit der ersten gezählten Bewertung werden die übrigen Karten der Notiz bis zum nächsten Lerntag zurückgestellt. Karten in Lernschritten sind ausgenommen. Rückgängig hebt das wieder auf.
 * **Problemkarten:** ab 8 Fehlschlägen (`LEECH_LAPSES`) erscheint nach dem Aufdecken ein Hinweis mit Link zum Bearbeiten. Es wird nichts automatisch ausgesetzt.
 * **Archivieren** (Stapel bearbeiten): Der Stapel samt Unterstapeln fehlt in Übersicht, Zählern, Sitzungen, Planung, Prüfungen und allem Vorausschauenden der Statistik (Prognose, Fortschritt, Schwachstellen). Heatmap und Behaltensquote zeigen die Vergangenheit weiter vollständig. Unten auf der Stapelseite lässt er sich unter „Archiviert“ wieder hervorholen.
+
+## Neue Version einer Quelle
+
+Konzept 4.7. Wird beim Bearbeiten einer Quelle eine neue, nicht leere Version gespeichert, fragt die App, ob alle Karten der belegenden Notizen als „zu prüfen“ markiert werden sollen (`card.flags`, Wert `review-needed`; andere Flags bleiben). Gezählt werden die Belege der Notiz, nicht Zitate `[KÜRZEL 12]` im Text. Je Quelle führt ein Link in den Kartenbrowser (`quelle:KÜRZEL ist:prüfen`). In der Lernansicht steht nach dem Aufdecken „Zu prüfen“ mit dem Knopf „Geprüft“, der die Markierung entfernt. Der Lernstand bleibt unberührt.

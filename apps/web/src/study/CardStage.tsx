@@ -14,6 +14,7 @@ import { collectMediaIds } from '@kartei/card-types';
 import type { RevealDetail } from '../card-types/types';
 import { GlossaryLayer } from '../glossary/GlossaryLayer';
 import type { ResolvedCard } from './resolveCard';
+import { ReviewNeeded } from './ReviewNeeded';
 import { LinksBox } from '../links/LinksBox';
 import { NoteRefPreview } from '../links/NoteRefPreview';
 
@@ -127,6 +128,7 @@ function CardStageBody({
       {!Review && faces && (
         <TextFacesReview faces={faces} revealed={revealed} resolveMedia={resolveMedia} />
       )}
+      {revealed && <ReviewNeeded cardId={entry.card.id} />}
       {revealed && <AfterReveal note={entry.note} />}
       {revealed && <LinksBox noteId={entry.note.id} />}
     </NoteRefPreview>

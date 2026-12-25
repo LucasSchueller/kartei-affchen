@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Dialog, Icon } from '@kartei/ui';
-import type { KarteiStore, Source } from '@kartei/core';
+import type { Id, KarteiStore, Source } from '@kartei/core';
 import { logActionError } from '../errors/logAction';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
@@ -17,6 +17,8 @@ import {
   type SourceFormValues,
 } from './form';
 import { sourceTitle } from './inline';
+import { cardsCiting, reviewQuery, versionChanged } from './review';
+import { setReviewNeeded } from '../browser/actions';
 
 const FIELDS: readonly {
   name: keyof SourceFormValues;
@@ -130,6 +132,9 @@ export function SourcesPage() {
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [deleting, setDeleting] = useState<{ source: Source; notes: number } | null>(null);
   const [error, setError] = useState(false);
+  const [marking, setMarking] = useState<{ source: Source; cardIds: Id[] } | null>(null);
+  const [marked, setMarked] = useState<number | null>(null);
+  const [markFailed, setMarkFailed] = useState(false);
 
   const list = sources.status === 'ready' ? sources.value : [];
 
@@ -141,6 +146,24 @@ export function SourcesPage() {
       logActionError('sources', err);
       setError(true);
     }
+  }
+
+  /** After a new version: offer to mark the citing cards. The source is already saved. */
+  async function askReview(source: Source) {
+    try {
+      const cardIds = await cardsCiting(store, source.id);
+      if (cardIds.length > 0) setMarking({ source, cardIds });
+    } catch (err) {
+      logActionError('sources', err);
+      setMarkFailed(true);
+    }
+  }
+
+  async function confirmMark(cardIds: Id[]) {
+    setMarking(null);
+    const result = await setReviewNeeded(store, cardIds, true);
+    if (result.error !== undefined) setMarkFailed(true);
+    else setMarked(result.total - result.skipped);
   }
 
   async function confirmDelete(source: Source) {
@@ -166,6 +189,16 @@ export function SourcesPage() {
       {error && (
         <p role="alert" className="ka-notice ka-notice--error text-danger">
           {t('sources.saveError')}
+        </p>
+      )}
+      {markFailed && (
+        <p role="alert" className="ka-notice ka-notice--error text-danger">
+          {t('sources.review.failed')}
+        </p>
+      )}
+      {marked !== null && (
+        <p role="status" className="ka-notice">
+          {t('sources.review.done', { count: marked })}
         </p>
       )}
       {mode.kind === 'idle' && (
@@ -199,8 +232,14 @@ export function SourcesPage() {
           others={others}
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
-            await store.sources.update(mode.source.id, sourcePatch(value));
+            const before = mode.source;
+            setMarked(null);
+            setMarkFailed(false);
+            await store.sources.update(before.id, sourcePatch(value));
             setMode({ kind: 'idle' });
+            if (versionChanged(before.version, value.version)) {
+              await askReview({ ...before, short: value.short });
+            }
           }}
         />
       )}
@@ -216,6 +255,9 @@ export function SourcesPage() {
                 <span className="text-sm text-muted">
                   {[sourceTitle(s), s.year].filter((x) => x !== '' && x !== undefined).join(' · ')}
                 </span>
+                <Link to="/karten" search={{ q: reviewQuery(s.short) }} className="ka-link text-sm">
+                  {t('sources.review.show', { short: s.short })}
+                </Link>
               </span>
               <button
                 type="button"
@@ -236,6 +278,34 @@ export function SourcesPage() {
             </li>
           ))}
         </ul>
+      )}
+      {marking && (
+        <Dialog role="alertdialog" labelledBy="source-review-title" className="max-w-none">
+          <h3 id="source-review-title" className="text-lg font-semibold">
+            {t('sources.review.title', {
+              count: marking.cardIds.length,
+              short: marking.source.short,
+            })}
+          </h3>
+          <p>{t('sources.review.body')}</p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setMarking(null)}
+              className="ka-btn ka-btn--secondary"
+            >
+              {t('sources.review.no')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmMark(marking.cardIds)}
+              className="ka-btn ka-btn--primary"
+            >
+              {t('sources.review.yes')}
+            </button>
+          </div>
+        </Dialog>
       )}
       {deleting && (
         <Dialog role="alertdialog" labelledBy="source-delete-title" className="max-w-none">
