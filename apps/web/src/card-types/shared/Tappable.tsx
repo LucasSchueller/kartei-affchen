@@ -1,0 +1,37 @@
+import type { HTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react';
+
+export type TappableProps = Omit<HTMLAttributes<HTMLDivElement>, 'onClick' | 'onKeyDown'> & {
+  onTap: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+};
+
+/**
+ * A button that may hold rendered Markdown (block elements are not allowed in `<button>`).
+ * Links and buttons inside (glossary, citations) keep their own action.
+ */
+export function Tappable({ onTap, disabled, children, ...rest }: TappableProps) {
+  function own(e: MouseEvent | KeyboardEvent): boolean {
+    const hit = (e.target as Element).closest('a, button, [role="button"]');
+    return hit === e.currentTarget || hit === null;
+  }
+  return (
+    <div
+      {...rest}
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled || undefined}
+      onClick={(e) => {
+        if (!disabled && own(e)) onTap();
+      }}
+      onKeyDown={(e) => {
+        if (disabled || !own(e) || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onTap();
+      }}
+    >
+      {children}
+    </div>
+  );
+}

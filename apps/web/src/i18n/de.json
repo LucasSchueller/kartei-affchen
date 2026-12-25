@@ -440,6 +440,131 @@
         "guessOneShowRest": "Eins raten, Rest sichtbar"
       },
       "modeWarning": "Achtung: Mit einem anderen Modus ändern sich die Karten dieser Notiz."
+    },
+    "sequence": {
+      "label": "Pfeilkette",
+      "prompt": "Aufgabe",
+      "preview": "Vorschau {{field}}",
+      "arrows": "Pfeile zwischen den Schritten anzeigen",
+      "editorHint": "Trage die Schritte in der richtigen Reihenfolge ein. Beim Lernen werden sie gemischt.",
+      "stepText": "Text von Schritt {{n}}",
+      "steps": {
+        "legend": "Schritte",
+        "add": "Schritt hinzufügen",
+        "moveUp": "Schritt {{n}} nach oben",
+        "moveDown": "Schritt {{n}} nach unten",
+        "remove": "Schritt {{n}} entfernen"
+      },
+      "hint": "Bringe die Schritte in die richtige Reihenfolge: ziehen oder mit den Pfeilen verschieben.",
+      "drag": "Schritt an Position {{n}} ziehen",
+      "up": "Schritt an Position {{n}} nach oben",
+      "down": "Schritt an Position {{n}} nach unten",
+      "yourOrder": "Deine Reihenfolge",
+      "solution": "Richtige Reihenfolge",
+      "right": "Position richtig",
+      "wrong": "Position falsch",
+      "dnd": {
+        "instructions": "Mit Leertaste aufnehmen, mit den Pfeiltasten verschieben, mit Leertaste ablegen, mit Escape abbrechen.",
+        "start": "Schritt an Position {{n}} aufgenommen.",
+        "over": "Über Position {{n}}.",
+        "end": "Auf Position {{n}} abgelegt.",
+        "cancel": "Verschieben abgebrochen."
+      },
+      "validation": {
+        "promptEmpty": "Die Aufgabe darf nicht leer sein.",
+        "tooFewSteps": "Mindestens zwei Schritte sind nötig.",
+        "allSame": "Die Schritte dürfen nicht alle gleich sein.",
+        "stepEmpty": "Der Schritt darf nicht leer sein."
+      }
+    },
+    "marks": {
+      "hint": "Antippen zum Aufdecken. Nochmal antippen, wenn du es nicht wusstest.",
+      "hidden": "verdeckt",
+      "previous": "zuletzt nicht gewusst",
+      "failed": "nicht gewusst"
+    },
+    "table": {
+      "label": "Steckbrief",
+      "title": "Titel",
+      "preview": "Vorschau {{field}}",
+      "mode": {
+        "label": "Abfrage",
+        "explore": "Alle Zeilen in einer Karte",
+        "perRow": "Eine Karte je Zeile",
+        "hint": "In einer Karte deckst du die Zeilen einzeln auf. Je Zeile wird jede Zeile für sich wiederholt."
+      },
+      "rows": {
+        "legend": "Zeilen",
+        "add": "Zeile hinzufügen",
+        "moveUp": "Zeile {{n}} nach oben",
+        "moveDown": "Zeile {{n}} nach unten",
+        "remove": "Zeile {{n}} entfernen"
+      },
+      "rowLabel": "Merkmal in Zeile {{n}}",
+      "rowValue": "Wert in Zeile {{n}}",
+      "labelPlaceholder": "Merkmal",
+      "valuePlaceholder": "Wert",
+      "asked": "Gesuchter Wert, verdeckt",
+      "validation": {
+        "titleEmpty": "Der Titel darf nicht leer sein.",
+        "noRows": "Mindestens eine Zeile ist nötig.",
+        "labelEmpty": "Das Merkmal darf nicht leer sein.",
+        "valueEmpty": "Der Wert darf nicht leer sein."
+      }
+    },
+    "mnemonic": {
+      "label": "Merkwort",
+      "word": "Merkwort",
+      "prompt": "Wofür steht es? (optional)",
+      "preview": "Vorschau {{field}}",
+      "fromWord": "Buchstaben aus dem Wort übernehmen",
+      "revealAll": "Alle aufdecken",
+      "letters": {
+        "legend": "Buchstaben",
+        "add": "Buchstabe hinzufügen",
+        "moveUp": "Buchstabe {{n}} nach oben",
+        "moveDown": "Buchstabe {{n}} nach unten",
+        "remove": "Buchstabe {{n}} entfernen"
+      },
+      "letter": "Buchstabe in Zeile {{n}}",
+      "meaning": "Bedeutung in Zeile {{n}}",
+      "validation": {
+        "wordEmpty": "Das Merkwort darf nicht leer sein.",
+        "noLetters": "Mindestens ein Buchstabe ist nötig.",
+        "letterEmpty": "Der Buchstabe darf nicht leer sein.",
+        "meaningEmpty": "Die Bedeutung darf nicht leer sein."
+      }
+    },
+    "match": {
+      "label": "Zuordnen",
+      "prompt": "Aufgabe",
+      "preview": "Vorschau {{field}}",
+      "pairs": {
+        "legend": "Paare",
+        "add": "Paar hinzufügen",
+        "moveUp": "Paar {{n}} nach oben",
+        "moveDown": "Paar {{n}} nach unten",
+        "remove": "Paar {{n}} entfernen"
+      },
+      "leftText": "Links in Paar {{n}}",
+      "rightText": "Rechts in Paar {{n}}",
+      "leftPlaceholder": "Begriff",
+      "rightPlaceholder": "gehört dazu",
+      "hint": "Tippe links einen Eintrag an, dann rechts den passenden.",
+      "left": "Begriffe",
+      "rightColumn": "Antworten",
+      "unassign": "Zuordnung {{n}} lösen",
+      "assignedTo": "zugeordnet zu ",
+      "right": "Richtig",
+      "wrong": "Falsch",
+      "none": "Nicht zugeordnet",
+      "solution": "Richtig wäre:",
+      "validation": {
+        "promptEmpty": "Die Aufgabe darf nicht leer sein.",
+        "tooFewPairs": "Mindestens zwei Paare sind nötig.",
+        "leftEmpty": "Die linke Seite darf nicht leer sein.",
+        "rightEmpty": "Die rechte Seite darf nicht leer sein."
+      }
     }
   },
   "note": {
