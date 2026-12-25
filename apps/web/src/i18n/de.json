@@ -511,6 +511,29 @@
         "labelEmpty": "Das Merkmal darf nicht leer sein.",
         "valueEmpty": "Der Wert darf nicht leer sein."
       }
+    },
+    "mnemonic": {
+      "label": "Merkwort",
+      "word": "Merkwort",
+      "prompt": "Wofür steht es? (optional)",
+      "preview": "Vorschau {{field}}",
+      "fromWord": "Buchstaben aus dem Wort übernehmen",
+      "revealAll": "Alle aufdecken",
+      "letters": {
+        "legend": "Buchstaben",
+        "add": "Buchstabe hinzufügen",
+        "moveUp": "Buchstabe {{n}} nach oben",
+        "moveDown": "Buchstabe {{n}} nach unten",
+        "remove": "Buchstabe {{n}} entfernen"
+      },
+      "letter": "Buchstabe in Zeile {{n}}",
+      "meaning": "Bedeutung in Zeile {{n}}",
+      "validation": {
+        "wordEmpty": "Das Merkwort darf nicht leer sein.",
+        "noLetters": "Mindestens ein Buchstabe ist nötig.",
+        "letterEmpty": "Der Buchstabe darf nicht leer sein.",
+        "meaningEmpty": "Die Bedeutung darf nicht leer sein."
+      }
     }
   },
   "note": {

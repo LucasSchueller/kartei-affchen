@@ -102,6 +102,14 @@ Im Modus `explore` verhält sich die Karte wie „Erkunden“ der Bildverdeckung
 
 Symbol: `table`.
 
+## Merkwort (`mnemonic`)
+
+Felder (Version 1): `{ word: string; prompt: string; letters: [{ id, letter, meaning }] }`, `prompt` darf leer sein. Genau eine Karte mit dem Schlüssel `all`. Buchstaben-IDs werden nie neu vergeben.
+
+Die Lernansicht deckt Buchstabe für Buchstabe auf; Markieren, Empfehlung, `failedSubItems` und die Hervorhebung vom letzten Mal wie beim Steckbrief im Modus `explore`. `subItems` liefert die Buchstaben. `faces`: vorne Wort, Frage und Buchstaben, hinten Buchstaben mit Bedeutung. `validate` (`cardTypes.mnemonic.validation.*`): `wordEmpty`, `noLetters`, `letterEmpty` (Pfad `letters.<i>.letter`), `meaningEmpty` (Pfad `letters.<i>.meaning`).
+
+Symbol: `caseSensitive`.
+
 ## Beispiele (Feldwerte, auch für die Projekt-Pipeline)
 
 Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüssel der Karten erzeugt die App aus den Feldern, die Pipeline liefert keine Karten-IDs.
@@ -117,6 +125,8 @@ Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüsse
   "steps": [ { "id": "s1", "text": "Keimung" }, { "id": "s2", "text": "Blüte" }, { "id": "s3", "text": "Frucht" } ] } }
 { "type": "table", "typeVersion": 1, "fields": { "title": "Der Mars", "mode": "explore",
   "rows": [ { "id": "r1", "label": "Farbe", "value": "rot" }, { "id": "r2", "label": "Monde", "value": "zwei" } ] } }
+{ "type": "mnemonic", "typeVersion": 1, "fields": { "word": "NOSW", "prompt": "Himmelsrichtungen im Uhrzeigersinn",
+  "letters": [ { "id": "l1", "letter": "N", "meaning": "Norden" }, { "id": "l2", "letter": "O", "meaning": "Osten" } ] } }
 ```
 
 Bilder liegen im Paket unter `media/`, die Medien-ID folgt der Regel aus `docs/lokale-datenbank.md`. Belege (`sources` an der Notiz) verweisen auf Quellen des Pakets.
