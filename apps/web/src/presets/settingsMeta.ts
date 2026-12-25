@@ -47,7 +47,7 @@ export type FieldKind =
   | 'glossaries'
   | 'filter'
   | 'timer';
-export type GroupKey = 'session' | 'rating' | 'planning' | 'display';
+export type GroupKey = 'pace' | 'cards' | 'mistakes' | 'session' | 'glossary' | 'expert';
 
 export interface FieldDef {
   key: FieldKey;
@@ -72,87 +72,101 @@ export const ORDER_DUE_OPTIONS = [
 ] as const;
 
 export const FIELDS: readonly FieldDef[] = [
+  { key: 'newPerDay', group: 'pace', kind: 'int', allowZero: true },
+  { key: 'reviewLimitPerDay', group: 'pace', kind: 'int', allowZero: true },
   {
     key: 'selection',
-    group: 'session',
+    group: 'cards',
     kind: 'enum',
     options: ['due', 'all', 'mistakes', 'filter'],
   },
   {
     key: 'mistakesScope',
-    group: 'session',
+    group: 'cards',
     kind: 'enum',
     options: ['lastRun', 'days'],
     visible: (s) => s.selection === 'mistakes',
   },
   {
     key: 'mistakesDays',
-    group: 'session',
+    group: 'cards',
     kind: 'int',
     visible: (s) => s.selection === 'mistakes' && s.mistakesScope === 'days',
   },
-  { key: 'filter', group: 'session', kind: 'filter', visible: (s) => s.selection === 'filter' },
-  {
-    key: 'order',
-    group: 'session',
-    kind: 'enum',
-    options: ['fixed', 'random', 'interleaved', 'due'],
-  },
-  { key: 'subdeckMode', group: 'session', kind: 'enum', options: ['sequential', 'mixed'] },
+  { key: 'filter', group: 'cards', kind: 'filter', visible: (s) => s.selection === 'filter' },
   {
     key: 'orderDue',
-    group: 'session',
+    group: 'cards',
     kind: 'orderDue',
     options: ORDER_DUE_OPTIONS,
     visible: (s) => s.selection === 'due',
   },
   {
+    key: 'order',
+    group: 'cards',
+    kind: 'enum',
+    options: ['fixed', 'random', 'interleaved', 'due'],
+  },
+  { key: 'subdeckMode', group: 'cards', kind: 'enum', options: ['sequential', 'mixed'] },
+  { key: 'showTier', group: 'cards', kind: 'tiers' },
+  {
     key: 'failedHandling',
-    group: 'session',
+    group: 'mistakes',
     kind: 'enum',
     options: ['endOfRun', 'afterNCards', 'learningSteps', 'none'],
   },
   {
     key: 'failedAfterN',
-    group: 'session',
+    group: 'mistakes',
     kind: 'int',
     visible: (s) => s.failedHandling === 'afterNCards',
   },
-  { key: 'learningSteps', group: 'session', kind: 'steps' },
-  { key: 'learnAhead', group: 'session', kind: 'step' },
   {
     key: 'sessionSteps',
-    group: 'session',
+    group: 'mistakes',
     kind: 'steps',
     visible: (s) => s.failedHandling === 'learningSteps',
   },
   {
     key: 'maxRetryRounds',
-    group: 'session',
+    group: 'mistakes',
     kind: 'optInt',
     allowZero: true,
     visible: (s) => s.failedHandling !== 'none',
   },
-  { key: 'offScheduleRunsAffectFsrs', group: 'session', kind: 'bool' },
-  { key: 'resumeInterrupted', group: 'session', kind: 'bool' },
+  {
+    key: 'studyLinkedOnFail',
+    group: 'mistakes',
+    kind: 'bool',
+    // Without a failure round there is nowhere to put linked cards (engine `addLinked`).
+    visible: (s) => s.failedHandling !== 'none',
+  },
   {
     key: 'ratingScheme',
-    group: 'rating',
+    group: 'session',
     kind: 'enum',
     options: ['binary', 'four', 'confidence5'],
   },
-  { key: 'desiredRetention', group: 'rating', kind: 'percent' },
-  { key: 'newPerDay', group: 'planning', kind: 'int', allowZero: true },
-  { key: 'reviewLimitPerDay', group: 'planning', kind: 'int', allowZero: true },
-  { key: 'showTier', group: 'session', kind: 'tiers' },
-  { key: 'autoLinkGlossary', group: 'display', kind: 'enum', options: ['off', 'first', 'all'] },
-  { key: 'glossaryIds', group: 'display', kind: 'glossaries' },
-  { key: 'studyLinkedOnFail', group: 'display', kind: 'bool' },
-  { key: 'buryRelated', group: 'display', kind: 'bool' },
+  { key: 'resumeInterrupted', group: 'session', kind: 'bool' },
   { key: 'timer', group: 'session', kind: 'timer' },
+  { key: 'autoLinkGlossary', group: 'glossary', kind: 'enum', options: ['off', 'first', 'all'] },
+  { key: 'glossaryIds', group: 'glossary', kind: 'glossaries' },
+  { key: 'desiredRetention', group: 'expert', kind: 'percent' },
+  { key: 'learningSteps', group: 'expert', kind: 'steps' },
+  { key: 'learnAhead', group: 'expert', kind: 'step' },
+  { key: 'offScheduleRunsAffectFsrs', group: 'expert', kind: 'bool' },
+  { key: 'buryRelated', group: 'expert', kind: 'bool' },
 ];
 
-export const GROUPS: readonly GroupKey[] = ['session', 'rating', 'planning', 'display'];
+/** Most used first; the last group holds what most people never need to touch. */
+export const GROUPS: readonly GroupKey[] = [
+  'pace',
+  'cards',
+  'mistakes',
+  'session',
+  'glossary',
+  'expert',
+];
 export const TIERS = ['kern', 'vertiefung'] as const;
 
 /** Pomodoro timer: off, or work and break minutes (ADR 0019 section 7). */

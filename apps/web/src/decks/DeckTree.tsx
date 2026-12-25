@@ -203,7 +203,7 @@ function DeckRow({
       )}
       <span
         aria-hidden="true"
-        className="ka-deck-dot flex size-10 items-center justify-center text-[var(--ka-on-primary)]"
+        className={`ka-deck-dot flex size-10 items-center justify-center ${deck.color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
         style={deck.color ? deckStyleVars(deck.color) : undefined}
       >
         {deck.icon ?? <Icon name="stacks" />}

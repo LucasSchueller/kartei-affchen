@@ -58,7 +58,7 @@ describe('tab bar', () => {
       ),
     );
     expect(within(nav).getByRole('link', { name: 'Stapel' })).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('link', { name: /Presets/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Lernvorlagen/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Fehlerbericht/ })).toBeInTheDocument();
   });
 
@@ -67,6 +67,20 @@ describe('tab bar', () => {
     await renderApp(`/study/${deck.id}`);
     await screen.findByRole('heading', { level: 2, name: /Fokus/ });
     expect(screen.queryByRole('navigation', { name: 'Hauptnavigation' })).not.toBeInTheDocument();
+  });
+});
+
+describe('animation setting', () => {
+  it('switches the animations off for the page and keeps the choice', async () => {
+    const user = userEvent.setup();
+    await renderApp('/einstellungen');
+    const box = await screen.findByRole('checkbox', { name: /^Animationen/ });
+    expect(box).toBeChecked();
+    await user.click(box);
+    expect(document.documentElement).toHaveAttribute('data-motion', 'off');
+    expect(window.localStorage.getItem('kartei.motion')).toBe('off');
+    await user.click(box);
+    expect(document.documentElement).not.toHaveAttribute('data-motion');
   });
 });
 

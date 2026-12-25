@@ -114,7 +114,7 @@ describe('gentle end', () => {
     await renderAt(`/study/${deck.id}`);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Für heute aufhören' }));
-    expect(await screen.findByText('Geschafft!')).toBeInTheDocument();
+    expect(await screen.findByText('Bis zum nächsten Mal')).toBeInTheDocument();
   });
 
   it('stays quiet while time is left or without a budget', async () => {
@@ -151,7 +151,7 @@ describe('day budget limits new cards', () => {
     await store.dayPlans.create({ date: '2026-12-20', kind: 'none', minutes: 0 });
     const deck = await newDeck(3);
     await renderAt(`/study/${deck.id}`);
-    expect(await screen.findByText('Geschafft!')).toBeInTheDocument();
+    expect(await screen.findByText('Alles erledigt')).toBeInTheDocument();
   });
 
   it('keeps the preset limit without a budget', async () => {

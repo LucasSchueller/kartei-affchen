@@ -11,8 +11,8 @@ test('preset change reaches the sub-deck, override can be reset, all survives a 
   page,
 }) => {
   await page.goto('/presets');
-  await page.getByLabel('Name des neuen Presets').fill('Intensiv');
-  await page.getByRole('button', { name: 'Preset anlegen' }).click();
+  await page.getByLabel('Name der neuen Vorlage').fill('Intensiv');
+  await page.getByRole('button', { name: 'Vorlage anlegen' }).click();
   await page.getByRole('link', { name: 'Intensiv' }).click();
   const perDay = page.getByLabel('Neue Karten pro Tag', { exact: true });
   await perDay.fill('5');
@@ -26,36 +26,34 @@ test('preset change reaches the sub-deck, override can be reset, all survives a 
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
 
   await page.getByRole('link', { name: 'Anatomie', exact: true }).click();
-  await page.getByLabel('Preset für diesen Stapel').selectOption({ label: 'Intensiv' });
-  await expect(page.getByTestId('source-newPerDay')).toContainText('eigenes Preset „Intensiv“');
+  await page.getByRole('link', { name: 'Lerneinstellungen' }).click();
+  await page.getByLabel('Vorlage für diesen Stapel').selectOption({ label: 'Intensiv' });
+  await expect(page.getByTestId('source-newPerDay')).toContainText('Aus der Vorlage „Intensiv“');
 
   // The sub-deck inherits the value.
   await page.getByRole('link', { name: 'Zurück zu den Stapeln' }).click();
   await page.getByRole('link', { name: 'Herz', exact: true }).click();
+  await page.getByRole('link', { name: 'Lerneinstellungen' }).click();
   const childValue = page.getByLabel('Neue Karten pro Tag', { exact: true });
   await expect(childValue).toHaveValue('5');
-  await expect(page.getByTestId('source-newPerDay')).toContainText('geerbt von Stapel „Anatomie“');
+  await expect(page.getByTestId('source-newPerDay')).toContainText(
+    'Vom Stapel „Anatomie“ übernommen',
+  );
 
   // Override for this deck only.
-  const overrideSwitch = page.getByLabel('Neue Karten pro Tag für diesen Stapel überschreiben');
-  await overrideSwitch.click();
-  await expect(overrideSwitch).toBeChecked();
   await childValue.fill('9');
-  await expect(page.getByTestId('source-newPerDay')).toContainText(
-    'für diesen Stapel überschrieben',
-  );
+  await expect(page.getByTestId('source-newPerDay')).toContainText('Nur hier geändert');
 
   await page.reload();
   await expect(page.getByLabel('Neue Karten pro Tag', { exact: true })).toHaveValue('9');
-  await expect(page.getByTestId('source-newPerDay')).toContainText(
-    'für diesen Stapel überschrieben',
-  );
+  await expect(page.getByTestId('source-newPerDay')).toContainText('Nur hier geändert');
 
   // Reset: the inherited value is back, also after a reload.
-  await overrideSwitch.click();
-  await expect(overrideSwitch).not.toBeChecked();
+  await page.getByRole('button', { name: 'Neue Karten pro Tag zurücksetzen' }).click();
   await expect(page.getByLabel('Neue Karten pro Tag', { exact: true })).toHaveValue('5');
   await page.reload();
   await expect(page.getByLabel('Neue Karten pro Tag', { exact: true })).toHaveValue('5');
-  await expect(page.getByTestId('source-newPerDay')).toContainText('geerbt von Stapel „Anatomie“');
+  await expect(page.getByTestId('source-newPerDay')).toContainText(
+    'Vom Stapel „Anatomie“ übernommen',
+  );
 });

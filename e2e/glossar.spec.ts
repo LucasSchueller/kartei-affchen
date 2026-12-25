@@ -33,18 +33,21 @@ test('glossary: create an entry, learn a card, tap the term, popup and more, ses
   // Deck whose preset links the first occurrence of a term.
   const deckId = await createDeck(page, 'Notfall');
   await page.goto(`/decks/${deckId}`);
-  await page.getByLabel('Glossar automatisch verlinken für diesen Stapel überschreiben').click();
+  await page.getByRole('link', { name: 'Lerneinstellungen' }).click();
+  await page.getByTestId('settings-glossary').locator('summary').click();
   await page.getByLabel('Glossar automatisch verlinken', { exact: true }).selectOption({
     label: 'Erstes Vorkommen',
   });
   await expect(page.getByLabel('Glossar automatisch verlinken', { exact: true })).toHaveValue(
     'first',
   );
-  await page.getByLabel('Reihenfolge für diesen Stapel überschreiben').click();
+  await page.getByTestId('settings-cards').locator('summary').click();
   await page
-    .getByLabel('Reihenfolge', { exact: true })
+    .getByLabel('Reihenfolge bei ganzen Durchgängen', { exact: true })
     .selectOption({ label: 'Feste Reihenfolge' });
-  await expect(page.getByLabel('Reihenfolge', { exact: true })).toHaveValue('fixed');
+  await expect(page.getByLabel('Reihenfolge bei ganzen Durchgängen', { exact: true })).toHaveValue(
+    'fixed',
+  );
 
   await openNewNote(page, deckId, 'Basis');
   await saveNote(

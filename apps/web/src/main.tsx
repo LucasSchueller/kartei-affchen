@@ -14,10 +14,12 @@ import { StoreProvider } from './store/StoreProvider';
 import { SyncProvider } from './sync/SyncProvider';
 import { initReading } from './theme/reading';
 import { initTheme } from './theme/ThemeToggle';
+import { initMotion } from './theme/motion';
 import './styles.css';
 
 initTheme();
 initReading();
+initMotion();
 installGlobalHandlers();
 const router = createAppRouter();
 

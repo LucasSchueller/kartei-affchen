@@ -109,10 +109,16 @@ function PlainSettingField({
   const label = t(`presets.field.${def.key}.label`);
   const hintKey = `presets.field.${def.key}.hint`;
   const hint = i18n.exists(hintKey) ? t(hintKey) : null;
+  // What the chosen option means, right where it is chosen.
+  const optionKey = `presets.optionHint.${def.key}.${draftText(draft)}`;
+  const optionHint = def.kind === 'enum' && i18n.exists(optionKey) ? t(optionKey) : null;
+  const optionId = `${id}-option`;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy =
-    [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined;
+    [optionHint ? optionId : null, hint ? hintId : null, error ? errorId : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
   const aria = {
     'aria-invalid': error !== null,
     ...(describedBy ? { 'aria-describedby': describedBy } : {}),
@@ -128,7 +134,7 @@ function PlainSettingField({
           value={draftText(draft)}
           disabled={disabled}
           onChange={(e) => change(e.target.value)}
-          className={inputClass}
+          className={`${inputClass} w-full`}
           {...aria}
         >
           {(def.options ?? []).map((o) => (
@@ -240,7 +246,7 @@ function PlainSettingField({
           disabled={disabled}
           inputMode={def.kind === 'steps' ? 'text' : 'decimal'}
           onChange={(e) => change(e.target.value)}
-          className={`${inputClass} w-48`}
+          className={`${inputClass} w-full max-w-48`}
           {...aria}
         />
       );
@@ -248,7 +254,7 @@ function PlainSettingField({
 
   const grouped = def.kind === 'tiers' || def.kind === 'filter' || def.kind === 'glossaries';
   return (
-    <div className="flex flex-col gap-1 border-t border-line-subtle py-2">
+    <div className="flex flex-col gap-1 border-t border-line-subtle py-4 first:border-t-0">
       {grouped ? (
         <span id={`${id}-label`} className="font-medium">
           {label}
@@ -265,6 +271,11 @@ function PlainSettingField({
       )}
       {!grouped && def.kind !== 'bool' && control}
       {grouped && control}
+      {optionHint && (
+        <p id={optionId} className="text-sm text-secondary">
+          {optionHint}
+        </p>
+      )}
       {hint && (
         <p id={hintId} className="text-sm text-muted">
           {hint}

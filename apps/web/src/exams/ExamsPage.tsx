@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { Exam } from '@kartei/core';
 import { Icon, Progress } from '@kartei/ui';
+import { ModalScrim } from '../a11y/ModalScrim';
 import { Mascot } from '../theme/mascot';
 import { logActionError } from '../errors/logAction';
 import { useStore } from '../store/StoreProvider';
@@ -230,38 +231,40 @@ export function ExamsPage() {
         />
       )}
       {dialog?.kind === 'delete' && (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="exam-delete-title"
-          className="ka-dialog max-w-none"
-        >
-          <h3 id="exam-delete-title" className="text-lg font-semibold">
-            {t('exams.deleteTitle', { name: dialog.exam.name })}
-          </h3>
-          <p>{t('exams.deleteBody')}</p>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setDialog(null)}
-              className="ka-btn ka-btn--secondary"
-            >
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const exam = dialog.exam;
-                setDialog(null);
-                void run(() => store.exams.softDelete(exam.id));
-              }}
-              className="ka-btn ka-btn--danger"
-            >
-              {t('exams.deleteConfirm')}
-            </button>
+        <ModalScrim onClose={() => setDialog(null)}>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="exam-delete-title"
+            className="ka-dialog"
+          >
+            <h3 id="exam-delete-title" className="text-lg font-semibold">
+              {t('exams.deleteTitle', { name: dialog.exam.name })}
+            </h3>
+            <p>{t('exams.deleteBody')}</p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setDialog(null)}
+                className="ka-btn ka-btn--secondary"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const exam = dialog.exam;
+                  setDialog(null);
+                  void run(() => store.exams.softDelete(exam.id));
+                }}
+                className="ka-btn ka-btn--danger"
+              >
+                {t('exams.deleteConfirm')}
+              </button>
+            </div>
           </div>
-        </div>
+        </ModalScrim>
       )}
     </section>
   );

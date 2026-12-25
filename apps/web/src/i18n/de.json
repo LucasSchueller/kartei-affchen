@@ -162,7 +162,17 @@
       "section": "Archiviert ({{count}})",
       "restore": "Hervorholen",
       "restoreNamed": "{{name}} hervorholen"
-    }
+    },
+    "startFirst": "Ersten Stapel anlegen",
+    "importFirst": "Aus Anki oder Datei importieren",
+    "emptyHint": "Ein Stapel sammelt Karten zu einem Thema. Danach fügst du Karten hinzu und lernst los.",
+    "newWaiting_one": "{{count}} neue Karte wartet",
+    "newWaiting_other": "{{count}} neue Karten warten",
+    "dueAndNew": "{{due}}, {{new}} neu",
+    "tabs": "Ansicht des Stapels",
+    "tabCards": "Karten",
+    "tabSettings": "Lerneinstellungen",
+    "share": "Teilen"
   },
   "study": {
     "title": "Lernen: {{name}}",
@@ -278,7 +288,15 @@
     "leech": {
       "hint": "Diese Karte scheitert oft. Kürzer oder klarer formulieren hilft meist.",
       "edit": "Karte bearbeiten"
-    }
+    },
+    "backToDecks": "Zu den Stapeln",
+    "practiceMistakes": "Fehler noch einmal üben",
+    "practiceAll": "Ganzen Stapel üben",
+    "emptyTitle": "Alles erledigt",
+    "streak": "{{count}} in Folge gewusst",
+    "bestStreak": "Deine beste Serie: {{count}} in Folge",
+    "stoppedTitle": "Bis zum nächsten Mal",
+    "stoppedBody": "Deine Karten warten hier auf dich."
   },
   "cardTypes": {
     "basic": {
@@ -636,42 +654,65 @@
       "page": "Seite",
       "section": "Abschnitt",
       "add": "Beleg hinzufügen"
-    }
+    },
+    "emptyHint": "Lege die erste Karte an oder importiere fertige Karten.",
+    "sort": "Sortieren",
+    "sortDone": "Fertig"
   },
   "presets": {
-    "title": "Presets",
-    "link": "Presets",
-    "intro": "Ein Preset bündelt Einstellungen für das Lernen. Stapel erben es von ihrem Elternstapel und können einzelne Werte überschreiben.",
-    "listLabel": "Presets",
-    "empty": "Noch keine Presets.",
+    "title": "Lernvorlagen",
+    "link": "Lernvorlagen",
+    "intro": "Eine Vorlage bündelt Lerneinstellungen, zum Beispiel „Täglich“ oder „Vor der Prüfung“. Du weist sie einem Stapel zu. Unterstapel übernehmen sie, und jeder Stapel kann einzelne Werte trotzdem anders haben.",
+    "listLabel": "Lernvorlagen",
+    "empty": "Noch keine Vorlagen. Ohne Vorlage gelten bewährte Standardwerte.",
     "glossaries": {
       "none": "Es gibt noch kein Glossar."
     },
-    "newName": "Name des neuen Presets",
-    "create": "Preset anlegen",
-    "defaultPreset": "Standard-Preset",
-    "noDefaultPreset": "Keines (eingebaute Werte)",
+    "newName": "Name der neuen Vorlage",
+    "create": "Vorlage anlegen",
+    "defaultPreset": "Vorlage für alle Stapel ohne eigene Auswahl",
+    "noDefaultPreset": "Keine (Standardwerte)",
     "isDefault": "Standard",
     "delete": "{{name}} löschen",
     "deleteTitle": "„{{name}}“ löschen?",
-    "deleteBody": "Stapel, die dieses Preset nutzen, behandeln es danach wie „erben“: Sie übernehmen die Werte vom Elternstapel oder vom Standard.",
-    "deletedPreset": "Gelöschtes Preset (wird wie erben behandelt)",
+    "deleteBody": "Stapel mit dieser Vorlage übernehmen danach die Werte vom Elternstapel oder den Standard. Karten und Lernstand bleiben.",
+    "deletedPreset": "Gelöschte Vorlage (Werte werden übernommen)",
     "deleteConfirm": "Löschen",
-    "backToList": "Zurück zu den Presets",
-    "notFound": "Dieses Preset existiert nicht (mehr).",
+    "backToList": "Zurück zu den Vorlagen",
+    "notFound": "Diese Vorlage existiert nicht (mehr).",
     "name": "Name",
     "rename": "Umbenennen",
     "saveError": "Die Änderung konnte nicht gespeichert werden.",
-    "unsetHint": "Nicht gesetzte Werte zeigen den eingebauten Standard.",
+    "unsetHint": "Änderungen werden sofort gespeichert und gelten für alle Stapel mit dieser Vorlage.",
     "deckSettings": "Lerneinstellungen",
-    "deckPreset": "Preset für diesen Stapel",
-    "inheritParent": "Vom Elternstapel erben",
-    "inheritDefault": "Vom Standard erben",
+    "deckPreset": "Vorlage für diesen Stapel",
+    "inheritParent": "Vom Elternstapel übernehmen",
+    "inheritDefault": "Standard übernehmen",
     "group": {
-      "session": "Sitzung",
-      "rating": "Bewertung",
-      "planning": "Planung",
-      "display": "Anzeige"
+      "pace": {
+        "title": "Tagespensum",
+        "hint": "Wie viel am Tag drankommt."
+      },
+      "cards": {
+        "title": "Karten und Reihenfolge",
+        "hint": "Welche Karten du siehst und wie sie sortiert sind."
+      },
+      "mistakes": {
+        "title": "Nicht gewusste Karten",
+        "hint": "Was passiert, wenn du eine Karte nicht wusstest."
+      },
+      "session": {
+        "title": "Bewerten und Pausen",
+        "hint": "Wie sich die Lernansicht verhält."
+      },
+      "glossary": {
+        "title": "Glossar",
+        "hint": "Fachbegriffe in Karten antippen und nachlesen."
+      },
+      "expert": {
+        "title": "Für Fortgeschrittene",
+        "hint": "Feineinstellung der Wiederholungsabstände. Die Standardwerte passen für die meisten."
+      }
     },
     "tier": {
       "kern": "Kern",
@@ -682,17 +723,18 @@
       "cardTypes": "Kartentypen (mit Komma trennen)"
     },
     "override": {
-      "switch": "Für diesen Stapel überschreiben",
-      "switchFor": "{{field}} für diesen Stapel überschreiben"
+      "active": "Nur hier geändert",
+      "reset": "Zurücksetzen",
+      "resetFor": "{{field}} zurücksetzen"
     },
     "source": {
-      "label": "Herkunft: {{source}}",
-      "default": "vom Standard",
-      "defaultPreset": "vom Standard-Preset „{{preset}}“",
-      "inherited": "geerbt von Stapel „{{deck}}“ (Preset „{{preset}}“)",
-      "own": "eigenes Preset „{{preset}}“",
-      "overrideHere": "für diesen Stapel überschrieben",
-      "overrideAncestor": "geerbt von Stapel „{{deck}}“ (dort überschrieben)"
+      "label": "{{source}}",
+      "default": "Standardwert",
+      "defaultPreset": "Aus der Vorlage „{{preset}}“ (gilt für alle Stapel)",
+      "inherited": "Vom Stapel „{{deck}}“ übernommen (Vorlage „{{preset}}“)",
+      "own": "Aus der Vorlage „{{preset}}“",
+      "overrideHere": "Nur hier geändert",
+      "overrideAncestor": "Vom Stapel „{{deck}}“ übernommen (dort geändert)"
     },
     "error": {
       "required": "Bitte einen Wert eingeben.",
@@ -711,86 +753,96 @@
         "label": "Auswahl der Karten"
       },
       "order": {
-        "label": "Reihenfolge"
+        "label": "Reihenfolge bei ganzen Durchgängen",
+        "hint": "Gilt, wenn du den ganzen Stapel, nur Fehler oder einen Filter lernst. Bei fälligen Karten zählt die eigene Einstellung dafür."
       },
       "subdeckMode": {
-        "label": "Unterstapel"
+        "label": "Unterstapel bei ganzen Durchgängen"
       },
       "failedHandling": {
-        "label": "Umgang mit Fehlern"
+        "label": "Wann kommt die Karte wieder?"
       },
       "failedAfterN": {
-        "label": "Wiederholung nach so vielen Karten"
+        "label": "Wiederholen nach so vielen Karten"
       },
       "learningSteps": {
-        "label": "Lernschritte (FSRS)",
-        "hint": "Zahl und Einheit, mit Komma getrennt, zum Beispiel 1m, 10m (m, h, d). Schritte ab 12 Stunden verschlechtern die Planung."
+        "label": "Lernschritte",
+        "hint": "Abstände, in denen eine neue Karte am ersten Tag wiederkommt, zum Beispiel 1m, 10m (m Minuten, h Stunden, d Tage). Schritte ab 12 Stunden verschlechtern die Planung."
       },
       "mistakesScope": {
         "label": "Fehler aus"
       },
       "mistakesDays": {
-        "label": "Fehler der letzten Tage"
+        "label": "Fehler aus so vielen Tagen"
       },
       "filter": {
-        "label": "Filter"
+        "label": "Filter",
+        "hint": "Es kommen nur Karten dran, die zu allen ausgefüllten Angaben passen."
       },
       "maxRetryRounds": {
-        "label": "Höchstzahl Runden",
-        "hint": "Leer lassen für unbegrenzt, bis alles gekonnt ist. 0 bedeutet keine Wiederholung."
+        "label": "Höchstens so viele Wiederholungen",
+        "hint": "0 bedeutet keine Wiederholung. Ohne Angabe geht es weiter, bis du alles gewusst hast."
       },
       "offScheduleRunsAffectFsrs": {
-        "label": "Läufe außerhalb des Plans zählen für FSRS"
+        "label": "Zusätzliche Durchgänge zählen für die Planung",
+        "hint": "An heißt, auch freiwillige Durchgänge verschieben den nächsten Termin einer Karte. Aus heißt, sie sind reines Üben."
       },
       "resumeInterrupted": {
-        "label": "Unterbrochene Sitzung fortsetzen"
+        "label": "Unterbrochene Sitzung fortsetzen",
+        "hint": "Hörst du mittendrin auf, bietet die App beim nächsten Öffnen an, dort weiterzumachen."
       },
       "ratingScheme": {
-        "label": "Bewertungsschema"
+        "label": "Bewertungsknöpfe"
       },
       "desiredRetention": {
         "label": "Gewünschte Behaltensquote in Prozent",
-        "hint": "Zwischen 70 und 97."
+        "hint": "So viel möchtest du bei der nächsten Wiederholung noch wissen. Mehr Prozent bedeutet deutlich mehr Wiederholungen. Erlaubt sind 70 bis 97."
       },
       "newPerDay": {
-        "label": "Neue Karten pro Tag"
+        "label": "Neue Karten pro Tag",
+        "hint": "So viele Karten lernst du täglich neu kennen. Jede neue Karte bringt in den nächsten Tagen mehrere Wiederholungen mit sich. 0 bedeutet keine neuen Karten."
       },
       "reviewLimitPerDay": {
-        "label": "Wiederholungen pro Tag (Höchstzahl)"
+        "label": "Wiederholungen pro Tag (Höchstzahl)",
+        "hint": "Obergrenze für bekannte Karten. Was darüber liegt, bleibt fällig und kommt an den nächsten Tagen dran."
       },
       "showTier": {
-        "label": "Ebenen lernen"
+        "label": "Ebenen lernen",
+        "hint": "Kern ist das Wichtigste, Vertiefung ist Zusatzwissen. Die Ebene legst du an der Karte fest."
       },
       "autoLinkGlossary": {
-        "label": "Glossar automatisch verlinken"
+        "label": "Glossar automatisch verlinken",
+        "hint": "Begriffe aus deinem Glossar werden in Karten markiert. Antippen zeigt die Erklärung."
       },
       "glossaryIds": {
-        "label": "Glossare dieses Presets",
-        "hint": "Daraus kommen verlinkte Begriffe und Glossar-Verweise. Ohne Auswahl gelten alle Glossare."
+        "label": "Verwendete Glossare",
+        "hint": "Ohne Auswahl gelten alle Glossare."
       },
       "studyLinkedOnFail": {
-        "label": "Verknüpfte Karten bei Fehlern mitlernen"
+        "label": "Verknüpfte Karten mitlernen",
+        "hint": "Wusstest du eine Karte nicht, kommen bis zu drei damit verknüpfte Karten dazu."
       },
       "buryRelated": {
-        "label": "Verwandte Karten am selben Tag zurückstellen"
+        "label": "Verwandte Karten auf einen anderen Tag legen",
+        "hint": "Karten aus derselben Notiz, etwa Vorder- und Rückrichtung, kommen nicht am selben Tag. So verrät keine die andere."
       },
       "sessionSteps": {
         "label": "Lernschritte in der Sitzung",
-        "hint": "Nur für „Mit Lernschritten“. Leer lassen, dann gelten die Lernschritte oben."
+        "hint": "Zeitabstände für die Wiederholung, zum Beispiel 1m, 10m. Leer gelten die Lernschritte unter „Für Fortgeschrittene“."
       },
       "learnAhead": {
-        "label": "Vorziehen bis",
-        "hint": "Ist sonst nichts mehr zu tun, werden Lernkarten bis zu dieser Zeit früher gezeigt, zum Beispiel 20m."
+        "label": "Lernkarten vorziehen bis",
+        "hint": "Ist sonst nichts mehr zu tun, zeigt die App Lernkarten bis zu dieser Zeit früher, zum Beispiel 20m."
       },
       "orderDue": {
-        "label": "Reihenfolge bei fälligen Karten",
-        "hint": "Gilt nur für „Fällige Karten“. Gemischt nach Fälligkeit hilft beim täglichen Lernen, weil ähnliche Karten nicht in Blöcken kommen. Ganze Durchgänge behalten die Reihenfolge oben."
+        "label": "Reihenfolge der fälligen Karten",
+        "hint": "Gemischt hilft beim Behalten, weil ähnliche Karten nicht in Blöcken kommen."
       },
       "timer": {
-        "label": "Lernzeit mit Pausen (Pomodoro)",
+        "label": "Pausen-Timer (Pomodoro)",
         "work": "Lernzeit in Minuten ({{min}} bis {{max}})",
         "break": "Pause in Minuten ({{min}} bis {{max}})",
-        "hint": "Nach der Lernzeit wird die aktuelle Karte noch zu Ende bewertet, dann beginnt eine Pause. Vorschlag: 50 Minuten lernen, 20 Minuten Pause."
+        "hint": "Ist die Lernzeit um, bewertest du die aktuelle Karte noch zu Ende, dann beginnt die Pause."
       }
     },
     "option": {
@@ -839,6 +891,49 @@
         "random-sequential": "Zufällig, Unterstapel nacheinander",
         "interleaved-mixed": "Abwechselnd gemischt"
       }
+    },
+    "deckPresetHint": "Die Vorlage liefert die Werte unten. Was du hier änderst, gilt nur für diesen Stapel und für Unterstapel ohne eigene Vorlage.",
+    "manage": "Vorlagen verwalten",
+    "changedCount_one": "{{count}} Wert angepasst",
+    "changedCount_other": "{{count}} Werte angepasst",
+    "summary": {
+      "pace": "{{new}} neue, höchstens {{review}} Wiederholungen",
+      "timerOn": "Pause nach {{work}} Min.",
+      "timerOff": "ohne feste Pausen",
+      "expert": "{{retention}} % behalten"
+    },
+    "optionHint": {
+      "selection": {
+        "due": "Die App wählt, was heute zum Wiederholen dran ist, dazu neue Karten. Empfohlen für jeden Tag.",
+        "all": "Alle Karten des Stapels, egal wann sie dran wären. Gut für einen kompletten Durchgang.",
+        "mistakes": "Nur Karten, die du zuletzt nicht wusstest.",
+        "filter": "Nur Karten mit bestimmten Tags, Kartentypen oder Ebenen."
+      },
+      "order": {
+        "fixed": "So, wie du die Karten im Stapel sortiert hast.",
+        "random": "Bei jedem Durchgang neu gemischt.",
+        "interleaved": "Abwechselnd eine Karte aus jedem Unterstapel.",
+        "due": "Die dringendsten zuerst."
+      },
+      "subdeckMode": {
+        "sequential": "Erst ein Unterstapel ganz, dann der nächste.",
+        "mixed": "Karten aus allen Unterstapeln durcheinander."
+      },
+      "failedHandling": {
+        "endOfRun": "Erst alle Karten einmal, dann eine Runde mit denen, die du nicht wusstest.",
+        "afterNCards": "Die Karte taucht nach ein paar anderen Karten wieder auf.",
+        "learningSteps": "Die Karte kommt nach festen Zeiten wieder, wie in Anki.",
+        "none": "Keine eigene Fehlerrunde. Karten in Lernschritten können am selben Tag trotzdem noch einmal kommen."
+      },
+      "ratingScheme": {
+        "binary": "Zwei Knöpfe, gewusst oder nicht gewusst. Am schnellsten.",
+        "four": "Nochmal, Schwer, Gut und Leicht, wie in Anki.",
+        "confidence5": "Fünf Stufen von Nochmal bis Leicht, wenn du genauer abstufen möchtest."
+      },
+      "autoLinkGlossary": {
+        "first": "Jeder Begriff wird einmal pro Kartenseite markiert.",
+        "all": "Jede Stelle wird markiert."
+      }
     }
   },
   "nav": {
@@ -854,7 +949,7 @@
     "storage": "Speicher",
     "mascot": "Äffchen",
     "more": "Mehr",
-    "presets": "Presets",
+    "presets": "Lernvorlagen",
     "presetsHint": "Lerneinstellungen für Stapel bündeln",
     "errorReport": "Fehlerbericht",
     "errorReportHint": "Fehler ansehen, kopieren oder herunterladen",
@@ -887,7 +982,9 @@
       "sample": "Das Herz pumpt das Blut durch den Körper. Die rechte Kammer versorgt den Lungenkreislauf, die linke den Körperkreislauf."
     },
     "links": "Netz der Verknüpfungen",
-    "linksHint": "Sehen, welche Karten zusammenhängen"
+    "linksHint": "Sehen, welche Karten zusammenhängen",
+    "motion": "Animationen",
+    "motionHint": "Bewegung und Konfetti beim Lernen"
   },
   "account": {
     "backToSettings": "Zurück zu den Einstellungen",
@@ -1119,6 +1216,13 @@
       "generic": "Das Bild konnte nicht gespeichert werden.",
       "noClipboardImage": "In der Zwischenablage liegt kein Bild.",
       "clipboard": "Die Zwischenablage ist nicht verfügbar."
+    },
+    "tools": "Einfügen in den Text",
+    "pasteImage": "Bild aus der Zwischenablage einfügen",
+    "short": {
+      "insert": "Bild",
+      "camera": "Foto",
+      "paste": "Einfügen"
     }
   },
   "sources": {
@@ -1240,7 +1344,8 @@
       "button": "Glossar-Verweis",
       "title": "Glossar-Verweis einfügen",
       "search": "Begriff suchen",
-      "none": "Dazu gibt es keinen Eintrag."
+      "none": "Dazu gibt es keinen Eintrag.",
+      "short": "Glossar"
     }
   },
   "admin": {
@@ -1502,7 +1607,7 @@
     "scopeAll": "Alles",
     "scopeDeck": "Ein Stapel",
     "deck": "Stapel",
-    "deckHint": "Unterstapel kommen mit.",
+    "deckHint": "Unterstapel, Einstellungen und die passenden Glossar-Einträge kommen mit.",
     "withProgress": "Mit Lernstand",
     "withProgressHint": "Der Lernstand der Karten wird mitgegeben. Gut für ein eigenes zweites Gerät.",
     "withoutProgressHint": "Nur Inhalte. Die Person, die das Paket bekommt, fängt neu an.",
@@ -1510,7 +1615,10 @@
     "preparing": "Lernpaket wird vorbereitet …",
     "ready": "Die Datei ist fertig.",
     "done": "Lernpaket erstellt.",
-    "failed": "Das Lernpaket konnte nicht erstellt werden. Bitte noch einmal versuchen."
+    "failed": "Das Lernpaket konnte nicht erstellt werden. Bitte noch einmal versuchen.",
+    "deckTitle": "„{{name}}“ teilen",
+    "deckIntro": "Erstellt eine Datei zum Verschicken, zum Beispiel per AirDrop oder Messenger. Karten, Bilder, Unterstapel, Einstellungen und die passenden Glossar-Einträge kommen mit.",
+    "deckOpen": "Die andere Person öffnet sie in Kartei-Äffchen über Einstellungen, Daten, „Datei importieren“."
   },
   "sync": {
     "title": "Abgleich",
@@ -1605,7 +1713,8 @@
       "remove": "Verknüpfung zu {{target}} entfernen",
       "pending": "neu",
       "loadFailed": "Die Verknüpfungen konnten nicht geladen werden.",
-      "saveFailed": "Die Karte wurde gespeichert, die Verknüpfungen aber nicht vollständig."
+      "saveFailed": "Die Karte wurde gespeichert, die Verknüpfungen aber nicht vollständig.",
+      "new": "Neue Verknüpfung"
     },
     "linkedFrom": {
       "title": "Verknüpft von",

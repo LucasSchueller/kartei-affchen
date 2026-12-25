@@ -7,6 +7,7 @@ import { StoragePersistence } from '../offline/StoragePersistence';
 import { SyncSection } from '../sync/SyncSection';
 import { MascotToggle } from '../theme/mascot';
 import { ReadingSettings } from '../theme/ReadingSettings';
+import { MotionToggle } from '../theme/motion';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
 /** Device-local settings, the backup, and the entry points to presets and the error report. */
@@ -24,12 +25,12 @@ export function SettingsPage() {
           <h3 className="font-medium">{t('settings.mascot')}</h3>
           <MascotToggle />
         </div>
+        <MotionToggle />
         <StoragePersistence />
       </div>
       <div className="ka-glass p-4">
         <ReadingSettings />
       </div>
-      <CustomLinkKinds />
       <AccountSection />
       <SyncSection />
       <h3 className="text-lg font-semibold">{t('settings.more')}</h3>

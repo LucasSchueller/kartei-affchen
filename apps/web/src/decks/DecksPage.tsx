@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   archivedDeckIds,
   buildDeckTree,
@@ -9,6 +10,7 @@ import {
   type Id,
 } from '@kartei/core';
 import { Icon } from '@kartei/ui';
+import { ModalScrim } from '../a11y/ModalScrim';
 import { Mascot } from '../theme/mascot';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
@@ -34,6 +36,15 @@ function useMinute(): number {
     return () => window.clearInterval(id);
   }, []);
   return minute;
+}
+
+/** New cards count too: "nothing due" would hide that there is something to learn. */
+function todayText(t: TFunction, today: { due: number; new: number }): string {
+  if (today.due > 0) {
+    const due = t('deck.dueToday', { count: today.due });
+    return today.new > 0 ? t('deck.dueAndNew', { due, new: today.new }) : due;
+  }
+  return today.new > 0 ? t('deck.newWaiting', { count: today.new }) : t('deck.dueNone');
 }
 
 const NO_DECKS: readonly Deck[] = [];
@@ -71,13 +82,16 @@ export function DecksPage() {
       .filter((d) => d.archived && !(d.parentId && hidden.has(d.parentId)))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [decks]);
-  const dueToday = useMemo(
-    () =>
-      counts.status === 'ready'
-        ? roots.reduce((sum, root) => sum + (counts.value.get(root.deck.id)?.due ?? 0), 0)
-        : 0,
-    [counts, roots],
-  );
+  const today = useMemo(() => {
+    const sum = { due: 0, new: 0 };
+    if (counts.status !== 'ready') return sum;
+    for (const root of roots) {
+      const c = counts.value.get(root.deck.id);
+      sum.due += c?.due ?? 0;
+      sum.new += c?.new ?? 0;
+    }
+    return sum;
+  }, [counts, roots]);
   const byId = useMemo(() => new Map(decks.map((d) => [d.id, d])), [decks]);
 
   async function run(action: () => Promise<unknown>) {
@@ -135,7 +149,7 @@ export function DecksPage() {
           <h2 className="text-2xl font-semibold">{t('deck.greeting')}</h2>
           {counts.status === 'ready' && (
             <p className="text-secondary" data-testid="due-today">
-              {dueToday === 0 ? t('deck.dueNone') : t('deck.dueToday', { count: dueToday })}
+              {todayText(t, today)}
             </p>
           )}
         </div>
@@ -163,7 +177,7 @@ export function DecksPage() {
           <button
             type="button"
             onClick={() => setDialog({ kind: 'create', parentId: null })}
-            className="ka-btn ka-btn--primary ka-btn--compact"
+            className={`ka-btn ka-btn--compact ${roots.length > 0 ? 'ka-btn--primary' : 'ka-btn--secondary'}`}
           >
             <Icon name="plus" size={16} />
             {t('deck.new')}
@@ -181,6 +195,17 @@ export function DecksPage() {
           <Mascot mood="curious" size={150} label={t('aeffchen.curious')} />
           <p className="max-w-xs text-secondary">{t('app.subtitle')}</p>
           <p className="max-w-xs">{t('deck.empty')}</p>
+          <p className="max-w-xs text-sm text-muted">{t('deck.emptyHint')}</p>
+          <button
+            type="button"
+            onClick={() => setDialog({ kind: 'create', parentId: null })}
+            className="ka-btn ka-btn--primary"
+          >
+            {t('deck.startFirst')}
+          </button>
+          <Link to="/daten" className="ka-link">
+            {t('deck.importFirst')}
+          </Link>
         </div>
       )}
       {roots.length > 0 && (
@@ -224,62 +249,68 @@ export function DecksPage() {
         </details>
       )}
       {dialog?.kind === 'create' && (
-        <DeckEditor
-          key="create"
-          mode={dialog.parentId ? 'createChild' : 'create'}
-          onSubmit={submit}
-          onCancel={() => setDialog(null)}
-        />
+        <ModalScrim onClose={() => setDialog(null)}>
+          <DeckEditor
+            key="create"
+            mode={dialog.parentId ? 'createChild' : 'create'}
+            onSubmit={submit}
+            onCancel={() => setDialog(null)}
+          />
+        </ModalScrim>
       )}
       {editing && (
-        <DeckEditor
-          key={editing.id}
-          mode="edit"
-          initial={{
-            name: editing.name,
-            color: editing.color,
-            icon: editing.icon,
-          }}
-          onSubmit={submit}
-          onCancel={() => setDialog(null)}
-          onArchive={() => {
-            setDialog(null);
-            void run(() => store.decks.update(editing.id, { archived: true }));
-          }}
-        />
+        <ModalScrim onClose={() => setDialog(null)}>
+          <DeckEditor
+            key={editing.id}
+            mode="edit"
+            initial={{
+              name: editing.name,
+              color: editing.color,
+              icon: editing.icon,
+            }}
+            onSubmit={submit}
+            onCancel={() => setDialog(null)}
+            onArchive={() => {
+              setDialog(null);
+              void run(() => store.decks.update(editing.id, { archived: true }));
+            }}
+          />
+        </ModalScrim>
       )}
       {deleting && (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="deck-delete-title"
-          className="ka-dialog max-w-none"
-        >
-          <h2 id="deck-delete-title" className="text-lg font-semibold">
-            {t('deck.deleteTitle', { name: deleting.name })}
-          </h2>
-          <p>{t('deck.deleteBody')}</p>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setDialog(null)}
-              className="ka-btn ka-btn--secondary"
-            >
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDialog(null);
-                void run(() => store.decks.softDelete(deleting.id));
-              }}
-              className="ka-btn ka-btn--danger"
-            >
-              {t('deck.deleteConfirm')}
-            </button>
+        <ModalScrim onClose={() => setDialog(null)}>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="deck-delete-title"
+            className="ka-dialog"
+          >
+            <h2 id="deck-delete-title" className="text-lg font-semibold">
+              {t('deck.deleteTitle', { name: deleting.name })}
+            </h2>
+            <p>{t('deck.deleteBody')}</p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setDialog(null)}
+                className="ka-btn ka-btn--secondary"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDialog(null);
+                  void run(() => store.decks.softDelete(deleting.id));
+                }}
+                className="ka-btn ka-btn--danger"
+              >
+                {t('deck.deleteConfirm')}
+              </button>
+            </div>
           </div>
-        </div>
+        </ModalScrim>
       )}
     </section>
   );

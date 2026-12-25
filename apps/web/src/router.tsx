@@ -108,6 +108,8 @@ const decksRoute = createRoute({
 const deckRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/decks/$deckId',
+  validateSearch: (search: Record<string, unknown>): { tab?: 'einstellungen' } =>
+    search['tab'] === 'einstellungen' ? { tab: 'einstellungen' } : {},
   component: bounded.DeckPage,
 });
 
