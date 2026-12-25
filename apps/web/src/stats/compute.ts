@@ -1,4 +1,5 @@
 import {
+  archivedDeckIds,
   buildDeckTree,
   descendantIds,
   type Card,
@@ -120,12 +121,15 @@ export function computeStats(data: StatsData): Stats {
     else cardsOfNote.set(note.id, [stat]);
   }
   const deckOfCard = (id: Id) => noteOfCard.get(id.toLowerCase())?.deckId;
+  // Archived decks count for the past (heatmap, retention), not for what lies ahead.
+  const archived = archivedDeckIds(data.decks);
+  const activeCards = statCards.filter((c) => !archived.has(c.deckId));
 
   const tree = buildDeckTree(data.decks);
   const exams = data.exams.map((exam) => {
     const deckIds = exam.scope.deckIds.flatMap((id) => descendantIds(tree, id));
     const cards = data.notes
-      .filter((n) => inExamScope(n, deckIds, exam.scope.tags ?? []))
+      .filter((n) => !archived.has(n.deckId) && inExamScope(n, deckIds, exam.scope.tags ?? []))
       .flatMap((n) => cardsOfNote.get(n.id) ?? []);
     return {
       exam,
@@ -142,10 +146,10 @@ export function computeStats(data: StatsData): Stats {
     heatmap: heatmap(data.logs, ctx),
     perDay: repsPerDay(data.logs, ctx),
     retention: retention(data.logs, ctx, deckOfCard),
-    forecast: forecast(statCards, ctx),
-    progress: progress(statCards),
-    weakCards: weakestCards(data.logs, statCards, ctx),
-    weakFields: weakestFields(statCards),
+    forecast: forecast(activeCards, ctx),
+    progress: progress(activeCards),
+    weakCards: weakestCards(data.logs, activeCards, ctx),
+    weakFields: weakestFields(activeCards),
     exams: exams.sort((a, b) => (a.exam.date < b.exam.date ? -1 : 1)),
     noteOfCard,
     deckNames: new Map(data.decks.map((d) => [d.id, d.name])),

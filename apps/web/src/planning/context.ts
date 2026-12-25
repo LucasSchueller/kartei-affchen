@@ -1,4 +1,11 @@
-import type { Card, DayPlan, Id, KarteiStore, ReviewLog } from '@kartei/core';
+import {
+  archivedDeckIds,
+  type Card,
+  type DayPlan,
+  type Id,
+  type KarteiStore,
+  type ReviewLog,
+} from '@kartei/core';
 import {
   effectiveLogs,
   estimateSeconds,
@@ -70,8 +77,11 @@ export function learnedSecondsOn(
   return sum;
 }
 
-/** Cards that take part in planning: not suspended, in the context. */
-export const planningCards = (c: PlanningContext): Card[] =>
-  c.study.cards.filter((card) => !card.suspended);
+/** Cards that take part in planning: not suspended and not in an archived deck. */
+export const planningCards = (c: PlanningContext): Card[] => {
+  const archived = archivedDeckIds(c.study.decks);
+  const gone = new Set(c.study.notes.filter((n) => archived.has(n.deckId)).map((n) => n.id));
+  return c.study.cards.filter((card) => !card.suspended && !gone.has(card.noteId));
+};
 
 export type { Id };

@@ -26,9 +26,11 @@ export interface DeckEditorProps {
   initial?: Partial<DeckEditorValue>;
   onSubmit: (value: DeckEditorValue) => void;
   onCancel: () => void;
+  /** Offers archiving the deck (edit mode only). */
+  onArchive?: () => void;
 }
 
-export function DeckEditor({ mode, initial, onSubmit, onCancel }: DeckEditorProps) {
+export function DeckEditor({ mode, initial, onSubmit, onCancel, onArchive }: DeckEditorProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(initial?.name ?? '');
   const [color, setColor] = useState(initial?.color ?? '');
@@ -120,6 +122,14 @@ export function DeckEditor({ mode, initial, onSubmit, onCancel }: DeckEditorProp
           className="ka-input w-24"
         />
       </label>
+      {onArchive && (
+        <div className="flex flex-col items-start gap-1">
+          <button type="button" onClick={onArchive} className="ka-btn ka-btn--secondary">
+            {t('deck.archive.action')}
+          </button>
+          <p className="text-sm text-muted">{t('deck.archive.hint')}</p>
+        </div>
+      )}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
           {t('common.cancel')}

@@ -28,7 +28,7 @@ export function TodayPlan() {
   const live = useLive(
     async (s) => {
       const ctx = await loadPlanningContext(s, new Date(), t);
-      const rootDeck = buildDeckTree(ctx.study.decks)[0]?.deck.id;
+      const rootDeck = buildDeckTree(ctx.study.decks).find((n) => !n.deck.archived)?.deck.id;
       const prework = preworkFor(ctx);
       return {
         budget: todayBudget(ctx),

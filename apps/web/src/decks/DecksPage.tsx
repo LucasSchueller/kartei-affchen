@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { buildDeckTree, type Deck, type Id } from '@kartei/core';
+import {
+  archivedDeckIds,
+  buildDeckTree,
+  type Deck,
+  type DeckTreeNode,
+  type Id,
+} from '@kartei/core';
 import { Icon } from '@kartei/ui';
 import { Mascot } from '../theme/mascot';
 import { useLive } from '../store/useLive';
@@ -31,6 +37,13 @@ function useMinute(): number {
 
 const NO_DECKS: readonly Deck[] = [];
 
+/** The tree without archived decks and everything below them. */
+function withoutArchived(nodes: readonly DeckTreeNode[]): DeckTreeNode[] {
+  return nodes
+    .filter((n) => !n.deck.archived)
+    .map((n) => ({ ...n, children: withoutArchived(n.children) }));
+}
+
 type Dialog =
   { kind: 'create'; parentId: Id | null } | { kind: 'edit'; id: Id } | { kind: 'delete'; id: Id };
 
@@ -49,7 +62,14 @@ export function DecksPage() {
   const [editMode, setEditMode] = useState(false);
 
   const decks = useMemo(() => (live.status === 'ready' ? live.value : NO_DECKS), [live]);
-  const roots = useMemo(() => buildDeckTree(decks), [decks]);
+  const roots = useMemo(() => withoutArchived(buildDeckTree(decks)), [decks]);
+  // The decks that were archived themselves; their sub-decks come back with them.
+  const archived = useMemo(() => {
+    const hidden = archivedDeckIds(decks);
+    return decks
+      .filter((d) => d.archived && !(d.parentId && hidden.has(d.parentId)))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [decks]);
   const dueToday = useMemo(
     () =>
       counts.status === 'ready'
@@ -150,7 +170,7 @@ export function DecksPage() {
         </p>
       )}
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
-      {live.status === 'ready' && roots.length === 0 && (
+      {live.status === 'ready' && roots.length === 0 && archived.length === 0 && (
         <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
           <Mascot mood="curious" size={150} label={t('aeffchen.curious')} />
           <p className="max-w-xs text-secondary">{t('app.subtitle')}</p>
@@ -175,6 +195,28 @@ export function DecksPage() {
           onDelete={(id) => setDialog({ kind: 'delete', id })}
         />
       )}
+      {archived.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-secondary">
+            {t('deck.archive.section', { count: archived.length })}
+          </summary>
+          <ul className="mt-3 flex flex-col gap-3">
+            {archived.map((deck) => (
+              <li key={deck.id} className="ka-card flex items-center gap-4 px-4 py-3">
+                <span className="min-w-0 flex-1 truncate">{deck.name}</span>
+                <button
+                  type="button"
+                  aria-label={t('deck.archive.restoreNamed', { name: deck.name })}
+                  onClick={() => void run(() => store.decks.update(deck.id, { archived: false }))}
+                  className="ka-btn ka-btn--secondary ka-btn--compact"
+                >
+                  {t('deck.archive.restore')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {dialog?.kind === 'create' && (
         <DeckEditor
           key="create"
@@ -194,6 +236,10 @@ export function DecksPage() {
           }}
           onSubmit={submit}
           onCancel={() => setDialog(null)}
+          onArchive={() => {
+            setDialog(null);
+            void run(() => store.decks.update(editing.id, { archived: true }));
+          }}
         />
       )}
       {deleting && (
