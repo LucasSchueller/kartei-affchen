@@ -144,6 +144,8 @@ async function completeLogs(
     const before = state;
     if (hasUndo) {
       state = await recomputeSchedule(cardId, all.slice(0, i + 1));
+    } else if (log.kind === 'reset') {
+      state = initialSchedule();
     } else if (log.kind === 'review' && log.countedForFsrs) {
       state = await applyReview({
         cardId,

@@ -25,6 +25,7 @@
     "@kartei/glossary": "workspace:*",
     "@kartei/log": "workspace:*",
     "@kartei/scheduler": "workspace:*",
+    "@kartei/search": "workspace:*",
     "@kartei/session": "workspace:*",
     "@kartei/stats": "workspace:*",
     "@kartei/storage-dexie": "workspace:*",
