@@ -62,10 +62,13 @@ export function useLive<T>(
         let waiting = false;
         const connect = (): void => {
           waiting = false;
-          sub = store
+          // Dexie keeps a failed subscription open; it must go before the next one starts.
+          let over = false;
+          const own = store
             .live(() => query(store))
             .subscribe({
               next(value) {
+                if (!active || over) return;
                 attempts = 0;
                 asked.had = true;
                 snapshot = { status: 'ready', value };
@@ -73,7 +76,10 @@ export function useLive<T>(
                 onChange();
               },
               error(error) {
-                if (!active) return;
+                if (!active || over) return;
+                over = true;
+                sub?.unsubscribe();
+                sub = undefined;
                 const { code } = toKarteiError(error);
                 const attempt = attempts++;
                 const final = needsReload(code) || attempt >= RETRY_DELAYS_MS.length;
@@ -90,6 +96,9 @@ export function useLive<T>(
                 onChange();
               },
             });
+          // `over` is already set if the store failed while subscribing.
+          if (over) own.unsubscribe();
+          else sub = own;
         };
         const onVisible = (): void => {
           if (!waiting || document.visibilityState !== 'visible') return;

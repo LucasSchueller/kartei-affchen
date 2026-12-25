@@ -9,7 +9,8 @@ export interface FetchLimits {
 
 /** Passes the body on and calls `giveUp` when nothing arrives for `ms`. */
 function watchBody(res: Response, ms: number, giveUp: () => void, done: () => void): Response {
-  if (!res.body) {
+  // Nobody reads the body of an error, so there is nothing to wait for.
+  if (!res.body || !res.ok) {
     done();
     return res;
   }

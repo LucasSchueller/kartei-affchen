@@ -571,6 +571,34 @@ describe('failures that must not block everything else', () => {
     expect(a.calls.filter((c) => c.method === 'push')).toHaveLength(0);
   });
 
+  it.each(['outbox', 'full upload'])(
+    'gets past broken entries at the very front on its own (%s)',
+    async (via) => {
+      const world = new World();
+      const server = pickyServer(world, (r) =>
+        nameOf(r).includes('broken') ? new SyncServerError(400, 'validation') : null,
+      );
+      const a = makeDevice(world, server);
+      const b = makeDevice(world, server);
+      await b.engine.syncNow();
+      await b.store.decks.create({ parentId: null, name: 'from b' });
+      await b.engine.syncNow();
+      if (via === 'outbox') await a.engine.syncNow();
+      for (let i = 0; i < 25; i++) await a.store.decks.create({ parentId: null, name: 'broken' });
+      await a.store.decks.create({ parentId: null, name: 'last' });
+      await a.engine.syncNow();
+      expect((await a.store.decks.list()).map((d) => d.name)).toContain('from b');
+      for (let i = 0; i < 3; i++) {
+        await a.timers.advance(BACKOFF_CAP_MS);
+        a.engine.request('interval');
+        await vi.waitFor(() => expect(a.engine.getStatus().status).not.toBe('syncing'));
+      }
+      expect(a.engine.getStatus()).toMatchObject({ status: 'idle', pending: 25, refused: 25 });
+      await b.engine.syncNow();
+      expect((await b.store.decks.list()).map((d) => d.name)).toContain('last');
+    },
+  );
+
   it('a throwing problem callback does not stop later cycles', async () => {
     const world = new World();
     const server = newServer(world);

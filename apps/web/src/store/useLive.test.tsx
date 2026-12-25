@@ -58,17 +58,19 @@ describe('failing live queries', () => {
   /** A store whose live queries the test drives by hand; counts the subscriptions. */
   function drivenStore() {
     const base = createMemoryStore();
+    let open = 0;
     const observers: { next(v: unknown): void; error(e: unknown): void }[] = [];
     const store = {
       ...base,
       live: () => ({
         subscribe: (o: (typeof observers)[number]) => {
           observers.push(o);
-          return { unsubscribe: () => undefined };
+          open++;
+          return { unsubscribe: () => void open-- };
         },
       }),
     } as unknown as KarteiStore;
-    return { store, observers, latest: () => observers.at(-1)! };
+    return { store, observers, latest: () => observers.at(-1)!, open: () => open };
   }
   function View({ critical }: { critical?: boolean }) {
     const live = useLive<string>(() => Promise.resolve(''), [], { critical: critical ?? false });
@@ -83,8 +85,8 @@ describe('failing live queries', () => {
   afterEach(() => vi.useRealTimers());
 
   it('subscribes again after a hiccup and keeps the last value meanwhile', () => {
-    const { store, observers, latest } = drivenStore();
-    render(
+    const { store, observers, latest, open } = drivenStore();
+    const view = render(
       <StoreProvider store={store}>
         <View />
       </StoreProvider>,
@@ -96,6 +98,9 @@ describe('failing live queries', () => {
     expect(observers).toHaveLength(2);
     act(() => latest().next('zwei'));
     expect(screen.getByTestId('out')).toHaveTextContent('zwei');
+    expect(open()).toBe(1);
+    view.unmount();
+    expect(open()).toBe(0);
   });
 
   it('keeps the value when only a refresh fails, then hints and goes on trying', () => {

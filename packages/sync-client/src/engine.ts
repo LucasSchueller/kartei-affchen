@@ -44,6 +44,8 @@ interface PacketRefusals {
   refused: Set<string>;
   unsent: Set<string>;
   accepted: number;
+  /** Why the last entry was refused. */
+  lastError?: Error;
 }
 
 /** Something the user does not have to act on but that belongs in the log. Never holds content. */
@@ -250,16 +252,22 @@ export class SyncEngine {
    * respected except for `manual` and `online`.
    */
   request(reason: SyncReason): void {
+    this.start(reason);
+  }
+
+  /** `retry` is the engine's own follow-up: as urgent as `manual`, but refused rows stay known. */
+  private start(reason: SyncReason | 'retry'): void {
+    const urgent = reason === 'manual' || reason === 'retry';
     if (this.stopped || this.blocked === 'updateRequired') return;
     if (this.current) {
       this.rerun = true;
       return;
     }
     if (this.retryHandle !== null) {
-      if (reason !== 'manual' && reason !== 'online') return;
+      if (!urgent && reason !== 'online') return;
       this.clearRetry();
     }
-    if (this.blocked === 'unauthorized' && reason !== 'manual') return;
+    if (this.blocked === 'unauthorized' && !urgent) return;
     if (reason === 'manual') this.forgetRefused();
     void this.run('normal');
   }
@@ -361,7 +369,7 @@ export class SyncEngine {
       this.current = null;
       if (this.rerun) {
         this.rerun = false;
-        if (this.retryHandle === null) this.request('manual');
+        if (this.retryHandle === null) this.start('retry');
       }
     });
     return p;
@@ -411,7 +419,7 @@ export class SyncEngine {
         const at = this.deps.clock() + delay;
         this.retryHandle = this.timers.setTimeout(() => {
           this.retryHandle = null;
-          this.request('manual');
+          this.start('retry');
         }, delay);
         this.patch({ status: 'retrying', failures, ...failed, nextRetryAt: at });
         return { kind: 'error', message, retryInMs: delay };
@@ -544,24 +552,34 @@ export class SyncEngine {
       await this.sync.repairStaleClocks();
     }
     this.repaired = true;
+    let out: Awaited<ReturnType<typeof this.pushOutbox>> | undefined;
     if (fullUpload) {
-      pushed += await this.uploadAll(
+      const up = await this.uploadAll(
         deviceId,
         hello,
         state,
         save,
         state.fullUploadPending?.after ?? null,
       );
+      pushed += up.sent;
+      // Not a single entry got through: the outbox would only run into the same wall now.
+      if (up.seen.unsent.size > 0 && up.seen.accepted === 0)
+        out = { pushed: 0, stuck: 0, refused: up.seen.refused.size, failure: up.seen.lastError };
     }
-    const out = await this.pushOutbox(deviceId, hello, state, save);
+    out ??= await this.pushOutbox(deviceId, hello, state, save);
     pushed += out.pushed;
-    const { stuck, refused } = out;
+    const { stuck, refused, failure } = out;
     await this.mediaHook('afterPush');
 
     const pull = await this.pullAll(deviceId, hello, () => state, save);
     // items quarantined by an older app version may be readable now; failed recomputes retry
     pull.failures += await this.afterPull();
     await this.mediaHook('afterPull');
+    if (failure !== undefined) {
+      // Nothing at all was accepted: probably the server's fault. The pull was still worth it.
+      this.patch({ stuck, refused });
+      throw failure;
+    }
     await save({ lastSuccessAt: new Date(this.deps.clock() + state.clockOffsetMs).toISOString() });
     this.patch({
       status: 'idle',
@@ -591,8 +609,7 @@ export class SyncEngine {
    * read or store) the packet is halved until the culprit stands alone, so one broken entry never
    * blocks the others. A single entry that is too big counts as rejected like on the server; a
    * single unreadable one lands in `seen.refused` and must stay queued. After too many of them the
-   * rest of the packet is left for later (`seen.unsent`), or the push fails if nothing at all was
-   * accepted: then the request itself is the problem, not the entries.
+   * rest of the packet is left for later (`seen.unsent`).
    */
   private async pushPacket(
     packet: PushRequest,
@@ -642,7 +659,7 @@ export class SyncEngine {
         return { rejected, maxSeq: 0 };
       }
       seen.refused.add(`${only.t}/${only.id}`);
-      if (seen.refused.size > MAX_REFUSED_PER_PUSH && seen.accepted === 0) throw e;
+      seen.lastError = e as SyncTransportError;
       return { rejected: [], maxSeq: 0 };
     }
   }
@@ -663,17 +680,18 @@ export class SyncEngine {
     state: SyncState,
     save: (p: Partial<SyncState>) => Promise<void>,
     resumeAfter: ScanCursor | null,
-  ): Promise<number> {
+  ): Promise<{ sent: number; seen: PacketRefusals }> {
     const covered = await this.sync.outboxMarks();
     const rejected = new Set<string>();
     const ahead: Array<{ t: OutboxTable; id: Id }> = [];
+    // For all pages: once too many entries were refused, the rest goes through the outbox later.
+    const seen: PacketRefusals = { refused: new Set(), unsent: new Set(), accepted: 0 };
     let lastPushSeq = state.lastPushSeq;
     let after = resumeAfter;
     let sent = 0;
     for (;;) {
       const page = await this.sync.scanAll(after, this.batch);
       if (page.changes.length + page.logs.length > 0) {
-        const seen: PacketRefusals = { refused: new Set(), unsent: new Set(), accepted: 0 };
         const res = await this.pushPacket(
           {
             deviceId,
@@ -712,7 +730,7 @@ export class SyncEngine {
     if (resumeAfter === null)
       await this.sync.ack(covered.filter((m) => !rejected.has(`${m.t}/${m.id}`)));
     await save({ fullUploadPending: null });
-    return sent;
+    return { sent, seen };
   }
 
   private async pushOutbox(
@@ -720,7 +738,7 @@ export class SyncEngine {
     hello: HelloResponse,
     state: SyncState,
     save: (p: Partial<SyncState>) => Promise<void>,
-  ): Promise<{ pushed: number; stuck: number; refused: number }> {
+  ): Promise<{ pushed: number; stuck: number; refused: number; failure?: Error | undefined }> {
     let pushed = 0;
     let lastPushSeq = state.lastPushSeq;
     if (this.deps.clock() - this.refusedSince > FORGET_REFUSED_MS) this.forgetRefused();
@@ -787,7 +805,8 @@ export class SyncEngine {
         continue;
       }
       // Too many refusals at once: the next cycle goes on behind them, the pull must not wait.
-      if (seen.unsent.size > 0) return finish(ahead.size);
+      if (seen.unsent.size > 0)
+        return pushed > 0 ? finish(ahead.size) : { ...finish(ahead.size), failure: seen.lastError };
       if (ackable.length === 0 && seen.refused.size === 0) return finish(ahead.size);
       await this.yieldControl();
     }
