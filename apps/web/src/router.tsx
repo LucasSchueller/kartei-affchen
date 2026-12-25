@@ -22,6 +22,7 @@ import { DecksPage } from './decks/DecksPage';
 import { EditNotePage, NewNotePage } from './notes/NoteEditorPage';
 import { PresetPage } from './presets/PresetPage';
 import { PresetsPage } from './presets/PresetsPage';
+import { PairPage } from './study/PairPage';
 import { StudyPage } from './study/StudyPage';
 import { PlanningPage } from './planning/PlanningPage';
 import { ExamsPage } from './exams/ExamsPage';
@@ -211,6 +212,12 @@ const examsRoute = createRoute({
   component: withBoundary('exams', ExamsPage),
 });
 
+const pairRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/zu-zweit/$deckId',
+  component: withBoundary('study', PairPage),
+});
+
 const mockExamRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/probeklausur',
@@ -284,6 +291,7 @@ const routeTree = rootRoute.addChildren([
   planningRoute,
   examsRoute,
   mockExamRoute,
+  pairRoute,
 ]);
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */

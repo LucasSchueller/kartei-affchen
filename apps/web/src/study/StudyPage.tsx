@@ -777,6 +777,9 @@ export function StudyPage() {
                   {t(choice.label)}
                 </Link>
               ))}
+              <Link to="/zu-zweit/$deckId" params={{ deckId }} className="ka-menu__item">
+                {t('pair.menu')}
+              </Link>
             </nav>
           )}
         </div>

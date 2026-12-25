@@ -82,3 +82,7 @@ Unter `/probeklausur` (Einstieg auf der Prüfungsseite, mit `?pruefung=<id>` vor
 ## Kritzelblock
 
 Zeichenfläche unter der Karte (`apps/web/src/study/ScratchPad.tsx`), per Stift-Knopf ein- und ausblendbar; die Wahl liegt nur lokal (`kartei.scratchPad`). Druck wirkt beim Stift auf die Strichstärke. Sobald ein Stift benutzt wurde, zeichnen Finger bis zum Neuladen der App nicht mehr (Handballen). „Strich zurück“ und „Leeren“. Die Zeichnung bleibt nach dem Aufdecken sichtbar, gehört zur gezeigten Karte und wird nie gespeichert.
+
+## Abfragen zu zweit
+
+Unter `/zu-zweit/<deckId>`, Einstieg im Auswahlmenü der Lernansicht. Eine Person hält das Gerät und sieht Frage und Lösung zugleich, die andere antwortet mündlich. Alle Karten des Stapels mit Unterstapeln in zufälliger Reihenfolge (`selection: 'all'`, ohne ausgesetzte Karten und archivierte Stapel). „Gewusst“, „Nicht gewusst“, „Weiter“ (Tasten 2, 1, Pfeil rechts), Hinweis auf Rollentausch alle 3, 5 oder 10 Karten, Ergebnis am Ende. Es wird **nichts** geschrieben, weder Protokolle noch Lernstand. Gezeigt werden die Textseiten des Typs; Bildverdeckung nutzt ihre eigene Ansicht (`solutionNeedsReview`), damit die gefragte Stelle erkennbar ist.

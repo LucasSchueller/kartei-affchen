@@ -2075,5 +2075,24 @@
     "canvas": "Zeichenfläche zum Mitschreiben, wird nicht gespeichert",
     "undo": "Strich zurück",
     "clear": "Leeren"
+  },
+  "pair": {
+    "menu": "Zu zweit abfragen",
+    "title": "Zu zweit: {{name}}",
+    "back": "Zurück zum Lernen",
+    "intro": "Eine Person hält das Gerät und fragt, die andere antwortet laut. Dein Lernstand bleibt unverändert.",
+    "known": "Gewusst",
+    "unknown": "Nicht gewusst",
+    "next": "Weiter",
+    "swapEvery": "Rollen tauschen",
+    "swapNever": "nie",
+    "swapCards_one": "nach {{count}} Karte",
+    "swapCards_other": "alle {{count}} Karten",
+    "swap": "Rollentausch: Gib das Gerät weiter.",
+    "doneTitle": "Durchgefragt!",
+    "result": "Gewusst: {{known}} · Nicht gewusst: {{unknown}} · Übersprungen: {{skipped}}",
+    "notSaved": "Nichts davon wurde im Lernstand gespeichert.",
+    "again": "Noch eine Runde",
+    "empty": "Hier gibt es noch keine Karten zum Abfragen."
   }
 }
