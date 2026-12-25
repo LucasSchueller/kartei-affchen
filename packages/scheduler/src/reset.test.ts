@@ -73,7 +73,7 @@ describe('reset', () => {
     expect(await recomputeSchedule(CARD, [ahead, back])).toEqual(initialSchedule());
   });
 
-  it('is no review for limits, time estimates and error lists', async () => {
+  it('is no review for limits, time estimates and error lists', () => {
     const back = reset([], '2026-12-02T10:00:00.000Z');
     expect(effectiveLogs([back])).toEqual([]);
     expect(countToday([back], () => 'deck', '2026-12-02', day).size).toBe(0);

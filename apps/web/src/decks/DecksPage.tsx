@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from '@tanstack/react-router';
 import { buildDeckTree, type Deck, type Id } from '@kartei/core';
 import { Icon } from '@kartei/ui';
 import { Mascot } from '../theme/mascot';
@@ -124,6 +125,11 @@ export function DecksPage() {
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xl font-semibold">{t('deck.title')}</h3>
         <div className="flex items-center gap-4">
+          {roots.length > 0 && (
+            <Link to="/karten" className="ka-link ka-btn-text">
+              {t('browser.open')}
+            </Link>
+          )}
           {roots.length > 0 && (
             <button
               type="button"

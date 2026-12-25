@@ -11,6 +11,8 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, TabBar } from '@kartei/ui';
+import { BrowserPage } from './browser/BrowserPage';
+import { validateBrowserSearch } from './browser/search';
 import { DataPage } from './data/DataPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { DeckPage } from './decks/DeckPage';
@@ -104,6 +106,13 @@ const deckRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/decks/$deckId',
   component: bounded.DeckPage,
+});
+
+const browserRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/karten',
+  validateSearch: validateBrowserSearch,
+  component: withBoundary('decks', BrowserPage),
 });
 
 const newNoteRoute = createRoute({
@@ -251,6 +260,7 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   decksRoute,
   deckRoute,
+  browserRoute,
   newNoteRoute,
   editNoteRoute,
   studyRoute,

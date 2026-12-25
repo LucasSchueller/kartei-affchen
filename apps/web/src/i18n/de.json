@@ -1652,5 +1652,108 @@
       "extend": "5 Minuten länger",
       "continue": "Weiter lernen"
     }
+  },
+  "browser": {
+    "open": "Alle Karten",
+    "title": "Kartenbrowser",
+    "search": "Suchen",
+    "syntax": {
+      "title": "Suchsyntax",
+      "words": "Mehrere Wörter: alle müssen vorkommen",
+      "phrase": "\"genaue Wortfolge\" in Anführungszeichen",
+      "not": "-wort oder -tag:Kardio schließt aus",
+      "tag": "tag:Kardio (auch Untertags wie Kardio::ACS)",
+      "tier": "ebene:kern oder ebene:vertiefung",
+      "type": "typ:basis, lückentext, auswahl, freitext, erklärkarte, bildverdeckung",
+      "deck": "stapel:Name (mit Unterstapeln), bei Leerzeichen stapel:\"Innere Medizin\"",
+      "source": "quelle:Kürzel",
+      "due": "fällig:heute",
+      "state": "ist:neu, lernen, wiederholung, ausgesetzt, zurückgestellt, problemkarte, prüfen"
+    },
+    "problem": {
+      "unknownKey": "„{{token}}“: Diesen Suchbegriff gibt es nicht.",
+      "emptyValue": "„{{token}}“: Nach dem Doppelpunkt fehlt etwas.",
+      "unknownTier": "„{{token}}“: Die Ebene ist kern oder vertiefung.",
+      "unknownState": "„{{token}}“: Diesen Status gibt es nicht.",
+      "unknownDue": "„{{token}}“: Bei fällig geht nur heute.",
+      "unterminatedQuote": "„{{token}}“: Das zweite Anführungszeichen fehlt."
+    },
+    "filter": {
+      "deck": "Stapel",
+      "type": "Typ",
+      "tier": "Ebene",
+      "status": "Status",
+      "all": "Alle"
+    },
+    "state": {
+      "due": "Heute fällig",
+      "new": "Neu",
+      "learning": "Lernen",
+      "review": "Wiederholung",
+      "suspended": "Ausgesetzt",
+      "buried": "Zurückgestellt",
+      "leech": "Problemkarte",
+      "flagged": "Zu prüfen"
+    },
+    "due": {
+      "none": "noch nicht gelernt",
+      "today": "heute fällig",
+      "on": "fällig am {{date}}"
+    },
+    "count_one": "{{count}} Karte",
+    "count_other": "{{count}} Karten",
+    "selected_one": "{{count}} ausgewählt",
+    "selected_other": "{{count}} ausgewählt",
+    "selectAll_one": "Den Treffer auswählen",
+    "selectAll_other": "Alle {{count}} Treffer auswählen",
+    "selectNone": "Auswahl aufheben",
+    "select": "{{name}} auswählen",
+    "cardOfNote": "{{summary}} (Karte {{index}})",
+    "unknownType": "Unbekannter Typ „{{type}}“",
+    "empty": "Keine Karte passt zur Suche.",
+    "more_one": "Noch {{count}} Karte anzeigen",
+    "more_other": "Noch {{count}} Karten anzeigen",
+    "loadError": "Die Karten konnten nicht geladen werden.",
+    "actions": "Sammelaktionen",
+    "noteHint": "Verschieben, Tags und Löschen wirken auf die ganze Notiz, also auch auf ihre übrigen Karten.",
+    "moveTarget": "Zielstapel",
+    "chooseDeck": "Stapel wählen",
+    "tags": "Tags (mit Komma trennen)",
+    "action": {
+      "move": "Verschieben",
+      "addTag": "Tag hinzufügen",
+      "removeTag": "Tag entfernen",
+      "suspend": "Aussetzen",
+      "resume": "Wieder aufnehmen",
+      "bury": "Bis morgen zurückstellen",
+      "flag": "Als „zu prüfen“ markieren",
+      "unflag": "Markierung entfernen",
+      "reset": "Lernstand zurücksetzen",
+      "delete": "Löschen"
+    },
+    "confirm": {
+      "resetTitle_one": "Lernstand von {{count}} Karte zurücksetzen?",
+      "resetTitle_other": "Lernstand von {{count}} Karten zurücksetzen?",
+      "resetBody": "Die Karten gelten wieder als neu. Die bisherigen Antworten bleiben in der Statistik.",
+      "reset": "Zurücksetzen",
+      "deleteTitle_one": "{{count}} Notiz löschen?",
+      "deleteTitle_other": "{{count}} Notizen löschen?",
+      "deleteBody_one": "Dabei wird {{count}} Karte gelöscht.",
+      "deleteBody_other": "Dabei werden {{count}} Karten gelöscht.",
+      "delete": "Endgültig löschen"
+    },
+    "busy": "Änderungen werden gespeichert …",
+    "result": {
+      "cards_one": "{{count}} Karte geändert.",
+      "cards_other": "{{count}} Karten geändert.",
+      "notes_one": "{{count}} Notiz geändert.",
+      "notes_other": "{{count}} Notizen geändert.",
+      "failed_cards": "Die Aktion wurde abgebrochen. Schon gespeichert: {{done}} von {{total}} Karten.",
+      "failed_notes": "Die Aktion wurde abgebrochen. Schon gespeichert: {{done}} von {{total}} Notizen.",
+      "skipped_cards_one": "{{count}} Karte wurde übersprungen, weil es sie nicht mehr gibt.",
+      "skipped_cards_other": "{{count}} Karten wurden übersprungen, weil es sie nicht mehr gibt.",
+      "skipped_notes_one": "{{count}} Notiz wurde übersprungen und bleibt unverändert (neuere App-Version, unbekannter Typ oder nicht lesbar).",
+      "skipped_notes_other": "{{count}} Notizen wurden übersprungen und bleiben unverändert (neuere App-Version, unbekannter Typ oder nicht lesbar)."
+    }
   }
 }
