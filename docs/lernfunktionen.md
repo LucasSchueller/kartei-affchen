@@ -71,3 +71,13 @@ Konzept 4.1 und 4.8.
 ## Neue Version einer Quelle
 
 Konzept 4.7. Wird beim Bearbeiten einer Quelle eine neue, nicht leere Version gespeichert, fragt die App, ob alle Karten der belegenden Notizen als „zu prüfen“ markiert werden sollen (`card.flags`, Wert `review-needed`; andere Flags bleiben). Gezählt werden die Belege der Notiz, nicht Zitate `[KÜRZEL 12]` im Text. Je Quelle führt ein Link in den Kartenbrowser (`quelle:KÜRZEL ist:prüfen`). In der Lernansicht steht nach dem Aufdecken „Zu prüfen“ mit dem Knopf „Geprüft“, der die Markierung entfernt. Der Lernstand bleibt unberührt.
+
+## Lastschätzung
+
+Konzept 4.8. „So viel kommt auf dich zu“ (Statistik) zeigt die geschätzten Minuten der nächsten 30 Lerntage, wenn weiter `newPerDay` neue Karten beginnen (`packages/scheduler/src/load.ts`, Zeiten aus `estimateSeconds`).
+
+* Vorhandene Fälligkeiten zählen einmal am Fälligkeitstag (Überfälliges heute). Ihre späteren Wiederholungen im Zeitraum werden nicht simuliert, die Schätzung liegt dort eher niedrig.
+* Eine neue Karte wird mit `ts-fsrs` durchgespielt (immer „Gut“, ohne Streuung, Behaltensquote und Lernschritte des Presets). Die erste Antwort kostet die Zeit einer neuen Karte, jede weitere die einer Wiederholung.
+* Vergessen: Jede Wiederholung wird mit Wahrscheinlichkeit `1 − Behaltensquote` um eine Antwort teurer.
+* Tageslimits gelten je Stapel samt Unterstapeln. Archivierte Stapel und ausgesetzte Karten zählen nicht.
+* Hinweis auf der Planungsseite nur, wenn mindestens die Hälfte der 30 Tage ein Budget hat (in der Regel über das Standardbudget), ihre Last im Schnitt darüber liegt und überhaupt neue Karten anstehen.

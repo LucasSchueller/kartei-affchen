@@ -11,6 +11,7 @@ import { DayKindsEditor } from './DayKindsEditor';
 import { clearDayKind, setDayKind } from './dayPlans';
 import { dayKindViews } from './dayKinds';
 import { MonthCalendar } from './MonthCalendar';
+import { LoadWarning } from './LoadWarning';
 
 /** Planning: month calendar with day kinds, the kinds and the default budget (ADR 0019 section 5). */
 export function PlanningPage() {
@@ -62,6 +63,7 @@ export function PlanningPage() {
         </Link>
       </div>
       <p className="text-secondary">{t('planning.intro')}</p>
+      <LoadWarning />
       <MonthCalendar
         year={shown.year}
         month0={shown.month0}

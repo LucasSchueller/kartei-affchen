@@ -1703,6 +1703,19 @@
       "learned": "{{learned}} von {{total}} Karten schon gelernt",
       "noCards": "Noch keine Karten im Umfang.",
       "date": "Prüfung am {{date}}"
+    },
+    "load": {
+      "title": "So viel kommt auf dich zu",
+      "hint": "Geschätzte Minuten für die nächsten 30 Tage, wenn du weiter so viele neue Karten beginnst wie eingestellt. Eine grobe Schätzung, kein Versprechen.",
+      "mean": "Im Schnitt etwa {{minutes}} Minuten am Tag.",
+      "empty": "Gerade steht nichts an.",
+      "error": "Die Schätzung konnte nicht berechnet werden.",
+      "due": "Fällige Karten",
+      "new": "Neue Karten und ihre Wiederholungen",
+      "tableCaption": "Geschätzte Minuten pro Tag",
+      "day": "Tag",
+      "warning": "Mit weniger neuen Karten pro Tag bleibt es entspannter. Im Schnitt braucht es sonst mehr Zeit, als du eingeplant hast.",
+      "details": "Zur Schätzung in der Statistik"
     }
   },
   "dayKind": {
