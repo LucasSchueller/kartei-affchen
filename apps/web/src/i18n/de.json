@@ -1652,5 +1652,61 @@
       "extend": "5 Minuten länger",
       "continue": "Weiter lernen"
     }
+  },
+  "csv": {
+    "cardTitle": "CSV-Liste",
+    "cardHint": "Einfache Listen aus Excel oder Numbers als Karten übernehmen.",
+    "open": "CSV importieren",
+    "title": "CSV importieren",
+    "pickHint": "Wähle eine CSV- oder Textdatei mit einer Karte pro Zeile. Es wird noch nichts gespeichert.",
+    "pickFile": "CSV-Datei",
+    "header": "Erste Zeile ist eine Kopfzeile",
+    "preview_one": "Vorschau, {{count}} Zeile",
+    "preview_other": "Vorschau, {{count}} Zeilen",
+    "column": "Spalte {{number}}",
+    "mapping": "Spalten zuordnen",
+    "ignore": "Nicht übernehmen",
+    "target": {
+      "front": "Vorderseite",
+      "back": "Rückseite",
+      "tags": "Tags",
+      "extra": "Zusatzinfo",
+      "tier": "Ebene (Kern oder Vertiefung)",
+      "externalId": "Externe ID"
+    },
+    "idHint": "Mit einer ID-Spalte kannst du die Liste später korrigieren und erneut importieren. Ohne ID erkennt die App eine Karte an ihrer Vorderseite.",
+    "deck": "Zielstapel",
+    "newDeck": "Neuer Stapel",
+    "deckName": "Name des neuen Stapels",
+    "start_one": "{{count}} Karte importieren",
+    "start_other": "{{count}} Karten importieren",
+    "running": "Wird importiert …",
+    "close": "Fertig",
+    "report": {
+      "created": "Neu angelegt",
+      "updated": "Aktualisiert",
+      "unchanged": "Unverändert",
+      "skippedDeleted": "Gelöschte bleiben gelöscht"
+    },
+    "issuesTitle_one": "{{count}} Hinweis zu Zeilen",
+    "issuesTitle_other": "{{count}} Hinweise zu Zeilen",
+    "issueLine": "Zeile {{line}}: {{text}}",
+    "moreIssues_one": "{{count}} weiterer Hinweis",
+    "moreIssues_other": "{{count}} weitere Hinweise",
+    "issue": {
+      "unterminatedQuote": "Ein Anführungszeichen wird nicht geschlossen. Die Zeile fehlt.",
+      "textAfterQuote": "Nach dem schließenden Anführungszeichen steht noch Text. Die Zeile fehlt.",
+      "emptyFront": "Die Vorderseite ist leer. Die Zeile wird nicht importiert.",
+      "duplicate": "Diese Karte kommt in der Datei schon vor. Die Zeile wird nicht importiert.",
+      "unknownTier": "Unbekannte Ebene. Erlaubt sind Kern und Vertiefung, die Ebene wird nicht geändert.",
+      "otherType": "Unter dieser ID gibt es schon eine Karte eines anderen Typs. Sie bleibt unverändert.",
+      "invalidId": "Die ID ist zu lang. Die Zeile wird nicht importiert."
+    },
+    "error": {
+      "tooLarge": "Die Datei ist zu groß (höchstens 5 MB).",
+      "unreadable": "Die Datei lässt sich nicht lesen. Bitte noch einmal auswählen.",
+      "empty": "Die Datei enthält keine Zeilen.",
+      "failed": "Der Import ist fehlgeschlagen. Bitte noch einmal versuchen."
+    }
   }
 }

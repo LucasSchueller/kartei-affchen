@@ -5,12 +5,13 @@ import { useLive } from '../store/useLive';
 import { BackupSection } from './BackupSection';
 import type { ShareEnv } from './backup';
 import { runExportInWorker, type ExportRunner } from './client';
+import { CsvImportDialog } from './CsvImportDialog';
 import { ExportDialog } from './ExportDialog';
 import { parseStoredReport } from './importReport';
 import { ImportDialog } from './ImportDialog';
 import { ImportReportView, type CopyText } from './ImportReportView';
 
-type Dialog = 'import' | 'restore' | 'export' | null;
+type Dialog = 'import' | 'csv' | 'restore' | 'export' | null;
 
 export interface DataPageProps {
   /** Import client (tests); default: the import worker. */
@@ -88,6 +89,27 @@ export function DataPage({
               {...(copy ? { copy } : {})}
             />
           </div>
+        )}
+      </div>
+
+      <div className="ka-glass flex flex-col gap-3 p-4">
+        <h3 className="font-medium">{t('csv.cardTitle')}</h3>
+        <p className="text-sm text-muted">{t('csv.cardHint')}</p>
+        {dialog === 'csv' ? (
+          <CsvImportDialog
+            decks={deckList}
+            onWritten={dialogProps.onWritten}
+            onClose={dialogProps.onClose}
+          />
+        ) : (
+          <button
+            type="button"
+            data-testid="csv-open"
+            className="ka-btn ka-btn--secondary self-start"
+            onClick={() => setDialog('csv')}
+          >
+            {t('csv.open')}
+          </button>
         )}
       </div>
 
