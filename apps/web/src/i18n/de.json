@@ -155,6 +155,13 @@
       "over": "{{name}} liegt über {{target}}.",
       "end": "{{name}} abgelegt.",
       "cancel": "Verschieben von {{name}} abgebrochen."
+    },
+    "archive": {
+      "action": "Stapel archivieren",
+      "hint": "Der Stapel und seine Unterstapel werden ausgeblendet und nicht mehr abgefragt. Nichts wird gelöscht.",
+      "section": "Archiviert ({{count}})",
+      "restore": "Hervorholen",
+      "restoreNamed": "{{name}} hervorholen"
     }
   },
   "study": {
@@ -169,7 +176,7 @@
     "nothingDue": "Gerade ist nichts fällig.",
     "unsupported": "Dieser Kartentyp kann noch nicht gelernt werden.",
     "error": "Die Lernkarten konnten nicht geladen werden.",
-    "saveFailed": "Die Bewertung konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+    "saveFailed": "Das konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
     "start": "Lernen",
     "startDeck": "{{name}} lernen",
     "counts": "{{due}} fällig · {{new}} neu",
@@ -219,7 +226,7 @@
       "snapshotFailed": "Der Zwischenstand konnte nicht gespeichert werden. Die Sitzung läuft weiter, lässt sich nach einer Unterbrechung aber nicht fortsetzen."
     },
     "leaveUnsaved": "Die Bewertung ist noch nicht gespeichert. Seite trotzdem verlassen?",
-    "saveBlocked": "Bewerten und Rückgängig sind gesperrt, bis das Speichern geklappt hat.",
+    "saveBlocked": "Alles Weitere ist gesperrt, bis das Speichern geklappt hat.",
     "failedCount_one": "{{count}} Karte war zwischendurch falsch.",
     "failedCount_other": "{{count}} Karten waren zwischendurch falsch.",
     "quick": {
@@ -228,7 +235,7 @@
       "all": "Ganzer Stapel",
       "mistakes": "Nur Fehler"
     },
-    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück.",
+    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück, S setzt aus, B stellt bis morgen zurück.",
     "extras": {
       "label": "Zusatzinformationen zur Karte"
     },
@@ -260,7 +267,18 @@
       "hint": "Morgen noch einmal lernen bringt mehr.",
       "action": "Für heute raus"
     },
-    "roundRepeat": "Wiederholungsrunde {{round}}"
+    "roundRepeat": "Wiederholungsrunde {{round}}",
+    "cardMenu": {
+      "label": "Karte",
+      "suspend": "Aussetzen",
+      "bury": "Bis morgen zurückstellen",
+      "edit": "Karte bearbeiten",
+      "undone": "Die Karte ist wieder dabei."
+    },
+    "leech": {
+      "hint": "Diese Karte scheitert oft. Kürzer oder klarer formulieren hilft meist.",
+      "edit": "Karte bearbeiten"
+    }
   },
   "cardTypes": {
     "basic": {
@@ -422,6 +440,42 @@
         "guessOneShowRest": "Eins raten, Rest sichtbar"
       },
       "modeWarning": "Achtung: Mit einem anderen Modus ändern sich die Karten dieser Notiz."
+    },
+    "sequence": {
+      "label": "Pfeilkette",
+      "prompt": "Aufgabe",
+      "preview": "Vorschau {{field}}",
+      "arrows": "Pfeile zwischen den Schritten anzeigen",
+      "editorHint": "Trage die Schritte in der richtigen Reihenfolge ein. Beim Lernen werden sie gemischt.",
+      "stepText": "Text von Schritt {{n}}",
+      "steps": {
+        "legend": "Schritte",
+        "add": "Schritt hinzufügen",
+        "moveUp": "Schritt {{n}} nach oben",
+        "moveDown": "Schritt {{n}} nach unten",
+        "remove": "Schritt {{n}} entfernen"
+      },
+      "hint": "Bringe die Schritte in die richtige Reihenfolge: ziehen oder mit den Pfeilen verschieben.",
+      "drag": "Schritt an Position {{n}} ziehen",
+      "up": "Schritt an Position {{n}} nach oben",
+      "down": "Schritt an Position {{n}} nach unten",
+      "yourOrder": "Deine Reihenfolge",
+      "solution": "Richtige Reihenfolge",
+      "right": "Position richtig",
+      "wrong": "Position falsch",
+      "dnd": {
+        "instructions": "Mit Leertaste aufnehmen, mit den Pfeiltasten verschieben, mit Leertaste ablegen, mit Escape abbrechen.",
+        "start": "Schritt an Position {{n}} aufgenommen.",
+        "over": "Über Position {{n}}.",
+        "end": "Auf Position {{n}} abgelegt.",
+        "cancel": "Verschieben abgebrochen."
+      },
+      "validation": {
+        "promptEmpty": "Die Aufgabe darf nicht leer sein.",
+        "tooFewSteps": "Mindestens zwei Schritte sind nötig.",
+        "allSame": "Die Schritte dürfen nicht alle gleich sein.",
+        "stepEmpty": "Der Schritt darf nicht leer sein."
+      }
     }
   },
   "note": {

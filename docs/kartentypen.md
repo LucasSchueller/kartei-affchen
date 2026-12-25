@@ -76,6 +76,17 @@ Felder (Version 1): `{ question, kind: 'single' | 'multiple', negated, shuffle, 
 
 Symbol: `listChecks`.
 
+## Pfeilkette (`sequence`)
+
+Felder (Version 1): `{ prompt: string; steps: [{ id, text }]; arrows: boolean }`. `steps` steht in der richtigen Reihenfolge, `arrows` (Standard `true`) zeigt Pfeile zwischen den Schritten. Genau eine Karte mit dem Schlüssel `q`; Schritte hinzufügen, ändern oder umsortieren lässt den Lernstand unberührt. Schritt-IDs werden nie neu vergeben.
+
+* `orderSteps(fields, rng)`: gemischte Reihenfolge für die Lernansicht, nie schon die richtige, sobald mindestens zwei Texte verschieden sind. Sortiert wird per Ziehen oder mit den Knöpfen hoch und runter.
+* `grade`: `response` ist `{ order: string[] }` (Schritt-IDs). `pass` nur, wenn jede Position stimmt; textgleiche Schritte sind austauschbar (Vergleich ohne Rand-Leerzeichen). `detail` enthält `order`, `wrong` (Positionen ab 0) und `invalid`. Nur eine Empfehlung.
+* `faces`: Vorderseite ist die Aufgabe mit den Schritten alphabetisch (umgekehrt, falls das die Lösung wäre), Rückseite die nummerierte Liste.
+* `validate` (`cardTypes.sequence.validation.*`): `promptEmpty`, `tooFewSteps` (weniger als zwei), `allSame`, `stepEmpty` (Pfad `steps.<i>.text`).
+
+Symbol: `listOrdered`.
+
 ## Beispiele (Feldwerte, auch für die Projekt-Pipeline)
 
 Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüssel der Karten erzeugt die App aus den Feldern, die Pipeline liefert keine Karten-IDs.
@@ -87,6 +98,8 @@ Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüsse
   "options": [ { "id": "a", "text": "Aorta", "correct": true, "explanation": "Größte Arterie." }, { "id": "b", "text": "Vene", "correct": false } ] } }
 { "type": "image-occlusion", "typeVersion": 1, "fields": { "image": { "mediaId": "<UUID>", "width": 800, "height": 600 }, "mode": "explore",
   "masks": [ { "id": "m1", "shape": "rect", "x": 0.1, "y": 0.2, "w": 0.2, "h": 0.1, "answer": "Aorta" } ] } }
+{ "type": "sequence", "typeVersion": 1, "fields": { "prompt": "Vom Samen zur Frucht", "arrows": true,
+  "steps": [ { "id": "s1", "text": "Keimung" }, { "id": "s2", "text": "Blüte" }, { "id": "s3", "text": "Frucht" } ] } }
 ```
 
 Bilder liegen im Paket unter `media/`, die Medien-ID folgt der Regel aus `docs/lokale-datenbank.md`. Belege (`sources` an der Notiz) verweisen auf Quellen des Pakets.

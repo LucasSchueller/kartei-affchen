@@ -5,6 +5,7 @@ import { choiceView } from './choice/ChoiceView';
 import { explainView } from './explain/ExplainView';
 import { freeTextView } from './free-text/FreeTextView';
 import { ioView } from './image-occlusion/ioView';
+import { sequenceView } from './sequence/SequenceView';
 import type { CardTypeView } from './types';
 
 export type { CardTypeView, ReviewProps, RevealDetail } from './types';
@@ -18,6 +19,7 @@ const views = new Map<string, CardTypeView<unknown>>([
   ['free-text', freeTextView as unknown as CardTypeView<unknown>],
   ['explain', explainView as unknown as CardTypeView<unknown>],
   ['image-occlusion', ioView as unknown as CardTypeView<unknown>],
+  ['sequence', sequenceView as unknown as CardTypeView<unknown>],
 ]);
 
 export function viewFor(typeId: string): CardTypeView<unknown> | undefined {

@@ -4,6 +4,7 @@ import { clozeType } from './cloze/definition.js';
 import { explainType } from './explain/definition.js';
 import { freeTextType } from './free-text/definition.js';
 import { imageOcclusionType } from './image-occlusion/definition.js';
+import { sequenceType } from './sequence/definition.js';
 import type { CardRef, CardSpec, CardTypeDefinition } from './types.js';
 
 export * from './types.js';
@@ -29,6 +30,13 @@ export {
   type KeywordMatch,
 } from './free-text/definition.js';
 export * from './image-occlusion/index.js';
+export {
+  sequenceFieldsSchema,
+  sequenceStepSchema,
+  type SequenceFields,
+  type SequenceStep,
+} from './sequence/schema.js';
+export { orderSteps, sequenceType, wrongPositions } from './sequence/definition.js';
 
 export const packageName = '@kartei/card-types';
 
@@ -72,7 +80,15 @@ export function generateCardsChecked<F>(def: CardTypeDefinition<F>, fields: F): 
 
 /** All built-in card types, in display order. */
 export function builtinCardTypes(): readonly CardTypeDefinition<unknown>[] {
-  return [basicType, choiceType, freeTextType, explainType, imageOcclusionType, clozeType];
+  return [
+    basicType,
+    choiceType,
+    freeTextType,
+    explainType,
+    imageOcclusionType,
+    clozeType,
+    sequenceType,
+  ];
 }
 
 /** True if this app version can edit the note (its type version is not newer than the definition). */
