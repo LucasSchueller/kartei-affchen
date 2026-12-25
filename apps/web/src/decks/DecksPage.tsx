@@ -6,7 +6,8 @@ import { Mascot } from '../theme/mascot';
 import { useLive } from '../store/useLive';
 import { useStore } from '../store/StoreProvider';
 import { requestPersistenceOnce } from '../offline/persist';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { loadStudyContext, deckCounts } from '@kartei/session';
 import { BackupReminder } from '../data/BackupReminder';
 import { TodayPlan } from '../planning/TodayPlan';
@@ -37,7 +38,7 @@ type Dialog =
 export function DecksPage() {
   const { t } = useTranslation();
   const store = useStore();
-  const live = useLive((s) => s.decks.list(), []);
+  const live = useLive((s) => s.decks.list(), [], { critical: true });
   // `live` re-runs the query after writes (cards, logs, decks). Passing time alone changes
   // what is due (learning steps, day change), so the query also re-runs every minute.
   const minute = useMinute();
@@ -45,7 +46,7 @@ export function DecksPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [minute]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [error, setError] = useState(false);
+  const { error, run, clear } = useAction('decks');
   const [editMode, setEditMode] = useState(false);
 
   const decks = useMemo(() => (live.status === 'ready' ? live.value : NO_DECKS), [live]);
@@ -59,28 +60,24 @@ export function DecksPage() {
   );
   const byId = useMemo(() => new Map(decks.map((d) => [d.id, d])), [decks]);
 
-  async function run(action: () => Promise<unknown>) {
-    setError(false);
-    try {
-      await action();
-    } catch (err) {
-      logActionError('decks', err);
-      setError(true);
-    }
-  }
-
   function move(id: Id, plan: MovePlan) {
     if (isNoopMove(roots, id, plan)) return;
     const position = positionForPlan(roots, id, plan);
     void run(() => store.decks.move(id, plan.parentId, position));
   }
 
-  function submit(value: DeckEditorValue) {
+  function openDialog(next: Dialog | null) {
+    clear();
+    setDialog(next);
+  }
+
+  /** The editor stays open until the deck is stored, so a failure never costs the input. */
+  async function submit(value: DeckEditorValue) {
     const current = dialog;
-    setDialog(null);
     if (!current || current.kind === 'delete') return;
+    let done: boolean;
     if (current.kind === 'create') {
-      void run(async () => {
+      done = await run(async () => {
         await store.decks.create({
           parentId: current.parentId,
           name: value.name,
@@ -93,7 +90,7 @@ export function DecksPage() {
     } else {
       const deck = byId.get(current.id);
       // Cleared color/icon are removed by writing undefined over the stored value.
-      void run(() =>
+      done = await run(() =>
         store.decks.update(current.id, {
           name: value.name,
           ...(value.color || deck?.color ? { color: value.color } : {}),
@@ -101,10 +98,14 @@ export function DecksPage() {
         }),
       );
     }
+    if (done) setDialog(null);
   }
 
   const editing = dialog?.kind === 'edit' ? byId.get(dialog.id) : undefined;
   const deleting = dialog?.kind === 'delete' ? byId.get(dialog.id) : undefined;
+
+  // Shown where the user looks: in the open editor, otherwise above the list.
+  const editorOpen = dialog?.kind === 'create' || editing !== undefined;
 
   return (
     <section className="flex flex-col gap-8">
@@ -136,7 +137,7 @@ export function DecksPage() {
           )}
           <button
             type="button"
-            onClick={() => setDialog({ kind: 'create', parentId: null })}
+            onClick={() => openDialog({ kind: 'create', parentId: null })}
             className="ka-btn ka-btn--primary ka-btn--compact"
           >
             <Icon name="plus" size={16} />
@@ -144,11 +145,7 @@ export function DecksPage() {
           </button>
         </div>
       </div>
-      {error && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('deck.error')}
-        </p>
-      )}
+      {!editorOpen && <ActionErrorNotice error={error} lead={t('deck.error')} />}
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
       {live.status === 'ready' && roots.length === 0 && (
         <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
@@ -170,17 +167,18 @@ export function DecksPage() {
           canKeyboardMove={(id: Id, action: KeyboardMove) =>
             planKeyboardMove(roots, id, action) !== null
           }
-          onAddChild={(id) => setDialog({ kind: 'create', parentId: id })}
-          onEdit={(id) => setDialog({ kind: 'edit', id })}
-          onDelete={(id) => setDialog({ kind: 'delete', id })}
+          onAddChild={(id) => openDialog({ kind: 'create', parentId: id })}
+          onEdit={(id) => openDialog({ kind: 'edit', id })}
+          onDelete={(id) => openDialog({ kind: 'delete', id })}
         />
       )}
       {dialog?.kind === 'create' && (
         <DeckEditor
           key="create"
           mode={dialog.parentId ? 'createChild' : 'create'}
-          onSubmit={submit}
-          onCancel={() => setDialog(null)}
+          notice={<ActionErrorNotice error={error} lead={t('deck.error')} />}
+          onSubmit={(value) => void submit(value)}
+          onCancel={() => openDialog(null)}
         />
       )}
       {editing && (
@@ -192,8 +190,9 @@ export function DecksPage() {
             color: editing.color,
             icon: editing.icon,
           }}
-          onSubmit={submit}
-          onCancel={() => setDialog(null)}
+          notice={<ActionErrorNotice error={error} lead={t('deck.error')} />}
+          onSubmit={(value) => void submit(value)}
+          onCancel={() => openDialog(null)}
         />
       )}
       {deleting && (

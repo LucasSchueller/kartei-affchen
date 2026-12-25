@@ -1,3 +1,4 @@
+import { logger } from '../errors/logger';
 /** Typed fetch client for `/api/auth/*` (contract: docs/plan/m5.md, ADR 0012 section 8). */
 
 export interface AuthUser {
@@ -97,7 +98,9 @@ export type AuthErrorCode =
   | 'REAUTH_REQUIRED'
   | 'LAST_METHOD'
   | 'password_set'
-  | 'not_found';
+  | 'not_found'
+  /** The server runs but its database does not (503); it passes. */
+  | 'unavailable';
 
 /** Outcome of a call: success, a server answer with an error, or no answer at all (offline). */
 export type ApiResult<T> =
@@ -110,6 +113,14 @@ export type ApiResult<T> =
       retryAfterSeconds?: number;
     }
   | { ok: false; kind: 'network' };
+
+/** Server trouble that passes (5xx), unlike a definite answer such as "no accounts here". */
+export const isOutage = (r: ApiResult<unknown>): boolean =>
+  !r.ok && r.kind === 'http' && r.status >= 500 && r.error !== 'auth_unconfigured';
+
+/** Route without the ids of sessions, users and invitations. */
+const routeOf = (path: string): string =>
+  path.replace(/\/(sessions|users|invitations)\/[^/]+/, '/$1/:id');
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -143,6 +154,14 @@ async function call<T>(
       return { ok: true, data: json as T };
     }
     const rec = (json ?? {}) as { error?: unknown; retryAfterSeconds?: unknown };
+    if (response.status >= 500 && rec.error !== 'auth_unconfigured') {
+      logger.warn('server error', {
+        method,
+        route: routeOf(path),
+        status: response.status,
+        requestId: response.headers.get('X-Request-Id'),
+      });
+    }
     return {
       ok: false,
       kind: 'http',

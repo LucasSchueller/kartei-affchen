@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import { BUILTIN_LINK_KINDS, type LinkKindDef } from '@kartei/core';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 
@@ -19,16 +20,9 @@ export function CustomLinkKinds() {
   const [inverse, setInverse] = useState('');
   const [message, setMessage] = useState<string | null>(null);
 
-  async function save(next: LinkKindDef[]) {
-    try {
-      await store.settings.updateUser({ linkKinds: next });
-      return true;
-    } catch (err) {
-      logActionError('settings', err);
-      setMessage(t('links.kinds.saveFailed'));
-      return false;
-    }
-  }
+  const { error, run } = useAction('settings');
+
+  const save = (next: LinkKindDef[]) => run(() => store.settings.updateUser({ linkKinds: next }));
 
   async function add(event: FormEvent) {
     event.preventDefault();
@@ -94,13 +88,19 @@ export function CustomLinkKinds() {
             className="ka-input"
           />
         </label>
+        <ActionErrorNotice error={error} lead={t('links.kinds.saveFailed')} />
         {message && (
           <p role="alert" className="text-danger">
             {message}
           </p>
         )}
         <div>
-          <button type="submit" className="ka-btn ka-btn--secondary">
+          {/* Saving writes the whole list, so it has to be loaded first. */}
+          <button
+            type="submit"
+            disabled={live.status !== 'ready'}
+            className="ka-btn ka-btn--secondary"
+          >
             {t('links.kinds.add')}
           </button>
         </div>

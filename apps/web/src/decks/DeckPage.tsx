@@ -6,7 +6,8 @@ import { parseFields } from '@kartei/card-types';
 import { cardTypeRegistry } from '../card-types/registry';
 import { NoteList, type NoteItem } from './NoteList';
 import { useStore } from '../store/StoreProvider';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { useLive } from '../store/useLive';
 import { LinkedFrom } from '../links/LinkedFrom';
 import { DeckSettingsPanel } from '../presets/DeckSettingsPanel';
@@ -29,7 +30,7 @@ export function DeckPage() {
   const { deckId } = useParams({ from: '/decks/$deckId' });
   const [withChildren, setWithChildren] = useState(true);
   const [deleting, setDeleting] = useState<Note | null>(null);
-  const [error, setError] = useState(false);
+  const { error, run } = useAction('decks');
 
   const live = useLive(
     async (s) => {
@@ -42,19 +43,14 @@ export function DeckPage() {
       return { deck, names: new Map(decks.map((d) => [d.id, d.name])), notes, cards };
     },
     [deckId, withChildren],
+    { critical: true },
   );
 
   async function confirmDelete() {
     const note = deleting;
     setDeleting(null);
     if (!note) return;
-    try {
-      setError(false);
-      await store.notes.softDelete(note.id);
-    } catch (err) {
-      logActionError('decks', err);
-      setError(true);
-    }
+    await run(() => store.notes.softDelete(note.id));
   }
 
   const data = live.status === 'ready' ? live.value : undefined;
@@ -84,16 +80,12 @@ export function DeckPage() {
       id,
       index,
     );
-    try {
-      setError(false);
+    await run(async () => {
       for (const change of changes) {
         const cardId = items.find((i) => i.note.id === change.id)?.firstCardId;
         if (cardId) await store.cards.update(cardId, { position: change.position });
       }
-    } catch (err) {
-      logActionError('decks', err);
-      setError(true);
-    }
+    });
   }
 
   return (
@@ -124,11 +116,7 @@ export function DeckPage() {
             />
             {t('note.withChildren')}
           </label>
-          {error && (
-            <p role="alert" className="ka-notice ka-notice--error text-danger">
-              {t('note.saveError')}
-            </p>
-          )}
+          <ActionErrorNotice error={error} lead={t('note.saveError')} />
           <ExamHint deckId={deckId} />
           <DeckSettingsPanel deckId={deckId} />
           <LinkedFrom deckId={deckId} />

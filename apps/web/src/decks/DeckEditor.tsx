@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** Suggestions only: colors are user data, any #rrggbb value is allowed. */
@@ -24,11 +24,13 @@ export interface DeckEditorValue {
 export interface DeckEditorProps {
   mode: 'create' | 'createChild' | 'edit';
   initial?: Partial<DeckEditorValue>;
+  /** Shown above the buttons, e.g. why saving failed. */
+  notice?: ReactNode;
   onSubmit: (value: DeckEditorValue) => void;
   onCancel: () => void;
 }
 
-export function DeckEditor({ mode, initial, onSubmit, onCancel }: DeckEditorProps) {
+export function DeckEditor({ mode, initial, notice, onSubmit, onCancel }: DeckEditorProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(initial?.name ?? '');
   const [color, setColor] = useState(initial?.color ?? '');
@@ -120,6 +122,7 @@ export function DeckEditor({ mode, initial, onSubmit, onCancel }: DeckEditorProp
           className="ka-input w-24"
         />
       </label>
+      {notice}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
           {t('common.cancel')}

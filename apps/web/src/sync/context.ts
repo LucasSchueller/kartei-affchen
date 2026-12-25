@@ -1,8 +1,8 @@
 import { createContext } from 'react';
 import type { SyncEngine, SyncOutcome, SyncStatusView } from '@kartei/sync-client';
 
-/** Why media upload does not go through (shown in the sync status). */
-export type MediaIssue = 'quota' | 'unauthorized' | 'failed';
+/** Why images do not get through (shown in the sync status). */
+export type MediaIssue = 'quota' | 'unauthorized' | 'failed' | 'deviceFull';
 
 export interface SyncContextValue {
   /** `null` while signed out or accounts are off: nothing syncs, nothing is shown. */

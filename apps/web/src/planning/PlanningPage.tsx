@@ -5,7 +5,8 @@ import { studyDay } from '@kartei/scheduler';
 import { Icon } from '@kartei/ui';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { formatDate, monthRange, shiftMonth } from './calendar';
 import { DayKindsEditor } from './DayKindsEditor';
 import { clearDayKind, setDayKind } from './dayPlans';
@@ -16,7 +17,7 @@ import { MonthCalendar } from './MonthCalendar';
 export function PlanningPage() {
   const { t, i18n } = useTranslation();
   const store = useStore();
-  const user = useLive((s) => s.settings.getUser(), []);
+  const user = useLive((s) => s.settings.getUser(), [], { critical: true });
   const today = useMemo(() => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const u = user.status === 'ready' ? user.value : undefined;
@@ -27,7 +28,7 @@ export function PlanningPage() {
   }, [user]);
   const [view, setView] = useState<{ year: number; month0: number } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [error, setError] = useState(false);
+  const { error, run } = useAction('planning');
   const shown = view ?? { year: Number(today.slice(0, 4)), month0: Number(today.slice(5, 7)) - 1 };
   const range = monthRange(shown.year, shown.month0);
   const plans = useLive((s) => s.dayPlans.listRange(range.from, range.to), [range.from, range.to]);
@@ -41,15 +42,11 @@ export function PlanningPage() {
 
   async function choose(key: string | null) {
     if (!selected) return;
-    try {
-      setError(false);
+    await run(async () => {
       const kind = kinds.find((k) => k.key === key);
       if (kind) await setDayKind(store, selected, kind);
       else await clearDayKind(store, selected);
-    } catch (err) {
-      logActionError('planning', err);
-      setError(true);
-    }
+    });
   }
 
   return (
@@ -112,11 +109,7 @@ export function PlanningPage() {
       ) : (
         <p className="text-sm text-muted">{t('planning.pick.hint')}</p>
       )}
-      {error && (
-        <p role="alert" className="ka-notice">
-          {t('planning.error')}
-        </p>
-      )}
+      <ActionErrorNotice error={error} lead={t('planning.error')} />
       <DayKindsEditor
         store={store}
         kinds={kinds}

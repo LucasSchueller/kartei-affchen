@@ -328,6 +328,10 @@ export async function runImport(
     ...(loaded.lernpaketMedia ? { lernpaketMedia: loaded.lernpaketMedia } : {}),
     ...(applySettings ? { settingsApplied: true } : {}),
   };
-  await store.settings.setLastImportReport({ ...result });
+  // Everything is written by now: a report that cannot be kept must not look like a failed import.
+  await store.settings.setLastImportReport({ ...result }).then(
+    () => true,
+    () => false,
+  );
   return result;
 }

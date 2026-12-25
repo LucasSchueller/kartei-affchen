@@ -1,3 +1,4 @@
+import i18nText from '../i18n/de.json';
 import { configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
@@ -122,6 +123,18 @@ describe('planning calendar', () => {
     await waitFor(async () =>
       expect((await store.settings.getUser()).defaultDailyMinutes).toBe(30),
     );
+  });
+});
+
+describe('a failed save in the planning', () => {
+  it('says that saving failed and keeps the new kind in the fields', async () => {
+    store.settings.updateUser = () => Promise.reject(new Error('disk'));
+    await renderAt('/planung');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Neue Tagesart'), 'Schule');
+    await user.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18nText.planning.error);
+    expect(screen.getByLabelText('Neue Tagesart')).toHaveValue('Schule');
   });
 });
 

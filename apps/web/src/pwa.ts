@@ -16,12 +16,19 @@ export function setupPwa(onNeedRefresh: () => void): PwaHandle {
   let registration: ServiceWorkerRegistration | undefined;
   const update = registerSW({
     onNeedRefresh,
+    onRegisterError: (e: unknown) => logger.warn('service worker failed', { err: e }),
     onRegisteredSW: (_url, r) => {
       registration = r;
     },
   });
   return {
-    reload: () => void update(true),
+    reload: () => {
+      // The button must do something even if the new version cannot be activated.
+      update(true).catch((e: unknown) => {
+        logger.warn('update failed', { err: e });
+        window.location.reload();
+      });
+    },
     checkForUpdate: () => {
       registration?.update().catch((e: unknown) => logger.warn('update check failed', { err: e }));
     },

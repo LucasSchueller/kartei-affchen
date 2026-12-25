@@ -2,16 +2,17 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Deck, Id } from '@kartei/core';
 import type { ExportProgress } from '@kartei/format';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { logger } from '../errors/logger';
 import { exportFileName, shareOrDownload, type ShareEnv } from './backup';
-import { ExportFailedError, runExportInWorker, type ExportRunner } from './client';
+import { ExportFailedError, exportError, runExportInWorker, type ExportRunner } from './client';
 
 type State =
   | { status: 'idle' }
   | { status: 'running'; progress: ExportProgress | null }
   | { status: 'ready'; blob: Blob; name: string }
   | { status: 'done' }
-  | { status: 'error' };
+  | { status: 'error'; error: unknown };
 
 export interface ExportDialogProps {
   decks: readonly Deck[];
@@ -84,9 +85,18 @@ export function ExportDialog({
         code: e instanceof ExportFailedError ? e.code : 'unknown',
         err: e,
       });
-      setState({ status: 'error' });
+      setState({ status: 'error', error: exportError(e) });
     } finally {
       abort.current = null;
+    }
+  }
+
+  async function retryHandOver(blob: Blob, name: string) {
+    try {
+      await handOver(blob, name);
+    } catch (e) {
+      logger.error('handing over the export failed', { err: e });
+      setState({ status: 'error', error: e });
     }
   }
 
@@ -176,9 +186,7 @@ export function ExportDialog({
         </p>
       )}
       {state.status === 'error' && (
-        <p role="alert" className="text-sm text-danger">
-          {t('export.failed')}
-        </p>
+        <ActionErrorNotice error={state.error} lead={t('export.failed')} />
       )}
       <div className="flex flex-wrap justify-end gap-2">
         {busy ? (
@@ -198,7 +206,7 @@ export function ExportDialog({
               <button
                 type="button"
                 className="ka-btn ka-btn--primary"
-                onClick={() => void handOver(state.blob, state.name)}
+                onClick={() => void retryHandOver(state.blob, state.name)}
               >
                 {t('backup.save')}
               </button>

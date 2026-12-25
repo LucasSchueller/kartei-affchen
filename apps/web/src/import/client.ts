@@ -1,3 +1,4 @@
+import { logWorkerError } from '../errors/logAction';
 import type {
   ImportAnalysis,
   ImportErrorCode,
@@ -114,6 +115,7 @@ export function createImportClient(deps: ImportClientDeps): ImportClient {
           if (msg.progress.phase === 'notes') o.onWritten?.();
         } else if (msg.type === 'error') {
           end();
+          logWorkerError('import', msg.code, msg.detail);
           reject(new ImportFailedError(msg.code));
         } else if (msg.type === want) {
           end();

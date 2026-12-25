@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createAuthApi, type AuthUser, type FetchLike } from './api';
+import { createAuthApi, isOutage, type AuthUser, type FetchLike } from './api';
 import { AccountContext, type AccountState } from './context';
 import { clearCopy, markAccountsKnown, readAccountsKnown, readCopy, writeCopy } from './storage';
 
@@ -24,7 +24,9 @@ export function AccountProvider({
     if (!readAccountsKnown()) {
       const probe = await api.health();
       if (mine !== generation.current) return;
-      const noAccounts = probe.ok ? probe.data.accounts !== true : probe.kind === 'http';
+      const noAccounts = probe.ok
+        ? probe.data.accounts !== true
+        : probe.kind === 'http' && !isOutage(probe);
       if (noAccounts) {
         clearCopy();
         setState({ status: 'signedOut', server: null, reason: 'unconfigured' });
@@ -53,7 +55,9 @@ export function AccountProvider({
       setState({ status: 'signedOut', server: null });
     } else if (
       result.kind === 'http' &&
-      (result.error === 'auth_unconfigured' || result.status === 404)
+      (result.error === 'auth_unconfigured' || result.status === 404) &&
+      // 200 without JSON is the login page of a Wi-Fi portal if we know there are accounts here.
+      !(copy && result.status === 200)
     ) {
       clearCopy();
       setState({ status: 'signedOut', server: null, reason: 'unconfigured' });
