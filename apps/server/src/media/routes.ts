@@ -6,7 +6,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { AuthService } from '@kartei/auth';
 import { ACCEPTED_IMAGE_TYPES } from '@kartei/core';
-import { schema, type Db } from '@kartei/db';
+import { dbErrorCode, schema, type Db } from '@kartei/db';
 import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -93,10 +93,14 @@ function limitTo(allowed: number): Transform {
   });
 }
 
+/** Size of the file, `null` if there is none. A failing disk is an error, not a missing file. */
 const exists = (file: string): Promise<number | null> =>
   stat(file).then(
     (s) => s.size,
-    () => null,
+    (e: unknown) => {
+      if (['ENOENT', 'ENOTDIR'].includes(dbErrorCode(e) ?? '')) return null;
+      throw e;
+    },
   );
 
 async function sha256OfFile(file: string): Promise<string> {

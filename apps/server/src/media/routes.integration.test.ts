@@ -1,5 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  truncateSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -551,6 +559,19 @@ describe('missing (ADR 0018 section 2)', () => {
     const hash = await upload(data);
     rmSync(path.join(dir, alice.id, hash));
     expect(await missing([hash])).toEqual([hash]);
+  });
+
+  it('keeps the row when the disk fails, instead of treating the file as gone', async () => {
+    const data = png(315);
+    const hash = await upload(data);
+    const file = path.join(dir, alice.id, hash);
+    rmSync(file);
+    // A link to itself: `stat` fails with ELOOP, as it would with EIO on a broken disk.
+    symlinkSync(hash, file);
+    expect((await create(data)).status).toBe(500);
+    rmSync(file);
+    writeFileSync(file, data);
+    expect(await missing([hash])).toEqual([]);
   });
 
   it('is per user: another user does not have the file', async () => {
