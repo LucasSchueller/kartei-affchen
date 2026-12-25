@@ -25,6 +25,7 @@ import { PresetsPage } from './presets/PresetsPage';
 import { StudyPage } from './study/StudyPage';
 import { PlanningPage } from './planning/PlanningPage';
 import { ExamsPage } from './exams/ExamsPage';
+import { MockExamPage } from './exams/MockExamPage';
 import { SourcesPage } from './sources/SourcesPage';
 import { GlossariesPage } from './glossary/GlossariesPage';
 import { GlossaryPage } from './glossary/GlossaryPage';
@@ -136,8 +137,8 @@ const studyRoute = createRoute({
     ...(search['selection'] === 'all' || search['selection'] === 'mistakes'
       ? { selection: search['selection'] }
       : {}),
-    // Card list of a planned session, `exam:` or `prework:` plus id or date (ADR 0019 sections 5 and 6).
-    ...(typeof search['list'] === 'string' && /^(exam|prework):[\w-]+$/.test(search['list'])
+    // Card list of a planned session, `exam:`, `prework:` or `mock:` plus id or date (ADR 0019 sections 5 and 6).
+    ...(typeof search['list'] === 'string' && /^(exam|prework|mock):[\w-]+$/.test(search['list'])
       ? { list: search['list'] }
       : {}),
   }),
@@ -210,6 +211,14 @@ const examsRoute = createRoute({
   component: withBoundary('exams', ExamsPage),
 });
 
+const mockExamRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/probeklausur',
+  validateSearch: (search: Record<string, unknown>): { pruefung?: string } =>
+    typeof search['pruefung'] === 'string' ? { pruefung: search['pruefung'] } : {},
+  component: withBoundary('exams', MockExamPage),
+});
+
 const accountRoutes = (
   [
     ['/anmelden', SignInPage],
@@ -274,6 +283,7 @@ const routeTree = rootRoute.addChildren([
   presetRoute,
   planningRoute,
   examsRoute,
+  mockExamRoute,
 ]);
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */

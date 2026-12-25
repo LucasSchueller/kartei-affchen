@@ -67,3 +67,14 @@ Konzept 4.1 und 4.8.
 * **Verwandte Karten zurückstellen** (`buryRelated`, je Stapel): nur bei der Auswahl „fällig“. Geplant wird höchstens eine Karte je Notiz; mit der ersten gezählten Bewertung werden die übrigen Karten der Notiz bis zum nächsten Lerntag zurückgestellt. Karten in Lernschritten sind ausgenommen. Rückgängig hebt das wieder auf.
 * **Problemkarten:** ab 8 Fehlschlägen (`LEECH_LAPSES`) erscheint nach dem Aufdecken ein Hinweis mit Link zum Bearbeiten. Es wird nichts automatisch ausgesetzt.
 * **Archivieren** (Stapel bearbeiten): Der Stapel samt Unterstapeln fehlt in Übersicht, Zählern, Sitzungen, Planung, Prüfungen und allem Vorausschauenden der Statistik (Prognose, Fortschritt, Schwachstellen). Heatmap und Behaltensquote zeigen die Vergangenheit weiter vollständig. Unten auf der Stapelseite lässt er sich unter „Archiviert“ wieder hervorholen.
+
+## Probeklausur
+
+Unter `/probeklausur` (Einstieg auf der Prüfungsseite, mit `?pruefung=<id>` vorbelegt). Logik in `packages/session/src/mockExam.ts`, Oberfläche in `apps/web/src/exams/`.
+
+* **Umfang:** ein Stapel mit Unterstapeln oder eine Prüfung. Archivierte Stapel und ausgesetzte Karten bleiben draußen, zurückgestellte gehören dazu.
+* **Fragenarten:** Kartentypen mit `grade` und eigener Eingabe (`mockKinds.ts`). Vorausgewählt sind Single/Multiple Choice und Freitext, Reihenfolge und Zuordnen sind zuwählbar. Die Lernansichten werden nicht benutzt, weil sie Lösungen zeigen.
+* **Durchführung:** Vor und zurück, keine Auflösung. Die Restzeit läuft nach der Uhr und gibt bei Ablauf selbst ab. Verlassen fragt nach. Ein Neuladen verwirft die laufende Klausur, sie wird nicht gespeichert.
+* **Auswertung:** `grade` bewertet, Freitext schätzt der Mensch neben der Musterlösung ein. Unbeantwortete Fragen gelten im Ergebnis als nicht richtig.
+* **Protokolle:** geschrieben erst mit der Auswertung (bei Freitext nach der Selbsteinschätzung), Modus `exam`, richtig = 3, falsch = 1, je Karte einmal. Unbeantwortete Fragen werden nicht protokolliert. „Zählt für die Planung“ (Standard aus) rechnet wie eine Sitzung, sonst `countedForFsrs: false` und unveränderter Zustand. Getippter Text wird nie gespeichert. Die Log-IDs stehen beim Start fest, „Erneut speichern“ erzeugt keine Dubletten.
+* **Falsche jetzt üben:** Kartenliste `?list=mock:<id>` der Lernansicht, nur für diesen Tab (`sessionStorage`).

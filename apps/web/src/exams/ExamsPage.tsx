@@ -97,6 +97,13 @@ function ExamCardView({
       )}
       {plan.passed && <p className="text-sm text-muted">{t('exams.passedHint')}</p>}
       {!plan.passed && !canStudy && <p className="text-sm text-muted">{t('exams.nothingToday')}</p>}
+      <Link
+        to="/probeklausur"
+        search={{ pruefung: exam.id }}
+        className="ka-link self-start text-sm"
+      >
+        {t('mockExam.forExam')}
+      </Link>
       {!plan.passed && canStudy && (
         <Link
           to="/study/$deckId"
@@ -168,6 +175,9 @@ export function ExamsPage() {
           </Link>
           <h2 className="text-2xl font-semibold">{t('exams.title')}</h2>
         </div>
+        <Link to="/probeklausur" className="ka-btn ka-btn--glass ka-btn--compact ml-auto">
+          {t('mockExam.entry')}
+        </Link>
         <button
           type="button"
           onClick={() => setDialog({ kind: 'new' })}

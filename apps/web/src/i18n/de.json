@@ -1995,5 +1995,79 @@
       "annotation": "Anmerkung",
       "keywords": "Stichworte"
     }
+  },
+  "mockExam": {
+    "title": "Probeklausur",
+    "entry": "Probeklausur",
+    "forExam": "Probeklausur dazu",
+    "toExams": "Zu den Prüfungen",
+    "leave": "Die Probeklausur ist noch nicht fertig gespeichert. Wirklich verlassen? Deine Antworten gehen dann verloren.",
+    "setup": {
+      "intro": "Übe in Ruhe wie in der Klausur. Aufgelöst wird erst am Ende.",
+      "scope": "Umfang",
+      "source": {
+        "deck": "Ein Stapel (mit Unterstapeln)",
+        "exam": "Eine Prüfung"
+      },
+      "deck": "Stapel",
+      "exam": "Prüfung",
+      "types": "Fragenarten",
+      "available_one": "{{count}} passende Frage",
+      "available_other": "{{count}} passende Fragen",
+      "count": "Anzahl der Fragen",
+      "limit": "Zeitlimit in Minuten",
+      "limitHint": "Leer lassen für ohne Zeitlimit.",
+      "counts": "Zählt für die Planung",
+      "countsHint": "Aus: Deine Lernplanung bleibt, wie sie ist. Unbeantwortete Fragen zählen nie.",
+      "start": "Probeklausur starten",
+      "invalid": {
+        "count": "Bitte gib eine Anzahl ab 1 ein.",
+        "limit": "Bitte gib 1 bis 600 Minuten ein oder lass das Feld leer.",
+        "empty": "Dazu gibt es noch keine passenden Karten. Wähle einen anderen Umfang oder weitere Fragenarten."
+      }
+    },
+    "run": {
+      "progress": "Frage {{position}} von {{total}}",
+      "progressLabel": "Beantwortete Fragen",
+      "timeLeft_one": "Noch {{count}} Minute",
+      "timeLeft_other": "Noch {{count}} Minuten",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "submit": "Abgeben",
+      "choose": "Bitte wählen",
+      "openTitle_one": "Noch {{count}} Frage offen",
+      "openTitle_other": "Noch {{count}} Fragen offen",
+      "openBody": "Du kannst noch einmal hineinschauen oder so abgeben.",
+      "back": "Weiter beantworten",
+      "submitAnyway": "Trotzdem abgeben"
+    },
+    "assess": {
+      "intro": "Vergleiche deine Antworten mit den Musterlösungen und schätze dich ehrlich ein.",
+      "known": "Gewusst",
+      "notYet": "Noch nicht",
+      "open_one": "Noch {{count}} Antwort einzuschätzen",
+      "open_other": "Noch {{count}} Antworten einzuschätzen",
+      "finish": "Auswertung ansehen"
+    },
+    "result": {
+      "percent": "{{percent}} %",
+      "tally_one": "{{correct}} von {{count}} Frage richtig",
+      "tally_other": "{{correct}} von {{count}} Fragen richtig",
+      "cheer": {
+        "great": "Stark, das sitzt richtig gut.",
+        "good": "Gute Basis, den Rest holst du dir.",
+        "start": "Jetzt weißt du, wo sich das Üben lohnt. Dafür ist die Probe da."
+      },
+      "savedCounted": "Gespeichert. Die Antworten zählen für deine Planung.",
+      "savedNotCounted": "Gespeichert. Deine Planung bleibt unverändert.",
+      "saveFailed": "Die Ergebnisse konnten noch nicht gespeichert werden.",
+      "retry": "Erneut speichern",
+      "byDeck": "Nach Stapel",
+      "deckLine": "{{name}}: {{correct}} von {{total}} ({{percent}} %)",
+      "toPractise": "Das lohnt sich noch zu üben",
+      "practise": "Falsche jetzt üben",
+      "solution": "Lösung",
+      "again": "Neue Probeklausur"
+    }
   }
 }
