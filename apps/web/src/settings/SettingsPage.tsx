@@ -73,6 +73,15 @@ export function SettingsPage() {
           </Link>
         </li>
         <li>
+          <Link to="/verknuepfungen" className="ka-card flex items-center gap-3 p-4 no-underline">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium">{t('settings.links')}</span>
+              <span className="text-sm text-muted">{t('settings.linksHint')}</span>
+            </span>
+            <Icon name="chevron" />
+          </Link>
+        </li>
+        <li>
           <Link to="/fehlerbericht" className="ka-card flex items-center gap-3 p-4 no-underline">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-medium">{t('settings.errorReport')}</span>

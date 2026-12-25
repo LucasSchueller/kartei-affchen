@@ -885,7 +885,9 @@
       },
       "sampleLabel": "So sieht eine Karte aus",
       "sample": "Das Herz pumpt das Blut durch den Körper. Die rechte Kammer versorgt den Lungenkreislauf, die linke den Körperkreislauf."
-    }
+    },
+    "links": "Netz der Verknüpfungen",
+    "linksHint": "Sehen, welche Karten zusammenhängen"
   },
   "account": {
     "backToSettings": "Zurück zu den Einstellungen",
@@ -1622,6 +1624,26 @@
       "duplicateKey": "Diesen Schlüssel gibt es schon.",
       "labelRequired": "Bitte eine Beschriftung eingeben.",
       "saveFailed": "Die Art konnte nicht gespeichert werden."
+    },
+    "graph": {
+      "title": "Netz der Verknüpfungen",
+      "back": "Zurück zu den Einstellungen",
+      "intro": "Alle Verknüpfungen zwischen deinen Notizen, Stapeln und Tags.",
+      "focusIntro": "Die Nachbarschaft einer Notiz, bis zu zwei Schritte weit.",
+      "showAll": "Alle Verknüpfungen zeigen",
+      "open": "Netz ansehen",
+      "deck": "Stapel",
+      "allDecks": "Alle Stapel",
+      "legend": "Kreis: Notiz, Quadrat: Stapel, Raute: Tag. Tippe auf eine Notiz für die Vorschau.",
+      "picture": "Netz als Bild",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern",
+      "fit": "Ganzes Netz zeigen",
+      "list": "Verknüpfungen als Liste",
+      "empty": "Hier gibt es noch keine Verknüpfungen. Du legst sie im Karten-Editor an.",
+      "limited_one": "{{shown}} Knoten werden gezeigt, {{count}} weiterer ist ausgeblendet. Wähle einen Stapel, um genauer hinzusehen.",
+      "limited_other": "{{shown}} Knoten werden gezeigt, {{count}} weitere sind ausgeblendet. Wähle einen Stapel, um genauer hinzusehen.",
+      "error": "Die Verknüpfungen konnten nicht geladen werden."
     }
   },
   "stats": {

@@ -24,6 +24,7 @@
     "@kartei/csv": "workspace:*",
     "@kartei/format": "workspace:*",
     "@kartei/glossary": "workspace:*",
+    "@kartei/links": "workspace:*",
     "@kartei/log": "workspace:*",
     "@kartei/scheduler": "workspace:*",
     "@kartei/search": "workspace:*",

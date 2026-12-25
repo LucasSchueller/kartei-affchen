@@ -16,6 +16,8 @@
 * **`[[n:<id>|Text]]`** im Text öffnet die Vorschau der Zielnotiz.
 * **Fehlerrunde:** Ist `studyLinkedOnFail` im Preset an und eine Karte wird mit „nicht gewusst“ bewertet, kommen bis zu 3 Karten verknüpfter Notizen in die nächste Fehlerrunde. Ohne FSRS-Protokoll, nicht doppelt.
 
+* **Netzansicht** (`/verknuepfungen`, Einstieg in den Einstellungen und im Kasten beim Lernen): Notizen (Kreis), Stapel (Quadrat) und Tags (Raute) als SVG mit Stapelfilter, Zoom und Verschieben; dieselben Verbindungen darunter als Liste. Antippen einer Notiz öffnet die Vorschau. Mit `?notiz=<id>` nur die Nachbarschaft bis Tiefe 2. Höchstens 150 Knoten (die nächsten bzw. am besten vernetzten), mit Hinweis. Notizen archivierter Stapel fehlen. Aufbau und Layout (kleine Kräfte-Simulation ohne Zufall, ohne Bibliothek) liegen in `packages/links`.
+
 ## Freitext und Erklärkarte
 
 * **Freitext:** Eigene Antwort tippen, nach dem Aufdecken neben der Musterlösung. Mit Stichworten werden gefundene und fehlende markiert (Groß/klein und ae/ä egal, Teilwort genügt) und „gekonnt“ vorgeschlagen, wenn alle da sind. Bewertet wird immer vom Menschen. Die getippte Antwort wird nie gespeichert oder nach außen gemeldet.

@@ -63,3 +63,8 @@ Konzept 4.10. Einstellungsseite, Kasten „Lesen“: Schriftgröße (Klein, Norm
 
 * Werte stehen in `tokens.ts` (`reading`). Am Wurzelelement setzen `data-text-size` und `data-line-spacing` die Variablen `--ka-reading-scale` und `--ka-reading-line-height`; „Normal“ setzt kein Attribut und ändert nichts.
 * Die Regeln greifen nur auf `.markdown` innerhalb von `.ka-reading` (Lernansicht, Vorschauen, Beispielkarte). Die übrige Oberfläche bleibt unverändert. Die Schriftgröße ist ein Faktor auf die Größe der Umgebung, deshalb gehören Größenklassen an ein Elternelement, nicht an das `.markdown`-Element selbst.
+
+## Netzansicht und Lastschätzung
+
+* Netz (`/verknuepfungen`): Notiz als Kreis, Stapel als abgerundetes Quadrat, Tag als Raute (Form statt Farbe). Antippbare Knoten sind `.ka-graph-node` mit Fokusring; unter dem Bild stehen dieselben Verbindungen als Liste.
+* „So viel kommt auf dich zu“ nutzt `StackedBars`. Der Hinweis auf der Planungsseite ist ein ruhiger `.ka-notice` mit `role="status"`, keine Warnfarbe.

@@ -66,7 +66,7 @@ export type LoadState = { status: 'loading' | 'error' } | { status: 'ready'; val
  */
 export function useLoadForecast(): LoadState {
   const { t } = useTranslation();
-  const context = useLive((s) => loadPlanningContext(s, new Date(), t), []);
+  const context = useLive((s) => loadPlanningContext(s, new Date(), t), [t]);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   useEffect(() => {
     if (context.status === 'error') setState({ status: 'error' });
