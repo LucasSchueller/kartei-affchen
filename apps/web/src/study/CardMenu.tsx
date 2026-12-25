@@ -1,0 +1,128 @@
+import { useEffect, useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { Icon } from '@kartei/ui';
+import { isLeech } from '@kartei/core';
+import type { SessionController, StudyEntry } from '@kartei/session';
+
+const SUSPEND_KEY = 's';
+const BURY_KEY = 'b';
+
+function MenuItem({
+  label,
+  shortcut,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  shortcut: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      className="ka-menu__item w-full justify-between gap-4 text-left"
+      onClick={onClick}
+    >
+      {label}
+      <kbd aria-hidden="true" className="hidden text-xs text-muted md:inline">
+        {shortcut.toUpperCase()}
+      </kbd>
+    </button>
+  );
+}
+
+/** "Card" menu of the running card (suspend, bury, edit) with the keys `s` and `b`. */
+export function CardMenu({
+  controller,
+  entry,
+  disabled,
+}: {
+  controller: SessionController;
+  entry: StudyEntry;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const target = e.target;
+      if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      // A held key must not set aside one card after the other.
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const live = controller.getState();
+      if (live.status !== 'active' || live.saveError !== null) return;
+      const key = e.key.toLowerCase();
+      if (key !== SUSPEND_KEY && key !== BURY_KEY) return;
+      e.preventDefault();
+      void (key === SUSPEND_KEY ? controller.suspendCurrent() : controller.buryCurrent());
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [controller]);
+
+  return (
+    <div
+      className="relative"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setOpen(false);
+      }}
+      onBlur={(e) => {
+        // Closes when the focus leaves the menu (tab or a click elsewhere).
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        className="ka-btn ka-btn--glass ka-btn--compact"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon name="more" size={16} />
+        {t('study.cardMenu.label')}
+      </button>
+      {open && (
+        <div role="group" aria-label={t('study.cardMenu.label')} className="ka-menu min-w-64">
+          <MenuItem
+            label={t('study.cardMenu.suspend')}
+            shortcut={SUSPEND_KEY}
+            disabled={disabled}
+            onClick={() => {
+              setOpen(false);
+              void controller.suspendCurrent();
+            }}
+          />
+          <MenuItem
+            label={t('study.cardMenu.bury')}
+            shortcut={BURY_KEY}
+            disabled={disabled}
+            onClick={() => {
+              setOpen(false);
+              void controller.buryCurrent();
+            }}
+          />
+          <Link to="/notes/$noteId" params={{ noteId: entry.note.id }} className="ka-menu__item">
+            {t('study.cardMenu.edit')}
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Calm hint below a revealed card that keeps failing (concept 4.8). */
+export function LeechHint({ entry }: { entry: StudyEntry }) {
+  const { t } = useTranslation();
+  if (!isLeech(entry.card)) return null;
+  return (
+    <p className="ka-notice">
+      {t('study.leech.hint')}{' '}
+      <Link to="/notes/$noteId" params={{ noteId: entry.note.id }} className="ka-link">
+        {t('study.leech.edit')}
+      </Link>
+    </p>
+  );
+}
