@@ -114,6 +114,15 @@ function validationError(e: unknown): KarteiError {
   });
 }
 
+const INTERRUPTED = [
+  'AbortError',
+  'InvalidStateError',
+  'UnknownError',
+  'TransactionInactiveError',
+  'TimeoutError',
+];
+const DATA_ERRORS = ['ConstraintError', 'DataError', 'DataCloneError', 'BulkError'];
+
 /** Maps Dexie/IndexedDB failures to the error model of ADR 0009; other errors pass through. */
 export function translateError(e: unknown): unknown {
   if (e instanceof KarteiError) return e;
@@ -136,6 +145,14 @@ export function translateError(e: unknown): unknown {
   }
   // never include the issues: they may quote stored content
   if (has('ZodError')) return validationError(e);
+  // iOS drops the connection of a sleeping app ("Connection to Indexed Database server lost").
+  // An abort caused by the data itself is a defect and passes through.
+  if (INTERRUPTED.some(has) && !DATA_ERRORS.some(has)) {
+    return new KarteiError('storage_interrupted', 'local storage was interrupted', {
+      cause: e,
+      retryable: true,
+    });
+  }
   return e;
 }
 
@@ -335,7 +352,7 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     id: Id,
   ): Promise<T> => {
     const v = alive(await table.get(id));
-    if (!v) throw new Error(`not found: ${id}`);
+    if (!v) throw new KarteiError('not_found', `not found: ${id}`);
     return v;
   };
 
@@ -541,7 +558,8 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
       move: (id, parentId, position) =>
         rw(async () => {
           const decks = await liveDecks();
-          if (!decks.some((d) => d.id === id)) throw new Error(`not found: ${id}`);
+          if (!decks.some((d) => d.id === id))
+            throw new KarteiError('not_found', `not found: ${id}`);
           if (!canMoveDeck(decks, id, parentId)) {
             throw new Error('cannot move a deck into its own subtree');
           }
@@ -551,7 +569,7 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         rw(async () => {
           const decks = await liveDecks();
           const ids = descendantIds(buildDeckTree(decks), id);
-          if (ids.length === 0) throw new Error(`not found: ${id}`);
+          if (ids.length === 0) throw new KarteiError('not_found', `not found: ${id}`);
           const t = now();
           const set = new Set(ids);
           const hit = decks.filter((d) => set.has(d.id));

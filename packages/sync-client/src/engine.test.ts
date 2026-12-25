@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { recomputeSchedule } from '@kartei/scheduler';
+import type { PushRequest } from '@kartei/sync-protocol';
+import { SyncServerError } from '@kartei/sync-protocol/testing';
 import { BACKOFF_CAP_MS, backoffDelay } from './backoff.js';
+import type { SyncProblem } from './engine.js';
 import { SyncTransportError } from './transport.js';
 import { createSyncTriggers } from './triggers.js';
 import { ManualTimers } from './testing.js';
@@ -456,5 +459,87 @@ describe('an interrupted full upload is resumed (ADR 0017 section 9)', () => {
     expect((await a.engine.syncNow()).kind).toBe('ok');
     expect(await a.store.sync.outboxSize()).toBe(0);
     expect(server.getRecord('decks', deck.id)).toMatchObject({ name: 'Deck' });
+  });
+});
+
+describe('failures that must not block everything else', () => {
+  /** A server that refuses whole packets, like the real one does for bodies it cannot accept. */
+  function pickyServer(world: World, refuse: (r: PushRequest) => SyncServerError | null) {
+    const server = newServer(world);
+    const realPush = server.push.bind(server);
+    server.push = (req) => {
+      const err = refuse(req);
+      if (err) throw err;
+      return realPush(req);
+    };
+    return server;
+  }
+  const nameOf = (r: PushRequest) => r.changes.map((c) => c.f['name']?.v);
+
+  it('isolates an entry the server cannot store, syncs the rest and keeps the entry', async () => {
+    const world = new World();
+    const server = pickyServer(world, (r) =>
+      nameOf(r).includes('broken') ? new SyncServerError(400, 'validation') : null,
+    );
+    const problems: SyncProblem[] = [];
+    const a = makeDevice(world, server, { engine: { onProblem: (p) => problems.push(p) } });
+    await a.engine.syncNow();
+    for (let i = 0; i < 9; i++) {
+      world.t += 1;
+      await a.store.decks.create({ parentId: null, name: i === 4 ? 'broken' : `ok ${i}` });
+    }
+    expect(await a.engine.syncNow()).toMatchObject({ kind: 'ok', pushed: 8, stuck: 0 });
+    expect(a.engine.getStatus()).toMatchObject({ pending: 1, refused: 1, lastError: null });
+    expect(problems).toContainEqual({ what: 'refused', count: 1 });
+    const b = makeDevice(world, server);
+    await b.engine.syncNow();
+    expect((await b.store.decks.list()).map((d) => d.name)).not.toContain('broken');
+    expect(await b.store.decks.list()).toHaveLength(8);
+  });
+
+  it('keeps an entry refused during the first full upload in the outbox', async () => {
+    const world = new World();
+    const server = pickyServer(world, (r) =>
+      nameOf(r).includes('broken') ? new SyncServerError(400, 'validation') : null,
+    );
+    const a = makeDevice(world, server);
+    await a.store.decks.create({ parentId: null, name: 'broken' });
+    await a.store.decks.create({ parentId: null, name: 'fine' });
+    expect(await a.engine.syncNow()).toMatchObject({ kind: 'ok' });
+    expect(a.engine.getStatus()).toMatchObject({ pending: 1, refused: 1 });
+  });
+
+  it('splits a packet that is too big as a whole', async () => {
+    const world = new World();
+    const server = pickyServer(world, (r) =>
+      r.changes.length + r.logs.length > 3 ? new SyncServerError(413, 'tooLarge') : null,
+    );
+    const a = makeDevice(world, server);
+    for (let i = 0; i < 10; i++) await a.store.decks.create({ parentId: null, name: `d${i}` });
+    expect(await a.engine.syncNow()).toMatchObject({ kind: 'ok' });
+    expect(a.engine.getStatus().pending).toBe(0);
+    const b = makeDevice(world, server);
+    await b.engine.syncNow();
+    expect(await b.store.decks.list()).toHaveLength(10);
+  });
+
+  it('fails the cycle instead of flooding the server when every entry is refused', async () => {
+    const world = new World();
+    const server = pickyServer(world, () => new SyncServerError(400, 'validation'));
+    const a = makeDevice(world, server);
+    for (let i = 0; i < 200; i++) await a.store.decks.create({ parentId: null, name: `d${i}` });
+    expect(await a.engine.syncNow()).toMatchObject({ kind: 'error' });
+    expect(a.engine.getStatus()).toMatchObject({ lastErrorKind: 'server', failures: 1 });
+    expect(a.calls.filter((c) => c.method === 'push').length).toBeLessThan(80);
+  });
+
+  it('a throwing listener neither ends the cycle nor blocks the next one', async () => {
+    const world = new World();
+    const a = makeDevice(world, newServer(world));
+    a.engine.subscribe(() => {
+      throw new Error('broken view');
+    });
+    expect(await a.engine.syncNow()).toMatchObject({ kind: 'ok' });
+    expect(await a.engine.syncNow()).toMatchObject({ kind: 'ok' });
   });
 });

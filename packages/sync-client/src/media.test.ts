@@ -143,6 +143,41 @@ describe('media uploader (ADR 0018 section 6)', () => {
     expect(a.nextAttemptAt - 1_001_500).toBe(3_000); // 4 s * 0.75, doubled
   });
 
+  it('an image that cannot be read does not stop the images after it', async () => {
+    const a = await item(70 * KIB, 41);
+    const b = await item(70 * KIB, 42);
+    a.blob = {
+      ...a.blob,
+      slice: () => ({
+        arrayBuffer: () => Promise.reject(new DOMException('x', 'NotReadableError')),
+      }),
+    };
+    const { uploader } = setup([a, b]);
+    expect(await uploader.run()).toMatchObject({ uploaded: 1, retryLater: 1 });
+    expect([a.state, b.state]).toEqual(['pending', 'done']);
+  });
+
+  it('an unreadable answer to "missing" marks nothing as uploaded', async () => {
+    const a = await item(70 * KIB, 43);
+    const { queue } = setup([a]);
+    const uploader = createMediaUploader({
+      baseUrl: '',
+      accountId: 'u1',
+      queue,
+      now: () => 1_000_000,
+      fetch: () => Promise.resolve(new Response('{}', { status: 200 })),
+    });
+    expect(await uploader.run()).toMatchObject({ skipped: 0, retryLater: 1 });
+    expect(a.state).toBe('pending');
+  });
+
+  it('gives up after the first image when the connection keeps dropping', async () => {
+    const items = [await item(70 * KIB, 44), await item(70 * KIB, 45)];
+    const { uploader, server } = setup(items, { abortPatch: () => 0 });
+    expect(await uploader.run()).toMatchObject({ uploaded: 0, retryLater: 2 });
+    expect(server.partial.size).toBe(1);
+  });
+
   it('skips hashes the server already has via missing (section 2 and 6)', async () => {
     const a = await item(70 * KIB, 4);
     const b = await item(70 * KIB, 5);
@@ -304,6 +339,17 @@ describe('media downloader (ADR 0018 section 6, download)', () => {
     second.server.files.delete((second.records.get(ids[1] as Id) as Media).hash);
     expect(await second.dl.prefetchAll()).toEqual({ loaded: 1, pending: 1 });
     expect(records.size).toBe(3);
+  });
+
+  it('prefetchAll skips a damaged image, but stops when the server keeps failing', async () => {
+    const one = await remote(4);
+    one.server.files.set([...one.records.values()][0]!.hash, new Uint8Array(10));
+    expect(await one.dl.prefetchAll()).toEqual({ loaded: 3, pending: 1 });
+
+    const ill = await remote(6);
+    for (const m of ill.records.values()) ill.server.files.set(m.hash, new Uint8Array(10));
+    expect(await ill.dl.prefetchAll()).toEqual({ loaded: 0, pending: 6 });
+    expect(ill.server.log).toHaveLength(3);
   });
 
   it('prefetchAll stops when aborted', async () => {
