@@ -110,6 +110,17 @@ Die Lernansicht deckt Buchstabe für Buchstabe auf; Markieren, Empfehlung, `fail
 
 Symbol: `caseSensitive`.
 
+## Zuordnen (`match`)
+
+Felder (Version 1): `{ prompt: string; pairs: [{ id, left, right }] }`. Genau eine Karte mit dem Schlüssel `q`. Paar-IDs werden nie neu vergeben.
+
+* `orderRights(fields, rng)`: Reihenfolge der rechten Spalte, nie deckungsgleich mit der linken, sobald die rechten Texte verschieden sind. Zugeordnet wird durch Antippen links, dann rechts (auch per Tastatur); jede Zuordnung lässt sich lösen, eine schon vergebene Antwort wandert mit.
+* `grade`: `response` ist `{ pairs: { <Paar-ID links>: <Paar-ID der gewählten rechten Seite> } }`. `pass` nur, wenn alle Paare stimmen; gleiche rechte Texte sind austauschbar. `detail` enthält `wrong` (linke Paar-IDs, auch nicht zugeordnete) und `invalid`.
+* `faces`: vorne Aufgabe, linke Einträge und die rechten sortiert, hinten die Paare.
+* `validate` (`cardTypes.match.validation.*`): `promptEmpty`, `tooFewPairs` (weniger als zwei), `leftEmpty`, `rightEmpty` (Pfade `pairs.<i>.left` bzw. `right`).
+
+Symbol: `arrowLeftRight`.
+
 ## Beispiele (Feldwerte, auch für die Projekt-Pipeline)
 
 Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüssel der Karten erzeugt die App aus den Feldern, die Pipeline liefert keine Karten-IDs.
@@ -127,6 +138,8 @@ Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüsse
   "rows": [ { "id": "r1", "label": "Farbe", "value": "rot" }, { "id": "r2", "label": "Monde", "value": "zwei" } ] } }
 { "type": "mnemonic", "typeVersion": 1, "fields": { "word": "NOSW", "prompt": "Himmelsrichtungen im Uhrzeigersinn",
   "letters": [ { "id": "l1", "letter": "N", "meaning": "Norden" }, { "id": "l2", "letter": "O", "meaning": "Osten" } ] } }
+{ "type": "match", "typeVersion": 1, "fields": { "prompt": "Welches Tier macht welches Geräusch?",
+  "pairs": [ { "id": "p1", "left": "Katze", "right": "miau" }, { "id": "p2", "left": "Hund", "right": "wuff" } ] } }
 ```
 
 Bilder liegen im Paket unter `media/`, die Medien-ID folgt der Regel aus `docs/lokale-datenbank.md`. Belege (`sources` an der Notiz) verweisen auf Quellen des Pakets.

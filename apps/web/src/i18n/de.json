@@ -534,6 +534,37 @@
         "letterEmpty": "Der Buchstabe darf nicht leer sein.",
         "meaningEmpty": "Die Bedeutung darf nicht leer sein."
       }
+    },
+    "match": {
+      "label": "Zuordnen",
+      "prompt": "Aufgabe",
+      "preview": "Vorschau {{field}}",
+      "pairs": {
+        "legend": "Paare",
+        "add": "Paar hinzufügen",
+        "moveUp": "Paar {{n}} nach oben",
+        "moveDown": "Paar {{n}} nach unten",
+        "remove": "Paar {{n}} entfernen"
+      },
+      "leftText": "Links in Paar {{n}}",
+      "rightText": "Rechts in Paar {{n}}",
+      "leftPlaceholder": "Begriff",
+      "rightPlaceholder": "gehört dazu",
+      "hint": "Tippe links einen Eintrag an, dann rechts den passenden.",
+      "left": "Begriffe",
+      "rightColumn": "Antworten",
+      "unassign": "Zuordnung {{n}} lösen",
+      "assignedTo": "zugeordnet zu ",
+      "right": "Richtig",
+      "wrong": "Falsch",
+      "none": "Nicht zugeordnet",
+      "solution": "Richtig wäre:",
+      "validation": {
+        "promptEmpty": "Die Aufgabe darf nicht leer sein.",
+        "tooFewPairs": "Mindestens zwei Paare sind nötig.",
+        "leftEmpty": "Die linke Seite darf nicht leer sein.",
+        "rightEmpty": "Die rechte Seite darf nicht leer sein."
+      }
     }
   },
   "note": {

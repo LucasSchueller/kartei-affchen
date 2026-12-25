@@ -4,6 +4,7 @@ import { clozeType } from './cloze/definition.js';
 import { explainType } from './explain/definition.js';
 import { freeTextType } from './free-text/definition.js';
 import { imageOcclusionType } from './image-occlusion/definition.js';
+import { matchType } from './match/definition.js';
 import { mnemonicType } from './mnemonic/definition.js';
 import { sequenceType } from './sequence/definition.js';
 import { tableType } from './table/definition.js';
@@ -54,6 +55,14 @@ export {
   type MnemonicLetter,
 } from './mnemonic/schema.js';
 export { mnemonicType } from './mnemonic/definition.js';
+
+export {
+  matchFieldsSchema,
+  matchPairSchema,
+  type MatchFields,
+  type MatchPair,
+} from './match/schema.js';
+export { matchType, orderRights, wrongPairs, type MatchAssignment } from './match/definition.js';
 
 export const packageName = '@kartei/card-types';
 
@@ -107,6 +116,7 @@ export function builtinCardTypes(): readonly CardTypeDefinition<unknown>[] {
     sequenceType,
     tableType,
     mnemonicType,
+    matchType,
   ];
 }
 
