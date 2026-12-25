@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buildDeckTree, type Deck, type DeckTreeNode, type Exam } from '@kartei/core';
 import { shiftDay } from '@kartei/scheduler';
@@ -26,12 +26,24 @@ export interface ExamFormProps {
   decks: readonly Deck[];
   today: string;
   initial?: Exam;
+  /** Shown above the buttons, e.g. why saving failed. */
+  notice?: ReactNode;
+  /** Saving is under way: no second submit. */
+  busy?: boolean;
   onSubmit: (draft: ExamDraft) => void;
   onCancel: () => void;
 }
 
 /** Create or edit an exam. "Exam in 7 days" fills date and short-term mode (ADR 0019 section 6). */
-export function ExamForm({ decks, today, initial, onSubmit, onCancel }: ExamFormProps) {
+export function ExamForm({
+  decks,
+  today,
+  initial,
+  notice,
+  busy = false,
+  onSubmit,
+  onCancel,
+}: ExamFormProps) {
   const { t } = useTranslation();
   const id = useId();
   const [name, setName] = useState(initial?.name ?? '');
@@ -157,11 +169,12 @@ export function ExamForm({ decks, today, initial, onSubmit, onCancel }: ExamForm
           {t(`exams.form.invalid.${invalid}`)}
         </p>
       )}
+      {notice}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
           {t('common.cancel')}
         </button>
-        <button type="submit" className="ka-btn ka-btn--primary">
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
           {t('common.save')}
         </button>
       </div>

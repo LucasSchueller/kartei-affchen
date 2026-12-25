@@ -17,6 +17,15 @@ const MEDIA_ISSUE_KEY = {
   quota: 'sync.media.quota',
   unauthorized: 'sync.media.unauthorized',
   failed: 'sync.media.failed',
+  deviceFull: 'sync.media.deviceFull',
+} as const;
+
+const ERROR_KEY = {
+  network: 'sync.errorKind.network',
+  server: 'sync.errorKind.server',
+  serverFull: 'sync.errorKind.serverFull',
+  storageFull: 'sync.errorKind.storageFull',
+  unknown: 'sync.error',
 } as const;
 
 /** Sync status in the settings: state, last success, open changes, error, manual sync. */
@@ -54,9 +63,14 @@ export function SyncSection() {
       {view.stuck > 0 && (
         <p className="text-sm text-muted">{t('sync.stuck', { count: view.stuck })}</p>
       )}
+      {view.refused > 0 && (
+        <p role="alert" className="text-sm text-danger">
+          {t('sync.refused', { count: view.refused })}
+        </p>
+      )}
       {view.lastError && view.failures > 0 && (
         <p role="alert" className="text-sm text-danger">
-          {t('sync.error')}
+          {t(ERROR_KEY[view.lastErrorKind ?? 'unknown'])}
         </p>
       )}
       {mediaIssue && (

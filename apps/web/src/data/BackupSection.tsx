@@ -1,20 +1,22 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ExportProgress } from '@kartei/format';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { reminderDays } from './backupReminder';
 import { backupFileName, shareOrDownload, type ShareEnv } from './backup';
-import { ExportFailedError, runExportInWorker, type ExportRunner } from './client';
+import { rememberBackup } from './createBackup';
+import { ExportFailedError, exportError, runExportInWorker, type ExportRunner } from './client';
 
 type State =
   | { status: 'idle' }
   | { status: 'running'; progress: ExportProgress | null }
   | { status: 'ready'; blob: Blob; name: string }
   | { status: 'done' }
-  | { status: 'error' };
+  | { status: 'error'; error: unknown };
 
 export interface BackupSectionProps {
   /** Export runner (tests); default: the export worker. */
@@ -40,12 +42,13 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
   const last = useLive((s) => s.settings.getLastBackupAt());
   const user = useLive((s) => s.settings.getUser());
   const [state, setState] = useState<State>({ status: 'idle' });
+  const { error: daysError, run } = useAction('backup');
   const abort = useRef<AbortController | null>(null);
 
   async function handOver(blob: Blob, name: string) {
     const outcome = await shareOrDownload(blob, name, shareEnv);
     if (outcome === 'shared' || outcome === 'downloaded') {
-      await store.settings.setLastBackupAt(new Date().toISOString());
+      await rememberBackup(store);
       setState({ status: 'done' });
     } else {
       setState({ status: 'ready', blob, name });
@@ -72,7 +75,7 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
         code: e instanceof ExportFailedError ? e.code : 'unknown',
         err: e,
       });
-      setState({ status: 'error' });
+      setState({ status: 'error', error: exportError(e) });
     } finally {
       abort.current = null;
     }
@@ -83,16 +86,14 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
       await handOver(blob, name);
     } catch (e) {
       logger.error('handing over the backup failed', { err: e });
-      setState({ status: 'error' });
+      setState({ status: 'error', error: exportError(e) });
     }
   }
 
   function changeDays(raw: string) {
     const n = Number(raw);
     if (raw.trim() === '' || !Number.isInteger(n) || n < 0 || n > 365) return;
-    store.settings.updateUser({ backupReminderDays: n }).catch((e: unknown) => {
-      logActionError('backup', e);
-    });
+    void run(() => store.settings.updateUser({ backupReminderDays: n }));
   }
 
   const lastAt = last.status === 'ready' ? last.value : null;
@@ -125,6 +126,7 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
           </span>
         </label>
       )}
+      <ActionErrorNotice error={daysError} lead={t('backup.reminder.saveFailed')} />
       {state.status === 'running' ? (
         <div className="flex flex-wrap items-center gap-3">
           <span role="status" className="text-sm">
@@ -161,9 +163,7 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
             </p>
           )}
           {state.status === 'error' && (
-            <p role="alert" className="text-sm text-danger">
-              {t('backup.failed')}
-            </p>
+            <ActionErrorNotice error={state.error} lead={t('backup.failed')} />
           )}
           <button
             type="button"

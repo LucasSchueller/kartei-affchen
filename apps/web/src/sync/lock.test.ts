@@ -49,6 +49,17 @@ describe('sync lock (ADR 0017 section 12)', () => {
     expect(await b(() => Promise.resolve('ran'))).toBe('ran');
   });
 
+  it('still syncs when the storage refuses to write (full, private mode)', async () => {
+    const storage = {
+      ...memoryStorage(),
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+    };
+    const a = createSyncLock({ locks: undefined, storage, tabId: 'a' });
+    expect(await a(() => Promise.resolve('ran'))).toBe('ran');
+  });
+
   it('treats a damaged lease as free', async () => {
     const storage = memoryStorage();
     storage.setItem('kartei-sync-lease', '{oops');

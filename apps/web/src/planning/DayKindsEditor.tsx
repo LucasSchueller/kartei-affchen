@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KarteiStore } from '@kartei/core';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { parseMinutes, toStoredKinds, type DayKindView } from './dayKinds';
 
 interface RowProps {
@@ -78,26 +79,23 @@ export function DayKindsEditor({ store, kinds, defaultMinutes }: DayKindsEditorP
   const [defaultText, setDefaultText] = useState(
     defaultMinutes === null ? '' : String(defaultMinutes),
   );
-  const [error, setError] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const { error, run } = useAction('planning');
 
-  async function save(next: readonly DayKindView[]) {
-    try {
-      setError(false);
-      await store.settings.updateUser({ dayKinds: toStoredKinds(next, t) });
-    } catch (err) {
-      logActionError('planning', err);
-      setError(true);
-    }
+  function save(next: readonly DayKindView[]): Promise<boolean> {
+    setInvalid(false);
+    return run(() => store.settings.updateUser({ dayKinds: toStoredKinds(next, t) }));
   }
 
   async function add() {
     const parsed = parseMinutes(newMinutes);
     if (!parsed.ok || newLabel.trim() === '') {
-      setError(true);
+      setInvalid(true);
       return;
     }
     const key = `custom-${crypto.randomUUID().slice(0, 8)}`;
-    await save([...kinds, { key, label: newLabel.trim(), minutes: parsed.value, builtin: false }]);
+    const added = { key, label: newLabel.trim(), minutes: parsed.value, builtin: false };
+    if (!(await save([...kinds, added]))) return;
     setNewLabel('');
     setNewMinutes('');
   }
@@ -105,16 +103,11 @@ export function DayKindsEditor({ store, kinds, defaultMinutes }: DayKindsEditorP
   async function commitDefault() {
     const parsed = parseMinutes(defaultText);
     if (!parsed.ok) {
-      setError(true);
+      setInvalid(true);
       return;
     }
-    try {
-      setError(false);
-      await store.settings.updateUser({ defaultDailyMinutes: parsed.value });
-    } catch (err) {
-      logActionError('planning', err);
-      setError(true);
-    }
+    setInvalid(false);
+    await run(() => store.settings.updateUser({ defaultDailyMinutes: parsed.value }));
   }
 
   return (
@@ -183,7 +176,8 @@ export function DayKindsEditor({ store, kinds, defaultMinutes }: DayKindsEditorP
         </label>
         <p className="text-sm text-muted">{t('planning.default.hint')}</p>
       </section>
-      {error && (
+      <ActionErrorNotice error={error} lead={t('planning.error')} />
+      {invalid && (
         <p role="alert" className="ka-notice">
           {t('planning.kinds.invalid')}
         </p>

@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Dialog, Icon } from '@kartei/ui';
 import type { Glossary } from '@kartei/core';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 
@@ -17,18 +18,17 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
   const [description, setDescription] = useState(initial?.description ?? '');
   const [sourceId, setSourceId] = useState(initial?.defaultSourceId ?? '');
   const [invalid, setInvalid] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { error, runOnce, busy } = useAction('glossary');
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setFailed(false);
     if (name.trim() === '') {
       setInvalid(true);
       return;
     }
     setInvalid(false);
     const desc = description.trim();
-    try {
+    const done = await runOnce(async () => {
       if (initial) {
         await store.glossaries.update(initial.id, {
           name: name.trim(),
@@ -42,11 +42,8 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
           ...(sourceId !== '' ? { defaultSourceId: sourceId } : {}),
         });
       }
-      onDone();
-    } catch (err) {
-      logActionError('glossary', err);
-      setFailed(true);
-    }
+    });
+    if (done) onDone();
   }
 
   return (
@@ -89,13 +86,9 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
           ))}
         </select>
       </label>
-      {failed && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('glossary.saveError')}
-        </p>
-      )}
+      <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
       <div className="flex gap-2">
-        <button type="submit" className="ka-btn ka-btn--primary">
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
           {t('common.save')}
         </button>
         <button type="button" onClick={onDone} className="ka-btn ka-btn--secondary">
@@ -110,11 +103,11 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
 export function GlossariesPage() {
   const { t } = useTranslation();
   const store = useStore();
-  const glossaries = useLive((s) => s.glossaries.list(), []);
+  const glossaries = useLive((s) => s.glossaries.list(), [], { critical: true });
   const entries = useLive((s) => s.glossaryEntries.list(), []);
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [deleting, setDeleting] = useState<Glossary | null>(null);
-  const [error, setError] = useState(false);
+  const { error, run } = useAction('glossary');
 
   const list = glossaries.status === 'ready' ? glossaries.value : [];
   const countOf = (id: string) =>
@@ -122,12 +115,7 @@ export function GlossariesPage() {
 
   async function confirmDelete(glossary: Glossary) {
     setDeleting(null);
-    try {
-      await store.glossaries.softDelete(glossary.id);
-    } catch (err) {
-      logActionError('glossary', err);
-      setError(true);
-    }
+    await run(() => store.glossaries.softDelete(glossary.id));
   }
 
   return (
@@ -137,11 +125,7 @@ export function GlossariesPage() {
       </Link>
       <h2 className="text-2xl font-semibold">{t('glossary.title')}</h2>
       <p className="text-secondary">{t('glossary.intro')}</p>
-      {error && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('glossary.saveError')}
-        </p>
-      )}
+      <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
       {mode.kind === 'idle' && (
         <div>
           <button

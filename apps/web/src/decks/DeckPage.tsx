@@ -10,7 +10,8 @@ import { ExportDialog } from '../data/ExportDialog';
 import { cardTypeRegistry } from '../card-types/registry';
 import { NoteList, type NoteItem } from './NoteList';
 import { useStore } from '../store/StoreProvider';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { useLive } from '../store/useLive';
 import { Mascot } from '../theme/mascot';
 import { LinkedFrom } from '../links/LinkedFrom';
@@ -42,7 +43,7 @@ export function DeckPage() {
   const [sharing, setSharing] = useState(false);
   const [withChildren, setWithChildren] = useState(true);
   const [deleting, setDeleting] = useState<Note | null>(null);
-  const [error, setError] = useState(false);
+  const { error, run } = useAction('decks');
 
   const live = useLive(
     async (s) => {
@@ -63,6 +64,7 @@ export function DeckPage() {
       return { deck, names: new Map(decks.map((d) => [d.id, d.name])), notes, cards, hasChildren };
     },
     [deckId, withChildren],
+    { critical: true },
   );
 
   const counts = useLive(
@@ -75,13 +77,7 @@ export function DeckPage() {
     const note = deleting;
     setDeleting(null);
     if (!note) return;
-    try {
-      setError(false);
-      await store.notes.softDelete(note.id);
-    } catch (err) {
-      logActionError('decks', err);
-      setError(true);
-    }
+    await run(() => store.notes.softDelete(note.id));
   }
 
   const data = live.status === 'ready' ? live.value : undefined;
@@ -111,16 +107,12 @@ export function DeckPage() {
       id,
       index,
     );
-    try {
-      setError(false);
+    await run(async () => {
       for (const change of changes) {
         const cardId = items.find((i) => i.note.id === change.id)?.firstCardId;
         if (cardId) await store.cards.update(cardId, { position: change.position });
       }
-    } catch (err) {
-      logActionError('decks', err);
-      setError(true);
-    }
+    });
   }
 
   const canStudy = items.length > 0 || data?.hasChildren === true;
@@ -208,11 +200,7 @@ export function DeckPage() {
                   {t('note.withChildren')}
                 </label>
               )}
-              {error && (
-                <p role="alert" className="ka-notice ka-notice--error text-danger">
-                  {t('note.saveError')}
-                </p>
-              )}
+              <ActionErrorNotice error={error} lead={t('note.saveError')} />
               {items.length === 0 && (
                 <div className="ka-glass flex flex-col items-center gap-2 px-5 py-6 text-center">
                   <Mascot mood="curious" size={120} label={t('aeffchen.curious')} />

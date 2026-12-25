@@ -92,6 +92,7 @@ export function SettingsPage() {
           </Link>
         </li>
       </ul>
+      <CustomLinkKinds />
       <h3 className="text-lg font-semibold">{t('settings.legal')}</h3>
       <ul className="flex flex-col gap-2">
         {(['impressum', 'datenschutz'] as const).map((page) => (

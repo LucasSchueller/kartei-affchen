@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { explainSettings, type Deck, type Id, type Preset, type SettingSource } from '@kartei/core';
 import { useStore } from '../store/StoreProvider';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
 import { SettingGroups } from './SettingGroups';
@@ -16,7 +16,7 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
   const decksLive = useLive((s) => s.decks.list(), []);
   const presetsLive = useLive((s) => s.presets.list(), []);
   const userLive = useLive((s) => s.settings.getUser(), []);
-  const [error, setError] = useState(false);
+  const { error, run } = useAction('presets');
 
   if (
     decksLive.status !== 'ready' ||
@@ -33,16 +33,6 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
   const explained = explainSettings(deckId, decks, presets, defaultPresetId);
   const overrides: Record<string, unknown> = { ...deck.overrides };
   const effective = Object.fromEntries(Object.entries(explained).map(([k, e]) => [k, e.value]));
-
-  async function run(action: () => Promise<unknown>) {
-    setError(false);
-    try {
-      await action();
-    } catch (err) {
-      logActionError('presets', err);
-      setError(true);
-    }
-  }
 
   const danglingPreset = deck.presetId !== null && !presets.has(deck.presetId);
 
@@ -61,11 +51,7 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
       <h3 id="deck-settings-title" className="text-xl font-semibold">
         {t('presets.deckSettings')}
       </h3>
-      {error && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('presets.saveError')}
-        </p>
-      )}
+      <ActionErrorNotice error={error} lead={t('presets.saveError')} />
       <div className="ka-card flex flex-col gap-2 p-4">
         <label className="flex flex-col gap-1">
           <span className="font-medium">{t('presets.deckPreset')}</span>

@@ -598,6 +598,16 @@ describe('error translation', () => {
     expect(translateError(plain)).toBe(plain);
   });
 
+  it('maps a lost connection to storage_interrupted, but not an abort caused by the data', () => {
+    const named = (name: string, inner?: Error) =>
+      Object.assign(new Error(name), { name, ...(inner ? { inner } : {}) });
+    for (const e of [named('UnknownError'), named('InvalidStateError'), named('AbortError')]) {
+      expect(translateError(e)).toMatchObject({ code: 'storage_interrupted', retryable: true });
+    }
+    const conflict = named('AbortError', named('ConstraintError'));
+    expect(translateError(conflict)).toBe(conflict);
+  });
+
   it('translates a quota error raised inside a write transaction', async () => {
     const idb = new IDBFactory();
     const store = await open(idb);

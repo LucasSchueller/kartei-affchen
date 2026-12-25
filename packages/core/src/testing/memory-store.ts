@@ -128,7 +128,7 @@ export function createMemoryStore(
     [...m.values()].filter((x) => x.deletedAt === null);
   const need = <T extends { deletedAt: string | null }>(m: Map<Id, T>, id: Id): T => {
     const v = m.get(id);
-    if (!v || v.deletedAt !== null) throw new Error(`not found: ${id}`);
+    if (!v || v.deletedAt !== null) throw new KarteiError('not_found', `not found: ${id}`);
     return v;
   };
   const getLive = <T extends { deletedAt: string | null }>(m: Map<Id, T>, id: Id) => {
@@ -156,7 +156,7 @@ export function createMemoryStore(
     patch: object,
   ): Promise<T> {
     const cur = getLive(m, id);
-    if (!cur) return Promise.reject(new Error(`not found: ${id}`));
+    if (!cur) return Promise.reject(new KarteiError('not_found', `not found: ${id}`));
     const next = { ...cur, ...patch, updatedAt: now() };
     put(t, m, id, next);
     changed();
@@ -164,7 +164,7 @@ export function createMemoryStore(
   }
   function simpleDelete<T extends Stamped>(t: SyncedTable, m: Map<Id, T>, id: Id): Promise<void> {
     const cur = getLive(m, id);
-    if (!cur) return Promise.reject(new Error(`not found: ${id}`));
+    if (!cur) return Promise.reject(new KarteiError('not_found', `not found: ${id}`));
     const at = now();
     put(t, m, id, { ...cur, deletedAt: at, updatedAt: at });
     changed();
@@ -455,7 +455,7 @@ export function createMemoryStore(
       },
       update: (id, patch) => {
         const cur = getLive(sources, id);
-        if (!cur) return Promise.reject(new Error(`not found: ${id}`));
+        if (!cur) return Promise.reject(new KarteiError('not_found', `not found: ${id}`));
         const next = { ...cur, ...patch, updatedAt: now() };
         put('sources', sources, id, next);
         changed();
@@ -463,7 +463,7 @@ export function createMemoryStore(
       },
       softDelete: (id) => {
         const cur = getLive(sources, id);
-        if (!cur) return Promise.reject(new Error(`not found: ${id}`));
+        if (!cur) return Promise.reject(new KarteiError('not_found', `not found: ${id}`));
         const t = now();
         put('sources', sources, id, { ...cur, deletedAt: t, updatedAt: t });
         changed();
@@ -477,7 +477,7 @@ export function createMemoryStore(
       update: (id, patch) => simpleUpdate('glossaries', glossaries, id, patch),
       softDelete: (id) => {
         const cur = getLive(glossaries, id);
-        if (!cur) return Promise.reject(new Error(`not found: ${id}`));
+        if (!cur) return Promise.reject(new KarteiError('not_found', `not found: ${id}`));
         const t = now();
         put('glossaries', glossaries, id, { ...cur, deletedAt: t, updatedAt: t });
         for (const e of live(glossaryEntries)) {
@@ -533,7 +533,7 @@ export function createMemoryStore(
       },
       update: (id, patch) => {
         const known = getLive(dayPlans, id);
-        if (!known) return Promise.reject(new Error(`not found: ${id}`));
+        if (!known) return Promise.reject(new KarteiError('not_found', `not found: ${id}`));
         const target = resolvedPlanFor(known.date) ?? known;
         const next = { ...target, ...patch, updatedAt: now() };
         put('dayPlans', dayPlans, target.id, next);
@@ -542,7 +542,7 @@ export function createMemoryStore(
       },
       softDelete: (id) => {
         const known = getLive(dayPlans, id);
-        if (!known) return Promise.reject(new Error(`not found: ${id}`));
+        if (!known) return Promise.reject(new KarteiError('not_found', `not found: ${id}`));
         const t = now();
         for (const p of live(dayPlans)) {
           if (p.date === known.date)

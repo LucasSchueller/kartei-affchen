@@ -1,6 +1,6 @@
 import { APIError } from 'better-auth/api';
 import { and, eq, lt, ne, or, sql } from 'drizzle-orm';
-import { schema, type Db, type Tx } from '@kartei/db';
+import { dbErrorCode, isDbUnavailable, schema, type Db, type Tx } from '@kartei/db';
 import type { Logger } from '@kartei/log';
 import { CLIENT_IP_HEADER, FRESH_SECONDS, createBetterAuth } from './better-auth.js';
 import { createBaHandler } from './ba-handler.js';
@@ -105,11 +105,27 @@ export type AuthResult<T> =
 
 /** Thrown for unexpected failures; carries no SQL, parameters or addresses. */
 export class AuthInternalError extends Error {
-  constructor() {
+  /** Code of the database or system error behind it, so the server can tell an outage apart. */
+  readonly code?: string;
+  constructor(cause?: unknown) {
     super('auth: internal error');
     this.name = 'AuthInternalError';
+    const code = isDbUnavailable(cause) ? DB_UNAVAILABLE : dbErrorCode(cause);
+    if (code !== undefined) this.code = code;
   }
 }
+
+/** Postgres class 08: every kind of lost connection, also those `pg` reports without a code. */
+const DB_UNAVAILABLE = '08006';
+
+/** Log fields for an unexpected error: type and code only, never message or SQL. */
+const errorFields = (err: unknown): Record<string, string> => {
+  const code = dbErrorCode(err);
+  return {
+    name: err instanceof Error ? err.name : 'unknown',
+    ...(code === undefined ? {} : { code }),
+  };
+};
 
 export interface MaintenanceReport {
   /** True when another instance holds the maintenance lock. */
@@ -397,8 +413,8 @@ export function createAuth(o: AuthOptions): AuthService {
         if (codeOf(err) === 'HASHER_BUSY') return fail(429, 'rate_limited', 5);
       }
       // Drizzle errors carry SQL and parameters (addresses, hashes): log the type only.
-      log.error('auth.unexpected', { name: err instanceof Error ? err.name : 'unknown' });
-      throw new AuthInternalError();
+      log.error('auth.unexpected', errorFields(err));
+      throw new AuthInternalError(err);
     }
   }
 
@@ -933,9 +949,9 @@ export function createAuth(o: AuthOptions): AuthService {
     async me(meta) {
       try {
         return await currentSession(meta);
-      } catch {
-        log.error('auth.unexpected', { name: 'me' });
-        throw new AuthInternalError();
+      } catch (err) {
+        log.error('auth.unexpected', { ...errorFields(err), op: 'me' });
+        throw new AuthInternalError(err);
       }
     },
 
@@ -1145,9 +1161,9 @@ export function createAuth(o: AuthOptions): AuthService {
         const sink = { link: null as string | null };
         await linkSink.run(sink, () => auth.api.requestPasswordReset({ body: { email } }));
         return sink.link;
-      } catch {
-        log.error('auth.unexpected', { name: 'createResetLink' });
-        throw new AuthInternalError();
+      } catch (err) {
+        log.error('auth.unexpected', { ...errorFields(err), op: 'createResetLink' });
+        throw new AuthInternalError(err);
       }
     },
 
@@ -1236,8 +1252,8 @@ export function createAuth(o: AuthOptions): AuthService {
         if (!purged) return { skipped: true, ...empty };
         return { skipped: false, ...purged, media: await deletion.sweepMedia() };
       } catch (err) {
-        log.error('auth.maintenance_failed', { name: err instanceof Error ? err.name : 'unknown' });
-        throw new AuthInternalError();
+        log.error('auth.maintenance_failed', errorFields(err));
+        throw new AuthInternalError(err);
       }
     },
   };

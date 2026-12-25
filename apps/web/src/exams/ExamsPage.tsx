@@ -6,7 +6,8 @@ import type { Exam } from '@kartei/core';
 import { Icon, Progress } from '@kartei/ui';
 import { ModalScrim } from '../a11y/ModalScrim';
 import { Mascot } from '../theme/mascot';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { formatDate } from '../planning/calendar';
@@ -119,6 +120,8 @@ function ExamCardView({
   );
 }
 
+type ExamDialog = { kind: 'new' } | { kind: 'edit'; exam: Exam } | { kind: 'delete'; exam: Exam };
+
 /** Exams: list with readiness and plan, create, edit, delete (ADR 0019 section 6). */
 export function ExamsPage() {
   const { t } = useTranslation();
@@ -129,27 +132,15 @@ export function ExamsPage() {
       ...(await loadExamOverviews(s, t)),
       decks: await s.decks.list(),
     }),
-    // `minute` only triggers the re-run.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [minute, t],
+    [t],
+    { critical: true, refresh: minute },
   );
-  const [dialog, setDialog] = useState<
-    { kind: 'new' } | { kind: 'edit'; exam: Exam } | { kind: 'delete'; exam: Exam } | null
-  >(null);
-  const [error, setError] = useState(false);
+  const [dialog, setDialog] = useState<ExamDialog | null>(null);
+  const { error, run, runOnce, busy, clear } = useAction('exams');
 
-  async function run(action: () => Promise<unknown>) {
-    try {
-      setError(false);
-      await action();
-    } catch (err) {
-      logActionError('exams', err);
-      setError(true);
-    }
-  }
-
-  function save(draft: ExamDraft, existing: Exam | undefined) {
-    setDialog(null);
+  /** The form stays open until the exam is stored, so a failure never costs the input. */
+  async function save(draft: ExamDraft, existing: Exam | undefined) {
+    const current = dialog;
     const scope = {
       deckIds: draft.deckIds,
       ...(draft.tags.length > 0 ? { tags: draft.tags } : {}),
@@ -161,12 +152,20 @@ export function ExamsPage() {
       targetRetention: draft.targetRetention,
       shortTerm: draft.shortTerm,
     };
-    void run(() =>
+    const done = await runOnce(() =>
       existing ? store.exams.update(existing.id, fields) : store.exams.create(fields),
     );
+    if (done) setDialog((d) => (d === current ? null : d));
+  }
+
+  function openDialog(next: ExamDialog | null) {
+    clear();
+    setDialog(next);
   }
 
   const data = live.status === 'ready' ? live.value : undefined;
+  // Shown where the user looks: in the open form, otherwise above the list.
+  const formOpen = dialog?.kind === 'new' || dialog?.kind === 'edit';
   return (
     <section className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-3">
@@ -181,7 +180,7 @@ export function ExamsPage() {
         </Link>
         <button
           type="button"
-          onClick={() => setDialog({ kind: 'new' })}
+          onClick={() => openDialog({ kind: 'new' })}
           className="ka-btn ka-btn--primary ka-btn--compact"
         >
           <Icon name="plus" size={16} />
@@ -189,11 +188,7 @@ export function ExamsPage() {
         </button>
       </div>
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
-      {error && (
-        <p role="alert" className="ka-notice">
-          {t('exams.error')}
-        </p>
-      )}
+      {!formOpen && <ActionErrorNotice error={error} lead={t('exams.error')} />}
       {data && data.overviews.length === 0 && (
         <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
           <Mascot mood="curious" size={120} label={t('aeffchen.curious')} />
@@ -206,8 +201,8 @@ export function ExamsPage() {
             <ExamCardView
               key={o.exam.id}
               overview={o}
-              onEdit={() => setDialog({ kind: 'edit', exam: o.exam })}
-              onDelete={() => setDialog({ kind: 'delete', exam: o.exam })}
+              onEdit={() => openDialog({ kind: 'edit', exam: o.exam })}
+              onDelete={() => openDialog({ kind: 'delete', exam: o.exam })}
             />
           ))}
         </ul>
@@ -216,8 +211,10 @@ export function ExamsPage() {
         <ExamForm
           decks={data.decks}
           today={data.today}
-          onSubmit={(d) => save(d, undefined)}
-          onCancel={() => setDialog(null)}
+          busy={busy}
+          notice={<ActionErrorNotice error={error} lead={t('exams.error')} />}
+          onSubmit={(d) => void save(d, undefined)}
+          onCancel={() => openDialog(null)}
         />
       )}
       {data && dialog?.kind === 'edit' && (
@@ -226,8 +223,10 @@ export function ExamsPage() {
           decks={data.decks}
           today={data.today}
           initial={dialog.exam}
-          onSubmit={(d) => save(d, dialog.exam)}
-          onCancel={() => setDialog(null)}
+          busy={busy}
+          notice={<ActionErrorNotice error={error} lead={t('exams.error')} />}
+          onSubmit={(d) => void save(d, dialog.exam)}
+          onCancel={() => openDialog(null)}
         />
       )}
       {dialog?.kind === 'delete' && (

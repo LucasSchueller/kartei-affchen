@@ -1,4 +1,5 @@
 import type { Id } from '@kartei/core';
+import type { WorkerErrorDetail } from '../errors/workerError';
 import type { ExportCounts, ExportProgress } from '@kartei/format';
 
 /** What the export worker is asked to write (ADR 0016 section 6). */
@@ -19,4 +20,4 @@ export interface ExportRequest {
 export type ExportResponse =
   | { type: 'progress'; progress: ExportProgress }
   | { type: 'done'; blob: Blob; counts: ExportCounts }
-  | { type: 'error'; code: string };
+  | { type: 'error'; code: string; detail?: WorkerErrorDetail };

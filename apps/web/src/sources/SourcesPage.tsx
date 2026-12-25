@@ -3,7 +3,9 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Dialog, Icon } from '@kartei/ui';
 import type { Id, KarteiStore, Source } from '@kartei/core';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { logActionError } from '../errors/logAction';
+import { useAction } from '../errors/useAction';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import {
@@ -46,23 +48,17 @@ function SourceForm({ initial, others, onSubmit, onCancel }: FormProps) {
   const { t } = useTranslation();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<SourceFormErrors>({});
-  const [failed, setFailed] = useState(false);
+  const { error, runOnce, busy } = useAction('sources');
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setFailed(false);
     const parsed = parseSourceForm(values, others);
     if (!parsed.ok) {
       setErrors(parsed.errors);
       return;
     }
     setErrors({});
-    try {
-      await onSubmit(parsed.value);
-    } catch (err) {
-      logActionError('sources', err);
-      setFailed(true);
-    }
+    await runOnce(() => onSubmit(parsed.value));
   }
 
   return (
@@ -98,13 +94,9 @@ function SourceForm({ initial, others, onSubmit, onCancel }: FormProps) {
           );
         })}
       </div>
-      {failed && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('sources.saveError')}
-        </p>
-      )}
+      <ActionErrorNotice error={error} lead={t('sources.saveError')} />
       <div className="flex gap-2">
-        <button type="submit" className="ka-btn ka-btn--primary">
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
           {t('common.save')}
         </button>
         <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
@@ -128,24 +120,18 @@ type Mode = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; source: Sour
 export function SourcesPage() {
   const { t } = useTranslation();
   const store = useStore();
-  const sources = useLive((s) => s.sources.list(), []);
+  const sources = useLive((s) => s.sources.list(), [], { critical: true });
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [deleting, setDeleting] = useState<{ source: Source; notes: number } | null>(null);
-  const [error, setError] = useState(false);
   const [marking, setMarking] = useState<{ source: Source; cardIds: Id[] } | null>(null);
   const [marked, setMarked] = useState<number | null>(null);
   const [markFailed, setMarkFailed] = useState(false);
+  const { error, run } = useAction('sources');
 
   const list = sources.status === 'ready' ? sources.value : [];
 
   async function askDelete(source: Source) {
-    setError(false);
-    try {
-      setDeleting({ source, notes: await countCiting(store, source.id) });
-    } catch (err) {
-      logActionError('sources', err);
-      setError(true);
-    }
+    await run(async () => setDeleting({ source, notes: await countCiting(store, source.id) }));
   }
 
   /** After a new version: offer to mark the citing cards. The source is already saved. */
@@ -168,12 +154,7 @@ export function SourcesPage() {
 
   async function confirmDelete(source: Source) {
     setDeleting(null);
-    try {
-      await store.sources.softDelete(source.id);
-    } catch (err) {
-      logActionError('sources', err);
-      setError(true);
-    }
+    await run(() => store.sources.softDelete(source.id));
   }
 
   const editedId = mode.kind === 'edit' ? mode.source.id : undefined;
@@ -186,11 +167,7 @@ export function SourcesPage() {
       </Link>
       <h2 className="text-2xl font-semibold">{t('sources.title')}</h2>
       <p className="text-secondary">{t('sources.intro')}</p>
-      {error && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('sources.saveError')}
-        </p>
-      )}
+      <ActionErrorNotice error={error} lead={t('sources.saveError')} />
       {markFailed && (
         <p role="alert" className="ka-notice ka-notice--error text-danger">
           {t('sources.review.failed')}
@@ -221,7 +198,7 @@ export function SourcesPage() {
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
             await store.sources.create(value);
-            setMode({ kind: 'idle' });
+            setMode((m) => (m === mode ? { kind: 'idle' } : m));
           }}
         />
       )}
@@ -236,7 +213,7 @@ export function SourcesPage() {
             setMarked(null);
             setMarkFailed(false);
             await store.sources.update(before.id, sourcePatch(value));
-            setMode({ kind: 'idle' });
+            setMode((m) => (m === mode ? { kind: 'idle' } : m));
             if (versionChanged(before.version, value.version)) {
               await askReview({ ...before, short: value.short });
             }

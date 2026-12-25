@@ -1,4 +1,4 @@
-import type { KarteiStore } from '@kartei/core';
+import { isKarteiError, type KarteiStore } from '@kartei/core';
 import {
   createMediaDownloader,
   createMediaUploader,
@@ -8,7 +8,13 @@ import {
 } from '@kartei/sync-client';
 import { logger } from '../errors/logger';
 import { MEDIA_FETCH_TIMEOUT_MS } from '../media/ensure';
+import { limitedFetch } from '../net/limitedFetch';
 import type { MediaIssue } from './context';
+
+/** One chunk of 5 MiB must fit through a slow uplink; a cut upload resumes where it stopped. */
+const UPLOAD_TIMEOUT_MS = 5 * 60_000;
+/** A download may be slow (it cannot resume), but not stand still. */
+const DOWNLOAD_IDLE_MS = 30_000;
 
 export interface WebMedia {
   hooks: NonNullable<SyncEngineDeps['media']>;
@@ -31,15 +37,14 @@ export function createWebMedia(o: {
     o.fetchFn ?? ((input, init) => fetch(input, { ...init, credentials: 'same-origin' }));
   // A hung download must not block the image placeholder or share its request with the next
   // `ensure`: the fetch itself is cut off after the timeout (ADR 0018 section 6).
-  const timedFetch: typeof fetch = (input, init) => {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), MEDIA_FETCH_TIMEOUT_MS);
-    return fetchFn(input, { ...init, signal: ctl.signal }).finally(() => clearTimeout(timer));
-  };
+  const timedFetch = limitedFetch(
+    { headersMs: MEDIA_FETCH_TIMEOUT_MS, idleMs: DOWNLOAD_IDLE_MS },
+    fetchFn,
+  );
   const common = { baseUrl: '', accountId: o.accountId };
   const uploader = createMediaUploader({
     ...common,
-    fetch: fetchFn,
+    fetch: limitedFetch({ totalMs: UPLOAD_TIMEOUT_MS }, fetchFn),
     queue: mediaUploadQueueFromRepo(o.store.media),
   });
   const downloader = createMediaDownloader({ ...common, fetch: timedFetch, repo: o.store.media });
@@ -59,6 +64,7 @@ export function createWebMedia(o: {
           await downloader.prefetchAll(signal);
         } catch (e) {
           logger.warn('media prefetch failed', { err: e });
+          if (isKarteiError(e) && e.code === 'storage_quota') o.onIssue('deviceFull');
         }
       },
       onError: (e) => {

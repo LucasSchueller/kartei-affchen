@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -150,6 +150,22 @@ describe('account state', () => {
     expect(localStorage.getItem('kartei.account')).not.toBeNull();
   });
 
+  it('stays signed in while the server is in trouble or a Wi-Fi portal answers', async () => {
+    const copy = JSON.stringify({ ...mira, checkedAt: '2026-01-01T00:00:00.000Z' });
+    for (const [gesund, me] of [
+      [() => json(503, { status: 'error' }), () => json(503, { error: 'unavailable' })],
+      [accountsOn, () => new Response('<html>Anmeldung im WLAN</html>', { status: 200 })],
+      [accountsOn, () => new Response('Not Found', { status: 404 })],
+    ] as [Handler, Handler][]) {
+      localStorage.setItem('kartei.account', copy);
+      const { fetchFn } = fakeServer({ 'GET /gesund': gesund, 'GET /api/auth/me': me });
+      await renderAt('/einstellungen', fetchFn);
+      expect(await screen.findByText('Angemeldet als Mira (offline)')).toBeInTheDocument();
+      expect(localStorage.getItem('kartei.account')).toBe(copy);
+      cleanup();
+    }
+  });
+
   it('drops the display copy when the server says nobody is signed in', async () => {
     localStorage.setItem(
       'kartei.account',
@@ -227,6 +243,25 @@ describe('invitation', () => {
       await screen.findByText('Das Passwort braucht mindestens 7 Zeichen.'),
     ).toBeInTheDocument();
     expect(calls.some((c) => c.key === 'POST /api/auth/register')).toBe(false);
+  });
+
+  it('offers another try when the check fails, because the token left the address bar', async () => {
+    window.history.replaceState(null, '', '/einladung#t=geheim');
+    let attempt = 0;
+    const { fetchFn, calls } = fakeServer({
+      'GET /api/auth/me': () => json(200, { user: null, server }),
+      'POST /api/auth/invitation/check': () =>
+        ++attempt === 1
+          ? json(503, { error: 'unavailable' })
+          : json(200, { email: 'mira@example.test', expiresAt: '2027-01-01T00:00:00Z' }),
+    });
+    await renderAt('/einladung', fetchFn);
+    await userEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByText(/mira@example.test/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.key.endsWith('/check')).map((c) => c.body)).toEqual([
+      { token: 'geheim' },
+      { token: 'geheim' },
+    ]);
   });
 
   it('explains an expired invitation', async () => {

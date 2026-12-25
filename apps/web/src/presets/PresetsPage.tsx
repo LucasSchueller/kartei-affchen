@@ -4,35 +4,27 @@ import { useTranslation } from 'react-i18next';
 import type { Preset } from '@kartei/core';
 import { ModalScrim } from '../a11y/ModalScrim';
 import { useStore } from '../store/StoreProvider';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { useLive } from '../store/useLive';
 
 /** List of presets: create, soft-delete, choose the default preset. */
 export function PresetsPage() {
   const { t } = useTranslation();
   const store = useStore();
-  const presets = useLive((s) => s.presets.list(), []);
+  const presets = useLive((s) => s.presets.list(), [], { critical: true });
   const user = useLive((s) => s.settings.getUser(), []);
   const [name, setName] = useState('');
   const [deleting, setDeleting] = useState<Preset | null>(null);
-  const [error, setError] = useState(false);
-
-  async function run(action: () => Promise<unknown>) {
-    setError(false);
-    try {
-      await action();
-    } catch (err) {
-      logActionError('presets', err);
-      setError(true);
-    }
-  }
+  const { error, run, runOnce, busy } = useAction('presets');
 
   function create(event: FormEvent) {
     event.preventDefault();
     const trimmed = name.trim();
     if (trimmed === '') return;
-    setName('');
-    void run(() => store.presets.create({ name: trimmed, settings: {} }));
+    void runOnce(() => store.presets.create({ name: trimmed, settings: {} })).then((done) => {
+      if (done) setName('');
+    });
   }
 
   const list = presets.status === 'ready' ? presets.value : [];
@@ -53,11 +45,7 @@ export function PresetsPage() {
       </Link>
       <h2 className="text-2xl font-semibold">{t('presets.title')}</h2>
       <p className="text-secondary">{t('presets.intro')}</p>
-      {error && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('presets.saveError')}
-        </p>
-      )}
+      <ActionErrorNotice error={error} lead={t('presets.saveError')} />
       <label className="flex flex-col gap-1">
         <span className="font-medium">{t('presets.defaultPreset')}</span>
         <select
@@ -80,7 +68,11 @@ export function PresetsPage() {
           <span>{t('presets.newName')}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} className="ka-input" />
         </label>
-        <button type="submit" disabled={name.trim() === ''} className="ka-btn ka-btn--primary">
+        <button
+          type="submit"
+          disabled={busy || name.trim() === ''}
+          className="ka-btn ka-btn--primary"
+        >
           {t('presets.create')}
         </button>
       </form>

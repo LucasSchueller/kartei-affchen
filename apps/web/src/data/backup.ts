@@ -1,3 +1,5 @@
+import { logger } from '../errors/logger';
+
 /** `kartei-affchen-sicherung-JJJJ-MM-TT.lernpaket` with the local calendar date (ADR 0016 section 6). */
 export function backupFileName(at: Date = new Date()): string {
   const pad = (n: number): string => String(n).padStart(2, '0');
@@ -71,7 +73,8 @@ export async function shareOrDownload(
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
         if (e instanceof DOMException && e.name === 'NotAllowedError') return 'needsGesture';
-        throw e;
+        // Anything else (no share target, broken share sheet): the file must still leave the app.
+        logger.warn('sharing failed, downloading instead', { err: e });
       }
     }
   }

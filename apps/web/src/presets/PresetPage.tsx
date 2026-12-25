@@ -3,7 +3,8 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_SETTINGS, type PartialPresetSettings, type PresetSettings } from '@kartei/core';
 import { useStore } from '../store/StoreProvider';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
 import { SettingGroups } from './SettingGroups';
@@ -13,25 +14,15 @@ export function PresetPage() {
   const { t } = useTranslation();
   const store = useStore();
   const { presetId } = useParams({ from: '/presets/$presetId' });
-  const live = useLive((s) => s.presets.list(), []);
+  const live = useLive((s) => s.presets.list(), [], { critical: true });
   const [name, setName] = useState('');
-  const [error, setError] = useState(false);
+  const { error, run } = useAction('presets');
   const preset = live.status === 'ready' ? live.value.find((p) => p.id === presetId) : undefined;
   const storedName = preset?.name;
 
   useEffect(() => {
     if (storedName !== undefined) setName(storedName);
   }, [storedName]);
-
-  async function run(action: () => Promise<unknown>) {
-    setError(false);
-    try {
-      await action();
-    } catch (err) {
-      logActionError('presets', err);
-      setError(true);
-    }
-  }
 
   function rename(event: FormEvent) {
     event.preventDefault();
@@ -60,11 +51,7 @@ export function PresetPage() {
       {preset && (
         <>
           <h2 className="text-2xl font-semibold">{preset.name}</h2>
-          {error && (
-            <p role="alert" className="ka-notice ka-notice--error text-danger">
-              {t('presets.saveError')}
-            </p>
-          )}
+          <ActionErrorNotice error={error} lead={t('presets.saveError')} />
           <form onSubmit={rename} className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1">
               <span>{t('presets.name')}</span>

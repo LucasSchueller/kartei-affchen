@@ -17,6 +17,9 @@ import { validateBrowserSearch } from './browser/search';
 import { DataPage } from './data/DataPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { DeckPage } from './decks/DeckPage';
+import { ErrorPanel } from './errors/ErrorPanel';
+import { setLastError } from './errors/lastError';
+import { logger } from './errors/logger';
 import { withBoundary } from './errors/withBoundary';
 import { ErrorReportPage } from './errors/ErrorReportView';
 import { DecksPage } from './decks/DecksPage';
@@ -194,13 +197,13 @@ const glossaryRoute = createRoute({
 const presetsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets',
-  component: PresetsPage,
+  component: withBoundary('presets', PresetsPage),
 });
 
 const presetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets/$presetId',
-  component: PresetPage,
+  component: withBoundary('presets', PresetPage),
 });
 
 const planningRoute = createRoute({
@@ -308,7 +311,16 @@ const routeTree = rootRoute.addChildren([
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */
 export function createAppRouter(history?: RouterHistory) {
-  return createRouter({ routeTree, ...(history ? { history } : {}) });
+  return createRouter({
+    routeTree,
+    // Whatever escapes the boundaries of the areas (the layout, a guard, a route parameter).
+    defaultErrorComponent: ({ error, reset }) => <ErrorPanel error={error} onRetry={reset} />,
+    defaultOnCatch: (err) => {
+      setLastError(err);
+      logger.error('route failed', { err });
+    },
+    ...(history ? { history } : {}),
+  });
 }
 
 declare module '@tanstack/react-router' {

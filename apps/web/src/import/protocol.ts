@@ -1,3 +1,4 @@
+import type { WorkerErrorDetail } from '../errors/workerError';
 import type { AnkiMappingStats } from '@kartei/anki';
 import type { ImportReport } from '@kartei/format';
 import type { LernpaketMediaStats } from './lernpaket';
@@ -118,6 +119,7 @@ export const IMPORT_ERROR_CODES = [
   'validation',
   'storage_quota',
   'storage_unavailable',
+  'storage_interrupted',
   'version_change',
   'blocked',
   'conflict',
@@ -133,4 +135,4 @@ export type ImportResponse =
   | { type: 'progress'; progress: ImportProgressMessage }
   | { type: 'analysis'; analysis: ImportAnalysis }
   | { type: 'report'; report: ImportRunReport }
-  | { type: 'error'; code: ImportErrorCode };
+  | { type: 'error'; code: ImportErrorCode; detail?: WorkerErrorDetail };

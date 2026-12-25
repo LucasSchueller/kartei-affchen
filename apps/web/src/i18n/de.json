@@ -27,7 +27,8 @@
   "common": {
     "cancel": "Abbrechen",
     "save": "Speichern",
-    "back": "Zurück zu den Stapeln"
+    "back": "Zurück zu den Stapeln",
+    "retry": "Erneut versuchen"
   },
   "store": {
     "loading": "Wird geladen …",
@@ -66,6 +67,11 @@
     "storage_unavailable": {
       "title": "Der lokale Speicher ist nicht verfügbar",
       "body": "Der Browser erlaubt keinen lokalen Speicher, zum Beispiel im privaten Modus. Ohne ihn kann nichts gespeichert werden.",
+      "action": "Erneut versuchen"
+    },
+    "storage_interrupted": {
+      "title": "Der lokale Speicher war kurz nicht erreichbar",
+      "body": "Der Browser hat die Verbindung zum lokalen Speicher unterbrochen, zum Beispiel nach einer Pause im Hintergrund. Versuche es noch einmal. Hilft das nicht, lade die Seite neu.",
       "action": "Erneut versuchen"
     },
     "version_change": {
@@ -1391,7 +1397,8 @@
     "link": {
       "copy": "Link kopieren",
       "copied": "Link kopiert.",
-      "field": "Link"
+      "field": "Link",
+      "copyFailed": "Kopieren war nicht möglich. Markiere den Link im Feld und kopiere ihn von Hand."
     }
   },
   "legal": {
@@ -1428,7 +1435,8 @@
       "text": "Seit der letzten Sicherung hast du gelernt. Sichere deine Daten, damit nichts verloren geht.",
       "action": "Jetzt sichern",
       "settingLabel": "Erinnern nach (Tagen)",
-      "settingHint": "0 schaltet die Erinnerung aus."
+      "settingHint": "0 schaltet die Erinnerung aus.",
+      "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
     }
   },
   "import": {
@@ -1464,7 +1472,8 @@
       "blocked": "Ein anderes Fenster blockiert die Datenbank. Bitte andere Fenster der App schließen.",
       "conflict": "Die Daten stehen im Widerspruch zu vorhandenen Daten.",
       "network": "Die Verbindung ist ausgefallen.",
-      "unknown": "Der Import ist fehlgeschlagen. Bitte noch einmal versuchen."
+      "unknown": "Der Import ist fehlgeschlagen. Bitte noch einmal versuchen.",
+      "storage_interrupted": "Der Browser hat die Verbindung zum Speicher unterbrochen. Bitte noch einmal versuchen. Was schon übernommen wurde, wird nicht doppelt angelegt."
     },
     "title": "Datei importieren",
     "titleRestore": "Sicherung wiederherstellen",
@@ -1639,12 +1648,21 @@
     "pending_other": "{{count}} Änderungen warten auf den Abgleich.",
     "stuck_one": "{{count}} Änderung wird erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
     "stuck_other": "{{count}} Änderungen werden erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
+    "refused_one": "{{count}} Eintrag kann der Server nicht speichern, meist wegen eines unsichtbaren Sonderzeichens. Er bleibt auf diesem Gerät. Alles andere wird abgeglichen.",
+    "refused_other": "{{count}} Einträge kann der Server nicht speichern, meist wegen unsichtbarer Sonderzeichen. Sie bleiben auf diesem Gerät. Alles andere wird abgeglichen.",
     "error": "Der letzte Abgleich ist fehlgeschlagen. Deine Daten auf diesem Gerät sind sicher.",
+    "errorKind": {
+      "network": "Der Server ist gerade nicht erreichbar. Deine Daten auf diesem Gerät sind sicher und werden später übertragen.",
+      "server": "Der Server hat gerade ein Problem. Deine Daten auf diesem Gerät sind sicher und werden später übertragen.",
+      "serverFull": "Der Speicher des Servers ist voll. Deine Daten auf diesem Gerät sind sicher. Bitte sag der Person Bescheid, die den Server betreibt.",
+      "storageFull": "Auf diesem Gerät ist kein Speicherplatz mehr frei. Schaffe Platz, dann läuft der Abgleich weiter."
+    },
     "now": "Jetzt abgleichen",
     "media": {
       "quota": "Der Speicherplatz für Bilder auf dem Server ist voll. Die Bilder bleiben auf diesem Gerät und werden nicht übertragen.",
       "unauthorized": "Bitte melde dich erneut an, damit die Bilder übertragen werden.",
-      "failed": "Einige Bilder konnten nicht auf den Server übertragen werden. Sie bleiben auf diesem Gerät."
+      "failed": "Einige Bilder konnten nicht auf den Server übertragen werden. Sie bleiben auf diesem Gerät.",
+      "deviceFull": "Auf diesem Gerät ist kein Platz mehr für alle Bilder. Fehlende Bilder werden geladen, sobald wieder Platz ist."
     },
     "dataLoss": {
       "title": "Der Server hat Daten verloren",
@@ -2271,5 +2289,11 @@
     "notSaved": "Nichts davon wurde im Lernstand gespeichert.",
     "again": "Noch eine Runde",
     "empty": "Hier gibt es noch keine Karten zum Abfragen."
+  },
+  "appError": {
+    "background": "Im Hintergrund ist ein Fehler aufgetreten. Falls etwas nicht reagiert, lade die Seite neu.",
+    "startTitle": "Die App konnte nicht starten",
+    "startBody": "Deine Karten auf diesem Gerät sind nicht betroffen. Lade die Seite neu. Hilft das nicht, schließe alle Tabs der App und öffne sie erneut.",
+    "dismiss": "Schließen"
   }
 }
