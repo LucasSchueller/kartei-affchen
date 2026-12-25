@@ -476,6 +476,41 @@
         "allSame": "Die Schritte dürfen nicht alle gleich sein.",
         "stepEmpty": "Der Schritt darf nicht leer sein."
       }
+    },
+    "marks": {
+      "hint": "Antippen zum Aufdecken. Nochmal antippen, wenn du es nicht wusstest.",
+      "hidden": "verdeckt",
+      "previous": "zuletzt nicht gewusst",
+      "failed": "nicht gewusst"
+    },
+    "table": {
+      "label": "Steckbrief",
+      "title": "Titel",
+      "preview": "Vorschau {{field}}",
+      "mode": {
+        "label": "Abfrage",
+        "explore": "Alle Zeilen in einer Karte",
+        "perRow": "Eine Karte je Zeile",
+        "hint": "In einer Karte deckst du die Zeilen einzeln auf. Je Zeile wird jede Zeile für sich wiederholt."
+      },
+      "rows": {
+        "legend": "Zeilen",
+        "add": "Zeile hinzufügen",
+        "moveUp": "Zeile {{n}} nach oben",
+        "moveDown": "Zeile {{n}} nach unten",
+        "remove": "Zeile {{n}} entfernen"
+      },
+      "rowLabel": "Merkmal in Zeile {{n}}",
+      "rowValue": "Wert in Zeile {{n}}",
+      "labelPlaceholder": "Merkmal",
+      "valuePlaceholder": "Wert",
+      "asked": "Gesuchter Wert, verdeckt",
+      "validation": {
+        "titleEmpty": "Der Titel darf nicht leer sein.",
+        "noRows": "Mindestens eine Zeile ist nötig.",
+        "labelEmpty": "Das Merkmal darf nicht leer sein.",
+        "valueEmpty": "Der Wert darf nicht leer sein."
+      }
     }
   },
   "note": {

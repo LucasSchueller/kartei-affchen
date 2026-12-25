@@ -87,6 +87,21 @@ Felder (Version 1): `{ prompt: string; steps: [{ id, text }]; arrows: boolean }`
 
 Symbol: `listOrdered`.
 
+## Steckbrief (`table`)
+
+Felder (Version 1): `{ title: string; rows: [{ id, label, value }]; mode: 'explore' | 'perRow' }`, `mode` Standard `explore`. Zeilen-IDs werden nie neu vergeben.
+
+| Modus | Schlüssel | `ordinal` | Karte |
+| --- | --- | --- | --- |
+| `explore` | `all` | 1 | alle Werte verdeckt |
+| `perRow` | `r:<Zeilen-ID>` je Zeile | Index + 1 | nur der Wert dieser Zeile verdeckt, die anderen Zeilen sichtbar |
+
+Im Modus `explore` verhält sich die Karte wie „Erkunden“ der Bildverdeckung (derselbe Reducer `explore.ts`): Zeile antippen deckt auf, nochmal antippen markiert „nicht gewusst“ (Empfehlung „Nochmal“). Die Markierungen landen in `ReviewLog.failedSubItems`, beim nächsten Mal sind diese Zeilen dezent hervorgehoben. `subItems` liefert die Zeilen nur für die Karte `all`.
+
+`faces`: bei `all` vorne die Merkmale, hinten Merkmale mit Werten; bei `r:<ID>` vorne die Tabelle mit `?` in der gefragten Zeile. `validate` (`cardTypes.table.validation.*`): `titleEmpty`, `noRows`, `labelEmpty` (Pfad `rows.<i>.label`), `valueEmpty` (Pfad `rows.<i>.value`).
+
+Symbol: `table`.
+
 ## Beispiele (Feldwerte, auch für die Projekt-Pipeline)
 
 Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüssel der Karten erzeugt die App aus den Feldern, die Pipeline liefert keine Karten-IDs.
@@ -100,6 +115,8 @@ Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüsse
   "masks": [ { "id": "m1", "shape": "rect", "x": 0.1, "y": 0.2, "w": 0.2, "h": 0.1, "answer": "Aorta" } ] } }
 { "type": "sequence", "typeVersion": 1, "fields": { "prompt": "Vom Samen zur Frucht", "arrows": true,
   "steps": [ { "id": "s1", "text": "Keimung" }, { "id": "s2", "text": "Blüte" }, { "id": "s3", "text": "Frucht" } ] } }
+{ "type": "table", "typeVersion": 1, "fields": { "title": "Der Mars", "mode": "explore",
+  "rows": [ { "id": "r1", "label": "Farbe", "value": "rot" }, { "id": "r2", "label": "Monde", "value": "zwei" } ] } }
 ```
 
 Bilder liegen im Paket unter `media/`, die Medien-ID folgt der Regel aus `docs/lokale-datenbank.md`. Belege (`sources` an der Notiz) verweisen auf Quellen des Pakets.

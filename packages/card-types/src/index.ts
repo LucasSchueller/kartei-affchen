@@ -5,6 +5,7 @@ import { explainType } from './explain/definition.js';
 import { freeTextType } from './free-text/definition.js';
 import { imageOcclusionType } from './image-occlusion/definition.js';
 import { sequenceType } from './sequence/definition.js';
+import { tableType } from './table/definition.js';
 import type { CardRef, CardSpec, CardTypeDefinition } from './types.js';
 
 export * from './types.js';
@@ -37,6 +38,13 @@ export {
   type SequenceStep,
 } from './sequence/schema.js';
 export { orderSteps, sequenceType, wrongPositions } from './sequence/definition.js';
+export {
+  tableFieldsSchema,
+  tableRowSchema,
+  type TableFields,
+  type TableRow,
+} from './table/schema.js';
+export { tableTargetRow, tableType } from './table/definition.js';
 
 export const packageName = '@kartei/card-types';
 
@@ -88,6 +96,7 @@ export function builtinCardTypes(): readonly CardTypeDefinition<unknown>[] {
     imageOcclusionType,
     clozeType,
     sequenceType,
+    tableType,
   ];
 }
 
