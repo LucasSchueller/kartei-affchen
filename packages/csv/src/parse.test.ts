@@ -5,7 +5,7 @@ const bytes = (s: string) => new TextEncoder().encode(s);
 
 describe('decoding', () => {
   it('reads UTF-8 and drops the BOM', () => {
-    const t = readCsv(bytes('﻿Vorderseite;Rückseite\nÄffchen;Größe\n'));
+    const t = readCsv(bytes('\uFEFFVorderseite;Rückseite\nÄffchen;Größe\n'));
     expect(t.encoding).toBe('utf-8');
     expect(t.rows[0]?.cells).toEqual(['Vorderseite', 'Rückseite']);
     expect(t.rows[1]?.cells).toEqual(['Äffchen', 'Größe']);

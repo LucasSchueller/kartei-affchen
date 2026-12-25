@@ -196,6 +196,7 @@ function Issues({ issues }: { issues: readonly (CsvLineError | CsvRowIssue)[] })
   const { t } = useTranslation();
   if (issues.length === 0) return null;
   const sorted = [...issues].sort((a, b) => a.line - b.line);
+  const more = Math.max(0, sorted.length - MAX_LISTED);
   return (
     <div className="flex flex-col gap-1 text-sm" data-testid="csv-issues">
       <p className="font-medium">{t('csv.issuesTitle', { count: sorted.length })}</p>
@@ -205,9 +206,7 @@ function Issues({ issues }: { issues: readonly (CsvLineError | CsvRowIssue)[] })
             {t('csv.issueLine', { line: issue.line, text: t(`csv.issue.${issue.code}`) })}
           </li>
         ))}
-        {sorted.length > MAX_LISTED && (
-          <li>{t('csv.moreIssues', { count: sorted.length - MAX_LISTED })}</li>
-        )}
+        {more !== 0 && <li>{t('csv.moreIssues', { count: more })}</li>}
       </ul>
     </div>
   );

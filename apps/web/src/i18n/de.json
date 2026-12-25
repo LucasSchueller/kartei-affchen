@@ -1708,5 +1708,42 @@
       "empty": "Die Datei enthält keine Zeilen.",
       "failed": "Der Import ist fehlgeschlagen. Bitte noch einmal versuchen."
     }
+  },
+  "ankiExport": {
+    "cardTitle": "Für Anki",
+    "cardHint": "Stapel als Anki-Paket (.apkg) exportieren, damit du jederzeit zurück zu Anki kannst.",
+    "open": "Für Anki exportieren",
+    "title": "Für Anki exportieren",
+    "scope": "Was soll hinein?",
+    "scopeAll": "Alle Stapel",
+    "withProgress": "Mit Lernstand",
+    "withProgressHint": "Fälligkeiten und Bewertungen werden mitgegeben. Beim Import in Anki den Lernfortschritt mit einschließen.",
+    "withoutProgressHint": "Nur Inhalte. In Anki sind alle Karten neu.",
+    "start": "Erstellen",
+    "running": "Export wird vorbereitet …",
+    "ready": "Die Datei ist fertig.",
+    "done": "Export erstellt.",
+    "failed": "Der Export ist fehlgeschlagen. Bitte noch einmal versuchen.",
+    "license": {
+      "title": "Enthält Inhalte mit Lizenzangabe",
+      "body": "Notizen: {{notes}}, Quellen: {{sources}}, Medien: {{media}}. Prüfe, ob du sie weitergeben darfst, zum Beispiel bei „nur Eigengebrauch“.",
+      "confirm": "Trotzdem exportieren"
+    },
+    "report": {
+      "notes_one": "{{count}} Notiz",
+      "notes_other": "{{count}} Notizen",
+      "cards_one": "{{count}} Karte",
+      "cards_other": "{{count}} Karten",
+      "asBasic_one": "{{count}} Notiz eines anderen Kartentyps steht als einfache Karte im Paket.",
+      "asBasic_other": "{{count}} Notizen anderer Kartentypen stehen als einfache Karten im Paket.",
+      "missingMedia_one": "{{count}} Medium fehlt auf diesem Gerät und ist nicht dabei.",
+      "missingMedia_other": "{{count}} Medien fehlen auf diesem Gerät und sind nicht dabei."
+    },
+    "label": {
+      "sources": "Quellen",
+      "page": "S.",
+      "annotation": "Anmerkung",
+      "keywords": "Stichworte"
+    }
   }
 }

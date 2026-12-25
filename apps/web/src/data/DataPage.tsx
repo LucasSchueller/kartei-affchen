@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { importClient, type ImportClient } from '../import/client';
 import { useLive } from '../store/useLive';
+import { AnkiExportDialog } from './AnkiExportDialog';
+import type { AnkiExportRunner } from './ankiExportClient';
 import { BackupSection } from './BackupSection';
 import type { ShareEnv } from './backup';
 import { runExportInWorker, type ExportRunner } from './client';
@@ -11,12 +13,13 @@ import { parseStoredReport } from './importReport';
 import { ImportDialog } from './ImportDialog';
 import { ImportReportView, type CopyText } from './ImportReportView';
 
-type Dialog = 'import' | 'csv' | 'restore' | 'export' | null;
+type Dialog = 'import' | 'csv' | 'restore' | 'export' | 'anki-export' | null;
 
 export interface DataPageProps {
   /** Import client (tests); default: the import worker. */
   client?: ImportClient;
   runExport?: ExportRunner;
+  runAnkiExport?: AnkiExportRunner;
   shareEnv?: ShareEnv;
   copy?: CopyText;
 }
@@ -25,6 +28,7 @@ export interface DataPageProps {
 export function DataPage({
   client = importClient,
   runExport = runExportInWorker,
+  runAnkiExport,
   shareEnv,
   copy,
 }: DataPageProps) {
@@ -131,6 +135,28 @@ export function DataPage({
             onClick={() => setDialog('export')}
           >
             {t('data.export.open')}
+          </button>
+        )}
+      </div>
+
+      <div className="ka-glass flex flex-col gap-3 p-4">
+        <h3 className="font-medium">{t('ankiExport.cardTitle')}</h3>
+        <p className="text-sm text-muted">{t('ankiExport.cardHint')}</p>
+        {dialog === 'anki-export' ? (
+          <AnkiExportDialog
+            decks={deckList}
+            {...(runAnkiExport ? { runExport: runAnkiExport } : {})}
+            {...(shareEnv ? { shareEnv } : {})}
+            onClose={dialogProps.onClose}
+          />
+        ) : (
+          <button
+            type="button"
+            data-testid="anki-export-open"
+            className="ka-btn ka-btn--secondary self-start"
+            onClick={() => setDialog('anki-export')}
+          >
+            {t('ankiExport.open')}
           </button>
         )}
       </div>

@@ -548,9 +548,13 @@ export async function applyImport(
       else if (logsIn) {
         const mine = stored.filter((l) => l.cardId === id);
         const known = new Set(mine.map((l) => l.id));
+        const knownTimes = new Set(mine.map((l) => l.at));
         const seen = new Set<string>();
         const fresh = logsIn.filter((l) => {
-          if (known.has(l.id)) {
+          // A review that left the app as `.apkg` and comes back has another log id, but the
+          // same card and millisecond (ADR 0021): it is the same review.
+          const fromAnki = (l as { import?: { source?: string } }).import?.source === 'anki';
+          if (known.has(l.id) || (fromAnki && knownTimes.has(l.at))) {
             c.logs.existing++;
             return false;
           }

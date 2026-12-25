@@ -36,7 +36,7 @@ const sqlCache = new WeakMap<object, Promise<SqlJsStatic>>();
  * the same options object every time share one WASM instance, and different options (for example
  * another `locateFile`) are honoured instead of being ignored.
  */
-function loadSql(options: ReadOptions['sqlJs']): Promise<SqlJsStatic> {
+export function loadSql(options: ReadOptions['sqlJs']): Promise<SqlJsStatic> {
   const key = options ?? KEY_DEFAULT;
   let p = sqlCache.get(key);
   if (!p) {
