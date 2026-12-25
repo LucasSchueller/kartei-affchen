@@ -1,5 +1,7 @@
 import type { ExportLabels, ExportReport } from '@kartei/anki';
 import type { Id } from '@kartei/core';
+import { logWorkerError } from '../errors/logAction';
+import type { WorkerErrorDetail } from '../errors/workerError';
 
 export type AnkiExportFormat = 'apkg' | 'crowdanki';
 
@@ -16,7 +18,8 @@ export interface AnkiExportResult {
 }
 
 export type AnkiExportResponse =
-  ({ type: 'done' } & AnkiExportResult) | { type: 'error'; code: string };
+  | ({ type: 'done' } & AnkiExportResult)
+  | { type: 'error'; code: string; detail?: WorkerErrorDetail };
 
 /** Runs an export and resolves with the file; injectable for tests. */
 export type AnkiExportRunner = (
@@ -55,7 +58,10 @@ export const runAnkiExportInWorker: AnkiExportRunner = (job, signal) =>
       finish();
       const msg = ev.data;
       if (msg.type === 'done') resolve({ blob: msg.blob, report: msg.report });
-      else reject(new AnkiExportFailedError(msg.code));
+      else {
+        logWorkerError('ankiExport', msg.code, msg.detail);
+        reject(new AnkiExportFailedError(msg.code));
+      }
     };
     worker.onerror = () => {
       finish();

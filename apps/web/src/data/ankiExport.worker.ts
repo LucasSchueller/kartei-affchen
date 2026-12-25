@@ -9,6 +9,7 @@ import {
 import { toKarteiError, type KarteiStore } from '@kartei/core';
 import { openDexieStore } from '@kartei/storage-dexie';
 import sqlWasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
+import { describeWorkerError } from '../errors/workerError';
 import type { AnkiExportJob, AnkiExportResponse } from './ankiExportClient';
 
 interface WorkerScope {
@@ -36,7 +37,7 @@ async function run(job: AnkiExportJob): Promise<void> {
     scope.postMessage({ type: 'done', blob, report: model.report });
   } catch (e) {
     const code = e instanceof AnkiError ? e.code.toLowerCase() : toKarteiError(e).code;
-    scope.postMessage({ type: 'error', code });
+    scope.postMessage({ type: 'error', code, detail: describeWorkerError(e) });
   } finally {
     store?.close();
   }
