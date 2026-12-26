@@ -36,9 +36,35 @@ Die fünfstufige Skala heißt: Nochmal, Schwer, Unsicher, Gut, Leicht (Texte in 
 
 ## Das Äffchen
 
-* Statische Grafik ohne Animation (`Aeffchen`, Stimmungen joy, encourage, focus, rest, celebrate, curious). Sie ist sicher unter `prefers-reduced-motion`.
+* Von Haus aus statische Grafik (`Aeffchen`, Stimmungen joy, encourage, focus, rest, celebrate, curious). Bewegung gibt es nur über die Klassen `ka-aeffchen--jump` (Abschluss) und `ka-aeffchen--breathe` (Warten, Rundenpause). Beide laufen wenige Male und enden dann.
 * Es erscheint auf der Stapelseite im leeren Zustand, in der Lernansicht beim Warten auf die nächste Karte (rest), am Ende einer Sitzung (celebrate) und klein (24 px, focus) neben dem Stapelnamen während einer Karte. Entscheidung Lucas: auch klein in der Lernansicht, aber nie animiert, solange eine Karte offen ist.
 * Einstellung „Äffchen anzeigen“ (Einstellungsseite, Kontrollkästchen), Standard an, lokal gespeichert (`kartei.mascot`, `packages/ui/src/mascot.ts`). Im Web immer `Mascot` aus `apps/web/src/theme/mascot.tsx` verwenden, nicht `Aeffchen` direkt, damit die Einstellung überall gilt.
+
+## Bewegung
+
+Alle Animationen stehen in `packages/ui/src/components.css` und nutzen die Zeiten aus `tokens.ts` (`motion`). Regeln:
+
+* Jede Animation läuft einmal, dauert höchstens 360 ms und blockiert keine Eingabe. Ausnahmen sind Konfetti und Äffchen am Ende einer Sitzung.
+* Karte kommt herein (`ka-card-in`), Antwort steigt auf (`ka-reveal`), richtige Auswahl und aufgedeckte Lücke federn kurz, der Fortschritt füllt sich weich.
+* Ab drei gewussten Karten in Folge steht die Serie neben dem Fortschritt (`apps/web/src/study/streak.ts`). Sie lebt nur in der laufenden Sitzung und wird nicht gespeichert. Ein Fehler beendet sie ohne Kommentar, „Rückgängig“ nimmt den letzten Schritt zurück.
+* Konfetti gibt es nur, wenn wirklich gelernt wurde. War nichts fällig, heißt es „Alles erledigt“ mit dem Angebot, den ganzen Stapel zu üben.
+* Aus bei `prefers-reduced-motion` und über Einstellungen, „Animationen“ (`kartei.motion`, `data-motion="off"` am Wurzelelement). Die Systemeinstellung gewinnt immer.
+
+## Stapelseite und Lerneinstellungen
+
+* Kopf mit Name, Zahlen und den Aktionen Lernen, Neue Karte, Teilen. Darunter zwei Ansichten, „Karten“ (Standard) und „Lerneinstellungen“ (`?tab=einstellungen`, bleibt beim Neuladen).
+* Die Einstellungen stehen in sechs Gruppen (`presets/settingsMeta.ts`), häufig Gebrauchtes zuerst, „Für Fortgeschrittene“ zuletzt. Jede zugeklappte Gruppe zeigt ihre aktuellen Werte. Stapel und Vorlage benutzen dieselbe Komponente `SettingGroups`.
+* Jedes Feld ist direkt änderbar. Eine Änderung am Stapel wird zur eigenen Einstellung (`overrides`) und lässt sich einzeln zurücksetzen. Die Herkunft steht nur da, wenn der Wert nicht der eingebaute Standard ist.
+* Neue Felder brauchen `presets.field.<key>.hint` oder je Option `presets.optionHint.<key>.<option>`. Der Text sagt, was beim Lernen passiert, ohne Fachwörter wie FSRS.
+* In der Oberfläche heißt ein Preset „Vorlage“ oder „Lernvorlage“. Code und Datenmodell bleiben bei `preset`.
+
+## Dialoge
+
+Modale Dialoge liegen in `ModalScrim` (`apps/web/src/a11y/ModalScrim.tsx`): abgedunkelter Hintergrund, Fokus bleibt im Dialog und kehrt danach zurück, Escape schließt. Ein Tipp daneben schließt nicht, damit nichts Eingetipptes verloren geht.
+
+## Karten-Editor
+
+Unter jedem Textfeld steht eine Werkzeugleiste (`ka-toolbar` mit `ka-tool`): Symbol mit kurzer Beschriftung darunter, der volle Name steht im `aria-label`. Neue Kartentypen bekommen sie über `MarkdownField` oder `MarkdownImageInput`. Die Vorschau erscheint erst, wenn im Feld etwas steht. Seltenes wie „Mehr“ und „Neue Verknüpfung“ ist zugeklappt.
 
 ## Schrift und Lizenz
 
@@ -56,3 +82,15 @@ Regeln, damit keine Ansicht überladen wirkt:
 * Inhaltsbreite höchstens 640 px, zentriert.
 
 PWA: Das Manifest hat `id`, Symbole 192 und 512 (auch maskable) und `display: standalone`. Im normalen iOS-Browser-Tab erscheint oben ein dezenter, schließbarer Hinweis „Zum Home-Bildschirm hinzufügen“ (Icon `close`). Die Einstellungen zeigen den Speicherstatus (`navigator.storage.persist()`, wird nach dem ersten Stapel angefragt). Ein wartendes Update wird erst angeboten, wenn keine Lernsitzung läuft.
+
+## Lesen: Schriftgröße und Zeilenabstand
+
+Konzept 4.10. Einstellungsseite, Kasten „Lesen“: Schriftgröße (Klein, Normal, Groß, Sehr groß) und Zeilenabstand (Normal, Weit, Sehr weit) mit Beispielkarte. Die Wahl liegt nur lokal (`localStorage`, `kartei.textSize` und `kartei.lineSpacing`, Logik in `packages/ui/src/reading.ts`).
+
+* Werte stehen in `tokens.ts` (`reading`). Am Wurzelelement setzen `data-text-size` und `data-line-spacing` die Variablen `--ka-reading-scale` und `--ka-reading-line-height`; „Normal“ setzt kein Attribut und ändert nichts.
+* Die Regeln greifen nur auf `.markdown` innerhalb von `.ka-reading` (Lernansicht, Vorschauen, Beispielkarte). Die übrige Oberfläche bleibt unverändert. Die Schriftgröße ist ein Faktor auf die Größe der Umgebung, deshalb gehören Größenklassen an ein Elternelement, nicht an das `.markdown`-Element selbst.
+
+## Netzansicht und Lastschätzung
+
+* Netz (`/verknuepfungen`): Notiz als Kreis, Stapel als abgerundetes Quadrat, Tag als Raute (Form statt Farbe). Antippbare Knoten sind `.ka-graph-node` mit Fokusring; unter dem Bild stehen dieselben Verbindungen als Liste.
+* „So viel kommt auf dich zu“ nutzt `StackedBars`. Der Hinweis auf der Planungsseite ist ein ruhiger `.ka-notice` mit `role="status"`, keine Warnfarbe.

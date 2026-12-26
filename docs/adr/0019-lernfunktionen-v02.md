@@ -179,3 +179,9 @@ Abweichungen und Entscheidungen aus M8, am Code geprüft.
 
 - `DayPlan.minutes` ist `number | null`; `null` heißt „ohne Grenze“, damit ein Tag nicht auf 0 Minuten fällt, wenn seine Tagesart später gelöscht wird. Ältere Clients kennen `null` nicht, synchronisieren aber auch nicht (Sync kommt mit demselben Release v0.2.0), deshalb kein Verträglichkeitsproblem.
 - Dialoge der Lernfunktionen (Pomodoro-Pause, Notiz-Vorschau) halten den Fokus über `apps/web/src/a11y/useDialogFocus.ts`. Der Hinweis „Ziel für heute geschafft“ (`GentleEnd`) folgt noch.
+
+### Nachtrag zum Teilen einzelner Stapel (2026-12-25)
+
+Ändert Abschnitt 9. Beim Teilen gewählter Stapel (`deckIds` gesetzt) enthält das Paket nur noch die Glossar-Einträge, die deren Karten zeigen (`[[g:…]]` und, falls eingeschaltet, Auto-Verlinkung), mit ihren Glossaren, Quellen und Bildern. Vorher ging das ganze Glossar mit, auch Einträge ohne Bezug zum geteilten Stapel. Das Teilen aller Stapel und Sicherungen bleiben vollständig. Ein leeres `glossaryIds` heißt beim Empfänger weiterhin „alle Glossare“, also auch dessen eigene.
+
+Geerbte Einstellungen schreibt der Export auf die obersten Stapel des Pakets, als Preset-Verweis plus abweichende Werte (`packages/format/src/share.ts`). Verworfen wurde, alle wirksamen Werte einzeln in den Stapel zu schreiben, weil der Empfänger dann statt eines benannten Presets über 20 Einzelwerte sähe. Folge: Importiert der Absender sein eigenes Paket wieder, stehen die geerbten Abweichungen danach fest am Stapel.

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { ImageInput } from '../media/ImageInput';
 import { useMediaUrls } from '../media/urls';
 import { SourceRefsEditor } from '../sources/SourceRefsEditor';
@@ -20,7 +21,7 @@ export function EntryForm({
   const { t } = useTranslation();
   const [values, setValues] = useState(initial);
   const [termMissing, setTermMissing] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { error, runOnce, busy } = useAction('glossary');
   const { resolve } = useMediaUrls(values.image ? [values.image] : []);
   const image = values.image ? resolve(values.image) : undefined;
   const set = <K extends keyof EntryFormValues>(key: K, value: EntryFormValues[K]) =>
@@ -28,19 +29,13 @@ export function EntryForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setFailed(false);
     const parsed = parseEntryForm(values);
     if (!parsed.ok) {
       setTermMissing(true);
       return;
     }
     setTermMissing(false);
-    try {
-      await onSubmit(parsed.value);
-    } catch (err) {
-      logActionError('glossary', err);
-      setFailed(true);
-    }
+    await runOnce(() => onSubmit(parsed.value));
   }
 
   return (
@@ -122,13 +117,9 @@ export function EntryForm({
           <ImageInput onImage={(media) => set('image', media.id)} />
         )}
       </div>
-      {failed && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('glossary.saveError')}
-        </p>
-      )}
+      <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
       <div className="flex gap-2">
-        <button type="submit" className="ka-btn ka-btn--primary">
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
           {t('common.save')}
         </button>
         <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">

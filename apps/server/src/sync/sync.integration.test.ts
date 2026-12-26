@@ -179,6 +179,12 @@ describe('ADR 0017 section 6: protocol, auth, limits', () => {
     expect(big.status).toBe(413);
   });
 
+  it('answers 400 for text the database cannot store, so the client can isolate it', async () => {
+    const nul = note(790, { text: { h: hlc(NOW), v: 'a\u0000b' } });
+    const r = await push(alice.cookie, DEV_A, [nul]);
+    expect([r.status, r.json['error']]).toEqual([400, 'validation']);
+  });
+
   it('answers 409 instanceMismatch for a push with a foreign instance id', async () => {
     const r = await api('POST', '/api/sync/push', {
       cookie: alice.cookie,

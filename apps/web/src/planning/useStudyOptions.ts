@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Id, KarteiStore } from '@kartei/core';
 import { logActionError } from '../errors/logAction';
 import { examSessionIds } from '../exams/examData';
+import { readMockList } from '../exams/mockList';
 import { preworkFor } from './budget';
 import { loadPlanningContext } from './context';
 import { withBudgetLimit } from './limitedStore';
@@ -16,7 +17,7 @@ export interface StudyOptions {
 
 /**
  * Resolves the extras of a session start (ADR 0019 sections 5 to 7). `list` names a card list:
- * `exam:<examId>` or `prework:<date>`. Without it the budget lowers the new-card limit of the deck.
+ * `exam:<examId>`, `prework:<date>` or `mock:<mockExamId>`. Without it the budget lowers the new-card limit of the deck.
  * Returns null while loading. A failure falls back to the plain session, never blocks learning.
  */
 export function useStudyOptions(
@@ -44,6 +45,10 @@ export function useStudyOptions(
       if (list?.startsWith('prework:')) {
         const work = preworkFor(await loadPlanningContext(store, new Date(), tr));
         return { store, pomodoro: true, cardList: work?.cardIds ?? [] };
+      }
+      if (list?.startsWith('mock:')) {
+        // Wrong answers of a mock exam, kept for this tab.
+        return { store, pomodoro: true, cardList: readMockList(list.slice(5)) };
       }
       return { store: await withBudgetLimit(store, deckId, tr), pomodoro: true };
     }

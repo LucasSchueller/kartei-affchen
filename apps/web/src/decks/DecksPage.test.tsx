@@ -187,7 +187,9 @@ describe('decks page', () => {
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'A');
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-    await screen.findByRole('alert');
+    // The input survives, and the message says what helps.
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('kein Speicherplatz');
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('A');
     const entry = ring.entries().find((e) => e.msg === 'action failed');
     expect(entry?.fields).toMatchObject({ code: 'storage_quota', area: 'decks' });
   });

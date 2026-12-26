@@ -105,18 +105,27 @@ importers:
       '@kartei/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kartei/csv':
+        specifier: workspace:*
+        version: link:../../packages/csv
       '@kartei/format':
         specifier: workspace:*
         version: link:../../packages/format
       '@kartei/glossary':
         specifier: workspace:*
         version: link:../../packages/glossary
+      '@kartei/links':
+        specifier: workspace:*
+        version: link:../../packages/links
       '@kartei/log':
         specifier: workspace:*
         version: link:../../packages/log
       '@kartei/scheduler':
         specifier: workspace:*
         version: link:../../packages/scheduler
+      '@kartei/search':
+        specifier: workspace:*
+        version: link:../../packages/search
       '@kartei/session':
         specifier: workspace:*
         version: link:../../packages/session
@@ -351,6 +360,31 @@ importers:
         specifier: ^4.11.0
         version: 4.11.0
 
+  packages/csv:
+    dependencies:
+      '@kartei/card-types':
+        specifier: workspace:*
+        version: link:../card-types
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kartei/format':
+        specifier: workspace:*
+        version: link:../format
+      uuid:
+        specifier: ^14.0.3
+        version: 14.0.3
+    devDependencies:
+      '@kartei/content':
+        specifier: workspace:*
+        version: link:../content
+      '@kartei/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+
   packages/db:
     dependencies:
       drizzle-orm:
@@ -378,6 +412,9 @@ importers:
       '@kartei/core':
         specifier: workspace:*
         version: link:../core
+      '@kartei/glossary':
+        specifier: workspace:*
+        version: link:../glossary
       '@kartei/scheduler':
         specifier: workspace:*
         version: link:../scheduler
@@ -424,6 +461,15 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+
+  packages/search:
+    dependencies:
+      '@kartei/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kartei/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
 
   packages/session:
     dependencies:

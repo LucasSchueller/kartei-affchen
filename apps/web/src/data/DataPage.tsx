@@ -2,20 +2,24 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { importClient, type ImportClient } from '../import/client';
 import { useLive } from '../store/useLive';
+import { AnkiExportDialog } from './AnkiExportDialog';
+import type { AnkiExportRunner } from './ankiExportClient';
 import { BackupSection } from './BackupSection';
 import type { ShareEnv } from './backup';
 import { runExportInWorker, type ExportRunner } from './client';
+import { CsvImportDialog } from './CsvImportDialog';
 import { ExportDialog } from './ExportDialog';
 import { parseStoredReport } from './importReport';
 import { ImportDialog } from './ImportDialog';
 import { ImportReportView, type CopyText } from './ImportReportView';
 
-type Dialog = 'import' | 'restore' | 'export' | null;
+type Dialog = 'import' | 'csv' | 'restore' | 'export' | 'anki-export' | null;
 
 export interface DataPageProps {
   /** Import client (tests); default: the import worker. */
   client?: ImportClient;
   runExport?: ExportRunner;
+  runAnkiExport?: AnkiExportRunner;
   shareEnv?: ShareEnv;
   copy?: CopyText;
 }
@@ -24,6 +28,7 @@ export interface DataPageProps {
 export function DataPage({
   client = importClient,
   runExport = runExportInWorker,
+  runAnkiExport,
   shareEnv,
   copy,
 }: DataPageProps) {
@@ -32,20 +37,19 @@ export function DataPage({
   // The import runs in a worker with its own connection. `onWritten` bumps `written`, so the
   // queries of this page re-run even if the change notice of Dexie does not cross contexts.
   const [written, setWritten] = useState(0);
-  // `written` only forces a re-run of the queries.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const decks = useLive((s) => s.decks.list(), [written]);
+  const decks = useLive((s) => s.decks.list(), [], { refresh: written });
   const lastReport = useLive(
     async (s) => parseStoredReport(await s.settings.getLastImportReport()),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [written],
+    [],
+    { refresh: written },
   );
   const deckList = decks.status === 'ready' ? decks.value : [];
   const report = lastReport.status === 'ready' ? lastReport.value : null;
 
   const dialogProps = {
     client,
-    hasData: deckList.length > 0,
+    // Unknown counts as data: rather offer a backup too often than overwrite something.
+    hasData: decks.status !== 'ready' || deckList.length > 0,
     runExport,
     ...(shareEnv ? { shareEnv } : {}),
     ...(copy ? { copy } : {}),
@@ -92,6 +96,27 @@ export function DataPage({
       </div>
 
       <div className="ka-glass flex flex-col gap-3 p-4">
+        <h3 className="font-medium">{t('csv.cardTitle')}</h3>
+        <p className="text-sm text-muted">{t('csv.cardHint')}</p>
+        {dialog === 'csv' ? (
+          <CsvImportDialog
+            decks={deckList}
+            onWritten={dialogProps.onWritten}
+            onClose={dialogProps.onClose}
+          />
+        ) : (
+          <button
+            type="button"
+            data-testid="csv-open"
+            className="ka-btn ka-btn--secondary self-start"
+            onClick={() => setDialog('csv')}
+          >
+            {t('csv.open')}
+          </button>
+        )}
+      </div>
+
+      <div className="ka-glass flex flex-col gap-3 p-4">
         <h3 className="font-medium">{t('data.export.title')}</h3>
         <p className="text-sm text-muted">{t('data.export.hint')}</p>
         {dialog === 'export' ? (
@@ -109,6 +134,28 @@ export function DataPage({
             onClick={() => setDialog('export')}
           >
             {t('data.export.open')}
+          </button>
+        )}
+      </div>
+
+      <div className="ka-glass flex flex-col gap-3 p-4">
+        <h3 className="font-medium">{t('ankiExport.cardTitle')}</h3>
+        <p className="text-sm text-muted">{t('ankiExport.cardHint')}</p>
+        {dialog === 'anki-export' ? (
+          <AnkiExportDialog
+            decks={deckList}
+            {...(runAnkiExport ? { runExport: runAnkiExport } : {})}
+            {...(shareEnv ? { shareEnv } : {})}
+            onClose={dialogProps.onClose}
+          />
+        ) : (
+          <button
+            type="button"
+            data-testid="anki-export-open"
+            className="ka-btn ka-btn--secondary self-start"
+            onClick={() => setDialog('anki-export')}
+          >
+            {t('ankiExport.open')}
           </button>
         )}
       </div>

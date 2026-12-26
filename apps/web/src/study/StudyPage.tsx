@@ -9,7 +9,7 @@ import {
   ratingTones,
 } from '@kartei/ui';
 import type { SuggestedRating } from '@kartei/card-types';
-import { KarteiError, type ErrorCode } from '@kartei/core';
+import { KarteiError, type ErrorCode, type Id } from '@kartei/core';
 import {
   createSessionController,
   type ControllerState,
@@ -27,6 +27,10 @@ import { linkedCardsFor } from '../links/data';
 import { useLive } from '../store/useLive';
 import type { RevealDetail } from '../card-types/types';
 import { CardStage } from './CardStage';
+import { ScratchPad } from './ScratchPad';
+import { CardMenu, LeechHint } from './CardMenu';
+import { SessionDone } from './SessionDone';
+import { STREAK_FROM, useStreak } from './streak';
 import { recommendedValue, resolveCard } from './resolveCard';
 import { formatInterval } from './interval';
 import { useReportStudyRunning } from '../offline/studyGate';
@@ -86,7 +90,7 @@ function UndoButton({
       type="button"
       disabled={disabled}
       onClick={() => {
-        void controller.undo().then(onUndone);
+        void undoRating(controller).then(onUndone);
       }}
       className="ka-btn ka-btn--glass ka-btn--compact"
     >
@@ -211,8 +215,8 @@ function Waiting({
   }, [controller, dueAt, now]);
 
   return (
-    <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
-      <Mascot mood="rest" size={140} label={t('aeffchen.rest')} />
+    <div className="ka-glass ka-pop-in flex flex-col items-center gap-3 px-5 py-6 text-center">
+      <Mascot mood="rest" size={140} label={t('aeffchen.rest')} className="ka-aeffchen--breathe" />
       <p role="status">
         {t('study.nextCard', {
           interval: t(`study.interval.${interval.unit}`, { count: interval.count }),
@@ -270,9 +274,14 @@ function RoundBreak({
     <div
       role="dialog"
       aria-labelledby="study-round-title"
-      className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center"
+      className="ka-glass ka-pop-in flex flex-col items-center gap-3 px-5 py-6 text-center"
     >
-      <Mascot mood="rest" size={120} label={t('aeffchen.rest')} />
+      <Mascot
+        mood="encourage"
+        size={120}
+        label={t('aeffchen.encourage')}
+        className="ka-aeffchen--breathe"
+      />
       <h3 id="study-round-title" className="text-lg font-semibold">
         {t('study.roundBreak.title', { round: state.round, count: state.count })}
       </h3>
@@ -311,6 +320,30 @@ function RoundBreak({
 
 type ActiveState = Extract<ControllerState, { status: 'active' }>;
 
+const undoing = new WeakSet<SessionController>();
+
+/** Undo; ratings pressed while it is still saving are held back (the controller drops them). */
+async function undoRating(controller: SessionController) {
+  undoing.add(controller);
+  try {
+    return await controller.undo();
+  } finally {
+    undoing.delete(controller);
+  }
+}
+
+let controllerCounter = 0;
+const controllerKeys = new WeakMap<SessionController, number>();
+
+function controllerKey(controller: SessionController): number {
+  let n = controllerKeys.get(controller);
+  if (n === undefined) {
+    n = ++controllerCounter;
+    controllerKeys.set(controller, n);
+  }
+  return n;
+}
+
 let entryCounter = 0;
 const entryKeys = new WeakMap<StudyEntry, number>();
 
@@ -332,15 +365,22 @@ function ActiveSession({
   controller,
   state,
   color,
+  streak,
   saveErrorObject,
   onAction,
+  onRated,
+  onSetAside,
   onUndone,
 }: {
   controller: SessionController;
   state: ActiveState;
   color: string | undefined;
+  /** Cards known in a row; shown from `STREAK_FROM` on. */
+  streak: number;
   saveErrorObject: KarteiError | null;
   onAction: () => void;
+  onRated: (known: boolean) => void;
+  onSetAside: () => void;
   onUndone: (done: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -352,6 +392,7 @@ function ActiveSession({
   const suggestedRef = useRef<SuggestedRating | undefined>(undefined);
   const responseRef = useRef<Readonly<Record<string, unknown>> | undefined>(undefined);
   const failedRef = useRef<readonly string[]>([]);
+  const ratedRef = useRef(false);
   const saveError = state.saveError;
   const view = resolved.kind === 'ok' ? resolved.view : undefined;
   const ownReveal = resolved.kind === 'ok' && resolved.Review !== undefined;
@@ -371,14 +412,23 @@ function ActiveSession({
 
   const rate = useCallback(
     (value: number) => {
+      if (undoing.has(controller)) return;
       onAction();
+      // One rating per showing: a double tap is ignored by the controller and must not count.
+      const live = controller.getState();
+      const button =
+        live.status === 'active' ? live.buttons.find((b) => b.value === value) : undefined;
+      if (button && !ratedRef.current) {
+        ratedRef.current = true;
+        onRated(button.grade > 1);
+      }
       const detail: RateDetail = {
         ...(failedRef.current.length > 0 ? { failedSubItems: failedRef.current } : {}),
         ...(responseRef.current ? { response: responseRef.current } : {}),
       };
       void controller.rate(value, detail);
     },
-    [controller, onAction],
+    [controller, onAction, onRated],
   );
 
   // The primary action: a type view with its own `Review` runs its reveal logic and calls
@@ -422,10 +472,21 @@ function ActiveSession({
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-3">
         <Progress state={state} />
+        {streak >= STREAK_FROM && (
+          <span className="ka-pill ka-streak" data-testid="study-streak">
+            {t('study.streak', { count: streak })}
+          </span>
+        )}
         <Mascot mood="focus" size={32} />
+        <CardMenu
+          controller={controller}
+          entry={entry}
+          disabled={saveError !== null}
+          onSetAside={onSetAside}
+        />
       </div>
       <div
-        className="ka-glass ka-study-card flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
+        className="ka-glass ka-study-card ka-card-in flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
         style={{ borderLeftColor: entry.deck.color ?? color }}
       >
         <CardStage
@@ -438,6 +499,8 @@ function ActiveSession({
           onFailedSubItemsChange={onFailedSubItemsChange}
         />
       </div>
+      <ScratchPad />
+      {state.revealed && <LeechHint entry={entry} />}
       <Notice notice={state.notice} />
       {saveErrorObject && (
         <ErrorPanel
@@ -489,17 +552,27 @@ function ActiveSession({
 
 function SessionView({
   controller,
+  deckId,
+  selection,
+  cardList,
   color,
 }: {
   controller: SessionController;
+  deckId: Id;
+  selection: Selection;
+  cardList: boolean;
   color: string | undefined;
 }) {
   const { t } = useTranslation();
+  const { streak, add: addToStreak, undo: undoStreak } = useStreak();
   const state = useSyncExternalStore(
     (listener) => controller.subscribe(listener),
     () => controller.getState(),
   );
   const [undone, setUndone] = useState(false);
+  // Tells "stopped before the first rating" from "there was nothing to study".
+  const [hadCards, setHadCards] = useState(false);
+  if (state.status === 'active' && !hadCards) setHadCards(true);
   // Holds back update and install hints until the session is over (focus mode).
   useReportStudyRunning(
     state.status === 'loading' ||
@@ -510,8 +583,13 @@ function SessionView({
       state.status === 'resumeOffer',
   );
 
+  const setAside = useCallback(() => addToStreak(null), [addToStreak]);
+
   // Announce only if the undo was really executed and saved.
-  const markUndone = (done: boolean): void => setUndone(done);
+  const markUndone = (done: boolean): void => {
+    setUndone(done);
+    if (done) undoStreak();
+  };
 
   const hasUnsaved = (): boolean => {
     const live = controller.getState();
@@ -544,7 +622,7 @@ function SessionView({
         ) {
           if (live.canUndo && live.saveError === null) {
             e.preventDefault();
-            void controller.undo().then(markUndone);
+            void undoRating(controller).then(markUndone);
           }
         }
         return;
@@ -552,7 +630,8 @@ function SessionView({
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // markUndone only reads the controller, which is the effect's single dependency.
+    // markUndone only calls stable setters, so the controller is the single dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controller]);
 
   const errorCode = state.status === 'error' ? state.code : null;
@@ -570,7 +649,9 @@ function SessionView({
     <>
       {/* Always mounted so screen readers announce the text when it appears. */}
       <p role="status" aria-live="polite" className="text-sm text-muted">
-        {undone ? t('study.undone') : ''}
+        {undone
+          ? t(controller.getLastUndo() === 'cardAction' ? 'study.cardMenu.undone' : 'study.undone')
+          : ''}
       </p>
       <PomodoroClock controller={controller} />
       <GentleEnd controller={controller} />
@@ -607,18 +688,22 @@ function SessionView({
         </div>
       )}
       {state.status === 'finished' && (
-        <div
-          role="status"
-          className="ka-glass flex flex-col items-center gap-2 px-5 py-6 text-center"
+        <SessionDone
+          deckId={deckId}
+          rated={state.rated}
+          failed={state.failed}
+          stopped={hadCards && state.rated === 0}
+          bestStreak={streak.best}
+          selection={selection}
+          cardList={cardList}
+          undo={
+            <UndoButton
+              controller={controller}
+              disabled={!state.canUndo || state.saveError !== null}
+              onUndone={markUndone}
+            />
+          }
         >
-          <Mascot mood="celebrate" size={150} label={t('aeffchen.celebrate')} />
-          <h3 className="text-[32px] leading-tight font-semibold">{t('study.doneTitle')}</h3>
-          <p>
-            {state.rated === 0
-              ? t('study.nothingDue')
-              : t('study.doneBody', { count: state.rated })}
-          </p>
-          {state.failed > 0 && <p>{t('study.failedCount', { count: state.failed })}</p>}
           <Notice notice={state.notice} />
           {saveError && saveErrorObject && (
             <ErrorPanel
@@ -627,14 +712,7 @@ function SessionView({
               onRetry={() => void controller.retrySave()}
             />
           )}
-          <div>
-            <UndoButton
-              controller={controller}
-              disabled={!state.canUndo || state.saveError !== null}
-              onUndone={markUndone}
-            />
-          </div>
-        </div>
+        </SessionDone>
       )}
       {state.status === 'waiting' && (
         <>
@@ -666,8 +744,11 @@ function SessionView({
           controller={controller}
           state={state}
           color={color}
+          streak={streak.current}
           saveErrorObject={saveErrorObject}
           onAction={() => setUndone(false)}
+          onRated={addToStreak}
+          onSetAside={setAside}
           onUndone={markUndone}
         />
       )}
@@ -770,12 +851,25 @@ export function StudyPage() {
                   {t(choice.label)}
                 </Link>
               ))}
+              <Link to="/zu-zweit/$deckId" params={{ deckId }} className="ka-menu__item">
+                {t('pair.menu')}
+              </Link>
             </nav>
           )}
         </div>
       </div>
       {deck.status === 'ready' && !deckValue && <p>{t('deck.notFound')}</p>}
-      {controller && <SessionView controller={controller} color={deckValue?.color} />}
+      {controller && (
+        <SessionView
+          // A quick choice starts another session: streak and end screen start fresh.
+          key={controllerKey(controller)}
+          controller={controller}
+          deckId={deckId}
+          selection={selection}
+          cardList={list !== undefined}
+          color={deckValue?.color}
+        />
+      )}
     </section>
   );
 }

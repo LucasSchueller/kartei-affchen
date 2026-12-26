@@ -71,11 +71,15 @@ function truncate(s: string, max: number): string {
   return s.length > max ? `${s.slice(0, max)}…` : s;
 }
 
-/** Keeps only the `at …` frames: the header line repeats the (possibly content-bearing) message. */
+const V8_FRAME = /^\s*at\s/;
+/** Safari and Firefox write `name@url:line:column`, without a header line. */
+const URL_FRAME = /^[\w$.<>/*[\] ]{0,120}@(?:https?|blob|file):[^\s@]+:\d+:\d+$/;
+
+/** Keeps only the frames: the header line repeats the (possibly content-bearing) message. */
 export function sanitizeStack(stack: string): string {
   const frames = stack
     .split('\n')
-    .filter((l) => /^\s*at\s/.test(l))
+    .filter((l) => V8_FRAME.test(l) || URL_FRAME.test(l))
     .join('\n');
   return truncate(scrubString(frames), MAX_STACK_LENGTH);
 }

@@ -140,6 +140,8 @@ export const ReviewLogSchema = z.looseObject({
   response: z.looseObject({}).optional(),
   /** Only for kind 'undo': id of the withdrawn log. */
   undoes: IdSchema.optional(),
+  /** Only for kind 'reset': logs at or after its `at` that it voids as well (ADR 0007). */
+  discards: z.array(IdSchema).optional(),
   fsrsBefore: CardScheduleSchema,
   fsrsAfter: CardScheduleSchema,
   scheduler: SchedulerSnapshotSchema,

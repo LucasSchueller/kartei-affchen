@@ -7,15 +7,21 @@ import { AccountProvider } from './account/AccountProvider';
 import { App } from './App';
 import { ErrorBoundary } from './errors/ErrorBoundary';
 import { installGlobalHandlers } from './errors/globalHandlers';
+import { logger } from './errors/logger';
+import { showStartupError } from './errors/startupError';
 import { initI18n } from './i18n';
 import { setupPwa, type PwaHandle } from './pwa';
 import { AppRouter, createAppRouter } from './router';
 import { StoreProvider } from './store/StoreProvider';
 import { SyncProvider } from './sync/SyncProvider';
+import { initReading } from './theme/reading';
 import { initTheme } from './theme/ThemeToggle';
+import { initMotion } from './theme/motion';
 import './styles.css';
 
 initTheme();
+initReading();
+initMotion();
 installGlobalHandlers();
 const router = createAppRouter();
 
@@ -43,10 +49,15 @@ function Root({ i18n }: { i18n: Awaited<ReturnType<typeof initI18n>> }) {
 
 const container = document.getElementById('root');
 if (!container) throw new Error('root element missing');
-void initI18n().then((i18n) => {
-  createRoot(container).render(
+const startupFailed = (err: unknown): void => {
+  logger.error('app stopped', { err });
+  showStartupError(container);
+};
+initI18n().then((i18n) => {
+  // Reached only if even the error view of the outer boundary fails; React then clears the page.
+  createRoot(container, { onUncaughtError: startupFailed }).render(
     <StrictMode>
       <Root i18n={i18n} />
     </StrictMode>,
   );
-});
+}, startupFailed);

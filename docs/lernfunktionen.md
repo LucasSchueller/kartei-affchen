@@ -16,6 +16,8 @@
 * **`[[n:<id>|Text]]`** im Text öffnet die Vorschau der Zielnotiz.
 * **Fehlerrunde:** Ist `studyLinkedOnFail` im Preset an und eine Karte wird mit „nicht gewusst“ bewertet, kommen bis zu 3 Karten verknüpfter Notizen in die nächste Fehlerrunde. Ohne FSRS-Protokoll, nicht doppelt.
 
+* **Netzansicht** (`/verknuepfungen`, Einstieg in den Einstellungen und im Kasten beim Lernen): Notizen (Kreis), Stapel (Quadrat) und Tags (Raute) als SVG mit Stapelfilter, Zoom und Verschieben; dieselben Verbindungen darunter als Liste. Antippen einer Notiz öffnet die Vorschau. Mit `?notiz=<id>` nur die Nachbarschaft bis Tiefe 2. Höchstens 150 Knoten (die nächsten bzw. am besten vernetzten), mit Hinweis. Notizen archivierter Stapel fehlen. Aufbau und Layout (kleine Kräfte-Simulation ohne Zufall, ohne Bibliothek) liegen in `packages/links`.
+
 ## Freitext und Erklärkarte
 
 * **Freitext:** Eigene Antwort tippen, nach dem Aufdecken neben der Musterlösung. Mit Stichworten werden gefundene und fehlende markiert (Groß/klein und ae/ä egal, Teilwort genügt) und „gekonnt“ vorgeschlagen, wenn alle da sind. Bewertet wird immer vom Menschen. Die getippte Antwort wird nie gespeichert oder nach außen gemeldet.
@@ -55,4 +57,48 @@ Alle Tage sind Lerntage nach `dayStartHour` und Zeitzone. Zurückgenommene Bewer
 
 ## Austausch
 
-Glossar und Verknüpfungen stehen in jedem Export. Prüfungen und Dienstplan nur in Sicherungen, ein geteiltes Paket enthält sie nicht (sie zählen im Import unter `unsupported`).
+Verknüpfungen stehen in jedem Export. Das Glossar ist in Sicherungen und beim Teilen aller Stapel vollständig enthalten, beim Teilen einzelner Stapel nur mit den Einträgen, die deren Karten zeigen. Prüfungen und Dienstplan nur in Sicherungen, ein geteiltes Paket enthält sie nicht (sie zählen im Import unter `unsupported`).
+
+## Karten aussetzen, zurückstellen, archivieren
+
+Konzept 4.1 und 4.8.
+
+* **Aussetzen** (Menü „Karte“ in der Lernansicht oder Taste `S`): `Card.suspended`. Die Karte kommt in keiner Auswahl mehr dran, bis sie wieder freigegeben wird.
+* **Bis morgen zurückstellen** (Menü oder Taste `B`): `Card.buriedUntil` ist der Beginn des nächsten Lerntags (`dayStartHour`, Zeitzone der Sitzung). Nur die Auswahl „fällig“ überspringt zurückgestellte Karten.
+* Beides nimmt die Karte ohne Bewertungsprotokoll aus der laufenden Sitzung, auch aus Fehlerrunde und Lernschritten. Die Gesamtzahl im Fortschritt sinkt um eins, die Karte steht nicht mehr in der Fehlerliste dieser Sitzung. `Z` nimmt die letzte Aktion zurück (Karte und Sitzung), auch nach dem Fortsetzen.
+* **Verwandte Karten zurückstellen** (`buryRelated`, je Stapel): nur bei der Auswahl „fällig“. Geplant wird höchstens eine Karte je Notiz; mit der ersten gezählten Bewertung werden die übrigen Karten der Notiz bis zum nächsten Lerntag zurückgestellt. Karten in Lernschritten sind ausgenommen. Rückgängig hebt das wieder auf.
+* **Problemkarten:** ab 8 Fehlschlägen (`LEECH_LAPSES`) erscheint nach dem Aufdecken ein Hinweis mit Link zum Bearbeiten. Es wird nichts automatisch ausgesetzt.
+* **Archivieren** (Stapel bearbeiten): Der Stapel samt Unterstapeln fehlt in Übersicht, Zählern, Sitzungen, Planung, Prüfungen und allem Vorausschauenden der Statistik (Prognose, Fortschritt, Schwachstellen). Heatmap und Behaltensquote zeigen die Vergangenheit weiter vollständig. Unten auf der Stapelseite lässt er sich unter „Archiviert“ wieder hervorholen.
+
+## Probeklausur
+
+Unter `/probeklausur` (Einstieg auf der Prüfungsseite, mit `?pruefung=<id>` vorbelegt). Logik in `packages/session/src/mockExam.ts`, Oberfläche in `apps/web/src/exams/`.
+
+* **Umfang:** ein Stapel mit Unterstapeln oder eine Prüfung. Archivierte Stapel und ausgesetzte Karten bleiben draußen, zurückgestellte gehören dazu.
+* **Fragenarten:** Kartentypen mit `grade` und eigener Eingabe (`mockKinds.ts`). Vorausgewählt sind Single/Multiple Choice und Freitext, Reihenfolge und Zuordnen sind zuwählbar. Die Lernansichten werden nicht benutzt, weil sie Lösungen zeigen.
+* **Durchführung:** Vor und zurück, keine Auflösung. Die Restzeit läuft nach der Uhr und gibt bei Ablauf selbst ab. Verlassen fragt nach. Ein Neuladen verwirft die laufende Klausur, sie wird nicht gespeichert.
+* **Auswertung:** `grade` bewertet, Freitext schätzt der Mensch neben der Musterlösung ein. Unbeantwortete Fragen gelten im Ergebnis als nicht richtig.
+* **Protokolle:** geschrieben erst mit der Auswertung (bei Freitext nach der Selbsteinschätzung), Modus `exam`, richtig = 3, falsch = 1, je Karte einmal. Unbeantwortete Fragen werden nicht protokolliert. „Zählt für die Planung“ (Standard aus) rechnet wie eine Sitzung, sonst `countedForFsrs: false` und unveränderter Zustand. Getippter Text wird nie gespeichert. Die Log-IDs stehen beim Start fest, „Erneut speichern“ erzeugt keine Dubletten.
+* **Falsche jetzt üben:** Kartenliste `?list=mock:<id>` der Lernansicht, nur für diesen Tab (`sessionStorage`).
+
+## Kritzelblock
+
+Zeichenfläche unter der Karte (`apps/web/src/study/ScratchPad.tsx`), per Stift-Knopf ein- und ausblendbar; die Wahl liegt nur lokal (`kartei.scratchPad`). Druck wirkt beim Stift auf die Strichstärke. Sobald ein Stift benutzt wurde, zeichnen Finger bis zum Neuladen der App nicht mehr (Handballen). „Strich zurück“ und „Leeren“. Die Zeichnung bleibt nach dem Aufdecken sichtbar, gehört zur gezeigten Karte und wird nie gespeichert.
+
+## Abfragen zu zweit
+
+Unter `/zu-zweit/<deckId>`, Einstieg im Auswahlmenü der Lernansicht. Eine Person hält das Gerät und sieht Frage und Lösung zugleich, die andere antwortet mündlich. Alle Karten des Stapels mit Unterstapeln in zufälliger Reihenfolge (`selection: 'all'`, ohne ausgesetzte Karten und archivierte Stapel). „Gewusst“, „Nicht gewusst“, „Weiter“ (Tasten 2, 1, Pfeil rechts), Hinweis auf Rollentausch alle 3, 5 oder 10 Karten, Ergebnis am Ende. Es wird **nichts** geschrieben, weder Protokolle noch Lernstand. Gezeigt werden die Textseiten des Typs; Bildverdeckung nutzt ihre eigene Ansicht (`solutionNeedsReview`), damit die gefragte Stelle erkennbar ist.
+
+## Neue Version einer Quelle
+
+Konzept 4.7. Wird beim Bearbeiten einer Quelle eine neue, nicht leere Version gespeichert, fragt die App, ob alle Karten der belegenden Notizen als „zu prüfen“ markiert werden sollen (`card.flags`, Wert `review-needed`; andere Flags bleiben). Gezählt werden die Belege der Notiz, nicht Zitate `[KÜRZEL 12]` im Text. Je Quelle führt ein Link in den Kartenbrowser (`quelle:KÜRZEL ist:prüfen`). In der Lernansicht steht nach dem Aufdecken „Zu prüfen“ mit dem Knopf „Geprüft“, der die Markierung entfernt. Der Lernstand bleibt unberührt.
+
+## Lastschätzung
+
+Konzept 4.8. „So viel kommt auf dich zu“ (Statistik) zeigt die geschätzten Minuten der nächsten 30 Lerntage, wenn weiter `newPerDay` neue Karten beginnen (`packages/scheduler/src/load.ts`, Zeiten aus `estimateSeconds`).
+
+* Vorhandene Fälligkeiten zählen einmal am Fälligkeitstag (Überfälliges heute). Ihre späteren Wiederholungen im Zeitraum werden nicht simuliert, die Schätzung liegt dort eher niedrig.
+* Eine neue Karte wird mit `ts-fsrs` durchgespielt (immer „Gut“, ohne Streuung, Behaltensquote und Lernschritte des Presets). Die erste Antwort kostet die Zeit einer neuen Karte, jede weitere die einer Wiederholung.
+* Vergessen: Jede Wiederholung wird mit Wahrscheinlichkeit `1 − Behaltensquote` um eine Antwort teurer.
+* Tageslimits gelten je Stapel samt Unterstapeln. Archivierte Stapel und ausgesetzte Karten zählen nicht.
+* Hinweis auf der Planungsseite nur, wenn mindestens die Hälfte der 30 Tage ein Budget hat (in der Regel über das Standardbudget), ihre Last im Schnitt darüber liegt und überhaupt neue Karten anstehen.

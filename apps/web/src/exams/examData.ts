@@ -1,4 +1,5 @@
 import {
+  archivedDeckIds,
   buildDeckTree,
   compareByPosition,
   descendantIds,
@@ -20,11 +21,14 @@ import { loadPlanningContext, type PlanningContext } from '../planning/context';
 
 const DEFAULT_NEW_PER_DAY = 20;
 
-/** Decks of an exam including their sub-decks. */
+/** Decks of an exam including their sub-decks, without archived ones. */
 export function examDeckIds(exam: Exam, ctx: PlanningContext): Set<Id> {
   const tree = buildDeckTree(ctx.study.decks);
   const ids = new Set<Id>();
-  for (const id of exam.scope.deckIds) for (const d of descendantIds(tree, id)) ids.add(d);
+  const archived = archivedDeckIds(ctx.study.decks);
+  for (const id of exam.scope.deckIds) {
+    for (const d of descendantIds(tree, id)) if (!archived.has(d)) ids.add(d);
+  }
   return ids;
 }
 
@@ -70,7 +74,8 @@ export function overviewOf(exam: Exam, ctx: PlanningContext): ExamOverview {
     defaultDailyMinutes: ctx.defaultDailyMinutes,
     estimate: ctx.estimate,
   });
-  const known = new Set(ctx.study.decks.map((d) => d.id));
+  const archived = archivedDeckIds(ctx.study.decks);
+  const known = new Set(ctx.study.decks.filter((d) => !archived.has(d.id)).map((d) => d.id));
   const rootDeckId = exam.scope.deckIds.find((id) => known.has(id)) ?? deckIds[0] ?? null;
   return {
     exam,

@@ -144,6 +144,8 @@ async function completeLogs(
     const before = state;
     if (hasUndo) {
       state = await recomputeSchedule(cardId, all.slice(0, i + 1));
+    } else if (log.kind === 'reset') {
+      state = initialSchedule();
     } else if (log.kind === 'review' && log.countedForFsrs) {
       state = await applyReview({
         cardId,
@@ -266,7 +268,7 @@ export async function applyImport(
       externalIds: slice.flatMap((b) =>
         b.note.externalId === undefined ? [] : [b.note.externalId],
       ),
-      ids: slice.map((b) => b.note.id),
+      ids: slice.flatMap((b) => (b.partOf === undefined ? [b.note.id] : [b.note.id, b.partOf])),
     });
     const localNotes = found.filter((n) => n.deletedAt === null);
     const cardsByNote = new Map<Id, Card[]>();
@@ -332,6 +334,15 @@ export async function applyImport(
       c.notes.skippedInvalid++;
       return;
     }
+    const whole = bn.partOf === undefined ? undefined : ctx.found.find((n) => n.id === bn.partOf);
+    // On another device the first part took the id of the original; then the parts belong together.
+    const wholeIsPart =
+      whole?.externalId !== undefined && !!ext?.startsWith(`${whole.externalId}~`);
+    if (whole && !wholeIsPart) {
+      if (whole.deletedAt !== null) c.notes.skippedDeleted++;
+      else c.notes.unchanged++;
+      return;
+    }
     seenNoteIds.add(input.id);
     if (local && local.id !== input.id) noteIdMap.set(input.id, local.id);
     if (ext !== undefined) seenExternalIds.add(ext);
@@ -378,7 +389,15 @@ export async function applyImport(
     let contentChanged = false;
     let conflict = false;
     const sameContent = contentKey(local) === contentKey(input);
-    if (bn.update === 'always') {
+    if (
+      bundle.origin === 'anki' &&
+      local.type !== input.type &&
+      importMeta(local)?.ankiModified === undefined
+    ) {
+      // Our own export writes most card types as plain cards (ADR 0021). Coming back, such a copy
+      // must never replace the original: its structure and its cards would be lost.
+      conflict = true;
+    } else if (bn.update === 'always') {
       contentChanged = !sameContent;
     } else if (bn.update === 'ifNewer') {
       contentChanged = !sameContent && inputUpdated > local.updatedAt;
@@ -548,9 +567,13 @@ export async function applyImport(
       else if (logsIn) {
         const mine = stored.filter((l) => l.cardId === id);
         const known = new Set(mine.map((l) => l.id));
+        const knownTimes = new Set(mine.map((l) => l.at));
         const seen = new Set<string>();
         const fresh = logsIn.filter((l) => {
-          if (known.has(l.id)) {
+          // A review that left the app as `.apkg` and comes back has another log id, but the
+          // same card and millisecond (ADR 0021): it is the same review.
+          const fromAnki = (l as { import?: { source?: string } }).import?.source === 'anki';
+          if (known.has(l.id) || (fromAnki && knownTimes.has(l.at))) {
             c.logs.existing++;
             return false;
           }

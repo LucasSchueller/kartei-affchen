@@ -50,6 +50,16 @@ const SessionEventSchema = z.discriminatedUnion('type', [
     returnAt: IsoDateTimeSchema.optional(),
     /** Added with ADR 0019; absent in older snapshots. */
     addCardIds: z.array(IdSchema).optional(),
+    /** `buryRelated`; absent in older snapshots. */
+    buried: z.looseObject({ until: IsoDateTimeSchema, cardIds: z.array(IdSchema) }).optional(),
+  }),
+  z.looseObject({
+    type: z.literal('setAside'),
+    cardId: IdSchema,
+    at: IsoDateTimeSchema,
+    action: z.enum(['suspend', 'bury']),
+    until: IsoDateTimeSchema.optional(),
+    previousBuriedUntil: IsoDateTimeSchema.optional(),
   }),
   z.looseObject({ type: z.literal('dismiss'), cardId: IdSchema, at: IsoDateTimeSchema }),
   z.looseObject({ type: z.literal('pull'), at: IsoDateTimeSchema }),

@@ -175,7 +175,7 @@ export function ImportDialog({
             <input
               type="file"
               data-testid="import-file"
-              accept={mode === 'restore' ? '.lernpaket' : '.apkg,.colpkg,.lernpaket'}
+              accept={mode === 'restore' ? '.lernpaket' : '.apkg,.colpkg,.zip,.lernpaket'}
               className="ka-input"
               onChange={(e) => {
                 const file = e.target.files?.[0];

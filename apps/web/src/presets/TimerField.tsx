@@ -40,7 +40,7 @@ export function TimerField({
   }
 
   return (
-    <div className="flex flex-col gap-1 border-t border-line-subtle py-2">
+    <div className="flex flex-col gap-1 border-t border-line-subtle py-4 first:border-t-0">
       <label htmlFor={`${id}-on`} className="flex items-center gap-2 font-medium">
         <input
           id={`${id}-on`}

@@ -6,6 +6,8 @@ import { AccountSection } from '../account/AccountSection';
 import { StoragePersistence } from '../offline/StoragePersistence';
 import { SyncSection } from '../sync/SyncSection';
 import { MascotToggle } from '../theme/mascot';
+import { ReadingSettings } from '../theme/ReadingSettings';
+import { MotionToggle } from '../theme/motion';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
 /** Device-local settings, the backup, and the entry points to presets and the error report. */
@@ -23,9 +25,12 @@ export function SettingsPage() {
           <h3 className="font-medium">{t('settings.mascot')}</h3>
           <MascotToggle />
         </div>
+        <MotionToggle />
         <StoragePersistence />
       </div>
-      <CustomLinkKinds />
+      <div className="ka-glass p-4">
+        <ReadingSettings />
+      </div>
       <AccountSection />
       <SyncSection />
       <h3 className="text-lg font-semibold">{t('settings.more')}</h3>
@@ -69,6 +74,15 @@ export function SettingsPage() {
           </Link>
         </li>
         <li>
+          <Link to="/verknuepfungen" className="ka-card flex items-center gap-3 p-4 no-underline">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium">{t('settings.links')}</span>
+              <span className="text-sm text-muted">{t('settings.linksHint')}</span>
+            </span>
+            <Icon name="chevron" />
+          </Link>
+        </li>
+        <li>
           <Link to="/fehlerbericht" className="ka-card flex items-center gap-3 p-4 no-underline">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-medium">{t('settings.errorReport')}</span>
@@ -78,6 +92,7 @@ export function SettingsPage() {
           </Link>
         </li>
       </ul>
+      <CustomLinkKinds />
       <h3 className="text-lg font-semibold">{t('settings.legal')}</h3>
       <ul className="flex flex-col gap-2">
         {(['impressum', 'datenschutz'] as const).map((page) => (

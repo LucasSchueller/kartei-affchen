@@ -1,3 +1,4 @@
+import { EXPORT_CSS_MARKER } from '../export/notetypes.js';
 import type { AnkiNotetype } from '../types.js';
 import { templateRefs } from './template.js';
 
@@ -47,6 +48,16 @@ export function classifyNotetype(nt: AnkiNotetype): NotetypeClass {
   const names = new Set(nt.fields.map((f) => f.name));
   if (ADDON_FIELDS.every((f) => names.has(f))) return { kind: 'imageOcclusionAddon' };
   const index = (name: string) => nt.fields.find((f) => f.name === name)?.ord;
+  // Our own export (ADR 0021): front, back and an extra field, both extras on the answer.
+  if (
+    nt.kind !== 'cloze' &&
+    nt.css.includes(EXPORT_CSS_MARKER) &&
+    nt.fields.length >= 2 &&
+    nt.templates.length >= 1 &&
+    nt.templates.length <= 2
+  ) {
+    return { kind: 'basic', front: 0, back: 1, reverseTemplate: nt.templates.length === 2 };
+  }
 
   if (nt.kind === 'cloze') {
     const t0 = nt.templates[0];

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toKarteiError } from '@kartei/core';
+import { needsReload } from './ActionErrorNotice';
 import { ErrorReportView } from './ErrorReportView';
 
 export interface ErrorPanelProps {
@@ -19,7 +20,7 @@ export function ErrorPanel({ error, onRetry, lead }: ErrorPanelProps) {
   const { t } = useTranslation();
   const [showReport, setShowReport] = useState(false);
   const { code } = toKarteiError(error);
-  const mustReload = code === 'version_change' || code === 'blocked';
+  const mustReload = needsReload(code);
   const act = (): void => {
     if (mustReload || !onRetry) window.location.reload();
     else onRetry();

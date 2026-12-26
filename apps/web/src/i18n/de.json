@@ -27,7 +27,8 @@
   "common": {
     "cancel": "Abbrechen",
     "save": "Speichern",
-    "back": "Zurück zu den Stapeln"
+    "back": "Zurück zu den Stapeln",
+    "retry": "Erneut versuchen"
   },
   "store": {
     "loading": "Wird geladen …",
@@ -66,6 +67,11 @@
     "storage_unavailable": {
       "title": "Der lokale Speicher ist nicht verfügbar",
       "body": "Der Browser erlaubt keinen lokalen Speicher, zum Beispiel im privaten Modus. Ohne ihn kann nichts gespeichert werden.",
+      "action": "Erneut versuchen"
+    },
+    "storage_interrupted": {
+      "title": "Der lokale Speicher war kurz nicht erreichbar",
+      "body": "Der Browser hat die Verbindung zum lokalen Speicher unterbrochen, zum Beispiel nach einer Pause im Hintergrund. Versuche es noch einmal. Hilft das nicht, lade die Seite neu.",
       "action": "Erneut versuchen"
     },
     "version_change": {
@@ -155,7 +161,24 @@
       "over": "{{name}} liegt über {{target}}.",
       "end": "{{name}} abgelegt.",
       "cancel": "Verschieben von {{name}} abgebrochen."
-    }
+    },
+    "archive": {
+      "action": "Stapel archivieren",
+      "hint": "Der Stapel und seine Unterstapel werden ausgeblendet und nicht mehr abgefragt. Nichts wird gelöscht.",
+      "section": "Archiviert ({{count}})",
+      "restore": "Hervorholen",
+      "restoreNamed": "{{name}} hervorholen"
+    },
+    "startFirst": "Ersten Stapel anlegen",
+    "importFirst": "Aus Anki oder Datei importieren",
+    "emptyHint": "Ein Stapel sammelt Karten zu einem Thema. Danach fügst du Karten hinzu und lernst los.",
+    "newWaiting_one": "{{count}} neue Karte wartet",
+    "newWaiting_other": "{{count}} neue Karten warten",
+    "dueAndNew": "{{due}}, {{new}} neu",
+    "tabs": "Ansicht des Stapels",
+    "tabCards": "Karten",
+    "tabSettings": "Lerneinstellungen",
+    "share": "Teilen"
   },
   "study": {
     "title": "Lernen: {{name}}",
@@ -169,7 +192,7 @@
     "nothingDue": "Gerade ist nichts fällig.",
     "unsupported": "Dieser Kartentyp kann noch nicht gelernt werden.",
     "error": "Die Lernkarten konnten nicht geladen werden.",
-    "saveFailed": "Die Bewertung konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+    "saveFailed": "Das konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
     "start": "Lernen",
     "startDeck": "{{name}} lernen",
     "counts": "{{due}} fällig · {{new}} neu",
@@ -219,7 +242,7 @@
       "snapshotFailed": "Der Zwischenstand konnte nicht gespeichert werden. Die Sitzung läuft weiter, lässt sich nach einer Unterbrechung aber nicht fortsetzen."
     },
     "leaveUnsaved": "Die Bewertung ist noch nicht gespeichert. Seite trotzdem verlassen?",
-    "saveBlocked": "Bewerten und Rückgängig sind gesperrt, bis das Speichern geklappt hat.",
+    "saveBlocked": "Alles Weitere ist gesperrt, bis das Speichern geklappt hat.",
     "failedCount_one": "{{count}} Karte war zwischendurch falsch.",
     "failedCount_other": "{{count}} Karten waren zwischendurch falsch.",
     "quick": {
@@ -228,7 +251,7 @@
       "all": "Ganzer Stapel",
       "mistakes": "Nur Fehler"
     },
-    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück.",
+    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück, S setzt aus, B stellt bis morgen zurück.",
     "extras": {
       "label": "Zusatzinformationen zur Karte"
     },
@@ -260,7 +283,26 @@
       "hint": "Morgen noch einmal lernen bringt mehr.",
       "action": "Für heute raus"
     },
-    "roundRepeat": "Wiederholungsrunde {{round}}"
+    "roundRepeat": "Wiederholungsrunde {{round}}",
+    "cardMenu": {
+      "label": "Karte",
+      "suspend": "Aussetzen",
+      "bury": "Bis morgen zurückstellen",
+      "edit": "Karte bearbeiten",
+      "undone": "Die Karte ist wieder dabei."
+    },
+    "leech": {
+      "hint": "Diese Karte scheitert oft. Kürzer oder klarer formulieren hilft meist.",
+      "edit": "Karte bearbeiten"
+    },
+    "backToDecks": "Zu den Stapeln",
+    "practiceMistakes": "Fehler noch einmal üben",
+    "practiceAll": "Ganzen Stapel üben",
+    "emptyTitle": "Alles erledigt",
+    "streak": "{{count}} in Folge gewusst",
+    "bestStreak": "Deine beste Serie: {{count}} in Folge",
+    "stoppedTitle": "Bis zum nächsten Mal",
+    "stoppedBody": "Deine Karten warten hier auf dich."
   },
   "cardTypes": {
     "basic": {
@@ -422,6 +464,131 @@
         "guessOneShowRest": "Eins raten, Rest sichtbar"
       },
       "modeWarning": "Achtung: Mit einem anderen Modus ändern sich die Karten dieser Notiz."
+    },
+    "sequence": {
+      "label": "Pfeilkette",
+      "prompt": "Aufgabe",
+      "preview": "Vorschau {{field}}",
+      "arrows": "Pfeile zwischen den Schritten anzeigen",
+      "editorHint": "Trage die Schritte in der richtigen Reihenfolge ein. Beim Lernen werden sie gemischt.",
+      "stepText": "Text von Schritt {{n}}",
+      "steps": {
+        "legend": "Schritte",
+        "add": "Schritt hinzufügen",
+        "moveUp": "Schritt {{n}} nach oben",
+        "moveDown": "Schritt {{n}} nach unten",
+        "remove": "Schritt {{n}} entfernen"
+      },
+      "hint": "Bringe die Schritte in die richtige Reihenfolge: ziehen oder mit den Pfeilen verschieben.",
+      "drag": "Schritt an Position {{n}} ziehen",
+      "up": "Schritt an Position {{n}} nach oben",
+      "down": "Schritt an Position {{n}} nach unten",
+      "yourOrder": "Deine Reihenfolge",
+      "solution": "Richtige Reihenfolge",
+      "right": "Position richtig",
+      "wrong": "Position falsch",
+      "dnd": {
+        "instructions": "Mit Leertaste aufnehmen, mit den Pfeiltasten verschieben, mit Leertaste ablegen, mit Escape abbrechen.",
+        "start": "Schritt an Position {{n}} aufgenommen.",
+        "over": "Über Position {{n}}.",
+        "end": "Auf Position {{n}} abgelegt.",
+        "cancel": "Verschieben abgebrochen."
+      },
+      "validation": {
+        "promptEmpty": "Die Aufgabe darf nicht leer sein.",
+        "tooFewSteps": "Mindestens zwei Schritte sind nötig.",
+        "allSame": "Die Schritte dürfen nicht alle gleich sein.",
+        "stepEmpty": "Der Schritt darf nicht leer sein."
+      }
+    },
+    "marks": {
+      "hint": "Antippen zum Aufdecken. Nochmal antippen, wenn du es nicht wusstest.",
+      "hidden": "verdeckt",
+      "previous": "zuletzt nicht gewusst",
+      "failed": "nicht gewusst"
+    },
+    "table": {
+      "label": "Steckbrief",
+      "title": "Titel",
+      "preview": "Vorschau {{field}}",
+      "mode": {
+        "label": "Abfrage",
+        "explore": "Alle Zeilen in einer Karte",
+        "perRow": "Eine Karte je Zeile",
+        "hint": "In einer Karte deckst du die Zeilen einzeln auf. Je Zeile wird jede Zeile für sich wiederholt."
+      },
+      "rows": {
+        "legend": "Zeilen",
+        "add": "Zeile hinzufügen",
+        "moveUp": "Zeile {{n}} nach oben",
+        "moveDown": "Zeile {{n}} nach unten",
+        "remove": "Zeile {{n}} entfernen"
+      },
+      "rowLabel": "Merkmal in Zeile {{n}}",
+      "rowValue": "Wert in Zeile {{n}}",
+      "labelPlaceholder": "Merkmal",
+      "valuePlaceholder": "Wert",
+      "asked": "Gesuchter Wert, verdeckt",
+      "validation": {
+        "titleEmpty": "Der Titel darf nicht leer sein.",
+        "noRows": "Mindestens eine Zeile ist nötig.",
+        "labelEmpty": "Das Merkmal darf nicht leer sein.",
+        "valueEmpty": "Der Wert darf nicht leer sein."
+      }
+    },
+    "mnemonic": {
+      "label": "Merkwort",
+      "word": "Merkwort",
+      "prompt": "Wofür steht es? (optional)",
+      "preview": "Vorschau {{field}}",
+      "fromWord": "Buchstaben aus dem Wort übernehmen",
+      "revealAll": "Alle aufdecken",
+      "letters": {
+        "legend": "Buchstaben",
+        "add": "Buchstabe hinzufügen",
+        "moveUp": "Buchstabe {{n}} nach oben",
+        "moveDown": "Buchstabe {{n}} nach unten",
+        "remove": "Buchstabe {{n}} entfernen"
+      },
+      "letter": "Buchstabe in Zeile {{n}}",
+      "meaning": "Bedeutung in Zeile {{n}}",
+      "validation": {
+        "wordEmpty": "Das Merkwort darf nicht leer sein.",
+        "noLetters": "Mindestens ein Buchstabe ist nötig.",
+        "letterEmpty": "Der Buchstabe darf nicht leer sein.",
+        "meaningEmpty": "Die Bedeutung darf nicht leer sein."
+      }
+    },
+    "match": {
+      "label": "Zuordnen",
+      "prompt": "Aufgabe",
+      "preview": "Vorschau {{field}}",
+      "pairs": {
+        "legend": "Paare",
+        "add": "Paar hinzufügen",
+        "moveUp": "Paar {{n}} nach oben",
+        "moveDown": "Paar {{n}} nach unten",
+        "remove": "Paar {{n}} entfernen"
+      },
+      "leftText": "Links in Paar {{n}}",
+      "rightText": "Rechts in Paar {{n}}",
+      "leftPlaceholder": "Begriff",
+      "rightPlaceholder": "gehört dazu",
+      "hint": "Tippe links einen Eintrag an, dann rechts den passenden.",
+      "left": "Begriffe",
+      "rightColumn": "Antworten",
+      "unassign": "Zuordnung {{n}} lösen",
+      "assignedTo": "zugeordnet zu ",
+      "right": "Richtig",
+      "wrong": "Falsch",
+      "none": "Nicht zugeordnet",
+      "solution": "Richtig wäre:",
+      "validation": {
+        "promptEmpty": "Die Aufgabe darf nicht leer sein.",
+        "tooFewPairs": "Mindestens zwei Paare sind nötig.",
+        "leftEmpty": "Die linke Seite darf nicht leer sein.",
+        "rightEmpty": "Die rechte Seite darf nicht leer sein."
+      }
     }
   },
   "note": {
@@ -493,42 +660,65 @@
       "page": "Seite",
       "section": "Abschnitt",
       "add": "Beleg hinzufügen"
-    }
+    },
+    "emptyHint": "Lege die erste Karte an oder importiere fertige Karten.",
+    "sort": "Sortieren",
+    "sortDone": "Fertig"
   },
   "presets": {
-    "title": "Presets",
-    "link": "Presets",
-    "intro": "Ein Preset bündelt Einstellungen für das Lernen. Stapel erben es von ihrem Elternstapel und können einzelne Werte überschreiben.",
-    "listLabel": "Presets",
-    "empty": "Noch keine Presets.",
+    "title": "Lernvorlagen",
+    "link": "Lernvorlagen",
+    "intro": "Eine Vorlage bündelt Lerneinstellungen, zum Beispiel „Täglich“ oder „Vor der Prüfung“. Du weist sie einem Stapel zu. Unterstapel übernehmen sie, und jeder Stapel kann einzelne Werte trotzdem anders haben.",
+    "listLabel": "Lernvorlagen",
+    "empty": "Noch keine Vorlagen. Ohne Vorlage gelten bewährte Standardwerte.",
     "glossaries": {
       "none": "Es gibt noch kein Glossar."
     },
-    "newName": "Name des neuen Presets",
-    "create": "Preset anlegen",
-    "defaultPreset": "Standard-Preset",
-    "noDefaultPreset": "Keines (eingebaute Werte)",
+    "newName": "Name der neuen Vorlage",
+    "create": "Vorlage anlegen",
+    "defaultPreset": "Vorlage für alle Stapel ohne eigene Auswahl",
+    "noDefaultPreset": "Keine (Standardwerte)",
     "isDefault": "Standard",
     "delete": "{{name}} löschen",
     "deleteTitle": "„{{name}}“ löschen?",
-    "deleteBody": "Stapel, die dieses Preset nutzen, behandeln es danach wie „erben“: Sie übernehmen die Werte vom Elternstapel oder vom Standard.",
-    "deletedPreset": "Gelöschtes Preset (wird wie erben behandelt)",
+    "deleteBody": "Stapel mit dieser Vorlage übernehmen danach die Werte vom Elternstapel oder den Standard. Karten und Lernstand bleiben.",
+    "deletedPreset": "Gelöschte Vorlage (Werte werden übernommen)",
     "deleteConfirm": "Löschen",
-    "backToList": "Zurück zu den Presets",
-    "notFound": "Dieses Preset existiert nicht (mehr).",
+    "backToList": "Zurück zu den Vorlagen",
+    "notFound": "Diese Vorlage existiert nicht (mehr).",
     "name": "Name",
     "rename": "Umbenennen",
     "saveError": "Die Änderung konnte nicht gespeichert werden.",
-    "unsetHint": "Nicht gesetzte Werte zeigen den eingebauten Standard.",
+    "unsetHint": "Änderungen werden sofort gespeichert und gelten für alle Stapel mit dieser Vorlage.",
     "deckSettings": "Lerneinstellungen",
-    "deckPreset": "Preset für diesen Stapel",
-    "inheritParent": "Vom Elternstapel erben",
-    "inheritDefault": "Vom Standard erben",
+    "deckPreset": "Vorlage für diesen Stapel",
+    "inheritParent": "Vom Elternstapel übernehmen",
+    "inheritDefault": "Standard übernehmen",
     "group": {
-      "session": "Sitzung",
-      "rating": "Bewertung",
-      "planning": "Planung",
-      "display": "Anzeige"
+      "pace": {
+        "title": "Tagespensum",
+        "hint": "Wie viel am Tag drankommt."
+      },
+      "cards": {
+        "title": "Karten und Reihenfolge",
+        "hint": "Welche Karten du siehst und wie sie sortiert sind."
+      },
+      "mistakes": {
+        "title": "Nicht gewusste Karten",
+        "hint": "Was passiert, wenn du eine Karte nicht wusstest."
+      },
+      "session": {
+        "title": "Bewerten und Pausen",
+        "hint": "Wie sich die Lernansicht verhält."
+      },
+      "glossary": {
+        "title": "Glossar",
+        "hint": "Fachbegriffe in Karten antippen und nachlesen."
+      },
+      "expert": {
+        "title": "Für Fortgeschrittene",
+        "hint": "Feineinstellung der Wiederholungsabstände. Die Standardwerte passen für die meisten."
+      }
     },
     "tier": {
       "kern": "Kern",
@@ -539,17 +729,18 @@
       "cardTypes": "Kartentypen (mit Komma trennen)"
     },
     "override": {
-      "switch": "Für diesen Stapel überschreiben",
-      "switchFor": "{{field}} für diesen Stapel überschreiben"
+      "active": "Nur hier geändert",
+      "reset": "Zurücksetzen",
+      "resetFor": "{{field}} zurücksetzen"
     },
     "source": {
-      "label": "Herkunft: {{source}}",
-      "default": "vom Standard",
-      "defaultPreset": "vom Standard-Preset „{{preset}}“",
-      "inherited": "geerbt von Stapel „{{deck}}“ (Preset „{{preset}}“)",
-      "own": "eigenes Preset „{{preset}}“",
-      "overrideHere": "für diesen Stapel überschrieben",
-      "overrideAncestor": "geerbt von Stapel „{{deck}}“ (dort überschrieben)"
+      "label": "{{source}}",
+      "default": "Standardwert",
+      "defaultPreset": "Aus der Vorlage „{{preset}}“ (gilt für alle Stapel)",
+      "inherited": "Vom Stapel „{{deck}}“ übernommen (Vorlage „{{preset}}“)",
+      "own": "Aus der Vorlage „{{preset}}“",
+      "overrideHere": "Nur hier geändert",
+      "overrideAncestor": "Vom Stapel „{{deck}}“ übernommen (dort geändert)"
     },
     "error": {
       "required": "Bitte einen Wert eingeben.",
@@ -568,86 +759,96 @@
         "label": "Auswahl der Karten"
       },
       "order": {
-        "label": "Reihenfolge"
+        "label": "Reihenfolge bei ganzen Durchgängen",
+        "hint": "Gilt, wenn du den ganzen Stapel, nur Fehler oder einen Filter lernst. Bei fälligen Karten zählt die eigene Einstellung dafür."
       },
       "subdeckMode": {
-        "label": "Unterstapel"
+        "label": "Unterstapel bei ganzen Durchgängen"
       },
       "failedHandling": {
-        "label": "Umgang mit Fehlern"
+        "label": "Wann kommt die Karte wieder?"
       },
       "failedAfterN": {
-        "label": "Wiederholung nach so vielen Karten"
+        "label": "Wiederholen nach so vielen Karten"
       },
       "learningSteps": {
-        "label": "Lernschritte (FSRS)",
-        "hint": "Zahl und Einheit, mit Komma getrennt, zum Beispiel 1m, 10m (m, h, d). Schritte ab 12 Stunden verschlechtern die Planung."
+        "label": "Lernschritte",
+        "hint": "Abstände, in denen eine neue Karte am ersten Tag wiederkommt, zum Beispiel 1m, 10m (m Minuten, h Stunden, d Tage). Schritte ab 12 Stunden verschlechtern die Planung."
       },
       "mistakesScope": {
         "label": "Fehler aus"
       },
       "mistakesDays": {
-        "label": "Fehler der letzten Tage"
+        "label": "Fehler aus so vielen Tagen"
       },
       "filter": {
-        "label": "Filter"
+        "label": "Filter",
+        "hint": "Es kommen nur Karten dran, die zu allen ausgefüllten Angaben passen."
       },
       "maxRetryRounds": {
-        "label": "Höchstzahl Runden",
-        "hint": "Leer lassen für unbegrenzt, bis alles gekonnt ist. 0 bedeutet keine Wiederholung."
+        "label": "Höchstens so viele Wiederholungen",
+        "hint": "0 bedeutet keine Wiederholung. Ohne Angabe geht es weiter, bis du alles gewusst hast."
       },
       "offScheduleRunsAffectFsrs": {
-        "label": "Läufe außerhalb des Plans zählen für FSRS"
+        "label": "Zusätzliche Durchgänge zählen für die Planung",
+        "hint": "An heißt, auch freiwillige Durchgänge verschieben den nächsten Termin einer Karte. Aus heißt, sie sind reines Üben."
       },
       "resumeInterrupted": {
-        "label": "Unterbrochene Sitzung fortsetzen"
+        "label": "Unterbrochene Sitzung fortsetzen",
+        "hint": "Hörst du mittendrin auf, bietet die App beim nächsten Öffnen an, dort weiterzumachen."
       },
       "ratingScheme": {
-        "label": "Bewertungsschema"
+        "label": "Bewertungsknöpfe"
       },
       "desiredRetention": {
         "label": "Gewünschte Behaltensquote in Prozent",
-        "hint": "Zwischen 70 und 97."
+        "hint": "So viel möchtest du bei der nächsten Wiederholung noch wissen. Mehr Prozent bedeutet deutlich mehr Wiederholungen. Erlaubt sind 70 bis 97."
       },
       "newPerDay": {
-        "label": "Neue Karten pro Tag"
+        "label": "Neue Karten pro Tag",
+        "hint": "So viele Karten lernst du täglich neu kennen. Jede neue Karte bringt in den nächsten Tagen mehrere Wiederholungen mit sich. 0 bedeutet keine neuen Karten."
       },
       "reviewLimitPerDay": {
-        "label": "Wiederholungen pro Tag (Höchstzahl)"
+        "label": "Wiederholungen pro Tag (Höchstzahl)",
+        "hint": "Obergrenze für bekannte Karten. Was darüber liegt, bleibt fällig und kommt an den nächsten Tagen dran."
       },
       "showTier": {
-        "label": "Ebenen lernen"
+        "label": "Ebenen lernen",
+        "hint": "Kern ist das Wichtigste, Vertiefung ist Zusatzwissen. Die Ebene legst du an der Karte fest."
       },
       "autoLinkGlossary": {
-        "label": "Glossar automatisch verlinken"
+        "label": "Glossar automatisch verlinken",
+        "hint": "Begriffe aus deinem Glossar werden in Karten markiert. Antippen zeigt die Erklärung."
       },
       "glossaryIds": {
-        "label": "Glossare dieses Presets",
-        "hint": "Daraus kommen verlinkte Begriffe und Glossar-Verweise. Ohne Auswahl gelten alle Glossare."
+        "label": "Verwendete Glossare",
+        "hint": "Ohne Auswahl gelten alle Glossare."
       },
       "studyLinkedOnFail": {
-        "label": "Verknüpfte Karten bei Fehlern mitlernen"
+        "label": "Verknüpfte Karten mitlernen",
+        "hint": "Wusstest du eine Karte nicht, kommen bis zu drei damit verknüpfte Karten dazu."
       },
       "buryRelated": {
-        "label": "Verwandte Karten am selben Tag zurückstellen"
+        "label": "Verwandte Karten auf einen anderen Tag legen",
+        "hint": "Karten aus derselben Notiz, etwa Vorder- und Rückrichtung, kommen nicht am selben Tag. So verrät keine die andere."
       },
       "sessionSteps": {
         "label": "Lernschritte in der Sitzung",
-        "hint": "Nur für „Mit Lernschritten“. Leer lassen, dann gelten die Lernschritte oben."
+        "hint": "Zeitabstände für die Wiederholung, zum Beispiel 1m, 10m. Leer gelten die Lernschritte unter „Für Fortgeschrittene“."
       },
       "learnAhead": {
-        "label": "Vorziehen bis",
-        "hint": "Ist sonst nichts mehr zu tun, werden Lernkarten bis zu dieser Zeit früher gezeigt, zum Beispiel 20m."
+        "label": "Lernkarten vorziehen bis",
+        "hint": "Ist sonst nichts mehr zu tun, zeigt die App Lernkarten bis zu dieser Zeit früher, zum Beispiel 20m."
       },
       "orderDue": {
-        "label": "Reihenfolge bei fälligen Karten",
-        "hint": "Gilt nur für „Fällige Karten“. Gemischt nach Fälligkeit hilft beim täglichen Lernen, weil ähnliche Karten nicht in Blöcken kommen. Ganze Durchgänge behalten die Reihenfolge oben."
+        "label": "Reihenfolge der fälligen Karten",
+        "hint": "Gemischt hilft beim Behalten, weil ähnliche Karten nicht in Blöcken kommen."
       },
       "timer": {
-        "label": "Lernzeit mit Pausen (Pomodoro)",
+        "label": "Pausen-Timer (Pomodoro)",
         "work": "Lernzeit in Minuten ({{min}} bis {{max}})",
         "break": "Pause in Minuten ({{min}} bis {{max}})",
-        "hint": "Nach der Lernzeit wird die aktuelle Karte noch zu Ende bewertet, dann beginnt eine Pause. Vorschlag: 50 Minuten lernen, 20 Minuten Pause."
+        "hint": "Ist die Lernzeit um, bewertest du die aktuelle Karte noch zu Ende, dann beginnt die Pause."
       }
     },
     "option": {
@@ -696,6 +897,49 @@
         "random-sequential": "Zufällig, Unterstapel nacheinander",
         "interleaved-mixed": "Abwechselnd gemischt"
       }
+    },
+    "deckPresetHint": "Die Vorlage liefert die Werte unten. Was du hier änderst, gilt nur für diesen Stapel und für Unterstapel ohne eigene Vorlage.",
+    "manage": "Vorlagen verwalten",
+    "changedCount_one": "{{count}} Wert angepasst",
+    "changedCount_other": "{{count}} Werte angepasst",
+    "summary": {
+      "pace": "{{new}} neue, höchstens {{review}} Wiederholungen",
+      "timerOn": "Pause nach {{work}} Min.",
+      "timerOff": "ohne feste Pausen",
+      "expert": "{{retention}} % behalten"
+    },
+    "optionHint": {
+      "selection": {
+        "due": "Die App wählt, was heute zum Wiederholen dran ist, dazu neue Karten. Empfohlen für jeden Tag.",
+        "all": "Alle Karten des Stapels, egal wann sie dran wären. Gut für einen kompletten Durchgang.",
+        "mistakes": "Nur Karten, die du zuletzt nicht wusstest.",
+        "filter": "Nur Karten mit bestimmten Tags, Kartentypen oder Ebenen."
+      },
+      "order": {
+        "fixed": "So, wie du die Karten im Stapel sortiert hast.",
+        "random": "Bei jedem Durchgang neu gemischt.",
+        "interleaved": "Abwechselnd eine Karte aus jedem Unterstapel.",
+        "due": "Die dringendsten zuerst."
+      },
+      "subdeckMode": {
+        "sequential": "Erst ein Unterstapel ganz, dann der nächste.",
+        "mixed": "Karten aus allen Unterstapeln durcheinander."
+      },
+      "failedHandling": {
+        "endOfRun": "Erst alle Karten einmal, dann eine Runde mit denen, die du nicht wusstest.",
+        "afterNCards": "Die Karte taucht nach ein paar anderen Karten wieder auf.",
+        "learningSteps": "Die Karte kommt nach festen Zeiten wieder, wie in Anki.",
+        "none": "Keine eigene Fehlerrunde. Karten in Lernschritten können am selben Tag trotzdem noch einmal kommen."
+      },
+      "ratingScheme": {
+        "binary": "Zwei Knöpfe, gewusst oder nicht gewusst. Am schnellsten.",
+        "four": "Nochmal, Schwer, Gut und Leicht, wie in Anki.",
+        "confidence5": "Fünf Stufen von Nochmal bis Leicht, wenn du genauer abstufen möchtest."
+      },
+      "autoLinkGlossary": {
+        "first": "Jeder Begriff wird einmal pro Kartenseite markiert.",
+        "all": "Jede Stelle wird markiert."
+      }
     }
   },
   "nav": {
@@ -711,7 +955,7 @@
     "storage": "Speicher",
     "mascot": "Äffchen",
     "more": "Mehr",
-    "presets": "Presets",
+    "presets": "Lernvorlagen",
     "presetsHint": "Lerneinstellungen für Stapel bündeln",
     "errorReport": "Fehlerbericht",
     "errorReportHint": "Fehler ansehen, kopieren oder herunterladen",
@@ -723,7 +967,30 @@
     "impressum": "Impressum",
     "datenschutz": "Datenschutzerklärung",
     "data": "Daten",
-    "dataHint": "Importieren, exportieren und sichern"
+    "dataHint": "Importieren, exportieren und sichern",
+    "reading": {
+      "title": "Lesen",
+      "hint": "Gilt für den Text auf deinen Karten, nur auf diesem Gerät.",
+      "textSize": "Schriftgröße",
+      "lineSpacing": "Zeilenabstand",
+      "size": {
+        "small": "Klein",
+        "normal": "Normal",
+        "large": "Groß",
+        "xlarge": "Sehr groß"
+      },
+      "spacing": {
+        "normal": "Normal",
+        "wide": "Weit",
+        "xwide": "Sehr weit"
+      },
+      "sampleLabel": "So sieht eine Karte aus",
+      "sample": "Das Herz pumpt das Blut durch den Körper. Die rechte Kammer versorgt den Lungenkreislauf, die linke den Körperkreislauf."
+    },
+    "links": "Netz der Verknüpfungen",
+    "linksHint": "Sehen, welche Karten zusammenhängen",
+    "motion": "Animationen",
+    "motionHint": "Bewegung und Konfetti beim Lernen"
   },
   "account": {
     "backToSettings": "Zurück zu den Einstellungen",
@@ -955,6 +1222,13 @@
       "generic": "Das Bild konnte nicht gespeichert werden.",
       "noClipboardImage": "In der Zwischenablage liegt kein Bild.",
       "clipboard": "Die Zwischenablage ist nicht verfügbar."
+    },
+    "tools": "Einfügen in den Text",
+    "pasteImage": "Bild aus der Zwischenablage einfügen",
+    "short": {
+      "insert": "Bild",
+      "camera": "Foto",
+      "paste": "Einfügen"
     }
   },
   "sources": {
@@ -988,7 +1262,21 @@
     "deleteBody": "Die Quelle verschwindet aus der Liste. Kein Beleg verweist darauf.",
     "deleteBodyUsed_one": "Die Quelle verschwindet aus der Liste. {{count}} Karte verweist darauf und zeigt dann „Quelle entfernt“.",
     "deleteBodyUsed_other": "Die Quelle verschwindet aus der Liste. {{count}} Karten verweisen darauf und zeigen dann „Quelle entfernt“.",
-    "deleteConfirm": "Löschen"
+    "deleteConfirm": "Löschen",
+    "review": {
+      "title_one": "{{count}} Karte mit {{short}} als „zu prüfen“ markieren?",
+      "title_other": "{{count}} Karten mit {{short}} als „zu prüfen“ markieren?",
+      "body": "Du hast die Version geändert. Markierte Karten findest du im Kartenbrowser und beim Lernen wieder. Ihr Lernstand bleibt, wie er ist.",
+      "yes": "Markieren",
+      "no": "Nicht markieren",
+      "done_one": "{{count}} Karte ist als „zu prüfen“ markiert.",
+      "done_other": "{{count}} Karten sind als „zu prüfen“ markiert.",
+      "failed": "Die Quelle ist gespeichert, aber nicht alle Karten konnten markiert werden. Im Kartenbrowser kannst du das nachholen.",
+      "show": "Zu prüfende Karten zu {{short}}",
+      "flag": "Zu prüfen",
+      "checked": "Geprüft",
+      "clearFailed": "Das konnte nicht gespeichert werden. Bitte noch einmal versuchen."
+    }
   },
   "glossary": {
     "title": "Glossar",
@@ -1062,7 +1350,8 @@
       "button": "Glossar-Verweis",
       "title": "Glossar-Verweis einfügen",
       "search": "Begriff suchen",
-      "none": "Dazu gibt es keinen Eintrag."
+      "none": "Dazu gibt es keinen Eintrag.",
+      "short": "Glossar"
     }
   },
   "admin": {
@@ -1108,7 +1397,8 @@
     "link": {
       "copy": "Link kopieren",
       "copied": "Link kopiert.",
-      "field": "Link"
+      "field": "Link",
+      "copyFailed": "Kopieren war nicht möglich. Markiere den Link im Feld und kopiere ihn von Hand."
     }
   },
   "legal": {
@@ -1145,13 +1435,14 @@
       "text": "Seit der letzten Sicherung hast du gelernt. Sichere deine Daten, damit nichts verloren geht.",
       "action": "Jetzt sichern",
       "settingLabel": "Erinnern nach (Tagen)",
-      "settingHint": "0 schaltet die Erinnerung aus."
+      "settingHint": "0 schaltet die Erinnerung aus.",
+      "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
     }
   },
   "import": {
     "fallbackGlossary": "Importiert",
     "error": {
-      "unsupported_format": "Dieses Dateiformat kann nicht importiert werden. Erwartet wird eine .apkg-, .colpkg- oder .lernpaket-Datei.",
+      "unsupported_format": "Dieses Dateiformat kann nicht importiert werden. Erwartet wird eine .apkg-, .colpkg-, CrowdAnki-ZIP- oder .lernpaket-Datei.",
       "not_enough_space": "Auf diesem Gerät ist zu wenig Speicherplatz frei. Bitte Platz schaffen und noch einmal versuchen.",
       "unreadable": "Die Datei lässt sich nicht lesen. Bitte noch einmal auswählen.",
       "media_failed": "Bilder oder Audiodateien konnten nicht gespeichert werden.",
@@ -1181,11 +1472,12 @@
       "blocked": "Ein anderes Fenster blockiert die Datenbank. Bitte andere Fenster der App schließen.",
       "conflict": "Die Daten stehen im Widerspruch zu vorhandenen Daten.",
       "network": "Die Verbindung ist ausgefallen.",
-      "unknown": "Der Import ist fehlgeschlagen. Bitte noch einmal versuchen."
+      "unknown": "Der Import ist fehlgeschlagen. Bitte noch einmal versuchen.",
+      "storage_interrupted": "Der Browser hat die Verbindung zum Speicher unterbrochen. Bitte noch einmal versuchen. Was schon übernommen wurde, wird nicht doppelt angelegt."
     },
     "title": "Datei importieren",
     "titleRestore": "Sicherung wiederherstellen",
-    "pickHint": "Wähle eine .apkg-, .colpkg- oder .lernpaket-Datei. Es wird erst etwas gespeichert, wenn du den Import startest.",
+    "pickHint": "Wähle eine .apkg-, .colpkg-, CrowdAnki-ZIP- oder .lernpaket-Datei. Es wird erst etwas gespeichert, wenn du den Import startest.",
     "pickRestoreHint": "Wähle eine Sicherungsdatei mit der Endung .lernpaket.",
     "pickFile": "Datei",
     "analysing": "Datei wird geprüft …",
@@ -1303,7 +1595,7 @@
     "title": "Daten",
     "import": {
       "title": "Importieren",
-      "hint": "Karten aus Anki (.apkg, .colpkg) oder aus einem Lernpaket übernehmen.",
+      "hint": "Karten aus Anki (.apkg, .colpkg, CrowdAnki-ZIP) oder aus einem Lernpaket übernehmen.",
       "open": "Datei importieren",
       "last": "Letzter Import am {{date}}"
     },
@@ -1324,7 +1616,7 @@
     "scopeAll": "Alles",
     "scopeDeck": "Ein Stapel",
     "deck": "Stapel",
-    "deckHint": "Unterstapel kommen mit.",
+    "deckHint": "Unterstapel, Einstellungen und die passenden Glossar-Einträge kommen mit.",
     "withProgress": "Mit Lernstand",
     "withProgressHint": "Der Lernstand der Karten wird mitgegeben. Gut für ein eigenes zweites Gerät.",
     "withoutProgressHint": "Nur Inhalte. Die Person, die das Paket bekommt, fängt neu an.",
@@ -1332,7 +1624,10 @@
     "preparing": "Lernpaket wird vorbereitet …",
     "ready": "Die Datei ist fertig.",
     "done": "Lernpaket erstellt.",
-    "failed": "Das Lernpaket konnte nicht erstellt werden. Bitte noch einmal versuchen."
+    "failed": "Das Lernpaket konnte nicht erstellt werden. Bitte noch einmal versuchen.",
+    "deckTitle": "„{{name}}“ teilen",
+    "deckIntro": "Erstellt eine Datei zum Verschicken, zum Beispiel per AirDrop oder Messenger. Karten, Bilder, Unterstapel, Einstellungen und die passenden Glossar-Einträge kommen mit.",
+    "deckOpen": "Die andere Person öffnet sie in Kartei-Äffchen über Einstellungen, Daten, „Datei importieren“."
   },
   "sync": {
     "title": "Abgleich",
@@ -1353,12 +1648,21 @@
     "pending_other": "{{count}} Änderungen warten auf den Abgleich.",
     "stuck_one": "{{count}} Änderung wird erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
     "stuck_other": "{{count}} Änderungen werden erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
+    "refused_one": "{{count}} Eintrag kann der Server nicht speichern, meist wegen eines unsichtbaren Sonderzeichens. Er bleibt auf diesem Gerät. Alles andere wird abgeglichen.",
+    "refused_other": "{{count}} Einträge kann der Server nicht speichern, meist wegen unsichtbarer Sonderzeichen. Sie bleiben auf diesem Gerät. Alles andere wird abgeglichen.",
     "error": "Der letzte Abgleich ist fehlgeschlagen. Deine Daten auf diesem Gerät sind sicher.",
+    "errorKind": {
+      "network": "Der Server ist gerade nicht erreichbar. Deine Daten auf diesem Gerät sind sicher und werden später übertragen.",
+      "server": "Der Server hat gerade ein Problem. Deine Daten auf diesem Gerät sind sicher und werden später übertragen.",
+      "serverFull": "Der Speicher des Servers ist voll. Deine Daten auf diesem Gerät sind sicher. Bitte sag der Person Bescheid, die den Server betreibt.",
+      "storageFull": "Auf diesem Gerät ist kein Speicherplatz mehr frei. Schaffe Platz, dann läuft der Abgleich weiter."
+    },
     "now": "Jetzt abgleichen",
     "media": {
       "quota": "Der Speicherplatz für Bilder auf dem Server ist voll. Die Bilder bleiben auf diesem Gerät und werden nicht übertragen.",
       "unauthorized": "Bitte melde dich erneut an, damit die Bilder übertragen werden.",
-      "failed": "Einige Bilder konnten nicht auf den Server übertragen werden. Sie bleiben auf diesem Gerät."
+      "failed": "Einige Bilder konnten nicht auf den Server übertragen werden. Sie bleiben auf diesem Gerät.",
+      "deviceFull": "Auf diesem Gerät ist kein Platz mehr für alle Bilder. Fehlende Bilder werden geladen, sobald wieder Platz ist."
     },
     "dataLoss": {
       "title": "Der Server hat Daten verloren",
@@ -1427,7 +1731,8 @@
       "remove": "Verknüpfung zu {{target}} entfernen",
       "pending": "neu",
       "loadFailed": "Die Verknüpfungen konnten nicht geladen werden.",
-      "saveFailed": "Die Karte wurde gespeichert, die Verknüpfungen aber nicht vollständig."
+      "saveFailed": "Die Karte wurde gespeichert, die Verknüpfungen aber nicht vollständig.",
+      "new": "Neue Verknüpfung"
     },
     "linkedFrom": {
       "title": "Verknüpft von",
@@ -1446,6 +1751,26 @@
       "duplicateKey": "Diesen Schlüssel gibt es schon.",
       "labelRequired": "Bitte eine Beschriftung eingeben.",
       "saveFailed": "Die Art konnte nicht gespeichert werden."
+    },
+    "graph": {
+      "title": "Netz der Verknüpfungen",
+      "back": "Zurück zu den Einstellungen",
+      "intro": "Alle Verknüpfungen zwischen deinen Notizen, Stapeln und Tags.",
+      "focusIntro": "Die Nachbarschaft einer Notiz, bis zu zwei Schritte weit.",
+      "showAll": "Alle Verknüpfungen zeigen",
+      "open": "Netz ansehen",
+      "deck": "Stapel",
+      "allDecks": "Alle Stapel",
+      "legend": "Kreis: Notiz, Quadrat: Stapel, Raute: Tag. Tippe auf eine Notiz für die Vorschau.",
+      "picture": "Netz als Bild",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern",
+      "fit": "Ganzes Netz zeigen",
+      "list": "Verknüpfungen als Liste",
+      "empty": "Hier gibt es noch keine Verknüpfungen. Du legst sie im Karten-Editor an.",
+      "limited_one": "{{shown}} Knoten werden gezeigt, {{count}} weiterer ist ausgeblendet. Wähle einen Stapel, um genauer hinzusehen.",
+      "limited_other": "{{shown}} Knoten werden gezeigt, {{count}} weitere sind ausgeblendet. Wähle einen Stapel, um genauer hinzusehen.",
+      "error": "Die Verknüpfungen konnten nicht geladen werden."
     }
   },
   "stats": {
@@ -1527,6 +1852,19 @@
       "learned": "{{learned}} von {{total}} Karten schon gelernt",
       "noCards": "Noch keine Karten im Umfang.",
       "date": "Prüfung am {{date}}"
+    },
+    "load": {
+      "title": "So viel kommt auf dich zu",
+      "hint": "Geschätzte Minuten für die nächsten 30 Tage, wenn du weiter so viele neue Karten beginnst wie eingestellt. Eine grobe Schätzung, kein Versprechen.",
+      "mean": "Im Schnitt etwa {{minutes}} Minuten am Tag.",
+      "empty": "Gerade steht nichts an.",
+      "error": "Die Schätzung konnte nicht berechnet werden.",
+      "due": "Fällige Karten",
+      "new": "Neue Karten und ihre Wiederholungen",
+      "tableCaption": "Geschätzte Minuten pro Tag",
+      "day": "Tag",
+      "warning": "Mit weniger neuen Karten pro Tag bleibt es entspannter. Im Schnitt braucht es sonst mehr Zeit, als du eingeplant hast.",
+      "details": "Zur Schätzung in der Statistik"
     }
   },
   "dayKind": {
@@ -1652,5 +1990,312 @@
       "extend": "5 Minuten länger",
       "continue": "Weiter lernen"
     }
+  },
+  "browser": {
+    "open": "Alle Karten",
+    "title": "Kartenbrowser",
+    "search": "Suchen",
+    "syntax": {
+      "title": "Suchsyntax",
+      "words": "Mehrere Wörter: alle müssen vorkommen",
+      "phrase": "\"genaue Wortfolge\" in Anführungszeichen",
+      "not": "-wort oder -tag:Kardio schließt aus",
+      "tag": "tag:Kardio (auch Untertags wie Kardio::ACS)",
+      "tier": "ebene:kern oder ebene:vertiefung",
+      "type": "typ:basis, lückentext, auswahl, freitext, erklärkarte, bildverdeckung, pfeilkette, steckbrief, zuordnen, merkwort",
+      "deck": "stapel:Name (mit Unterstapeln), bei Leerzeichen stapel:\"Innere Medizin\"",
+      "source": "quelle:Kürzel",
+      "due": "fällig:heute",
+      "state": "ist:neu, lernen, wiederholung, ausgesetzt, zurückgestellt, problemkarte, prüfen"
+    },
+    "problem": {
+      "unknownKey": "„{{token}}“: Diesen Suchbegriff gibt es nicht.",
+      "emptyValue": "„{{token}}“: Nach dem Doppelpunkt fehlt etwas.",
+      "unknownTier": "„{{token}}“: Die Ebene ist kern oder vertiefung.",
+      "unknownState": "„{{token}}“: Diesen Status gibt es nicht.",
+      "unknownDue": "„{{token}}“: Bei fällig geht nur heute.",
+      "unterminatedQuote": "„{{token}}“: Das zweite Anführungszeichen fehlt."
+    },
+    "filter": {
+      "deck": "Stapel",
+      "type": "Typ",
+      "tier": "Ebene",
+      "status": "Status",
+      "all": "Alle"
+    },
+    "state": {
+      "due": "Heute fällig",
+      "new": "Neu",
+      "learning": "Lernen",
+      "review": "Wiederholung",
+      "suspended": "Ausgesetzt",
+      "buried": "Zurückgestellt",
+      "leech": "Problemkarte",
+      "flagged": "Zu prüfen"
+    },
+    "due": {
+      "none": "noch nicht gelernt",
+      "today": "heute fällig",
+      "on": "fällig am {{date}}"
+    },
+    "count_one": "{{count}} Karte",
+    "count_other": "{{count}} Karten",
+    "selected_one": "{{count}} ausgewählt",
+    "selected_other": "{{count}} ausgewählt",
+    "selectAll_one": "Den Treffer auswählen",
+    "selectAll_other": "Alle {{count}} Treffer auswählen",
+    "selectNone": "Auswahl aufheben",
+    "select": "{{name}} auswählen",
+    "cardOfNote": "{{summary}} (Karte {{index}})",
+    "unknownType": "Unbekannter Typ „{{type}}“",
+    "empty": "Keine Karte passt zur Suche.",
+    "more_one": "Noch {{count}} Karte anzeigen",
+    "more_other": "Noch {{count}} Karten anzeigen",
+    "loadError": "Die Karten konnten nicht geladen werden.",
+    "actions": "Sammelaktionen",
+    "noteHint": "Verschieben, Tags und Löschen wirken auf die ganze Notiz, also auch auf ihre übrigen Karten.",
+    "moveTarget": "Zielstapel",
+    "chooseDeck": "Stapel wählen",
+    "tags": "Tags (mit Komma trennen)",
+    "action": {
+      "move": "Verschieben",
+      "addTag": "Tag hinzufügen",
+      "removeTag": "Tag entfernen",
+      "suspend": "Aussetzen",
+      "resume": "Wieder aufnehmen",
+      "bury": "Bis morgen zurückstellen",
+      "flag": "Als „zu prüfen“ markieren",
+      "unflag": "Markierung entfernen",
+      "reset": "Lernstand zurücksetzen",
+      "delete": "Löschen"
+    },
+    "confirm": {
+      "resetTitle_one": "Lernstand von {{count}} Karte zurücksetzen?",
+      "resetTitle_other": "Lernstand von {{count}} Karten zurücksetzen?",
+      "resetBody": "Die Karten gelten wieder als neu. Die bisherigen Antworten bleiben in der Statistik.",
+      "reset": "Zurücksetzen",
+      "deleteTitle_one": "{{count}} Notiz löschen?",
+      "deleteTitle_other": "{{count}} Notizen löschen?",
+      "deleteBody_one": "Dabei wird {{count}} Karte gelöscht.",
+      "deleteBody_other": "Dabei werden {{count}} Karten gelöscht.",
+      "delete": "Endgültig löschen"
+    },
+    "busy": "Änderungen werden gespeichert …",
+    "result": {
+      "cards_one": "{{count}} Karte geändert.",
+      "cards_other": "{{count}} Karten geändert.",
+      "notes_one": "{{count}} Notiz geändert.",
+      "notes_other": "{{count}} Notizen geändert.",
+      "failed_cards": "Die Aktion wurde abgebrochen. Schon gespeichert: {{done}} von {{total}} Karten.",
+      "failed_notes": "Die Aktion wurde abgebrochen. Schon gespeichert: {{done}} von {{total}} Notizen.",
+      "skipped_cards_one": "{{count}} Karte wurde übersprungen, weil es sie nicht mehr gibt.",
+      "skipped_cards_other": "{{count}} Karten wurden übersprungen, weil es sie nicht mehr gibt.",
+      "skipped_notes_one": "{{count}} Notiz wurde übersprungen und bleibt unverändert (neuere App-Version, unbekannter Typ oder nicht lesbar).",
+      "skipped_notes_other": "{{count}} Notizen wurden übersprungen und bleiben unverändert (neuere App-Version, unbekannter Typ oder nicht lesbar)."
+    }
+  },
+  "csv": {
+    "cardTitle": "CSV-Liste",
+    "cardHint": "Einfache Listen aus Excel oder Numbers als Karten übernehmen.",
+    "open": "CSV importieren",
+    "title": "CSV importieren",
+    "pickHint": "Wähle eine CSV- oder Textdatei mit einer Karte pro Zeile. Es wird noch nichts gespeichert.",
+    "pickFile": "CSV-Datei",
+    "header": "Erste Zeile ist eine Kopfzeile",
+    "preview_one": "Vorschau, {{count}} Zeile",
+    "preview_other": "Vorschau, {{count}} Zeilen",
+    "column": "Spalte {{number}}",
+    "mapping": "Spalten zuordnen",
+    "ignore": "Nicht übernehmen",
+    "target": {
+      "front": "Vorderseite",
+      "back": "Rückseite",
+      "tags": "Tags",
+      "extra": "Zusatzinfo",
+      "tier": "Ebene (Kern oder Vertiefung)",
+      "externalId": "Externe ID"
+    },
+    "idHint": "Mit einer ID-Spalte kannst du die Liste später korrigieren und erneut importieren. Ohne ID erkennt die App eine Karte an ihrer Vorderseite.",
+    "deck": "Zielstapel",
+    "newDeck": "Neuer Stapel",
+    "deckName": "Name des neuen Stapels",
+    "start_one": "{{count}} Karte importieren",
+    "start_other": "{{count}} Karten importieren",
+    "running": "Wird importiert …",
+    "close": "Fertig",
+    "report": {
+      "created": "Neu angelegt",
+      "updated": "Aktualisiert",
+      "unchanged": "Unverändert",
+      "skippedDeleted": "Gelöschte bleiben gelöscht"
+    },
+    "issuesTitle_one": "{{count}} Hinweis zu Zeilen",
+    "issuesTitle_other": "{{count}} Hinweise zu Zeilen",
+    "issueLine": "Zeile {{line}}: {{text}}",
+    "moreIssues_one": "{{count}} weiterer Hinweis",
+    "moreIssues_other": "{{count}} weitere Hinweise",
+    "issue": {
+      "unterminatedQuote": "Ein Anführungszeichen wird nicht geschlossen. Die Zeile fehlt.",
+      "textAfterQuote": "Nach dem schließenden Anführungszeichen steht noch Text. Die Zeile fehlt.",
+      "emptyFront": "Die Vorderseite ist leer. Die Zeile wird nicht importiert.",
+      "duplicate": "Diese Karte kommt in der Datei schon vor. Die Zeile wird nicht importiert.",
+      "unknownTier": "Unbekannte Ebene. Erlaubt sind Kern und Vertiefung, die Ebene wird nicht geändert.",
+      "otherType": "Unter dieser ID gibt es schon eine Karte eines anderen Typs. Sie bleibt unverändert.",
+      "invalidId": "Die ID ist zu lang. Die Zeile wird nicht importiert."
+    },
+    "error": {
+      "tooLarge": "Die Datei ist zu groß (höchstens 5 MB).",
+      "unreadable": "Die Datei lässt sich nicht lesen. Bitte noch einmal auswählen.",
+      "empty": "Die Datei enthält keine Zeilen.",
+      "failed": "Der Import ist fehlgeschlagen. Bitte noch einmal versuchen."
+    }
+  },
+  "ankiExport": {
+    "cardTitle": "Für Anki",
+    "cardHint": "Stapel als Anki-Paket (.apkg) oder im CrowdAnki-Format exportieren, damit du jederzeit zurück zu Anki kannst.",
+    "open": "Für Anki exportieren",
+    "title": "Für Anki exportieren",
+    "scope": "Was soll hinein?",
+    "scopeAll": "Alle Stapel",
+    "format": "Format",
+    "formatApkg": "Anki-Paket (.apkg)",
+    "formatCrowdAnki": "CrowdAnki (ZIP)",
+    "crowdAnkiHint": "Ein Ordner mit Textdatei und Medien zum gemeinsamen Pflegen. Er enthält nie einen Lernstand.",
+    "withProgress": "Mit Lernstand",
+    "withProgressHint": "Fälligkeiten und Bewertungen werden mitgegeben. Beim Import in Anki den Lernfortschritt mit einschließen.",
+    "withoutProgressHint": "Nur Inhalte. In Anki sind alle Karten neu.",
+    "start": "Erstellen",
+    "running": "Export wird vorbereitet …",
+    "ready": "Die Datei ist fertig.",
+    "done": "Export erstellt.",
+    "failed": "Der Export ist fehlgeschlagen. Bitte noch einmal versuchen.",
+    "license": {
+      "title": "Enthält Inhalte mit Lizenzangabe",
+      "body": "Notizen: {{notes}}, Quellen: {{sources}}, Medien: {{media}}. Prüfe, ob du sie weitergeben darfst, zum Beispiel bei „nur Eigengebrauch“.",
+      "confirm": "Trotzdem exportieren"
+    },
+    "report": {
+      "notes_one": "{{count}} Notiz",
+      "notes_other": "{{count}} Notizen",
+      "cards_one": "{{count}} Karte",
+      "cards_other": "{{count}} Karten",
+      "asBasic_one": "{{count}} Notiz eines anderen Kartentyps steht als einfache Karte im Paket.",
+      "asBasic_other": "{{count}} Notizen anderer Kartentypen stehen als einfache Karten im Paket.",
+      "missingMedia_one": "{{count}} Medium fehlt auf diesem Gerät und ist nicht dabei.",
+      "missingMedia_other": "{{count}} Medien fehlen auf diesem Gerät und sind nicht dabei."
+    },
+    "label": {
+      "sources": "Quellen",
+      "page": "S.",
+      "annotation": "Anmerkung",
+      "keywords": "Stichworte",
+      "imageMissing": "Bild fehlt",
+      "audioMissing": "Audio fehlt"
+    }
+  },
+  "mockExam": {
+    "title": "Probeklausur",
+    "entry": "Probeklausur",
+    "forExam": "Probeklausur dazu",
+    "toExams": "Zu den Prüfungen",
+    "leave": "Die Probeklausur ist noch nicht fertig gespeichert. Wirklich verlassen? Deine Antworten gehen dann verloren.",
+    "setup": {
+      "intro": "Übe in Ruhe wie in der Klausur. Aufgelöst wird erst am Ende.",
+      "scope": "Umfang",
+      "source": {
+        "deck": "Ein Stapel (mit Unterstapeln)",
+        "exam": "Eine Prüfung"
+      },
+      "deck": "Stapel",
+      "exam": "Prüfung",
+      "types": "Fragenarten",
+      "available_one": "{{count}} passende Frage",
+      "available_other": "{{count}} passende Fragen",
+      "count": "Anzahl der Fragen",
+      "limit": "Zeitlimit in Minuten",
+      "limitHint": "Leer lassen für ohne Zeitlimit.",
+      "counts": "Zählt für die Planung",
+      "countsHint": "Aus: Deine Lernplanung bleibt, wie sie ist. Unbeantwortete Fragen zählen nie.",
+      "start": "Probeklausur starten",
+      "invalid": {
+        "count": "Bitte gib eine Anzahl ab 1 ein.",
+        "limit": "Bitte gib 1 bis 600 Minuten ein oder lass das Feld leer.",
+        "empty": "Dazu gibt es noch keine passenden Karten. Wähle einen anderen Umfang oder weitere Fragenarten."
+      }
+    },
+    "run": {
+      "progress": "Frage {{position}} von {{total}}",
+      "progressLabel": "Beantwortete Fragen",
+      "timeLeft_one": "Noch {{count}} Minute",
+      "timeLeft_other": "Noch {{count}} Minuten",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "submit": "Abgeben",
+      "choose": "Bitte wählen",
+      "openTitle_one": "Noch {{count}} Frage offen",
+      "openTitle_other": "Noch {{count}} Fragen offen",
+      "openBody": "Du kannst noch einmal hineinschauen oder so abgeben.",
+      "back": "Weiter beantworten",
+      "submitAnyway": "Trotzdem abgeben"
+    },
+    "assess": {
+      "intro": "Vergleiche deine Antworten mit den Musterlösungen und schätze dich ehrlich ein.",
+      "known": "Gewusst",
+      "notYet": "Noch nicht",
+      "open_one": "Noch {{count}} Antwort einzuschätzen",
+      "open_other": "Noch {{count}} Antworten einzuschätzen",
+      "finish": "Auswertung ansehen"
+    },
+    "result": {
+      "percent": "{{percent}} %",
+      "tally_one": "{{correct}} von {{count}} Frage richtig",
+      "tally_other": "{{correct}} von {{count}} Fragen richtig",
+      "cheer": {
+        "great": "Stark, das sitzt richtig gut.",
+        "good": "Gute Basis, den Rest holst du dir.",
+        "start": "Jetzt weißt du, wo sich das Üben lohnt. Dafür ist die Probe da."
+      },
+      "savedCounted": "Gespeichert. Die Antworten zählen für deine Planung.",
+      "savedNotCounted": "Gespeichert. Deine Planung bleibt unverändert.",
+      "saveFailed": "Die Ergebnisse konnten noch nicht gespeichert werden.",
+      "retry": "Erneut speichern",
+      "byDeck": "Nach Stapel",
+      "deckLine": "{{name}}: {{correct}} von {{total}} ({{percent}} %)",
+      "toPractise": "Das lohnt sich noch zu üben",
+      "practise": "Falsche jetzt üben",
+      "solution": "Lösung",
+      "again": "Neue Probeklausur"
+    }
+  },
+  "scratchPad": {
+    "title": "Kritzelblock",
+    "canvas": "Zeichenfläche zum Mitschreiben, wird nicht gespeichert",
+    "undo": "Strich zurück",
+    "clear": "Leeren"
+  },
+  "pair": {
+    "menu": "Zu zweit abfragen",
+    "title": "Zu zweit: {{name}}",
+    "back": "Zurück zum Lernen",
+    "intro": "Eine Person hält das Gerät und fragt, die andere antwortet laut. Dein Lernstand bleibt unverändert.",
+    "known": "Gewusst",
+    "unknown": "Nicht gewusst",
+    "next": "Weiter",
+    "swapEvery": "Rollen tauschen",
+    "swapNever": "nie",
+    "swapCards_one": "nach {{count}} Karte",
+    "swapCards_other": "alle {{count}} Karten",
+    "swap": "Rollentausch: Gib das Gerät weiter.",
+    "doneTitle": "Durchgefragt!",
+    "result": "Gewusst: {{known}} · Nicht gewusst: {{unknown}} · Übersprungen: {{skipped}}",
+    "notSaved": "Nichts davon wurde im Lernstand gespeichert.",
+    "again": "Noch eine Runde",
+    "empty": "Hier gibt es noch keine Karten zum Abfragen."
+  },
+  "appError": {
+    "background": "Im Hintergrund ist ein Fehler aufgetreten. Falls etwas nicht reagiert, lade die Seite neu.",
+    "startTitle": "Die App konnte nicht starten",
+    "startBody": "Deine Karten auf diesem Gerät sind nicht betroffen. Lade die Seite neu. Hilft das nicht, schließe alle Tabs der App und öffne sie erneut.",
+    "dismiss": "Schließen"
   }
 }

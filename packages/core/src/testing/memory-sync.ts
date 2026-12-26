@@ -382,7 +382,11 @@ export function createMemorySync(host: MemorySyncHost): {
     },
     ensureQueued: (keys) => {
       for (const k of keys) {
-        if (k.t === 'reviewLogs' || outbox.has(key(k.t, k.id))) continue;
+        if (outbox.has(key(k.t, k.id))) continue;
+        if (k.t === 'reviewLogs') {
+          if (host.logs.has(k.id)) enqueue(k.t, k.id, []);
+          continue;
+        }
         const rec = host.get(k.t, k.id);
         if (!rec) continue;
         enqueue(k.t, k.id, Object.keys(recordClocks(k.t, rec)));

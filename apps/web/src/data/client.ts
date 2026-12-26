@@ -1,4 +1,6 @@
 import type { ExportCounts, ExportProgress } from '@kartei/format';
+import { KarteiError, type ErrorCode } from '@kartei/core';
+import { logWorkerError } from '../errors/logAction';
 import type { ExportJob, ExportResponse } from './protocol';
 
 /** Export failed in the worker; `code` is a `KarteiError` code (no content). */
@@ -8,6 +10,10 @@ export class ExportFailedError extends Error {
     this.name = 'ExportFailedError';
   }
 }
+
+/** The failure as the error model knows it, so the view can say why (full storage, ...). */
+export const exportError = (e: unknown): unknown =>
+  e instanceof ExportFailedError ? new KarteiError(e.code as ErrorCode, e.message) : e;
 
 export interface ExportResult {
   blob: Blob;
@@ -47,10 +53,12 @@ export const runExportInWorker: ExportRunner = (job, onProgress, signal) =>
         resolve({ blob: msg.blob, counts: msg.counts });
       } else {
         finish();
+        logWorkerError('export', msg.code, msg.detail);
         reject(new ExportFailedError(msg.code));
       }
     };
-    worker.onerror = () => {
+    // Without `onmessageerror` an answer that cannot be read would leave the export hanging.
+    worker.onerror = worker.onmessageerror = () => {
       finish();
       reject(new ExportFailedError('unknown'));
     };

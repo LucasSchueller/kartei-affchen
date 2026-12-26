@@ -98,9 +98,11 @@ export function ChoiceEditor({ fields, onChange, issues }: EditorProps<ChoiceFie
           onValue={(value) => onChange({ ...fields, question: value })}
         />
         {issueText('question')}
-        <div role="group" aria-label={t('cardTypes.choice.preview')} className="ka-notice p-2">
-          <MarkdownPreview source={fields.question} />
-        </div>
+        {fields.question.trim() !== '' && (
+          <div role="group" aria-label={t('cardTypes.choice.preview')} className="ka-notice p-2">
+            <MarkdownPreview source={fields.question} />
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">

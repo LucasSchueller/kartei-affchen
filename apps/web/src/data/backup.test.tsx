@@ -61,6 +61,16 @@ describe('shareOrDownload (ADR 0016 section 6)', () => {
     expect(await shareOrDownload(blob, 'a', fail('AbortError'))).toBe('cancelled');
     expect(await shareOrDownload(blob, 'a', fail('NotAllowedError'))).toBe('needsGesture');
   });
+
+  it('downloads when the share sheet itself is broken', async () => {
+    const e = env({
+      prefersShare: true,
+      canShare: () => true,
+      share: () => Promise.reject(new DOMException('x', 'DataError')),
+    });
+    expect(await shareOrDownload(blob, 'a', e)).toBe('downloaded');
+    expect(e.download).toHaveBeenCalled();
+  });
 });
 
 async function renderSection(store: KarteiStore, runExport: ExportRunner, shareEnv: ShareEnv) {
@@ -125,8 +135,22 @@ describe('BackupSection', () => {
     const store = createMemoryStore();
     await renderSection(store, () => Promise.reject(new ExportFailedError('storage_quota')), env());
     await userEvent.click(await screen.findByRole('button', { name: 'Jetzt sichern' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Die Sicherung ist fehlgeschlagen');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Die Sicherung ist fehlgeschlagen.*kein Speicherplatz/,
+    );
     expect(await store.settings.getLastBackupAt()).toBeNull();
+  });
+
+  it('does not call a saved backup failed because its date could not be stored', async () => {
+    const store = createMemoryStore();
+    store.settings.setLastBackupAt = () => Promise.reject(new Error('full'));
+    await renderSection(
+      store,
+      () => Promise.resolve({ blob: new Blob(['PK']), counts: COUNTS }),
+      env(),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Jetzt sichern' }));
+    expect(await screen.findByText('Sicherung erstellt.')).toBeVisible();
   });
 
   it('cancelling stops the export without an error', async () => {

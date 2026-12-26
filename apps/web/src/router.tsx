@@ -11,18 +11,26 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, TabBar } from '@kartei/ui';
+import { GraphPage } from './links/GraphPage';
+import { BrowserPage } from './browser/BrowserPage';
+import { validateBrowserSearch } from './browser/search';
 import { DataPage } from './data/DataPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { DeckPage } from './decks/DeckPage';
+import { ErrorPanel } from './errors/ErrorPanel';
+import { setLastError } from './errors/lastError';
+import { logger } from './errors/logger';
 import { withBoundary } from './errors/withBoundary';
 import { ErrorReportPage } from './errors/ErrorReportView';
 import { DecksPage } from './decks/DecksPage';
 import { EditNotePage, NewNotePage } from './notes/NoteEditorPage';
 import { PresetPage } from './presets/PresetPage';
 import { PresetsPage } from './presets/PresetsPage';
+import { PairPage } from './study/PairPage';
 import { StudyPage } from './study/StudyPage';
 import { PlanningPage } from './planning/PlanningPage';
 import { ExamsPage } from './exams/ExamsPage';
+import { MockExamPage } from './exams/MockExamPage';
 import { SourcesPage } from './sources/SourcesPage';
 import { GlossariesPage } from './glossary/GlossariesPage';
 import { GlossaryPage } from './glossary/GlossaryPage';
@@ -103,7 +111,16 @@ const decksRoute = createRoute({
 const deckRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/decks/$deckId',
+  validateSearch: (search: Record<string, unknown>): { tab?: 'einstellungen' } =>
+    search['tab'] === 'einstellungen' ? { tab: 'einstellungen' } : {},
   component: bounded.DeckPage,
+});
+
+const browserRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/karten',
+  validateSearch: validateBrowserSearch,
+  component: withBoundary('decks', BrowserPage),
 });
 
 const newNoteRoute = createRoute({
@@ -127,8 +144,8 @@ const studyRoute = createRoute({
     ...(search['selection'] === 'all' || search['selection'] === 'mistakes'
       ? { selection: search['selection'] }
       : {}),
-    // Card list of a planned session, `exam:` or `prework:` plus id or date (ADR 0019 sections 5 and 6).
-    ...(typeof search['list'] === 'string' && /^(exam|prework):[\w-]+$/.test(search['list'])
+    // Card list of a planned session, `exam:`, `prework:` or `mock:` plus id or date (ADR 0019 sections 5 and 6).
+    ...(typeof search['list'] === 'string' && /^(exam|prework|mock):[\w-]+$/.test(search['list'])
       ? { list: search['list'] }
       : {}),
   }),
@@ -180,13 +197,13 @@ const glossaryRoute = createRoute({
 const presetsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets',
-  component: PresetsPage,
+  component: withBoundary('presets', PresetsPage),
 });
 
 const presetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets/$presetId',
-  component: PresetPage,
+  component: withBoundary('presets', PresetPage),
 });
 
 const planningRoute = createRoute({
@@ -199,6 +216,28 @@ const examsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/pruefungen',
   component: withBoundary('exams', ExamsPage),
+});
+
+const pairRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/zu-zweit/$deckId',
+  component: withBoundary('study', PairPage),
+});
+
+const mockExamRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/probeklausur',
+  validateSearch: (search: Record<string, unknown>): { pruefung?: string } =>
+    typeof search['pruefung'] === 'string' ? { pruefung: search['pruefung'] } : {},
+  component: withBoundary('exams', MockExamPage),
+});
+
+const graphRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/verknuepfungen',
+  validateSearch: (search: Record<string, unknown>): { notiz?: string } =>
+    typeof search['notiz'] === 'string' && search['notiz'] !== '' ? { notiz: search['notiz'] } : {},
+  component: withBoundary('links', GraphPage),
 });
 
 const accountRoutes = (
@@ -251,6 +290,7 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   decksRoute,
   deckRoute,
+  browserRoute,
   newNoteRoute,
   editNoteRoute,
   studyRoute,
@@ -264,11 +304,23 @@ const routeTree = rootRoute.addChildren([
   presetRoute,
   planningRoute,
   examsRoute,
+  mockExamRoute,
+  pairRoute,
+  graphRoute,
 ]);
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */
 export function createAppRouter(history?: RouterHistory) {
-  return createRouter({ routeTree, ...(history ? { history } : {}) });
+  return createRouter({
+    routeTree,
+    // Whatever escapes the boundaries of the areas (the layout, a guard, a route parameter).
+    defaultErrorComponent: ({ error, reset }) => <ErrorPanel error={error} onRetry={reset} />,
+    defaultOnCatch: (err) => {
+      setLastError(err);
+      logger.error('route failed', { err });
+    },
+    ...(history ? { history } : {}),
+  });
 }
 
 declare module '@tanstack/react-router' {

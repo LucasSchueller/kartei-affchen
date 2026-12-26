@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createAuthApi, type AuthUser, type FetchLike } from './api';
+import { createAuthApi, isOutage, type AuthUser, type FetchLike } from './api';
 import { AccountContext, type AccountState } from './context';
 import { clearCopy, markAccountsKnown, readAccountsKnown, readCopy, writeCopy } from './storage';
 
@@ -24,7 +24,9 @@ export function AccountProvider({
     if (!readAccountsKnown()) {
       const probe = await api.health();
       if (mine !== generation.current) return;
-      const noAccounts = probe.ok ? probe.data.accounts !== true : probe.kind === 'http';
+      const noAccounts = probe.ok
+        ? probe.data.accounts !== true
+        : probe.kind === 'http' && !isOutage(probe);
       if (noAccounts) {
         clearCopy();
         setState({ status: 'signedOut', server: null, reason: 'unconfigured' });
@@ -53,7 +55,10 @@ export function AccountProvider({
       setState({ status: 'signedOut', server: null });
     } else if (
       result.kind === 'http' &&
-      (result.error === 'auth_unconfigured' || result.status === 404)
+      (result.error === 'auth_unconfigured' || result.status === 404) &&
+      // Known account: a 200 page (Wi-Fi portal) or a bare 404 (proxy during an update) does not
+      // come from our server, so it says nothing about the session.
+      !(copy && (result.status === 200 || result.error === 'unknown'))
     ) {
       clearCopy();
       setState({ status: 'signedOut', server: null, reason: 'unconfigured' });

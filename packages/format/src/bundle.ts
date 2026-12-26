@@ -65,6 +65,11 @@ export type BundleLog = OmitKnown<ReviewLog, 'fsrsBefore' | 'fsrsAfter' | 'sched
 export interface BundleNote {
   note: NoteInput;
   update: UpdateRule;
+  /**
+   * This note is one part (one card) of a note our own export had to split (ADR 0021). It is left
+   * out if that note is still here in its original form.
+   */
+  partOf?: Id;
   /** Only with progress; otherwise cards come from the card type. */
   cards?: BundleCard[];
   logs?: BundleLog[];

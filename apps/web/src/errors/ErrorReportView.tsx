@@ -31,7 +31,10 @@ export function ErrorReportView({ error }: { error?: unknown }) {
 
   const copy = (): void => {
     if (json === null) return;
-    navigator.clipboard.writeText(json).then(
+    // Without a secure context there is no clipboard at all.
+    const clipboard = navigator.clipboard as Clipboard | undefined;
+    if (!clipboard) return setNotice('copyFailed');
+    clipboard.writeText(json).then(
       () => setNotice('copied'),
       () => setNotice('copyFailed'),
     );

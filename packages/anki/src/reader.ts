@@ -36,7 +36,7 @@ const sqlCache = new WeakMap<object, Promise<SqlJsStatic>>();
  * the same options object every time share one WASM instance, and different options (for example
  * another `locateFile`) are honoured instead of being ignored.
  */
-function loadSql(options: ReadOptions['sqlJs']): Promise<SqlJsStatic> {
+export function loadSql(options: ReadOptions['sqlJs']): Promise<SqlJsStatic> {
   const key = options ?? KEY_DEFAULT;
   let p = sqlCache.get(key);
   if (!p) {
@@ -98,7 +98,7 @@ function unzstd(data: Uint8Array, what: string, maxBytes: number): Uint8Array {
 }
 
 /** Extracts the named zip entries, enforcing the per-entry size limit before inflating. */
-function extract(
+export function extract(
   zip: Uint8Array,
   wanted: string[],
   limits: Required<ReadLimits>,

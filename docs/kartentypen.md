@@ -76,6 +76,51 @@ Felder (Version 1): `{ question, kind: 'single' | 'multiple', negated, shuffle, 
 
 Symbol: `listChecks`.
 
+## Pfeilkette (`sequence`)
+
+Felder (Version 1): `{ prompt: string; steps: [{ id, text }]; arrows: boolean }`. `steps` steht in der richtigen Reihenfolge, `arrows` (Standard `true`) zeigt Pfeile zwischen den Schritten. Genau eine Karte mit dem Schlüssel `q`; Schritte hinzufügen, ändern oder umsortieren lässt den Lernstand unberührt. Schritt-IDs werden nie neu vergeben.
+
+* `orderSteps(fields, rng)`: gemischte Reihenfolge für die Lernansicht, nie schon die richtige, sobald mindestens zwei Texte verschieden sind. Sortiert wird per Ziehen oder mit den Knöpfen hoch und runter.
+* `grade`: `response` ist `{ order: string[] }` (Schritt-IDs). `pass` nur, wenn jede Position stimmt; textgleiche Schritte sind austauschbar (Vergleich ohne Rand-Leerzeichen). `detail` enthält `order`, `wrong` (Positionen ab 0) und `invalid`. Nur eine Empfehlung.
+* `faces`: Vorderseite ist die Aufgabe mit den Schritten alphabetisch (umgekehrt, falls das die Lösung wäre), Rückseite die nummerierte Liste.
+* `validate` (`cardTypes.sequence.validation.*`): `promptEmpty`, `tooFewSteps` (weniger als zwei), `allSame`, `stepEmpty` (Pfad `steps.<i>.text`).
+
+Symbol: `listOrdered`.
+
+## Steckbrief (`table`)
+
+Felder (Version 1): `{ title: string; rows: [{ id, label, value }]; mode: 'explore' | 'perRow' }`, `mode` Standard `explore`. Zeilen-IDs werden nie neu vergeben.
+
+| Modus | Schlüssel | `ordinal` | Karte |
+| --- | --- | --- | --- |
+| `explore` | `all` | 1 | alle Werte verdeckt |
+| `perRow` | `r:<Zeilen-ID>` je Zeile | Index + 1 | nur der Wert dieser Zeile verdeckt, die anderen Zeilen sichtbar |
+
+Im Modus `explore` verhält sich die Karte wie „Erkunden“ der Bildverdeckung (derselbe Reducer `explore.ts`): Zeile antippen deckt auf, nochmal antippen markiert „nicht gewusst“ (Empfehlung „Nochmal“). Die Markierungen landen in `ReviewLog.failedSubItems`, beim nächsten Mal sind diese Zeilen dezent hervorgehoben. `subItems` liefert die Zeilen nur für die Karte `all`.
+
+`faces`: bei `all` vorne die Merkmale, hinten Merkmale mit Werten; bei `r:<ID>` vorne die Tabelle mit `?` in der gefragten Zeile. `validate` (`cardTypes.table.validation.*`): `titleEmpty`, `noRows`, `labelEmpty` (Pfad `rows.<i>.label`), `valueEmpty` (Pfad `rows.<i>.value`).
+
+Symbol: `table`.
+
+## Merkwort (`mnemonic`)
+
+Felder (Version 1): `{ word: string; prompt: string; letters: [{ id, letter, meaning }] }`, `prompt` darf leer sein. Genau eine Karte mit dem Schlüssel `all`. Buchstaben-IDs werden nie neu vergeben.
+
+Die Lernansicht deckt Buchstabe für Buchstabe auf; Markieren, Empfehlung, `failedSubItems` und die Hervorhebung vom letzten Mal wie beim Steckbrief im Modus `explore`. `subItems` liefert die Buchstaben. `faces`: vorne Wort, Frage und Buchstaben, hinten Buchstaben mit Bedeutung. `validate` (`cardTypes.mnemonic.validation.*`): `wordEmpty`, `noLetters`, `letterEmpty` (Pfad `letters.<i>.letter`), `meaningEmpty` (Pfad `letters.<i>.meaning`).
+
+Symbol: `caseSensitive`.
+
+## Zuordnen (`match`)
+
+Felder (Version 1): `{ prompt: string; pairs: [{ id, left, right }] }`. Genau eine Karte mit dem Schlüssel `q`. Paar-IDs werden nie neu vergeben.
+
+* `orderRights(fields, rng)`: Reihenfolge der rechten Spalte, nie deckungsgleich mit der linken, sobald die rechten Texte verschieden sind. Zugeordnet wird durch Antippen links, dann rechts (auch per Tastatur); jede Zuordnung lässt sich lösen, eine schon vergebene Antwort wandert mit.
+* `grade`: `response` ist `{ pairs: { <Paar-ID links>: <Paar-ID der gewählten rechten Seite> } }`. `pass` nur, wenn alle Paare stimmen; gleiche rechte Texte sind austauschbar. `detail` enthält `wrong` (linke Paar-IDs, auch nicht zugeordnete) und `invalid`.
+* `faces`: vorne Aufgabe, linke Einträge und die rechten sortiert, hinten die Paare.
+* `validate` (`cardTypes.match.validation.*`): `promptEmpty`, `tooFewPairs` (weniger als zwei), `leftEmpty`, `rightEmpty` (Pfade `pairs.<i>.left` bzw. `right`).
+
+Symbol: `arrowLeftRight`.
+
 ## Beispiele (Feldwerte, auch für die Projekt-Pipeline)
 
 Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüssel der Karten erzeugt die App aus den Feldern, die Pipeline liefert keine Karten-IDs.
@@ -87,6 +132,14 @@ Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüsse
   "options": [ { "id": "a", "text": "Aorta", "correct": true, "explanation": "Größte Arterie." }, { "id": "b", "text": "Vene", "correct": false } ] } }
 { "type": "image-occlusion", "typeVersion": 1, "fields": { "image": { "mediaId": "<UUID>", "width": 800, "height": 600 }, "mode": "explore",
   "masks": [ { "id": "m1", "shape": "rect", "x": 0.1, "y": 0.2, "w": 0.2, "h": 0.1, "answer": "Aorta" } ] } }
+{ "type": "sequence", "typeVersion": 1, "fields": { "prompt": "Vom Samen zur Frucht", "arrows": true,
+  "steps": [ { "id": "s1", "text": "Keimung" }, { "id": "s2", "text": "Blüte" }, { "id": "s3", "text": "Frucht" } ] } }
+{ "type": "table", "typeVersion": 1, "fields": { "title": "Der Mars", "mode": "explore",
+  "rows": [ { "id": "r1", "label": "Farbe", "value": "rot" }, { "id": "r2", "label": "Monde", "value": "zwei" } ] } }
+{ "type": "mnemonic", "typeVersion": 1, "fields": { "word": "NOSW", "prompt": "Himmelsrichtungen im Uhrzeigersinn",
+  "letters": [ { "id": "l1", "letter": "N", "meaning": "Norden" }, { "id": "l2", "letter": "O", "meaning": "Osten" } ] } }
+{ "type": "match", "typeVersion": 1, "fields": { "prompt": "Welches Tier macht welches Geräusch?",
+  "pairs": [ { "id": "p1", "left": "Katze", "right": "miau" }, { "id": "p2", "left": "Hund", "right": "wuff" } ] } }
 ```
 
 Bilder liegen im Paket unter `media/`, die Medien-ID folgt der Regel aus `docs/lokale-datenbank.md`. Belege (`sources` an der Notiz) verweisen auf Quellen des Pakets.

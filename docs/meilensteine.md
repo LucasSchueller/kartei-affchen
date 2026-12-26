@@ -214,10 +214,14 @@ Plan und Aufträge: [`docs/plan/m8.md`](plan/m8.md). Nutzerdoku: [`docs/lernfunk
 
 ## M9 · iOS-App (v0.3)
 
+Vorgezogen (2026-12-25): Pfeilketten- und Steckbrief-Karten, Kritzelblock, Anki-Export, Leech-Hinweise.
+
 Voraussetzung: Apple-Entwicklerkonto (Lucas).
 
 Aufgaben: Capacitor-Hülle, natives SQLite hinter der Repository-Schnittstelle, lokale Erinnerungen, Passkeys mit Associated Domains, Kritzelblock mit Pencil, Pfeilketten- und Steckbrief-Karten, Sprachaufnahme, Anki-Export, Leech-Hinweise, „Mit Apple anmelden“, Verteilung über TestFlight.
 
 ## M10 · Teilen und Ausbau (v1.0)
+
+Vorgezogen (2026-12-25): CrowdAnki, Probeklausur, Netzansicht der Verknüpfungen, einzelne Stapel als Datei teilen.
 
 Aufgaben: Abo-Stapel mit Aktualisierung, CrowdAnki-Import und -Export, Probeklausur, Lernplan-Ansicht, Netzansicht der Verknüpfungen, optionale KI-Module.

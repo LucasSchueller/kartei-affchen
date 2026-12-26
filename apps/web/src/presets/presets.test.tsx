@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -146,24 +146,17 @@ describe('deck settings', () => {
     const child = await store.decks.create({ parentId: root.id, name: 'Kind' });
     await store.decks.update(root.id, { presetId: preset.id });
 
-    await renderApp(`/decks/${child.id}`);
+    await renderApp(`/decks/${child.id}?tab=einstellungen`);
     const source = await screen.findByTestId('source-newPerDay');
     await waitFor(() =>
-      expect(source).toHaveTextContent('geerbt von Stapel „Wurzel“ (Preset „Intensiv“)'),
+      expect(source).toHaveTextContent('Vom Stapel „Wurzel“ übernommen (Vorlage „Intensiv“)'),
     );
-    expect(screen.getByLabelText('Neue Karten pro Tag')).toBeDisabled();
     expect(screen.getByLabelText('Neue Karten pro Tag')).toHaveValue('5');
-    expect(screen.getByTestId('source-reviewLimitPerDay')).toHaveTextContent('vom Standard');
-
-    await user.click(screen.getByLabelText('Neue Karten pro Tag für diesen Stapel überschreiben'));
-    await waitFor(async () =>
-      expect((await store.decks.get(child.id))?.overrides).toEqual({ newPerDay: 5 }),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId('source-newPerDay')).toHaveTextContent(
-        'für diesen Stapel überschrieben',
-      ),
-    );
+    // Built-in values show no origin line and offer no reset.
+    expect(screen.queryByTestId('source-reviewLimitPerDay')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Neue Karten pro Tag zurücksetzen' }),
+    ).not.toBeInTheDocument();
 
     const input = screen.getByLabelText('Neue Karten pro Tag');
     await user.clear(input);
@@ -172,8 +165,13 @@ describe('deck settings', () => {
       expect((await store.decks.get(child.id))?.overrides).toEqual({ newPerDay: 12 }),
     );
     expect((await store.decks.get(root.id))?.overrides).toBeUndefined();
+    await waitFor(() =>
+      expect(screen.getByTestId('source-newPerDay')).toHaveTextContent('Nur hier geändert'),
+    );
+    expect(screen.getByTestId('settings-pace')).toHaveTextContent('1 Wert angepasst');
+    expect(screen.getByTestId('summary-pace')).toHaveTextContent('12 neue');
 
-    await user.click(screen.getByLabelText('Neue Karten pro Tag für diesen Stapel überschreiben'));
+    await user.click(screen.getByRole('button', { name: 'Neue Karten pro Tag zurücksetzen' }));
     await waitFor(async () => expect((await store.decks.get(child.id))?.overrides).toEqual({}));
     await waitFor(() => expect(screen.getByLabelText('Neue Karten pro Tag')).toHaveValue('5'));
   });
@@ -182,7 +180,7 @@ describe('deck settings', () => {
     const user = userEvent.setup();
     const deck = await store.decks.create({ parentId: null, name: 'Eins' });
     await store.decks.update(deck.id, { overrides: { desiredRetention: 0.85 } });
-    await renderApp(`/decks/${deck.id}`);
+    await renderApp(`/decks/${deck.id}?tab=einstellungen`);
     const input = await screen.findByLabelText('Gewünschte Behaltensquote in Prozent');
     await user.clear(input);
     await user.type(input, '99');
@@ -194,18 +192,18 @@ describe('deck settings', () => {
   it('shows dependent fields only for the matching choice', async () => {
     const user = userEvent.setup();
     const deck = await store.decks.create({ parentId: null, name: 'Eins' });
-    await renderApp(`/decks/${deck.id}`);
+    await renderApp(`/decks/${deck.id}?tab=einstellungen`);
     await screen.findByLabelText('Auswahl der Karten');
     expect(screen.queryByLabelText('Lernschritte in der Sitzung')).not.toBeInTheDocument();
-    await user.click(screen.getByLabelText('Umgang mit Fehlern für diesen Stapel überschreiben'));
-    await waitFor(() => expect(screen.getByLabelText('Umgang mit Fehlern')).toBeEnabled());
-    await user.selectOptions(screen.getByLabelText('Umgang mit Fehlern'), 'learningSteps');
-    const steps = await screen.findByLabelText('Lernschritte in der Sitzung');
     await user.click(
-      screen.getByLabelText('Lernschritte in der Sitzung für diesen Stapel überschreiben'),
+      within(screen.getByTestId('settings-mistakes')).getByText('Nicht gewusste Karten'),
     );
-    await waitFor(() => expect(steps).toBeEnabled());
-    await user.clear(steps);
+    const handling = screen.getByLabelText('Wann kommt die Karte wieder?');
+    expect(handling).toHaveAccessibleDescription(/Erst alle Karten einmal/);
+    await user.selectOptions(handling, 'learningSteps');
+    const steps = await screen.findByLabelText('Lernschritte in der Sitzung');
+    // The explanation follows the choice.
+    expect(handling).toHaveAccessibleDescription(/nach festen Zeiten wieder/);
     await user.type(steps, 'abc');
     expect(await screen.findByText(/Lernschritte bestehen aus Zahl und Einheit/)).toBeVisible();
     await user.clear(steps);
@@ -220,14 +218,14 @@ describe('deck settings', () => {
     const preset = await store.presets.create({ name: 'Kurz', settings: { order: 'random' } });
     const root = await store.decks.create({ parentId: null, name: 'Wurzel' });
     const child = await store.decks.create({ parentId: root.id, name: 'Kind' });
-    await renderApp(`/decks/${child.id}`);
-    const select = await screen.findByLabelText('Preset für diesen Stapel');
+    await renderApp(`/decks/${child.id}?tab=einstellungen`);
+    const select = await screen.findByLabelText('Vorlage für diesen Stapel');
     await user.selectOptions(select, 'Kurz');
     await waitFor(async () => expect((await store.decks.get(child.id))?.presetId).toBe(preset.id));
     await waitFor(() =>
-      expect(screen.getByTestId('source-order')).toHaveTextContent('eigenes Preset „Kurz“'),
+      expect(screen.getByTestId('source-order')).toHaveTextContent('Aus der Vorlage „Kurz“'),
     );
-    await user.selectOptions(select, 'Vom Elternstapel erben');
+    await user.selectOptions(select, 'Vom Elternstapel übernehmen');
     await waitFor(async () => expect((await store.decks.get(child.id))?.presetId).toBeNull());
   });
 });
@@ -238,14 +236,8 @@ describe('deck settings edge cases', () => {
     const preset = await store.presets.create({ name: 'F', settings: { selection: 'filter' } });
     const deck = await store.decks.create({ parentId: null, name: 'Eins' });
     await store.decks.update(deck.id, { presetId: preset.id });
-    await renderApp(`/decks/${deck.id}`);
+    await renderApp(`/decks/${deck.id}?tab=einstellungen`);
     const tags = await screen.findByLabelText('Tags (mit Komma trennen)');
-    expect(tags).toBeDisabled();
-    await user.click(screen.getByLabelText('Filter für diesen Stapel überschreiben'));
-    await waitFor(async () =>
-      expect((await store.decks.get(deck.id))?.overrides).toEqual({ filter: {} }),
-    );
-    await waitFor(() => expect(tags).toBeEnabled());
     await user.type(tags, 'herz, lunge');
     await waitFor(async () =>
       expect((await store.decks.get(deck.id))?.overrides).toEqual({
@@ -260,14 +252,16 @@ describe('deck settings edge cases', () => {
     const deck = await store.decks.create({ parentId: null, name: 'Eins' });
     await store.decks.update(deck.id, { presetId: preset.id });
     await store.presets.softDelete(preset.id);
-    await renderApp(`/decks/${deck.id}`);
-    const select = await screen.findByLabelText('Preset für diesen Stapel');
-    expect(select).toHaveDisplayValue('Gelöschtes Preset (wird wie erben behandelt)');
-    await user.click(screen.getByLabelText('Neue Karten pro Tag für diesen Stapel überschreiben'));
+    await renderApp(`/decks/${deck.id}?tab=einstellungen`);
+    const select = await screen.findByLabelText('Vorlage für diesen Stapel');
+    expect(select).toHaveDisplayValue('Gelöschte Vorlage (Werte werden übernommen)');
+    const perDay = screen.getByLabelText('Neue Karten pro Tag');
+    await user.clear(perDay);
+    await user.type(perDay, '9');
     await waitFor(async () => {
       const d = await store.decks.get(deck.id);
       expect(d?.presetId).toBeNull();
-      expect(d?.overrides).toEqual({ newPerDay: 20 });
+      expect(d?.overrides).toEqual({ newPerDay: 9 });
     });
   });
 });
@@ -276,11 +270,14 @@ describe('presets pages', () => {
   it('creates a preset, edits a value, sets it as default and deletes it', async () => {
     const user = userEvent.setup();
     await renderApp('/presets');
-    await user.type(await screen.findByLabelText('Name des neuen Presets'), 'Prüfung');
-    await user.click(screen.getByRole('button', { name: 'Preset anlegen' }));
+    await user.type(await screen.findByLabelText('Name der neuen Vorlage'), 'Prüfung');
+    await user.click(screen.getByRole('button', { name: 'Vorlage anlegen' }));
     const link = await screen.findByRole('link', { name: 'Prüfung' });
 
-    await user.selectOptions(screen.getByLabelText('Standard-Preset'), 'Prüfung');
+    await user.selectOptions(
+      screen.getByLabelText('Vorlage für alle Stapel ohne eigene Auswahl'),
+      'Prüfung',
+    );
     await waitFor(async () =>
       expect((await store.settings.getUser()).defaultPresetId).not.toBeNull(),
     );
@@ -293,7 +290,7 @@ describe('presets pages', () => {
       expect((await store.presets.list())[0]?.settings).toEqual({ newPerDay: 7 }),
     );
 
-    await user.click(screen.getByRole('link', { name: 'Zurück zu den Presets' }));
+    await user.click(screen.getByRole('link', { name: 'Zurück zu den Vorlagen' }));
     await user.click(await screen.findByRole('button', { name: 'Prüfung löschen' }));
     await user.click(screen.getByRole('button', { name: 'Löschen' }));
     await waitFor(async () => expect(await store.presets.list()).toEqual([]));

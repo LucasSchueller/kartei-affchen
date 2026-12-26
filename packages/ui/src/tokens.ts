@@ -165,6 +165,12 @@ export const font = {
   letterSpacing: 0,
 } as const;
 
+/** Reading settings for card content (concept 4.10): factor on the font size, line height. */
+export const reading = {
+  textSize: { small: 0.875, normal: 1, large: 1.15, xlarge: 1.3 },
+  lineSpacing: { normal: 1.5, wide: 1.75, xwide: 2 },
+} as const;
+
 export const space = {
   '0': 0,
   '1': 4,
@@ -251,6 +257,7 @@ export const tokens = {
   colors,
   cloudOpacity,
   font,
+  reading,
   space,
   size,
   radius,

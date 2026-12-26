@@ -3,8 +3,31 @@
  * no literal colours. Text sizes follow the canvas scale (minimum 11 px, touch targets 44 px).
  */
 @layer components {
+  .ka-graph-node {
+    outline: none;
+  }
+  .ka-graph-node:focus-visible > .ka-graph-shape {
+    stroke: var(--ka-focus-ring);
+    stroke-width: 5;
+  }
+
+  /* Card content (`.ka-reading`, concept 4.10). Only non-default choices change anything, so the
+   * layout stays as designed with "normal". */
+  :root[data-text-size] .ka-reading.markdown,
+  :root[data-text-size] .ka-reading .markdown {
+    font-size: calc(1em * var(--ka-reading-scale));
+  }
+  :root[data-text-size] .ka-reading .markdown .markdown {
+    font-size: 1em;
+  }
+  :root[data-line-spacing] .ka-reading .markdown,
+  :root[data-line-spacing] .ka-reading .markdown :is(p, li, td, th, blockquote) {
+    line-height: var(--ka-reading-line-height);
+  }
+
   .ka-focusable,
   .ka-btn,
+  .ka-tool,
   .ka-input,
   .ka-tab,
   .ka-rate,
@@ -13,6 +36,7 @@
     outline: none;
   }
   .ka-btn:focus-visible,
+  .ka-tool:focus-visible,
   .ka-input:focus-visible,
   .ka-tab:focus-visible,
   .ka-rate:focus-visible,
@@ -134,6 +158,41 @@
     width: 44px;
     min-height: 44px;
     padding: 0;
+  }
+
+  /* Tools of a text field: one row of small buttons, icon above a short label. */
+  .ka-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ka-space-1);
+  }
+  .ka-toolbar__wide {
+    flex-basis: 100%;
+  }
+  .ka-tool {
+    display: inline-flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 64px;
+    max-width: 96px;
+    min-height: 48px;
+    border-radius: var(--ka-radius-s);
+    color: var(--ka-text-secondary);
+    font-size: 12px;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .ka-tool:hover:not(:disabled),
+  .ka-tool[aria-expanded='true'] {
+    background: var(--ka-surface-solid);
+    color: var(--ka-text);
+  }
+  .ka-tool:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
 
   .ka-btn-text {
@@ -399,7 +458,18 @@
     border-radius: 22px;
     font-size: 15px;
   }
+  /* Two wide buttons: the interval goes below the name, or both would wrap on a phone. */
+  .ka-rates[data-count='2'] .ka-rate {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 64px;
+    padding: 6px 10px;
+    border-radius: 24px;
+    line-height: 1.25;
+  }
   .ka-rate__interval {
+    white-space: nowrap;
     font-size: 13px;
     font-weight: 400;
   }
@@ -450,6 +520,7 @@
     height: 6px;
     border-radius: var(--ka-radius-pill);
     background: var(--ka-track);
+    transition: background-color var(--ka-motion-duration-slow) var(--ka-motion-ease-standard);
   }
   .ka-progress__seg[data-state='done'] {
     background: var(--ka-primary);
@@ -469,6 +540,7 @@
     height: 100%;
     border-radius: var(--ka-radius-pill);
     background: var(--ka-primary);
+    transition: width var(--ka-motion-duration-slow) var(--ka-motion-ease-standard);
   }
 
   /* Dialog */
@@ -494,7 +566,16 @@
     align-items: center;
     justify-content: center;
     padding: var(--ka-space-6);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--ka-scrim);
+    animation: ka-fade-in var(--ka-motion-duration-fast) var(--ka-motion-ease-enter);
+  }
+  /* Auto margins instead of centring, so a dialog taller than the screen stays reachable. */
+  .ka-scrim > .ka-dialog {
+    margin: auto;
+    max-width: 420px;
+    animation: ka-pop-in var(--ka-motion-duration-base) var(--ka-motion-ease-enter);
   }
 
   /* Deck colours: tint and ink are derived by deckStyleVars(); the full colour carries no text. */
@@ -552,11 +633,172 @@
   }
 }
 
+@layer components {
+  /* Collapsible groups (native <details>) */
+  .ka-disclosure > summary {
+    list-style: none;
+    border-radius: var(--ka-radius-l);
+  }
+  .ka-disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  .ka-disclosure__chevron {
+    flex: none;
+    transition: transform var(--ka-motion-duration-base) var(--ka-motion-ease-standard);
+  }
+  .ka-disclosure[open] > summary .ka-disclosure__chevron {
+    transform: rotate(180deg);
+  }
+  .ka-disclosure[open] > .ka-disclosure__body {
+    animation: ka-rise-in var(--ka-motion-duration-base) var(--ka-motion-ease-enter);
+  }
+
+  /*
+   * Motion while studying. Everything runs once, is short and never blocks input. The monkey
+   * only moves between cards and at the end, never next to an open card (docs/design.md).
+   */
+  .ka-card-in {
+    animation: ka-card-in var(--ka-motion-duration-slow) var(--ka-motion-ease-enter);
+  }
+  .ka-reveal {
+    animation: ka-rise-in var(--ka-motion-duration-slow) var(--ka-motion-ease-enter);
+  }
+  .ka-pop-in {
+    animation: ka-pop-in var(--ka-motion-duration-slow) var(--ka-motion-ease-enter);
+  }
+  .ka-dock .ka-rates {
+    animation: ka-rise-in var(--ka-motion-duration-base) var(--ka-motion-ease-enter);
+  }
+  .ka-study-card .cloze-revealed,
+  .ka-study-card [data-state='right'] {
+    animation: ka-bump var(--ka-motion-duration-flip) var(--ka-motion-ease-float);
+  }
+  .ka-streak {
+    flex: none;
+    animation: ka-bump var(--ka-motion-duration-flip) var(--ka-motion-ease-float);
+  }
+  .ka-aeffchen--jump {
+    transform-origin: 50% 90%;
+    animation: ka-jump 700ms var(--ka-motion-ease-standard) 150ms 3;
+  }
+  .ka-aeffchen--breathe {
+    transform-origin: 50% 90%;
+    animation: ka-breathe 3.6s ease-in-out 4;
+  }
+
+  .ka-confetti {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .ka-confetti > span {
+    position: absolute;
+    top: -16px;
+    left: var(--ka-confetti-x);
+    width: 8px;
+    height: 12px;
+    border-radius: 2px;
+    background: var(--ka-primary);
+    opacity: 0;
+    animation: ka-confetti 2.2s linear var(--ka-confetti-delay) 1;
+  }
+  .ka-confetti > span[data-tone='1'] {
+    background: var(--ka-success);
+  }
+  .ka-confetti > span[data-tone='2'] {
+    background: var(--ka-warning);
+  }
+  .ka-confetti > span[data-tone='3'] {
+    background: var(--ka-danger);
+  }
+}
+
+@keyframes ka-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ka-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px) rotate(1.2deg);
+  }
+}
+@keyframes ka-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes ka-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+@keyframes ka-bump {
+  40% {
+    transform: scale(1.05);
+  }
+}
+@keyframes ka-jump {
+  30% {
+    transform: scale(1.05, 0.93);
+  }
+  60% {
+    transform: translateY(-14px) scale(0.98, 1.03);
+  }
+}
+@keyframes ka-breathe {
+  50% {
+    transform: scale(1.02, 1.04);
+  }
+}
+@keyframes ka-confetti {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--ka-confetti-drift), 420px) rotate(var(--ka-confetti-turn));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .ka-confetti {
+    display: none;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.12s !important;
+  }
+  .ka-btn:active,
+  .ka-rate:active {
+    transform: none !important;
+  }
+}
+
+/* The same rules for the app's own switch (Einstellungen, `data-motion="off"`). */
+:root[data-motion='off'] {
+  .ka-confetti {
+    display: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.12s !important;

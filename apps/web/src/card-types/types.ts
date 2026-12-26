@@ -37,6 +37,11 @@ export interface CardTypeView<F> {
   Review?: ComponentType<ReviewProps<F>>;
   /** Limits `Review` to some cards of the type; missing = every card (others use the text view). */
   usesReview?: (card: CardRef) => boolean;
+  /**
+   * The pair quiz shows the solution through `Review` instead of the text faces (the faces would
+   * not say which part of an image is asked).
+   */
+  solutionNeedsReview?: boolean;
   /** i18n key of the primary action before revealing (default `study.reveal`). */
   revealLabelKey?: string;
 }

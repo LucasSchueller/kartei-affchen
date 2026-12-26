@@ -13,6 +13,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../app.js';
 import { requireUser } from '../auth/require-user.js';
+import { isUnstorableText } from '../errors.js';
 import { requireAccountHeader } from '../auth/require-account.js';
 import { jsonBodyLimit } from '../security.js';
 import { SyncError, createSyncService, type SyncService } from './service.js';
@@ -79,6 +80,8 @@ export function syncRoutes(
       return c.json(await service.push(userId(c), body.data));
     } catch (err) {
       if (err instanceof SyncError) return c.json({ error: err.code }, err.status);
+      // A character the database refuses: the client can isolate the entry, a 500 it cannot.
+      if (isUnstorableText(err)) return c.json({ error: 'validation' }, 400);
       throw err;
     }
   });
