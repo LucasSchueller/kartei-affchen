@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BackLink } from './BackLink';
+import { usePageTitle } from '../pageTitle';
 
 /** Frame of a page below the settings: way back, title, one sentence what the page is for. */
 export function SettingsShell({
@@ -11,6 +12,7 @@ export function SettingsShell({
   intro?: string;
   children: ReactNode;
 }) {
+  usePageTitle(title);
   return (
     <section className="flex flex-col gap-5">
       <BackLink />

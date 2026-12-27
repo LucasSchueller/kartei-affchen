@@ -102,6 +102,7 @@ Regeln, damit keine Ansicht überladen wirkt:
 * Abstände nur aus dem 4/8-Raster. Zwischen Abschnitten mindestens 24 bis 32 px, seitlicher Rand auf dem Handy mindestens 24 px.
 * Pro Ansicht genau eine gefüllte Hauptaktion (Stapelseite: „Neuer Stapel“; Lernansicht: Aufdecken bzw. die Bewertung). Sekundäres ist gedämpft: Text-Knopf („Bearbeiten“), Glas-Icon-Knopf („Lernen“ in der Stapelzeile, Zurück, Auswahl).
 * Keine doppelten Texte: Der App-Name steht einmal im Kopf; der Untertitel erscheint nur im leeren Startzustand.
+* Titel im Browser-Tab: „Seite | Kartei-Äffchen“, in der Regel mit der Überschrift der Seite, bei Stapel, Glossar und Lernvorlage mit deren Namen. Jede Seite setzt ihn mit `usePageTitle` (`apps/web/src/pageTitle.ts`), `SettingsShell` und `AccountShell` erledigen das für ihre Seiten. Eine neue Route braucht einen Eintrag in `pageTitle.test.tsx`.
 * Höchstens zwei Schriftgrößen-Ebenen pro Bereich, Sekundärtext in `text-secondary` bzw. `text-muted`.
 * Lernansicht: nur Zurück, Stapelname, Auswahlmenü (Icon `sliders`), Fortschritt, Karte und Bewertungsleiste. Das Äffchen ist klein (32 px). Der Tastaturhinweis erscheint erst ab Desktop-Breite. Unter der Karte steht ein Platzhalter in Höhe der Leiste, damit nichts verdeckt wird.
 * Inhaltsbreite höchstens 640 px, zentriert.
