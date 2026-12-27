@@ -1,21 +1,29 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import {
   buildDeckTree,
   compareByPosition,
-  descendantIds,
+  shownDeckIds,
+  archivedDeckIds,
   isMarked,
   reorder,
+  toKarteiError,
+  type Card,
+  type Id,
   type Note,
 } from '@kartei/core';
 import { parseFields } from '@kartei/card-types';
-import { deckCounts, loadStudyContext } from '@kartei/session';
+import { deckOverview, loadStudyContext } from '@kartei/session';
 import { Icon, deckStyleVars } from '@kartei/ui';
 import { DeckIcon } from '../icons/DeckIcon';
 import { ModalScrim } from '../a11y/ModalScrim';
 import { ExportDialog } from '../data/ExportDialog';
 import { cardTypeRegistry } from '../card-types/registry';
+import { deckPaths } from '../browser/rows';
+import { moveNotes } from '../browser/actions';
+import { MoveNoteDialog } from './MoveNoteDialog';
+import { DeckToday } from './DeckToday';
 import { NoteList, type NoteItem } from './NoteList';
 import { useStore } from '../store/StoreProvider';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
@@ -28,14 +36,58 @@ import { ExamHint } from '../exams/ExamHint';
 import { MARKED_LIST, markedCardIds } from '../study/marked';
 import { usePageTitle } from '../pageTitle';
 
-export function summaryOf(note: Note): string | undefined {
+/** Title of a note; `repeated` are titles many notes of the list share (see `summary`). */
+export function summaryOf(note: Note, repeated?: ReadonlySet<string>): string | undefined {
   const def = cardTypeRegistry.get(note.type);
   if (!def) return undefined;
   try {
-    return def.summary(parseFields(def, note.fields, note.typeVersion));
+    return def.summary(parseFields(def, note.fields, note.typeVersion), repeated);
   } catch {
     return undefined;
   }
+}
+
+/** From this many notes on, a shared title is a topic and does not tell the cards apart. */
+const REPEATED_FROM = 3;
+
+function repeatedTitles(notes: readonly Note[]): ReadonlySet<string> {
+  const seen = new Map<string, number>();
+  for (const note of notes) {
+    const title = summaryOf(note);
+    if (title) seen.set(title, (seen.get(title) ?? 0) + 1);
+  }
+  return new Set([...seen].filter(([, n]) => n >= REPEATED_FROM).map(([title]) => title));
+}
+
+/** Rows of the card list in the order of the deck. */
+function noteItems(notes: readonly Note[], all: readonly Card[]): NoteItem[] {
+  const cardsOf = new Map<Id, Card[]>();
+  for (const card of all) {
+    const list = cardsOf.get(card.noteId);
+    if (list) list.push(card);
+    else cardsOf.set(card.noteId, [card]);
+  }
+  const repeated = repeatedTitles(notes);
+  return notes
+    .map((note) => {
+      const cards = cardsOf.get(note.id) ?? [];
+      const first = [...cards].sort((x, y) => x.ordinal - y.ordinal)[0];
+      return {
+        note,
+        summary: summaryOf(note, repeated),
+        cardCount: cards.length,
+        canStudy: cards.some((c) => !c.suspended),
+        marked: cards.some(isMarked),
+        firstCardId: first?.id,
+        position: first?.position ?? '',
+      };
+    })
+    .sort((x, y) =>
+      compareByPosition(
+        { id: x.note.id, position: x.position },
+        { id: y.note.id, position: y.position },
+      ),
+    );
 }
 
 const TABS = [
@@ -54,6 +106,11 @@ export function DeckPage() {
   const [withChildren, setWithChildren] = useState(true);
   const [deleting, setDeleting] = useState<Note | null>(null);
   const { error, run } = useAction('decks');
+  const [moving, setMoving] = useState<Note | null>(null);
+  const [moved, setMoved] = useState<{ name: string; deck: string } | null>(null);
+  // The card stays where it is: moving would lose cards this app version does not understand.
+  const [notMovable, setNotMovable] = useState(false);
+  const move = useAction('decks');
 
   const live = useLive(
     async (s) => {
@@ -63,15 +120,26 @@ export function DeckPage() {
         return {
           deck: undefined,
           names: new Map<string, string>(),
+          paths: [],
           notes: [],
           cards: [],
           hasChildren: false,
+          archived: false,
         };
-      const ids = withChildren ? descendantIds(buildDeckTree(decks), deckId) : [deckId];
+      const ids = withChildren ? shownDeckIds(buildDeckTree(decks), deckId) : [deckId];
       const notes = await s.notes.listByDecks(ids);
       const cards = await s.cards.listByNotes(notes.map((n) => n.id));
       const hasChildren = decks.some((d) => d.parentId === deckId);
-      return { deck, names: new Map(decks.map((d) => [d.id, d.name])), notes, cards, hasChildren };
+      const names = new Map(decks.map((d) => [d.id, d.name]));
+      return {
+        deck,
+        names,
+        paths: deckPaths(decks),
+        notes,
+        cards,
+        hasChildren,
+        archived: archivedDeckIds(decks).has(deckId),
+      };
     },
     [deckId, withChildren],
     { critical: true },
@@ -80,7 +148,7 @@ export function DeckPage() {
   const counts = useLive(
     async (s) => {
       const ctx = await loadStudyContext(s, new Date());
-      return { today: deckCounts(ctx).get(deckId), marked: markedCardIds(ctx, deckId, 0).length };
+      return { today: deckOverview(ctx).get(deckId), marked: markedCardIds(ctx, deckId, 0).length };
     },
     [deckId],
   );
@@ -94,27 +162,36 @@ export function DeckPage() {
     await run(() => store.notes.softDelete(note.id));
   }
 
+  const nameOf = (note: Note) =>
+    items.find((i) => i.note.id === note.id)?.summary || t('note.noSummary');
+
+  async function changeDeck(target: { id: string; path: string }) {
+    const note = moving;
+    if (!note) return;
+    setNotMovable(false);
+    const done = await move.runOnce(async () => {
+      const result = await moveNotes(store, [note.id], target.id);
+      if (result.error !== undefined) throw toKarteiError(result.error);
+      if (result.skipped > 0) {
+        setNotMovable(true);
+        return;
+      }
+      setMoved({ name: nameOf(note), deck: target.path });
+      setMoving(null);
+    });
+    if (!done) setMoved(null);
+  }
+  function askForDeck(note: Note | null) {
+    move.clear();
+    setNotMovable(false);
+    setMoved(null);
+    setMoving(note);
+  }
+
   const data = live.status === 'ready' ? live.value : undefined;
   usePageTitle(data?.deck?.name);
-  const items: NoteItem[] = (data?.notes ?? [])
-    .map((note) => {
-      const cards = (data?.cards ?? []).filter((c) => c.noteId === note.id);
-      const first = [...cards].sort((x, y) => x.ordinal - y.ordinal)[0];
-      return {
-        note,
-        summary: summaryOf(note),
-        cardCount: cards.length,
-        marked: cards.some(isMarked),
-        firstCardId: first?.id,
-        position: first?.position ?? '',
-      };
-    })
-    .sort((x, y) =>
-      compareByPosition(
-        { id: x.note.id, position: x.position },
-        { id: y.note.id, position: y.position },
-      ),
-    );
+  // Reading every title is work for thousands of notes: only when the data changed.
+  const items = useMemo(() => noteItems(data?.notes ?? [], data?.cards ?? []), [data]);
 
   /** Moves a note to `index`: writes the position of its first card (one field, ADR 0005). */
   async function moveNote(id: string, index: number) {
@@ -131,7 +208,7 @@ export function DeckPage() {
     });
   }
 
-  const canStudy = items.length > 0 || data?.hasChildren === true;
+  const canStudy = data?.archived === false && (items.length !== 0 || data.hasChildren);
 
   return (
     <section className="flex flex-col gap-5">
@@ -153,11 +230,14 @@ export function DeckPage() {
               <h2 className="text-2xl font-semibold break-words">{data.deck.name}</h2>
               {count && (
                 <p className="text-sm text-muted" data-testid="deck-page-counts">
-                  {t('study.counts', { due: count.due, new: count.new })}
+                  {t('note.cardCount', { count: count.total })}
                 </p>
               )}
             </div>
           </div>
+          {count && count.total !== 0 && !data.archived && (
+            <DeckToday deckId={deckId} count={count} />
+          )}
           <div className="flex flex-wrap gap-2">
             {canStudy && (
               <Link
@@ -236,6 +316,11 @@ export function DeckPage() {
                 </label>
               )}
               <ActionErrorNotice error={error} lead={t('note.saveError')} />
+              {moved && (
+                <p role="status" className="ka-notice">
+                  {t('note.move.done', moved)}
+                </p>
+              )}
               {items.length === 0 && (
                 <div className="ka-glass flex flex-col items-center gap-2 px-5 py-6 text-center">
                   <Mascot mood="curious" size={120} label={t('aeffchen.curious')} />
@@ -258,8 +343,12 @@ export function DeckPage() {
                   items={items}
                   deckId={deckId}
                   names={data.names}
+                  withChildren={withChildren}
+                  canChangeDeck={data.paths.length > 1}
+                  canStudy={!data.archived}
                   sorting={sorting}
                   onMove={(id, index) => void moveNote(id, index)}
+                  onChangeDeck={askForDeck}
                   onDelete={setDeleting}
                 />
               )}
@@ -276,6 +365,27 @@ export function DeckPage() {
             </ModalScrim>
           )}
         </>
+      )}
+      {moving && data && (
+        <MoveNoteDialog
+          name={nameOf(moving)}
+          decks={data.paths.filter((d) => d.id !== moving.deckId)}
+          busy={move.busy}
+          notice={
+            notMovable ? (
+              <p role="alert" className="ka-notice ka-notice--warning">
+                {t('note.move.skipped')}
+              </p>
+            ) : (
+              <ActionErrorNotice error={move.error} lead={t('note.saveError')} />
+            )
+          }
+          onMove={(id) => {
+            const target = data.paths.find((d) => d.id === id);
+            if (target) void changeDeck(target);
+          }}
+          onCancel={() => askForDeck(null)}
+        />
       )}
       {deleting && (
         <ModalScrim onClose={() => setDeleting(null)}>

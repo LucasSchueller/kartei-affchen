@@ -123,6 +123,13 @@ Regeln:
 * Neue Felder brauchen `presets.field.<key>.hint` oder je Option `presets.optionHint.<key>.<option>`. Der Text sagt, was beim Lernen passiert, ohne Fachwörter wie FSRS.
 * In der Oberfläche heißt ein Preset „Vorlage“ oder „Lernvorlage“. Code und Datenmodell bleiben bei `preset`.
 
+## Kartenliste eines Stapels
+
+* Die ganze Zeile öffnet die Ansicht der Karte (`ka-open-row`), nichts wird beim Darüberfahren unterstrichen. Rechts stehen Lernen und „…“, dahinter klappen Bearbeiten, Verschieben und Löschen auf (`decks/NoteOptions.tsx`).
+* Über dem Titel steht der Kartentyp mit eigenem Symbol und Namen (`card-types/CardTypeLabel.tsx`), genauso in „Alle Karten“, in der Ansicht und in der Vorschau. Der Titel ist die eigentliche Frage. Wiederholte Überschriften werden übersprungen (ADR 0031).
+* Unter dem Stapelnamen steht die Gesamtzahl, in `decks/DeckToday.tsx`, was heute dran ist und was wegen des Tageslimits wartet. Eine Zahl ohne diesen Zusammenhang zeigen wir nicht.
+* Die Ansicht (`study/CardViewPage.tsx`) sagt immer, dass sich der Lernstand nicht ändert. Leertaste deckt auf und blättert weiter, die Pfeiltasten blättern.
+
 ## Formulare und Aktionslisten
 
 * Zuerst die Angaben, die jeder braucht. Seltenes kommt in eine `Disclosure` (`settings/Disclosure.tsx`), deren Zeile zeigt, was gerade gilt. Ein Fehler darin klappt sie auf (`openFor`). Beispiele sind Prüfung und Quelle.
@@ -136,7 +143,7 @@ Modale Dialoge liegen in `ModalScrim` (`apps/web/src/a11y/ModalScrim.tsx`): abge
 
 ## Karten-Editor
 
-Unter jedem Textfeld steht eine Werkzeugleiste (`ka-toolbar` mit `ka-tool`): Symbol mit kurzer Beschriftung darunter, der volle Name steht im `aria-label`. Neue Kartentypen bekommen sie über `MarkdownField` oder `MarkdownImageInput`. Die Vorschau erscheint erst, wenn im Feld etwas steht. Seltenes wie „Mehr“ und „Neue Verknüpfung“ ist zugeklappt.
+Unter jedem Textfeld steht eine Werkzeugleiste (`ka-toolbar` mit `ka-tool`): Symbol mit kurzer Beschriftung darunter, der volle Name steht im `aria-label`. Neue Kartentypen bekommen sie über `MarkdownField` oder `MarkdownImageInput`. Die Vorschau am Feld erscheint nur bei formatiertem Text oder Bildern, sonst würde sie das Feld wiederholen. „Vorschau“ in der festen Leiste unten zeigt die ganze Karte wie beim Lernen, auch ungespeichert. Tags und Ebene, Zusatzinfo, Belege und Verknüpfungen sind zugeklappte Zeilen unter „Weitere Angaben“. Nach dem Speichern geht es dorthin zurück, wo der Editor geöffnet wurde.
 
 Der Knopf „Markieren“ (`HighlightTool`) öffnet die sieben Markierungsfarben. Er färbt die Auswahl, ändert eine vorhandene Markierung oder entfernt sie. Farben stehen als `mark.*` in `tokens.ts`, der Kontrast zur Schrift ist mindestens 7:1 (Test in `packages/ui`).
 

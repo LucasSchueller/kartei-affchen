@@ -6,6 +6,7 @@ import { logActionError } from '../errors/logAction';
 import { examSessionIds } from '../exams/examData';
 import { readMockList } from '../exams/mockList';
 import { MARKED_LIST, markedCardIds } from '../study/marked';
+import { noteOfList } from '../study/noteList';
 import { preworkFor } from './budget';
 import { loadPlanningContext } from './context';
 import { withBudgetLimit } from './limitedStore';
@@ -21,7 +22,8 @@ export interface StudyOptions {
 
 /**
  * Resolves the extras of a session start (ADR 0019 sections 5 to 7). `list` names a card list:
- * `exam:<examId>`, `prework:<date>`, `mock:<mockExamId>` or `marked` (marked cards of the deck). Without it the budget lowers the new-card limit of the deck.
+ * `note:<noteId>` (the cards of one note), `marked` (marked cards of the deck), `exam:<examId>`,
+ * `prework:<date>` or `mock:<mockExamId>`. Without it the budget lowers the new-card limit of the deck.
  * Returns null while loading. A failure falls back to the plain session, never blocks learning.
  */
 export function useStudyOptions(
@@ -42,6 +44,12 @@ export function useStudyOptions(
     let cancelled = false;
     setOptions(null);
     async function resolve(): Promise<StudyOptions> {
+      const noteId = noteOfList(list);
+      if (list !== undefined && noteId !== undefined) {
+        const cards = await store.cards.listByNotes([noteId]);
+        const cardList = cards.sort((a, b) => a.ordinal - b.ordinal).map((c) => c.id);
+        return { store, pomodoro: true, cardList, cardListKind: list };
+      }
       if (list?.startsWith('exam:')) {
         const cardList = await examSessionIds(store, list.slice(5), tr);
         return { store, pomodoro: true, cardList };

@@ -12,6 +12,7 @@ const GROUPS = [
       ['accept', ['enter']],
       ['undo', ['Z']],
       ['edit', ['E']],
+      ['mark', ['M']],
       ['suspend', ['S']],
       ['bury', ['B']],
     ],

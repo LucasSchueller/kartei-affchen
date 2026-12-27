@@ -1,6 +1,6 @@
 # Kartenbrowser
 
-Unter `/karten` (Stapelseite, „Alle Karten“): alle Karten durchsuchen, filtern, auswählen und gemeinsam ändern (Konzept 4.1). Funktioniert vollständig offline.
+Unter `/karten` (Stapelseite, „Alle Karten“): alle Karten durchsuchen, filtern, auswählen und gemeinsam ändern (Konzept 4.1). Funktioniert vollständig offline. Ein Klick öffnet die Ansicht der Karte (ADR 0031), Bearbeiten ist ein eigener Knopf. Der Suchparameter `liste` merkt sich die Suche für den Rückweg.
 
 ## Suchsyntax
 

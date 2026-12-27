@@ -262,3 +262,24 @@ describe('card browser', () => {
     );
   });
 });
+
+it('opens the view on a click and keeps the search on the way back, also after editing', async () => {
+  const { note, cards } = await addNote('Milz');
+  await addNote('Leber');
+  const { router, user } = await renderApp('/karten?q=Milz');
+  await user.click(await screen.findByRole('link', { name: /^Milz.*2\)?$/ }));
+  expect(await screen.findByTestId('card-view')).toHaveTextContent('Antwort Milz');
+  await user.click(screen.getByRole('link', { name: 'Bearbeiten' }));
+  await user.click(await screen.findByRole('button', { name: 'Speichern' }));
+  await screen.findByTestId('card-view');
+  await user.click(screen.getByRole('link', { name: 'Zurück zu allen Karten' }));
+  expect(await screen.findByTestId('browser-count')).toHaveTextContent('2 Karten');
+  expect(router.state.location.search).toEqual({ q: 'Milz' });
+  expect(await cardsOf(note.id)).toEqual(expect.arrayContaining(cards));
+
+  // Editing has its own button and leads straight back to the hits.
+  await user.click(screen.getAllByRole('link', { name: /bearbeiten$/ })[0]!);
+  await user.click(await screen.findByRole('button', { name: 'Speichern' }));
+  expect(await screen.findByTestId('browser-count')).toHaveTextContent('2 Karten');
+  expect(router.state.location.search).toEqual({ q: 'Milz' });
+});

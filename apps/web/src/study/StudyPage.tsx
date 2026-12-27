@@ -50,6 +50,7 @@ import { PomodoroBreak } from '../planning/PomodoroBreak';
 import { PomodoroClock } from '../planning/PomodoroClock';
 import { useStudyOptions } from '../planning/useStudyOptions';
 import { usePageTitle } from '../pageTitle';
+import { noteOfList } from './noteList';
 
 const UNDO_KEY = 'Z';
 
@@ -668,12 +669,14 @@ function SessionView({
   deckId,
   selection,
   list,
+  singleNote,
   color,
 }: {
   controller: SessionController;
   deckId: Id;
   selection: Selection;
   list: string | undefined;
+  singleNote: boolean;
   color: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -819,6 +822,7 @@ function SessionView({
           selection={selection}
           cardList={list !== undefined}
           markedOnly={list === MARKED_LIST}
+          singleNote={singleNote}
           undo={
             <UndoButton
               controller={controller}
@@ -940,13 +944,15 @@ export function StudyPage() {
   }, []);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  // A single card is started from the card list, so that is the way back.
+  const singleNote = noteOfList(list) !== undefined;
 
   return (
     <section className="flex flex-col gap-6">
       <div className="flex items-center gap-3">
         <Link
-          to="/decks"
-          aria-label={t('common.back')}
+          {...(singleNote ? { to: '/decks/$deckId', params: { deckId } } : { to: '/decks' })}
+          aria-label={t(singleNote ? 'note.backToDeck' : 'common.back')}
           className="ka-btn ka-btn--glass ka-btn--icon"
         >
           <Icon name="left" />
@@ -1017,6 +1023,7 @@ export function StudyPage() {
           deckId={deckId}
           selection={selection}
           list={list}
+          singleNote={singleNote}
           color={deckValue?.color}
         />
       )}

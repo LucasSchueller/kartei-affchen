@@ -41,6 +41,8 @@ export interface SessionDoneProps {
   cardList: boolean;
   /** The marked cards of the deck; without any, the end screen says so. */
   markedOnly: boolean;
+  /** Only the cards of one note, started from the card list: the way back leads there. */
+  singleNote?: boolean;
   /** Notices and save errors of the session. */
   children?: ReactNode;
   undo: ReactNode;
@@ -57,6 +59,7 @@ export function SessionDone({
   selection,
   cardList,
   markedOnly,
+  singleNote = false,
   children,
   undo,
 }: SessionDoneProps) {
@@ -107,8 +110,12 @@ export function SessionDone({
       {studied && rewards && <SessionReward since={since} />}
       {children}
       <div className="flex flex-wrap justify-center gap-2">
-        <Link to="/decks" data-enter="" className="ka-btn ka-btn--primary">
-          {t('study.backToDecks')}
+        <Link
+          {...(singleNote ? { to: '/decks/$deckId', params: { deckId } } : { to: '/decks' })}
+          data-enter=""
+          className="ka-btn ka-btn--primary"
+        >
+          {t(singleNote ? 'note.backToDeck' : 'study.backToDecks')}
         </Link>
         {failed > 0 && !cardList && selection !== 'mistakes' && (
           <Link

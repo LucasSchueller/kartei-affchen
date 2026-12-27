@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, createDeck, openNewNote } from './helpers.js';
+import { collectErrors, createDeck, openNewNote, openDetails } from './helpers.js';
 
 /** Saves the open note and waits for the deck page. */
 async function saveNote(page: Page): Promise<void> {
@@ -158,7 +158,7 @@ test('source: create it, cite it in a card and see the evidence after revealing'
   await openNewNote(page, deckId, 'Basis');
   await page.getByLabel('Vorderseite', { exact: true }).fill('Wo liegt das Herz?');
   await page.getByLabel('Rückseite', { exact: true }).fill('Im Mediastinum [LB 12]');
-  await page.getByText('Mehr', { exact: true }).click();
+  await openDetails(page, 'Belege');
   const slot = page.locator('[data-slot="sources"]');
   await slot.getByLabel('Seite').fill('529');
   await slot.getByRole('button', { name: 'Beleg hinzufügen' }).click();

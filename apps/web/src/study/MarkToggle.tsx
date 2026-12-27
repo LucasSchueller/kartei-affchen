@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isMarked, type Id } from '@kartei/core';
+import { inOpenMenu, isTyping } from '../a11y/keys';
 import { setMarked } from '../browser/actions';
 import { MarkButton } from '../browser/MarkButton';
 import { useStore } from '../store/StoreProvider';
@@ -28,8 +29,7 @@ export function MarkToggle({ cardId }: { cardId: Id }) {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      const target = e.target;
-      if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (e.defaultPrevented || isTyping(e.target) || inOpenMenu(e.target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       if (e.key.toLowerCase() !== MARK_KEY) return;
       e.preventDefault();

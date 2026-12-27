@@ -22,7 +22,7 @@ export const tableType: CardTypeDefinition<TableFields> = {
     fields.mode === 'perRow'
       ? fields.rows.map((row, i) => ({ ordinal: i + 1, key: `r:${row.id}` }))
       : [{ ordinal: 1, key: 'all' }],
-  summary: (fields) => firstLine(fields.title),
+  summary: (fields, repeated) => firstLine(fields.title, repeated),
   faces: (fields, card) => {
     const page = (lines: string[]) => [fields.title, '', ...lines].join('\n');
     const target = tableTargetRow(fields, card);

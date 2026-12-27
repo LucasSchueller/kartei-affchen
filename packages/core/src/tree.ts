@@ -57,6 +57,26 @@ export function buildDeckTree(decks: readonly Deck[]): DeckTreeNode[] {
   return roots;
 }
 
+/**
+ * Decks whose cards the page of a deck shows: the deck itself, even if it is archived, and its
+ * sub-decks without archived ones and everything below them.
+ */
+export function shownDeckIds(tree: readonly DeckTreeNode[], deckId: Id): Id[] {
+  const visible = (nodes: readonly DeckTreeNode[]): DeckTreeNode[] =>
+    nodes
+      .filter((n) => n.deck.id === deckId || !n.deck.archived)
+      .map((n) => ({ ...n, children: visible(n.children) }));
+  const find = (nodes: readonly DeckTreeNode[]): DeckTreeNode | undefined => {
+    for (const n of nodes) {
+      const hit = n.deck.id === deckId ? n : find(n.children);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+  const start = find(tree);
+  return start ? descendantIds(visible([start]), deckId) : [];
+}
+
 /** Pre-order ids of the subtree including deckId; empty if the deck is not in the tree. */
 export function descendantIds(tree: readonly DeckTreeNode[], deckId: Id): Id[] {
   const collect = (node: DeckTreeNode, out: Id[]): Id[] => {
