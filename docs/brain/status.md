@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-27 · Live ist `v0.3.0` (Kartentypen, Kartenbrowser, Anki-Austausch, Symbolauswahl, neue Einstellungen), am selben Tag unter `/gesund` bestätigt. `v0.4.0` (farbige Markierungen, verspielte Oberfläche mit Belohnungen, Stapel überschreiben, Beispielstapel) ist von Lucas freigegeben und auf dem Weg nach `main`.
+Stand: 2026-12-27 · Live ist `v0.4.0` (farbige Markierungen, verspielte Oberfläche mit Belohnungen, Stapel überschreiben, Beispielstapel), am selben Tag unter `/gesund` bestätigt.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
@@ -22,6 +22,7 @@ Stand: 2026-12-27 · Live ist `v0.3.0` (Kartentypen, Kartenbrowser, Anki-Austaus
 5. Kleinere Reste: Fokus im GentleEnd-Dialog, `exams.discarded` im Web-Bericht anzeigen.
 
 ## Release
+* `v0.4.0`: `main` auf `f371331`, PR 38, ein Workflow-Lauf, grün (52132824193) inkl. Previous-Image-Schritt. Keine Migration. Tag muss Lucas setzen.
 * `v0.3.0`: `main` auf `0a46eca`, PR 25, ein Workflow-Lauf, grün (52109253279) inkl. Previous-Image-Schritt. Keine Migration, darum keine Ankündigung beim Server. Tag von Lucas gesetzt.
 * `v0.2.0`: `main` auf `9fd56c5`. Dritter Workflow-Lauf grün (50687996482) inkl. Previous-Image-Schritt. Lauf 1 scheiterte an einem Offset-Wettlauf im Medien-Integrationstest (Fix PR 14/15), Lauf 2 am Rate-Limit für `/auth/me` im Smoke-Test und einem mehrdeutigen Anmelde-Knopf (Fix PR 16/17, neue Regel `auth_read_ip` 600/min). Keine eigene Sicherung vor der Migration angekündigt.
 * `v0.0.5`: Merge `966463c`, PR LucasSchueller/kartei-affchen#6, Tag von Lucas gesetzt.
