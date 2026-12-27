@@ -354,7 +354,12 @@
     "streak": "{{count}} in Folge gewusst",
     "bestStreak": "Deine beste Serie: {{count}} in Folge",
     "stoppedTitle": "Bis zum nächsten Mal",
-    "stoppedBody": "Deine Karten warten hier auf dich."
+    "stoppedBody": "Deine Karten warten hier auf dich.",
+    "cheer": {
+      "good": "Stark!",
+      "big": "Wahnsinn!",
+      "huge": "Unglaublich!"
+    }
   },
   "cardTypes": {
     "basic": {
@@ -1029,7 +1034,7 @@
       "letters": "Aa"
     },
     "motion": "Animationen",
-    "motionHint": "Bewegung beim Lernen und Konfetti am Ende",
+    "motionHint": "Übergänge, Bewegung beim Lernen und Konfetti",
     "back": "Zurück zu den Einstellungen",
     "saveError": "Die Einstellung konnte nicht gespeichert werden.",
     "group": {
@@ -1043,7 +1048,7 @@
     "version": "Kartei-Äffchen, Version {{version}}",
     "appearance": {
       "title": "Aussehen",
-      "rowHint": "Hell oder dunkel, Schriftgröße, Animationen",
+      "rowHint": "Hell oder dunkel, Schriftgröße, Animationen, Belohnungen",
       "intro": "Gilt nur auf diesem Gerät. So kann das iPad anders aussehen als der Laptop."
     },
     "studyDay": {
@@ -1255,8 +1260,15 @@
     }
   },
   "mascot": {
+    "poke": "Äffchen anstupsen",
     "show": "Äffchen anzeigen",
-    "hint": "Begleitet dich auf der Startseite und beim Lernen"
+    "hint": "Begleitet dich auf der Startseite und beim Lernen",
+    "says": {
+      "swing": "Huiii!",
+      "curious": "Was lernst du heute?",
+      "proud": "Du machst das gut!",
+      "banana": "Banane gefällig?"
+    }
   },
   "theme": {
     "title": "Hell oder dunkel",
@@ -2380,5 +2392,82 @@
     "glossary": "Glossar",
     "sources": "Quellen",
     "links": "Kartennetz"
+  },
+  "rewards": {
+    "title": "Deine Sammlung",
+    "back": "Zurück zu den Stapeln",
+    "open": "Sammlung ansehen",
+    "error": "Die Sammlung konnte nicht geladen werden. Deine Karten sind davon nicht betroffen.",
+    "show": "Belohnungen anzeigen",
+    "showHint": "Bananen, Level und Abzeichen fürs Lernen",
+    "today_one": "{{count}} Banane heute",
+    "today_other": "{{count}} Bananen heute",
+    "bananaWord_one": "Banane",
+    "bananaWord_other": "Bananen",
+    "level": "Level {{level}}",
+    "levelProgress": "Fortschritt bis zum nächsten Level",
+    "levelNext_one": "Noch {{count}} Banane bis zum nächsten Level",
+    "levelNext_other": "Noch {{count}} Bananen bis zum nächsten Level",
+    "levelMax": "Höchstes Level erreicht",
+    "levelUp": "Neues Level!",
+    "levelName": {
+      "1": "Wolkenhüpfer",
+      "2": "Astkletterer",
+      "3": "Lianenschwinger",
+      "4": "Bananenfinder",
+      "5": "Baumturner",
+      "6": "Wipfelstürmer",
+      "7": "Dschungelkenner",
+      "8": "Pfadfinder",
+      "9": "Bananenmeister",
+      "10": "Wolkenreiter",
+      "11": "Dschungellegende",
+      "12": "Oberäffchen"
+    },
+    "badges": "Abzeichen",
+    "stars": "{{stars}} von {{max}} Sternen",
+    "nextStar": "Nächster Stern bei {{goal}}",
+    "newStar": "Neuer Stern, {{stars}} von {{max}}",
+    "badge": {
+      "days": {
+        "name": "Dabeigewesen",
+        "text_one": "{{count}} Lerntag insgesamt",
+        "text_other": "{{count}} Lerntage insgesamt"
+      },
+      "answers": {
+        "name": "Fleißige Pfoten",
+        "text_one": "{{count}} Karte beantwortet",
+        "text_other": "{{count}} Karten beantwortet"
+      },
+      "run": {
+        "name": "Guter Lauf",
+        "text_one": "Bestwert {{count}} in Folge gewusst",
+        "text_other": "Bestwert {{count}} in Folge gewusst"
+      },
+      "recovered": {
+        "name": "Drangeblieben",
+        "text_one": "{{count}} Karte erst nicht, dann doch gewusst",
+        "text_other": "{{count}} Karten erst nicht, dann doch gewusst"
+      },
+      "consolidated": {
+        "name": "Fest verwurzelt",
+        "text_one": "{{count}} Karte sitzt über Wochen",
+        "text_other": "{{count}} Karten sitzen über Wochen"
+      },
+      "comeback": {
+        "name": "Wieder da",
+        "text_one": "{{count}} Mal nach einer Pause zurück",
+        "text_other": "{{count}} Mal nach einer Pause zurück"
+      }
+    },
+    "week": {
+      "title": "Die letzten sieben Tage",
+      "active": "{{day}}, gelernt",
+      "free": "{{day}}, frei",
+      "count_zero": "Pausen sind völlig in Ordnung.",
+      "count_one": "An {{count}} Tag gelernt. Pausen gehören dazu.",
+      "count_other": "An {{count}} Tagen gelernt. Pausen gehören dazu."
+    },
+    "explain": "Für jede gewusste Karte gibt es eine Banane. Bananen, Level und Abzeichen verfallen nie. Aus Anki übernommene Antworten zählen nicht mit."
   }
 }

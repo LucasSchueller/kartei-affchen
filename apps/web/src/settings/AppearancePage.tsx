@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { RewardsToggle } from '../rewards/enabled';
 import { MascotToggle } from '../theme/mascot';
 import { MotionToggle } from '../theme/motion';
 import { ReadingSettings } from '../theme/ReadingSettings';
@@ -24,6 +25,7 @@ export function AppearancePage() {
       <div className="ka-card ka-list">
         <MascotToggle />
         <MotionToggle />
+        <RewardsToggle />
       </div>
     </SettingsShell>
   );

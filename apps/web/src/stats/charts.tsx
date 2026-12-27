@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DayActivity } from '@kartei/stats';
 
@@ -159,7 +159,12 @@ export function StackedBars({
           {rows.map((r, i) => {
             let y = BAR_H;
             return (
-              <g key={r.day} data-day={r.day}>
+              <g
+                key={r.day}
+                data-day={r.day}
+                className="ka-bar-in"
+                style={{ '--ka-i': i } as CSSProperties}
+              >
                 {r.values.map((v, s) => {
                   const h = (v / max) * (BAR_H - 2);
                   y -= h;
