@@ -21,6 +21,7 @@ Eine verdeckte Lücke bleibt verdeckt, auch wenn sich Markierung und Lücke übe
 ### 2 · Anki
 
 * Hintergrundfarben werden nach Farbton der nächsten Palettenfarbe zugeordnet. Schwarz, Weiß, Grau und durchsichtig sind keine Markierung (Reste kopierter Seiten). Berührende Stellen einer Farbe werden zusammengefasst.
+* Der Hinweis einer Lücke ist reiner Text und bekommt keine Farbe. Reicht eine Farbe über das Ende einer Lücke hinaus, wird sie dort geteilt. In Code entfällt sie.
 * Bunte Schriftfarben und Unterstreichungen gehen weiter verloren und werden gezählt. Schwarze, weiße und graue Schrift zählt nicht.
 * Der Export schreibt Hintergrund und dunkle Schrift als `style`. Ein Import daraus ergibt wieder dieselben Farben.
 
@@ -32,6 +33,8 @@ Eine verdeckte Lücke bleibt verdeckt, auch wenn sich Markierung und Lücke übe
 | --- | --- |
 | seit dem Import nicht bearbeitet | Inhalt aus der Datei |
 | bearbeitet | nur Felder, deren Text bis auf die Markierungen gleich ist und die keine eigenen Markierungen haben, bekommen die Farben. Alles andere bleibt. |
+
+Als gleich gilt ein Text nur, wenn er sich höchstens in den Maskierungen unterscheidet, die die Umwandlung rund um eine Markierung selbst ändert (etwa `\>` am Zeilenanfang). Hat jemand aus `\- Puls` eine Liste gemacht, ist das eine Bearbeitung.
 
 Danach steht die neue Fassung an der Notiz. Wer Farben später entfernt, bekommt sie mit derselben Datei nicht zurück. Karten und Protokolle sind nicht betroffen, weil sich keine Schlüssel ändern.
 

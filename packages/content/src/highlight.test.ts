@@ -29,6 +29,13 @@ describe('rendering', () => {
     expect(renderMarkdown(source)).toBe(html);
   }); // prettier-ignore
 
+  it('keeps the colour in an inactive cloze behind a colon', () => {
+    const html = renderMarkdown('Dosis:{{c1:::rot[5 mg]}} {{c2::x}}', {
+      cloze: { active: [2], reveal: false },
+    });
+    expect(html).toContain('Dosis:<mark class="ka-mark ka-mark-rot">5 mg</mark>');
+  });
+
   it('lets no foreign class or markup through', () => {
     const html = renderMarkdown(':rot[<img src=x onerror=alert(1)>]{.evil onclick=x}');
     expect(html).not.toMatch(/evil|onclick|<img/);
@@ -63,13 +70,23 @@ describe('import from Anki', () => {
     ['brackets in the text', bg(RED, 'a] [b'), ':rot[a\\] \\[b]'],
     ['cloze inside', bg(RED, '{{c1::a::b}}'), ':rot[{{c1::a::b}}]'],
     ['inside a cloze', `{{c1::${bg(RED, 'a')}}}`, '{{c1:::rot[a]}}'],
+    ['answer and hint', `{{c1::${bg(RED, 'Herz::Organ')}}} x`, '{{c1:::rot[Herz]::Organ}} x'],
+    ['hint only', `{{c1::Herz::${bg(RED, 'Organ')}}} x`, '{{c1::Herz::Organ}} x'],
+    ['from the answer to behind it', `{{c1::a ${bg(RED, 'b}} c')} d`, '{{c1::a :rot[b]}}:rot[ c] d'],
+    ['from the hint to behind it', `{{c1::a::${bg(RED, 'b}} c')} d`, '{{c1::a::b}}:rot[ c] d'],
+    ['bracket in a hint', `{{c1::a::${bg(RED, 'b]')}}}`, '{{c1::a::b]}}'],
+    ['nested across the end of a cloze', `{{c1::a ${bg(RED, bg('#33f', 'b}}'))}`, '{{c1::a :rot[:blau[b]]}}'],
+    ['bold that ends in a cloze', '<b>a{{c1::b <b>c}}</b></b>', null],
+    ['in code', `<code>${bg(RED, 'a')}</code>`, '`a`'],
+    ['code with a bracket', bg(RED, '<code>a]b</code>'), '`a]b`'],
     ['colon before', `Dosis:${bg(RED, 'a')}`, 'Dosis&#58;:rot[a]'],
     ['brace behind', `${bg(RED, 'a')}{b}`, ':rot[a]\\{b}'],
     ['mark tag', '<mark>a</mark>', ':gelb[a]'],
     ['black and transparent are no highlight', bg('#1f1f1f', 'a') + bg('transparent', 'b'), 'ab'],
     ['text that looks like a highlight', ':rot[x]', ':rot\\[x]'],
   ])('%s', (_name, html, expected) => {
-    expect(md(html)).toBe(expected);
+    if (expected === null) expect(md(html)).not.toMatch(/&#x[ef]\d/i);
+    else expect(md(html)).toBe(expected);
   }); // prettier-ignore
 
   it('shows the same text as without colours', () => {
@@ -111,6 +128,18 @@ describe('adoptHighlights', () => {
   it('adds colours to the same text, ignoring escapes that depend on the position', () => {
     expect(adoptHighlights('a b', ':rot[a] b')).toBe(':rot[a] b');
     expect(adoptHighlights('\\> 5', ':rot[> 5]')).toBe(':rot[> 5]');
+  });
+  it('accepts only the escapes the converter itself changes', () => {
+    expect(adoptHighlights('1\\. a', ':rot[1. a]')).toBe(':rot[1. a]');
+    expect(adoptHighlights('a:b]{c}', 'a&#58;:rot[b\\]]\\{c}')).toBe('a&#58;:rot[b\\]]\\{c}');
+    // The user turned escaped text into a list, a heading, italics.
+    for (const [local, incoming] of [
+      ['- Puls RR', '\\- Puls :rot[RR]'],
+      ['1. Puls RR', '1\\. Puls :rot[RR]'],
+      ['# Puls RR', '\\# Puls :rot[RR]'],
+      ['*x* RR', '\\*x\\* :rot[RR]'],
+    ] as const)
+      expect(adoptHighlights(local, incoming)).toBe(local);
   });
   it('keeps edited text and own highlights', () => {
     expect(adoptHighlights('a c', ':rot[a] b')).toBe('a c');

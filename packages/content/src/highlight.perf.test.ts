@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stripHighlights } from './index.js';
+import { htmlToMarkdown, stripHighlights } from './index.js';
 
 describe('highlight scanning', () => {
   it('stays linear on hostile input', () => {
@@ -7,5 +7,13 @@ describe('highlight scanning', () => {
     stripHighlights(':rot['.repeat(50_000));
     stripHighlights('['.repeat(200_000));
     expect(Date.now() - start).toBeLessThan(2000);
+  });
+
+  it('converts many coloured spans in reasonable time', () => {
+    const start = Date.now();
+    htmlToMarkdown('<span style="background: red">a</span> b '.repeat(10_000), {
+      resolveMedia: () => null,
+    });
+    expect(Date.now() - start).toBeLessThan(4000);
   });
 });

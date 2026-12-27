@@ -151,8 +151,58 @@ function restore(md: string, math: string[]): string {
     .replace(new RegExp(`${MATH_A}(\\d+)${MATH_B}`, 'g'), (_, n: string) => math[Number(n)] ?? '');
 }
 
+/**
+ * Fits highlights to clozes, on the printed text with placeholders. A hint is plain text, so it
+ * carries none; a highlight that starts in an answer ends with it and goes on behind the cloze.
+ */
+function fitMarks(md: string): string {
+  if (!md.includes(MARK_A) || !md.includes(OPEN)) return md;
+  const tokens = new RegExp(
+    `${OPEN}\\d+${OPEN}|${CLOSE}|:${MARK_A}[a-z]+${MARK_B}|${MARK_C}\\]|${BRACKET}|::(?!${MARK_A})`,
+    'g',
+  );
+  /** Open highlights; `at` is the cloze depth they started in, `on` false = not written. */
+  const marks: { open: string; at: number; on: boolean }[] = [];
+  const hints: boolean[] = [];
+  let out = md.replace(tokens, (tok) => {
+    const inner = () => marks.filter((m) => m.at >= hints.length && m.on);
+    if (tok.startsWith(OPEN)) {
+      hints.push(false);
+      return tok;
+    }
+    if (tok === BRACKET) return marks.some((m) => m.on) ? tok : ']';
+    if (tok === CLOSE) {
+      const cut = inner();
+      hints.pop();
+      for (const m of marks) m.at = Math.min(m.at, hints.length);
+      // Highlights that were only opened in a hint start behind the cloze.
+      const later = marks.filter((m) => !m.on && !hints.includes(true));
+      for (const m of later) m.on = true;
+      const reopen = marks.filter((m) => cut.includes(m) || later.includes(m));
+      return MARK_END.repeat(cut.length) + tok + reopen.map((m) => m.open).join('');
+    }
+    if (tok === '::') {
+      if (hints.length === 0 || hints.at(-1)) return tok;
+      const cut = inner();
+      hints[hints.length - 1] = true;
+      for (const m of cut) m.on = false;
+      return MARK_END.repeat(cut.length) + tok;
+    }
+    if (tok === MARK_END) return marks.pop()?.on ? tok : '';
+    const on = !hints.includes(true);
+    marks.push({ open: tok, at: hints.length, on });
+    return on ? tok : '';
+  });
+  // Pairs left empty, from the inside out.
+  const empty = new RegExp(`:${MARK_A}[a-z]+${MARK_B}${MARK_C}\\]`, 'g');
+  for (let before = ''; before !== out;) {
+    before = out;
+    out = out.replace(empty, '');
+  }
+  return out;
+}
+
 function restoreMarks(md: string): string {
-  if (!md.includes(MARK_A)) return md;
   return (
     md
       // A colon directly before would make `::rot[`, which is a cloze hint or a block directive.
@@ -225,6 +275,12 @@ function guardBrackets(nodes: ElementContent[]): ElementContent[] {
   });
 }
 
+/** Code cannot be escaped, so a bracket in it would end the highlight. */
+function hasBracketCode(n: ElementContent): boolean {
+  if (n.type !== 'element') return false;
+  return n.tagName === 'code' ? /[[\]]/.test(textOf(n)) : n.children.some(hasBracketCode);
+}
+
 /** Marks inline runs; blocks are entered, so a highlight never crosses a block border. */
 function wrapMark(color: HighlightColor, nodes: ElementContent[]): ElementContent[] {
   const out: ElementContent[] = [];
@@ -239,13 +295,16 @@ function wrapMark(color: HighlightColor, nodes: ElementContent[]): ElementConten
     while (b > a && blank(run[b - 1])) b--;
     const body = run.slice(a, b);
     out.push(...run.slice(0, a));
-    if (body.some((n) => textOf(n).trim() !== '')) {
+    if (body.some((n) => textOf(n).trim() !== '') && !body.some(hasBracketCode)) {
       // Spaces at the border stay outside.
       const first = body[0];
-      const lead = first?.type === 'text' ? (/^\s+/.exec(first.value)?.[0] ?? '') : '';
+      const lead =
+        first?.type === 'text'
+          ? first.value.slice(0, first.value.length - first.value.trimStart().length)
+          : '';
       if (first?.type === 'text' && lead) body[0] = text(first.value.slice(lead.length));
       const last = body.at(-1);
-      const trail = last?.type === 'text' ? (/\s+$/.exec(last.value)?.[0] ?? '') : '';
+      const trail = last?.type === 'text' ? last.value.slice(last.value.trimEnd().length) : '';
       if (last?.type === 'text' && trail)
         body[body.length - 1] = text(last.value.slice(0, -trail.length));
       if (lead) out.push(text(lead));
@@ -263,6 +322,26 @@ function wrapMark(color: HighlightColor, nodes: ElementContent[]): ElementConten
   }
   flush();
   return out;
+}
+
+/** Joins neighbouring text nodes; the converter is quadratic in their number otherwise. */
+function joinText(parent: Root | Element): void {
+  const out: ElementContent[] = [];
+  let run: string[] = [];
+  const flush = (): void => {
+    if (run.length > 0) out.push(text(run.join('')));
+    run = [];
+  };
+  for (const n of parent.children as ElementContent[]) {
+    if (n.type === 'text') run.push(n.value);
+    else {
+      flush();
+      if (n.type === 'element') joinText(n);
+      out.push(n);
+    }
+  }
+  flush();
+  parent.children = out;
 }
 
 /** Joins highlights of one colour that touch (Anki splits them into many spans). */
@@ -351,13 +430,21 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
     try {
       if (n.type !== 'element') return nodeInner(n, inCell);
       const outer = marked;
-      const color = highlightOf(n);
+      const outerCode = inCode;
+      let color = highlightOf(n);
+      if (color && inCode) {
+        // Inside code the syntax would be shown literally.
+        dropped.color++;
+        color = undefined;
+      }
+      if (n.tagName === 'code' || n.tagName === 'pre') inCode = true;
       if (color) marked = color;
       try {
         const res = nodeInner(n, inCell);
         return color && color !== outer ? wrapMark(color, res) : res;
       } finally {
         marked = outer;
+        inCode = outerCode;
       }
     } finally {
       depth--;
@@ -366,6 +453,7 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
 
   /** Colour of the highlight around the current node. */
   let marked: HighlightColor | undefined;
+  let inCode = false;
   /** Highlight colour of an element; counts colours that cannot be kept. */
   function highlightOf(n: Element): HighlightColor | undefined {
     if (DROP_ALL.has(n.tagName)) return undefined;
@@ -469,6 +557,7 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
   }
 
   root.children = kids(root.children, false);
+  joinText(root);
   return { dropped, missing: [...missing] };
 }
 
@@ -503,6 +592,14 @@ export function htmlToMarkdown(html: string, o: HtmlToMarkdownOptions): HtmlToMa
     result.dropped.unknownTag++;
   }
   let md = String(printer.stringify(printer.runSync(tree)));
+  // Next to `**` the printer may write a character as a reference; placeholders must stay intact.
+  md = md
+    .replace(new RegExp(`&#x3A;(?=${MARK_A})`, 'gi'), ':')
+    .replace(/&#x(E10[6-9]|F00[0-3]);/gi, (_m, h: string) =>
+      String.fromCharCode(Number.parseInt(h, 16)),
+    )
+    .replace(new RegExp(`(?<=${MARK_C})&#x5D;`, 'gi'), ']');
+  md = fitMarks(md);
   // Anki text that happens to look like our extensions stays plain text.
   md = md.replace(/\[\[/g, '\\[\\[').replace(/:::/g, ':\\::');
   md = restore(md, math)

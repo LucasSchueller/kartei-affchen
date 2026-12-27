@@ -80,14 +80,42 @@ export function stripHighlights(source: string): string {
   return cutOut(source, cutsOf(findMarks(source)));
 }
 
-/** Escapes that depend only on where the text stands, e.g. `\\>` at the start of a line. */
-const PLACE_ESCAPE_RE = /\\(?=[\]=>.)#+-])/g;
-const normalize = (s: string): string =>
-  stripHighlights(s)
-    .replace(/&#(\d{1,6}|x[0-9a-f]{1,5});/gi, (_m, n: string) =>
-      String.fromCodePoint(Number(/^x/i.test(n) ? `0${n}` : n)),
-    )
-    .replace(PLACE_ESCAPE_RE, '');
+/**
+ * True if `local` is `incoming` without its highlights. The converter writes three things
+ * differently around a highlight, and only those may differ: `\>` or `1\.` at the start of a line
+ * needs no escape inside one, `]` and a following `{` need one, `:` before one is `&#58;`. Any
+ * other difference, also in escapes, is an edit of the user.
+ */
+function sameText(local: string, incoming: string): boolean {
+  const cuts = cutsOf(findMarks(incoming));
+  let next = 0;
+  let l = 0;
+  let i = 0;
+  /** Right behind a removed bracket, at most a list number in between. */
+  let fresh = false;
+  while (i < incoming.length || l < local.length) {
+    const cut = cuts[next];
+    if (cut && cut[0] === i) {
+      i = cut[1];
+      next++;
+      fresh = true;
+      continue;
+    }
+    const a = local[l];
+    const b = incoming[i];
+    if (a === b && a !== undefined) {
+      if (!/\d/.test(a)) fresh = false;
+      l++;
+      i++;
+    } else if (fresh && a === '\\' && b !== undefined && local[l + 1] === b) l++;
+    else if (b === '\\' && incoming[i + 1] === a && (a === ']' || (fresh && a === '{'))) i++;
+    else if (a === ':' && incoming.startsWith('&#58;', i)) {
+      l++;
+      i += 5;
+    } else return false;
+  }
+  return true;
+}
 
 /**
  * `incoming` with its highlights if `local` is the same text and has none itself; otherwise
@@ -96,7 +124,7 @@ const normalize = (s: string): string =>
 export function adoptHighlights(local: string, incoming: string): string {
   if (local === incoming || stripHighlights(incoming) === incoming) return local;
   if (stripHighlights(local) !== local) return local;
-  return normalize(local) === normalize(incoming) ? incoming : local;
+  return sameText(local, incoming) ? incoming : local;
 }
 
 /** Escapes brackets without a partner, so they cannot end or swallow the highlight. */

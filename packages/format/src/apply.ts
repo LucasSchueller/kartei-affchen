@@ -411,6 +411,8 @@ export async function applyImport(
     let conflict = false;
     /** Edited locally: only highlights are added, everything else stays. */
     let adopted: Pick<Note, 'fields' | 'extra'> | undefined;
+    /** Remembers the conversion that was compared, so the same file never offers it again. */
+    let seenOnly = false;
     const sameContent = contentKey(local) === contentKey(input);
     if (
       bundle.origin === 'anki' &&
@@ -448,6 +450,7 @@ export async function applyImport(
           };
           if (stable([merged.fields, merged.extra]) !== stable([local.fields, local.extra]))
             adopted = merged;
+          else seenOnly = true;
         }
       }
     }
@@ -476,18 +479,20 @@ export async function applyImport(
       ctx.block.notes.push(next);
       c.notes.updated++;
       c.updatedNoteIds.push(local.id);
-    } else if (adopted) {
+    } else if (adopted || seenOnly) {
       const converter = importMeta(input)?.converter;
       next = {
         ...local,
         ...adopted,
         // `importedAt` stays older than `updatedAt`: the note still counts as edited locally.
         import: { ...importMeta(local), ...(converter !== undefined ? { converter } : {}) },
-        updatedAt: stamp(),
+        updatedAt: adopted ? stamp() : local.updatedAt,
       };
       ctx.block.notes.push(next);
-      c.notes.updated++;
-      c.updatedNoteIds.push(local.id);
+      if (adopted) {
+        c.notes.updated++;
+        c.updatedNoteIds.push(local.id);
+      } else c.notes.unchanged++;
     } else if (conflict) {
       c.notes.conflicts++;
     } else {
