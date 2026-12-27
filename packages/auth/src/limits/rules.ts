@@ -14,6 +14,7 @@ export const RULES = {
   forgotAccount: { name: 'forgot_account', limit: 3, windowSeconds: 3600 },
   passkeyOptionsIp: { name: 'passkey_options_ip', limit: 30, windowSeconds: 60 },
   googleStartIp: { name: 'google_start_ip', limit: 10, windowSeconds: 60 },
+  appLoginIp: { name: 'app_login_ip', limit: 20, windowSeconds: 600 },
   authIp: { name: 'auth_ip', limit: 120, windowSeconds: 60 },
   /** Status reads every app start makes (`GET /me`, `GET /meta`); cheap and not guessable. */
   authReadIp: { name: 'auth_read_ip', limit: 600, windowSeconds: 60 },

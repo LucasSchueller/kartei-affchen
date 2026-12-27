@@ -1293,6 +1293,22 @@
       "google": "Mit Google anmelden",
       "passkeyBusy": "Passkey wird geprüft …"
     },
+    "appLogin": {
+      "title": "In der App anmelden",
+      "start": "Mit Google oder Passkey anmelden",
+      "confirm": "Du bist hier als {{name}} ({{email}}) angemeldet. Soll die App dieses Konto verwenden?",
+      "warning": "Bestätige nur, wenn du die Anmeldung gerade selbst in der App gestartet hast.",
+      "submit": "Ja, in der App anmelden",
+      "otherAccount": "Anderes Konto verwenden",
+      "opened": "Die App sollte sich jetzt öffnen.",
+      "openApp": "App öffnen",
+      "startInApp": "Starte die Anmeldung bitte in der App. Sie öffnet diese Seite dann von selbst.",
+      "expired": "Die Anmeldung aus dem Browser ist abgelaufen. Bitte starte sie noch einmal.",
+      "noBrowser": "Der Browser konnte nicht geöffnet werden.",
+      "confirmInBrowser": "Im Browser bestätigen",
+      "methodsHint": "Passkeys und Google richtest du im Browser ein. Anmelden kannst du dich damit auch in der App.",
+      "openAccount": "Konto im Browser öffnen"
+    },
     "invitation": {
       "title": "Einladung annehmen",
       "checking": "Einladung wird geprüft …",
@@ -1335,6 +1351,7 @@
       "passwordTooShort": "Das Passwort braucht mindestens {{min}} Zeichen.",
       "weak_password": "Das Passwort ist zu schwach. Nimm mindestens 7 Zeichen.",
       "token_invalid": "Dieser Link ist nicht mehr gültig. Bitte fordere einen neuen an.",
+      "account_mismatch": "Im Browser ist ein anderes Konto angemeldet als in der App. Melde dich dort mit demselben Konto an.",
       "mail_unavailable": "Die Nachricht konnte nicht verschickt werden.",
       "auth_unconfigured": "Konten sind auf diesem Server noch nicht eingerichtet.",
       "validation": "Bitte prüfe deine Eingaben.",

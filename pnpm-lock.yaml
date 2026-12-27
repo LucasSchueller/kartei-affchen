@@ -53,12 +53,18 @@ importers:
       '@capacitor/app':
         specifier: ^9.0.3
         version: 9.0.3(@capacitor/core@9.2.1)
+      '@capacitor/browser':
+        specifier: ^9.0.3
+        version: 9.0.3(@capacitor/core@9.2.1)
       '@capacitor/core':
         specifier: ^9.2.1
         version: 9.2.1
       '@capacitor/filesystem':
         specifier: ^9.0.0
         version: 9.0.0(@capacitor/core@9.2.1)
+      '@capacitor/ios':
+        specifier: ^9.2.1
+        version: 9.2.1(@capacitor/core@9.2.1)
       '@capacitor/local-notifications':
         specifier: ^9.0.1
         version: 9.0.1(@capacitor/core@9.2.1)
@@ -128,6 +134,9 @@ importers:
         specifier: ^9.0.0
         version: 9.0.0(@capacitor/core@9.2.1)
       '@capacitor/app':
+        specifier: ^9.0.3
+        version: 9.0.3(@capacitor/core@9.2.1)
+      '@capacitor/browser':
         specifier: ^9.0.3
         version: 9.0.3(@capacitor/core@9.2.1)
       '@capacitor/core':
@@ -1282,6 +1291,11 @@ packages:
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
 
+  '@capacitor/browser@9.0.3':
+    resolution: {integrity: sha512-qc58WrfYhTaAVZB9e8EO+QkzNoIJo2XexbOnTTkr8q/cI+qGwS5sYwfwB/SdnjBqmRCUn9uthKkxFWTEeKghUg==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
+
   '@capacitor/cli@9.2.1':
     resolution: {integrity: sha512-A/8/TcO5Syp3YIwsAat1/dpyokXT15We46xcNvgSaiEQzAFdkwh/kMIRAIsn2NfKUyDYlXcG+jjyOpKBJQI5hw==}
     engines: {node: '>=24.0.0'}
@@ -1294,6 +1308,11 @@ packages:
     resolution: {integrity: sha512-+vyUuzuWFpBAhzOUF1AbfX4BqnUhRZBRrIDyYsBMjwoW9Y9PgJ/4RXDVQTm8pADasdvpGV6qF9jMJgSV+/GXCg==}
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
+
+  '@capacitor/ios@9.2.1':
+    resolution: {integrity: sha512-+BuxY5Q/N85J4MRp94SoUx8F9hjwgWWMLatb+x4Bk9ElEAOGTqsYrWTj8NI8nX5MzAYAbBK66+c4Hhce7p7pGg==}
+    peerDependencies:
+      '@capacitor/core': ^9.2.0
 
   '@capacitor/local-notifications@9.0.1':
     resolution: {integrity: sha512-21n+SrtB7Oh19QYFgmQg3fIYhBlCqYyav2HnCNxqdpovIv4JYxAeEQK+OrXOXLLbcXuo8g2bFeZvxsAqFaY+5A==}
@@ -6084,6 +6103,10 @@ snapshots:
     dependencies:
       '@capacitor/core': 9.2.1
 
+  '@capacitor/browser@9.0.3(@capacitor/core@9.2.1)':
+    dependencies:
+      '@capacitor/core': 9.2.1
+
   '@capacitor/cli@9.2.1':
     dependencies:
       '@ionic/cli-framework-output': 2.2.8
@@ -6116,6 +6139,10 @@ snapshots:
     dependencies:
       '@capacitor/core': 9.2.1
       '@capacitor/synapse': 1.0.4
+
+  '@capacitor/ios@9.2.1(@capacitor/core@9.2.1)':
+    dependencies:
+      '@capacitor/core': 9.2.1
 
   '@capacitor/local-notifications@9.0.1(@capacitor/core@9.2.1)':
     dependencies:

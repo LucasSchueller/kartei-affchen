@@ -17,6 +17,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Stapel zeigen die Gesamtzahl der Karten, was heute dran ist und was wegen des Tageslimits noch wartet.
 - Import: Der Dialog zeigt vorher, was wegen früheren Löschens fehlen würde, und holt es auf Wunsch zurück, mit altem Lernstand oder als neue Karten (ADR 0032).
 - Android-App als Installationsdatei ohne Play Store, mit Anmeldung, Erinnerungen und Teilen (ADR 0028, `docs/android-app.md`).
+- Anmeldung mit Google und Passkey in der App über den Browser des Geräts. Das iPhone-Projekt ist vorbereitet, aber noch nie gebaut (ADR 0033, `docs/ios-app.md`).
 - Die Antwort ist bei allen Kartentypen klar in Grün hervorgehoben. Die App lässt sich ganz per Tastatur bedienen, `?` zeigt alle Kürzel.
 - Zuordnen braucht nur noch einen Tipp je Paar, auch in der Probeklausur.
 - Kleiderschrank fürs Äffchen, eigene Rekorde, mehr Sprüche und Animationen (ADR 0024).

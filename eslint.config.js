@@ -34,6 +34,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/dist-app/**',
       'apps/mobile/android/**',
+      'apps/mobile/ios/**',
       '**/node_modules/**',
       '**/coverage/**',
       '**/.turbo/**',

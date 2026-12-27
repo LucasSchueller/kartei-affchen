@@ -2,6 +2,7 @@ node_modules
 dist
 dist-app
 apps/mobile/android
+apps/mobile/ios
 build
 .turbo
 coverage

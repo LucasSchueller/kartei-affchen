@@ -12,11 +12,17 @@ import {
   signInWithPasskey,
   type CeremonyResult,
 } from './passkeys';
+import { IS_APP } from '../platform/shell';
+import { openBrowserLogin } from '../platform/browserLogin';
+import { logger } from '../errors/logger';
 import { useAccountContext } from './useAccount';
 import { hasConnectRequest } from '../connector/pending';
 
-/** Sign-in form under the settings. Never a gate: learning works without an account. */
-export function SignInPage() {
+/**
+ * Sign-in form under the settings. Never a gate: learning works without an account. With
+ * `returnTo` the page that shows the form goes on by itself, Google comes back to that address.
+ */
+export function SignInPage({ returnTo }: { returnTo?: string }) {
   const { t } = useTranslation();
   const { state, api, adopt, signOut } = useAccountContext();
   const navigate = useNavigate();
@@ -43,11 +49,15 @@ export function SignInPage() {
     };
   }, []);
 
+  const leave = (): void => {
+    if (returnTo === undefined) void navigate({ to: next });
+  };
+
   const finishPasskey = (result: CeremonyResult<Parameters<typeof adopt>[0]>): void => {
     if (!live.current) return;
     if (result.ok) {
       adopt(result.data);
-      void navigate({ to: next });
+      leave();
     } else if (result.reason === 'server') {
       setMessage(failureText(t, result.failure));
     } else if (result.reason === 'browser' || result.reason === 'unsupported') {
@@ -84,13 +94,21 @@ export function SignInPage() {
   const withGoogle = async () => {
     setBusy(true);
     setMessage(null);
-    const result = await api.googleStart({ mode: 'signIn', returnTo: next });
+    const result = await api.googleStart({ mode: 'signIn', returnTo: returnTo ?? next });
     if (result.ok) {
       navigateTo(result.data.url);
       return;
     }
     setBusy(false);
     setMessage(failureText(t, result));
+  };
+
+  const inBrowser = () => {
+    setMessage(null);
+    openBrowserLogin(false).catch((e: unknown) => {
+      logger.warn('opening the browser failed', { err: e });
+      setMessage(t('account.appLogin.noBrowser'));
+    });
   };
 
   if (state.status === 'signedIn') {
@@ -121,7 +139,7 @@ export function SignInPage() {
     setBusy(false);
     if (result.ok) {
       adopt(result.data.user);
-      void navigate({ to: next });
+      leave();
     } else {
       setMessage(failureText(t, result));
     }
@@ -162,6 +180,14 @@ export function SignInPage() {
                   {t('account.signIn.google')}
                 </button>
               )}
+              <p className="text-sm text-muted">{t('account.signIn.or')}</p>
+            </div>
+          )}
+          {IS_APP && server?.appLogin === true && (
+            <div className="flex flex-col gap-3">
+              <button type="button" className="ka-btn ka-btn--primary" onClick={inBrowser}>
+                {t('account.appLogin.start')}
+              </button>
               <p className="text-sm text-muted">{t('account.signIn.or')}</p>
             </div>
           )}

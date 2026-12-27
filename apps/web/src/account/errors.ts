@@ -12,6 +12,7 @@ const KNOWN = new Set([
   'email_taken',
   'weak_password',
   'token_invalid',
+  'account_mismatch',
   'mail_unavailable',
   'auth_unconfigured',
   'validation',

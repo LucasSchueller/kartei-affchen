@@ -46,6 +46,7 @@ import { ForgotPasswordPage } from './account/ForgotPasswordPage';
 import { InvitationPage } from './account/InvitationPage';
 import { ResetPasswordPage } from './account/ResetPasswordPage';
 import { guarded } from './account/guard';
+import { AppSignInPage } from './account/AppSignInPage';
 import { SignInPage } from './account/SignInPage';
 import { ClaudeSettingsPage } from './connector/ClaudeSettingsPage';
 import { ConnectPage } from './connector/ConnectPage';
@@ -370,7 +371,8 @@ const graphRoute = createRoute({
 
 const accountRoutes = (
   [
-    ['/anmelden', SignInPage],
+    ['/anmelden', () => <SignInPage />],
+    ['/app-anmeldung', AppSignInPage],
     ['/einladung', InvitationPage],
     ['/passwort-vergessen', ForgotPasswordPage],
     ['/passwort-neu', ResetPasswordPage],

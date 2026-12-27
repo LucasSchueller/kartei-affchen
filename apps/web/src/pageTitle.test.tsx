@@ -99,6 +99,7 @@ const TITLES: Record<string, string> = {
   '/konto': 'Konto',
   '/admin': 'Verwaltung',
   '/anmelden': 'Anmelden',
+  '/app-anmeldung': 'In der App anmelden',
   '/einladung': 'Einladung annehmen',
   '/passwort-vergessen': 'Passwort vergessen',
   '/passwort-neu': 'Neues Passwort festlegen',

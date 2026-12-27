@@ -6,7 +6,7 @@ Die Android-App ist die Web-App in einer nativen Hülle (Capacitor). Entscheidun
 
 | Pfad | Inhalt |
 |---|---|
-| `apps/mobile` | Capacitor-Konfiguration, Android-Projekt, Bauskript |
+| `apps/mobile` | Capacitor-Konfiguration, Projekte für Android und iOS ([ios-app.md](ios-app.md)), Bauskripte |
 | `apps/web/src/platform` | alles, was die Web-App nur in der Hülle tut (Sitzung, Dateien, Erinnerung, Zurück-Taste) |
 | `apps/server/src/app-client.ts` | Anmeldung der App ohne Cookies |
 
@@ -18,7 +18,7 @@ Anfragen mit `Origin: https://localhost` oder `capacitor://localhost` gelten als
 
 - Anfrage: `Authorization: Bearer <Token>`, Cookies werden ignoriert.
 - Antwort: `X-Kartei-Session: <Token>` bei neuer oder verlängerter Sitzung, `X-Kartei-Session: none` nach dem Abmelden. Kein `Set-Cookie`.
-- `/api/auth/ba/*` (Google, Passkeys) antwortet der App mit 404.
+- `/api/auth/ba/*` (Google, Passkeys) antwortet der App mit 404. Dafür öffnet sie den Browser und bekommt über `POST /api/auth/app/session` eine eigene Sitzung (ADR 0033, `docs/konten.md`).
 
 Der Reverse Proxy muss `OPTIONS` und den Header `Authorization` durchreichen und darf selbst keine CORS-Header setzen.
 
@@ -49,4 +49,5 @@ Der Schlüssel liegt im privaten Projektordner unter `android-app/signatur/` und
 2. Anmelden, Karte ändern, auf einem zweiten Gerät nachsehen.
 3. Eine `.lernpaket`-Datei aus einem Messenger teilen, einmal bei geschlossener und einmal bei offener App.
 4. Sicherung speichern und die Datei in der Dateien-App finden.
-5. Erinnerung einschalten, Uhrzeit wenige Minuten später, Mitteilung abwarten.
+5. Abmelden und über „Mit Google oder Passkey anmelden“ wieder anmelden, einmal mit Google und einmal mit Passkey.
+6. Erinnerung einschalten, Uhrzeit wenige Minuten später, Mitteilung abwarten.
