@@ -261,6 +261,8 @@ export function ExportDialog({
               <button
                 type="button"
                 data-testid="export-start"
+                // The offer to take the notes along must be known first.
+                disabled={markNotes.status === 'loading'}
                 className="ka-btn ka-btn--primary"
                 onClick={() => void start()}
               >

@@ -39,7 +39,17 @@ export function MarkNote({
     return true;
   }, [store, cardId]);
 
-  useEffect(() => () => void save(), [save]);
+  useEffect(() => {
+    // A phone may end the app in the background without any other event.
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') void save();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      void save();
+    };
+  }, [save]);
 
   async function saveShown(close: boolean) {
     const ok = await save();

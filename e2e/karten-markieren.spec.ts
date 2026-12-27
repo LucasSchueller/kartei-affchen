@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { strFromU8, unzipSync } from 'fflate';
 import { collectErrors, createDeck, openNewNote } from './helpers.js';
 
 test('mark a card while studying, find it again and study only marked cards', async ({ page }) => {
@@ -36,8 +38,11 @@ test('mark a card while studying, find it again and study only marked cards', as
   await expect(page.getByLabel('1 Notiz zu einer markierten Karte mitgeben')).toBeChecked();
   const download = page.waitForEvent('download');
   await page.getByTestId('export-start').click();
-  const files = unzipSync(new Uint8Array(readFileSync(await (await download).path())));
-  const content = JSON.parse(strFromU8(files['content.json']!)) as { feedback: unknown[] };
+  const dir = mkdtempSync(join(tmpdir(), 'lernpaket-'));
+  execFileSync('python3', ['-m', 'zipfile', '-e', await (await download).path(), dir]);
+  const content = JSON.parse(readFileSync(join(dir, 'content.json'), 'utf8')) as {
+    feedback: unknown[];
+  };
   expect(content.feedback).toEqual([
     expect.objectContaining({ cardKey: 'fwd', text: 'Stimmt das noch?' }),
   ]);
