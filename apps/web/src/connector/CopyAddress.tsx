@@ -20,11 +20,11 @@ export function CopyAddress({ url }: { url: string }) {
       <label htmlFor="connector-url" className="font-medium">
         {t('connector.settings.address')}
       </label>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
         <input
           id="connector-url"
           readOnly
-          className="ka-input min-w-0 flex-1"
+          className="ka-input w-full min-w-0 sm:flex-1"
           value={url}
           onFocus={(e) => e.currentTarget.select()}
         />

@@ -23,11 +23,13 @@ Der Schalter erlaubt, ein Release auszuliefern, ohne dass Konten live gehen, auc
 * Pro Konto: ab 10 Fehlversuchen in Folge Sperre (5, 10, 20, 40, höchstens 60 min), Antwort 429 `locked` mit `Retry-After`. Ein belegter Passwort-Hasher (Warteschlange voll) ergibt 429 `rate_limited`.
 * `User = { id, email, name, isAdmin }`. `isAdmin` folgt aus `ADMIN_EMAILS`.
 
+Ein neues Passwort und das Abmelden aller oder anderer Geräte beenden auch die Verbindungen mit Claude ([Konnektor](konnektor.md)).
+
 ## Routen
 
 | Methode und Pfad | Sitzung | Body | Erfolg | Fehler |
 |---|---|---|---|---|
-| `GET /api/auth/me` | optional | | 200 `{ user: User \| null, server: { registrationMode: 'invite' \| 'open', mail: boolean, google: boolean, passkeys: true } }` | 503 `auth_unconfigured` |
+| `GET /api/auth/me` | optional | | 200 `{ user: User \| null, server: { registrationMode: 'invite' \| 'open', mail: boolean, google: boolean, passkeys: true, connector: boolean } }` | 503 `auth_unconfigured` |
 | `POST /api/auth/sign-in` | | `{ email, password }` | 200 `{ user }` + Cookie | 401 `invalid_credentials`, 429 `locked` / `rate_limited` |
 | `POST /api/auth/sign-out` | ja | | 204, Cookie gelöscht | 401 `unauthorized` |
 | `POST /api/auth/invitation/check` | | `{ token }` | 200 `{ email, expiresAt }` | 410 `invitation_invalid` / `_expired` / `_used`, 429 |

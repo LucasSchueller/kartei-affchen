@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@kartei/ui';
 import type { MethodsView } from '../account/api';
 import { failureText } from '../account/errors';
 import { navigateTo } from '../account/navigation';
@@ -124,10 +123,7 @@ export function ConnectPage() {
               </label>
             ))}
           </fieldset>
-          <p className="ka-notice flex items-start gap-2 text-sm">
-            <Icon name="info" size={20} className="flex-none" />
-            {t('connector.connect.privacy')}
-          </p>
+          <p className="ka-notice text-sm">{t('connector.connect.privacy')}</p>
           {dialog}
           <div className="flex flex-wrap gap-3">
             <button

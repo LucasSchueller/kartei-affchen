@@ -2407,7 +2407,7 @@
     "settings": {
       "title": "Claude",
       "rowHint": "Karten von Claude vorschlagen lassen",
-      "intro": "Verbinde Claude mit deinen Karteikarten. Dann kannst du dort zum Beispiel schreiben „Mach mir Karten zu Atropin“ oder „Womit tue ich mich gerade schwer?“.",
+      "intro": "Verbinde Claude mit deinen Karteikarten. Dann kannst du dort zum Beispiel schreiben „Mach mir Karten aus diesem Text“ oder „Womit tue ich mich gerade schwer?“.",
       "off": "Dieser Server bietet die Verbindung mit Claude nicht an.",
       "needsAccount": "Dafür brauchst du ein Konto.",
       "connections": "Verbunden",

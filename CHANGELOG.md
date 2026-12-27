@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## Unveröffentlicht
+
+### Features
+
+- Konnektor für Claude: Claude schlägt Karten vor, die du in der App annimmst oder ablehnst, und liest auf Wunsch Karten und Lernstand. Einrichten unter Einstellungen, „Claude“ (ADR 0026, `docs/konnektor.md`). Migration `0005_konnektor`, neue Variable `CONNECTOR_ENABLED`.
+
 ## 0.3.0 · 2026-12-27
 
 Neue Kartentypen, Kartenbrowser, Austausch mit Anki und neu geordnete Einstellungen in einem Release. Keine Datenbank-Migration, keine neuen Umgebungsvariablen.

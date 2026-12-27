@@ -16,6 +16,7 @@ services:
       LOG_LEVEL: "info"   # debug | info | warn | error, Ausgabe als JSON-Zeilen
       # Konten sind aus, bis das hier ausdrücklich auf "true" steht (und BASE_URL, AUTH_SECRET, ADMIN_EMAILS gesetzt sind)
       ACCOUNTS_ENABLED: "false"
+      CONNECTOR_ENABLED: "true"    # Konnektor für Claude unter /mcp, nur bei aktiven Konten
       REGISTRATION_MODE: "invite"
       ADMIN_EMAILS: "<mailadresse von Lucas>"
       MEDIA_DIR: "/data/media"

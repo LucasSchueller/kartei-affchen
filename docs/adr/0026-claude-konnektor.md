@@ -43,7 +43,7 @@ OAuth 2.1 mit Autorisierungscode, PKCE (nur `S256`), `resource` und `iss`. Der S
 * **Frische Anmeldung.** Zustimmen verlangt eine höchstens 10 Minuten alte Sitzung (`REAUTH_REQUIRED`, wie in ADR 0020). Ein gestohlenes Cookie allein reicht nicht für einen dauerhaften Zugang.
 * **Codes** gelten 60 Sekunden und einmal. Wird ein Code zweimal eingelöst, endet die Verbindung.
 * **Tokens** sind zufällig (256 Bit) und liegen nur als SHA-256 in der Datenbank. Zugriffstoken gelten 1 Stunde, Erneuerungstoken 60 Tage ab der letzten Nutzung und wechseln bei jeder Erneuerung. Taucht ein altes Erneuerungstoken später als 60 Sekunden nach dem Wechsel wieder auf, endet die Verbindung. Die 60 Sekunden fangen verlorene Antworten ab.
-* **Widerruf.** Einstellungen, „Claude“, „Verbindung trennen“ wirkt sofort, weil jede Anfrage die Datenbank prüft. Passwort ändern oder zurücksetzen, „Überall abmelden“, „Andere Geräte abmelden“ und das Abmelden durch einen Admin beenden auch alle Verbindungen. Ein gelöschtes Konto nimmt sie über die Kaskade mit.
+* **Widerruf.** Einstellungen, „Claude“, „Trennen“ wirkt sofort, weil jede Anfrage die Datenbank prüft. Passwort ändern oder zurücksetzen, „Auf allen Geräten abmelden“, das Abmelden anderer Geräte und das Abmelden durch einen Admin beenden auch alle Verbindungen. Ein gelöschtes Konto nimmt sie über die Kaskade mit.
 
 Die Tabellen `auth_connector_grant`, `auth_connector_code` und `auth_connector_token` gehören zu `packages/auth` und stehen wie alle `auth_*`-Tabellen in `RLS_EXEMPT`.
 
@@ -56,6 +56,7 @@ Aus dem Token folgt genau ein Nutzer. Alle Lese- und Schreibzugriffe laufen übe
 | Grenze | Wert |
 | --- | --- |
 | MCP-Anfragen je Nutzer | 120 in 1 min |
+| Aufrufe der App-Seiten je Nutzer | 120 in 1 min |
 | ungültige Tokens je IP | 60 in 1 min |
 | Token-Endpunkt je IP | 300 in 1 min |
 | Vorschläge je Nutzer | 30 in 1 h |
@@ -68,7 +69,7 @@ Die Grenzen je IP sind weit, weil alle Nutzer von Claude über dieselben Adresse
 
 ### 6 · Protokoll
 
-Offizielles SDK `@modelcontextprotocol/server` (v2) über Streamable HTTP unter `/mcp`, zustandslos. Es bedient die Fassung 2026-07-28 und die älteren mit `initialize`. Antworten sind immer einzelnes JSON, es gibt keine langen Verbindungen. `/mcp` liest keine Cookies, damit entfällt CSRF. Eine fremde `Origin` wird abgelehnt.
+Offizielles SDK `@modelcontextprotocol/server` (v2) über Streamable HTTP unter `/mcp`, zustandslos. Es bedient die Fassung 2026-07-28 und die älteren mit `initialize`. Jede Anfrage bekommt genau eine Antwort (JSON oder, bei älteren Fassungen, ein einzelnes SSE-Ereignis) und wird danach geschlossen, es gibt keine langen Verbindungen. `/mcp` liest keine Cookies, damit entfällt CSRF. Eine fremde `Origin` wird abgelehnt.
 
 ### 7 · Schalter
 
