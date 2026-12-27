@@ -47,3 +47,12 @@
 - **Revlog zählen.** `mapped + manual + unknown + ofEmptyCards + ofSkippedNotes + orphan == revlog.length`. Protokolle gehören über `import.revlogId` zur Anki-Karte zurück.
 - **Privater Test.** `packages/anki/src/private.integration.test.ts`, Aufruf `pnpm --filter @kartei/anki test:integration` mit gesetztem `ANKI_PRIVATE_FIXTURE`. Vor dem ersten Lauf müssen die Pakete gebaut sein (`pnpm turbo run build --filter=@kartei/anki...`), sonst findet Vitest `@kartei/card-types` nicht. Der Probelauf nutzt eine erzeugte `.colpkg` aus `pnpm --filter @kartei/anki fixtures`.
 
+
+## Erkenntnisse aus einer echten Sammlung (2026-12-27, nur Strukturen)
+
+* Anki setzt Feld-Tags auch beim normalen Lückentext (0 Text, 1 Rückseite Extra). Tags allein machen keinen Notiztyp zur Bildverdeckung, dazu gehört Ankis Bildverdeckungs-Markup in Vorlage oder CSS.
+* Vorlagen verstecken Felder mit `style="display:none"` (z. B. die Antwort auf der Vorderseite für Skripte). Versteckte Verweise zählen bei der Erkennung nicht, und `htmlToMarkdown` lässt versteckte Elemente weg, damit die Antwort nie vorne erscheint.
+* Mehrere Felder auf der Antwortseite (z. B. ein Bildfeld) gehören zur Rückseite und werden dort angehängt, statt die Notiz in den Ersatzweg zu schicken.
+* Das Add-on Image Occlusion Enhanced speichert Beschriftungen als `<text>` in der Maske. Sie sind keine Verdeckungen und zählen als ausgelassene Beschriftungen.
+* Revlog-Einträge gelöschter Karten bleiben in Anki stehen und werden als `orphan` gezählt. Das ist kein Verlust, Anki zeigt sie auch nicht mehr.
+* Hintergrundfarben werden als Hervorhebung mit vielen Farbtönen genutzt. Die App kann sie noch nicht darstellen, der Import zählt sie.

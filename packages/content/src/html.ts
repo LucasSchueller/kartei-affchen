@@ -267,6 +267,9 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
       dropped.svg++;
       return [];
     }
+    // Hidden in Anki (`display: none`, e.g. a field kept for scripts): hidden here, too, so a
+    // template that hides the answer on the question side never reveals it.
+    if (/(^|;)\s*display\s*:\s*none\b/i.test(str(p.style))) return [];
     if (DROP_ALL.has(tag)) {
       if (SCRIPTY.has(tag)) dropped.script++;
       else dropped.unknownTag++;

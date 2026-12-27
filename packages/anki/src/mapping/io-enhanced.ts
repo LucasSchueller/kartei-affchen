@@ -150,6 +150,7 @@ async function mapGroup(
   const groups = new Map<number, Mask[]>();
   for (const { item, n } of [...numbered].sort((a, b) => a.n - b.n)) {
     io.unsupportedShapes += item.skipped;
+    io.textSkipped += item.textSkipped;
     if (groups.has(n)) continue; // duplicate number: keep the first node
     const masks: Mask[] = [];
     for (const shape of item.shapes) {

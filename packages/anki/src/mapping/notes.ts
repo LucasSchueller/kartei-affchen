@@ -300,10 +300,24 @@ async function mapBasic(
   const noteId = noteIdFor(externalId);
   const front = await ctx.converter.convert(note.fields[cls.front] ?? '');
   const back = await ctx.converter.convert(note.fields[cls.back] ?? '');
+  // Further answer fields (e.g. images) are part of the answer in Anki: append them to the back.
+  const answerParts = [back];
+  for (const ord of cls.answerExtras ?? []) {
+    answerParts.push(await ctx.converter.convert(note.fields[ord] ?? ''));
+  }
+  const backMarkdown = answerParts
+    .map((p) => p.markdown)
+    .filter((md) => md !== '')
+    .join('\n\n');
   const reverse = cls.reverseTemplate && cards.some((c) => c.ord === 1);
-  const fields = parseFields(basicType, { front: front.markdown, back: back.markdown, reverse }, 1);
+  const fields = parseFields(basicType, { front: front.markdown, back: backMarkdown, reverse }, 1);
   const specs = generateCardsChecked(basicType, fields);
-  const extra = await extraOf(nt, note, new Set([cls.front, cls.back]), ctx);
+  const extra = await extraOf(
+    nt,
+    note,
+    new Set([cls.front, cls.back, ...(cls.answerExtras ?? [])]),
+    ctx,
+  );
   const deckId = noteDeck(cards, ctx);
   const cl = cardsAndLogs(
     noteId,
@@ -316,7 +330,7 @@ async function mapBasic(
   ctx.stats.notes.basic++;
   return [
     bundleNote({ noteId, externalId, deckId }, note, 'basic', fields, note.tags, extra.extra,
-      [...front.media, ...back.media, ...extra.media], cl, nowMs),
+      [...front.media, ...answerParts.flatMap((p) => p.media), ...extra.media], cl, nowMs),
   ]; // prettier-ignore
 }
 
