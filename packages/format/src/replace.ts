@@ -12,7 +12,7 @@ import { withInheritedSettings } from './share.js';
 import { stable } from './stable.js';
 
 /*
- * "Replace a deck" (ADR 0025): the decks of a file are laid onto a chosen local deck, so that
+ * "Replace a deck" (ADR 0027): the decks of a file are laid onto a chosen local deck, so that
  * `applyImport` can make its subtree look like the file.
  */
 

@@ -194,7 +194,7 @@ test('imports a generated .colpkg: deck tree and counts appear without a reload,
   expect(errors).toEqual([]);
 });
 
-test('a file replaces one deck: the preview names what goes, other decks stay (ADR 0025)', async ({
+test('a file replaces one deck: the preview names what goes, other decks stay (ADR 0027)', async ({
   page,
 }) => {
   test.setTimeout(90_000);

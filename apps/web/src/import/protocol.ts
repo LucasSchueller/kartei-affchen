@@ -22,7 +22,7 @@ export interface ImportOptions {
   /** Name (UI text) of the glossary that takes loose glossary entries of a Lernpaket. */
   fallbackGlossaryName?: string;
   /**
-   * Replace this deck with the file (ADR 0025). The file always wins then, and the two options
+   * Replace this deck with the file (ADR 0027). The file always wins then, and the two options
    * above have no effect.
    */
   replaceDeckId?: Id;

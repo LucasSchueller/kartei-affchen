@@ -38,6 +38,7 @@ describe('loadConfig', () => {
       mediaDir: '/data/media',
       mediaMaxFileMb: 32,
       mediaQuotaMb: 2048,
+      examplesDir: null,
       registrationMode: 'invite',
       appVersion: '0.0.0-dev',
       trustedProxies: ['172.18.0.0/16', '::1'],
@@ -57,6 +58,7 @@ describe('loadConfig', () => {
       MEDIA_DIR: '/srv/media',
       MEDIA_MAX_FILE_MB: '64',
       MEDIA_QUOTA_MB: '0',
+      EXAMPLES_DIR: '/data/beispiele',
       BASE_URL: 'https://kartei.amoplex.de/',
       AUTH_SECRET: 'x'.repeat(32),
       REGISTRATION_MODE: 'open',
@@ -70,6 +72,7 @@ describe('loadConfig', () => {
     expect(c.port).toBe(8080);
     expect(c.mediaMaxFileMb).toBe(64);
     expect(c.mediaQuotaMb).toBe(0);
+    expect(c.examplesDir).toBe('/data/beispiele');
     expect(c.baseUrl).toBe('https://kartei.amoplex.de');
     expect(c.auth).toEqual({
       baseUrl: 'https://kartei.amoplex.de',
@@ -148,6 +151,7 @@ describe('loadConfig', () => {
     ['MEDIA_MAX_FILE_MB', '1.5'],
     ['MEDIA_MAX_FILE_MB', '32MB'],
     ['MEDIA_QUOTA_MB', '-1'],
+    ['EXAMPLES_DIR', 'beispiele'],
     ['MEDIA_QUOTA_MB', '2.5'],
     ['MEDIA_QUOTA_MB', 'unlimited'],
     ['BASE_URL', 'http://example.org'],

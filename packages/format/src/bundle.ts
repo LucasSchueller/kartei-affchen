@@ -131,7 +131,7 @@ export interface ImportReport {
     skippedDeckDeleted: number;
     /** Both sides changed: the local version stays. */
     conflicts: number;
-    /** The next three only when a deck was replaced (ADR 0025). Deleted here, back again. */
+    /** The next three only when a deck was replaced (ADR 0027). Deleted here, back again. */
     restored?: number;
     /** Same content, moved into the replaced deck. */
     moved?: number;

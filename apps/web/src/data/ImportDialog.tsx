@@ -37,6 +37,8 @@ export interface ImportDialogProps {
   hasData: boolean;
   /** Live decks: one of them can be replaced by the file. Without it only adding is offered. */
   decks?: readonly Deck[];
+  /** Already chosen file (example deck): the dialog starts with its analysis. */
+  initialFile?: File;
   runExport: ExportRunner;
   shareEnv?: ShareEnv;
   copy?: CopyText;
@@ -67,6 +69,7 @@ export function ImportDialog({
   mode,
   hasData,
   decks = [],
+  initialFile,
   runExport,
   shareEnv,
   copy,
@@ -75,7 +78,7 @@ export function ImportDialog({
 }: ImportDialogProps) {
   const { t } = useTranslation();
   const store = useStore();
-  const [state, setState] = useState<Step>({ step: 'pick' });
+  const [state, setState] = useState<Step>({ step: initialFile ? 'analysing' : 'pick' });
   const [options, setOptions] = useState<ImportOptions>(DEFAULT_IMPORT_OPTIONS);
   const abort = useRef<AbortController | null>(null);
   // closing the dialog any other way stops a running analysis or import after its block
@@ -85,22 +88,39 @@ export function ImportDialog({
     const ctl = new AbortController();
     abort.current = ctl;
     setState({ step: 'analysing' });
+    await analyseWith(file, ctl);
+  }
+
+  async function analyseWith(file: File, ctl: AbortController) {
+    // A newer analysis took over (React runs effects twice in development).
+    const outdated = () => abort.current !== ctl;
     try {
       const analysis = await client.analyse(file, { signal: ctl.signal });
+      if (outdated()) return;
       // A shared .lernpaket is a corrected version by default: the file wins (ADR 0016 section 5,
       // rule `always`, Konzept 4.12); Anki keeps local edits (`ifSourceChanged`).
       setOptions({ ...DEFAULT_IMPORT_OPTIONS, keepLocalChanges: analysis.format === 'anki' });
       setState({ step: 'analysed', file, analysis });
     } catch (e) {
+      if (outdated()) return;
       if (isAbort(e)) setState({ step: 'pick' });
       else {
         logger.error('import analysis failed', { err: e });
         setState({ step: 'error', code: toCode(e) });
       }
     } finally {
-      abort.current = null;
+      if (!outdated()) abort.current = null;
     }
   }
+
+  // Only on mount: the page opens a new dialog for every example.
+  useEffect(() => {
+    if (!initialFile) return;
+    const ctl = new AbortController();
+    abort.current = ctl;
+    void analyseWith(initialFile, ctl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function run(file: File) {
     const ctl = new AbortController();
