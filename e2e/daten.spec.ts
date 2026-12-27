@@ -234,7 +234,7 @@ test('a file replaces one deck: the preview names what goes, other decks stay (A
   expect(errors).toEqual([]);
 });
 
-test('a package whose deck was deleted comes back with its learning state (ADR 0028)', async ({
+test('a package whose deck was deleted comes back with its learning state (ADR 0032)', async ({
   page,
 }) => {
   const errors: string[] = [];

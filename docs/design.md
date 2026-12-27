@@ -101,7 +101,7 @@ Grundlage ist ADR 0024. Bananen, Level und Abzeichen werden aus den Lernprotokol
 
 Die Übersicht (`/einstellungen`) besteht aus Konto, Abgleich und drei Listen. Jede Zeile hat Symbol, Name und eine Zeile Erklärung oder den aktuellen Wert. Eingestellt wird auf der Unterseite.
 
-* **Lernen:** Lernvorlagen (`/presets`), Lerntag und Lernzeit (`/einstellungen/lerntag`), Verknüpfungsarten (`/einstellungen/verknuepfungsarten`).
+* **Lernen:** Lernvorlagen (`/presets`), Lerntag und Lernzeit (`/einstellungen/lerntag`), Verknüpfungsarten (`/einstellungen/verknuepfungsarten`), Kartentypen mit Beispielen (`/einstellungen/kartentypen`).
 * **App und Daten:** Aussehen (`/einstellungen/aussehen`), Sicherung (`/einstellungen/sicherung`), Import und Export (`/daten`).
 * **Hilfe und Rechtliches:** Fehlerbericht, Impressum, Datenschutzerklärung, darunter die Version.
 
@@ -112,6 +112,10 @@ Regeln:
 * Schalter und Segmente sind echte Kontrollkästchen und Radioknöpfe, Tastatur und Vorlesen funktionieren ohne Zusatz.
 * Beschriftungen sagen, was passiert, nicht wie es technisch heißt. Technische Schlüssel fragt die App nie ab (`links/newKindKey.ts` bildet sie aus der Bezeichnung).
 * Die Tab-Leiste markiert den Bereich auch auf Seiten, deren Pfad woanders liegt (`router.tsx`).
+
+### Kartentypen mit Beispielen
+
+Die Liste zeigt jeden registrierten Kartentyp, die Unterseite (`/einstellungen/kartentypen/<Typ>`) erklärt ihn und lässt ihn ausprobieren. `demo/DemoCard.tsx` benutzt dieselben `Review`-Ansichten wie die Lernansicht, Änderungen dort erscheinen also von selbst. Es gibt keine Sitzung und keine Bewertung, in die Datenbank wird nichts geschrieben. „Karte anlegen“ öffnet den Editor mit `?typ=<Typ>`.
 
 ## Stapelseite und Lerneinstellungen
 

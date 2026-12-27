@@ -12,7 +12,7 @@ const MAX_NAMES = 8;
 const CHOICES = ['keep', 'discard', 'leave'] as const;
 
 /**
- * What the file has but was deleted here, and whether it comes back (ADR 0028). Shows nothing if
+ * What the file has but was deleted here, and whether it comes back (ADR 0032). Shows nothing if
  * nothing was deleted. `ready` is false while the consequences are not on screen yet.
  */
 export function ImportDeleted({

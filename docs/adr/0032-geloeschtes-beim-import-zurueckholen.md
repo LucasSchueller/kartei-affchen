@@ -1,4 +1,4 @@
-# 0028 · Gelöschtes beim Import zurückholen
+# 0032 · Gelöschtes beim Import zurückholen
 
 Status: angenommen
 Datum: 2026-12-27

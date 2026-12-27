@@ -34,7 +34,7 @@ export interface ImportOptions {
   replaceDeckId?: Id;
   /** With `replaceDeckId`: whose name, look and study settings hold. Default 'keep'. */
   replaceSettings?: ReplaceSettings;
-  /** Bring back what was deleted here (ADR 0028); missing: it stays deleted. */
+  /** Bring back what was deleted here (ADR 0032); missing: it stays deleted. */
   restoreDeleted?: RestoreChoice;
 }
 

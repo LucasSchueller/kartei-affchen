@@ -137,7 +137,7 @@ export interface ImportReport {
     skippedDeckDeleted: number;
     /** Both sides changed: the local version stays. */
     conflicts: number;
-    /** Deleted here, back again: when a deck was replaced (ADR 0027) or on request (ADR 0028). */
+    /** Deleted here, back again: when a deck was replaced (ADR 0027) or on request (ADR 0032). */
     restored?: number;
     /** Same content, moved into the replaced deck (this and the next only when one was). */
     moved?: number;
@@ -148,7 +148,7 @@ export interface ImportReport {
     created: number;
     restored: number;
     removed: number;
-    /** Brought back without their learning state (ADR 0028). */
+    /** Brought back without their learning state (ADR 0032). */
     reset?: number;
   };
   logs: { added: number; existing: number; discarded: number };
@@ -157,7 +157,7 @@ export interface ImportReport {
     updated: number;
     /** Only when a deck was replaced. */
     removed?: number;
-    /** Deleted here, back again: on request, or to hold a new deck (ADR 0028). */
+    /** Deleted here, back again: on request, or to hold a new deck (ADR 0032). */
     restored?: number;
   };
   /** The sections below are missing in reports stored by versions before ADR 0019 section 9. */

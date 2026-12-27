@@ -195,7 +195,7 @@ export function describeSyncContract(
         ['cards', cards[0]!.id],
       ] as const) {
         const c = find(p, t, id)!;
-        // a note also remembers its last edit, which the deletion overwrites (ADR 0028)
+        // a note also remembers its last edit, which the deletion overwrites (ADR 0032)
         expect(paths(c)).toEqual(
           t === 'notes' ? ['deletedAt', 'updatedBeforeDelete'] : ['deletedAt'],
         );

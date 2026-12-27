@@ -536,9 +536,12 @@ export function NewNotePage() {
   const { t } = useTranslation();
   usePageTitle(t('note.newTitle'));
   const { deckId } = useParams({ from: '/decks/$deckId/notes/new' });
+  const { typ } = useSearch({ from: '/decks/$deckId/notes/new' });
   const live = useLive((s) => s.decks.get(deckId), [deckId], { critical: true });
   const types = cardTypeRegistry.list();
-  const [typeId, setTypeId] = useState(() => types[0]?.id ?? '');
+  const [typeId, setTypeId] = useState(
+    () => (types.find((def) => def.id === typ) ?? types[0])?.id ?? '',
+  );
   return (
     <section className="flex flex-col gap-3">
       <Link to="/decks/$deckId" params={{ deckId }} className="ka-link">

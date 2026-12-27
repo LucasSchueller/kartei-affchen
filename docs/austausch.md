@@ -15,7 +15,7 @@ Alles unter Einstellungen, „Import und Export“ (`/daten`), ohne Server. Sich
 
 ## Früher Gelöschtes beim Import
 
-Hast du etwas aus der Datei früher gelöscht, sagt der Dialog das vor dem Start und nennt die Stapel. Gründe stehen in ADR 0028.
+Hast du etwas aus der Datei früher gelöscht, sagt der Dialog das vor dem Start und nennt die Stapel. Gründe stehen in ADR 0032.
 
 - **Mit altem Lernstand zurückholen:** Stapel, Notizen und Verknüpfungen kommen zurück, die Karten machen weiter wie vor dem Löschen. Ist „Lokale Änderungen behalten“ an und unklar, ob du eine Notiz vor dem Löschen bearbeitet hattest, bleibt dein Text und der Bericht zählt einen Konflikt. Das ist vorgewählt, wenn ganze Stapel fehlen würden.
 - **Zurückholen und neu anfangen:** Die gelöschten Karten kommen als neue Karten zurück. Ihr alter Lernstand ist danach weg. Nicht gelöschte Karten behalten ihren.

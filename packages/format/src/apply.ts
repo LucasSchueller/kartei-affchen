@@ -69,7 +69,7 @@ export interface ApplyImportOptions {
    */
   replace?: ReplaceScope;
   /**
-   * Bring back what the file has and was deleted here (ADR 0028). Default: it stays deleted.
+   * Bring back what the file has and was deleted here (ADR 0032). Default: it stays deleted.
    * Has no effect together with `replace`, which has its own rules.
    */
   restore?: RestoreDeleted;
@@ -950,7 +950,7 @@ async function prepareDecks(
     bundle.decks.map((d) => d.id),
     w,
   );
-  // A new deck never ends up at the top because the decks above it were deleted (ADR 0028).
+  // A new deck never ends up at the top because the decks above it were deleted (ADR 0032).
   const parents = new Map(parentsToRevive(bundle.decks, existing).map((r) => [r.id, r]));
   const rule = bundle.structureUpdate ?? 'never';
   const out: Deck[] = [];

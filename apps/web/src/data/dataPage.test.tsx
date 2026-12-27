@@ -298,7 +298,7 @@ describe('import dialog: backup first', () => {
   });
 });
 
-describe('import dialog: deleted before (ADR 0028)', () => {
+describe('import dialog: deleted before (ADR 0032)', () => {
   /** A deck with one learned note, and an analysed file that has both. */
   async function setup() {
     const store = createMemoryStore();

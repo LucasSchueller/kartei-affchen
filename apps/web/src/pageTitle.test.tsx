@@ -91,6 +91,8 @@ const TITLES: Record<string, string> = {
   '/verbinden': 'Mit Claude verbinden',
   '/vorschlaege': 'Vorschläge von Claude',
   '/vorschlaege/$proposalId': 'Vorschläge von Claude',
+  '/einstellungen/kartentypen': 'Kartentypen mit Beispielen',
+  '/einstellungen/kartentypen/$typeId': 'Lückentext',
   '/presets': 'Lernvorlagen',
   '/presets/$presetId': 'Intensiv',
   '/daten': 'Import und Export',
@@ -119,7 +121,8 @@ describe('page title', () => {
       .replace('$deckId', deck.id)
       .replace('$noteId', note.id)
       .replace('$glossaryId', glossary.id)
-      .replace('$presetId', preset.id);
+      .replace('$presetId', preset.id)
+      .replace('$typeId', 'cloze');
     await renderAt(path, SIGNED_IN.includes(route) ? admin : null);
     await titled(title);
   });

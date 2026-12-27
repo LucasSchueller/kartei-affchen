@@ -18,6 +18,8 @@ import { AppearancePage } from './settings/AppearancePage';
 import { BackupPage } from './settings/BackupPage';
 import { DataSettingsPage } from './settings/DataSettingsPage';
 import { LinkKindsPage } from './settings/LinkKindsPage';
+import { CardTypeDemoPage } from './demo/CardTypeDemoPage';
+import { CardTypesPage } from './demo/CardTypesPage';
 import { StudyDayPage } from './settings/StudyDayPage';
 import { ReminderPage } from './settings/ReminderPage';
 import { SettingsPage } from './settings/SettingsPage';
@@ -171,6 +173,8 @@ const cardViewRoute = createRoute({
 const newNoteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/decks/$deckId/notes/new',
+  validateSearch: (search: Record<string, unknown>): { typ?: string } =>
+    typeof search['typ'] === 'string' ? { typ: search['typ'] } : {},
   component: bounded.NewNotePage,
 });
 
@@ -250,6 +254,16 @@ const settingsPages = [
     getParentRoute: () => rootRoute,
     path: '/einstellungen/claude',
     component: withBoundary('connector', guarded(ClaudeSettingsPage)),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/einstellungen/kartentypen',
+    component: withBoundary('settings', CardTypesPage),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/einstellungen/kartentypen/$typeId',
+    component: withBoundary('settings', CardTypeDemoPage),
   }),
 ] as const;
 
