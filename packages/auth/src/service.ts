@@ -3,6 +3,7 @@ import { and, eq, lt, ne, or, sql } from 'drizzle-orm';
 import { dbErrorCode, isDbUnavailable, schema, type Db, type Tx } from '@kartei/db';
 import type { Logger } from '@kartei/log';
 import { CLIENT_IP_HEADER, FRESH_SECONDS, createBetterAuth } from './better-auth.js';
+import { createAppLoginStore, isChallenge, signedSessionCookie } from './app-login.js';
 import { createBaHandler } from './ba-handler.js';
 import { deriveKey } from './crypto.js';
 import {
@@ -90,6 +91,8 @@ export type AuthErrorCode =
   | 'email_taken'
   | 'weak_password'
   | 'token_invalid'
+  /** The app is signed in with another account than the browser (409). */
+  | 'account_mismatch'
   | 'mail_unavailable'
   | 'validation'
   | 'not_found'
@@ -224,6 +227,19 @@ export interface AuthService {
   unlinkGoogle(meta: RequestMeta): Promise<AuthResult<null>>;
   /** For accounts without a password; needs a fresh session. */
   setPassword(newPassword: string, meta: RequestMeta): Promise<AuthResult<null>>;
+  /**
+   * Hands the session of this browser over to the packaged app (ADR 0033): a one-time code that
+   * only the app that made `challenge` can redeem. With `fresh` the session must be fresh.
+   */
+  appLoginCode(
+    input: { challenge: string; fresh: boolean },
+    meta: RequestMeta,
+  ): Promise<AuthResult<{ code: string }>>;
+  /** Redeems the code; replaces the session the app already has (same account only). */
+  appLogin(
+    input: { code: string; verifier: string },
+    meta: RequestMeta,
+  ): Promise<AuthResult<AuthUser>>;
   /** Confirms the password again: ends the current session and starts a fresh one (new cookie). */
   reauth(password: string, meta: RequestMeta): Promise<AuthResult<AuthUser>>;
   /**
@@ -733,6 +749,8 @@ export function createAuth(o: AuthOptions): AuthService {
     };
   }
 
+  const appLogins = createAppLoginStore({ db, now });
+
   const service: AuthService = {
     limiter,
     admin,
@@ -911,6 +929,49 @@ export function createAuth(o: AuthOptions): AuthService {
         if (weak) return weak;
         await auth.api.setPassword({ body: { newPassword }, headers: toHeaders(meta) });
         return ok(null, me.setCookie);
+      });
+    },
+
+    appLoginCode(input, meta) {
+      return guarded(async () => {
+        const me = await currentSession(meta);
+        if (!me) return fail(401, 'unauthorized');
+        if (!isChallenge(input.challenge)) return fail(422, 'validation');
+        if (input.fresh && !(await isFresh(me.sessionId))) return fail(403, 'REAUTH_REQUIRED');
+        const code = await appLogins.create(me.sessionId, input.challenge);
+        return ok({ code }, me.setCookie);
+      });
+    },
+
+    appLogin(input, meta) {
+      return guarded(async () => {
+        const source = await appLogins.redeem(input.code, input.verifier);
+        if (!source) return fail(410, 'token_invalid');
+        const current = await currentSession(meta);
+        if (current && current.user.id !== source.userId) return fail(409, 'account_mismatch');
+        const ctx = await auth.$context;
+        const session = await ctx.internalAdapter.createSession(source.userId, false, {
+          ipAddress: meta.clientIp,
+          userAgent: meta.userAgent ?? '',
+          // Handing a session over is no new proof of identity: it stays as fresh as it was.
+          createdAt: source.createdAt,
+        });
+        const [row] = await db
+          .select({
+            id: schema.authUser.id,
+            email: schema.authUser.email,
+            name: schema.authUser.name,
+          })
+          .from(schema.authUser)
+          .where(eq(schema.authUser.id, source.userId));
+        if (!row) return fail(410, 'token_invalid');
+        if (current) {
+          await db.delete(schema.authSession).where(eq(schema.authSession.id, current.sessionId));
+        }
+        const { name, attributes } = ctx.authCookies.sessionToken;
+        return ok(toUser(row), [
+          await signedSessionCookie(name, session.token, o.secret, attributes.secure === true),
+        ]);
       });
     },
 
