@@ -38,7 +38,7 @@ function ExamCardView({
   onDelete,
 }: {
   overview: ExamOverview;
-  /** From the study plan, so both pages always say the same (ADR 0032). */
+  /** From the study plan, so both pages always say the same (ADR 0034). */
   outlook: ExamOutlook | undefined;
   onEdit: () => void;
   onDelete: () => void;

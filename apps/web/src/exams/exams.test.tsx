@@ -107,7 +107,7 @@ describe('exams page', () => {
     const deck = await store.decks.create({ parentId: null, name: 'Pharma' });
     for (let i = 0; i < 6; i += 1) await addBasicNote(store, deck, `K${i}`, 'x');
     // 1 minute a day holds one new card with its learning step. Of the 3 days until two days before
-    // the exam, the last one is taken by the first repetition (ADR 0032).
+    // the exam, the last one is taken by the first repetition (ADR 0034).
     await store.settings.updateUser({ defaultDailyMinutes: 1 });
     await store.exams.create({
       name: 'Klausur',

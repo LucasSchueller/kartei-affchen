@@ -131,7 +131,9 @@ describe('study plan', () => {
 
     // Really taking the day off: the plan follows at once, the cards stay as they are.
     await user.click(within(row).getByRole('radio', { name: /Kein Lernen/ }));
-    await waitFor(() => expect(row).toHaveTextContent('6 Karten passen nicht mehr in den Tag'));
+    await waitFor(() =>
+      expect(row).toHaveTextContent('6 weitere Karten warten auf den nächsten Tag'),
+    );
     expect(within(row).queryByTestId('plan-day-off')).toBeNull();
     expect(await dayRow('2026-12-23')).toHaveTextContent('6 wiederholen');
     expect(await schedules(deck)).toEqual(before);

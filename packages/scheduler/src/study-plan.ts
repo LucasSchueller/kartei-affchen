@@ -6,7 +6,7 @@ import { initialSchedule } from './fsrs.js';
 import { answerDays, noonOf, takeNewCards, type AnswerDay, type LoadDeck } from './load.js';
 
 /**
- * Study plan (ADR 0032): what the coming days bring, whether it is enough for the exams, and what
+ * Study plan (ADR 0034): what the coming days bring, whether it is enough for the exams, and what
  * changes when a day drops out. It only looks ahead. No due date is written or moved (ADR 0019
  * section 5): cards that do not fit into a day simply stay due and are done on the next one.
  *

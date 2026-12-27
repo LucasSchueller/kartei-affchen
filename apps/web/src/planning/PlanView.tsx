@@ -14,7 +14,7 @@ import { useStudyPlan } from './studyPlan';
 /** Days shown at first, and how many more each tap brings. */
 const PAGE = 14;
 
-/** What the coming days bring, whether it is enough, and what a missing day changes (ADR 0032). */
+/** What the coming days bring, whether it is enough, and what a missing day changes (ADR 0034). */
 export function PlanView({ kinds }: { kinds: readonly DayKindView[] }) {
   const { t, i18n } = useTranslation();
   const state = useStudyPlan();

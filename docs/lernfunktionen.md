@@ -33,7 +33,7 @@
 
 ## Lernplan
 
-Startansicht unter „Planung“ (`/planung`), der Kalender liegt daneben (`?tab=kalender`). Grundlage ist [ADR 0032](adr/0032-lernplan-ansicht.md), Logik in `packages/scheduler/src/study-plan.ts`.
+Startansicht unter „Planung“ (`/planung`), der Kalender liegt daneben (`?tab=kalender`). Grundlage ist [ADR 0034](adr/0034-lernplan-ansicht.md), Logik in `packages/scheduler/src/study-plan.ts`.
 
 * **Prüfungen:** Je Prüfung steht da, ob es reicht, sonst wie viele neue Karten drankommen und mit wie vielen Minuten mehr je Lerntag es passt. Aufgeklappt zeigen die Themen (Stapel der Prüfung oder Unterstapel) ihren Fortschritt.
 * **Tage:** Wiederholungen, neue Karten, Minuten, Tagesart und Prüfungen, zuerst 14 Tage.

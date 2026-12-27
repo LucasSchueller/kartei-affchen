@@ -15,7 +15,7 @@ const TABS = [
   { tab: 'kalender', label: 'planning.tabCalendar' },
 ] as const;
 
-/** Planning: the study plan first (ADR 0032), the month calendar with day kinds in a second view. */
+/** Planning: the study plan first (ADR 0034), the month calendar with day kinds in a second view. */
 export function PlanningPage() {
   const { t } = useTranslation();
   usePageTitle(t('planning.title'));

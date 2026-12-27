@@ -1,4 +1,4 @@
-# 0032 · Lernplan-Ansicht: Vorschau je Tag, Prüfungen, ausfallende Tage
+# 0034 · Lernplan-Ansicht: Vorschau je Tag, Prüfungen, ausfallende Tage
 
 Status: angenommen (2026-12-27)
 Datum: 2026-12-27

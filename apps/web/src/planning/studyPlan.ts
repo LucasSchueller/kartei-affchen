@@ -92,7 +92,7 @@ function topicsOf(exam: Exam, cards: readonly Card[], ctx: PlanningContext): Pla
   return [...topics.values()].filter((topic) => topic.total > 0);
 }
 
-/** Builds the plan from the local data (ADR 0032). Nothing is written. */
+/** Builds the plan from the local data (ADR 0034). Nothing is written. */
 export async function buildStudyPlan(ctx: PlanningContext, allExams: Exam[]): Promise<PlanData> {
   const { study } = ctx;
   const settings = settingsOf(study);
