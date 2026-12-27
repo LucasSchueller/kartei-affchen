@@ -158,6 +158,43 @@ describe('card browser', () => {
     expect(rows[0]).toHaveTextContent('Herz');
   });
 
+  it('says why a picture was found: by the text of one of its fields', async () => {
+    const box = { shape: 'rect', x: 0.1, y: 0.1, w: 0.2, h: 0.1 };
+    await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'image-occlusion',
+        typeVersion: 1,
+        fields: {
+          image: { mediaId: '0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2c', width: 10, height: 10 },
+          mode: 'explore',
+          header: '**Welke Blätter**\n\nTippe die Felder an.',
+          masks: [
+            { id: 'm1', ...box, answer: 'Erde trocken?' },
+            { id: 'm2', ...box, answer: 'Umtopfen\nWurzeln prüfen' },
+          ],
+        },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: 'all' }],
+    );
+    const { user } = await renderApp('/karten?q=wurzeln');
+    expect(screen.getByTestId('browser-count')).toHaveTextContent('1 Karte');
+    expect(screen.getByRole('link', { name: 'Welke Blätter' })).toBeVisible();
+    expect(screen.getByTestId('browser-found')).toHaveTextContent('Umtopfen Wurzeln prüfen');
+    const field = screen.getByLabelText('Suchen');
+    // the title already shows the word
+    await user.clear(field);
+    await user.type(field, 'welke');
+    await waitFor(() => expect(screen.queryByTestId('browser-found')).not.toBeInTheDocument());
+    // settings of the picture are no text
+    await user.clear(field);
+    await user.type(field, 'explore');
+    await waitFor(() => expect(screen.getByTestId('browser-count')).toHaveTextContent('0 Karten'));
+  });
+
   it('shows more on demand and selects all hits, also those not shown', async () => {
     for (let i = 0; i < 51; i++) await addNote(`Frage ${i}`);
     const { user } = await renderApp('/karten');

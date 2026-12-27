@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import type { IoFields } from '@kartei/card-types';
@@ -160,6 +160,32 @@ describe('IoReview explore', () => {
     expect(calls.reveals).toHaveLength(0);
   });
 
+  it('opens the fields one after the other with one button', async () => {
+    const { calls, user } = await setup({ fields: fieldsOf('explore'), cardKey: 'all' });
+    await user.click(screen.getByRole('button', { name: 'Feld 2, verdeckt' }));
+    const next = screen.getByRole('button', { name: 'Nächstes Feld' });
+    await user.click(next);
+    expect(screen.getByRole('button', { name: 'Herz' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Feld 3, verdeckt' })).toBeInTheDocument();
+    await user.click(next);
+    expect(screen.getByRole('button', { name: 'Leber' })).toBeInTheDocument();
+    expect(next).toBeDisabled();
+    // Opening is no mark.
+    expect(calls.failed.at(-1)).toEqual([]);
+    expect(calls.reveals).toEqual([undefined]);
+  });
+
+  it('keeps what was opened when switching to the large view and back', async () => {
+    const { user } = await setup({ fields: fieldsOf('explore'), cardKey: 'all' });
+    await user.click(screen.getByRole('button', { name: 'Bild groß ansehen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Bild in groß' });
+    await user.click(within(dialog).getByRole('button', { name: 'Feld 1, verdeckt' }));
+    expect(within(dialog).getByRole('button', { name: 'Herz' })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Große Ansicht schließen' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Herz' })).toBeInTheDocument();
+  });
+
   it('retry round hides all fields and keeps the earlier errors highlighted', async () => {
     await setup({
       fields: fieldsOf('explore'),
@@ -182,6 +208,8 @@ describe('IoReview guess one', () => {
     expect(screen.getByRole('button', { name: 'Feld 2, verdeckt' })).toHaveClass(
       'io-field--target',
     );
+    // The button for the next field belongs to exploring.
+    expect(screen.queryByRole('button', { name: 'Nächstes Feld' })).not.toBeInTheDocument();
     // Other fields do nothing, no marks exist in this mode.
     await user.click(screen.getByRole('button', { name: 'Feld 1, verdeckt' }));
     expect(calls.reveals).toHaveLength(0);

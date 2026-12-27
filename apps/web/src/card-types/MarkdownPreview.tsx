@@ -19,6 +19,7 @@ export function MarkdownPreview({
   className?: string;
   /** Instead of "Bild fehlt". */
   missingLabel?: string;
+  /** How gaps (`{{c1::…}}`) appear; pass a constant. */
   cloze?: RenderOptions['cloze'];
 }) {
   const { t } = useTranslation();

@@ -58,6 +58,8 @@
 @layer base {
   html {
     background: var(--ka-bg-bottom);
+    /* Needed besides the clip of the body: a turned card would widen the page on a phone. */
+    overflow-x: clip;
     /* What gets the focus must not end up behind the tab bar or the study dock. */
     scroll-padding-block: 24px 112px;
   }

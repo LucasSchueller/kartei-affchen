@@ -17,6 +17,7 @@ import {
 } from '@kartei/core';
 import { studyDay, type DayOptions } from '@kartei/scheduler';
 import {
+  findSnippet,
   hasState,
   isDueToday,
   matchCard,
@@ -28,7 +29,7 @@ import {
 } from '@kartei/search';
 import { CardTypeLabel } from '../card-types/CardTypeLabel';
 import { cardTypeRegistry } from '../card-types/registry';
-import { summaryOf } from '../decks/DeckPage';
+import { searchTextsOf, summaryOf } from '../decks/DeckPage';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { BulkActions, type Unit } from './BulkActions';
@@ -208,7 +209,11 @@ export function BrowserPage() {
         (!inDeck || inDeck.has(note.deckId)) &&
         matchCard(
           all,
-          { card, note, text: needsText ? cached(texts, note, searchText) : '' },
+          {
+            card,
+            note,
+            text: needsText ? cached(texts, note, (n) => searchText(n, searchTextsOf(n))) : '',
+          },
           view.ctx,
         ),
     );
@@ -436,6 +441,7 @@ export function BrowserPage() {
                       index: siblings.findIndex((c) => c.id === card.id) + 1,
                     })
                   : summary;
+              const found = findSnippet(query, note, summary, searchTextsOf(note));
               return (
                 <li key={card.id} className="ka-card ka-open-row flex items-start gap-3 p-3">
                   <input
@@ -457,6 +463,15 @@ export function BrowserPage() {
                     >
                       {name}
                     </Link>
+                    {found && (
+                      <span data-testid="browser-found" className="line-clamp-2 text-sm">
+                        {found.before}
+                        <mark className="rounded bg-primary-soft font-medium text-inherit">
+                          {found.match}
+                        </mark>
+                        {found.after}
+                      </span>
+                    )}
                     <span className="text-sm text-muted">
                       {[view.pathOf.get(note.deckId), dueLabel(card)].join(' · ')}
                     </span>

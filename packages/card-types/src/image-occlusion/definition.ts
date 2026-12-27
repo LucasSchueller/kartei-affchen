@@ -1,4 +1,5 @@
 import { mediaRefs } from '@kartei/content';
+import { headline } from '../shared.js';
 import type { CardRef, CardSpec, CardTypeDefinition, FieldIssue } from '../types.js';
 import { ioFieldsSchema, subItemsOf, type IoFields, type Mask } from './schema.js';
 
@@ -34,13 +35,20 @@ export const imageOcclusionType: CardTypeDefinition<IoFields> = {
     fields.mode === 'explore'
       ? [{ ordinal: 1, key: 'all' }]
       : subItemsOf(fields).map((item, i) => ({ ordinal: i + 1, key: `s:${item.id}` })),
-  summary: (fields) => {
-    const text = fields.masks
+  // The heading names the picture. Without one, or if many pictures share it, the answers do.
+  summary: (fields, repeated) => {
+    const title = headline(fields.header ?? '');
+    const answers = fields.masks
       .map((m) => m.answer?.trim() ?? '')
       .filter((a) => a !== '')
       .join(', ');
+    const text = title !== '' && (answers === '' || !repeated?.has(title)) ? title : answers;
     return text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX - 1)}…` : text;
   },
+  searchTexts: (fields) => [
+    fields.header ?? '',
+    ...fields.masks.flatMap((m) => [m.answer ?? '', m.hint ?? '']),
+  ],
   faces: (fields, card: CardRef) => {
     const picture = fields.image.mediaId ? `![](media:${fields.image.mediaId})` : '';
     const header = fields.header?.trim() ?? '';

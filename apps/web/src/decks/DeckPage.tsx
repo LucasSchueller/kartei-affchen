@@ -50,6 +50,17 @@ export function summaryOf(note: Note, repeated?: ReadonlySet<string>): string | 
   }
 }
 
+/** What a search looks through, if the card type says so (see `searchTexts`). */
+export function searchTextsOf(note: Note): string[] | undefined {
+  const def = cardTypeRegistry.get(note.type);
+  if (!def?.searchTexts) return undefined;
+  try {
+    return def.searchTexts(parseFields(def, note.fields, note.typeVersion));
+  } catch {
+    return undefined;
+  }
+}
+
 /** From this many notes on, a shared title is a topic and does not tell the cards apart. */
 const REPEATED_FROM = 3;
 
