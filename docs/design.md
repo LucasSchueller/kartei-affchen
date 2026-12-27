@@ -24,7 +24,7 @@ In `packages/ui/src/components/`, Stile in `components.css`: Button (primary, se
 
 Die schwebende Tab-Leiste (`TabBar`) sitzt in der App-Shell (`apps/web/src/router.tsx`, Wurzelroute) mit den Zielen Stapel und Einstellungen. Sie ist ein `nav` mit Beschriftung, der aktive Eintrag trägt `aria-current="page"`. In der Lernansicht (Fokusmodus) ist sie ausgeblendet; dort liegen Aufdecken, Bewertung und Rückgängig in einer unten festen Leiste (`.ka-dock`, berücksichtigt `env(safe-area-inset-bottom)`).
 
-Einstellungen: siehe Abschnitt „Einstellungen“. Die Stapelseite zeigt oben eine Begrüßung mit Äffchen und die Zahl der heute fälligen Karten. Stapelzeilen sind kompakt (Farbfläche, Name, „x fällig · y neu“, Lernen). Umsortieren, Einrücken, Unterstapel, Bearbeiten und Löschen erscheinen im Bearbeitungsmodus („Bearbeiten“ im Kopf).
+Einstellungen: siehe Abschnitt „Einstellungen“. Die Stapelseite zeigt oben eine Begrüßung mit Äffchen und die Zahl der heute fälligen Karten. Stapelzeilen sind kompakt (Farbfläche, Name, „x fällig · y neu“, Lernen). Im Bearbeitungsmodus („Bearbeiten“ im Kopf) hat jede Zeile nur den Ziehgriff und „…“. Dahinter klappt `DeckOptions` in der Karte auf, mit Symbol und Text je Zeile: Name, Farbe und Symbol, Lerneinstellungen, Unterstapel, Verschieben, Archivieren und zuletzt Löschen. Es ist immer nur ein Stapel aufgeklappt.
 
 Icons kommen aus `lucide-react` (ISC-Lizenz, tree-shakeable), gekapselt in der Komponente `Icon` in `packages/ui` (Namen wie `stacks`, `edit`, `trash`; Aufrufer importieren Lucide nie direkt). Einheitlich Strichstärke 2, abgerundet, Größen 16, 24 oder 32. Icons sind rein dekorativ (`aria-hidden`), der Knopf trägt den zugänglichen Namen. Nie Zeichen wie ✎ oder 🗑.
 
@@ -69,12 +69,19 @@ Regeln:
 ## Stapelseite und Lerneinstellungen
 
 * Kopf mit Name, Zahlen und den Aktionen Lernen, Neue Karte, Teilen. Darunter zwei Ansichten, „Karten“ (Standard) und „Lerneinstellungen“ (`?tab=einstellungen`, bleibt beim Neuladen).
-* Die Einstellungen stehen in sechs Gruppen (`presets/settingsMeta.ts`), häufig Gebrauchtes zuerst, „Für Fortgeschrittene“ zuletzt. Jede zugeklappte Gruppe zeigt ihre aktuellen Werte. Stapel und Vorlage benutzen dieselbe Komponente `SettingGroups`.
-* Reihenfolge und Unterstapel für ganze Durchgänge stehen unter „Karten und Reihenfolge“, wenn sie zur gewählten Auswahl gehören. Bei „Fällige Karten“ rücken sie nach „Für Fortgeschrittene“ (`groupOf`), damit nur eine Reihenfolge zu sehen ist.
+* Was man regelmäßig ändert, steht offen oben (Gruppe `main` in `presets/settingsMeta.ts`): neue Karten pro Tag, welche Karten drankommen, nicht gewusste Karten, Bewertungsknöpfe. Alles andere liegt unter „Weitere Einstellungen“ in einer Liste zugeklappter Zeilen (`MORE_GROUPS`), die Vorlage zuerst, „Für Fortgeschrittene“ zuletzt. Jede zugeklappte Zeile zeigt ihre aktuellen Werte. In die offene Gruppe kommt nur, was wirklich oft gebraucht wird. Stapel und Vorlage benutzen dieselbe Komponente `SettingGroups`.
+* Reihenfolge und Unterstapel für ganze Durchgänge stehen unter „Reihenfolge und Umfang“, wenn sie zur gewählten Auswahl gehören. Bei „Fällige Karten“ rücken sie nach „Für Fortgeschrittene“ (`groupOf`), damit nur eine Reihenfolge zu sehen ist.
 * Zahlen haben Minus und Plus (`step` im Feld), Ja/Nein ist ein Schalter, empfohlene Optionen sind in der Liste markiert (`recommended`). Kartentypen im Filter werden angekreuzt, nicht getippt.
 * Jedes Feld ist direkt änderbar. Eine Änderung am Stapel wird zur eigenen Einstellung (`overrides`) und lässt sich einzeln zurücksetzen. Die Herkunft steht nur da, wenn der Wert nicht der eingebaute Standard ist.
 * Neue Felder brauchen `presets.field.<key>.hint` oder je Option `presets.optionHint.<key>.<option>`. Der Text sagt, was beim Lernen passiert, ohne Fachwörter wie FSRS.
 * In der Oberfläche heißt ein Preset „Vorlage“ oder „Lernvorlage“. Code und Datenmodell bleiben bei `preset`.
+
+## Formulare und Aktionslisten
+
+* Zuerst die Angaben, die jeder braucht. Seltenes kommt in eine `Disclosure` (`settings/Disclosure.tsx`), deren Zeile zeigt, was gerade gilt. Ein Fehler darin klappt sie auf (`openFor`). Beispiele sind Prüfung und Quelle.
+* Abbrechen und Speichern stehen unten rechts, Speichern zuletzt.
+* Mehr als zwei Aktionen zu einer Sache sind keine Reihe von Symbolknöpfen, sondern eine Liste mit Symbol und Text (`ka-action`, in Menüs `ka-menu__item`). Häufiges oben, Löschen unten in Rot.
+* Farben wählt man aus Kreisen (`ka-swatch`), eine eigene Farbe über den Farbwähler des Geräts. Hex-Werte tippt niemand.
 
 ## Dialoge
 

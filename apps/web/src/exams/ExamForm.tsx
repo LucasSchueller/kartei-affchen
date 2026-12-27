@@ -1,5 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Disclosure } from '../settings/Disclosure';
+import { RowText } from '../settings/rows';
 import { buildDeckTree, type Deck, type DeckTreeNode, type Exam } from '@kartei/core';
 import { shiftDay } from '@kartei/scheduler';
 
@@ -119,14 +121,6 @@ export function ExamForm({
       >
         {t('exams.form.inSevenDays')}
       </button>
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={shortTerm}
-          onChange={(e) => setShortTerm(e.target.checked)}
-        />
-        <span>{t('exams.form.shortTerm')}</span>
-      </label>
       <fieldset className="flex flex-col gap-1">
         <legend className="font-medium">{t('exams.form.decks')}</legend>
         {flatten(buildDeckTree(decks)).map(({ deck, depth }) => (
@@ -149,21 +143,44 @@ export function ExamForm({
         ))}
         <p className="text-sm text-muted">{t('exams.form.decksHint')}</p>
       </fieldset>
-      <label className="flex flex-col gap-1">
-        <span>{t('exams.form.tags')}</span>
-        <input value={tags} onChange={(e) => setTags(e.target.value)} className="ka-input" />
-      </label>
-      <label className="flex flex-col gap-1">
-        <span>{t('exams.form.retention')}</span>
-        <input
-          value={percent}
-          inputMode="numeric"
-          onChange={(e) => setPercent(e.target.value)}
-          aria-invalid={invalid === 'retention'}
-          className="ka-input w-32"
-        />
-        <span className="text-sm text-muted">{t('exams.form.retentionHint')}</span>
-      </label>
+      <div className="rounded-[var(--ka-radius-m)] border border-line-subtle">
+        <Disclosure
+          icon="sliders"
+          title={t('exams.form.more')}
+          summary={[
+            ...(shortTerm ? [t('exams.form.shortTerm')] : []),
+            t('exams.form.moreSummary', { percent }),
+          ].join(' · ')}
+          openFor={invalid === 'retention'}
+        >
+          <div className="flex flex-col gap-4">
+            <label className="flex cursor-pointer items-center justify-between gap-4">
+              <RowText title={t('exams.form.shortTerm')} hint={t('exams.form.shortTermHint')} />
+              <input
+                type="checkbox"
+                checked={shortTerm}
+                onChange={(e) => setShortTerm(e.target.checked)}
+                className="ka-switch"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span>{t('exams.form.tags')}</span>
+              <input value={tags} onChange={(e) => setTags(e.target.value)} className="ka-input" />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span>{t('exams.form.retention')}</span>
+              <input
+                value={percent}
+                inputMode="numeric"
+                onChange={(e) => setPercent(e.target.value)}
+                aria-invalid={invalid === 'retention'}
+                className="ka-input w-32"
+              />
+              <span className="text-sm text-muted">{t('exams.form.retentionHint')}</span>
+            </label>
+          </div>
+        </Disclosure>
+      </div>
       {invalid && (
         <p role="alert" className="text-sm">
           {t(`exams.form.invalid.${invalid}`)}

@@ -87,12 +87,12 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
         </select>
       </label>
       <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
-      <div className="flex gap-2">
-        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
-          {t('common.save')}
-        </button>
+      <div className="flex justify-end gap-2">
         <button type="button" onClick={onDone} className="ka-btn ka-btn--secondary">
           {t('common.cancel')}
+        </button>
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
+          {t('common.save')}
         </button>
       </div>
     </form>

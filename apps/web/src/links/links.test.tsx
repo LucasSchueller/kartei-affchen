@@ -354,7 +354,7 @@ describe('note editor link drafts', () => {
 });
 
 describe('custom link kinds in the settings', () => {
-  it('adds a kind by its name alone, rejects the same name, and never reuses a key', async () => {
+  it('adds a kind by its name alone, rejects the same name, and keeps keys apart', async () => {
     const user = userEvent.setup();
     await renderApp('/einstellungen/verknuepfungsarten');
     const section = await screen.findByRole('region', { name: 'Verknüpfungsarten' });

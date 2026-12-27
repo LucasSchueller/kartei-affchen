@@ -25,7 +25,8 @@ test('create decks, nest them and keep the tree after a reload (offline-first)',
 
   // Sub-deck via the add button.
   await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
-  await page.getByRole('button', { name: 'Unterstapel zu Anatomie anlegen' }).click();
+  await page.getByRole('button', { name: 'Optionen für Anatomie' }).click();
+  await page.getByRole('button', { name: 'Unterstapel anlegen' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Herz');
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
 
@@ -35,7 +36,8 @@ test('create decks, nest them and keep the tree after a reload (offline-first)',
   await expect(rows.nth(1)).toHaveAttribute('data-depth', '1');
 
   // Nest the second root deck below Anatomie by button.
-  await page.getByRole('button', { name: 'Pharmakologie einrücken' }).click();
+  await page.getByRole('button', { name: 'Optionen für Pharmakologie' }).click();
+  await page.getByRole('button', { name: 'Einrücken' }).click();
   await expect(rows.nth(2)).toHaveAttribute('data-depth', '1');
 
   // Everything survives a reload (IndexedDB), no server involved.

@@ -2,6 +2,8 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import { cardTypeRegistry } from '../card-types/registry';
+import { IconTile } from '../settings/rows';
+import { Segments } from '../settings/Segments';
 import { useLive } from '../store/useLive';
 import { TimerField } from './TimerField';
 import {
@@ -155,7 +157,8 @@ function PlainSettingField({
   const hint = i18n.exists(hintKey) ? t(hintKey) : null;
   // What the chosen option means, right where it is chosen.
   const optionKey = `presets.optionHint.${def.key}.${draftText(draft)}`;
-  const optionHint = def.kind === 'enum' && i18n.exists(optionKey) ? t(optionKey) : null;
+  const isChoice = def.kind === 'enum' || def.kind === 'segments';
+  const optionHint = isChoice && i18n.exists(optionKey) ? t(optionKey) : null;
   const optionId = `${id}-option`;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -189,6 +192,20 @@ function PlainSettingField({
             </option>
           ))}
         </select>
+      );
+      break;
+    case 'segments':
+      control = (
+        <Segments
+          label={label}
+          options={(def.options ?? []).map((o) => ({
+            value: o,
+            label: t(`presets.option.${def.key}.${o}`),
+          }))}
+          value={draftText(draft)}
+          onChange={change}
+          describedBy={describedBy}
+        />
       );
       break;
     case 'bool':
@@ -287,7 +304,7 @@ function PlainSettingField({
           <button
             type="button"
             aria-label={t('presets.stepper.less', { field: label })}
-            disabled={disabled}
+            disabled={disabled || draftText(draft).trim() === ''}
             onClick={() => change(stepped(def, draft, -1))}
             className="ka-btn ka-btn--secondary ka-btn--icon"
           >
@@ -329,27 +346,34 @@ function PlainSettingField({
       );
   }
 
-  const grouped = def.kind === 'tiers' || def.kind === 'filter' || def.kind === 'glossaries';
+  const grouped =
+    def.kind === 'segments' ||
+    def.kind === 'tiers' ||
+    def.kind === 'filter' ||
+    def.kind === 'glossaries';
   return (
     <div className="flex flex-col gap-1 border-t border-line-subtle py-4 first:border-t-0">
-      {grouped ? (
-        <span id={`${id}-label`} className="font-medium">
-          {label}
-        </span>
-      ) : (
-        <label
-          htmlFor={id}
-          id={`${id}-label`}
-          className={
-            def.kind === 'bool'
-              ? 'flex cursor-pointer items-center justify-between gap-4 font-medium'
-              : 'font-medium'
-          }
-        >
-          {label}
-          {def.kind === 'bool' && control}
-        </label>
-      )}
+      <div className={def.icon ? 'mb-1 flex items-center gap-3' : 'contents'}>
+        {def.icon && <IconTile name={def.icon} />}
+        {grouped ? (
+          <span id={`${id}-label`} className="font-medium">
+            {label}
+          </span>
+        ) : (
+          <label
+            htmlFor={id}
+            id={`${id}-label`}
+            className={
+              def.kind === 'bool'
+                ? 'flex cursor-pointer items-center justify-between gap-4 font-medium'
+                : 'font-medium'
+            }
+          >
+            {label}
+            {def.kind === 'bool' && control}
+          </label>
+        )}
+      </div>
       {!grouped && def.kind !== 'bool' && control}
       {grouped && control}
       {optionHint && (

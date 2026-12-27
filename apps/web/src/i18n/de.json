@@ -137,20 +137,10 @@
     "error": "Die Änderung konnte nicht gespeichert werden.",
     "name": "Name",
     "color": "Farbe",
-    "colorHex": "Eigene Farbe (Hex)",
-    "colorHexPlaceholder": "#rrggbb",
-    "colorInvalid": "Bitte einen Hex-Wert wie #1d4ed8 eingeben.",
     "noColor": "Keine Farbe",
     "icon": "Symbol",
     "level": "Ebene {{level}}",
     "drag": "{{name}} verschieben",
-    "moveUp": "{{name}} nach oben",
-    "moveDown": "{{name}} nach unten",
-    "outdent": "{{name}} ausrücken",
-    "indent": "{{name}} einrücken",
-    "addChild": "Unterstapel zu {{name}} anlegen",
-    "edit": "{{name}} bearbeiten",
-    "delete": "{{name}} löschen",
     "deleteTitle": "„{{name}}“ löschen?",
     "deleteBody": "Der Stapel, seine Unterstapel und alle Karten darin werden gelöscht.",
     "deleteConfirm": "Löschen",
@@ -164,7 +154,7 @@
     },
     "archive": {
       "action": "Stapel archivieren",
-      "hint": "Der Stapel und seine Unterstapel werden ausgeblendet und nicht mehr abgefragt. Nichts wird gelöscht.",
+      "hint": "Ausblenden und nicht mehr abfragen. Nichts geht verloren.",
       "section": "Archiviert ({{count}})",
       "restore": "Hervorholen",
       "restoreNamed": "{{name}} hervorholen"
@@ -178,7 +168,20 @@
     "tabs": "Ansicht des Stapels",
     "tabCards": "Karten",
     "tabSettings": "Lerneinstellungen",
-    "share": "Teilen"
+    "share": "Teilen",
+    "customColor": "Eigene Farbe",
+    "options": {
+      "open": "Optionen für {{name}}",
+      "label": "{{name}} bearbeiten",
+      "edit": "Name, Farbe und Symbol",
+      "addChild": "Unterstapel anlegen",
+      "move": "Verschieben",
+      "up": "Hoch",
+      "down": "Runter",
+      "outdent": "Ausrücken",
+      "indent": "Einrücken",
+      "delete": "Stapel löschen"
+    }
   },
   "study": {
     "title": "Lernen: {{name}}",
@@ -695,30 +698,11 @@
     "inheritParent": "Vom Elternstapel übernehmen",
     "inheritDefault": "Standard übernehmen",
     "group": {
-      "pace": {
-        "title": "Tagespensum",
-        "hint": "Wie viel am Tag drankommt."
-      },
-      "cards": {
-        "title": "Karten und Reihenfolge",
-        "hint": "Welche Karten du siehst und wie sie sortiert sind."
-      },
-      "mistakes": {
-        "title": "Nicht gewusste Karten",
-        "hint": "Was passiert, wenn du eine Karte nicht wusstest."
-      },
-      "session": {
-        "title": "Bewerten und Pausen",
-        "hint": "Wie sich die Lernansicht verhält."
-      },
-      "glossary": {
-        "title": "Glossar",
-        "hint": "Fachbegriffe in Karten antippen und nachlesen."
-      },
-      "expert": {
-        "title": "Für Fortgeschrittene",
-        "hint": "Feineinstellung der Wiederholungsabstände. Die Standardwerte passen für die meisten."
-      }
+      "order": "Reihenfolge und Umfang",
+      "mistakes": "Fehler wiederholen",
+      "session": "Pausen und Fortsetzen",
+      "glossary": "Glossar",
+      "expert": "Für Fortgeschrittene"
     },
     "tier": {
       "kern": "Kern",
@@ -767,7 +751,7 @@
         "label": "Unterstapel beim Üben ganzer Stapel"
       },
       "failedHandling": {
-        "label": "Wann kommt die Karte wieder?"
+        "label": "Nicht gewusste Karten wiederholen"
       },
       "failedAfterN": {
         "label": "Nach wie vielen anderen Karten?"
@@ -807,11 +791,11 @@
       },
       "newPerDay": {
         "label": "Neue Karten pro Tag",
-        "hint": "So viele Karten lernst du täglich neu kennen. Jede neue Karte bringt in den nächsten Tagen mehrere Wiederholungen mit sich. 0 bedeutet keine neuen Karten."
+        "hint": "Jede neue Karte bringt in den nächsten Tagen weitere Wiederholungen mit sich."
       },
       "reviewLimitPerDay": {
-        "label": "Höchstens so viele Wiederholungen pro Tag",
-        "hint": "Obergrenze für bekannte Karten. Was darüber liegt, bleibt fällig und kommt an den nächsten Tagen dran."
+        "label": "Wiederholungen pro Tag",
+        "hint": "Das ist die Obergrenze. Was übrig bleibt, kommt an den nächsten Tagen dran."
       },
       "showTier": {
         "label": "Kern und Vertiefung",
@@ -870,10 +854,10 @@
         "mixed": "Gemischt"
       },
       "failedHandling": {
-        "endOfRun": "Am Ende des Durchgangs",
+        "endOfRun": "Ganz am Ende",
         "afterNCards": "Nach einigen Karten",
         "learningSteps": "Nach festen Zeiten",
-        "none": "Nicht wiederholen"
+        "none": "Gar nicht"
       },
       "mistakesScope": {
         "lastRun": "Aus dem letzten Durchgang",
@@ -893,21 +877,24 @@
         "due-mixed": "Dringendste zuerst",
         "due-sequential": "Dringendste zuerst, je Unterstapel",
         "fixed-sequential": "Wie im Stapel sortiert, je Unterstapel",
-        "fixed-mixed": "Wie im Stapel sortiert, gemischt",
         "random-mixed": "Zufällig",
         "random-sequential": "Zufällig, je Unterstapel",
         "interleaved-mixed": "Abwechselnd aus jedem Unterstapel"
       }
     },
-    "deckPresetHint": "Die Vorlage liefert die Werte unten. Was du hier änderst, gilt nur für diesen Stapel und für Unterstapel ohne eigene Vorlage.",
+    "deckPresetHint": "Eine Vorlage liefert alle Lerneinstellungen auf einmal. Was du im Stapel selbst änderst, hat Vorrang.",
     "manage": "Vorlagen verwalten",
     "changedCount_one": "{{count}} Wert angepasst",
     "changedCount_other": "{{count}} Werte angepasst",
     "summary": {
-      "pace": "{{new}} neue und höchstens {{review}} Wiederholungen",
       "timerOn": "Pause nach {{work}} Min.",
-      "timerOff": "ohne feste Pausen",
-      "expert": "{{retention}} % behalten"
+      "timerOff": "Ohne feste Pausen",
+      "expert": "{{retention}} % behalten",
+      "reviews_one": "höchstens {{count}} Wiederholung am Tag",
+      "reviews_other": "höchstens {{count}} Wiederholungen am Tag",
+      "retry_one": "Höchstens {{count}} Mal",
+      "retry_other": "Höchstens {{count}} Mal",
+      "retryUnlimited": "So lange, bis du alles gewusst hast"
     },
     "optionHint": {
       "selection": {
@@ -951,7 +938,9 @@
       "less": "{{field}} verringern",
       "more": "{{field}} erhöhen"
     },
-    "recommended": "{{option}} (empfohlen)"
+    "recommended": "{{option}} (empfohlen)",
+    "more": "Weitere Einstellungen",
+    "deckSettingsHint": "Änderungen werden sofort gespeichert und gelten auch für Unterstapel ohne eigene Werte."
   },
   "nav": {
     "label": "Hauptnavigation",
@@ -1303,7 +1292,9 @@
       "flag": "Zu prüfen",
       "checked": "Geprüft",
       "clearFailed": "Das konnte nicht gespeichert werden. Bitte noch einmal versuchen."
-    }
+    },
+    "more": "Weitere Angaben",
+    "moreSummary": "Seitenversatz und Lizenz"
   },
   "glossary": {
     "title": "Glossar",
@@ -1993,18 +1984,21 @@
       "name": "Name",
       "date": "Datum",
       "inSevenDays": "Prüfung in 7 Tagen",
-      "shortTerm": "Kurzfrist-Modus (alle Tage bis zur Prüfung auffrischen)",
+      "shortTerm": "Kurzfrist-Modus",
       "decks": "Stapel",
       "decksHint": "Unterstapel gehören dazu.",
-      "tags": "Tags (durch Komma getrennt, optional)",
+      "tags": "Tags (mit Komma trennen)",
       "retention": "Zielquote in Prozent",
       "retentionHint": "Wie viel du am Prüfungstag voraussichtlich noch wissen möchtest, 70 bis 99.",
       "invalid": {
         "name": "Bitte gib einen Namen ein.",
         "date": "Bitte wähle ein Datum.",
-        "scope": "Wähle mindestens einen Stapel oder gib einen Tag an.",
+        "scope": "Wähle mindestens einen Stapel oder gib unter „Weitere Einstellungen“ einen Tag an.",
         "retention": "Die Zielquote muss zwischen 70 und 99 Prozent liegen."
-      }
+      },
+      "more": "Weitere Einstellungen",
+      "moreSummary": "{{percent}} % Zielquote",
+      "shortTermHint": "Frischt an allen Tagen bis zur Prüfung auf."
     }
   },
   "pomodoro": {

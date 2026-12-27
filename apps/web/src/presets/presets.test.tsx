@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -25,6 +25,10 @@ describe('parseDraft', () => {
       value: { order: 'fixed', subdeckMode: 'sequential' },
     });
     expect(parseDraft(def('orderDue'), 'zigzag-mixed').ok).toBe(false);
+    // Stored by an earlier version, behaves the same, no longer a choice of its own.
+    expect(toDraft(def('orderDue'), { order: 'fixed', subdeckMode: 'mixed' })).toBe(
+      'interleaved-mixed',
+    );
   });
 
   it('accepts valid learning steps and rejects malformed ones', () => {
@@ -168,8 +172,17 @@ describe('deck settings', () => {
     await waitFor(() =>
       expect(screen.getByTestId('source-newPerDay')).toHaveTextContent('Nur hier geändert'),
     );
-    expect(screen.getByTestId('settings-pace')).toHaveTextContent('1 Wert angepasst');
-    expect(screen.getByTestId('summary-pace')).toHaveTextContent('12 neue');
+    // Collapsed rows tell what is set inside and how much of it was changed here.
+    expect(screen.getByTestId('summary-order')).toHaveTextContent('höchstens 200 Wiederholungen');
+    fireEvent.change(screen.getByLabelText('Wiederholungen pro Tag'), { target: { value: '80' } });
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-order')).toHaveTextContent('1 Wert angepasst'),
+    );
+    expect(screen.getByTestId('summary-order')).toHaveTextContent('höchstens 80 Wiederholungen');
+    await user.click(screen.getByRole('button', { name: 'Wiederholungen pro Tag zurücksetzen' }));
+    await waitFor(() =>
+      expect(screen.queryByTestId('source-reviewLimitPerDay')).not.toBeInTheDocument(),
+    );
 
     await user.click(screen.getByRole('button', { name: 'Neue Karten pro Tag zurücksetzen' }));
     await waitFor(async () => expect((await store.decks.get(child.id))?.overrides).toEqual({}));
@@ -195,10 +208,7 @@ describe('deck settings', () => {
     await renderApp(`/decks/${deck.id}?tab=einstellungen`);
     await screen.findByLabelText('Welche Karten kommen dran?');
     expect(screen.queryByLabelText('Abstände in der Sitzung')).not.toBeInTheDocument();
-    await user.click(
-      within(screen.getByTestId('settings-mistakes')).getByText('Nicht gewusste Karten'),
-    );
-    const handling = screen.getByLabelText('Wann kommt die Karte wieder?');
+    const handling = screen.getByLabelText('Nicht gewusste Karten wiederholen');
     expect(handling).toHaveAccessibleDescription(/Erst alle Karten einmal/);
     await user.selectOptions(handling, 'learningSteps');
     const steps = await screen.findByLabelText('Abstände in der Sitzung');
@@ -248,6 +258,18 @@ describe('deck settings edge cases', () => {
     );
   });
 
+  it('starts at 1, not at 0, when a limit is added to an unlimited value', async () => {
+    const user = userEvent.setup();
+    const deck = await store.decks.create({ parentId: null, name: 'Eins' });
+    await renderApp(`/decks/${deck.id}?tab=einstellungen`);
+    const field = 'Wie oft höchstens wiederholen?';
+    expect(await screen.findByRole('button', { name: `${field} verringern` })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: `${field} erhöhen` }));
+    await waitFor(async () =>
+      expect((await store.decks.get(deck.id))?.overrides).toEqual({ maxRetryRounds: 1 }),
+    );
+  });
+
   it('shows the order of whole runs next to the choice only when it applies there', async () => {
     const user = userEvent.setup();
     const deck = await store.decks.create({ parentId: null, name: 'Eins' });
@@ -257,7 +279,7 @@ describe('deck settings edge cases', () => {
     expect(within(screen.getByTestId('settings-expert')).getByLabelText(order)).toBeInTheDocument();
     await user.selectOptions(choice, 'all');
     expect(
-      await within(screen.getByTestId('settings-cards')).findByLabelText(order),
+      await within(screen.getByTestId('settings-order')).findByLabelText(order),
     ).toBeInTheDocument();
   });
 

@@ -209,6 +209,129 @@
     outline-offset: var(--ka-focus-offset);
   }
 
+  /* Color choice: equal circles in even rows, the chosen one with a check mark and a ring */
+  .ka-swatches {
+    display: grid;
+    grid-template-columns: repeat(5, 44px);
+    justify-content: space-between;
+    gap: var(--ka-space-3) var(--ka-space-2);
+    max-width: 320px;
+  }
+  .ka-swatch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: #fff;
+    cursor: pointer;
+  }
+  .ka-swatch--none,
+  .ka-swatch--custom {
+    border: 1px solid var(--ka-border);
+    background: var(--ka-surface-solid);
+    color: var(--ka-text-secondary);
+  }
+  .ka-swatch--custom[data-chosen] {
+    border: 0;
+    background: var(--ka-primary);
+    color: var(--ka-on-primary);
+  }
+  .ka-swatch[aria-pressed='true'],
+  .ka-swatch[data-chosen] {
+    box-shadow:
+      0 0 0 3px var(--ka-surface-solid),
+      0 0 0 5px var(--ka-text);
+  }
+  .ka-swatch:focus-visible,
+  .ka-swatch:has(input:focus-visible) {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: 6px;
+  }
+  .ka-swatch > input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  /* Actions of one thing, opened below it: icon and words, one per line */
+  .ka-actions {
+    display: flex;
+    flex-basis: 100%;
+    flex-direction: column;
+    padding-top: var(--ka-space-2);
+    border-top: 1px solid var(--ka-border-subtle);
+  }
+  .ka-action,
+  .ka-action-move {
+    display: flex;
+    align-items: center;
+    border: 0;
+    border-radius: var(--ka-radius-s);
+    background: none;
+    color: var(--ka-text);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .ka-action {
+    gap: var(--ka-space-3);
+    min-height: 48px;
+    padding: var(--ka-space-2);
+    text-align: left;
+  }
+  .ka-action > svg {
+    flex: none;
+    color: var(--ka-primary);
+  }
+  .ka-action--danger,
+  .ka-action--danger > svg {
+    color: var(--ka-danger);
+  }
+  .ka-action-moves {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin: var(--ka-space-2) 0;
+    padding: 4px;
+    border-radius: var(--ka-radius-m);
+    background: var(--ka-primary-soft);
+  }
+  .ka-action-move {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 56px;
+    padding: 4px 0;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .ka-action-move:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .ka-action:hover,
+  .ka-action-move:hover:not(:disabled) {
+    background: var(--ka-primary-soft);
+  }
+  .ka-action-move:hover:not(:disabled) {
+    background: var(--ka-surface-solid);
+  }
+  .ka-action:focus-visible,
+  .ka-action-move:focus-visible {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: calc(-1 * var(--ka-focus-width));
+  }
+
   /* Number with minus and plus */
   .ka-stepper {
     display: flex;
@@ -539,11 +662,16 @@
   .ka-menu__item {
     display: flex;
     align-items: center;
+    gap: var(--ka-space-3);
     min-height: var(--ka-size-touch-min);
     padding: 0 var(--ka-space-4);
     border-radius: var(--ka-radius-s);
     color: var(--ka-text);
     text-decoration: none;
+  }
+  .ka-menu__item > svg {
+    flex: none;
+    color: var(--ka-primary);
   }
   .ka-menu__item[aria-current='page'] {
     background: var(--ka-primary-soft);

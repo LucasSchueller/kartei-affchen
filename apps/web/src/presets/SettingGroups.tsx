@@ -2,39 +2,42 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { PresetSettings } from '@kartei/core';
-import { Icon, Pill, type IconName } from '@kartei/ui';
-import { IconTile } from '../settings/rows';
+import { Pill, type IconName } from '@kartei/ui';
+import { Disclosure } from '../settings/Disclosure';
 import {
   FIELDS,
-  GROUPS,
+  MORE_GROUPS,
+  draftText,
   groupOf,
+  toDraft,
   type FieldDef,
   type FieldKey,
   type GroupKey,
 } from './settingsMeta';
 
+const ORDER_DUE = FIELDS.find((f) => f.key === 'orderDue')!;
+
+type MoreGroup = (typeof MORE_GROUPS)[number];
+
 /** One line per group with its current values, so most questions are answered without opening it. */
-function summaryOf(t: TFunction, group: GroupKey, s: Partial<PresetSettings>): string {
+function summaryOf(t: TFunction, group: MoreGroup, s: Partial<PresetSettings>): string {
   const option = (key: FieldKey, value: unknown) => t(`presets.option.${key}.${String(value)}`);
   switch (group) {
-    case 'pace':
-      return t('presets.summary.pace', { new: s.newPerDay, review: s.reviewLimitPerDay });
-    case 'cards':
+    case 'order':
       return [
-        option('selection', s.selection),
         s.selection === 'due' && s.orderDue
-          ? option('orderDue', `${s.orderDue.order}-${s.orderDue.subdeckMode}`)
+          ? option('orderDue', draftText(toDraft(ORDER_DUE, s.orderDue)))
           : option('order', s.order),
+        t('presets.summary.reviews', { count: s.reviewLimitPerDay ?? 0 }),
       ].join(' · ');
     case 'mistakes':
-      return option('failedHandling', s.failedHandling);
+      return s.maxRetryRounds === undefined
+        ? t('presets.summary.retryUnlimited')
+        : t('presets.summary.retry', { count: s.maxRetryRounds });
     case 'session':
-      return [
-        option('ratingScheme', s.ratingScheme),
-        s.timer
-          ? t('presets.summary.timerOn', { work: s.timer.pomodoroWork })
-          : t('presets.summary.timerOff'),
-      ].join(' · ');
+      return s.timer
+        ? t('presets.summary.timerOn', { work: s.timer.pomodoroWork })
+        : t('presets.summary.timerOff');
     case 'glossary':
       return option('autoLinkGlossary', s.autoLinkGlossary);
     case 'expert':
@@ -45,13 +48,12 @@ function summaryOf(t: TFunction, group: GroupKey, s: Partial<PresetSettings>): s
 }
 
 const GROUP_ICONS = {
-  pace: 'target',
-  cards: 'stacks',
+  order: 'listOrdered',
   mistakes: 'repeat',
   session: 'timer',
   glossary: 'glossary',
   expert: 'wrench',
-} as const satisfies Record<GroupKey, IconName>;
+} as const satisfies Record<MoreGroup, IconName>;
 
 export interface SettingGroupsProps {
   /** Effective values; they decide which dependent fields show. */
@@ -59,47 +61,52 @@ export interface SettingGroupsProps {
   /** Whether a value was changed at this level (deck or preset). */
   changed: (key: FieldKey) => boolean;
   renderField: (def: FieldDef) => ReactNode;
+  /** More collapsible rows at the start of the second part. */
+  children?: ReactNode;
 }
 
-/** All learning settings in collapsible groups, shared by the deck page and the preset page. */
-export function SettingGroups({ values, changed, renderField }: SettingGroupsProps) {
+/**
+ * All learning settings, shared by the deck page and the preset page: what people change regularly
+ * is open at the top, everything else waits in one list of collapsed rows.
+ */
+export function SettingGroups({ values, changed, renderField, children }: SettingGroupsProps) {
   const { t } = useTranslation();
+  const fieldsOf = (group: GroupKey) => {
+    const fields = FIELDS.filter(
+      (f) => groupOf(f, values) === group && (!f.visible || f.visible(values)),
+    );
+    // Fields that only ended up here for lack of use come last.
+    const guest = (f: FieldDef) => Number(group === 'expert' && f.group !== group);
+    return fields.sort((a, b) => guest(a) - guest(b));
+  };
   return (
-    <div className="flex flex-col gap-3">
-      {GROUPS.map((group) => {
-        const fields = FIELDS.filter(
-          (f) => groupOf(f, values) === group && (!f.visible || f.visible(values)),
-        );
-        const count = fields.filter((f) => changed(f.key)).length;
-        return (
-          <details
-            key={group}
-            data-testid={`settings-${group}`}
-            className="ka-card ka-disclosure"
-            open={group === 'pace'}
-          >
-            <summary className="flex cursor-pointer items-center gap-3 p-4">
-              <IconTile name={GROUP_ICONS[group]} />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex flex-wrap items-center gap-2 font-semibold">
-                  {t(`presets.group.${group}.title`)}
-                  {count > 0 && <Pill>{t('presets.changedCount', { count })}</Pill>}
-                </span>
-                <span className="text-sm text-muted" data-testid={`summary-${group}`}>
-                  {summaryOf(t, group, values)}
-                </span>
-              </span>
-              <span className="ka-disclosure__chevron">
-                <Icon name="down" />
-              </span>
-            </summary>
-            <div className="ka-disclosure__body px-4 pb-2">
-              <p className="pb-2 text-sm text-secondary">{t(`presets.group.${group}.hint`)}</p>
-              {fields.map(renderField)}
-            </div>
-          </details>
-        );
-      })}
-    </div>
+    <>
+      <div data-testid="settings-main" className="ka-card px-4 py-1">
+        {fieldsOf('main').map(renderField)}
+      </div>
+      <section className="flex flex-col gap-2">
+        <h4 className="px-1 font-semibold text-secondary">{t('presets.more')}</h4>
+        <div className="ka-card ka-list">
+          {children}
+          {MORE_GROUPS.map((group) => {
+            const fields = fieldsOf(group);
+            if (fields.length === 0) return null;
+            const count = fields.filter((f) => changed(f.key)).length;
+            return (
+              <Disclosure
+                key={group}
+                testId={group}
+                icon={GROUP_ICONS[group]}
+                title={t(`presets.group.${group}`)}
+                summary={summaryOf(t, group, values)}
+                badge={count > 0 && <Pill>{t('presets.changedCount', { count })}</Pill>}
+              >
+                {fields.map(renderField)}
+              </Disclosure>
+            );
+          })}
+        </div>
+      </section>
+    </>
   );
 }

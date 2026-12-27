@@ -6,6 +6,7 @@ import type { Id, KarteiStore, Source } from '@kartei/core';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { logActionError } from '../errors/logAction';
 import { useAction } from '../errors/useAction';
+import { Disclosure } from '../settings/Disclosure';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import {
@@ -31,10 +32,11 @@ const FIELDS: readonly {
   { name: 'title', wide: true },
   { name: 'edition' },
   { name: 'year', mode: 'numeric' },
-  { name: 'pageOffset', mode: 'numeric' },
-  { name: 'version' },
-  { name: 'license', wide: true },
+  { name: 'version', wide: true },
 ];
+
+/** Rarely needed; they wait behind a collapsed row. */
+const MORE_FIELDS: typeof FIELDS = [{ name: 'pageOffset', mode: 'numeric' }, { name: 'license' }];
 
 interface FormProps {
   initial: SourceFormValues;
@@ -42,6 +44,48 @@ interface FormProps {
   others: readonly Source[];
   onSubmit: (value: SourceInput) => Promise<void>;
   onCancel: () => void;
+}
+
+function SourceFields({
+  fields,
+  values,
+  errors,
+  onChange,
+}: {
+  fields: typeof FIELDS;
+  values: SourceFormValues;
+  errors: SourceFormErrors;
+  onChange: (values: SourceFormValues) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {fields.map(({ name, mode, wide }) => {
+        const error = (errors as Partial<Record<string, string>>)[name as SourceFormField];
+        const hintId = `source-${name}-hint`;
+        return (
+          <div key={name} className={`flex flex-col gap-1${wide ? ' sm:col-span-2' : ''}`}>
+            <label className="flex flex-col gap-1">
+              {t(`sources.fields.${name}`)}
+              <input
+                value={values[name]}
+                onChange={(e) => onChange({ ...values, [name]: e.target.value })}
+                className="ka-input"
+                {...(mode ? { inputMode: mode } : {})}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? hintId : undefined}
+              />
+            </label>
+            {error && (
+              <span id={hintId} role="alert" className="text-sm text-danger">
+                {t(`sources.errors.${error}`)}
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function SourceForm({ initial, others, onSubmit, onCancel }: FormProps) {
@@ -68,39 +112,24 @@ function SourceForm({ initial, others, onSubmit, onCancel }: FormProps) {
       className="ka-card flex flex-col gap-3 p-4"
       aria-label={t('sources.formLabel')}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        {FIELDS.map(({ name, mode, wide }) => {
-          const error = (errors as Partial<Record<string, string>>)[name as SourceFormField];
-          const hintId = `source-${name}-hint`;
-          return (
-            <div key={name} className={`flex flex-col gap-1${wide ? ' sm:col-span-2' : ''}`}>
-              <label className="flex flex-col gap-1">
-                {t(`sources.fields.${name}`)}
-                <input
-                  value={values[name]}
-                  onChange={(e) => setValues({ ...values, [name]: e.target.value })}
-                  className="ka-input"
-                  {...(mode ? { inputMode: mode } : {})}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? hintId : undefined}
-                />
-              </label>
-              {error && (
-                <span id={hintId} role="alert" className="text-sm text-danger">
-                  {t(`sources.errors.${error}`)}
-                </span>
-              )}
-            </div>
-          );
-        })}
+      <SourceFields fields={FIELDS} values={values} errors={errors} onChange={setValues} />
+      <div className="rounded-[var(--ka-radius-m)] border border-line-subtle">
+        <Disclosure
+          icon="sliders"
+          title={t('sources.more')}
+          summary={t('sources.moreSummary')}
+          openFor={MORE_FIELDS.some((f) => f.name in errors) && errors}
+        >
+          <SourceFields fields={MORE_FIELDS} values={values} errors={errors} onChange={setValues} />
+        </Disclosure>
       </div>
       <ActionErrorNotice error={error} lead={t('sources.saveError')} />
-      <div className="flex gap-2">
-        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
-          {t('common.save')}
-        </button>
+      <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
           {t('common.cancel')}
+        </button>
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
+          {t('common.save')}
         </button>
       </div>
     </form>

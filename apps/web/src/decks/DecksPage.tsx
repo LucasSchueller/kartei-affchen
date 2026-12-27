@@ -222,6 +222,7 @@ export function DecksPage() {
           }
           onAddChild={(id) => openDialog({ kind: 'create', parentId: id })}
           onEdit={(id) => openDialog({ kind: 'edit', id })}
+          onArchive={(id) => void run(() => store.decks.update(id, { archived: true }))}
           onDelete={(id) => openDialog({ kind: 'delete', id })}
         />
       )}
@@ -274,10 +275,6 @@ export function DecksPage() {
             notice={<ActionErrorNotice error={error} lead={t('deck.error')} />}
             onSubmit={(value) => void submit(value)}
             onCancel={() => openDialog(null)}
-            onArchive={() => {
-              openDialog(null);
-              void run(() => store.decks.update(editing.id, { archived: true }));
-            }}
           />
         </ModalScrim>
       )}

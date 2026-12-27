@@ -13,15 +13,23 @@ export function Segments({
   options,
   value,
   onChange,
+  describedBy,
 }: {
   label: string;
   options: readonly SegmentOption[];
   value: string;
   onChange: (value: string) => void;
+  /** Id of the text that explains the choice. */
+  describedBy?: string | undefined;
 }) {
   const name = useId();
   return (
-    <div role="radiogroup" aria-label={label} className="ka-segments">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      aria-describedby={describedBy}
+      className="ka-segments"
+    >
       {options.map((o) => (
         <label key={o.value} className="ka-segment">
           <input
