@@ -64,6 +64,11 @@ export interface CardTypeDefinition<F> {
    * question): the title then comes from what follows, if there is anything.
    */
   summary(fields: F, repeated?: ReadonlySet<string>): string;
+  /**
+   * Texts a search looks through, as Markdown. Without it every string in the fields counts, also
+   * ids and settings, which only fits types whose fields hold nothing but text.
+   */
+  searchTexts?(fields: F): string[];
   /** Text faces of one card (list preview, default review view, later Anki export). */
   faces(fields: F, card: CardRef): CardFaces;
   /** What the faces do not show, for places where a person approves a note by its faces. */

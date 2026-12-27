@@ -260,6 +260,10 @@ Setze `typeVersion` immer auf 1. Text in Feldern ist Markdown (Abschnitt 6), Aus
 * `mode: "explore"` (Standard) ergibt eine Karte, auf der man alle Felder antippt.
 * `mode: "guessOneHideAll"` und `mode: "guessOneShowRest"` ergeben eine Karte je Feld, einmal mit allen anderen verdeckt, einmal mit den anderen sichtbar.
 * `header` ist Markdown über dem Bild. `style` setzt `color` und `opacity` für alle Masken.
+* Die Reihenfolge der Masken ist die Reihenfolge beim Lernen („Nächstes Feld“). In einem Ablaufdiagramm folgt sie dem Weg von oben nach unten.
+* Liegt eine Maske genau auf einem farbigen Kasten, lass `color` und `opacity` weg. Die App nimmt dann die Farbe des Kastens. Nimm die Form des Kastens, bei Sechsecken `polygon`, und lass Pfeile, „ja“ und „nein“ frei.
+* Bei einem Kasten mit mehreren Stichpunkten bekommt jede Zeile eine eigene Maske, die Überschrift bleibt frei.
+* Trag `answer` immer ein. Nur dann findet die Suche den Text des Feldes. Die erste Zeile von `header` ist der Titel der Karte in Listen.
 * Drehung gibt es nicht. Miss die Koordinaten am aufrecht stehenden Bild. `x + w` und `y + h` bleiben höchstens 1.
 
 ```json
@@ -852,7 +856,7 @@ Liefere die Datei `.lernpaket`, die `CHANGELOG.md` und eine kurze Nachricht. Sie
 
 | Fassung | Datum | Änderung |
 | --- | --- | --- |
-| 1.4 | 27.12.2026 | Stand App 0.5.0, neue Fassungen werden abgeglichen, `packageId` und `packageVersion` haben eine Wirkung, Skript prüft beide |
+| 1.4 | 27.12.2026 | Stand App 0.5.0, neue Fassungen werden abgeglichen, `packageId` und `packageVersion` haben eine Wirkung, Skript prüft beide. Bildverdeckung: Reihenfolge, Farbe, Zeilen und Titel für Ablaufdiagramme |
 | 1.3 | 27.12.2026 | Stand App 0.5.0, Rückmeldungen aus der App (`feedback`) einarbeiten |
 | 1.2 | 27.12.2026 | Stand App 0.4.0, farbige Markierungen, Stapel beim Import überschreiben |
 | 1.1 | 27.12.2026 | Stand App 0.3.0, Stapelsymbole aus den Icon-Paketen, neuer Weg zum Import, Skript prüft Symbole |

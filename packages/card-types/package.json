@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./boxes": {
+      "types": "./dist/image-occlusion/boxes.d.ts",
+      "default": "./dist/image-occlusion/boxes.js"
     }
   },
   "files": [

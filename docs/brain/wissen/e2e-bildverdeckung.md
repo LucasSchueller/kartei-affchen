@@ -1,6 +1,7 @@
 # E2E Bildverdeckung, Touch, Offline
 
-- **Zoom-Knöpfe überdecken die obere rechte Ecke** der Zeichenfläche. Rechtecke dort zu ziehen trifft die Knöpfe und zeichnet nichts. Raster ab etwa 30 % Höhe wählen.
+- **Die Zoom-Knöpfe stehen unter der Zeichenfläche**, sie überdecken nichts mehr. Auf dem Handy liegt aber die Leiste „Mehr“ über dem unteren Rand: Punkte dort vorher ins Sichtfeld scrollen.
+- **Ein Tipp ohne Ziehen** auf einen farbigen Kasten legt ein Feld an, auch mit dem Werkzeug Rechteck. Das Testbild aus `makeImage` hat keine Kästen, `makePath` schon.
 - **Antwortfeld hängt kurz an der alten Auswahl.** Nach dem Zeichnen zuerst `toHaveValue('')` abwarten, sonst überschreibt `fill` die Antwort des vorigen Feldes.
 - **Zeichenfläche ins Sichtfeld scrollen** (`scrollIntoView`), Zeiger außerhalb des Viewports kommen nicht an.
 - **Mehrfinger-Gesten** gehen nur über CDP `Input.dispatchTouchEvent`; der Kontext braucht `hasTouch`. Pointer-Ereignisse mit `pointerType: touch` erreichen Konva und `usePanZoom`.

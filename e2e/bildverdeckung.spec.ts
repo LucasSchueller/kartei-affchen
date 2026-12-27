@@ -5,6 +5,7 @@ import {
   createDeck,
   drag,
   isTouch,
+  makePath,
   openNewNote,
   readLogs,
   tap,
@@ -14,7 +15,7 @@ import {
   closeMore,
 } from './helpers.js';
 
-/** Six boxes in a 3 x 2 grid, relative to the picture (the top right corner holds the zoom buttons). */
+/** Six boxes in a 3 x 2 grid, relative to the picture. */
 const GRID = [
   [0.05, 0.32, 0.3, 0.56],
   [0.37, 0.32, 0.62, 0.56],
@@ -189,6 +190,60 @@ test('fields can be drawn, moved, resized and deleted with the keyboard alone', 
   await page.keyboard.press('PageDown');
   await expect(position).toHaveText(/Feld 1 von 1/);
   await page.getByLabel('Antwort', { exact: true }).fill('Aorta');
+  await canvas.focus();
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Antwort', { exact: true }).fill('Vene');
+  await page.getByRole('button', { name: 'Reihenfolge ändern' }).click();
+  await canvas.focus();
+  await page.keyboard.press('PageUp');
+  await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.getByTestId('note-list')).toContainText('Aorta');
+  await expect(page.getByTestId('note-list')).toContainText('Vene, Aorta');
+});
+
+test('a flow chart: cover the boxes, split the list, change the order, learn, find by text', async ({
+  page,
+}, testInfo) => {
+  const touch = isTouch(testInfo);
+  const errors: string[] = [];
+  collectErrors(page, errors);
+
+  const deckId = await createDeck(page, 'Pflanzen');
+  await openNewNote(page, deckId, 'Bildverdeckung');
+  await uploadImage(page, await makePath(page));
+  await expect(page.getByTestId('io-canvas')).toBeVisible();
+
+  // One tap makes a field of the box, the button takes the others.
+  await expect(page.getByRole('button', { name: 'Alle 5 Kästen verdecken' })).toBeVisible();
+  await tapAt(page, touch, await canvasPoint(page, 0.3, 0.125));
+  await page.getByLabel('Antwort', { exact: true }).fill('Welke Blätter');
+  await tapAt(page, touch, await canvasPoint(page, 0.8, 0.3));
+  await page.getByRole('button', { name: 'Die übrigen 4 Kästen verdecken' }).click();
+
+  await tapAt(page, touch, await canvasPoint(page, 0.75, 0.8));
+  await page.getByLabel('Antwort', { exact: true }).fill('gelbe Ränder\nweiche Stiele\nGeruch');
+  await page.getByRole('button', { name: 'In 3 Zeilen teilen' }).click();
+
+  // The blue box comes first now.
+  await page.getByRole('button', { name: 'Reihenfolge ändern' }).click();
+  await tapAt(page, touch, await canvasPoint(page, 0.3, 0.625));
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByTestId('note-list')).toContainText('gelbe Ränder, weiche Stiele, Geruch');
+
+  await page.goto(`/study/${deckId}`);
+  const fields = page.locator('g[data-field]');
+  await expect(fields).toHaveCount(7);
+  // Stickers take the colour of their box.
+  await expect(page.locator('.io-field--colored')).toHaveCount(7);
+  await page.getByRole('button', { name: 'Nächstes Feld' }).click();
+  await expect(page.getByRole('button', { name: 'Feld 1, aufgedeckt' })).toBeVisible();
+  const first = await fields.first().boundingBox();
+  const frame = await page.getByTestId('io-stage').boundingBox();
+  expect((first!.y + first!.height / 2 - frame!.y) / frame!.height).toBeCloseTo(0.625, 1);
+  await page.getByRole('button', { name: 'Nächstes Feld' }).click();
+  await expect(page.getByRole('button', { name: 'Welke Blätter', exact: true })).toBeVisible();
+
+  await page.goto('/karten?q=stiele');
+  await expect(page.getByTestId('browser-count')).toHaveText('1 Karte');
+  expect(errors).toEqual([]);
 });
