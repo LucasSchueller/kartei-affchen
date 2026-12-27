@@ -36,7 +36,7 @@ Alles unter Einstellungen, „Import und Export“ (`/daten`), ohne Server. Sich
 „Skill herunterladen“ liefert `lernpaket-erstellen.zip` für Claude. Der Skill schreibt aus einem Thema, Text oder Skript ein `.lernpaket`, das über „Datei importieren“ in die App kommt. Die App spricht dabei nicht mit Claude, jeder nutzt sein eigenes Konto. Die Schritte zum Einrichten stehen in der App und folgen der [Claude-Hilfe](https://support.claude.com/de/articles/12512180-use-skills-in-claude).
 
 - **Eine Quelle:** Format und Bauskript kommen beim Bauen der App aus `format/stapel-erstellen.md`. Wer die Anleitung ändert, ändert damit auch den Skill. Nur der kurze Ablauf steht eigens in `apps/web/src/skill/SKILL.md`.
-- **Fassung:** Nach dem Herunterladen nennt die App die Fassung der Anleitung. Ein Skill, der schon in Claude liegt, aktualisiert sich nicht von selbst.
+- **Fassung:** Nach dem Herunterladen nennt die App die Fassung der Anleitung. Ein Skill, der schon in Claude liegt, aktualisiert sich nicht von selbst. Eine Änderung nur an der Anleitung löst keinen Release aus (`paths-ignore`), sie kommt mit dem nächsten Release in die App.
 - **Offline:** Das ZIP entsteht im Browser, der Server wird nicht gebraucht.
 
 ## Für Anki exportieren

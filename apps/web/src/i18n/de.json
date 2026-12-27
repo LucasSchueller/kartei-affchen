@@ -1754,7 +1754,6 @@
     "hint": "Claude macht aus einem Thema, Text oder Skript fertige Karten. Dafür gibt es einen Skill zum Herunterladen.",
     "download": "Skill herunterladen",
     "done": "Skill gespeichert (Fassung {{edition}}).",
-    "again": "Der Skill ist fertig. Bitte noch einmal auf „Skill herunterladen“ tippen.",
     "failed": "Der Skill konnte nicht erstellt werden. Bitte noch einmal versuchen.",
     "steps": "So richtest du ihn ein",
     "stepEnable": "Schalte in Claude unter „Einstellungen“, „Funktionen“ die Option „Code-Ausführung und Dateierstellung“ ein. Je nach Ansicht heißt sie „Dateien erstellen und bearbeiten“.",

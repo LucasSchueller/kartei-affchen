@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { shareOrDownload, type ShareEnv } from '../data/backup';
+import { browserShareEnv, shareOrDownload, type ShareEnv } from '../data/backup';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { logger } from '../errors/logger';
 import { SettingsCard } from '../settings/rows';
@@ -10,7 +10,6 @@ const PLUGINS_URL = 'https://claude.ai/plugins';
 type State =
   | { status: 'idle' }
   | { status: 'busy' }
-  | { status: 'again' }
   | { status: 'done'; edition: string }
   | { status: 'error'; error: unknown };
 
@@ -25,10 +24,12 @@ export function ClaudeSkillCard({ shareEnv }: { shareEnv?: ShareEnv }) {
       // Loaded on demand: the guide is large and few visits need it.
       const { buildSkill } = await import('./buildSkill');
       const { blob, name, edition } = buildSkill();
-      const outcome = await shareOrDownload(blob, name, shareEnv);
-      if (outcome === 'cancelled') setState({ status: 'idle' });
-      else if (outcome === 'needsGesture') setState({ status: 'again' });
-      else setState({ status: 'done', edition });
+      const env = shareEnv ?? browserShareEnv();
+      const outcome = await shareOrDownload(blob, name, env);
+      // Chromium on touch devices refuses to share ZIP files with the same error as a missing tap,
+      // so another tap may never help. A download always works there.
+      if (outcome === 'needsGesture') env.download(blob, name);
+      setState(outcome === 'cancelled' ? { status: 'idle' } : { status: 'done', edition });
     } catch (e) {
       logger.error('building the Claude skill failed', { err: e });
       setState({ status: 'error', error: e });
@@ -49,11 +50,6 @@ export function ClaudeSkillCard({ shareEnv }: { shareEnv?: ShareEnv }) {
       {state.status === 'done' && (
         <p role="status" className="text-sm" data-testid="skill-done">
           {t('claudeSkill.done', { edition: state.edition })}
-        </p>
-      )}
-      {state.status === 'again' && (
-        <p role="status" className="text-sm">
-          {t('claudeSkill.again')}
         </p>
       )}
       {state.status === 'error' && (
