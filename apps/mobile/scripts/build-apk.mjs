@@ -34,7 +34,7 @@ run(root, 'pnpm', ['--filter', '@kartei/web', 'run', 'build:app']);
 run(mobile, 'pnpm', ['exec', 'cap', 'sync', 'android']);
 const task = type === 'release' ? 'Release' : 'Debug';
 run(`${mobile}/android`, './gradlew', [
-  `:app:test${task}UnitTest`,
+  ':app:testDebugUnitTest',
   `:app:assemble${task}`,
   `-PkarteiVersionCode=${code}`,
   `-PkarteiVersionName=${version}${build > 0 ? `-${build}` : ''}`,
