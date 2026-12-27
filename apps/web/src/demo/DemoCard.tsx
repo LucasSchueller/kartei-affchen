@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CardTypeDefinition, SuggestedRating } from '@kartei/card-types';
 import { TextFacesReview } from '../card-types/TextFacesReview';
@@ -17,10 +17,13 @@ function DemoTurn({
   def,
   fields,
   ordinal,
+  takeFocus,
   onAgain,
   onNext,
 }: DemoCardProps & {
   ordinal: number;
+  /** The button that led here is gone, so the card takes the focus. */
+  takeFocus: boolean;
   onAgain: () => void;
   /** Missing on the last card. */
   onNext: (() => void) | undefined;
@@ -43,11 +46,29 @@ function DemoTurn({
     setSuggested(detail?.suggested);
   }, []);
 
+  const cardBox = useRef<HTMLDivElement>(null);
+  const followUp = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (takeFocus) cardBox.current?.focus();
+  }, [takeFocus]);
+  // The reveal button disappears with its focus. A field of the card that was tapped keeps it.
+  useEffect(() => {
+    if (revealed && document.activeElement === document.body) {
+      followUp.current?.focus({ preventScroll: true });
+    }
+  }, [revealed]);
+
   if (resolved.kind !== 'ok') return <p role="alert">{t('study.unsupported')}</p>;
   const { Review, view, ref, faces } = resolved;
   return (
     <>
-      <div className="ka-glass ka-study-card ka-card-in flex flex-col justify-center gap-4 border-l-8 border-l-primary px-6 py-8">
+      <div
+        ref={cardBox}
+        role="group"
+        aria-label={t('demo.example')}
+        tabIndex={-1}
+        className="outline-none ka-glass ka-study-card ka-card-in flex flex-col justify-center gap-4 border-l-8 border-l-primary px-6 py-8"
+      >
         <div className="ka-reading flex flex-col gap-4">
           {Review && (
             <Review
@@ -80,12 +101,17 @@ function DemoTurn({
           </button>
         )}
         {revealed && onNext && (
-          <button type="button" className="ka-btn ka-btn--primary" onClick={onNext}>
+          <button type="button" ref={followUp} className="ka-btn ka-btn--primary" onClick={onNext}>
             {t('demo.next')}
           </button>
         )}
         {revealed && (
-          <button type="button" className="ka-btn ka-btn--secondary" onClick={onAgain}>
+          <button
+            type="button"
+            ref={onNext ? undefined : followUp}
+            className="ka-btn ka-btn--secondary"
+            onClick={onAgain}
+          >
             {t('demo.again')}
           </button>
         )}
@@ -122,6 +148,7 @@ export function DemoCard({ def, fields }: DemoCardProps) {
         def={def}
         fields={fields}
         ordinal={card.ordinal}
+        takeFocus={turn > 0}
         onAgain={() => go(0)}
         onNext={index + 1 < cards.length ? () => go(index + 1) : undefined}
       />

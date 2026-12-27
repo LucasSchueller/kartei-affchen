@@ -103,7 +103,9 @@ describe('card type demo', () => {
     await user.click(await screen.findByRole('radio', { name: 'Mit Umkehrkarte' }));
     expect(screen.getByText(/Karte 1 von 2/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Aufdecken' }));
+    expect(screen.getByRole('button', { name: 'Nächste Karte' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Nächste Karte' }));
+    expect(screen.getByRole('group', { name: 'Beispiel zum Ausprobieren' })).toHaveFocus();
     expect(screen.getByText(/Karte 2 von 2/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Aufdecken' }));
     expect(screen.queryByRole('button', { name: 'Nächste Karte' })).toBeNull();

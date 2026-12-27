@@ -1040,7 +1040,7 @@
       },
       "choice": {
         "short": "Antworten zum Ankreuzen",
-        "what": "Du wählst aus mehreren Antworten. Nach dem Prüfen siehst du, was richtig war, und auf Wunsch eine Erklärung dazu.",
+        "what": "Du wählst aus mehreren Antworten. Nach dem Prüfen siehst du, was richtig war, und die Erklärung, falls es eine gibt.",
         "goodFor": "Die Vorbereitung auf Prüfungen mit Ankreuzfragen und Dinge, die man leicht verwechselt.",
         "tip": "Schreib auch zu den falschen Antworten eine kurze Erklärung. So lernst du aus Fehlern gleich mit."
       },
@@ -1060,7 +1060,7 @@
         "short": "Verdeckte Stellen in einem Bild",
         "what": "Auf einem Bild sind Stellen verdeckt. Beim Erkunden deckst du sie der Reihe nach auf, bei „Eins raten“ fragt jede Karte nach genau einer Stelle.",
         "goodFor": "Beschriftete Abbildungen, Karten, Schemata und Geräte.",
-        "tip": "Tippe beim Erkunden ein offenes Feld noch einmal an, wenn du es nicht wusstest. Beim nächsten Mal ist es hervorgehoben."
+        "tip": "Tippe beim Erkunden ein offenes Feld noch einmal an, wenn du es nicht wusstest. Beim nächsten Lernen ist es dann hervorgehoben."
       },
       "cloze": {
         "short": "Fehlende Wörter im Satz ergänzen",
