@@ -757,6 +757,9 @@ export class SyncEngine {
     // after a resume the earlier pages are not known to match `covered`; the outbox push repeats
     if (resumeAfter === null)
       await this.sync.ack(covered.filter((m) => !rejected.has(`${m.t}/${m.id}`)));
+    // The server may have lost images as well (restored backup). Images already uploaded would only
+    // be compared again after a day or a restart, so offer all of them to the next media run.
+    await this.deps.store.media.enqueueAllUploads();
     await save({ fullUploadPending: null });
     return { sent, seen };
   }

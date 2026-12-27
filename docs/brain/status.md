@@ -12,7 +12,7 @@ Stand: 2026-12-27 · Live ist `v0.4.0` (farbige Markierungen, verspielte Oberfl�
 * M7 · Sync: **released mit `v0.2.0`**. Manueller Test mit zwei Geräten steht aus (`docs/plan/m7.md` Abschnitt 8).
 * M8 · Lernfunktionen: **released mit `v0.2.0`**. Manueller Test nach `docs/plan/m8.md`, Doku `docs/lernfunktionen.md`.
 
-* M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind vorgezogen und mit `v0.3.0` released. Android-App und iOS-Projekt sind vorbereitet (ADR 0028, 0033), für iOS fehlt das Apple-Konto. Offen bleiben „Mit Apple anmelden“, Abo-Stapel, Lernplan-Ansicht und KI.
+* M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind vorgezogen und mit `v0.3.0` released. Android-App und iOS-Projekt sind vorbereitet (ADR 0028, 0033), für iOS fehlt das Apple-Konto. Offen bleiben „Mit Apple anmelden“, Abo-Stapel und KI. Die Lernplan-Ansicht liegt in `dev` (ADR 0034).
 
 ## In `dev`, noch nicht live
 Stand für `0.5.0` ist zusammengeführt: PR 35 und 40 bis 49, Liste im `CHANGELOG.md` unter „Unveröffentlicht“. Vor dem Release fehlen:
@@ -45,9 +45,10 @@ Stand für `0.5.0` ist zusammengeführt: PR 35 und 40 bis 49, Liste im `CHANGELO
 
 ## Wartet auf Server
 * 012, 014 und 015 sind erledigt (016). Von 013 fehlt der OAuth-Client für Google.
-* Wiederherstellungstest der Sicherung (offen).
-* Sicherung außer Haus (restic): zurückgestellt.
 * Nachricht 017 (Konnektor für Claude, Proxy-Pfade und Migration `0005_konnektor`): von Lucas weiterzugeben. Vor dem nächsten Release braucht es die Rückmeldung und den Absatz zu Claude in der Datenschutzerklärung.
+* Nachricht 020 (Probe der echten Sicherung, monatlicher Zeitplan, Ablage außer Haus): von Lucas weiterzugeben. Mit erfundenen Daten ist das Zurückspielen geübt (`docs/wiederherstellung.md`), mit einer echten Sicherung noch nicht.
+* Sicherung außer Haus: Skripte fertig, wartet auf Speicherort und Zugang von Lucas.
+* Noch keine echten Lerndaten (Lucas, 2026-12-27), deshalb vor dem nächsten Update keine eigene Sicherung, nur die nächtliche. Bevor Melli richtig zu lernen beginnt, müssen eine Sicherung vor jedem Update und die Ablage außer Haus stehen.
 
 ## Offene Fragen
 * Lucas: F1-Inventur lokal ausführen und Ausgabe schicken; Sicherung außer Haus vor M7 (Vorschlag nein); Tag `Anki-Import::Prüfen` für unbekannte Typen; Zeitpunkt Apple-Entwicklerkonto (spätestens M9).

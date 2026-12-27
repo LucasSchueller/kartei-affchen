@@ -529,12 +529,22 @@ describe('import dialog: cancel and report', () => {
 describe('restore', () => {
   it('imports a backup file through the same dialog', async () => {
     const client = fakeClient({
-      analyse: () => Promise.resolve(analysis({ format: 'lernpaket', kind: 'backup' })),
+      analyse: () =>
+        Promise.resolve(
+          analysis({
+            format: 'lernpaket',
+            kind: 'backup',
+            // as in every real file: the dialog first counts what was deleted here
+            contents: { decks: [], presets: [], notes: [] },
+          }),
+        ),
     });
+    const store = createMemoryStore();
+    const count = vi.spyOn(store.importWriter, 'findDecks');
     const i18n = await initI18n();
     render(
       <I18nextProvider i18n={i18n}>
-        <StoreProvider store={createMemoryStore()}>
+        <StoreProvider store={store}>
           <RestoreSection client={client} shareEnv={shareEnv()} />
         </StoreProvider>
       </I18nextProvider>,
@@ -542,7 +552,13 @@ describe('restore', () => {
     await userEvent.click(await screen.findByTestId('restore-open'));
     expect(screen.getByTestId('import-file')).toHaveAttribute('accept', '.lernpaket');
     await userEvent.upload(screen.getByTestId('import-file'), file('s.lernpaket'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Wiederherstellen' }));
+    const start = await screen.findByRole('button', { name: 'Wiederherstellen' });
+    await waitFor(() => expect(start).toBeEnabled());
+    // It counts once. Counting on every render kept the button locked for good.
+    const counted = count.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(count.mock.calls.length).toBe(counted);
+    await userEvent.click(start);
     expect(await screen.findByTestId('import-report')).toBeVisible();
     expect(client.run).toHaveBeenCalledTimes(1);
   });

@@ -63,6 +63,13 @@ describe('choice.grade', () => {
     expect(r.suggested).toBe(correct ? 'pass' : 'fail');
   });
 
+  it('names the negation the faces leave out', () => {
+    expect(choiceType.hidden?.(make({ negated: true }))).toEqual([
+      { labelKey: 'cardTypes.choice.negatedNotice' },
+    ]);
+    expect(choiceType.hidden?.(make())).toEqual([]);
+  });
+
   it('negation does not change grading', () => {
     expect(grade(make({ negated: true }), { selected: ['a', 'c'] }).correct).toBe(true);
     expect(grade(make({ negated: true }), { selected: ['b'] }).correct).toBe(false);
