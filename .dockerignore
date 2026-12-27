@@ -10,6 +10,8 @@ coverage
 playwright-report
 test-results
 docs
+# Quelle des Claude-Skills, wird in die Web-App eingebaut
+!docs/format/stapel-erstellen.md
 private
 secrets
 **/.env
