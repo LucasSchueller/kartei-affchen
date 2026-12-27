@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -14,6 +15,7 @@ import { MarkdownImageInput } from '../../media/MarkdownImageInput';
 import { MarkdownPreview } from '../MarkdownPreview';
 import { Issues } from '../shared/Issues';
 import { useDesk } from './desk';
+import { toggleBold } from './format';
 import { FormatTools } from './FormatTools';
 import { pieces } from './syntax';
 
@@ -72,6 +74,12 @@ export function CardText({
   const change = useCallback((next: string) => latest.current(next), []);
   const [alone, setAlone] = useState(false);
   const active = desk && !plain ? desk.active === id : alone;
+  // A deleted row takes its text along, and with it the tools.
+  const setActive = desk?.setActive;
+  useEffect(
+    () => () => setActive?.((current) => (current === id ? null : current)),
+    [setActive, id],
+  );
   const invalid = issues.some((i) => i.path === path);
   const parts = useMemo(
     () => (plain ? [{ kind: 'text' as const, text: value, color: undefined }] : pieces(value)),
@@ -80,7 +88,12 @@ export function CardText({
   const bar = () => {
     if (plain) return null;
     return (
-      <div className="ka-writing-tools">
+      <div
+        className="ka-writing-tools"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') area.current?.focus();
+        }}
+      >
         {extraTools && <div className="ka-toolbar">{extraTools(area)}</div>}
         <FormatTools area={area} onValue={change} />
         <MarkdownImageInput textareaRef={area} value={value} onValue={change} />
@@ -120,6 +133,7 @@ export function CardText({
           rows={1}
           value={value}
           aria-label={label}
+          aria-keyshortcuts={plain ? undefined : 'Alt+F10'}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
           onChange={(e) =>
@@ -133,6 +147,20 @@ export function CardText({
           onBlur={() => plain && setAlone(false)}
           onKeyDown={(e) => {
             if (single && e.key === 'Enter') e.preventDefault();
+            // The tools are far away in the tab order; this is the usual key of editors for them.
+            if (e.key === 'F10' && e.altKey) {
+              e.preventDefault();
+              desk?.tools?.querySelector('button')?.focus();
+            }
+            if (!plain && e.key === 'b' && (e.ctrlKey || e.metaKey) && area.current) {
+              e.preventDefault();
+              const { value: text, selectionStart, selectionEnd } = area.current;
+              const next = toggleBold(text, selectionStart, selectionEnd);
+              onValue(next.text);
+              requestAnimationFrame(() =>
+                area.current?.setSelectionRange(next.selStart, next.selEnd),
+              );
+            }
             if (area.current) onKeyDown?.(e, area.current);
           }}
           className="ka-write__area"

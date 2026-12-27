@@ -79,7 +79,8 @@ describe('notes', () => {
     const item = within(list).getByRole('listitem');
     expect(within(item).getByRole('link', { name: 'Herzminutenvolumen' })).toBeVisible();
     expect(within(item).getByTestId('card-type')).toHaveTextContent('Basis');
-    expect(item).not.toHaveTextContent('Karten');
+    // One card per entry is the normal case and needs no number.
+    expect(item).not.toHaveTextContent('1 Karte');
     expect(item).toHaveTextContent('kreislauf');
     expect(item).toHaveTextContent('physiologie');
 
@@ -138,6 +139,30 @@ describe('notes', () => {
     expect(screen.queryByRole('toolbar')).toBeNull();
     expect(screen.getByTestId('preview-front')).toHaveTextContent('Herz Pumpe');
     expect(screen.getByTestId('preview-front').querySelector('strong')).toHaveTextContent('Pumpe');
+  });
+
+  it('reaches the tools of a text by keyboard and gets back to it', async () => {
+    const user = userEvent.setup();
+    await renderApp(`/decks/${deck.id}/notes/new`);
+    const front = await screen.findByLabelText<HTMLTextAreaElement>('Vorderseite');
+    await user.type(front, 'Herz');
+    await user.keyboard('{Alt>}{F10}{/Alt}');
+    expect(screen.getByRole('button', { name: 'Fett' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(front).toHaveFocus();
+    front.setSelectionRange(0, 4);
+    await user.keyboard('{Control>}b{/Control}');
+    expect(front).toHaveValue('**Herz**');
+  });
+
+  it('gives "Mehr" back when the row being written is deleted', async () => {
+    const user = userEvent.setup();
+    await renderApp(`/decks/${deck.id}/notes/new?typ=table`);
+    await user.click(await screen.findByLabelText('Wert in Zeile 1'));
+    expect(screen.getByRole('toolbar')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Zeile 1 entfernen' }));
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Mehr\b/ })).toBeVisible();
   });
 
   it('makes the selected text bold and back', async () => {

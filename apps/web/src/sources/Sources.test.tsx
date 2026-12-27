@@ -121,6 +121,20 @@ describe('evidence on notes', () => {
     );
   });
 
+  it('keeps a typed page when "Mehr" is closed without adding it', async () => {
+    const user = userEvent.setup();
+    await store.sources.create({ short: 'NS', title: 'Lehrbuch' });
+    const { note } = await addBasicNote(store, deck, 'Vorne', 'Hinten');
+    await renderApp(`/notes/${note.id}`);
+    await openMore(user, 'Belege');
+    await user.type(await screen.findByLabelText('Seite'), '12');
+    await closeMore(user);
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(async () =>
+      expect((await store.notes.get(note.id))?.sources).toMatchObject([{ page: '12' }]),
+    );
+  });
+
   it('shows a removed source as "Quelle entfernt" when studying', async () => {
     const user = userEvent.setup();
     const source = await store.sources.create({ short: 'NS', title: 'Lehrbuch' });

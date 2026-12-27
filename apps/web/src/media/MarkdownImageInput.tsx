@@ -26,6 +26,8 @@ export function MarkdownImageInput({
   // Processing is asynchronous: apply the insertion to the text as it is when the image is ready.
   const latest = useRef(value);
   latest.current = value;
+  const change = useRef(onValue);
+  change.current = onValue;
   return (
     <div role="group" aria-label={t('media.tools')} className="ka-toolbar">
       <ImageInput
@@ -34,14 +36,15 @@ export function MarkdownImageInput({
         {...(deps ? { deps } : {})}
         onImage={(media) => {
           const area = textareaRef.current;
+          // The field was closed meanwhile: writing its old text back would undo newer input.
+          if (textareaRef.current === null) return;
           // The field may hold newer text than this tool, which can be gone by now.
           const current = area?.isConnected ? area.value : latest.current;
-          // selectionStart/End survive blur, so the position of the last cursor is used
           const at = area
             ? { start: area.selectionStart, end: area.selectionEnd }
             : { start: current.length, end: current.length };
           const next = insertAtCursor(current, at, mediaMarkdown(media.id));
-          onValue(next.value);
+          change.current(next.value);
           requestAnimationFrame(() => {
             area?.focus();
             area?.setSelectionRange(next.caret, next.caret);

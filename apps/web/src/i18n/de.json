@@ -1108,6 +1108,7 @@
       "alt": "Alt",
       "ctrl": "Strg",
       "escape": "Esc",
+      "shift": "Umschalt",
       "backspace": "Rücktaste"
     },
     "study": {
@@ -1130,6 +1131,12 @@
       "unassign": "Letzte Zuordnung lösen",
       "sort": "Schritt verschieben",
       "check": "Freitext aufdecken"
+    },
+    "write": {
+      "title": "Beim Schreiben einer Karte",
+      "bold": "Markierten Text fett machen",
+      "gap": "Lücke aus der Markierung machen",
+      "tools": "Zu den Werkzeugen, Esc führt zurück"
     },
     "app": {
       "title": "Überall sonst",

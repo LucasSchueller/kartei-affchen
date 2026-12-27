@@ -1,10 +1,10 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type Dispatch, type SetStateAction } from 'react';
 
 /** What the page of the editor offers to the texts of a card. */
 export interface Desk {
   /** Text that is being written; all others look like on the finished card. */
   active: string | null;
-  setActive: (id: string | null) => void;
+  setActive: Dispatch<SetStateAction<string | null>>;
   /** Where the tools of the written text appear. */
   tools: HTMLElement | null;
   /** Where the seldom needed options of the card type appear; null while they are closed. */
