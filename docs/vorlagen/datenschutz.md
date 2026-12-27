@@ -38,7 +38,7 @@ Wir verarbeiten personenbezogene Daten nur, soweit es für den Betrieb des Konto
 | Lernfortschritt abgleichen (nur angemeldet) | Je Antwort Karte, Zeitpunkt, Bewertung, Dauer, Lernart, Lernstand, Gerätekennung, je nach Kartentyp Auswahl und falsche Teile. Keine frei eingetippten Antworten | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zur Löschung des Kontos, auch wenn einzelne Karten gelöscht werden |
 | Medien (Bilder, Audio) abgleichen (nur angemeldet) | Dateien der Karten, Dateiname, technische Angaben | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Etwa ein bis zwei Monate, nachdem sie in keiner Karte mehr vorkommen, sonst bis zur Löschung des Kontos |
 | Abgleich zwischen Geräten | Zufällige Kennung je Gerät, Stand und Zeitpunkt des letzten Abgleichs, Zeitpunkte von Änderungen | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zur Löschung des Kontos |
-| Verbindung mit Claude (nur wenn Sie sie selbst einrichten) | Erteilte Rechte, Zeitpunkt der Verbindung und letzten Nutzung, Tokens nur als Prüfwert, von Claude vorgeschlagene Karten | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zum Trennen, spätestens 60 Tage nach der letzten Nutzung. Entschiedene Vorschläge 30 Tage |
+| Verbindung mit Claude (nur wenn Sie sie selbst einrichten) | Erteilte Rechte, Zeitpunkt der Verbindung und letzten Nutzung, Tokens nur als Prüfwert, von Claude vorgeschlagene Karten | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zum Trennen, sonst etwa 60 Tage nach der letzten Nutzung. Entschiedene Vorschläge etwa 30 Tage, offene bis zur Entscheidung oder Löschung des Kontos |
 
 ## 4. Speicherung auf dem Gerät und Abgleich
 
@@ -64,7 +64,7 @@ Die App setzt nur ein technisch notwendiges Sitzungs-Cookie. Es enthält das Sit
 * **Mailversand:** Ist der Mailversand eingerichtet, gehen Einladungen, Passwort-Links und Hinweise über einen SMTP-Dienst an [SMTP-ANBIETER] und dort an die E-Mail-Adresse des Kontos. Ohne Mailversand werden keine Mails verschickt, der Administrator gibt Links direkt weiter. [PRÜFEN: Auftragsverarbeitung und Drittlandtransfer.]
 * **Eigene Schriften und Skripte:** Die Oberfläche lädt Schriften, Skripte und Bilder nur vom eigenen Server. Es gibt keine Anbindung an fremde Dienste wie Analyse- oder Werbenetzwerke.
 
-* **Claude (Anthropic):** Nur wenn Sie Ihr Konto selbst mit Claude verbinden, ruft Claude auf Ihre Anfrage hin Texte und Schlagworte Ihrer Karten, Stapelnamen und Ihren Lernstand ab. Diese Daten gehen an Anthropic und werden dort in Ihrem Claude-Konto nach den Bedingungen von Anthropic verarbeitet. Name, E-Mail-Adresse, eigene Anmerkungen und Bilder übermitteln wir nicht. Sie können die Verbindung jederzeit in den Einstellungen trennen. [PRÜFEN: Drittlandtransfer USA, Rechtsgrundlage, Rolle von Anthropic.]
+* **Claude (Anthropic):** Nur wenn Sie Ihr Konto selbst mit Claude verbinden, ruft Claude auf Ihre Anfrage hin Texte Ihrer Karten samt Schlagworten, Bildbeschreibungen und Beschriftungen, Stapelnamen, Ihren Lernstand sowie Titel und Status der von Claude vorgeschlagenen Karten ab. Diese Daten gehen an Anthropic, können auch in den USA verarbeitet werden und unterliegen dort den Bedingungen, die für Ihr Claude-Konto gelten. Ihren Namen, Ihre E-Mail-Adresse, eigene Anmerkungen und Bilddateien übermitteln wir nicht. Sie können die Verbindung jederzeit in den Einstellungen unter „Claude“ trennen. Bereits übermittelte Daten bleiben davon unberührt. [PRÜFEN: Drittlandtransfer USA, Rechtsgrundlage, Rolle von Anthropic.]
 
 [Nur wenn die Google-Anmeldung eingerichtet ist, sonst streichen:]
 
