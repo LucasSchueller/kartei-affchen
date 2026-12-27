@@ -180,10 +180,3 @@
   gap: var(--ka-space-2);
   min-height: 48px;
 }
-
-/* Editor: the field grows with its text, so long answers stay readable while typing. */
-.ka-match-input {
-  min-height: 44px;
-  resize: vertical;
-  field-sizing: content;
-}

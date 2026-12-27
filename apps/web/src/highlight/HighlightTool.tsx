@@ -43,6 +43,7 @@ export function HighlightTool({
         ref={button}
         type="button"
         aria-label={t('highlight.button')}
+        title={t('highlight.button')}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="ka-tool"

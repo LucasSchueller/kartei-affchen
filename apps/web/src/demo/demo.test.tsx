@@ -118,6 +118,6 @@ describe('card type demo', () => {
     const { router, user } = await renderAt('/einstellungen/kartentypen/match');
     await user.click(await screen.findByRole('link', { name: 'Karte anlegen' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/decks/${deck.id}/notes/new`));
-    expect(await screen.findByRole('radio', { name: 'Zuordnen' })).toBeChecked();
+    expect(await screen.findByRole('button', { name: /^Kartentyp/ })).toHaveTextContent('Zuordnen');
   });
 });

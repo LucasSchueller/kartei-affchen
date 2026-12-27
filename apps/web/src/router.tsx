@@ -58,6 +58,7 @@ import { AdminPage } from './admin/AdminPage';
 import { LegalPage } from './legal/LegalPage';
 import { StatsPage } from './stats/StatsPage';
 import { AppKeys } from './a11y/AppKeys';
+import { SearchButton } from './browser/SearchButton';
 import { usePageTitle } from './pageTitle';
 import { RewardsPage } from './rewards/RewardsPage';
 import { supportsTransitionTypes, viewTransitionTypes } from './theme/transitions';
@@ -99,6 +100,7 @@ function RootLayout() {
     <>
       <Outlet />
       <AppKeys studying={studying} />
+      {!studying && <SearchButton path={path} />}
       {!studying && (
         <TabBar label={t('nav.label')}>
           <Link to="/decks" className="ka-tabbar__item" {...mark(DECK_PAGES)}>

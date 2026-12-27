@@ -1,3 +1,4 @@
+import { HeaderBack } from '../HeaderBack';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@kartei/ui';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -35,6 +36,7 @@ import { setMarked, type ActionResult } from './actions';
 import { MarkButton } from './MarkButton';
 import { MarkNote } from './MarkNote';
 import { cached, deckPaths, summaries, texts } from './rows';
+import { focusSearch } from './openSearch';
 import type { BrowserSearch } from './search';
 import { usePageTitle } from '../pageTitle';
 
@@ -251,16 +253,38 @@ export function BrowserPage() {
     return t('browser.due.on', { date });
   }
 
+  const scope = params.stapel ? view?.pathOf.get(params.stapel) : undefined;
   const statusOptions = ['due', ...STATES];
 
   return (
     <section className="flex flex-col gap-6">
-      <Link to="/decks" className="ka-link">
-        {t('common.back')}
-      </Link>
+      {params.stapel ? (
+        <HeaderBack
+          to="/decks/$deckId"
+          params={{ deckId: params.stapel }}
+          label={t('note.backToDeck')}
+        />
+      ) : (
+        <HeaderBack to="/decks" label={t('common.back')} />
+      )}
       <h2 className="text-2xl font-semibold">{t('browser.title')}</h2>
       <div className="flex flex-col gap-3">
         <SearchField q={params.q ?? ''} onChange={(q) => setParams({ q })} />
+        {scope && (
+          <div className="flex flex-wrap items-center gap-x-3" data-testid="browser-scope">
+            <span className="text-secondary">{t('browser.scope.only', { deck: scope })}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setParams({ stapel: '' });
+                focusSearch();
+              }}
+              className="ka-link ka-btn-text"
+            >
+              {t('browser.scope.all')}
+            </button>
+          </div>
+        )}
         <details>
           <summary className="cursor-pointer text-secondary">{t('browser.syntax.title')}</summary>
           <ul className="mt-2 flex flex-col gap-1 text-sm text-secondary">

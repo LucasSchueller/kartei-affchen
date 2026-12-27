@@ -10,6 +10,8 @@ import {
   tap,
   tapAt,
   uploadImage,
+  openMore,
+  closeMore,
 } from './helpers.js';
 
 /** Six boxes in a 3 x 2 grid, relative to the picture (the top right corner holds the zoom buttons). */
@@ -46,7 +48,9 @@ test('scenario 6: six fields, reveal 4, 1, 6, mark 1, rest, one rating, field 1 
   await uploadImage(page);
   await expect(page.getByTestId('io-canvas')).toBeVisible();
   await drawGrid(page, touch);
+  await openMore(page);
   await expect(page.getByTestId('card-count')).toHaveText('Erzeugt 1 Karte');
+  await closeMore(page);
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByTestId('note-list')).toContainText(
     'Antwort 1, Antwort 2, Antwort 3, Antwort 4, Antwort 5, Antwort 6',
