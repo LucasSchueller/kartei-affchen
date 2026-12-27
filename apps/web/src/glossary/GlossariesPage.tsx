@@ -7,6 +7,7 @@ import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
+import { usePageTitle } from '../pageTitle';
 
 type Mode = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; glossary: Glossary };
 
@@ -102,6 +103,7 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
 /** Glossaries: create, rename and delete; each opens its entries. */
 export function GlossariesPage() {
   const { t } = useTranslation();
+  usePageTitle(t('glossary.title'));
   const store = useStore();
   const glossaries = useLive((s) => s.glossaries.list(), [], { critical: true });
   const entries = useLive((s) => s.glossaryEntries.list(), []);

@@ -454,6 +454,7 @@ describe('readLernpaket: example of format version 1 (ADR 0016 section 4)', () =
     expect(read.media.counts).toMatchObject({ pathsResolved: 0, pathsDiscarded: 1 });
     expect(report.notes).toMatchObject({ created: 2, skippedInvalid: 0 });
     expect(report.unsupported).toMatchObject({ notesWithoutImage: 1 });
+    expect(read.lostNotes).toHaveLength(1);
   });
 });
 

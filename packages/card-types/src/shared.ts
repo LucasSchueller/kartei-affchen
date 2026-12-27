@@ -1,7 +1,10 @@
+import { stripHighlights } from '@kartei/content';
+
 /** Small pure helpers shared by several card types. */
 
+/** First line for lists, without highlight syntax (it would be noise in plain text). */
 export function firstLine(text: string): string {
-  return text.trim().split(/\r?\n/, 1)[0] ?? '';
+  return stripHighlights(text).trim().split(/\r?\n/, 1)[0] ?? '';
 }
 
 /** Markdown list item; further lines stay inside the item. */

@@ -6,6 +6,7 @@ import { createApp } from './app.js';
 import { adminRoutes } from './admin/routes.js';
 import { createAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
+import { exampleRoutes } from './examples.js';
 import { legalRoutes } from './legal.js';
 import { migrationLogger, silentLogger } from './logging.js';
 import { cleanupUnusedMedia, expireStaleUploads } from './media/cleanup.js';
@@ -99,6 +100,7 @@ export async function startServer(
       );
       a.route('/', adminRoutes(auth));
       a.route('/', syncRoutes(auth, db, sync));
+      a.route('/', exampleRoutes(auth, config.examplesDir));
       a.route(
         '/',
         createMediaRoutes(auth, {

@@ -151,6 +151,22 @@ export function looksLikeSvg(bytes: ArrayBuffer): boolean {
 }
 
 /**
+ * First half of {@link ingestImage}: checks type and size and derives the media id from the
+ * original bytes, without decoding or storing anything. Rejects like `ingestImage`.
+ */
+export async function checkImage(
+  file: Blob,
+  digest: IngestDeps['digest'] = sha256Hex,
+): Promise<Media['id']> {
+  if (!ACCEPTED_IMAGE_TYPES.includes(file.type.toLowerCase())) throw reject('type');
+  if (file.size > MAX_IMAGE_INPUT_BYTES) throw reject('size');
+
+  const original = await file.arrayBuffer();
+  if (looksLikeSvg(original)) throw reject('type'); // wrong MIME type, SVG content
+  return mediaIdFor(await digest(original));
+}
+
+/**
  * Stores an image as media (ADR 0010 section 8): checks type and size, hashes the original
  * bytes to the media id, returns early if it exists, otherwise re-encodes (WebP, at most
  * 2560 px, no EXIF) and stores it with its original pixel size. Rejections are
@@ -163,12 +179,7 @@ export async function ingestImage(
   deps: IngestDeps = browserIngestDeps(),
   o: { log?: IngestLogger } = {},
 ): Promise<Media> {
-  if (!ACCEPTED_IMAGE_TYPES.includes(file.type.toLowerCase())) throw reject('type');
-  if (file.size > MAX_IMAGE_INPUT_BYTES) throw reject('size');
-
-  const original = await file.arrayBuffer();
-  if (looksLikeSvg(original)) throw reject('type'); // wrong MIME type, SVG content
-  const id = mediaIdFor(await deps.digest(original));
+  const id = await checkImage(file, deps.digest);
   const existing = await store.media.get(id);
   if (existing) return existing;
   return encodeAndStoreImage(store, file, id, deps, o);

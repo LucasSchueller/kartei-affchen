@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon, deckStyleVars } from '@kartei/ui';
 import { DeckIcon } from '../icons/DeckIcon';
@@ -124,9 +124,10 @@ export function DeckTree(props: DeckTreeProps) {
     >
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <ul className="flex flex-col gap-3" data-testid="deck-tree">
-          {items.map((item) => (
+          {items.map((item, index) => (
             <DeckRow
               key={item.id}
+              index={index}
               item={item}
               depth={item.id === activeId && projected ? projected.depth : item.depth}
               open={item.id === openId}
@@ -142,6 +143,8 @@ export function DeckTree(props: DeckTreeProps) {
 
 interface DeckRowProps extends DeckTreeProps {
   item: FlatItem;
+  /** Place in the list, for the staggered entrance. */
+  index: number;
   depth: number;
   /** The options of this deck are shown. */
   open: boolean;
@@ -150,6 +153,7 @@ interface DeckRowProps extends DeckTreeProps {
 
 function DeckRow({
   item,
+  index,
   depth,
   open,
   onToggle,
@@ -185,8 +189,9 @@ function DeckRow({
         transition,
         marginLeft: depth * INDENT_WIDTH,
         opacity: isDragging ? 0.6 : 1,
+        ...({ '--ka-i': index } as CSSProperties),
       }}
-      className="ka-card flex flex-wrap items-center gap-4 px-4 py-4"
+      className="ka-card ka-list-in flex flex-wrap items-center gap-4 px-4 py-4"
     >
       {editMode && (
         <button

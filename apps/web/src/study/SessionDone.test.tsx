@@ -78,9 +78,28 @@ describe('session streak and end', () => {
     expect(await screen.findByText('Geschafft!')).toBeInTheDocument();
     expect(screen.getByTestId('best-streak')).toHaveTextContent('3 in Folge');
     expect(screen.getByTestId('confetti')).toBeInTheDocument();
+    // Four known answers were given, the one taken back does not count: 3 of 25 bananas.
+    expect(await screen.findByTestId('session-reward')).toHaveTextContent('Noch 22 Bananen');
     await user.click(screen.getByRole('link', { name: 'Fehler noch einmal üben' }));
     expect(await screen.findByText('Frage 4')).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ selection: 'mistakes' });
+  });
+
+  it('says how the next card comes in: after a known, a missed and a taken back one', async () => {
+    for (const n of [1, 2, 3]) await addBasicNote(store, deck, `Frage ${n}`, `Antwort ${n}`);
+    await renderAt(`/study/${deck.id}`);
+    const user = userEvent.setup();
+    await screen.findByText('Frage 1');
+    expect(screen.queryByTestId('card-exit')).not.toBeInTheDocument();
+    await answer(user, 'Frage 1', '2');
+    await screen.findByText('Frage 2');
+    expect(screen.getByTestId('card-exit')).toHaveAttribute('data-kind', 'known');
+    await answer(user, 'Frage 2', '1');
+    await screen.findByText('Frage 3');
+    expect(screen.getByTestId('card-exit')).toHaveAttribute('data-kind', 'missed');
+    await user.keyboard('z');
+    await screen.findByText('Frage 2');
+    expect(screen.queryByTestId('card-exit')).not.toBeInTheDocument();
   });
 
   it('does not celebrate an empty session but offers to practise the whole deck', async () => {

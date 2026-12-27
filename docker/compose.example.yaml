@@ -21,6 +21,8 @@ services:
       MEDIA_DIR: "/data/media"
       MEDIA_MAX_FILE_MB: "32"    # größte einzelne Mediendatei
       MEDIA_QUOTA_MB: "2048"     # Medien je Nutzer, 0 = ohne Grenze
+      # Optional: Beispielstapel zum Importieren (*.lernpaket), nur für angemeldete Nutzer
+      # EXAMPLES_DIR: "/data/beispiele"
       DATABASE_URL_FILE: "/run/secrets/database_url"
       DATABASE_MIGRATION_URL_FILE: "/run/secrets/database_migration_url"
       AUTH_SECRET_FILE: "/run/secrets/auth_secret"
@@ -44,6 +46,7 @@ services:
       # - google_client_secret
     volumes:
       - media:/data/media
+      # - ./beispiele:/data/beispiele:ro   # gehört zu EXAMPLES_DIR
     ports:
       - "<interne IP der App-VM>:3000:3000"   # Proxy steht auf einem anderen Rechner; Port per Firewall nur für den Proxy offen
       # Läuft der Proxy auf demselben Rechner, genügt "127.0.0.1:3000:3000"

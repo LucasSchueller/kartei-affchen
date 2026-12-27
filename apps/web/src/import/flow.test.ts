@@ -6,6 +6,7 @@ import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { exportLernpaket } from '@kartei/format';
+import { zipSync } from 'fflate';
 import { buildFixtures, EXPECTED } from '../../../../packages/anki/src/testing/fixtures';
 import { toImportErrorCode } from './errors';
 import { analyseFile, runImport, type FlowEnv } from './flow';
@@ -325,5 +326,108 @@ describe('restoring a backup (plan M4 F10/F11, ADR 0016 section 6)', () => {
     } finally {
       target.close();
     }
+  });
+});
+
+describe('runImport replacing a deck (ADR 0027)', () => {
+  it('lays an Anki file onto a deck in the database, also a second time, and a normal import still works after it', async () => {
+    const target = await store.decks.create({ parentId: null, name: 'Mein Stapel' });
+    const old = await store.notes.create(
+      {
+        deckId: target.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'alt', back: 'alt' },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: 'fwd' }],
+    );
+    const analysis = await analyseFile(colpkg(), 'sammlung.colpkg', env());
+    expect(analysis.contents?.notes).toHaveLength(analysis.counts.notes);
+
+    const options = { ...OPTIONS, replaceDeckId: target.id };
+    const first = await runImport(colpkg(), 'sammlung.colpkg', options, env());
+    expect(first.report.notes).toMatchObject({ created: analysis.counts.notes, removed: 1 });
+    expect(await store.notes.get(old.note.id)).toBeUndefined();
+    const decks = await store.decks.list();
+    expect(decks.filter((d) => d.parentId === null).map((d) => d.name)).toEqual(['Mein Stapel']);
+
+    const again = await runImport(colpkg(), 'sammlung.colpkg', options, env());
+    expect(again.report.notes).toMatchObject({ created: 0, updated: 0, removed: 0 });
+    const usual = await runImport(colpkg(), 'sammlung.colpkg', OPTIONS, env());
+    expect(usual.report.notes).toMatchObject({ created: 0, updated: 0, conflicts: 0 });
+  });
+
+  it('refuses a deck that is gone and writes nothing', async () => {
+    const options = { ...OPTIONS, replaceDeckId: '00000000-0000-4000-8000-000000000001' };
+    const code = await runImport(colpkg(), 'sammlung.colpkg', options, env()).catch((e: unknown) =>
+      toImportErrorCode(e),
+    );
+    expect(code).toBe('gone');
+    expect((await snapshot()).notes).toEqual([]);
+  });
+});
+
+/** A share as an agent writes it: no media list, no cards, images only by path (made-up content). */
+function agentShare(): File {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  const mask = (id: string, y: number) => ({
+    id,
+    shape: 'rect',
+    x: 0.1,
+    y,
+    w: 0.2,
+    h: 0.1,
+    answer: id,
+  });
+  const masks = [mask('wurzel', 0.1), mask('stiel', 0.4)];
+  const note = (id: string, type: string, fields: object) => ({ id, deckId: 'd', type, fields });
+  const content = {
+    decks: [{ id: 'd', name: 'Pflanzen' }],
+    sources: [{ id: 's', short: 'PB', title: 'Pflanzenbuch' }],
+    glossaries: [{ id: 'g', name: 'Botanik' }],
+    glossary: [
+      { id: 'e1', glossaryId: 'g', term: 'Wurzel', short: 'Unter der Erde' },
+      { id: 'e2', glossaryId: 'g', term: 'Stiel', short: 'Trägt die Blüte' },
+    ],
+    notes: [
+      note('erkunden', 'image-occlusion', { image: 'media/blume.png', mode: 'explore', masks }),
+      note('raten', 'image-occlusion', {
+        image: 'media/blume.png',
+        mode: 'guessOneShowRest',
+        masks,
+      }),
+      note('text', 'basic', { front: 'Was ist das? ![](media/blatt.png)', back: 'Ein Blatt' }),
+    ],
+  };
+  const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
+  const zip = zipSync({
+    'manifest.json': json({ format: 'lernpaket', version: 1, kind: 'share', createdBy: 'test' }),
+    'content.json': json(content),
+    'media/blume.png': png,
+    'media/blatt.png': new Uint8Array([...png, 4]),
+  });
+  return new File([zip], 'pflanzen.lernpaket');
+}
+
+describe('a shared .lernpaket with images by path', () => {
+  it('previews exactly what the import then writes, and the preview stores nothing', async () => {
+    const file = agentShare();
+    const analysis = await analyseFile(file, file.name, env({ store: undefined }));
+    expect(analysis.hints).toEqual([]);
+    expect(analysis.counts).toMatchObject({ decks: 1, notes: 3, logs: 0, media: 2 });
+    expect(analysis.counts).toMatchObject({ sources: 1, glossaryEntries: 2 });
+    expect(await store.media.list()).toEqual([]);
+
+    const run = await runImport(file, file.name, OPTIONS, env());
+    expect(run.report.notes.created).toBe(3);
+    expect(run.report.cards.created).toBeGreaterThan(0);
+    expect(analysis.counts.cards).toBe(run.report.cards.created);
+    expect(await store.media.list()).toHaveLength(analysis.counts.media);
+    expect(await store.sources.list()).toHaveLength(1);
+    expect(run.report.glossaryEntries?.created).toBe(2);
+    expect(run.lernpaketMedia).toMatchObject({ pathsResolved: 2, pathsDiscarded: 0 });
   });
 });
