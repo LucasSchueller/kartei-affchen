@@ -162,6 +162,7 @@
     "noColor": "Keine Farbe",
     "icon": "Symbol",
     "level": "Ebene {{level}}",
+    "subdecks": "Unterstapel von {{name}}",
     "drag": "{{name}} verschieben",
     "deleteTitle": "„{{name}}“ löschen?",
     "deleteBody": "Der Stapel, seine Unterstapel und alle Karten darin werden gelöscht.",

@@ -271,6 +271,7 @@ export function IoPicture({
               <svg
                 viewBox={`${box.x * ratio} ${box.y} ${box.w * ratio} ${box.h}`}
                 preserveAspectRatio="none"
+                style={{ width: width * k, height: height * k }}
               >
                 {covers.map(
                   ({ v, mask: m }) =>

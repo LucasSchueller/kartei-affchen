@@ -473,16 +473,18 @@ export function groundOf({ data, width, height }: Pixels, box: Area): Ground | u
   if (x1 <= x0 || y1 <= y0) return undefined;
   const shape = box.shape ?? 'rect';
   // Corners outside of an ellipse or a polygon are paper. The shape is drawn in like the box.
-  const shrink = 1 - (2 * (inset + 1)) / Math.min(box.w * width, box.h * height);
+  const shrinkX = 1 - (2 * (inset + 1)) / (box.w * width);
+  const shrinkY = 1 - (2 * (inset + 1)) / (box.h * height);
+  const mask = { ...box, id: '', shape };
   const middle = [box.x + box.w / 2, box.y + box.h / 2] as const;
   const counts = (x: number, y: number): boolean => {
     if (x < x0 || y < y0 || x >= x1 || y >= y1) return false;
     if (shape === 'rect') return true;
-    if (shrink <= 0) return false;
+    if (shrinkX <= 0 || shrinkY <= 0) return false;
     return maskContains(
-      { ...box, id: '', shape },
-      middle[0] + ((x + 0.5) / width - middle[0]) / shrink,
-      middle[1] + ((y + 0.5) / height - middle[1]) / shrink,
+      mask,
+      middle[0] + ((x + 0.5) / width - middle[0]) / shrinkX,
+      middle[1] + ((y + 0.5) / height - middle[1]) / shrinkY,
     );
   };
   const columns = x1 - x0;

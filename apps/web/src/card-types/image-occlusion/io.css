@@ -306,13 +306,14 @@
 .io-bubble__crop {
   display: block;
   max-width: 100%;
+  overflow: hidden;
   border-radius: var(--ka-radius-s);
   background-repeat: no-repeat;
 }
 .io-bubble__crop svg {
   display: block;
-  width: 100%;
-  height: 100%;
+  /* As large as the crop, cut off with it on a narrow screen. */
+  max-width: none;
 }
 .io-bubble__crop .io-field,
 .io-bubble__crop .io-shape {
