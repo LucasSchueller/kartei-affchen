@@ -1,8 +1,8 @@
+import { HeaderBack } from '../HeaderBack';
 import type { CSSProperties } from 'react';
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { Rewards } from '@kartei/stats';
-import { Banana, Icon } from '@kartei/ui';
+import { Banana } from '@kartei/ui';
 import { useLive } from '../store/useLive';
 import { usePageTitle } from '../pageTitle';
 import { Mascot } from '../theme/mascot';
@@ -59,13 +59,7 @@ export function RewardsPage() {
   const live = useLive((s) => loadRewards(s, new Date()), []);
   return (
     <section className="flex flex-col gap-5">
-      <Link
-        to="/decks"
-        className="ka-link inline-flex min-h-11 items-center gap-1 self-start no-underline"
-      >
-        <Icon name="left" size={16} />
-        {t('rewards.back')}
-      </Link>
+      <HeaderBack to="/decks" label={t('rewards.back')} />
       <h2 className="text-2xl font-semibold">{t('rewards.title')}</h2>
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
       {live.status === 'error' && (

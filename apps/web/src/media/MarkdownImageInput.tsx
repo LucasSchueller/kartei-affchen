@@ -34,7 +34,8 @@ export function MarkdownImageInput({
         {...(deps ? { deps } : {})}
         onImage={(media) => {
           const area = textareaRef.current;
-          const current = latest.current;
+          // The field may hold newer text than this tool, which can be gone by now.
+          const current = area?.isConnected ? area.value : latest.current;
           // selectionStart/End survive blur, so the position of the last cursor is used
           const at = area
             ? { start: area.selectionStart, end: area.selectionEnd }

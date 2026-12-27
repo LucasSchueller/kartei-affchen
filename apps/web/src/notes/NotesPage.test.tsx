@@ -11,6 +11,7 @@ import { App } from '../App';
 import { initI18n } from '../i18n';
 import { AppRouter, createAppRouter } from '../router';
 import { StoreProvider } from '../store/StoreProvider';
+import { closeMore, openMore } from './testHarness';
 
 let restore: () => void;
 let store: KarteiStore;
@@ -50,6 +51,12 @@ async function openEditor(user: User, name: string) {
   await user.click(screen.getByRole('link', { name: 'Bearbeiten' }));
 }
 
+async function toggleReverse(user: User) {
+  await openMore(user);
+  await user.click(screen.getByLabelText(/Umkehrkarte/));
+  await closeMore(user);
+}
+
 async function fillNote(user: User, front: string, back: string) {
   await user.type(await screen.findByLabelText('Vorderseite'), front);
   await user.type(screen.getByLabelText('Rückseite'), back);
@@ -62,14 +69,17 @@ describe('notes', () => {
     expect(await screen.findByText('In diesem Stapel gibt es noch keine Karten.')).toBeVisible();
     await user.click(screen.getByRole('link', { name: 'Neue Karte' }));
     await fillNote(user, 'Herzminutenvolumen\nzweite Zeile', 'HZV = HF x SV');
+    await openMore(user, 'Tags und Ebene');
     await user.type(screen.getByLabelText('Tags'), 'kreislauf, physiologie');
+    await closeMore(user);
+    expect(screen.getByRole('button', { name: /^Mehr\b/ })).toHaveTextContent('2 Tags');
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
 
     const list = await screen.findByTestId('note-list');
     const item = within(list).getByRole('listitem');
     expect(within(item).getByRole('link', { name: 'Herzminutenvolumen' })).toBeVisible();
     expect(within(item).getByTestId('card-type')).toHaveTextContent('Basis');
-    expect(item).toHaveTextContent('1 Karte');
+    expect(item).not.toHaveTextContent('Karten');
     expect(item).toHaveTextContent('kreislauf');
     expect(item).toHaveTextContent('physiologie');
 
@@ -82,7 +92,7 @@ describe('notes', () => {
   it('creates two cards with reverse and refuses an empty front', async () => {
     const user = userEvent.setup();
     await renderApp(`/decks/${deck.id}/notes/new`);
-    await user.click(await screen.findByLabelText(/Umkehrkarte/));
+    await toggleReverse(user);
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Vorderseite');
     expect(await store.notes.listByDecks([deck.id])).toHaveLength(0);
@@ -102,26 +112,45 @@ describe('notes', () => {
       await screen.findByLabelText('Vorderseite'),
       '**fett** <script>window.x=1</script>',
     );
+    await user.click(screen.getByRole('button', { name: 'Fertig' }));
     const preview = within(screen.getByTestId('preview-front'));
     expect(preview.getByText('fett').tagName).toBe('STRONG');
     expect(screen.getByTestId('preview-front').querySelector('script')).toBeNull();
   });
 
-  it('shows the preview only for formatted text and names the tools of each field', async () => {
+  it('shows the source while writing, the finished text at rest and tools only while writing', async () => {
     const user = userEvent.setup();
     await renderApp(`/decks/${deck.id}/notes/new`);
     const front = await screen.findByLabelText('Vorderseite');
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    await user.type(front, 'Herz **Pumpe**');
+    // The rendered text comes when writing ends.
     expect(screen.queryByTestId('preview-front')).toBeNull();
-    await user.type(front, 'Herz');
-    // Plain text would only repeat the field.
-    expect(screen.queryByTestId('preview-front')).toBeNull();
-    await user.type(front, ' **Pumpe**');
+    const bar = screen.getByRole('toolbar', { name: 'Werkzeuge für den Text' });
+    const names = ['Fett', 'Liste', 'Bild einfügen', 'Foto aufnehmen', 'Glossar-Verweis'];
+    for (const name of names) expect(within(bar).getByRole('button', { name })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Mehr\b/ })).toBeNull();
+
+    // A tool does not end the writing, a click next to the card does.
+    await user.click(within(bar).getByRole('button', { name: 'Farbig markieren' }));
+    expect(screen.getByRole('toolbar')).toBeVisible();
+    await user.click(document.body);
+    expect(screen.queryByRole('toolbar')).toBeNull();
     expect(screen.getByTestId('preview-front')).toHaveTextContent('Herz Pumpe');
-    expect(screen.queryByTestId('preview-back')).toBeNull();
-    const [tools] = screen.getAllByRole('group', { name: 'Einfügen in den Text' });
-    for (const name of ['Bild einfügen', 'Foto aufnehmen', 'Glossar-Verweis']) {
-      expect(within(tools!).getByRole('button', { name })).toBeVisible();
-    }
+    expect(screen.getByTestId('preview-front').querySelector('strong')).toHaveTextContent('Pumpe');
+  });
+
+  it('makes the selected text bold and back', async () => {
+    const user = userEvent.setup();
+    await renderApp(`/decks/${deck.id}/notes/new`);
+    const front = await screen.findByLabelText<HTMLTextAreaElement>('Vorderseite');
+    await user.type(front, 'Das Herz');
+    front.setSelectionRange(4, 8);
+    await user.click(screen.getByRole('button', { name: 'Fett' }));
+    expect(front).toHaveValue('Das **Herz**');
+    await waitFor(() => expect(front.selectionStart).toBe(6));
+    await user.click(screen.getByRole('button', { name: 'Fett' }));
+    expect(front).toHaveValue('Das Herz');
   });
 
   it('edits keeping card ids and schedule; unchecking reverse soft-deletes card 2', async () => {
@@ -151,7 +180,7 @@ describe('notes', () => {
     expect(front).toHaveValue('Alt');
     await user.clear(front);
     await user.type(front, 'Neu');
-    await user.click(screen.getByLabelText(/Umkehrkarte/));
+    await toggleReverse(user);
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await screen.findByTestId('note-list');
 
@@ -163,7 +192,7 @@ describe('notes', () => {
 
     // Re-enabling restores the very same second card.
     await openEditor(user, 'Neu');
-    await user.click(await screen.findByLabelText(/Umkehrkarte/));
+    await toggleReverse(user);
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await screen.findByTestId('note-list');
     await waitFor(async () =>
@@ -299,26 +328,67 @@ describe('note order', () => {
 });
 
 describe('editor safety and types', () => {
-  it('offers every built-in card type as a choice with its icon when creating', async () => {
+  it('offers every built-in card type with its icon and keeps the texts of each', async () => {
     const user = userEvent.setup();
     await renderApp(`/decks/${deck.id}/notes/new`);
-    const group = await screen.findByRole('radiogroup', { name: 'Kartentyp' });
-    const radios = within(group).getAllByRole('radio');
-    expect(radios).toHaveLength(builtinCardTypes().length);
-    expect(radios[0]).toBeChecked();
-    for (const radio of radios) {
-      await user.click(radio);
-      expect(radio).toBeChecked();
-      expect(radio.querySelector('svg')).not.toBeNull();
+    await user.type(await screen.findByLabelText('Vorderseite'), 'Bleibt');
+    const openTypes = async () => {
+      await user.click(screen.getByRole('button', { name: /^Kartentyp/ }));
+      const sheet = screen.getByRole('dialog', { name: 'Kartentyp' });
+      return within(sheet).getAllByRole('button').slice(1);
+    };
+    const count = builtinCardTypes().length;
+    for (let i = 0; i < count; i++) {
+      const tiles = await openTypes();
+      expect(tiles).toHaveLength(count);
+      const tile = tiles[i]!;
+      expect(tile.querySelector('svg')).not.toBeNull();
+      const name = tile.textContent;
+      await user.click(tile);
+      expect(screen.getByRole('button', { name: /^Kartentyp/ })).toHaveTextContent(name);
     }
+    await user.click((await openTypes())[0]!);
+    expect(screen.getByLabelText('Vorderseite')).toHaveValue('Bleibt');
   });
 
   it('shows the number of generated cards', async () => {
     const user = userEvent.setup();
     await renderApp(`/decks/${deck.id}/notes/new`);
-    expect(await screen.findByTestId('card-count')).toHaveTextContent('Erzeugt 1 Karte');
+    await openMore(user);
+    expect(screen.getByTestId('card-count')).toHaveTextContent('Erzeugt 1 Karte');
     await user.click(screen.getByLabelText(/Umkehrkarte/));
     expect(screen.getByTestId('card-count')).toHaveTextContent('Erzeugt 2 Karten');
+  });
+
+  it('asks before unsaved input is lost, but not without changes or after saving', async () => {
+    const user = userEvent.setup();
+    const { note } = await basicNote('Alt');
+    await renderApp(`/notes/${note.id}`);
+    const back = () => user.click(screen.getByRole('link', { name: 'Zurück zum Stapel' }));
+    await screen.findByLabelText('Vorderseite');
+    await back();
+    await screen.findByTestId('note-list');
+
+    await openEditor(user, 'Alt');
+    await user.type(await screen.findByLabelText('Vorderseite'), ' und neu');
+    await back();
+    const question = await screen.findByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+    await user.click(within(question).getByRole('button', { name: 'Weiter bearbeiten' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByLabelText('Vorderseite')).toHaveValue('Alt und neu');
+
+    await back();
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Verwerfen' }),
+    );
+    await screen.findByTestId('note-list');
+    expect((await store.notes.get(note.id))!.fields).toMatchObject({ front: 'Alt' });
+
+    await openEditor(user, 'Alt');
+    await user.type(await screen.findByLabelText('Vorderseite'), '!');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByTestId('note-list');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('confirms before dropping a card with learning state and restores it later', async () => {
@@ -368,7 +438,7 @@ describe('editor safety and types', () => {
     );
 
     await renderApp(`/notes/${created.note.id}`);
-    await user.click(await screen.findByLabelText(/Umkehrkarte/));
+    await toggleReverse(user);
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('1 Karte mit Lernstand');
@@ -388,7 +458,7 @@ describe('editor safety and types', () => {
     ]);
 
     await openEditor(user, 'Vorn');
-    await user.click(await screen.findByLabelText(/Umkehrkarte/));
+    await toggleReverse(user);
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await screen.findByTestId('note-list');
     await waitFor(async () =>

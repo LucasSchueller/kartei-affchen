@@ -22,6 +22,7 @@ import { ProposalsHint } from '../connector/ProposalsHint';
 import { useExamples } from '../data/examples';
 import { BackupReminder } from '../data/BackupReminder';
 import { TodayPlan } from '../planning/TodayPlan';
+import { deckPatch } from './deckPatch';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
 import { Lookups } from './Lookups';
 import { DeckTree } from './DeckTree';
@@ -131,14 +132,7 @@ export function DecksPage() {
       });
     } else {
       const deck = byId.get(current.id);
-      // Cleared color/icon are removed by writing undefined over the stored value.
-      done = await runOnce(() =>
-        store.decks.update(current.id, {
-          name: value.name,
-          ...(value.color || deck?.color ? { color: value.color } : {}),
-          ...(value.icon || deck?.icon ? { icon: value.icon } : {}),
-        }),
-      );
+      done = await runOnce(() => store.decks.update(current.id, deckPatch(deck, value)));
     }
     // Another dialog may have been opened meanwhile.
     if (done) setDialog((d) => (d === current ? null : d));

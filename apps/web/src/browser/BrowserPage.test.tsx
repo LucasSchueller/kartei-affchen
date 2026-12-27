@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -113,6 +113,33 @@ async function rate(card: Card): Promise<void> {
   };
   await store.reviews.record(log, after, card.schedule);
 }
+
+describe('search in the app header', () => {
+  it('starts with the cards of the open deck and can be widened to all', async () => {
+    await addNote('Herz');
+    const other = await store.decks.create({ parentId: null, name: 'Andere' });
+    const { router, user } = await renderApp('/karten');
+    expect(screen.queryByRole('link', { name: 'Karten suchen' })).toBeNull();
+
+    await act(() => router.navigate({ to: '/decks/$deckId', params: { deckId: other.id } }));
+    await user.click(await screen.findByRole('link', { name: 'In diesem Stapel suchen' }));
+    expect(await screen.findByTestId('browser-scope')).toHaveTextContent('Nur in „Andere“');
+    await waitFor(() => expect(screen.getByLabelText('Suchen')).toHaveFocus());
+    expect(screen.getByTestId('browser-count')).toHaveTextContent('0 Karten');
+    await user.click(screen.getByRole('button', { name: 'Überall suchen' }));
+    await waitFor(() => expect(screen.getByTestId('browser-count')).toHaveTextContent('2 Karten'));
+    expect(screen.getByLabelText('Suchen')).toHaveFocus();
+    expect(screen.queryByTestId('browser-scope')).toBeNull();
+
+    // Everywhere else it searches all cards at once, by key too.
+    await act(() => router.navigate({ to: '/einstellungen' }));
+    expect(await screen.findByRole('link', { name: 'Karten suchen' })).toBeVisible();
+    await user.click(document.body);
+    await user.keyboard('/');
+    await waitFor(() => expect(router.state.location.href).toBe('/karten'));
+    await waitFor(() => expect(screen.getByLabelText('Suchen')).toHaveFocus());
+  });
+});
 
 describe('card browser', () => {
   it('searches from the URL, follows typing and reports broken tokens', async () => {

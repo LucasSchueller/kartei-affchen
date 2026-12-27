@@ -138,6 +138,7 @@ export function GlossaryRefTool({
         ref={button}
         type="button"
         aria-label={t('glossary.refTool.button')}
+        title={t('glossary.refTool.button')}
         aria-expanded={open}
         onClick={() => (open ? setOpen(false) : openPicker())}
         className="ka-tool"

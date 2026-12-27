@@ -1,7 +1,7 @@
+import { HeaderBack } from '../HeaderBack';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@kartei/ui';
 import { DEFAULT_SETTINGS, type PartialPresetSettings, type PresetSettings } from '@kartei/core';
 import { useStore } from '../store/StoreProvider';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
@@ -47,13 +47,7 @@ export function PresetPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link
-        to="/presets"
-        className="ka-link inline-flex min-h-11 items-center gap-1 self-start no-underline"
-      >
-        <Icon name="left" size={16} />
-        {t('presets.backToList')}
-      </Link>
+      <HeaderBack to="/presets" label={t('presets.backToList')} />
       {live.status === 'ready' && !preset && <p>{t('presets.notFound')}</p>}
       {preset && (
         <>

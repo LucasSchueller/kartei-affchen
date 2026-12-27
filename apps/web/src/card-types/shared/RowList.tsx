@@ -1,19 +1,8 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FieldIssue } from '@kartei/card-types';
 import { Icon } from '@kartei/ui';
-
-/** Messages of the issues at exactly `path`. */
-export function Issues({ issues, path }: { issues: readonly FieldIssue[]; path: string }) {
-  const { t } = useTranslation();
-  return issues
-    .filter((issue) => issue.path === path)
-    .map((issue) => (
-      <p key={issue.messageKey} role="alert" className="ka-field-error">
-        {t(issue.messageKey, issue.params ?? {})}
-      </p>
-    ));
-}
+import { Issues } from './Issues';
 
 export interface RowListProps<R> {
   rows: readonly R[];
@@ -25,11 +14,25 @@ export interface RowListProps<R> {
   issues: readonly FieldIssue[];
   /** Path of the list in the fields; list-level issues show below the rows. */
   path: string;
-  /** Inputs of one row. */
-  children: (row: R, index: number, patch: (change: Partial<R>) => void) => ReactNode;
+  /** Test id of a row. */
+  rowTestId?: string;
+  /** In front of a row: a number, a letter or the tick of the right answer. */
+  lead?: (row: R, index: number, patch: (change: Partial<R>) => void) => ReactNode;
+  /** More options of a row, next to its buttons. */
+  rowOptions?: (row: R, index: number) => ReactNode;
+  /** Texts of one row; `open` while the row is worked on. */
+  children: (
+    row: R,
+    index: number,
+    patch: (change: Partial<R>) => void,
+    open: boolean,
+  ) => ReactNode;
 }
 
-/** Editor list with adding, removing and reordering of rows (44 px buttons). */
+/**
+ * Rows of a card as they look while studying. The buttons to order and remove a row appear only
+ * for the one that is worked on.
+ */
 export function RowList<R extends { id: string }>({
   rows,
   onRows,
@@ -37,67 +40,84 @@ export function RowList<R extends { id: string }>({
   i18nBase,
   issues,
   path,
+  rowTestId = 'editor-row',
+  lead,
+  rowOptions,
   children,
 }: RowListProps<R>) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState<string | null>(null);
   function move(index: number, by: -1 | 1) {
     const next = [...rows];
     [next[index], next[index + by]] = [next[index + by] as R, next[index] as R];
     onRows(next);
   }
   return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="mb-1 font-medium">{t(`${i18nBase}.legend`)}</legend>
-      {rows.map((row, index) => (
-        <div
-          key={row.id}
-          data-testid="editor-row"
-          className="flex flex-col gap-2 rounded-[var(--ka-radius-m)] border border-line p-3"
-        >
-          {children(row, index, (change) =>
-            onRows(rows.map((r, i) => (i === index ? { ...r, ...change } : r))),
-          )}
-          <span className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="ka-btn ka-btn--secondary ka-btn--icon"
-              aria-label={t(`${i18nBase}.moveUp`, { n: index + 1 })}
-              disabled={index === 0}
-              onClick={() => move(index, -1)}
-            >
-              <Icon name="up" size={16} />
-            </button>
-            <button
-              type="button"
-              className="ka-btn ka-btn--secondary ka-btn--icon"
-              aria-label={t(`${i18nBase}.moveDown`, { n: index + 1 })}
-              disabled={index === rows.length - 1}
-              onClick={() => move(index, 1)}
-            >
-              <Icon name="down" size={16} />
-            </button>
-            <button
-              type="button"
-              className="ka-btn ka-btn--secondary ka-btn--icon"
-              aria-label={t(`${i18nBase}.remove`, { n: index + 1 })}
-              onClick={() => onRows(rows.filter((_, i) => i !== index))}
-            >
-              <Icon name="trash" size={16} />
-            </button>
-          </span>
-        </div>
-      ))}
+    <fieldset className="flex min-w-0 flex-col gap-5">
+      <legend className="sr-only">{t(`${i18nBase}.legend`)}</legend>
+      {rows.map((row, index) => {
+        const patch = (change: Partial<R>) =>
+          onRows(rows.map((r, i) => (i === index ? { ...r, ...change } : r)));
+        const isOpen = open === row.id;
+        return (
+          <div
+            key={row.id}
+            data-testid={rowTestId}
+            onFocusCapture={() => setOpen(row.id)}
+            className="flex gap-4"
+          >
+            {lead?.(row, index, patch)}
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              {children(row, index, patch, isOpen)}
+              {/* Reachable by Tab even while closed; the focus then opens the row. */}
+              <div className={isOpen ? 'flex flex-wrap items-center gap-1' : 'sr-only'}>
+                {rowOptions?.(row, index)}
+                <span className="ml-auto flex">
+                  <button
+                    type="button"
+                    className="ka-row-tool"
+                    aria-label={t(`${i18nBase}.moveUp`, { n: index + 1 })}
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                  >
+                    <Icon name="up" size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    className="ka-row-tool"
+                    aria-label={t(`${i18nBase}.moveDown`, { n: index + 1 })}
+                    disabled={index === rows.length - 1}
+                    onClick={() => move(index, 1)}
+                  >
+                    <Icon name="down" size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    className="ka-row-tool"
+                    aria-label={t(`${i18nBase}.remove`, { n: index + 1 })}
+                    onClick={() => onRows(rows.filter((_, i) => i !== index))}
+                  >
+                    <Icon name="trash" size={20} />
+                  </button>
+                </span>
+              </div>
+            </div>
+          </div>
+        );
+      })}
       <Issues issues={issues} path={path} />
-      <div>
-        <button
-          type="button"
-          className="ka-btn ka-btn--secondary"
-          onClick={() => onRows([...rows, create()])}
-        >
-          <Icon name="plus" size={16} />
-          {t(`${i18nBase}.add`)}
-        </button>
-      </div>
+      <button
+        type="button"
+        className="ka-add-row"
+        onClick={() => {
+          const row = create();
+          setOpen(row.id);
+          onRows([...rows, row]);
+        }}
+      >
+        <Icon name="plus" size={20} />
+        {t(`${i18nBase}.add`)}
+      </button>
     </fieldset>
   );
 }

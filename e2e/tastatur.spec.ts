@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, createDeck, openNewNote, readLogs } from './helpers.js';
+import {
+  collectErrors,
+  createDeck,
+  openNewNote,
+  readLogs,
+  openMore,
+  closeMore,
+} from './helpers.js';
 
 const save = async (page: Page) => {
   await page.getByRole('button', { name: 'Speichern' }).click();
@@ -48,7 +55,9 @@ test('single keys never leave a half-filled form', async ({ page }) => {
   const deckId = await createDeck(page, 'Entwurf');
   await openNewNote(page, deckId, 'Basis');
   await page.getByLabel('Vorderseite', { exact: true }).fill('Noch nicht fertig');
+  await openMore(page);
   await page.getByLabel(/^Umkehrkarte/).check();
+  await closeMore(page);
   await page.keyboard.press('/');
   await page.keyboard.press('g');
   await page.keyboard.press('s');

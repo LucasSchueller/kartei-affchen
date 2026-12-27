@@ -70,7 +70,7 @@ Die Lösung sieht bei jedem Kartentyp gleich aus: Grün, immer mit Wort oder Hä
 Alles ist ohne Maus erreichbar. `?` öffnet überall die Übersicht (`a11y/ShortcutsDialog.tsx`), sie steht auch in den Einstellungen. Ein neues Kürzel gehört dort hinein.
 
 * **Beim Lernen** (`study/StudyPage.tsx`, `study/cardKeys.ts`): Leertaste oder Enter deckt auf, Ziffern bewerten, Pfeil links und rechts wählen eine Bewertung und Enter bestätigt, Pfeil hoch und runter gehen durch die Teile der Karte (Optionen, Zeilen, Lücken, Bildfelder, Textfeld). `Z` nimmt zurück, `E` bearbeitet, `M` markiert, `S` setzt aus, `B` stellt zurück. Strg+Enter deckt auch aus dem Textfeld auf, Esc verlässt es. Eine gehaltene Taste läuft nie zur nächsten Karte weiter.
-* **Überall sonst** (`a11y/AppKeys.tsx`): `G` und dann `S`, `P`, `T` oder `E` wechselt den Bereich, `/` öffnet die Kartensuche. Seiten machen über Attribute mit, nicht über eigene Listener: `data-nav-item` (Eintrag einer Liste, Pfeil hoch und runter), `data-shortcut="l"` (Element für eine Taste, zuerst in der fokussierten Zeile, sonst nur wenn es genau eines gibt) und `data-enter` (Hauptaktion, wenn nichts fokussiert ist).
+* **Überall sonst** (`a11y/AppKeys.tsx`): `G` und dann `S`, `P`, `T` oder `E` wechselt den Bereich, `/` öffnet die Kartensuche, auf einer Stapelseite zuerst nur für diesen Stapel. Seiten machen über Attribute mit, nicht über eigene Listener: `data-nav-item` (Eintrag einer Liste, Pfeil hoch und runter), `data-shortcut="l"` (Element für eine Taste, zuerst in der fokussierten Zeile, sonst nur wenn es genau eines gibt) und `data-enter` (Hauptaktion, wenn nichts fokussiert ist).
 * Auf Seiten mit offenem Formular, beim Import und in der Probeklausur wechseln Einzeltasten nie die Seite (`mayLeave`), sonst ginge Ungespeichertes verloren.
 * Einzeltasten hören am `window`, prüfen `isTyping` (`a11y/keys.ts`) und ruhen, solange ein `ModalScrim` offen ist.
 * Der Fokusring gilt für alles Fokussierbare (`styles.css`). Tastenkappen (`ka-key`) und Hinweise (`ka-keyboard-only`) erscheinen nur mit Maus oder Trackpad und ab 640 px Breite.
@@ -130,6 +130,12 @@ Die Liste zeigt jeden registrierten Kartentyp, die Unterseite (`/einstellungen/k
 * Neue Felder brauchen `presets.field.<key>.hint` oder je Option `presets.optionHint.<key>.<option>`. Der Text sagt, was beim Lernen passiert, ohne Fachwörter wie FSRS.
 * In der Oberfläche heißt ein Preset „Vorlage“ oder „Lernvorlage“. Code und Datenmodell bleiben bei `preset`.
 
+## Kopf einer Seite
+
+* Der Rückweg ist auf jeder Unterseite ein Pfeil in einer Zeile mit „Kartei-Äffchen“. Seiten setzen ihn mit `HeaderBack`, der Name des Ziels steht im `aria-label` und als Hinweis beim Darüberfahren. Am Ende der Zeile steht die Lupe (`browser/SearchButton.tsx`). Sie fehlt beim Lernen, Ansehen und Bearbeiten, in der Probeklausur und in der Suche selbst.
+* Auf der Stapelseite öffnet das Stapelsymbol den Dialog für Name, Farbe und Symbol, ein kleiner Stift zeigt das an. Sortieren ist ein Symbol neben den Reitern.
+* Symbole ohne Text haben immer `aria-label` und `title`.
+
 ## Kartenliste eines Stapels
 
 * Die ganze Zeile öffnet die Ansicht der Karte (`ka-open-row`), nichts wird beim Darüberfahren unterstrichen. Rechts stehen Lernen und „…“, dahinter klappen Bearbeiten, Verschieben und Löschen auf (`decks/NoteOptions.tsx`).
@@ -150,9 +156,13 @@ Modale Dialoge liegen in `ModalScrim` (`apps/web/src/a11y/ModalScrim.tsx`): abge
 
 ## Karten-Editor
 
-Unter jedem Textfeld steht eine Werkzeugleiste (`ka-toolbar` mit `ka-tool`): Symbol mit kurzer Beschriftung darunter, der volle Name steht im `aria-label`. Neue Kartentypen bekommen sie über `MarkdownField` oder `MarkdownImageInput`. Die Vorschau am Feld erscheint nur bei formatiertem Text oder Bildern, sonst würde sie das Feld wiederholen. „Vorschau“ in der festen Leiste unten zeigt die ganze Karte wie beim Lernen, auch ungespeichert. Tags und Ebene, Zusatzinfo, Belege und Verknüpfungen sind zugeklappte Zeilen unter „Weitere Angaben“. Nach dem Speichern geht es dorthin zurück, wo der Editor geöffnet wurde.
+Der Editor sieht aus wie die Karte beim Lernen (ADR 0034). Oben stehen nur Schließen, Kartentyp und „Speichern“, unten eine ruhige Zeile „Mehr“.
 
-Der Knopf „Markieren“ (`HighlightTool`) öffnet die sieben Markierungsfarben. Er färbt die Auswahl, ändert eine vorhandene Markierung oder entfernt sie. Farben stehen als `mark.*` in `tokens.ts`, der Kontrast zur Schrift ist mindestens 7:1 (Test in `packages/ui`).
+* **Texte** kommen aus `CardText` (`card-types/writing/`): in Ruhe der fertige Text, beim Schreiben der Quelltext mit blassen Zeichen. Größen `question`, `answer`, `strong` und `small`, `plain` für Texte ohne Formatierung. Kein Rahmen, keine sichtbare Beschriftung, der Name steht als Platzhalter im leeren Feld und im `aria-label`.
+* **Werkzeuge** erscheinen erst beim Schreiben, an der Stelle von „Mehr“. Sie sind nur Symbole, der volle Name steht im `aria-label` und als Hinweis beim Darüberfahren. Auf dem Handy bleiben sie über der Bildschirmtastatur.
+* **Zeilen** (Antworten, Schritte, Paare, Merkmale) kommen aus `RowList`. Verschieben und Löschen zeigt nur die Zeile, an der gerade gearbeitet wird.
+* **„Mehr“** öffnet ein Blatt (`a11y/Sheet.tsx`, auf dem Handy von unten): zuerst die Optionen des Kartentyps (`EditorOptions`), dann Tags und Ebene, Zusatzinfo, Belege und Verknüpfungen als zugeklappte Zeilen, zuletzt Kartenzahl und Vorschau. Die Zeile „Mehr“ nennt, was eingetragen ist.
+* Nach dem Speichern geht es dorthin zurück, wo der Editor geöffnet wurde. Vorher fragt jeder andere Weg nach, wenn etwas ungespeichert ist (`LeaveQuestion`).
 
 ## Schrift und Lizenz
 

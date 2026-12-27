@@ -97,6 +97,7 @@ export function ImageInput({ onImage, pasteTarget, compact = false, deps }: Imag
         type="button"
         className={button}
         aria-label={t('media.insert')}
+        title={t('media.insert')}
         disabled={busy}
         onClick={() => fileRef.current?.click()}
       >
@@ -107,6 +108,7 @@ export function ImageInput({ onImage, pasteTarget, compact = false, deps }: Imag
         type="button"
         className={button}
         aria-label={t('media.camera')}
+        title={t('media.camera')}
         disabled={busy}
         onClick={() => cameraRef.current?.click()}
       >
@@ -118,6 +120,7 @@ export function ImageInput({ onImage, pasteTarget, compact = false, deps }: Imag
           type="button"
           className={button}
           aria-label={t(compact ? 'media.pasteImage' : 'media.paste')}
+          title={t(compact ? 'media.pasteImage' : 'media.paste')}
           disabled={busy}
           onClick={() => void pasteFromClipboard()}
         >
