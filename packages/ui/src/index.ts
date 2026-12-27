@@ -8,6 +8,7 @@ export * from './theme.js';
 export * from './mascot.js';
 export * from './reading.js';
 export * from './motionPreference.js';
+export { MONKEY_HEAD } from './aeffchenArt.js';
 export {
   AEFFCHEN_MOODS,
   Aeffchen,

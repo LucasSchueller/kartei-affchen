@@ -20,7 +20,7 @@ Entwurf und Begründung: [Design-Canvas](https://claude.ai/artifact/VujLb3N8wG1z
 * `apps/web/index.html` enthält Beschreibung, Linkvorschau (Open Graph) und `noindex`. Die App ist privat und soll nicht in Suchmaschinen stehen.
 * `robots.txt` sperrt nur `/api/`. Eine Sperre für `/` würde verhindern, dass Suchmaschinen das `noindex` lesen, und könnte die Vorschau in Messengern abschalten.
 * Die Vorschau ist für jede Adresse gleich. Namen von Stapeln, Karten oder Glossaren dürfen nie hinein, denn wer den Link bekommt, ist nicht unbedingt angemeldet.
-* Das Vorschaubild `vorschau.png` erzeugt `apps/web/scripts/make-preview.mjs`. Der Server setzt `BASE_URL` vor seine Adresse, weil Messenger eine vollständige Adresse erwarten.
+* Das Vorschaubild `vorschau.png` entsteht zusammen mit den App-Symbolen (siehe „Das Äffchen“). Der Server setzt `BASE_URL` vor seine Adresse, weil Messenger eine vollständige Adresse erwarten.
 
 ## Stapelfarben-Regel
 
@@ -49,6 +49,7 @@ Die fünfstufige Skala heißt: Nochmal, Schwer, Unsicher, Gut, Leicht (Texte in 
 * Lernansicht: Es läuft über dem Fortschrittsbalken von Karte zu Karte auf eine Banane zu (`study/Runner.tsx`). Es bewegt sich nur beim Kartenwechsel und steht still, während eine Karte gelesen wird. In Fehlerrunden ohne Balken steht es klein daneben.
 * Bei 5, 10 und dann jeder zehnten gewussten Karte in Folge schaut es 1,6 Sekunden über den Kartenrand (`study/StreakCheer.tsx`). Es nimmt keine Eingaben an.
 * Dazu am Ende einer Sitzung (celebrate) und in leeren Zuständen.
+* App-Symbol, Browser-Tab und Linkvorschau zeigen den Kopf desselben Äffchens (`MONKEY_HEAD` in `packages/ui/src/aeffchenArt.ts`). `apps/web/scripts/make-icons.mjs` erzeugt daraus alle Dateien in `apps/web/public/`, sie werden nie von Hand geändert. Im Tab steht der Kopf ohne Hintergrund, damit er bei 16 px erkennbar bleibt. Nach einer Änderung am Äffchen das Skript laufen lassen, ein Test erinnert daran. Ändert sich ein Symbol, bekommt die Datei einen neuen Namen, damit installierte Apps und Zwischenspeicher es bemerken.
 * Einstellung „Äffchen anzeigen“ (Einstellungen, „Aussehen“), Standard an, lokal gespeichert (`kartei.mascot`, `packages/ui/src/mascot.ts`). Im Web immer `Mascot` aus `apps/web/src/theme/mascot.tsx` verwenden, nicht `Aeffchen` direkt, damit die Einstellung überall gilt.
 
 ## Bewegung
