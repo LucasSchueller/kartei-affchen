@@ -361,7 +361,15 @@ export function createAuth(o: AuthOptions): AuthService {
         ? ({ email, link }: { email: string; link: string }) =>
             mailer.send({ to: email, ...resetMail(link) })
         : null;
-  const connector = createConnectorService({ db, baseUrl: o.baseUrl, now, log });
+  const connector = createConnectorService({
+    db,
+    baseUrl: o.baseUrl,
+    now,
+    log,
+    onConnected: (userId) => {
+      void notifyUser(userId, 'connectorAdded');
+    },
+  });
   const invitations = createInvitationStore({ db, now });
   const deletion = createAccountDeletion({
     db,

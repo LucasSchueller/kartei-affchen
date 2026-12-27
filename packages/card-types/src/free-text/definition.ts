@@ -57,6 +57,15 @@ export const freeTextType: CardTypeDefinition<FreeTextFields> = {
       back: extra === '' ? fields.answer : `${fields.answer}\n\n${extra}`,
     };
   },
+  hidden: (fields) =>
+    hasKeywords(fields)
+      ? [
+          {
+            labelKey: 'cardTypes.freeText.keywords',
+            text: fields.keywords.filter((k) => k.trim() !== '').join(', '),
+          },
+        ]
+      : [],
   validate: (fields) => {
     const issues: FieldIssue[] = [];
     if (fields.prompt.trim() === '') {

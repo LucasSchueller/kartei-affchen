@@ -64,6 +64,7 @@ export const choiceType: CardTypeDefinition<ChoiceFields> = {
       .join('\n');
     return { front, back };
   },
+  hidden: (fields) => (fields.negated ? [{ labelKey: 'cardTypes.choice.negatedNotice' }] : []),
   validate: (fields) => {
     const issues: FieldIssue[] = [];
     if (fields.question.trim() === '') {

@@ -434,6 +434,34 @@ describe('proposals', () => {
     expect(await store.notes.listByDecks([other.id])).toHaveLength(0);
   });
 
+  it('shows what the faces of a card leave out', async () => {
+    const notes = [
+      note(newId(), 'choice', {
+        question: 'Was gehört zur Rettungsweste?',
+        kind: 'single',
+        negated: true,
+        shuffle: true,
+        options: [
+          { id: 'o1', text: 'Fender', correct: true },
+          { id: 'o2', text: 'Pfeife', correct: false },
+        ],
+      }),
+      note(newId(), 'free-text', {
+        prompt: 'Was ist Lee?',
+        answer: 'Die dem Wind abgewandte Seite.',
+        keywords: ['abgewandt', 'Seite'],
+        extra: '',
+      }),
+    ];
+    const { fetchFn } = fakeServer(
+      routes({ [DETAIL]: () => json(200, { ...summary, payload: { ...payload, notes } }) }),
+    );
+    await renderAt(`/vorschlaege/${ID}`, fetchFn);
+    const shown = await screen.findAllByTestId('proposal-note');
+    expect(shown[0]).toHaveTextContent('Gesucht ist, was nicht zutrifft.');
+    expect(shown[1]).toHaveTextContent('Stichworte abgewandt, Seite');
+  });
+
   it('names cards it cannot read instead of losing them silently', async () => {
     const broken = { ...payload, notes: [payload.notes[0], note(newId(), 'basic', { front: 1 })] };
     const { fetchFn } = fakeServer(

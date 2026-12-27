@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { ACCESS_SECONDS, CONNECTOR_CLIENTS, REFRESH_GRACE_SECONDS, RULES } from '@kartei/auth';
 import { ProposalPayloadSchema } from '@kartei/connector';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BASE, createHarness, PASSWORD, type Harness } from '../auth/harness.testing.js';
 import { createServerLogger } from '../logging.js';
 import { MAX_OPEN_PROPOSALS, purgeDecidedProposals } from './proposals.js';
@@ -17,8 +17,17 @@ let h: Harness;
 let alice: { id: string; cookie: string };
 let bob: { id: string; cookie: string };
 
+const mails: Array<{ to: string; subject: string }> = [];
+
 beforeAll(async () => {
   h = await createHarness({
+    mail: {
+      enabled: true,
+      send: (m) => {
+        mails.push({ to: m.to, subject: m.subject });
+        return Promise.resolve();
+      },
+    },
     configure: (a, { auth, db }) => {
       a.route(
         '/',
@@ -355,19 +364,36 @@ describe('tokens', () => {
     expect(res.filter((r) => r.status === 200)).toHaveLength(1);
   });
 
+  it('sends one notice mail per new connection, none for a failed or renewed one', async () => {
+    mails.length = 0;
+    const { code } = await consent(alice.cookie);
+    expect((await redeem(code, 'x'.repeat(43))).status).toBe(400);
+    const t = await connect(alice.cookie);
+    expect((await refresh(t.refresh)).status).toBe(200);
+    await vi.waitFor(() => {
+      expect(mails).toHaveLength(1);
+    });
+    expect(mails[0]).toEqual({ to: 'alice@example.org', subject: 'Claude verbunden' });
+  });
+
   it('changes the refresh token on every use, forgives a lost answer, punishes a copy', async () => {
     const first = await connect(alice.cookie);
     const second = await refresh(first.refresh);
     expect(second.status).toBe(200);
     expect(second.json['refresh_token']).not.toBe(first.refresh);
     // The answer got lost, Claude asks again right away.
-    expect((await refresh(first.refresh)).status).toBe(200);
+    const again = await refresh(first.refresh);
+    expect(again.status).toBe(200);
+    // Only one pair lives on, otherwise a copy could be used unnoticed next to the real one.
+    expect((await rawMcp(second.json['access_token'] as string)).status).toBe(401);
+    expect((await refresh(second.json['refresh_token'] as string)).status).toBe(400);
+    expect((await rawMcp(again.json['access_token'] as string)).status).toBe(200);
     h.clock.offsetMs = (REFRESH_GRACE_SECONDS + 1) * 1000;
     expect((await refresh(first.refresh)).json).toEqual({ error: 'invalid_grant' });
-    expect((await refresh(second.json['refresh_token'] as string)).json).toEqual({
+    expect((await refresh(again.json['refresh_token'] as string)).json).toEqual({
       error: 'invalid_grant',
     });
-    expect((await rawMcp(second.json['access_token'] as string)).status).toBe(401);
+    expect((await rawMcp(again.json['access_token'] as string)).status).toBe(401);
   });
 
   it('lets access tokens expire and does not mix up the kinds', async () => {
