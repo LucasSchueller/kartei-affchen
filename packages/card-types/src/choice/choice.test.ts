@@ -108,7 +108,7 @@ describe('orderOptions', () => {
 describe('choice definition', () => {
   it('has one stable key q', () => {
     expect(choiceType.generateCards(make())).toEqual([{ ordinal: 1, key: 'q' }]);
-    expect(cardRefFor(choiceType as never, make(), 2)).toBeUndefined();
+    expect(cardRefFor(choiceType, make(), 2)).toBeUndefined();
   });
   it('faces: question with options, back marks correct and explanations', () => {
     const f = choiceType.faces(single, REF);
