@@ -13,7 +13,7 @@ Status: Die App ist live, Änderungen je Version stehen im [`CHANGELOG.md`](CHAN
 
 ## Entwicklung
 
-Voraussetzungen: Node.js 26 (`.nvmrc`, 22 genügt lokal) und pnpm 10 (Version in `package.json` unter `packageManager`; Corepack gehört seit Node 25 nicht mehr zu Node, dann `npm install -g pnpm@10`).
+Voraussetzungen: Node.js 26 (`.nvmrc`, lokal genügt 22 ab 22.22.2) und pnpm 10 (Version in `package.json` unter `packageManager`; Corepack gehört seit Node 25 nicht mehr zu Node, dann `npm install -g pnpm@10`).
 
 ```sh
 pnpm install          # Abhängigkeiten installieren
