@@ -14,6 +14,10 @@ export interface ComparedNote {
   after?: NoteInput;
   /** Where both differ. */
   parts?: readonly NotePart[];
+  /** Cards with a learning state that would go with the version of the file. */
+  lost?: number;
+  /** Not in the file any more: whether the user worked on it. */
+  edited?: 'yes' | 'maybe' | 'no';
 }
 
 type Content = Pick<Note, 'type' | 'typeVersion' | 'fields'>;
@@ -53,6 +57,12 @@ function summaryOf(n: Content): string | undefined {
   }
 }
 
+const Mark = ({ children }: { children: string }) => (
+  <span className="block text-muted" data-testid="note-change-mark">
+    {children}
+  </span>
+);
+
 /** One note that opens to show it old against new. */
 export function NoteChange({ note }: { note: ComparedNote }) {
   const { t } = useTranslation();
@@ -66,6 +76,9 @@ export function NoteChange({ note }: { note: ComparedNote }) {
     >
       <summary className="cursor-pointer text-sm break-words">
         {(any && summaryOf(any)) ?? t('import.update.untitled')}
+        {note.edited === 'yes' && <Mark>{t('import.update.edited')}</Mark>}
+        {note.edited === 'maybe' && <Mark>{t('import.update.maybeEdited')}</Mark>}
+        {!!note.lost && <Mark>{t('import.update.lostHere', { count: note.lost })}</Mark>}
       </summary>
       {open && <Comparison note={note} />}
     </details>

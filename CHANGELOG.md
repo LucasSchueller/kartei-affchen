@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ## Unveröffentlicht
 
+### Features
+
+- Stapel-Update: Der Abgleich sagt vorher, wenn eine neue Fassung schon gelernte Karten wegnimmt, und kennzeichnet entfallene Notizen, die du selbst bearbeitet hast. Behältst du bei einem Konflikt deine Fassung, bleiben auch die gelernten Karten (ADR 0037).
+
 ### Fixes
 
 - Sync: Eine Notiz, die schon früher über 1 MB groß war, kommt nach dem Kürzen vollständig auf den anderen Geräten an.
