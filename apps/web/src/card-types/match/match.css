@@ -1,99 +1,184 @@
-/* Match card: every term is one block, its answer docks onto the lower edge (docs/design.md). */
-.ka-match-pair {
-  scroll-margin: 16px 0 200px;
-  border: 2px solid var(--ka-border);
-  border-radius: var(--ka-radius-m);
-  background: var(--ka-surface-solid);
+/* Match card: two fixed columns, lines run through the gap between them (docs/design.md). */
+.ka-match-board {
+  --ka-match-gap: 36px;
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    minmax(0, calc((100% - var(--ka-match-gap)) * var(--ka-match-share, 0.5)))
+    minmax(0, 1fr);
+  gap: var(--ka-space-2) var(--ka-match-gap);
+  /* On a phone the texts need the padding of the card. */
+  margin-inline: -12px;
 }
-.ka-match-pair[data-state='idle'] {
-  border-style: dashed;
+@media (min-width: 640px) {
+  .ka-match-board {
+    --ka-match-gap: 88px;
+    row-gap: var(--ka-space-3);
+    margin-inline: 0;
+  }
 }
-.ka-match-pair[data-state='open'] {
-  border-color: var(--ka-primary);
+.ka-match-item {
+  position: relative;
+  display: grid;
+  min-width: 0;
 }
-.ka-match-pair[data-state='joined'] {
-  border-color: var(--ka-track-current);
+.ka-match-item[data-side='left'] {
+  grid-column: 1;
 }
-.ka-match-pair[data-state='right'] {
-  border-color: var(--ka-success);
-  animation-delay: calc(min(var(--ka-i, 0), 8) * 60ms);
+.ka-match-item[data-side='right'] {
+  grid-column: 2;
 }
-.ka-match-pair[data-state='wrong'] {
-  border-color: var(--ka-danger);
-}
-
-/* Inside the block, so the ring does not cover its border. */
-.ka-match-pair [role='button']:focus-visible {
-  outline-offset: -4px;
-}
-.ka-match-head {
+.ka-match-face {
   display: flex;
   align-items: center;
-  gap: var(--ka-space-3);
+  gap: var(--ka-space-2);
   min-height: 52px;
-  padding: var(--ka-space-2) var(--ka-space-4);
-  border-radius: calc(var(--ka-radius-m) - 2px) calc(var(--ka-radius-m) - 2px) 0 0;
-  font-size: 18px;
+  padding: var(--ka-space-2) var(--ka-space-3);
+  border: 2px solid var(--ka-pair, var(--ka-border));
+  border-radius: var(--ka-radius-m);
+  background: var(--ka-surface-solid);
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+[data-side='left'] > .ka-match-face {
   font-weight: 600;
 }
-[data-state='open'] > .ka-match-head {
+@media (min-width: 640px) {
+  .ka-match-face {
+    padding-inline: var(--ka-space-4);
+    font-size: 17px;
+  }
+}
+.ka-match-board:not([data-done]) .ka-match-face {
+  cursor: pointer;
+  user-select: none;
+  /* Sideways draws a line, up and down scrolls the page. */
+  touch-action: pan-y pinch-zoom;
+}
+.ka-match-face img {
+  -webkit-user-drag: none;
+}
+[data-state='open'] > .ka-match-face {
+  border-color: var(--ka-primary);
   background: var(--ka-primary-soft);
 }
-[data-state='right'] > .ka-match-head {
-  background: var(--ka-success-soft);
-}
-[data-state='wrong'] > .ka-match-head {
-  background: var(--ka-danger-soft);
-}
-
-.ka-match-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ka-space-2);
-  padding: var(--ka-space-3);
-  animation: ka-rise-in var(--ka-motion-duration-base) var(--ka-motion-ease-enter);
-}
-.ka-match-option {
-  display: flex;
-  align-items: center;
-  gap: var(--ka-space-2);
-  max-width: 100%;
-  min-height: 48px;
-  padding: var(--ka-space-2) var(--ka-space-4);
-  border: 2px solid var(--ka-border);
-  border-radius: var(--ka-radius-m);
-  background: var(--ka-surface-solid);
-  box-shadow: var(--ka-shadow-1);
-  cursor: pointer;
-}
-.ka-match-option:active {
-  transform: scale(0.97);
+[data-target] > .ka-match-face {
+  border-color: var(--ka-primary);
+  background: var(--ka-primary-soft);
 }
 @media (hover: hover) {
-  .ka-match-option:hover {
-    border-color: var(--ka-primary);
+  .ka-match-board:not([data-done]) .ka-match-face:hover {
     background: var(--ka-primary-soft);
   }
 }
+[data-state='right'] > .ka-match-face {
+  border-color: var(--ka-success);
+  background: var(--ka-success-soft);
+}
+[data-state='wrong'] > .ka-match-face {
+  border-color: var(--ka-danger);
+  background: var(--ka-danger-soft);
+}
 
-.ka-match-joined {
+/* The study view lets right answers bounce; here only the plug does, everything else stands still. */
+.ka-match-board :is(.ka-match-item, path)[data-state='right'] {
+  animation: none;
+}
+
+/* The plug at the edge, where a line starts or ends. */
+.ka-match-plug {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ka-pair, var(--ka-text-disabled));
+  border-radius: var(--ka-radius-pill);
+  background: var(--ka-pair, var(--ka-surface-solid));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+[data-side='left'] > .ka-match-plug {
+  left: 100%;
+}
+[data-side='right'] > .ka-match-plug {
+  left: 0;
+}
+[data-state='open'] > .ka-match-plug,
+[data-target] > .ka-match-plug {
+  border-color: var(--ka-primary);
+  box-shadow: 0 0 0 4px var(--ka-primary-soft);
+}
+[data-state='joined'] > .ka-match-plug {
+  animation: ka-burst var(--ka-motion-duration-flip) var(--ka-motion-ease-float);
+}
+[data-state='right'] > .ka-match-plug {
+  border-color: var(--ka-success);
+  background: var(--ka-success);
+  color: var(--ka-surface-solid);
+}
+[data-state='wrong'] > .ka-match-plug {
+  border-color: var(--ka-danger);
+  background: var(--ka-danger);
+  color: var(--ka-surface-solid);
+}
+[data-done] [data-side='left'] > .ka-match-plug {
+  animation: ka-burst var(--ka-motion-duration-flip) var(--ka-motion-ease-float);
+  width: 24px;
+  height: 24px;
+}
+
+.ka-match-lines {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.ka-match-lines path {
+  fill: none;
+  stroke: var(--ka-pair);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ka-match-lines [data-state='joined'] {
+  stroke-dasharray: 1;
+  animation: ka-match-draw var(--ka-motion-duration-slow) var(--ka-motion-ease-standard);
+}
+.ka-match-lines [data-state='drag'] {
+  stroke: var(--ka-primary);
+  stroke-dasharray: 2 8;
+}
+.ka-match-lines [data-state='right'] {
+  stroke: var(--ka-success);
+}
+/* Broken line: wrong is told by the shape too, not by the colour alone. */
+.ka-match-lines [data-state='wrong'] {
+  stroke: var(--ka-danger);
+  stroke-dasharray: 0.06 0.06;
+}
+@keyframes ka-match-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Room for two lines of text, so the board does not move when the sentence changes. */
+.ka-match-status {
   display: flex;
   align-items: center;
   gap: var(--ka-space-2);
-  cursor: pointer;
-}
-.ka-match-joined .ka-match-head {
-  min-height: 0;
-  padding-bottom: 0;
-}
-.ka-match-joined .ka-match-answer {
-  padding-top: 2px;
-}
-.ka-match-answer {
-  position: relative;
-  /* Above the other blocks while it travels to its term. */
-  z-index: 1;
-  padding: var(--ka-space-2) var(--ka-space-4) var(--ka-space-3);
+  min-height: 48px;
 }
 
 /* Editor: the field grows with its text, so long answers stay readable while typing. */
