@@ -116,7 +116,8 @@ export function MatchPicker({
   function onKey(e: KeyboardEvent) {
     if (e.defaultPrevented || e.repeat || isTyping(e.target) || inOpenMenu(e.target)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.target instanceof Element && e.target.closest('[role="alertdialog"]')) return;
+    // The question before handing in is no modal dialog, so the keys rest while it is open.
+    if (document.querySelector('[role="alertdialog"]')) return;
     if (e.key === 'Backspace') {
       const last = history.current.at(-1);
       if (last === undefined) return;

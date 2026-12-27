@@ -1658,7 +1658,7 @@
       "replace": "Einen Stapel überschreiben",
       "replaceHint": "Der gewählte Stapel enthält danach genau das, was in der Datei steht. Bei wiedererkannten Karten bleibt der Lernstand.",
       "deck": "Welcher Stapel?",
-      "matchComplete": "Alles verbunden. Antippen löst ein Paar wieder.",
+      "choose": "Bitte wählen",
       "counting": "Unterschiede werden gezählt …",
       "failed": "Die Unterschiede konnten nicht gezählt werden. Bitte noch einmal versuchen.",
       "kept_one": "{{count}} Notiz wird wiedererkannt und behält ihren Lernstand.",
