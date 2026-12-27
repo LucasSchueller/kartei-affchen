@@ -43,6 +43,7 @@ import { PomodoroBreak } from '../planning/PomodoroBreak';
 import { PomodoroClock } from '../planning/PomodoroClock';
 import { useStudyOptions } from '../planning/useStudyOptions';
 import { usePageTitle } from '../pageTitle';
+import { noteOfList } from './noteList';
 
 const UNDO_KEY = 'Z';
 
@@ -600,12 +601,14 @@ function SessionView({
   deckId,
   selection,
   cardList,
+  singleNote,
   color,
 }: {
   controller: SessionController;
   deckId: Id;
   selection: Selection;
   cardList: boolean;
+  singleNote: boolean;
   color: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -749,6 +752,7 @@ function SessionView({
           since={since}
           selection={selection}
           cardList={cardList}
+          singleNote={singleNote}
           undo={
             <UndoButton
               controller={controller}
@@ -847,6 +851,7 @@ export function StudyPage() {
       linkedCards: linkedCardsFor(options.store),
       pomodoro: options.pomodoro,
       ...(options.cardList ? { cardList: options.cardList } : {}),
+      ...(options.cardListKind ? { cardListKind: options.cardListKind } : {}),
       ...(selection ? { selection } : {}),
     });
     setController(created);
@@ -868,13 +873,15 @@ export function StudyPage() {
   }, []);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  // A single card is started from the card list, so that is the way back.
+  const singleNote = noteOfList(list) !== undefined;
 
   return (
     <section className="flex flex-col gap-6">
       <div className="flex items-center gap-3">
         <Link
-          to="/decks"
-          aria-label={t('common.back')}
+          {...(singleNote ? { to: '/decks/$deckId', params: { deckId } } : { to: '/decks' })}
+          aria-label={t(singleNote ? 'note.backToDeck' : 'common.back')}
           className="ka-btn ka-btn--glass ka-btn--icon"
         >
           <Icon name="left" />
@@ -934,6 +941,7 @@ export function StudyPage() {
           deckId={deckId}
           selection={selection}
           cardList={list !== undefined}
+          singleNote={singleNote}
           color={deckValue?.color}
         />
       )}

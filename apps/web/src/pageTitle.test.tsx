@@ -66,6 +66,7 @@ const TITLES: Record<string, string> = {
   '/': 'Stapel',
   '/decks': 'Stapel',
   '/decks/$deckId': 'Anatomie',
+  '/decks/$deckId/ansehen': 'Karten ansehen: Anatomie',
   '/decks/$deckId/notes/new': 'Neue Karte',
   '/notes/$noteId': 'Karte bearbeiten',
   '/study/$deckId': 'Lernen: Anatomie',

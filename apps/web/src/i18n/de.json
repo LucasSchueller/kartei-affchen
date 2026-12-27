@@ -173,6 +173,16 @@
     "tabSettings": "Lerneinstellungen",
     "share": "Teilen",
     "customColor": "Eigene Farbe",
+    "today": {
+      "label": "Heute dran:",
+      "waiting_one": "{{count}} weitere Karte wartet auf die nächsten Tage, damit es nicht zu viel wird.",
+      "waiting_other": "{{count}} weitere Karten warten auf die nächsten Tage, damit es nicht zu viel wird.",
+      "limit": "Tageslimit ändern",
+      "all_one": "„Lernen“ zeigt die eine Karte, egal ob sie heute fällig ist.",
+      "all_other": "„Lernen“ zeigt alle {{count}} Karten, egal was heute fällig ist.",
+      "some_one": "„Lernen“ zeigt {{count}} von {{total}} Karten, egal was heute fällig ist.",
+      "some_other": "„Lernen“ zeigt {{count}} von {{total}} Karten, egal was heute fällig ist."
+    },
     "options": {
       "open": "Optionen für {{name}}",
       "label": "{{name}} bearbeiten",
@@ -249,6 +259,10 @@
     "start": "Lernen",
     "startDeck": "{{name}} lernen",
     "counts": "{{due}} fällig · {{new}} neu",
+    "countsSession_one": "{{count}} zum Lernen",
+    "countsSession_other": "{{count}} zum Lernen",
+    "countsTotal_one": " · {{count}} Karte",
+    "countsTotal_other": " · {{count}} Karten",
     "interval": {
       "minutes": "{{count}} Min.",
       "hours": "{{count}} Std.",
@@ -654,11 +668,11 @@
     "newTitle": "Neue Karte",
     "editTitle": "Karte bearbeiten",
     "backToDeck": "Zurück zum Stapel",
+    "backToCard": "Zurück zur Karte",
     "withChildren": "Unterstapel einbeziehen",
     "empty": "In diesem Stapel gibt es noch keine Karten.",
     "noSummary": "(ohne Text)",
     "unknownType": "Unbekannter Kartentyp „{{type}}“. Die Daten bleiben erhalten.",
-    "tierLabel": "Ebene: {{tier}}",
     "tier": "Ebene",
     "tier_kern": "Kern",
     "tier_vertiefung": "Vertiefung",
@@ -698,7 +712,6 @@
       "maskOutOfRange": "Ein Feld liegt außerhalb des Bildes.",
       "polygonPoints": "Ein Vieleck braucht mindestens drei Punkte."
     },
-    "more": "Mehr",
     "generates_one": "Erzeugt {{count}} Karte",
     "generates_other": "Erzeugt {{count}} Karten",
     "newerVersion": "Diese Karte wurde in einer neueren App-Version angelegt und lässt sich hier nur ansehen. Bitte die App aktualisieren, um sie zu bearbeiten.",
@@ -721,7 +734,41 @@
     },
     "emptyHint": "Lege die erste Karte an oder importiere fertige Karten.",
     "sort": "Sortieren",
-    "sortDone": "Fertig"
+    "sortDone": "Fertig",
+    "edit": "Bearbeiten",
+    "study": "Diese Karte lernen",
+    "content": "Inhalt",
+    "details": "Weitere Angaben",
+    "detail": {
+      "tags": "Tags und Ebene",
+      "noTags": "Keine Tags",
+      "extra": "Zusatzinfo und Anmerkung",
+      "none": "Keine",
+      "sources_one": "{{count}} Beleg",
+      "sources_other": "{{count}} Belege",
+      "links_one": "{{count}} Verknüpfung",
+      "links_other": "{{count}} Verknüpfungen"
+    },
+    "preview": {
+      "open": "Vorschau",
+      "title": "So sieht die Karte beim Lernen aus",
+      "close": "Schließen"
+    },
+    "options": {
+      "open": "Optionen für {{name}}",
+      "label": "{{name}}: Optionen",
+      "move": "Karte verschieben",
+      "changeDeck": "Anderer Stapel",
+      "delete": "Karte löschen"
+    },
+    "move": {
+      "title": "In anderen Stapel verschieben",
+      "target": "Zielstapel",
+      "hint": "Der Lernstand bleibt erhalten.",
+      "confirm": "Verschieben",
+      "done": "„{{name}}“ liegt jetzt in „{{deck}}“.",
+      "skipped": "Diese Karte lässt sich mit dieser App-Version nicht verschieben. Sie bleibt, wo sie ist."
+    }
   },
   "presets": {
     "title": "Lernvorlagen",
@@ -2549,5 +2596,14 @@
       "count_other": "An {{count}} Tagen gelernt. Pausen gehören dazu."
     },
     "explain": "Für jede gewusste Karte gibt es eine Banane. Bananen, Level und Abzeichen verfallen nie. Aus Anki übernommene Antworten zählen nicht mit."
+  },
+  "cardView": {
+    "title": "Karten ansehen: {{name}}",
+    "hint": "Nur ansehen. Dein Lernstand ändert sich nicht.",
+    "again": "Wieder verdecken",
+    "next": "Nächste Karte",
+    "skip": "Weiterblättern",
+    "previous": "Vorherige Karte",
+    "shortcuts": "Tasten: Leertaste aufdecken und weiter, Pfeiltasten blättern"
   }
 }

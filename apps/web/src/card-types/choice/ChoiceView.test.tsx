@@ -196,6 +196,9 @@ describe('choice editor', () => {
     await user.click(screen.getByRole('checkbox', { name: /Verneinte Frage/ }));
     expect(current().negated).toBe(true);
     expect(screen.getAllByRole('checkbox', { name: /^trifft nicht zu/ })).toHaveLength(3);
+    // A fixed place only means something while the options are shuffled.
+    expect(screen.queryByRole('checkbox', { name: /^fester Platz/ })).toBeNull();
+    await user.click(screen.getByRole('checkbox', { name: /mischen/ }));
     await user.click(screen.getAllByRole('checkbox', { name: /^fester Platz/ })[2]!);
     expect(current().options[2]).toMatchObject({ id: 'c', pinned: true });
   });

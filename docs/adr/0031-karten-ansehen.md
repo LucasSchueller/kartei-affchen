@@ -1,0 +1,28 @@
+# 0031 · Karten ansehen, einzeln lernen und Zahlen im Stapel
+
+Status: angenommen
+Datum: 2026-12-27
+Betrifft: `apps/web` (Stapelseite, Karten-Editor, Ansicht), `packages/session` (`deckOverview`, `cardListKind`), `packages/card-types` (`summary`), ergänzt ADR 0013
+
+## Kontext
+
+Ein Klick auf eine Karte in der Stapelliste öffnete den Editor. Einzelne Karten ließen sich weder ansehen noch lernen. Nach einem Import trugen fast alle Einträge dieselbe Überschrift, und „10 fällig · 0 neu“ sah aus, als hätte der Stapel nur zehn Karten.
+
+## Entscheidung
+
+- **Ansehen ist nicht Lernen.** `/decks/<id>/ansehen` zeigt Karten mit denselben Ansichten wie die Lernsitzung, bewertet aber nicht und schreibt nichts, weder Protokoll noch Lernstand noch Sitzungsstand. Die Seite sagt das auch.
+- **Eine einzelne Karte lernen zählt.** Der Knopf Lernen einer Zeile startet eine normale Sitzung über die Liste `note:<Notiz-ID>`. Sie bewertet und plant wie jede andere, nimmt alle Karten der Notiz und umgeht das Tageslimit nur in der Auswahl.
+- **Der Klick öffnet die Ansicht**, Bearbeiten ist überall ein eigener Knopf. Verschieben ändert nur `deckId` oder `position` der Notiz, der Lernstand bleibt.
+- **Zahlen:** `deckOverview` liefert je Stapel samt Unterstapeln Gesamtzahl, heute fällig, heute neu und was wegen des Tageslimits wartet. Zeigt „Lernen“ mit den Einstellungen des Stapels etwas anderes (Auswahl „Alle Karten“), kommt die Größe dieser Sitzung dazu. `deckCounts` ist davon abgeleitet, damit beide nie auseinanderlaufen.
+- **Listentitel:** `summary` überspringt eine Zeile, die nur aus einer Überschrift oder fettem Text besteht, wenn danach etwas kommt und sie keine Frage ist. Zusätzlich gibt die Stapelseite Titel mit, die mindestens dreimal vorkommen (`repeated`), und bekommt dann die nächste Zeile.
+
+## Alternativen
+
+- **Ansehen als Lernsitzung ohne Bewertung:** hätte Sitzungsstand und Protokolle berührt und Sonderfälle in die Engine gebracht.
+- **Überschriften beim Import entfernen:** würde Inhalte ändern. Die Überschrift bleibt auf der Karte stehen.
+
+## Folgen
+
+- Ein neuer Kartentyp bekommt Ansicht und Vorschau ohne Zusatz.
+- Senkt der Dienstplan das Budget für neue Karten, zeigen die Zahlen weiter das Limit des Stapels.
+- „Alle Karten“ (Kartenbrowser) öffnet beim Klick weiter den Editor.

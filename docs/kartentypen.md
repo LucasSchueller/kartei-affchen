@@ -4,7 +4,7 @@ Grundlage: ADR 0010 (Kartentyp-Plugins, Kartenmodell, Rendering, Editor, Medien)
 
 ## Schnittstelle
 
-Eine Definition liefert `id`, `version`, `labelKey`, `icon` (Name aus `@kartei/ui`), `fieldsSchema` (Zod, `looseObject`, neue Felder optional), `emptyFields`, `generateCards`, `summary`, `faces`, `validate` und optional `mediaIds`, `subItems`, `grade`, `migrate`. Hilfen: `builtinCardTypes()`, `canEdit`, `collectMediaIds`, `cardRefFor`, `createRegistry`, `parseFields`, `generateCardsChecked`. Jedes `fieldsSchema` muss sich mit `z.toJSONSchema` umwandeln lassen, weil `.lernpaket` die Feldschemas veröffentlicht.
+Eine Definition liefert `id`, `version`, `labelKey`, `icon` (Name aus `@kartei/ui`), `fieldsSchema` (Zod, `looseObject`, neue Felder optional), `emptyFields`, `generateCards`, `summary`, `faces`, `validate` und optional `mediaIds`, `subItems`, `grade`, `migrate`. `summary(fields, repeated?)` ist der Titel in Listen: eine Zeile Klartext, ohne vorangestellte Überschrift und ohne die Titel in `repeated`, solange danach noch etwas kommt (`firstLine` in `shared.ts`). Hilfen: `builtinCardTypes()`, `canEdit`, `collectMediaIds`, `cardRefFor`, `createRegistry`, `parseFields`, `generateCardsChecked`. Jedes `fieldsSchema` muss sich mit `z.toJSONSchema` umwandeln lassen, weil `.lernpaket` die Feldschemas veröffentlicht.
 
 ## Schlüsselregel
 

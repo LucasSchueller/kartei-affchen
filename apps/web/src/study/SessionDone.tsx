@@ -39,6 +39,8 @@ export interface SessionDoneProps {
   selection: 'all' | 'mistakes' | undefined;
   /** Exam or prework cards: the quick choices would study something else, so they are left out. */
   cardList: boolean;
+  /** Only the cards of one note, started from the card list: the way back leads there. */
+  singleNote?: boolean;
   /** Notices and save errors of the session. */
   children?: ReactNode;
   undo: ReactNode;
@@ -54,6 +56,7 @@ export function SessionDone({
   since,
   selection,
   cardList,
+  singleNote = false,
   children,
   undo,
 }: SessionDoneProps) {
@@ -98,8 +101,11 @@ export function SessionDone({
       {studied && rewards && <SessionReward since={since} />}
       {children}
       <div className="flex flex-wrap justify-center gap-2">
-        <Link to="/decks" className="ka-btn ka-btn--primary">
-          {t('study.backToDecks')}
+        <Link
+          {...(singleNote ? { to: '/decks/$deckId', params: { deckId } } : { to: '/decks' })}
+          className="ka-btn ka-btn--primary"
+        >
+          {t(singleNote ? 'note.backToDeck' : 'study.backToDecks')}
         </Link>
         {failed > 0 && !cardList && selection !== 'mistakes' && (
           <Link

@@ -44,6 +44,12 @@ async function renderApp(path: string) {
 
 type User = ReturnType<typeof userEvent.setup>;
 
+/** From the card list into the editor of a card. */
+async function openEditor(user: User, name: string) {
+  await user.click(screen.getByRole('button', { name: `Optionen für ${name}` }));
+  await user.click(screen.getByRole('link', { name: 'Bearbeiten' }));
+}
+
 async function fillNote(user: User, front: string, back: string) {
   await user.type(await screen.findByLabelText('Vorderseite'), front);
   await user.type(screen.getByLabelText('Rückseite'), back);
@@ -61,7 +67,8 @@ describe('notes', () => {
 
     const list = await screen.findByTestId('note-list');
     const item = within(list).getByRole('listitem');
-    expect(within(item).getByRole('link')).toHaveTextContent('Herzminutenvolumen');
+    expect(within(item).getByRole('link', { name: 'Herzminutenvolumen' })).toBeVisible();
+    expect(within(item).getByTestId('note-type')).toHaveTextContent('Basis');
     expect(item).toHaveTextContent('1 Karte');
     expect(item).toHaveTextContent('kreislauf');
     expect(item).toHaveTextContent('physiologie');
@@ -100,13 +107,16 @@ describe('notes', () => {
     expect(screen.getByTestId('preview-front').querySelector('script')).toBeNull();
   });
 
-  it('shows the preview only once there is text and names the tools of each field', async () => {
+  it('shows the preview only for formatted text and names the tools of each field', async () => {
     const user = userEvent.setup();
     await renderApp(`/decks/${deck.id}/notes/new`);
     const front = await screen.findByLabelText('Vorderseite');
     expect(screen.queryByTestId('preview-front')).toBeNull();
     await user.type(front, 'Herz');
-    expect(screen.getByTestId('preview-front')).toHaveTextContent('Herz');
+    // Plain text would only repeat the field.
+    expect(screen.queryByTestId('preview-front')).toBeNull();
+    await user.type(front, ' **Pumpe**');
+    expect(screen.getByTestId('preview-front')).toHaveTextContent('Herz Pumpe');
     expect(screen.queryByTestId('preview-back')).toBeNull();
     const [tools] = screen.getAllByRole('group', { name: 'Einfügen in den Text' });
     for (const name of ['Bild einfügen', 'Foto aufnehmen', 'Glossar-Verweis']) {
@@ -152,7 +162,7 @@ describe('notes', () => {
     expect((await store.notes.get(created.note.id))!.fields).toMatchObject({ front: 'Neu' });
 
     // Re-enabling restores the very same second card.
-    await user.click(screen.getByRole('link', { name: 'Neu' }));
+    await openEditor(user, 'Neu');
     await user.click(await screen.findByLabelText(/Umkehrkarte/));
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await screen.findByTestId('note-list');
@@ -178,11 +188,12 @@ describe('notes', () => {
       [{ ordinal: 1, key: 'fwd' }],
     );
     await renderApp(`/decks/${deck.id}`);
-    await user.click(await screen.findByRole('button', { name: 'Weg löschen' }));
+    await user.click(await screen.findByRole('button', { name: 'Optionen für Weg' }));
+    await user.click(screen.getByRole('button', { name: 'Karte löschen' }));
     const dialog = screen.getByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
     expect(screen.getByTestId('note-list')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Weg löschen' }));
+    await user.click(screen.getByRole('button', { name: 'Karte löschen' }));
     await user.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Löschen' }),
     );
@@ -376,7 +387,7 @@ describe('editor safety and types', () => {
       created.cards.find((c) => c.ordinal === 1)!.id,
     ]);
 
-    await user.click(screen.getByRole('link', { name: 'Vorn' }));
+    await openEditor(user, 'Vorn');
     await user.click(await screen.findByLabelText(/Umkehrkarte/));
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await screen.findByTestId('note-list');

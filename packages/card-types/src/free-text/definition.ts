@@ -49,7 +49,7 @@ export const freeTextType: CardTypeDefinition<FreeTextFields> = {
   fieldsSchema: freeTextFieldsSchema,
   emptyFields: () => ({ prompt: '', answer: '', keywords: [], extra: '' }),
   generateCards: () => [{ ordinal: 1, key: 'q' }],
-  summary: (fields) => firstLine(fields.prompt),
+  summary: (fields, repeated) => firstLine(fields.prompt, repeated),
   faces: (fields) => {
     const extra = fields.extra.trim();
     return {

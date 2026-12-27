@@ -342,16 +342,62 @@ export function flattenQueue(q: Queue): Card[] {
   return [...q.learning, ...q.review, ...q.new];
 }
 
-/** Counts shown per deck in the deck tree: due (learning + review) and new. */
-export function deckCounts(c: StudyContext): Map<Id, { due: number; new: number }> {
-  const out = new Map<Id, { due: number; new: number }>();
+export interface DeckOverview {
+  /** Due today within the daily limits: learning steps and reviews. */
+  due: number;
+  /** New cards of today within the daily limits. */
+  new: number;
+  /** Due or new, but held back today by a daily limit or a card of the same note. */
+  waiting: number;
+  /** All cards of the deck and its sub-decks, suspended ones included. */
+  total: number;
+  /**
+   * Cards a session brings when the deck does not study what is due (`selection` `all` or
+   * `filter`). Missing for `due` and for `mistakes`, whose cards depend on the last run.
+   */
+  session?: number;
+}
+
+/** What each deck holds and what is up today, from the deck's own settings. */
+export function deckOverview(c: StudyContext): Map<Id, DeckOverview> {
+  const p = prepare(c);
+  const nowMs = Date.parse(c.now);
   const settings = settingsOf(c);
+  const out = new Map<Id, DeckOverview>();
   for (const deck of c.decks) {
+    const own = settings.get(deck.id);
     // `showTier` of the counted deck, not of an ancestor (ADR 0010 section 8).
-    const q = buildQueue(deck.id, c, settings.get(deck.id)?.showTier);
-    out.set(deck.id, { due: q.learning.length + q.review.length, new: q.new.length });
+    const tiers = own?.showTier;
+    const q = buildQueue(deck.id, c, tiers);
+    let total = 0;
+    let open = 0;
+    for (const id of subtreeDecks(deck.id, p)) {
+      for (const card of p.cardsByDeck.get(id) ?? []) {
+        total += 1;
+        if (card.suspended || isBuried(card, nowMs)) continue;
+        if (tiers && !tiers.includes(p.noteOfCard.get(card.id)!.tier)) continue;
+        const { state, status } = card.schedule;
+        if (state === 0 || status === 'new' || isDue(card.schedule, c.now, p.opts)) open += 1;
+      }
+    }
+    const due = q.learning.length + q.review.length;
+    const overview: DeckOverview = {
+      due,
+      new: q.new.length,
+      waiting: open - due - q.new.length,
+      total,
+    };
+    if (own && (own.selection === 'all' || own.selection === 'filter')) {
+      overview.session = selectCards(deck.id, c, sessionConfigFrom(own)).length;
+    }
+    out.set(deck.id, overview);
   }
   return out;
+}
+
+/** Counts per deck: due (learning + review) and new. */
+export function deckCounts(c: StudyContext): Map<Id, { due: number; new: number }> {
+  return new Map([...deckOverview(c)].map(([id, o]) => [id, { due: o.due, new: o.new }]));
 }
 
 /** Whether the card's note passes the filter (AND between fields, OR inside a field). */

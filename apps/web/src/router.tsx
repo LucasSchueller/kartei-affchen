@@ -32,6 +32,7 @@ import { PresetPage } from './presets/PresetPage';
 import { PresetsPage } from './presets/PresetsPage';
 import { PairPage } from './study/PairPage';
 import { StudyPage } from './study/StudyPage';
+import { CardViewPage } from './study/CardViewPage';
 import { PlanningPage } from './planning/PlanningPage';
 import { ExamsPage } from './exams/ExamsPage';
 import { MockExamPage } from './exams/MockExamPage';
@@ -77,7 +78,9 @@ function RootLayout() {
   const { t } = useTranslation();
   // Focus mode: while studying there is no navigation, only the way back at the top.
   const path = useRouterState({ select: (r) => r.location.pathname });
-  const studying = path.startsWith('/study/');
+  // Looking at cards and editing one have their own buttons at the bottom of the screen.
+  const studying =
+    path.startsWith('/study/') || /^\/(notes\/|decks\/[^/]+\/(ansehen|notes\/))/.test(path);
   const mark = (pages: RegExp) => (pages.test(path) ? { 'aria-current': 'page' as const } : {});
   return (
     <>
@@ -138,6 +141,22 @@ const browserRoute = createRoute({
   component: withBoundary('decks', BrowserPage),
 });
 
+/** `nur=stapel` leaves out the cards of sub-decks, like the card list does. */
+const onlyDeck = (search: Record<string, unknown>): { nur?: 'stapel' } =>
+  search['nur'] === 'stapel' ? { nur: 'stapel' } : {};
+const textParam = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+const cardViewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/decks/$deckId/ansehen',
+  // `karte` is a card, or a note for its first card.
+  validateSearch: (search: Record<string, unknown>): { karte?: string; nur?: 'stapel' } => ({
+    ...(textParam(search['karte']) ? { karte: search['karte'] } : {}),
+    ...onlyDeck(search),
+  }),
+  component: withBoundary('study', CardViewPage),
+});
+
 const newNoteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/decks/$deckId/notes/new',
@@ -147,6 +166,14 @@ const newNoteRoute = createRoute({
 const editNoteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/notes/$noteId',
+  // Where the editor returns to: the deck `stapel` and, with `karte`, the view of that card.
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { stapel?: string; karte?: string; nur?: 'stapel' } => ({
+    ...(textParam(search['stapel']) ? { stapel: search['stapel'] } : {}),
+    ...(textParam(search['karte']) ? { karte: search['karte'] } : {}),
+    ...onlyDeck(search),
+  }),
   component: bounded.EditNotePage,
 });
 
@@ -160,7 +187,8 @@ const studyRoute = createRoute({
       ? { selection: search['selection'] }
       : {}),
     // Card list of a planned session, `exam:`, `prework:` or `mock:` plus id or date (ADR 0019 sections 5 and 6).
-    ...(typeof search['list'] === 'string' && /^(exam|prework|mock):[\w-]+$/.test(search['list'])
+    ...(typeof search['list'] === 'string' &&
+    /^(exam|prework|mock|note):[\w-]+$/.test(search['list'])
       ? { list: search['list'] }
       : {}),
   }),
@@ -335,6 +363,7 @@ const routeTree = rootRoute.addChildren([
   decksRoute,
   deckRoute,
   browserRoute,
+  cardViewRoute,
   newNoteRoute,
   editNoteRoute,
   studyRoute,

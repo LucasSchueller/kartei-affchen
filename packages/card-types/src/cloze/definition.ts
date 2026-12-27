@@ -1,5 +1,6 @@
-import { clozeNumbers, clozeToPlain, stripHighlights } from '@kartei/content';
+import { clozeNumbers, clozeToPlain } from '@kartei/content';
 import type { CardSpec, CardTypeDefinition, FieldIssue } from '../types.js';
+import { titleLines } from '../shared.js';
 import { clozeFieldsSchema, type ClozeFields } from './schema.js';
 
 const SUMMARY_MAX = 120;
@@ -19,9 +20,9 @@ export const clozeType: CardTypeDefinition<ClozeFields> = {
   fieldsSchema: clozeFieldsSchema,
   emptyFields: () => ({ text: '', mode: 'perCloze' }),
   generateCards: generate,
-  summary: (fields) => {
-    const plain = clozeToPlain(stripHighlights(fields.text), { reveal: true })
-      .trim()
+  summary: (fields, repeated) => {
+    const plain = titleLines(clozeToPlain(fields.text, { reveal: true }), repeated)
+      .join(' ')
       .replace(/\s+/g, ' ');
     return plain.length > SUMMARY_MAX ? `${plain.slice(0, SUMMARY_MAX - 1)}…` : plain;
   },

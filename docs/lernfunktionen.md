@@ -70,6 +70,12 @@ Konzept 4.1 und 4.8.
 * **Problemkarten:** ab 8 Fehlschlägen (`LEECH_LAPSES`) erscheint nach dem Aufdecken ein Hinweis mit Link zum Bearbeiten. Es wird nichts automatisch ausgesetzt.
 * **Archivieren** („Bearbeiten“, dann „…“ am Stapel): Der Stapel samt Unterstapeln fehlt in Übersicht, Zählern, Sitzungen, Planung, Prüfungen und allem Vorausschauenden der Statistik (Prognose, Fortschritt, Schwachstellen). Heatmap und Behaltensquote zeigen die Vergangenheit weiter vollständig. Unten auf der Stapelseite lässt er sich unter „Archiviert“ wieder hervorholen.
 
+## Karten ansehen und einzeln lernen
+
+* Ein Klick in der Kartenliste öffnet `/decks/<id>/ansehen?karte=<ID>`: aufdecken und durchblättern, ohne dass sich der Lernstand ändert.
+* **Lernen** an einer Zeile startet eine Sitzung nur mit den Karten dieser Notiz (`?list=note:<ID>`). Sie zählt normal.
+* Regeln und Zahlen im Stapel: ADR 0031.
+
 ## Probeklausur
 
 Unter `/probeklausur` (Einstieg auf der Prüfungsseite, mit `?pruefung=<id>` vorbelegt). Logik in `packages/session/src/mockExam.ts`, Oberfläche in `apps/web/src/exams/`.

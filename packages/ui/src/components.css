@@ -263,6 +263,40 @@
     cursor: pointer;
   }
 
+  /* Row of a list that opens as a whole: its link covers it, other controls lie above that */
+  .ka-open-row {
+    position: relative;
+    transition: background-color var(--ka-motion-duration-fast) var(--ka-motion-ease-standard);
+  }
+  .ka-open-row__link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .ka-open-row__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .ka-open-row__link:focus-visible {
+    outline: none;
+  }
+  .ka-open-row__link:focus-visible::after {
+    border-radius: var(--ka-radius-l);
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: calc(-1 * var(--ka-focus-width));
+  }
+  .ka-open-row > .ka-btn,
+  .ka-open-row > .ka-actions {
+    position: relative;
+    z-index: 1;
+  }
+  @media (hover: hover) {
+    .ka-open-row:has(> * > .ka-open-row__link:hover) {
+      background: var(--ka-primary-soft);
+    }
+  }
+
   /* Actions of one thing, opened below it: icon and words, one per line */
   .ka-actions {
     display: flex;
@@ -305,6 +339,9 @@
     padding: 4px;
     border-radius: var(--ka-radius-m);
     background: var(--ka-primary-soft);
+  }
+  .ka-action-moves--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .ka-action-move {
     flex-direction: column;
@@ -444,7 +481,7 @@
     align-items: center;
     justify-content: center;
     gap: 2px;
-    min-width: 64px;
+    min-width: 56px;
     max-width: 96px;
     min-height: 48px;
     border-radius: var(--ka-radius-s);
@@ -849,6 +886,11 @@
     margin: auto;
     max-width: 420px;
     animation: ka-pop-in var(--ka-motion-duration-base) var(--ka-motion-ease-enter);
+  }
+
+  /* Preview of an unsaved card: as wide as the card is while studying */
+  .ka-scrim > .ka-dialog--card {
+    max-width: 640px;
   }
 
   /* Icon picker: the frame keeps its size while the results change, only they scroll. */

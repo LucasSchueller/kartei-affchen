@@ -14,6 +14,7 @@ import {
   buildQueue,
   buildSessionPlan,
   deckCounts,
+  deckOverview,
   loadStudyContext,
   orderCards,
   selectCards,
@@ -570,5 +571,25 @@ describe('sessionConfigFrom', () => {
     const c = sessionConfigFrom(settingsOf(ctx).get(deck.id)!);
     expect(c.selection).toBe('all');
     expect(c.order).toBe('random');
+  });
+});
+
+describe('deckOverview', () => {
+  it('counts everything, what the daily limit holds back and what a session really brings', async () => {
+    const root = await store.decks.create({ parentId: null, name: 'A' });
+    const child = await store.decks.create({ parentId: root.id, name: 'B' });
+    await store.decks.update(root.id, { overrides: { newPerDay: 2 } });
+    await store.decks.update(child.id, { overrides: { selection: 'all', newPerDay: 1 } });
+    for (const front of ['1', '2']) await addCard(root, front);
+    const cards = [];
+    for (const front of ['3', '4', '5']) cards.push(await addCard(child, front));
+    await store.cards.update(cards[0]!.id, { suspended: true });
+    const ctx = await loadStudyContext(store, NOW);
+    const overview = deckOverview(ctx);
+    // The suspended card belongs to the deck but waits for nothing.
+    expect(overview.get(root.id)).toEqual({ due: 0, new: 2, waiting: 2, total: 5 });
+    expect(overview.get(child.id)).toEqual({ due: 0, new: 1, waiting: 1, total: 3, session: 2 });
+    const config = sessionConfigFrom(settingsOf(ctx).get(child.id)!);
+    expect(buildSessionPlan(child.id, ctx, config, 1).cardIds).toHaveLength(2);
   });
 });
