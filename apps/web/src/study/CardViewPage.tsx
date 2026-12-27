@@ -22,7 +22,7 @@ export function CardViewPage() {
   const store = useStore();
   const navigate = useNavigate();
   const { deckId } = useParams({ from: '/decks/$deckId/ansehen' });
-  const { karte, nur } = useSearch({ from: '/decks/$deckId/ansehen' });
+  const { karte, nur, liste } = useSearch({ from: '/decks/$deckId/ansehen' });
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState({ status: 'loading' } as Loaded);
   useReportStudyRunning(true);
@@ -58,15 +58,16 @@ export function CardViewPage() {
   const entry = entries[index];
   usePageTitle(data ? t('cardView.title', { name: data.deck.name }) : undefined);
 
+  // Opened from the card browser, the way back leads to the same hits.
+  const back = liste
+    ? { to: '/karten' as const, search: liste }
+    : { to: '/decks/$deckId' as const, params: { deckId } };
+  const backText = t(liste ? 'note.backToBrowser' : 'note.backToDeck');
+
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
-        <Link
-          to="/decks/$deckId"
-          params={{ deckId }}
-          aria-label={t('note.backToDeck')}
-          className="ka-btn ka-btn--glass ka-btn--icon"
-        >
+        <Link {...back} aria-label={backText} className="ka-btn ka-btn--glass ka-btn--icon">
           <Icon name="left" />
         </Link>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -81,7 +82,12 @@ export function CardViewPage() {
           <Link
             to="/notes/$noteId"
             params={{ noteId: entry.note.id }}
-            search={{ stapel: deckId, karte: entry.card.id, ...(nur ? { nur } : {}) }}
+            search={{
+              stapel: deckId,
+              karte: entry.card.id,
+              ...(nur ? { nur } : {}),
+              ...(liste ? { liste } : {}),
+            }}
             className="ka-btn ka-btn--glass"
           >
             <Icon name="edit" size={16} />
@@ -108,7 +114,11 @@ export function CardViewPage() {
               void navigate({
                 to: '/decks/$deckId/ansehen',
                 params: { deckId },
-                search: { karte: entries[next]!.card.id, ...(nur ? { nur } : {}) },
+                search: {
+                  karte: entries[next]!.card.id,
+                  ...(nur ? { nur } : {}),
+                  ...(liste ? { liste } : {}),
+                },
                 // Browsing is one step in the history: "back" leads to the deck.
                 replace: true,
               })
@@ -129,12 +139,8 @@ export function CardViewPage() {
               )
             }
             end={
-              <Link
-                to="/decks/$deckId"
-                params={{ deckId }}
-                className="ka-btn ka-btn--primary ka-btn--l"
-              >
-                {t('note.backToDeck')}
+              <Link {...back} className="ka-btn ka-btn--primary ka-btn--l">
+                {backText}
               </Link>
             }
           />

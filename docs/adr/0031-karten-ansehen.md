@@ -27,4 +27,4 @@ Ein Klick auf eine Karte in der Stapelliste öffnete den Editor. Einzelne Karten
 
 - Ein neuer Kartentyp bekommt Ansicht und Vorschau ohne Zusatz.
 - Senkt der Dienstplan das Budget für neue Karten, zeigen die Zahlen weiter das Limit des Stapels.
-- „Alle Karten“ (Kartenbrowser) öffnet beim Klick weiter den Editor.
+- „Alle Karten“ (Kartenbrowser) verhält sich gleich. Geblättert wird dort im Stapel der Karte, nicht in den Treffern.

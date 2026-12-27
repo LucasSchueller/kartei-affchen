@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from '@kartei/ui';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -408,10 +409,10 @@ export function BrowserPage() {
                     })
                   : summary;
               return (
-                <li key={card.id} className="ka-card flex items-start gap-3 p-3">
+                <li key={card.id} className="ka-card ka-open-row flex items-start gap-3 p-3">
                   <input
                     type="checkbox"
-                    className="mt-1 size-5"
+                    className="relative z-1 mt-1 size-5"
                     checked={selected.has(card.id)}
                     disabled={busy}
                     onChange={(e) => toggle(card.id, e.target.checked)}
@@ -420,9 +421,11 @@ export function BrowserPage() {
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <CardTypeLabel typeId={note.type} />
                     <Link
-                      to="/notes/$noteId"
-                      params={{ noteId: note.id }}
-                      className="ka-link truncate"
+                      to="/decks/$deckId/ansehen"
+                      params={{ deckId: note.deckId }}
+                      search={{ karte: card.id, nur: 'stapel', liste: params }}
+                      data-nav-item=""
+                      className="ka-open-row__link truncate font-medium"
                     >
                       {name}
                     </Link>
@@ -439,6 +442,15 @@ export function BrowserPage() {
                       )}
                     </span>
                   </div>
+                  <Link
+                    to="/notes/$noteId"
+                    params={{ noteId: note.id }}
+                    search={{ liste: params }}
+                    aria-label={t('note.editNamed', { name })}
+                    className="ka-btn ka-btn--secondary ka-btn--icon"
+                  >
+                    <Icon name="edit" />
+                  </Link>
                 </li>
               );
             })}

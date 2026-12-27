@@ -16,6 +16,7 @@ import { SourceRefsEditor } from '../sources/SourceRefsEditor';
 import type { StudyEntry } from '@kartei/session';
 import { ModalScrim } from '../a11y/ModalScrim';
 import { Disclosure } from '../settings/Disclosure';
+import type { FromBrowser } from '../browser/search';
 import { IconTile } from '../settings/rows';
 import { draftCards } from '../study/viewCards';
 import { DraftPreview } from './DraftPreview';
@@ -42,19 +43,25 @@ function parseTags(text: string): string[] {
   ];
 }
 
-/** Where the editor was opened: the card list of a deck or, with `karte`, the view of a card. */
-interface Origin {
+/** Where the editor was opened: a card list or, with `karte`, the view of a card. */
+interface Origin extends FromBrowser {
   stapel: string;
   karte?: string;
   nur?: 'stapel';
 }
 
 /** Link target of the origin; `karte` may differ because editing can take a card away. */
-const cardViewOf = ({ stapel, nur }: Origin, karte: string) => ({
+const cardViewOf = ({ stapel, nur, liste }: Origin, karte: string) => ({
   to: '/decks/$deckId/ansehen' as const,
   params: { deckId: stapel },
-  search: { karte, ...(nur ? { nur } : {}) },
+  search: { karte, ...(nur ? { nur } : {}), ...(liste ? { liste } : {}) },
 });
+
+/** What the way back is called. */
+function backLabel(origin: Origin) {
+  if (origin.karte !== undefined) return 'note.backToCard';
+  return origin.liste ? 'note.backToBrowser' : 'note.backToDeck';
+}
 
 function OriginLink({
   origin,
@@ -65,6 +72,13 @@ function OriginLink({
   className: string;
   children: ReactNode;
 }) {
+  if (origin.karte === undefined && origin.liste) {
+    return (
+      <Link to="/karten" search={origin.liste} className={className}>
+        {children}
+      </Link>
+    );
+  }
   return origin.karte === undefined ? (
     <Link to="/decks/$deckId" params={{ deckId: origin.stapel }} className={className}>
       {children}
@@ -277,7 +291,9 @@ function NoteForm({ deckId, origin, note, typeId }: FormProps) {
         setLinkError(toKarteiError(err));
         return;
       }
-      if (origin.karte === undefined) {
+      if (origin.karte === undefined && origin.liste) {
+        await navigate({ to: '/karten', search: origin.liste });
+      } else if (origin.karte === undefined) {
         await navigate({ to: '/decks/$deckId', params: { deckId: origin.stapel } });
       } else {
         const kept = specs.some((spec) => cardIdFor(linkFrom, spec.key) === origin.karte);
@@ -571,7 +587,7 @@ export function EditNotePage() {
   const { t } = useTranslation();
   usePageTitle(t('note.editTitle'));
   const { noteId } = useParams({ from: '/notes/$noteId' });
-  const { stapel, karte, nur } = useSearch({ from: '/notes/$noteId' });
+  const { stapel, karte, nur, liste } = useSearch({ from: '/notes/$noteId' });
   // Loaded once: later live updates must not overwrite what the user is typing.
   const live = useLive((s) => s.notes.get(noteId), [noteId], { critical: true });
   const note = live.status === 'ready' ? live.value : undefined;
@@ -579,12 +595,13 @@ export function EditNotePage() {
     stapel: stapel ?? note.deckId,
     ...(stapel && karte ? { karte } : {}),
     ...(nur ? { nur } : {}),
+    ...(liste ? { liste } : {}),
   };
   return (
     <section className="flex flex-col gap-3">
       {origin ? (
         <OriginLink origin={origin} className="ka-link">
-          {t(origin.karte ? 'note.backToCard' : 'note.backToDeck')}
+          {t(backLabel(origin))}
         </OriginLink>
       ) : (
         <Link to="/decks" className="ka-link">

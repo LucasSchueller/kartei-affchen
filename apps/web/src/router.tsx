@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon, TabBar } from '@kartei/ui';
 import { GraphPage } from './links/GraphPage';
 import { BrowserPage } from './browser/BrowserPage';
-import { validateBrowserSearch } from './browser/search';
+import { validateBrowserSearch, validateFromBrowser, type FromBrowser } from './browser/search';
 import { AppearancePage } from './settings/AppearancePage';
 import { BackupPage } from './settings/BackupPage';
 import { DataSettingsPage } from './settings/DataSettingsPage';
@@ -150,9 +150,12 @@ const cardViewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/decks/$deckId/ansehen',
   // `karte` is a card, or a note for its first card.
-  validateSearch: (search: Record<string, unknown>): { karte?: string; nur?: 'stapel' } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { karte?: string; nur?: 'stapel' } & FromBrowser => ({
     ...(textParam(search['karte']) ? { karte: search['karte'] } : {}),
     ...onlyDeck(search),
+    ...validateFromBrowser(search),
   }),
   component: withBoundary('study', CardViewPage),
 });
@@ -166,13 +169,15 @@ const newNoteRoute = createRoute({
 const editNoteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/notes/$noteId',
-  // Where the editor returns to: the deck `stapel` and, with `karte`, the view of that card.
+  // Where the editor returns to: the deck `stapel`, with `karte` the view of that
+  // card, with only `liste` the card browser.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { stapel?: string; karte?: string; nur?: 'stapel' } => ({
+  ): { stapel?: string; karte?: string; nur?: 'stapel' } & FromBrowser => ({
     ...(textParam(search['stapel']) ? { stapel: search['stapel'] } : {}),
     ...(textParam(search['karte']) ? { karte: search['karte'] } : {}),
     ...onlyDeck(search),
+    ...validateFromBrowser(search),
   }),
   component: bounded.EditNotePage,
 });
