@@ -400,6 +400,14 @@
     color: var(--ka-text);
     backdrop-filter: blur(var(--ka-glass-blur-card));
   }
+  /* Mark of a card: outlined flag, filled while marked. */
+  .ka-mark[aria-pressed='true'] {
+    background: var(--ka-primary-soft);
+    color: var(--ka-primary);
+  }
+  .ka-mark[aria-pressed='true'] > svg {
+    fill: currentColor;
+  }
   .ka-btn--danger {
     background: var(--ka-danger);
     color: var(--ka-surface-solid);

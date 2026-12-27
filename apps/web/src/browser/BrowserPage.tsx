@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   buildDeckTree,
   descendantIds,
+  isMarked,
   type Card,
   type Deck,
   type Id,
@@ -27,7 +28,8 @@ import { summaryOf } from '../decks/DeckPage';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { BulkActions, type Unit } from './BulkActions';
-import type { ActionResult } from './actions';
+import { setMarked, type ActionResult } from './actions';
+import { MarkButton } from './MarkButton';
 import { cached, deckPaths, summaries, texts } from './rows';
 import type { BrowserSearch } from './search';
 import { usePageTitle } from '../pageTitle';
@@ -444,6 +446,14 @@ export function BrowserPage() {
                       )}
                     </span>
                   </div>
+                  <MarkButton
+                    marked={isMarked(card)}
+                    name={name}
+                    disabled={busy}
+                    onToggle={(marked) =>
+                      void run('cards', () => setMarked(store, [card.id], marked))
+                    }
+                  />
                 </li>
               );
             })}

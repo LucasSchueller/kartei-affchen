@@ -18,7 +18,7 @@ Alle Begriffe müssen zutreffen. Groß- und Kleinschreibung ist egal. Umsetzung:
 | `quelle:NS` | Kürzel der Quelle |
 | `fällig:heute` (`faellig:`) | im aktuellen Lerntag fällig oder überfällig; ohne neue, ausgesetzte und zurückgestellte Karten |
 | `ist:neu`, `lernen`, `wiederholung` | Lernstand |
-| `ist:ausgesetzt`, `zurückgestellt`, `problemkarte`, `prüfen` | ausgesetzt, zurückgestellt, mindestens 8-mal vergessen, als „zu prüfen“ markiert |
+| `ist:ausgesetzt`, `zurückgestellt`, `problemkarte`, `prüfen`, `markiert` | ausgesetzt, zurückgestellt, mindestens 8-mal vergessen, „zu prüfen“, selbst markiert (auch Anki-Fähnchen) |
 
 Fehlerhafte Begriffe werden gemeldet und nicht zum Filtern benutzt. Suchtext und Filter stehen in der URL (`q`, `stapel`, `typ`, `ebene`, `status`).
 
@@ -27,7 +27,7 @@ Fehlerhafte Begriffe werden gemeldet und nicht zum Filtern benutzt. Suchtext und
 Aktionen wirken nur auf ausgewählte Karten, die zum aktuellen Ergebnis gehören.
 
 * **Je Notiz** (also auch für deren übrige Karten): Verschieben, Tag hinzufügen/entfernen, Löschen (mit Rückfrage). Beim Verschieben und Taggen werden Notizen mit unbekanntem Typ, neuerer Typversion oder unlesbaren Feldern übersprungen, damit keine Karten verloren gehen.
-* **Je Karte:** Aussetzen/Wieder aufnehmen, bis morgen zurückstellen, „zu prüfen“ setzen/entfernen (`card.flags`, Wert `review-needed`), Lernstand zurücksetzen (mit Rückfrage).
+* **Je Karte:** Aussetzen/Wieder aufnehmen, bis morgen zurückstellen, markieren/Markierung entfernen (auch über das Fähnchen an jeder Zeile), „zu prüfen“ setzen/entfernen (`card.flags`, Wert `review-needed`), Lernstand zurücksetzen (mit Rückfrage).
 
 Bricht eine Aktion ab, bleiben die bereits gespeicherten Änderungen erhalten, die Meldung nennt ihre Zahl.
 

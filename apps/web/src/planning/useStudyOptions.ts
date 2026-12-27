@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Id, KarteiStore } from '@kartei/core';
+import { loadStudyContext } from '@kartei/session';
 import { logActionError } from '../errors/logAction';
 import { examSessionIds } from '../exams/examData';
 import { readMockList } from '../exams/mockList';
+import { MARKED_LIST, markedCardIds } from '../study/marked';
 import { preworkFor } from './budget';
 import { loadPlanningContext } from './context';
 import { withBudgetLimit } from './limitedStore';
@@ -12,12 +14,14 @@ import { withBudgetLimit } from './limitedStore';
 export interface StudyOptions {
   store: KarteiStore;
   cardList?: readonly Id[];
+  /** Keeps the interrupted session of this list apart from other lists (session controller). */
+  cardListKind?: string;
   pomodoro: boolean;
 }
 
 /**
  * Resolves the extras of a session start (ADR 0019 sections 5 to 7). `list` names a card list:
- * `exam:<examId>`, `prework:<date>` or `mock:<mockExamId>`. Without it the budget lowers the new-card limit of the deck.
+ * `exam:<examId>`, `prework:<date>`, `mock:<mockExamId>` or `marked` (marked cards of the deck). Without it the budget lowers the new-card limit of the deck.
  * Returns null while loading. A failure falls back to the plain session, never blocks learning.
  */
 export function useStudyOptions(
@@ -49,6 +53,11 @@ export function useStudyOptions(
       if (list?.startsWith('mock:')) {
         // Wrong answers of a mock exam, kept for this tab.
         return { store, pomodoro: true, cardList: readMockList(list.slice(5)) };
+      }
+      if (list === MARKED_LIST) {
+        const ctx = await loadStudyContext(store, new Date());
+        const cardList = markedCardIds(ctx, deckId, Math.floor(Math.random() * 0x100000000));
+        return { store, pomodoro: true, cardList, cardListKind: MARKED_LIST };
       }
       return { store: await withBudgetLimit(store, deckId, tr), pomodoro: true };
     }

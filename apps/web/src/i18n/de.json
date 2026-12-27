@@ -243,6 +243,7 @@
     "doneBody_other": "{{count}} Karten gelernt.",
     "nextCard": "Nächste Karte in {{interval}}",
     "nothingDue": "Gerade ist nichts fällig.",
+    "nothingMarked": "In diesem Stapel gibt es gerade keine markierten Karten zum Lernen.",
     "unsupported": "Dieser Kartentyp kann noch nicht gelernt werden.",
     "error": "Die Lernkarten konnten nicht geladen werden.",
     "saveFailed": "Das konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
@@ -302,9 +303,10 @@
       "label": "Auswahl",
       "preset": "Nach Einstellungen",
       "all": "Ganzer Stapel",
-      "mistakes": "Nur Fehler"
+      "mistakes": "Nur Fehler",
+      "marked": "Nur markierte"
     },
-    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück, S setzt aus, B stellt bis morgen zurück.",
+    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück, M markiert, S setzt aus, B stellt bis morgen zurück.",
     "extras": {
       "label": "Zusatzinformationen zur Karte"
     },
@@ -2160,6 +2162,14 @@
       "continue": "Weiter lernen"
     }
   },
+  "mark": {
+    "card": "Karte markieren",
+    "named": "{{name}} markieren",
+    "marked": "Markiert",
+    "study_one": "{{count}} markierte Karte lernen",
+    "study_other": "{{count}} markierte Karten lernen",
+    "failed": "Die Markierung konnte nicht gespeichert werden. Bitte noch einmal versuchen."
+  },
   "browser": {
     "open": "Alle Karten",
     "title": "Kartenbrowser",
@@ -2175,7 +2185,7 @@
       "deck": "stapel:Name (mit Unterstapeln), bei Leerzeichen stapel:\"Innere Medizin\"",
       "source": "quelle:Kürzel",
       "due": "fällig:heute",
-      "state": "ist:neu, lernen, wiederholung, ausgesetzt, zurückgestellt, problemkarte, prüfen"
+      "state": "ist:neu, lernen, wiederholung, ausgesetzt, zurückgestellt, problemkarte, prüfen, markiert"
     },
     "problem": {
       "unknownKey": "„{{token}}“: Diesen Suchbegriff gibt es nicht.",
@@ -2200,7 +2210,8 @@
       "suspended": "Ausgesetzt",
       "buried": "Zurückgestellt",
       "leech": "Problemkarte",
-      "flagged": "Zu prüfen"
+      "flagged": "Zu prüfen",
+      "marked": "Markiert"
     },
     "due": {
       "none": "noch nicht gelernt",
@@ -2233,8 +2244,10 @@
       "suspend": "Aussetzen",
       "resume": "Wieder aufnehmen",
       "bury": "Bis morgen zurückstellen",
-      "flag": "Als „zu prüfen“ markieren",
-      "unflag": "Markierung entfernen",
+      "mark": "Markieren",
+      "unmark": "Markierung entfernen",
+      "flag": "Auf „zu prüfen“ setzen",
+      "unflag": "„Zu prüfen“ entfernen",
       "reset": "Lernstand zurücksetzen",
       "delete": "Löschen"
     },

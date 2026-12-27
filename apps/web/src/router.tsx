@@ -159,8 +159,9 @@ const studyRoute = createRoute({
     ...(search['selection'] === 'all' || search['selection'] === 'mistakes'
       ? { selection: search['selection'] }
       : {}),
-    // Card list of a planned session, `exam:`, `prework:` or `mock:` plus id or date (ADR 0019 sections 5 and 6).
-    ...(typeof search['list'] === 'string' && /^(exam|prework|mock):[\w-]+$/.test(search['list'])
+    // `marked` (marked cards of the deck) or the card list of a planned session, `exam:`, `prework:` or `mock:` plus id or date (ADR 0019 sections 5 and 6).
+    ...(typeof search['list'] === 'string' &&
+    /^(marked|(exam|prework|mock):[\w-]+)$/.test(search['list'])
       ? { list: search['list'] }
       : {}),
   }),

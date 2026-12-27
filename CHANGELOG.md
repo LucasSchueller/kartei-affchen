@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ### Features
 
+- Karten markieren: Fähnchen beim Lernen (Taste M) und im Kartenbrowser, Filter „Markiert“ (`ist:markiert`) und eine Sitzung nur mit markierten Karten. Fähnchen aus Anki gelten als Markierung, auch bei schon importierten Karten (ADR 0030).
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
 
 ## 0.4.0 · 2026-12-27

@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { buildDeckTree, compareByPosition, descendantIds, reorder, type Note } from '@kartei/core';
+import {
+  buildDeckTree,
+  compareByPosition,
+  descendantIds,
+  isMarked,
+  reorder,
+  type Note,
+} from '@kartei/core';
 import { parseFields } from '@kartei/card-types';
 import { deckCounts, loadStudyContext } from '@kartei/session';
 import { Icon, deckStyleVars } from '@kartei/ui';
@@ -18,6 +25,7 @@ import { Mascot } from '../theme/mascot';
 import { LinkedFrom } from '../links/LinkedFrom';
 import { DeckSettingsPanel } from '../presets/DeckSettingsPanel';
 import { ExamHint } from '../exams/ExamHint';
+import { MARKED_LIST, markedCardIds } from '../study/marked';
 import { usePageTitle } from '../pageTitle';
 
 export function summaryOf(note: Note): string | undefined {
@@ -70,10 +78,14 @@ export function DeckPage() {
   );
 
   const counts = useLive(
-    async (s) => deckCounts(await loadStudyContext(s, new Date())).get(deckId),
+    async (s) => {
+      const ctx = await loadStudyContext(s, new Date());
+      return { today: deckCounts(ctx).get(deckId), marked: markedCardIds(ctx, deckId, 0).length };
+    },
     [deckId],
   );
-  const count = counts.status === 'ready' ? counts.value : undefined;
+  const count = counts.status === 'ready' ? counts.value.today : undefined;
+  const marked = counts.status === 'ready' ? counts.value.marked : 0;
 
   async function confirmDelete() {
     const note = deleting;
@@ -92,6 +104,7 @@ export function DeckPage() {
         note,
         summary: summaryOf(note),
         cardCount: cards.length,
+        marked: cards.some(isMarked),
         firstCardId: first?.id,
         position: first?.position ?? '',
       };
@@ -171,6 +184,17 @@ export function DeckPage() {
               <span className="hidden sm:inline">{t('deck.share')}</span>
             </button>
           </div>
+          {marked > 0 && (
+            <Link
+              to="/study/$deckId"
+              params={{ deckId }}
+              search={{ list: MARKED_LIST }}
+              className="ka-link inline-flex min-h-11 items-center gap-2 self-start"
+            >
+              <Icon name="flag" size={16} />
+              {t('mark.study', { count: marked })}
+            </Link>
+          )}
           <nav aria-label={t('deck.tabs')} className="ka-tabs">
             {/* Links, so the back button and a reload keep the view. */}
             {TABS.map((item) => (
