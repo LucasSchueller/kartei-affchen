@@ -4,16 +4,20 @@ import type { Deck, Id, Preset } from '@kartei/core';
 import type {
   ImportBundle,
   ImportReport,
+  NoteOffer,
   NoteRef,
+  PackageInfo,
   ReplaceSettings,
   RestoreDeleted,
+  UpdateChoices,
 } from '@kartei/format';
 import type { LernpaketMediaStats } from './lernpaket';
 import type { MediaResolverStats } from './mediaResolver';
 
 /*
  * Messages between the main thread and the import worker (ADR 0015 section 10, plan M4 F11).
- * Only numbers, codes and notetype names travel, never note content.
+ * Only numbers, codes and notetype names travel, no note content. The one exception are the notes
+ * of a shared package in the analysis, which the user compares with their own (ADR 0037).
  */
 
 /** Name of the parent deck for "put everything below one deck" (user data, like the tag `Anki-Import::Prüfen`). */
@@ -23,7 +27,10 @@ export const ANKI_PARENT_DECK_NAME = 'Anki-Import';
 export interface ImportOptions {
   /** Put all imported root decks below one new deck `ANKI_PARENT_DECK_NAME`. */
   underParentDeck: boolean;
-  /** True: an edit made here wins over a changed source (rule `ifSourceChanged`); false: the file always wins. */
+  /**
+   * Anki only. True: an edit made here wins over a changed source (rule `ifSourceChanged`); false:
+   * the file always wins. A shared package is merged instead (`update`).
+   */
   keepLocalChanges: boolean;
   /** Name (UI text) of the glossary that takes loose glossary entries of a Lernpaket. */
   fallbackGlossaryName?: string;
@@ -36,6 +43,8 @@ export interface ImportOptions {
   replaceSettings?: ReplaceSettings;
   /** Bring back what was deleted here (ADR 0032); missing: it stays deleted. */
   restoreDeleted?: RestoreChoice;
+  /** Shared packages: what happens to each group of notes (ADR 0037). Default: `DEFAULT_UPDATE`. */
+  update?: UpdateChoices;
 }
 
 /** With the learning state from before the deletion, or as new cards. */
@@ -109,6 +118,8 @@ export interface ImportAnalysis {
     presets: Preset[];
     notes: NoteRef[];
     lostNotes?: NonNullable<ImportBundle['lostNotes']>;
+    /** Shared packages only: which package it is, and its notes to compare with the ones here. */
+    offer?: { package: PackageInfo; notes: NoteOffer[] };
   };
 }
 

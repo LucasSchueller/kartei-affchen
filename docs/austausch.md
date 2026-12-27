@@ -65,11 +65,32 @@ Zur Datensicherung dient weiter das Lernpaket. Nur es enthält alles.
 - **Export:** ZIP mit `<Stapel>/deck.json` und `<Stapel>/media/`. Entpackt ist das ein CrowdAnki-Ordner, den man in einem Git-Repository pflegen kann. Ohne Lernstand.
 - **Import:** den Ordner als ZIP packen und über „Datei importieren“ wählen. Es gelten die Regeln des Anki-Imports (`anki-import.md`). Lernstand vorhandener Karten bleibt.
 
+## Neue Fassung eines Lernpakets
+
+Wer ein geteiltes Lernpaket noch einmal importiert, sieht vorher den Abgleich mit dem eigenen Stapel. Oben stehen beide Fassungen, darunter die Gruppen mit je einer Entscheidung.
+
+| Gruppe | Vorgabe | Alternative |
+| --- | --- | --- |
+| Neue Notizen | übernehmen | auslassen |
+| Geänderte Notizen | neue Fassung | bisherige behalten |
+| Auf beiden Seiten geändert | eigene Fassung behalten | Fassung aus der Datei |
+| In der Datei nicht mehr enthalten | behalten | aus dem Stapel entfernen |
+| Früher gelöscht | siehe [ADR 0032](adr/0032-geloeschtes-beim-import-zurueckholen.md) | |
+
+- Jede Notiz lässt sich aufklappen und zeigt alt gegen neu, geänderte Wörter sind farbig. Neue Bilder sind erst nach dem Import zu sehen.
+- Lernstand, Anmerkungen und Markierungen bleiben immer. Selbst angelegte Notizen zählen nie als entfallen.
+- Ausgelassene Änderungen bietet der nächste Import wieder an. Wer bei einem Konflikt die eigene Fassung behält, wird erst wieder gefragt, wenn der Autor dieselbe Stelle noch einmal ändert.
+- Ist die Datei älter als der eigene Stand, warnt der Dialog und wählt überall vor, dass alles bleibt.
+- Bei Stapeln, die vor dieser Funktion importiert wurden, ist die Fassung unbekannt. Der Abgleich läuft trotzdem. Ist nicht sicher, wer eine Notiz geändert hat, fragt die App nach.
+- Wurde das Paket auf einen eigenen Stapel gelegt, folgt der Abgleich dorthin.
+
+Regeln und Begründung in [ADR 0037](adr/0037-stapel-aktualisieren.md).
+
 ## Beispielstapel
 
 Liegen auf dem Server Pakete im Ordner aus `EXAMPLES_DIR`, bietet die Import-Seite sie angemeldeten Nutzern an. Ein Klick lädt die Datei und öffnet den normalen Import mit Prüfung und Vorschau. Von selbst wird nichts angelegt, neue Konten bleiben leer. Ohne Verbindung oder ohne Anmeldung fehlt das Angebot, alles andere geht wie gewohnt.
 
-- `GET /api/examples` liefert `{ "examples": [{ "file", "name", "size" }] }`.
+- `GET /api/examples` liefert `{ "examples": [{ "file", "name", "size", "packageKey", "rootDeckIds", "version", "createdAt" }] }`. Die letzten vier nennen Paket und Fassung (ADR 0037). Sie fehlen, wenn der Server sie nicht lesen kann.
 - `GET /api/examples/<file>` liefert das Paket. Beide antworten ohne Anmeldung mit 401, ein unbekannter Name mit 404.
 
-Zum Austauschen genügt es, die Datei zu ersetzen. Bleiben die IDs im Paket gleich, behalten Nutzer beim erneuten Import ihren Lernstand. Begründung in [ADR 0025](adr/0025-beispielstapel.md).
+Zum Austauschen genügt es, die Datei zu ersetzen. Bleiben die IDs im Paket gleich, behalten Nutzer beim erneuten Import ihren Lernstand. Wer den Stapel schon hat, sieht auf der Startseite und auf der Import-Seite, dass es eine neue Fassung gibt. Übernommen wird sie nur auf Klick. Dafür muss `packageVersion` oder `createdAt` im Manifest steigen. Begründung in [ADR 0025](adr/0025-beispielstapel.md).

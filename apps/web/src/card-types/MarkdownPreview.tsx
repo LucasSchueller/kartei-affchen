@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { mediaRefs, renderMarkdown } from '@kartei/content';
+import { mediaRefs, renderMarkdown, type RenderOptions } from '@kartei/content';
 import { replaceMissingMedia } from '../media/insert';
 import { useMediaUrls } from '../media/urls';
 import { useResolveSource } from '../sources/inline';
@@ -12,18 +12,20 @@ import { useResolveSource } from '../sources/inline';
 export function MarkdownPreview({
   source,
   className,
-  clozeShown = false,
+  missingLabel,
+  cloze,
 }: {
   source: string;
   className?: string;
-  /** Gaps (`{{c1::…}}`) appear as filled and highlighted text. */
-  clozeShown?: boolean;
+  /** Instead of "Bild fehlt". */
+  missingLabel?: string;
+  cloze?: RenderOptions['cloze'];
 }) {
   const { t } = useTranslation();
   const ids = useMemo(() => mediaRefs(source), [source]);
   const { resolve, missing, fetching, canFetch } = useMediaUrls(ids);
   const resolveSource = useResolveSource();
-  const label = t(canFetch ? 'media.unavailable' : 'media.missing');
+  const label = missingLabel ?? t(canFetch ? 'media.unavailable' : 'media.missing');
   const loadingLabel = t('media.loading');
   const html = useMemo(
     () =>
@@ -36,10 +38,10 @@ export function MarkdownPreview({
         {
           resolveMedia: resolve,
           resolveSource,
-          ...(clozeShown ? { cloze: { active: 'all' as const, reveal: true } } : {}),
+          ...(cloze ? { cloze } : {}),
         },
       ),
-    [source, missing, fetching, label, loadingLabel, resolve, resolveSource, clozeShown],
+    [source, missing, fetching, label, loadingLabel, resolve, resolveSource, cloze],
   );
   return (
     <div className="ka-reading">

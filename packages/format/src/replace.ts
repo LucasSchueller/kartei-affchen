@@ -9,6 +9,7 @@ import {
 } from '@kartei/core';
 import { v5 as uuidv5 } from 'uuid';
 import type { BundleNote, ImportBundle } from './bundle.js';
+import { standsFor } from './marks.js';
 import { withInheritedSettings } from './share.js';
 import { stable } from './stable.js';
 
@@ -130,9 +131,10 @@ export function remapBundle(
         });
     }
   const to = (id: Id): Id => plan.deckMap.get(id) ?? id;
-  const decks = bundle.decks.map((d): Deck => {
-    const id = plan.deckMap.get(d.id);
-    if (id === undefined) return d;
+  const decks = bundle.decks.map((deck): Deck => {
+    const id = plan.deckMap.get(deck.id);
+    if (id === undefined) return deck;
+    const d = bundle.package ? standsFor(deck, id) : deck;
     const presetId = copies.get(d.presetId ?? '')?.id ?? d.presetId;
     if (id === targetId) return { ...d, id, presetId };
     const parent = d.parentId === null ? undefined : plan.deckMap.get(d.parentId);
@@ -151,6 +153,9 @@ export function remapBundle(
       presetsFor.has(p.id),
     ),
     notes: bundle.notes.map((n) => ({ ...n, note: { ...n.note, deckId: to(n.note.deckId) } })),
+    ...(bundle.package
+      ? { package: { ...bundle.package, markDecks: bundle.package.markDecks.map(to) } }
+      : {}),
     ...(bundle.links
       ? {
           links: bundle.links.map((l) =>

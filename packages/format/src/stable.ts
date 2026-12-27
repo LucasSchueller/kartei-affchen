@@ -11,13 +11,14 @@ export function stable(v: unknown): string {
   );
 }
 
-/** Timestamps never count as a content change. */
+/** Timestamps and the comparison basis of updates (`import`) never count as a content change. */
 export function sameContent(a: object, b: object): boolean {
   const strip = (x: object): object => {
-    const { createdAt, updatedAt, deletedAt, ...rest } = x as Record<string, unknown>;
+    const { createdAt, updatedAt, deletedAt, import: meta, ...rest } = x as Record<string, unknown>;
     void createdAt;
     void updatedAt;
     void deletedAt;
+    void meta;
     return rest;
   };
   return stable(strip(a)) === stable(strip(b));

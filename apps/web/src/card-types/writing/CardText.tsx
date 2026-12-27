@@ -19,6 +19,9 @@ import { toggleBold } from './format';
 import { FormatTools } from './FormatTools';
 import { pieces } from './syntax';
 
+/** One object for all renders, so the preview is not rendered anew each time. */
+const ALL_FILLED = { active: 'all', reveal: true } as const;
+
 export interface CardTextProps {
   /** Name for screen readers. */
   label: string;
@@ -125,7 +128,7 @@ export function CardText({
           </div>
         ) : (
           <div aria-hidden="true" className="ka-write__card" data-testid={testId}>
-            <MarkdownPreview source={value} {...(cloze ? { clozeShown: true } : {})} />
+            <MarkdownPreview source={value} {...(cloze ? { cloze: ALL_FILLED } : {})} />
           </div>
         )}
         <textarea
