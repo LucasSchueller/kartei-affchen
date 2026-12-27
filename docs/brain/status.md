@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-27 · Live ist `v0.3.0` (Kartentypen, Kartenbrowser, Anki-Austausch, Symbolauswahl, neue Einstellungen), am selben Tag unter `/gesund` bestätigt.
+Stand: 2026-12-27 · Live ist `v0.3.0` (Kartentypen, Kartenbrowser, Anki-Austausch, Symbolauswahl, neue Einstellungen), am selben Tag unter `/gesund` bestätigt. `v0.4.0` (farbige Markierungen, verspielte Oberfläche mit Belohnungen, Stapel überschreiben, Beispielstapel) ist von Lucas freigegeben und auf dem Weg nach `main`.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.

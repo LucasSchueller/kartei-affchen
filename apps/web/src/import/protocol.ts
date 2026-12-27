@@ -1,7 +1,7 @@
 import type { WorkerErrorDetail } from '../errors/workerError';
 import type { AnkiMappingStats } from '@kartei/anki';
 import type { Deck, Id, Preset } from '@kartei/core';
-import type { ImportReport, NoteRef, ReplaceSettings } from '@kartei/format';
+import type { ImportBundle, ImportReport, NoteRef, ReplaceSettings } from '@kartei/format';
 import type { LernpaketMediaStats } from './lernpaket';
 import type { MediaResolverStats } from './mediaResolver';
 
@@ -93,7 +93,12 @@ export interface ImportAnalysis {
    * Decks, presets and note ids of the file, to show what replacing a deck would do. Missing for a backup
    * and for a file without notes: neither can replace a deck. Never logged or stored.
    */
-  contents?: { decks: Deck[]; presets: Preset[]; notes: NoteRef[] };
+  contents?: {
+    decks: Deck[];
+    presets: Preset[];
+    notes: NoteRef[];
+    lostNotes?: NonNullable<ImportBundle['lostNotes']>;
+  };
 }
 
 /** Result of a run, also kept as the last report in `meta` (numbers only). */

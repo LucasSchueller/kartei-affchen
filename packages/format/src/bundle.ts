@@ -96,6 +96,11 @@ export interface ImportBundle {
    */
   structureUpdate?: 'never' | 'always' | 'ifNewer';
   notes: BundleNote[];
+  /**
+   * Notes the file has but that cannot be imported (their image is unusable). Replacing a deck
+   * leaves the local ones as they are, a broken image must not cost a note and its state.
+   */
+  lostNotes?: Pick<Note, 'id' | 'externalId'>[];
   settings?: Partial<UserSettings>;
   /**
    * Glossary, links, exams and day plans (ADR 0019 section 9). Records of the file, ids already

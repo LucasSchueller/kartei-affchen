@@ -4,6 +4,7 @@ import {
   type Deck,
   type Id,
   type ImportWriter,
+  type Note,
   type Preset,
 } from '@kartei/core';
 import { v5 as uuidv5 } from 'uuid';
@@ -247,9 +248,22 @@ export interface ReplacePreview {
 
 const LOOKUP = 500;
 
+/** Matches local notes that the file has but could not deliver (`ImportBundle.lostNotes`). */
+export function lostIn(
+  lost: ImportBundle['lostNotes'],
+): (n: Pick<Note, 'id' | 'externalId'>) => boolean {
+  const ids = new Set(lost?.map((n) => n.id));
+  const externalIds = new Set(lost?.map((n) => n.externalId));
+  return (n) => ids.has(n.id) || (n.externalId !== undefined && externalIds.has(n.externalId));
+}
+
 /** Counts what `applyImport` with `replace` would do. Reads only. */
 export async function previewReplace(
-  file: { decks: readonly DeckRef[]; notes: readonly NoteRef[] },
+  file: {
+    decks: readonly DeckRef[];
+    notes: readonly NoteRef[];
+    lostNotes?: ImportBundle['lostNotes'];
+  },
   localDecks: readonly Deck[],
   targetId: Id,
   w: Pick<ImportWriter, 'findNotes' | 'listNotesByDecks'>,
@@ -297,6 +311,8 @@ export async function previewReplace(
   }
   // a file that brings nothing into the deck does not empty it either
   if (out.kept + out.created === 0) return out;
-  for (const n of await w.listNotesByDecks(plan.subtree)) if (!kept.has(n.id)) out.removed++;
+  const isLost = lostIn(file.lostNotes);
+  for (const n of await w.listNotesByDecks(plan.subtree))
+    if (!kept.has(n.id) && !isLost(n)) out.removed++;
   return out;
 }
