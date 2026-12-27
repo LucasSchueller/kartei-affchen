@@ -16,6 +16,7 @@ import {
   noteRef,
   packageScope,
   planReplace,
+  cardsWithContent,
   previewUpdate,
   readLernpaket,
   relocate,
@@ -102,6 +103,12 @@ async function read(bytes: Uint8Array): Promise<ImportBundle> {
   return bundle;
 }
 
+const clozeFile = (text: string, version: string) =>
+  file([], {
+    version,
+    content: { notes: [{ id: 'c', deckId: 'a', type: 'cloze', fields: { text }, tags: [] }] },
+  });
+
 const file = (notes: FileNote[], o: FileOver = {}) => read(fileBytes(notes, o));
 
 /** Like the app: follow the package, compare, apply. */
@@ -141,6 +148,7 @@ async function preview(s: KarteiStore, b: ImportBundle) {
     },
     live,
     s.importWriter,
+    cardsWithContent(registry),
   );
   const front = (n: { fields: unknown }) => (n.fields as { front: string }).front;
   return {
@@ -151,6 +159,8 @@ async function preview(s: KarteiStore, b: ImportBundle) {
     unsure: p.conflicts.some((c) => c.comparison.unsure),
     dropped: p.dropped.map((d) => front(d.note)),
     learned: p.dropped.reduce((n, d) => n + d.learned, 0),
+    edited: p.dropped.filter((d) => d.edited).map((d) => front(d.note)),
+    lost: [...p.changed, ...p.conflicts].reduce((n, c) => n + c.lost, 0),
   };
 }
 
@@ -649,6 +659,40 @@ describe('decks imported before the app remembered versions', () => {
     const { changed, conflicts } = await preview(s, v3);
     const report = await run(s, v3);
     expect(report.notes).toMatchObject({ updated: changed.length, conflicts: conflicts.length });
+  });
+
+  it.each([true, false])('names dropped notes that were changed here, marks: %s', async (marks) => {
+    const s = newStore();
+    await run(s, await V1());
+    if (!marks) await forgetMarks(s);
+    const n2 = await find(s, 'n2');
+    await s.notes.update(n2.id, { fields: { ...(n2.fields as object), back: 'Meins' } }, [
+      { ordinal: 1, key: 'fwd' },
+    ]);
+    const p = await preview(s, await file([{ id: 'n1' }]));
+    expect(p.dropped).toHaveLength(2);
+    expect(p.edited).toEqual(['Frage n2']);
+  });
+
+  it('counts learned cards that the new text does not have, and only those go', async () => {
+    const s = newStore();
+    await run(s, await clozeFile('{{c1::Blatt}}, {{c2::Stiel}}, {{c3::Ader}}', '1'));
+    const [note] = await allNotes(s);
+    const cards = async () =>
+      (await s.importWriter.listCardsByNotes([note!.id])).filter((c) => c.deletedAt === null);
+    // the first and the second gap were learned, the third was not
+    const learned = (await cards())
+      .filter((c) => c.ordinal <= 2)
+      .map((c) => ({ ...c, schedule: { ...initialSchedule(), reps: 3 } }));
+    expect(learned).toHaveLength(2);
+    await s.importWriter.commit({ cards: learned });
+
+    const same = await clozeFile('{{c1::Blatt}}, {{c2::Stiel}}, {{c3::Adern}}', '2');
+    expect(await preview(s, same)).toMatchObject({ changed: [undefined], lost: 0 });
+    const next = await clozeFile('{{c1::Blatt}}, Stiel, Ader', '3');
+    expect(await preview(s, next)).toMatchObject({ changed: [undefined], lost: 1 });
+    await run(s, next);
+    expect(await cards()).toMatchObject([{ schedule: { reps: 3 } }]);
   });
 
   it('never counts own notes as dropped', async () => {

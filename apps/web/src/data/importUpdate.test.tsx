@@ -18,7 +18,12 @@ import { ImportDialog } from './ImportDialog';
 
 type Note = [id: string, back: string, tags?: string[]];
 
-const pack = (packageVersion: string, notes: Note[], deck = 'Pflanzen'): File => {
+const pack = (
+  packageVersion: string,
+  notes: Note[],
+  deck = 'Pflanzen',
+  more: object[] = [],
+): File => {
   const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
   const zip = zipSync({
     'manifest.json': json({
@@ -30,13 +35,16 @@ const pack = (packageVersion: string, notes: Note[], deck = 'Pflanzen'): File =>
     }),
     'content.json': json({
       decks: [{ id: 'd', name: deck }],
-      notes: notes.map(([id, back, tags = []]) => ({
-        id,
-        deckId: 'd',
-        type: 'basic',
-        fields: { front: `Frage ${id}`, back },
-        tags,
-      })),
+      notes: [
+        ...notes.map(([id, back, tags = []]) => ({
+          id,
+          deckId: 'd',
+          type: 'basic',
+          fields: { front: `Frage ${id}`, back },
+          tags,
+        })),
+        ...more.map((n) => ({ deckId: 'd', tags: [], ...n })),
+      ],
     }),
   });
   return new File([zip], 'pflanzen.lernpaket');
@@ -210,4 +218,29 @@ it('a shared package under "Wiederherstellen" is looked up once, not forever', a
   const calls = find.mock.calls.length;
   await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
   expect(find.mock.calls.length).toBe(calls);
+});
+
+it('names learned cards the new version does not have and own changes in what is dropped', async () => {
+  const cloze = (version: string, text: string, rest: Note[]) =>
+    pack(version, rest, 'Pflanzen', [{ id: 'c', type: 'cloze', fields: { text } }]);
+  await add(cloze('1.0.0', '{{c1::Blatt}} und {{c2::Stiel}}', [['n1', 'Alt']]));
+  await editBack('Frage n1', 'Meins');
+  const decks = (await store.decks.list()).map((d) => d.id);
+  const note = (await store.notes.listByDecks(decks)).find((n) => n.type === 'cloze')!;
+  const cards = await store.importWriter.listCardsByNotes([note.id]);
+  await store.importWriter.commit({
+    cards: cards.map((c) => ({ ...c, schedule: { ...c.schedule, reps: 2 } })),
+  });
+  await open(cloze('1.1.0', '{{c1::Blatt}} und Stiel', []));
+
+  const changed = screen.getByTestId('import-update-changed');
+  expect(changed).toHaveTextContent('1 Karte, die du schon gelernt hast, gibt es');
+  await userEvent.click(within(changed).getByTestId('import-update-changed-list'));
+  expect(within(changed).getByTestId('note-change-mark')).toHaveTextContent(
+    '1 gelernte Karte fällt weg',
+  );
+  const dropped = screen.getByTestId('import-update-dropped');
+  expect(dropped).toHaveTextContent('1 Notiz davon hast du selbst geändert.');
+  await userEvent.click(within(dropped).getByTestId('import-update-dropped-list'));
+  expect(within(dropped).getByTestId('note-change-mark')).toHaveTextContent('Von dir geändert');
 });

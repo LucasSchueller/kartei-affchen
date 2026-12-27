@@ -41,6 +41,7 @@ import type {
   ImportBundle,
   ImportProgress,
   ImportReport,
+  NoteInput,
   StructureRule,
 } from './bundle.js';
 import { lostIn, statedSettings, type ReplaceScope } from './replace.js';
@@ -182,6 +183,14 @@ function specsFor(
   const keyed = (fileCards ?? []).filter((c) => c.key !== undefined);
   return keyed.length > 0 ? keyed.map((c) => ({ ordinal: c.ordinal, key: c.key as string })) : null;
 }
+
+/** For `previewUpdate`: the cards a note has once it takes the content of the file. */
+export const cardsWithContent =
+  (registry: CardTypeRegistry) =>
+  (noteId: Id, file: NoteInput): ReadonlySet<Id> | null => {
+    const specs = specsFor(registry, { ...file, typeVersion: file.typeVersion ?? 1 }, undefined);
+    return specs && new Set(specs.map((s) => cardIdFor(noteId, s.key)));
+  };
 
 /**
  * Cards the notes of a bundle have after an import into an empty database, for a preview. A shared

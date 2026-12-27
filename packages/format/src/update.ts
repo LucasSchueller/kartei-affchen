@@ -127,7 +127,7 @@ export const isFromFile = (n: Note): boolean => {
 };
 
 /** A note imported before ADR 0037 that was surely not written since: like in its file. */
-function untouched(local: Note, file: NoteInput, cards: readonly Card[]): boolean {
+function untouched(local: Note, file: NoteInput | undefined, cards: readonly Card[]): boolean {
   const edited = lastEdit(local);
   // A note made here and coming back from someone else was never like a file.
   if (edited === undefined || !isFromFile(local)) return false;
@@ -135,8 +135,20 @@ function untouched(local: Note, file: NoteInput, cards: readonly Card[]): boolea
   const firstCard = cards.map((c) => c.createdAt).sort()[0];
   return (
     edited === local.createdAt ||
-    edited === file.updatedAt ||
+    edited === file?.updatedAt ||
     (firstCard !== undefined && edited <= firstCard)
+  );
+}
+
+/** Whether a note of the package was changed here, or may have been: nobody knows for old imports. */
+function editedHere(local: Note, cards: readonly Card[]): boolean {
+  const base = importMeta(local)?.base;
+  const mine = noteHashes(local);
+  if (NOTE_PARTS.some((p) => base?.[p] !== undefined && base[p] !== mine[p])) return true;
+  return (
+    NOTE_PARTS.some((p) => base?.[p] === undefined) &&
+    isFromFile(local) &&
+    !untouched(local, undefined, cards)
   );
 }
 
@@ -505,6 +517,8 @@ export interface ChangedNote {
   local: Note;
   file: NoteInput;
   comparison: NoteComparison;
+  /** Cards with a learning state that the version of the file does not have any more. */
+  lost: number;
 }
 
 /** What importing the file as an update would do. Holds note content: never store or log it. */
@@ -518,8 +532,8 @@ export interface UpdatePreview {
   created: NoteInput[];
   changed: ChangedNote[];
   conflicts: ChangedNote[];
-  /** With the number of cards that have a learning state. */
-  dropped: { note: Note; learned: number }[];
+  /** With the number of cards that have a learning state, and whether the note was changed here. */
+  dropped: { note: Note; learned: number; edited: boolean }[];
   unchanged: number;
 }
 
@@ -536,6 +550,8 @@ export async function previewUpdate(
   },
   live: readonly Deck[],
   w: Pick<ImportWriter, 'findNotes' | 'findDecks' | 'listCardsByNotes' | 'listNotesByDecks'>,
+  /** Ids of the cards a local note has with the content of the file; null if unknown. */
+  cardsWith: (noteId: Id, file: NoteInput) => ReadonlySet<Id> | null = () => null,
 ): Promise<UpdatePreview> {
   const states = await loadDeckStates(
     file.decks.map((d) => d.id),
@@ -557,7 +573,8 @@ export async function previewUpdate(
       created.push(note);
   }
   const cards = new Map<Id, Card[]>();
-  const load = async (ids: readonly Id[]): Promise<void> => {
+  const load = async (all: readonly Id[]): Promise<void> => {
+    const ids = all.filter((id) => !cards.has(id));
     for (let i = 0; i < ids.length; i += 500)
       for (const c of await w.listCardsByNotes(ids.slice(i, i + 500)))
         cards.set(c.noteId, [...(cards.get(c.noteId) ?? []), c]);
@@ -569,12 +586,23 @@ export async function previewUpdate(
       return NOTE_PARTS.some((p) => base?.[p] === undefined) ? [local.id] : [];
     }),
   );
+  const learned = (c: Card): boolean => c.deletedAt === null && c.schedule.reps > 0;
   const changed: ChangedNote[] = [];
   const conflicts: ChangedNote[] = [];
   for (const { local, file: note } of hits) {
     const comparison = compareNote(local, note, cards.get(local.id) ?? []);
-    if (comparison.conflicts.length > 0) conflicts.push({ local, file: note, comparison });
-    else if (comparison.changed.length > 0) changed.push({ local, file: note, comparison });
+    const found = { local, file: note, comparison, lost: 0 };
+    if (comparison.conflicts.length > 0) conflicts.push(found);
+    else if (comparison.changed.length > 0) changed.push(found);
+  }
+  const rewritten = [...changed, ...conflicts].filter(({ comparison: c }) =>
+    [...c.changed, ...c.conflicts].includes('content'),
+  );
+  await load(rewritten.map((c) => c.local.id));
+  for (const c of rewritten) {
+    const wanted = cardsWith(c.local.id, c.file);
+    if (wanted)
+      c.lost = (cards.get(c.local.id) ?? []).filter((x) => learned(x) && !wanted.has(x.id)).length;
   }
   const dropped = await droppedNotes(file, matched, packageScope(file.decks, live), w);
   await load(dropped.map((n) => n.id));
@@ -590,8 +618,8 @@ export async function previewUpdate(
     conflicts,
     dropped: dropped.map((note) => ({
       note,
-      learned: (cards.get(note.id) ?? []).filter((c) => c.deletedAt === null && c.schedule.reps > 0)
-        .length,
+      learned: (cards.get(note.id) ?? []).filter(learned).length,
+      edited: editedHere(note, cards.get(note.id) ?? []),
     })),
     unchanged: hits.length - changed.length - conflicts.length,
   };

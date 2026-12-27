@@ -78,7 +78,7 @@ Wer ein geteiltes Lernpaket noch einmal importiert, sieht vorher den Abgleich mi
 | Früher gelöscht | siehe [ADR 0032](adr/0032-geloeschtes-beim-import-zurueckholen.md) | |
 
 - Jede Notiz lässt sich aufklappen und zeigt alt gegen neu, geänderte Wörter sind farbig. Neue Bilder sind erst nach dem Import zu sehen.
-- Lernstand, Anmerkungen und Markierungen bleiben immer. Selbst angelegte Notizen zählen nie als entfallen.
+- Lernstand, Anmerkungen und Markierungen bleiben, solange es die Karte gibt. Streicht der Autor zum Beispiel eine Lücke, fällt deren Karte mit der neuen Fassung weg. Hast du sie schon gelernt, sagt der Dialog das vorher. Bei entfallenen Notizen nennt er, welche du selbst geändert hast. Selbst angelegte Notizen zählen nie als entfallen.
 - Ausgelassene Änderungen bietet der nächste Import wieder an. Wer bei einem Konflikt die eigene Fassung behält, wird erst wieder gefragt, wenn der Autor dieselbe Stelle noch einmal ändert.
 - Ist die Datei älter als der eigene Stand, warnt der Dialog und wählt überall vor, dass alles bleibt.
 - Bei Stapeln, die vor dieser Funktion importiert wurden, ist die Fassung unbekannt. Der Abgleich läuft trotzdem. Ist nicht sicher, wer eine Notiz geändert hat, fragt die App nach.
