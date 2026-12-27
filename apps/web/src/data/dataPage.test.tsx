@@ -280,6 +280,89 @@ describe('import dialog: backup first', () => {
   });
 });
 
+describe('import dialog: deleted before (ADR 0028)', () => {
+  /** A deck with one learned note, and an analysed file that has both. */
+  async function setup() {
+    const store = createMemoryStore();
+    const deck = await store.decks.create({ parentId: null, name: 'Pharma' });
+    const { note, cards } = await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'a', back: 'b' },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: 'fwd' }],
+    );
+    const card = cards[0]!;
+    await store.cards.setSchedule(card.id, { ...card.schedule, reps: 3 });
+    const contents = {
+      decks: [deck],
+      presets: [],
+      notes: [{ id: note.id, deckId: deck.id }],
+    };
+    const client = fakeClient({ analyse: () => Promise.resolve(analysis({ contents })) });
+    return { store, deck, note, client };
+  }
+
+  async function start(client: FakeClient) {
+    await userEvent.click(screen.getByTestId('import-start'));
+    const skip = screen.queryByTestId('import-skip-backup');
+    if (skip) await userEvent.click(skip);
+    await screen.findByTestId('import-report');
+    return client.run.mock.calls[0]?.[1];
+  }
+
+  it('names a deleted deck and brings it back with its learning state by default', async () => {
+    const { store, deck, client } = await setup();
+    await store.decks.softDelete(deck.id);
+    await renderPage(store, { client });
+    await pick();
+    const box = await screen.findByTestId('import-deleted');
+    expect(box).toHaveTextContent('1 Notiz aus der Datei würde fehlen');
+    expect(box).toHaveTextContent('Betroffen ist der Stapel „Pharma“.');
+    expect(screen.getByTestId('import-deleted-keep')).toBeChecked();
+    expect(await start(client)).toMatchObject({ restoreDeleted: 'keep' });
+  });
+
+  it('says what starting over costs before it is chosen', async () => {
+    const { store, deck, client } = await setup();
+    await store.decks.softDelete(deck.id);
+    await renderPage(store, { client });
+    await pick();
+    const box = await screen.findByTestId('import-deleted');
+    expect(box).toHaveTextContent('Der alte Lernstand von 1 Karte geht verloren');
+    await userEvent.click(screen.getByTestId('import-deleted-discard'));
+    // another option does not undo the choice
+    await userEvent.click(screen.getByTestId('import-option-keep'));
+    expect(await start(client)).toMatchObject({
+      restoreDeleted: 'discard',
+      keepLocalChanges: false,
+    });
+  });
+
+  it('leaves a single deleted note deleted unless the user wants it back', async () => {
+    const { store, note, client } = await setup();
+    await store.notes.softDelete(note.id);
+    await renderPage(store, { client });
+    await pick();
+    await screen.findByTestId('import-deleted');
+    expect(screen.getByTestId('import-deleted-leave')).toBeChecked();
+    expect(await start(client)).not.toHaveProperty('restoreDeleted');
+  });
+
+  it('asks nothing if nothing was deleted', async () => {
+    const { store, client } = await setup();
+    await renderPage(store, { client });
+    await pick();
+    await waitFor(() => expect(screen.getByTestId('import-start')).toBeEnabled());
+    expect(screen.queryByTestId('import-deleted')).toBeNull();
+  });
+});
+
 describe('import dialog: replace a deck (ADR 0027)', () => {
   it('shows what would be removed, needs a chosen deck and passes it to the run', async () => {
     const store = createMemoryStore();

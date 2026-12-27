@@ -7,6 +7,11 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 ### Features
 
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
+- Import: Der Dialog zeigt vorher, was wegen früheren Löschens fehlen würde, und holt es auf Wunsch zurück, mit altem Lernstand oder als neue Karten (ADR 0028).
+
+### Fehlerbehebungen
+
+- Import: Ein neuer Stapel landet nicht mehr auf oberster Ebene, wenn sein Elternstapel früher gelöscht wurde.
 
 ## 0.4.0 · 2026-12-27
 

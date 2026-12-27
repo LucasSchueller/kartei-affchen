@@ -13,6 +13,16 @@ Alles unter Einstellungen, „Import und Export“ (`/daten`), ohne Server. Sich
 - **Vor dem Start** nennt der Dialog die Zahlen und bietet die Sicherung an. Wird nichts wiedererkannt, warnt er, dass der Lernstand des Stapels verloren geht.
 - Sicherungen lassen sich so nicht einspielen, sie werden immer zusammengeführt. Der CSV-Import hat diese Auswahl nicht.
 
+## Früher Gelöschtes beim Import
+
+Hast du etwas aus der Datei früher gelöscht, sagt der Dialog das vor dem Start und nennt die Stapel. Gründe stehen in ADR 0028.
+
+- **Mit altem Lernstand zurückholen:** Stapel, Notizen und Verknüpfungen kommen zurück, die Karten machen weiter wie vor dem Löschen. Das ist vorgewählt, wenn ganze Stapel fehlen würden.
+- **Zurückholen und neu anfangen:** Die gelöschten Karten kommen als neue Karten zurück. Ihr alter Lernstand ist danach weg. Nicht gelöschte Karten behalten ihren.
+- **Gelöscht lassen:** Es kommt nur Neues dazu. Das ist vorgewählt, wenn nur einzelne Notizen gelöscht wurden. Liegt ein neuer Stapel unter einem gelöschten, kommt der gelöschte ohne seine Karten zurück, damit der neue seinen Platz behält.
+
+Gleicht das Gerät ab, wird Gelöschtes nach 90 Tagen endgültig entfernt. Danach gibt es keinen alten Lernstand mehr. Das gilt auch beim Wiederherstellen einer Sicherung, der CSV-Import hat diese Auswahl nicht.
+
 ## CSV importieren
 
 1. „CSV importieren“, Datei wählen. Es wird noch nichts gespeichert.

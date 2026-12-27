@@ -84,7 +84,7 @@ Umsetzung ins Bundle: Stapel werden Eltern vor Kindern sortiert, `position` fehl
 
 ## Wiederherstellen und Teilen in der App
 
-Beide Wege laufen auf der Seite „Daten“ (`/daten`) und benutzen denselben Import-Kern (`applyImport`). Bei jedem Import gilt: Nichts Lokales wird gelöscht, Protokolle werden vereinigt, Kartenstände werden aus den Protokollen neu berechnet.
+Beide Wege laufen auf der Seite „Daten“ (`/daten`) und benutzen denselben Import-Kern (`applyImport`). Bei jedem Import gilt: Nichts Lokales wird gelöscht, Protokolle werden vereinigt, Kartenstände werden aus den Protokollen neu berechnet. Was lokal gelöscht wurde, bleibt gelöscht, außer der Dialog soll es zurückholen (ADR 0028).
 
 * **Wiederherstellen** nimmt nur Dateien mit `kind: "backup"`. Andere lehnt die App ab („Diese Datei ist keine Sicherung“). Die Regel ist `ifNewer`: Eine Notiz der Datei ersetzt die lokale nur, wenn sie neuer ist. Weich gelöschte Karten kommen mit ihrem Lernstand zurück. `settings` werden nur in eine leere Datenbank oder nach Zustimmung übernommen. In eine nicht leere Datenbank bietet die App zuerst „Vorher sichern“ an.
 * **Teilen-Regel „Datei gewinnt, abschaltbar“:** Ein geteiltes `.lernpaket` (`kind: "share"`) gilt als verbesserte Fassung. Standard ist deshalb `always`: Die Datei überschreibt gleiche Notizen, gefunden über `externalId` oder `id`. Die Option „Lokale Änderungen behalten“ in der Importansicht schaltet das ab, dann gilt `ifNewer`. Die eigene Anmerkung (`annotation`) einer Notiz überschreibt der Import nie. Bei Anki-Dateien ist die Option dagegen standardmäßig an (`ifSourceChanged`), siehe `docs/anki-import.md`.

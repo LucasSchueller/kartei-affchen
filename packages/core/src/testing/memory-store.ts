@@ -671,6 +671,10 @@ export function createMemoryStore(
       findGlossaryEntries: (ids) =>
         Promise.resolve(ids.flatMap((id) => glossaryEntries.get(id) ?? [])),
       findLinks: (ids) => Promise.resolve(ids.flatMap((id) => links.get(id) ?? [])),
+      listLinksByNotes: (noteIds) => {
+        const want = new Set(noteIds);
+        return Promise.resolve([...links.values()].filter((l) => want.has(l.fromNoteId)));
+      },
       findExams: (ids) => Promise.resolve(ids.flatMap((id) => exams.get(id) ?? [])),
       findDayPlans: (dates) => {
         const want = new Set(dates);
