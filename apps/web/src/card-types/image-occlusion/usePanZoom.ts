@@ -1,10 +1,19 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { IDENTITY, MOVE_THRESHOLD, panBy, zoomAt, type FrameSize, type PanZoom } from './panZoom';
+import {
+  clampTransform,
+  fitInto,
+  IDENTITY,
+  MOVE_THRESHOLD,
+  panBy,
+  startScale,
+  zoomAt,
+  type FrameSize,
+  type PanZoom,
+} from './panZoom';
 
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_DISTANCE = 24;
-const STEP = 1.5;
 
 interface Point {
   x: number;
@@ -14,9 +23,20 @@ interface Point {
 /**
  * Pointer-based zoom and pan (no library): two fingers zoom around their midpoint, one finger
  * pans only while zoomed, a double tap zooms 2x or back. Small movements (< 8 px) stay taps.
- * Taps on `[data-pan-ignore]` elements never count as double taps (they act on their own).
+ * With a mouse, Ctrl + wheel (also a trackpad pinch) zooms around the pointer.
  */
-export function usePanZoom() {
+export function usePanZoom({
+  ratio,
+  enlarged = false,
+  actsAt,
+}: {
+  /** Width by height of the picture. */
+  ratio: number;
+  /** Start zoomed in when the picture would leave much of the frame empty. */
+  enlarged?: boolean;
+  /** Whether a tap at this frame point does something itself; it never counts as a double tap. */
+  actsAt: (point: { x: number; y: number }) => boolean;
+}) {
   const [transform, setTransform] = useState<PanZoom>(IDENTITY);
   const frameRef = useRef<HTMLDivElement>(null);
   const transformRef = useRef(transform);
@@ -35,26 +55,56 @@ export function usePanZoom() {
     const el = frameRef.current;
     return { width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0 };
   }, []);
+  const [size, setSize] = useState<FrameSize>({ width: 0, height: 0 });
+  const content = useCallback(() => fitInto(frame(), ratio), [frame, ratio]);
+
+  useLayoutEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    let first = true;
+    const measure = () => {
+      const f = frame();
+      const c = fitInto(f, ratio);
+      setSize(c);
+      if (first && enlarged) {
+        const scale = startScale(f, c);
+        const x = (f.width - c.width * scale) / 2;
+        const y = (f.height - c.height * scale) / 2;
+        apply(clampTransform({ scale, x, y }, f, c));
+      } else apply(clampTransform(transformRef.current, f, c));
+      if (f.width > 0) first = false;
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [apply, enlarged, frame, ratio]);
 
   const local = useCallback((e: { clientX: number; clientY: number }): Point => {
     const rect = frameRef.current?.getBoundingClientRect();
     return { x: e.clientX - (rect?.left ?? 0), y: e.clientY - (rect?.top ?? 0) };
   }, []);
 
-  const centre = useCallback((): Point => {
-    const f = frame();
-    return { x: f.width / 2, y: f.height / 2 };
-  }, [frame]);
+  const reset = useCallback(
+    () => apply(clampTransform(IDENTITY, frame(), content())),
+    [apply, content, frame],
+  );
 
-  const zoomIn = useCallback(() => {
-    const c = centre();
-    apply(zoomAt(transformRef.current, STEP, c.x, c.y, frame()));
-  }, [apply, centre, frame]);
-  const zoomOut = useCallback(() => {
-    const c = centre();
-    apply(zoomAt(transformRef.current, 1 / STEP, c.x, c.y, frame()));
-  }, [apply, centre, frame]);
-  const maximize = useCallback(() => apply(IDENTITY), [apply]);
+  // Needs a non-passive listener to keep the browser from zooming the page.
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const p = local(e);
+      const factor = Math.exp(-e.deltaY * 0.01);
+      apply(zoomAt(transformRef.current, factor, p.x, p.y, frame(), content()));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [apply, content, frame, local]);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     pointers.current.set(e.pointerId, local(e));
@@ -79,9 +129,8 @@ export function usePanZoom() {
       const distance = Math.hypot(a.x - b.x, a.y - b.y);
       if (pinch.current.distance > 0 && distance > 0) {
         const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        apply(
-          zoomAt(transformRef.current, distance / pinch.current.distance, mid.x, mid.y, frame()),
-        );
+        const factor = distance / pinch.current.distance;
+        apply(zoomAt(transformRef.current, factor, mid.x, mid.y, frame(), content()));
       }
       pinch.current = { distance };
       return;
@@ -94,7 +143,9 @@ export function usePanZoom() {
       if (transformRef.current.scale > 1) suppressClick.current = true;
     }
     if (s.moved && transformRef.current.scale > 1) {
-      apply(panBy(transformRef.current, point.x - previous.x, point.y - previous.y, frame()));
+      const dx = point.x - previous.x;
+      const dy = point.y - previous.y;
+      apply(panBy(transformRef.current, dx, dy, frame(), content()));
     }
   };
 
@@ -107,8 +158,7 @@ export function usePanZoom() {
     start.current = null;
     if (cancelled || !s || s.moved || !point) return;
     // A tap: two close taps on the background zoom.
-    const target = e.target instanceof Element ? e.target : null;
-    if (target?.closest('[data-pan-ignore]')) {
+    if (actsAt(point)) {
       lastTap.current = null;
       return;
     }
@@ -121,7 +171,8 @@ export function usePanZoom() {
     ) {
       lastTap.current = null;
       const t = transformRef.current;
-      apply(t.scale > 1 ? IDENTITY : zoomAt(t, 2, point.x, point.y, frame()));
+      if (t.scale > 1) reset();
+      else apply(zoomAt(t, 2, point.x, point.y, frame(), content()));
     } else {
       lastTap.current = { time: now, point };
     }
@@ -139,9 +190,9 @@ export function usePanZoom() {
   return {
     frameRef,
     transform,
-    zoomIn,
-    zoomOut,
-    maximize,
+    /** Size of the picture in px before zooming; 0 until it is measured. */
+    size,
+    reset,
     handlers: {
       onPointerDown,
       onPointerMove,

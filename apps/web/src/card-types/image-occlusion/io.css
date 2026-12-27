@@ -1,16 +1,61 @@
-/* Review view of image occlusion; colours only from the design tokens. */
+/*
+ * Review view of image occlusion: soft stickers on the picture; colours only from the design
+ * tokens. Sizes with --io-unzoom stay the same on screen while the picture is zoomed.
+ */
+.io-bleed {
+  display: flex;
+  justify-content: center;
+}
+/* On the study card the picture runs to the edges of the card. */
+.ka-study-card .io-bleed {
+  margin-inline: calc(-1 * var(--ka-space-6));
+}
+@media (min-width: 1000px) {
+  /* A picture gets more room than text on a large screen. */
+  .ka-study-card:has(.io-review) {
+    margin-inline: calc((100% - min(960px, 100vw - 2 * var(--ka-space-10))) / 2);
+  }
+}
 .io-frame {
   position: relative;
   overflow: hidden;
   touch-action: none;
   user-select: none;
-  margin-inline: auto;
-  border-radius: var(--ka-radius-m);
+  aspect-ratio: var(--io-ratio);
+  /* Room for the header and the buttons, so picture and buttons are visible together. */
+  width: min(100%, max(240px, 100dvh - 420px) * var(--io-ratio));
   background: var(--ka-surface-solid);
+}
+.io-large {
+  position: fixed;
+  inset: 0;
+  background: var(--ka-bg-bottom);
+}
+.io-frame--large {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  background: none;
+}
+.io-tools {
+  position: absolute;
+  top: calc(var(--ka-space-2) + env(safe-area-inset-top, 0px) * var(--io-inset, 0));
+  right: var(--ka-space-2);
+  display: flex;
+  gap: var(--ka-space-2);
+}
+.io-frame--large {
+  --io-inset: 1;
+}
+.io-tools .ka-btn {
+  color: var(--ka-text-secondary);
 }
 .io-stage {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   transform-origin: 0 0;
 }
 .io-stage img {
@@ -25,80 +70,186 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: visible;
 }
 .io-field {
   cursor: pointer;
   outline: none;
   pointer-events: all;
+  --io-sticker: var(--io-fill, color-mix(in srgb, var(--ka-primary) 30%, var(--ka-surface-solid)));
 }
-.io-shape {
+.io-shape,
+.io-peel {
   vector-effect: non-scaling-stroke;
   stroke-width: 1.5px;
+  stroke-linejoin: round;
   stroke: transparent;
+}
+.io-shape {
   pointer-events: all;
 }
 .io-field--hidden .io-shape {
-  fill: var(--io-fill, var(--ka-primary));
+  fill: var(--io-sticker);
   fill-opacity: var(--io-opacity, 1);
-  stroke: var(--ka-surface-solid);
+  stroke: color-mix(in srgb, var(--io-sticker) 55%, var(--ka-primary));
+}
+.io-field--hidden:hover .io-shape {
+  stroke-width: 3px;
+}
+.io-field--neutral {
+  cursor: default;
 }
 .io-field--neutral .io-shape {
-  fill: var(--io-fill, var(--ka-text-secondary));
+  fill: var(--io-fill, var(--ka-track));
+  stroke: transparent;
+}
+.io-field--neutral:hover .io-shape {
+  stroke-width: 1.5px;
 }
 .io-field--open .io-shape {
   fill: transparent;
-  stroke: var(--ka-primary);
 }
-.io-field--answer .io-shape {
-  stroke: var(--ka-success);
-  stroke-width: 3px;
-}
+/* The asked place: the one warm spot in the picture, with a question mark. */
 .io-field--target .io-shape {
-  stroke: var(--ka-surface-solid);
-  stroke-width: 4px;
-}
-/* Last time not known: warning colour plus dashed outline (not colour alone). */
-.io-field--previous .io-shape {
-  stroke: var(--ka-warning);
-  stroke-width: 4px;
-  stroke-dasharray: 8 4;
+  fill: var(--ka-banana);
+  fill-opacity: 1;
+  stroke: var(--ka-banana-dark);
+  stroke-width: 2px;
 }
 .io-field--failed .io-shape {
-  stroke: var(--ka-danger);
-  stroke-width: 4px;
+  fill: var(--ka-danger);
+  fill-opacity: 0.14;
 }
 .io-field:focus-visible .io-shape {
   stroke: var(--ka-focus-ring);
-  stroke-width: 5px;
-  stroke-dasharray: none;
+  stroke-width: 4px;
+}
+/* The sticker comes off: it lifts, tilts a little and is gone. */
+.io-peel {
+  fill: color-mix(in srgb, var(--ka-primary) 30%, var(--ka-surface-solid));
+  opacity: 0;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: 0 100%;
+  animation: io-peel var(--ka-motion-duration-slow) var(--ka-motion-ease-exit);
+}
+@keyframes io-peel {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-60%) rotate(-10deg) scale(1.05);
+  }
 }
 .io-label {
   position: absolute;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
   pointer-events: none;
-  padding: 2px;
   font-size: 0.75rem;
-  line-height: 1.1;
+  font-weight: 500;
+  line-height: 1.2;
   text-align: center;
   color: var(--ka-text);
-  background: var(--ka-surface-glass-strong);
-  border-radius: var(--ka-radius-s);
 }
-.io-label--answer {
-  color: var(--ka-success);
-  background: var(--ka-success-soft);
-  font-weight: 600;
-}
-.io-mark {
-  position: absolute;
+.io-label > span {
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+  min-width: 100%;
+  min-height: 100%;
+  border-radius: 0.4em;
+  background: var(--ka-surface-solid);
+}
+.io-label--failed > span {
+  background: var(--ka-danger-soft);
+}
+.io-label--answer {
+  color: var(--ka-success);
+}
+.io-label--answer > span {
+  background: var(--ka-success-soft);
+}
+.io-label--ask {
+  color: var(--ka-text);
+  font-weight: 600;
+}
+.io-label--ask > span {
+  background: none;
+}
+/* Small round marks on the corner of a field, never over its text. */
+.io-badge {
+  position: absolute;
   pointer-events: none;
-  color: var(--ka-danger);
+}
+.io-badge > span {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  border-radius: 50%;
+  transform: scale(var(--io-unzoom, 1));
+}
+.io-badge--failed > span {
+  background: var(--ka-danger);
+  color: var(--ka-surface-solid);
+}
+.io-badge--previous > span {
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border: 2px solid var(--ka-surface-solid);
+  background: var(--ka-warning);
+}
+.io-bubble {
+  position: absolute;
+  z-index: 1;
+  max-width: min(280px, calc(100% - 2 * var(--ka-space-2)));
+  padding: var(--ka-space-2) var(--ka-space-4);
+  pointer-events: none;
+  border-radius: var(--ka-radius-m);
+  background: var(--ka-text);
+  color: var(--ka-surface-solid);
+  box-shadow: var(--ka-shadow-3);
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  animation: ka-pop-in var(--ka-motion-duration-base) var(--ka-motion-ease-enter);
+}
+.io-bubble::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: max(14px, var(--io-tip));
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.io-bubble--right::before {
+  right: max(14px, var(--io-tip));
+  left: auto;
+}
+.io-bubble--above::before {
+  top: auto;
+  bottom: -5px;
+}
+.io-bubble__crop {
+  display: block;
+  max-width: 100%;
+  margin: 0 calc(-1 * var(--ka-space-2));
+  border-radius: var(--ka-space-2);
+  background-repeat: no-repeat;
 }
 .io-placeholder {
   display: flex;
