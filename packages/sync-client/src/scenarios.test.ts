@@ -396,6 +396,23 @@ describe('scenario 11 (ADR 0017 sections 9, 13): backup restored on the server',
     expect(JSON.stringify(server.snapshot().records)).toBe(before);
   });
 
+  it('restoring offers images again that were already uploaded, the media folder is old too', async () => {
+    const { server, b } = await setup();
+    const img = createGeneratedBlob(1024, 7);
+    const hash = await sha256Hex(img.bytes(0, img.size));
+    await b.store.media.put(
+      { id: newId(), mime: 'image/png', hash },
+      Object.assign(img, { arrayBuffer: () => img.slice(0, img.size).arrayBuffer() }),
+    );
+    await b.store.media.markUploaded([hash]);
+    expect(await b.store.media.listDueUploads(Number.MAX_SAFE_INTEGER, 10)).toEqual([]);
+    expect((await b.engine.syncNow()).kind).toBe('dataLoss');
+    expect((await b.engine.restoreServerFromDevice()).kind).toBe('ok');
+    expect(server.getLogs()).toHaveLength(2);
+    const due = await b.store.media.listDueUploads(Number.MAX_SAFE_INTEGER, 10);
+    expect(due.map((d) => d.hash)).toEqual([hash]);
+  });
+
   it('"ignore" pulls everything again and uploads nothing', async () => {
     const { server, b, bLog1 } = await setup();
     expect((await b.engine.syncNow()).kind).toBe('dataLoss');

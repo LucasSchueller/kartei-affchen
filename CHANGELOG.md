@@ -10,6 +10,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Karten markieren: Fähnchen beim Lernen (Taste M) und im Kartenbrowser, Filter „Markiert“ (`ist:markiert`) und eine Sitzung nur mit markierten Karten. Fähnchen aus Anki gelten als Markierung, auch bei schon importierten Karten (ADR 0030).
 - Notiz zur Markierung: Frage oder Fehler an einer markierten Karte festhalten. Ein Lernpaket gibt die Notizen als Rückmeldung mit, im Dialog abwählbar. Die Anleitung für Agenten (Fassung 1.3) beschreibt das Einarbeiten.
 - Einstellungen: „Kartentypen mit Beispielen“ erklärt jeden Kartentyp und lässt ihn ausprobieren, ohne Lernstand oder Statistik zu ändern. Von dort geht es direkt zu einer eigenen Karte dieses Typs.
+- Lernplan unter „Planung“: was an welchem Tag ansteht, ob es bis zur Prüfung reicht und was sich ändert, wenn ein Tag ausfällt (ADR 0034). Die Prüfungsseite rechnet jetzt Wiederholungen mit ein.
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
 - Karten im Stapel und in „Alle Karten“ ansehen: Ein Klick zeigt die Karte wie beim Lernen, mit Aufdecken und Durchblättern, ohne den Lernstand zu ändern. Einzelne Karten lassen sich direkt lernen, bearbeiten und in einen anderen Stapel verschieben (ADR 0031).
 - Der Karten-Editor ist aufgeräumt: Inhalt zuerst, Seltenes zugeklappt, Vorschau der ganzen Karte vor dem Speichern.
@@ -25,9 +26,13 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Import: Eine neue Fassung eines Lernpakets wird mit dem eigenen Stapel abgeglichen. Der Dialog zeigt vorher, was neu, geändert, auf beiden Seiten geändert oder entfallen ist, jede Notiz alt gegen neu, mit einer Entscheidung je Gruppe. Eigene Änderungen bleiben (ADR 0036).
 - Beispielstapel: Die App sagt auf der Startseite und auf der Import-Seite, wenn es eine neue Fassung gibt.
 - Lernpaket: `packageId` und `packageVersion` im Manifest benennen Paket und Fassung. Ältere Dateien funktionieren weiter.
+- Sicherung: Nach „Jetzt sichern“ sagt die App, wenn Bilder fehlen, weil sie noch nicht auf diesem Gerät geladen sind.
+- Betrieb: Skripte für eine verschlüsselte Sicherung außer Haus, das Zurückspielen und eine regelmäßige Probe (`docker/backup/`, ADR 0035), Anleitung in `docs/wiederherstellung.md`.
 
 ### Fixes
 
+- „Server aus diesem Gerät wiederherstellen“ lädt auch Bilder sofort wieder hoch. Bisher fehlten sie dem Server und anderen Geräten bis zu einem Tag oder bis zum Neustart der App.
+- Import: „Sicherung wiederherstellen“ hing auf dem Entwicklungsstand vor dem Start fest, weil der Dialog endlos nach Gelöschtem suchte.
 - Import: Ein neuer Stapel landet nicht mehr auf oberster Ebene, wenn sein Elternstapel früher gelöscht wurde.
 
 ## 0.4.0 · 2026-12-27
