@@ -1004,6 +1004,96 @@
     "stats": "Statistik",
     "planning": "Planung"
   },
+  "demo": {
+    "title": "Kartentypen mit Beispielen",
+    "rowHint": "Was es gibt, wofür es taugt und wie es sich anfühlt",
+    "intro": "Tippe auf einen Kartentyp und probiere ihn aus. Dein Lernstand und deine Statistik bleiben dabei unverändert.",
+    "back": "Alle Kartentypen",
+    "unknown": "Diesen Kartentyp gibt es nicht.",
+    "example": "Beispiel zum Ausprobieren",
+    "variant": "Variante",
+    "card": "Karte {{n}} von {{total}}",
+    "cardsFromNote": "Aus dieser einen Eingabe entstehen {{total}} Karten.",
+    "again": "Nochmal ausprobieren",
+    "next": "Nächste Karte",
+    "after": {
+      "pass": "Beim Lernen würde die App dir jetzt „gewusst“ empfehlen. Die Bewertung wählst du selbst.",
+      "fail": "Beim Lernen würde die App dir jetzt „nicht gewusst“ empfehlen. Die Bewertung wählst du selbst.",
+      "none": "Beim Lernen bewertest du jetzt selbst, wie gut du es wusstest."
+    },
+    "goodFor": "Gut geeignet für",
+    "tip": "Tipp",
+    "create": {
+      "title": "Eigene Karte anlegen",
+      "deck": "Stapel",
+      "action": "Karte anlegen",
+      "noDeck": "Dafür brauchst du zuerst einen Stapel.",
+      "toDecks": "Zu den Stapeln"
+    },
+    "more": "Weitere Kartentypen",
+    "types": {
+      "basic": {
+        "short": "Vorne die Frage, hinten die Antwort",
+        "what": "Die klassische Karteikarte. Du liest die Vorderseite, überlegst dir die Antwort und deckst dann auf.",
+        "goodFor": "Vokabeln, Begriffe, Zahlen und kurze Fakten.",
+        "tip": "Mit „Umkehrkarte“ entsteht eine zweite Karte, die in die andere Richtung fragt. Das lohnt sich vor allem bei Vokabeln."
+      },
+      "choice": {
+        "short": "Antworten zum Ankreuzen",
+        "what": "Du wählst aus mehreren Antworten. Nach dem Prüfen siehst du, was richtig war, und auf Wunsch eine Erklärung dazu.",
+        "goodFor": "Die Vorbereitung auf Prüfungen mit Ankreuzfragen und Dinge, die man leicht verwechselt.",
+        "tip": "Schreib auch zu den falschen Antworten eine kurze Erklärung. So lernst du aus Fehlern gleich mit."
+      },
+      "free-text": {
+        "short": "Antwort eintippen und vergleichen",
+        "what": "Du schreibst deine Antwort auf und vergleichst sie mit der Musterlösung. Hinterlegte Stichworte sucht die App in deinem Text.",
+        "goodFor": "Offene Prüfungsfragen, Definitionen und Begründungen.",
+        "tip": "Wähle kurze Stichworte, ein Wortteil genügt. Dein Text wird nicht gespeichert."
+      },
+      "explain": {
+        "short": "Laut erklären, dann vergleichen",
+        "what": "Du erklärst ein Thema laut mit eigenen Worten und vergleichst dich danach mit der Musterlösung. Wenn du magst, nimmst du dich dabei auf.",
+        "goodFor": "Zusammenhänge verstehen und mündliche Prüfungen üben.",
+        "tip": "Stell dir vor, du erklärst es jemandem, der noch nie davon gehört hat. Die Aufnahme wird nie gespeichert."
+      },
+      "image-occlusion": {
+        "short": "Verdeckte Stellen in einem Bild",
+        "what": "Auf einem Bild sind Stellen verdeckt. Beim Erkunden deckst du sie der Reihe nach auf, bei „Eins raten“ fragt jede Karte nach genau einer Stelle.",
+        "goodFor": "Beschriftete Abbildungen, Karten, Schemata und Geräte.",
+        "tip": "Tippe beim Erkunden ein offenes Feld noch einmal an, wenn du es nicht wusstest. Beim nächsten Mal ist es hervorgehoben."
+      },
+      "cloze": {
+        "short": "Fehlende Wörter im Satz ergänzen",
+        "what": "In einem Satz fehlen Wörter, die du ergänzt. Entweder fragt jede Karte nach einer Lücke oder alle Lücken stehen auf einer Karte.",
+        "goodFor": "Merksätze, Regeln, Grenzwerte und Aufzählungen im Zusammenhang.",
+        "tip": "Lass nur das Wichtige weg. Zu viele Lücken machen den Satz unverständlich."
+      },
+      "sequence": {
+        "short": "Schritte in die richtige Reihenfolge bringen",
+        "what": "Die Schritte stehen durcheinander und du sortierst sie. Danach siehst du, welche an der richtigen Stelle stehen.",
+        "goodFor": "Abläufe, Entwicklungen und alles, bei dem die Reihenfolge zählt.",
+        "tip": "Halte jeden Schritt kurz. Lange Abläufe teilst du besser auf mehrere Karten auf."
+      },
+      "table": {
+        "short": "Merkmale zu einem Thema aufdecken",
+        "what": "Zu einem Thema gibt es mehrere Merkmale mit ihren Werten. Du deckst sie einzeln auf oder wirst Zeile für Zeile gefragt.",
+        "goodFor": "Tiere, Länder, Stoffe oder Personen, zu denen du immer dieselben Angaben brauchst.",
+        "tip": "Fällt dir nur eine Zeile schwer, nimm „Eine Karte je Zeile“. Dann wiederholst du nur, was noch nicht sitzt."
+      },
+      "mnemonic": {
+        "short": "Buchstabe für Buchstabe erinnern",
+        "what": "Jeder Buchstabe eines Merkworts steht für etwas. Du deckst die Bedeutungen einzeln auf und markierst, was dir gefehlt hat.",
+        "goodFor": "Abkürzungen, Eselsbrücken und Merksätze.",
+        "tip": "Tippe eine offene Zeile noch einmal an, wenn du sie nicht wusstest."
+      },
+      "match": {
+        "short": "Zusammengehörige Paare finden",
+        "what": "Du verbindest Begriffe mit dem, was zu ihnen gehört. Danach siehst du, welche Paare stimmen.",
+        "goodFor": "Länder und Hauptstädte, Fachwörter und Bedeutungen, Ursachen und Folgen.",
+        "tip": "Vier bis sechs Paare sind ein gutes Maß. Ähnliche Begriffe auf einer Karte schärfen den Blick für Unterschiede."
+      }
+    }
+  },
   "settings": {
     "title": "Einstellungen",
     "storage": "Schutz vor dem Löschen",

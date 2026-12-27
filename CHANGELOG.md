@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ### Features
 
+- Einstellungen: „Kartentypen mit Beispielen“ erklärt jeden Kartentyp und lässt ihn ausprobieren, ohne Lernstand oder Statistik zu ändern. Von dort geht es direkt zu einer eigenen Karte dieses Typs.
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
 
 ## 0.4.0 · 2026-12-27

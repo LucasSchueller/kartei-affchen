@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { canEdit, generateCardsChecked, parseFields, type FieldIssue } from '@kartei/card-types';
-import { Dialog, ICON_NAMES, Icon, type IconName } from '@kartei/ui';
+import { Dialog, Icon } from '@kartei/ui';
 import {
   toKarteiError,
   type KarteiError,
@@ -11,6 +11,7 @@ import {
   type Tier,
 } from '@kartei/core';
 import { SourceRefsEditor } from '../sources/SourceRefsEditor';
+import { typeIcon } from '../card-types/typeIcon';
 import { cardTypeRegistry, viewFor } from '../card-types/registry';
 import { useStore } from '../store/StoreProvider';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
@@ -22,10 +23,6 @@ import { applyLinkChanges, loadDrafts, type LinkDraft } from '../links/draft';
 import { usePageTitle } from '../pageTitle';
 
 const NO_ISSUES: readonly FieldIssue[] = [];
-
-function iconFor(name: string): IconName {
-  return (ICON_NAMES as readonly string[]).includes(name) ? (name as IconName) : 'fileText';
-}
 
 function parseTags(text: string): string[] {
   return [
@@ -261,7 +258,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
       {note && (
         <p className="flex items-center gap-2 text-secondary">
-          <Icon name={iconFor(def.icon)} size={18} />
+          <Icon name={typeIcon(def)} size={18} />
           {t(def.labelKey)}
         </p>
       )}
@@ -365,9 +362,12 @@ export function NewNotePage() {
   const { t } = useTranslation();
   usePageTitle(t('note.newTitle'));
   const { deckId } = useParams({ from: '/decks/$deckId/notes/new' });
+  const { typ } = useSearch({ from: '/decks/$deckId/notes/new' });
   const live = useLive((s) => s.decks.get(deckId), [deckId], { critical: true });
   const types = cardTypeRegistry.list();
-  const [typeId, setTypeId] = useState(() => types[0]?.id ?? '');
+  const [typeId, setTypeId] = useState(
+    () => (types.find((def) => def.id === typ) ?? types[0])?.id ?? '',
+  );
   return (
     <section className="flex flex-col gap-3">
       <Link to="/decks/$deckId" params={{ deckId }} className="ka-link">
@@ -394,7 +394,7 @@ export function NewNotePage() {
             onClick={() => setTypeId(def.id)}
             className={`ka-tab gap-2${def.id === typeId ? ' active' : ''}`}
           >
-            <Icon name={iconFor(def.icon)} size={18} className="shrink-0" />
+            <Icon name={typeIcon(def)} size={18} className="shrink-0" />
             {t(def.labelKey)}
           </button>
         ))}

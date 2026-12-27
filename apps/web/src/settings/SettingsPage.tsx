@@ -41,6 +41,12 @@ export function SettingsPage() {
           title={t('links.kinds.title')}
           hint={t('settings.linkKindsHint')}
         />
+        <NavRow
+          to="/einstellungen/kartentypen"
+          icon="sparkles"
+          title={t('demo.title')}
+          hint={t('demo.rowHint')}
+        />
       </RowGroup>
       <RowGroup title={t('settings.group.app')}>
         <NavRow
