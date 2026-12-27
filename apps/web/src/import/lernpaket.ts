@@ -1,6 +1,6 @@
 import type { CardTypeRegistry } from '@kartei/card-types';
 import type { KarteiStore } from '@kartei/core';
-import { FormatError, readLernpaket, type ImportBundle, type UpdateRule } from '@kartei/format';
+import { FormatError, readLernpaket, type ImportBundle } from '@kartei/format';
 import { ImportFlowError } from './errors';
 import { browserIngestDeps, checkImage, ingestImage, type IngestDeps } from '../media/ingest';
 import type { ImportErrorCode } from './protocol';
@@ -62,14 +62,13 @@ const mimeOfPath = (path: string): string => {
 /**
  * Reads a `.lernpaket` into a bundle. With a `store` its media are stored (verified media
  * unchanged under their id, path media like an upload); without one (the analysis) nothing is
- * written. `update` overrides the rule of the file (`ifNewer` for backups, `always` for shares).
+ * written.
  */
 export async function readLernpaketBundle(
   file: Blob,
   o: {
     store: Pick<KarteiStore, 'media'> | null;
     registry: CardTypeRegistry;
-    update?: UpdateRule;
     fallbackGlossaryName?: string;
     ingestDeps?: IngestDeps;
     signal?: AbortSignal;
@@ -84,7 +83,6 @@ export async function readLernpaketBundle(
   const store = o.store;
   const read = await readLernpaket(bytes, {
     registry: o.registry,
-    ...(o.update ? { update: o.update } : {}),
     ...(o.fallbackGlossaryName ? { fallbackGlossaryName: o.fallbackGlossaryName } : {}),
     ...(o.signal ? { signal: o.signal } : {}),
     ingestPath: async (path: string, data: Uint8Array) => {
