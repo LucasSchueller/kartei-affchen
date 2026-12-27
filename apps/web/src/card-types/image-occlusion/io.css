@@ -101,7 +101,8 @@
 }
 /* First the colours of the stickers, then the picture: nothing shows through or changes. */
 .io-frame[data-ready='false'] .io-stage {
-  opacity: 0;
+  /* Not only transparent: what nobody sees must not open under a tap. */
+  visibility: hidden;
 }
 .io-stage img {
   display: block;

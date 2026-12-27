@@ -158,23 +158,25 @@ export function IoReview({
     );
   }
 
-  const picture = (large: boolean) => (
-    <IoPicture
-      fields={fields}
-      views={views}
-      url={url}
-      ratio={ratio}
-      looks={looks}
-      ready={ready}
-      nameOf={nameOf}
-      onActivate={activate}
-      spotlight={asked ? null : spotlight}
-      onSpotlight={setSpotlight}
-      header={large ? null : header}
-      large={large}
-      onLarge={setLarge}
-    />
-  );
+  const picture = (large: boolean) => {
+    return (
+      <IoPicture
+        fields={fields}
+        views={views}
+        url={url}
+        ratio={ratio}
+        looks={looks}
+        ready={ready}
+        nameOf={nameOf}
+        onActivate={activate}
+        spotlight={asked ? null : spotlight}
+        onSpotlight={setSpotlight}
+        header={large ? null : header}
+        large={large}
+        onLarge={setLarge}
+      />
+    );
+  };
 
   return (
     <div className="io-review flex flex-col gap-3" data-testid="io-review">

@@ -215,7 +215,7 @@ export function IoPicture({
     const x = transform.x + (box.x + box.w / 2) * size.width * transform.scale;
     const top = transform.y + box.y * size.height * transform.scale;
     const bottom = top + height * transform.scale;
-    if (x < 0 || x > frameWidth || bottom < 0 || top > frameHeight) return null;
+    if (x < 0 || bottom < 0 || x > frameWidth || top > frameHeight) return null;
     const right = x > frameWidth / 2;
     const below = frameHeight - bottom >= top;
     const edge = Math.max(8, (right ? frameWidth - x : x) - 48);
@@ -248,12 +248,6 @@ export function IoPicture({
       </div>
     );
   };
-
-  const stageStyle = {
-    transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
-    ...(size.width > 0 ? { width: size.width, height: size.height } : {}),
-    '--io-unzoom': 1 / transform.scale,
-  } as CSSProperties;
 
   const largeLabel = t(
     large
@@ -302,6 +296,12 @@ export function IoPicture({
       </span>
     </div>
   );
+
+  const stageStyle = {
+    transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
+    ...(size.width > 0 ? { width: size.width, height: size.height } : {}),
+    '--io-unzoom': 1 / transform.scale,
+  } as CSSProperties;
 
   return (
     <div className={large ? 'io-picture io-picture--large' : 'io-picture'}>

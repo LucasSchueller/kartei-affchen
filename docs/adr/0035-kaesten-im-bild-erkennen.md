@@ -26,4 +26,4 @@ Die häufigste Bildverdeckung ist ein Behandlungspfad: ein hochkantes Ablaufdiag
 
 - Kästen ohne Füllung auf weißem Grund werden nur gefunden, wenn ihr Rand geschlossen ist und Schrift darin steht. Der Rest geht weiter von Hand.
 - Ein Bild wird beim ersten Anzeigen einmal untersucht. Bis dahin bleibt es verborgen, damit keine Antwort aufblitzt.
-- Erkannte Felder haben keinen Antworttext. Beim Lernen genügt die Schrift im Bild, für die Suche muss er eingetragen sein.
+- Erkannte Felder haben keinen Antworttext. Beim Lernen genügt die Schrift im Bild. Einen eingetragenen Text ersetzt sie nur auf einem erkannten Kasten, denn sonst könnte unter der Maske auch nur eine Ziffer stehen. Für die Suche muss er eingetragen sein.

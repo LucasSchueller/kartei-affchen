@@ -148,6 +148,19 @@ describe('splitLines and groundOf', () => {
     });
   });
 
+  it('takes the first line, too, when it is part of the list', () => {
+    const b = board();
+    b.rect(YELLOW, 50, 100, 200, 90);
+    for (const y of [112, 134, 156]) {
+      b.rect(INK, 60, y + 2, 4, 4);
+      b.text(74, y, 100);
+    }
+    const box = { x: 50 / W, y: 100 / H, w: 200 / W, h: 90 / H };
+    const lines = splitLines(b.pixels, box);
+    expect(lines).toHaveLength(3);
+    expect((lines[0]?.y ?? 1) * H).toBeLessThanOrEqual(112);
+  });
+
   it('does not split a box with one or two lines', () => {
     const b = board();
     b.rect(YELLOW, 50, 100, 200, 60);
@@ -162,6 +175,10 @@ describe('splitLines and groundOf', () => {
     const box = { x: 50 / W, y: 0.25, w: 100 / W, h: 0.1 };
     expect(groundOf(b.pixels, box)?.writing).toBe(false);
     b.text(60, 115, 80);
+    expect(groundOf(b.pixels, box)?.writing).toBe(true);
+    // also with a dark outline right at the edge of the mask
+    b.rect(INK, 50, 100, 100, 2);
+    b.rect(INK, 50, 100, 2, 40);
     expect(groundOf(b.pixels, box)?.writing).toBe(true);
   });
 });

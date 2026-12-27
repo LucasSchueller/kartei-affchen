@@ -140,9 +140,11 @@ export function ioEditorReducer(
     case 'split': {
       const mask = s.fields.masks.find((m) => m.id === a.id);
       if (!mask || a.boxes.length < 2) return s;
+      const alone = !s.fields.masks.some((m) => m.id !== a.id && m.group === mask.group);
       const answers = answersFor(mask.answer, a.boxes.length);
       const parts = a.boxes.map((box, i): Mask => {
-        const rest = withoutGroup(mask);
+        // The group ends, except as the name of the first part: a card may hang on it.
+        const rest = i === 0 && alone ? { ...mask } : withoutGroup(mask);
         delete rest.points;
         delete rest.answer;
         const answer = answers[i];

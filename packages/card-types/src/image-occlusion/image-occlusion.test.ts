@@ -606,8 +606,21 @@ describe('ioEditorReducer', () => {
     expect(masks[0]?.id).toBe('a');
     expect(masks[3]?.id).toBe('b');
     expect(new Set(masks.map((m) => m.id)).size).toBe(4);
-    // each line opens on its own
-    expect(masks.every((m) => m.group === undefined)).toBe(true);
+    // each line opens on its own, and the card of the former field stays
+    expect(subItemsOf(fieldsOf(masks)).map((i) => i.id)).toEqual([
+      'g',
+      masks[1]?.id,
+      masks[2]?.id,
+      'b',
+    ]);
+    const shared = apply(
+      start([
+        { ...rect('a', 0), group: 'g' },
+        { ...rect('b', 0.5), group: 'g' },
+      ]),
+      { type: 'split', id: 'a', boxes },
+    ).fields.masks;
+    expect(shared.map((m) => m.group)).toEqual([undefined, undefined, undefined, 'g']);
     expect(split('Loch und Erde').map((m) => m.answer)).toEqual([
       'Loch und Erde',
       undefined,

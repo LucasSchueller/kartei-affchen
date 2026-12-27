@@ -461,10 +461,12 @@ export interface Ground {
 
 /** The colour below a mask and whether writing stands on it. */
 export function groundOf({ data, width, height }: Pixels, box: Box): Ground | undefined {
-  const x0 = Math.max(0, Math.floor(box.x * width));
-  const y0 = Math.max(0, Math.floor(box.y * height));
-  const x1 = Math.min(width, Math.ceil((box.x + box.w) * width));
-  const y1 = Math.min(height, Math.ceil((box.y + box.h) * height));
+  // A little inside: a mask often ends on the outline of its box, and that is no writing.
+  const inset = Math.min(3, Math.floor(Math.min(box.w * width, box.h * height) / 6));
+  const x0 = Math.max(0, Math.floor(box.x * width) + inset);
+  const y0 = Math.max(0, Math.floor(box.y * height) + inset);
+  const x1 = Math.min(width, Math.ceil((box.x + box.w) * width) - inset);
+  const y1 = Math.min(height, Math.ceil((box.y + box.h) * height) - inset);
   const total = (x1 - x0) * (y1 - y0);
   if (x1 <= x0 || y1 <= y0) return undefined;
   const bins = new Map<number, [number, number, number, number]>();
@@ -513,8 +515,9 @@ export function groundOf({ data, width, height }: Pixels, box: Box): Ground | un
 }
 
 /**
- * Splits a box with several lines into one box per line. The first line (heading) stays free, and
- * so do bullet points in front of a line. Fewer than three lines: nothing to split.
+ * Splits a box with several lines into one box per line. The first line stays free as the heading,
+ * unless it has a bullet point itself. Bullet points stay free, too. Fewer than three lines:
+ * nothing to split.
  */
 export function splitLines(pixels: Pixels, box: Box): Box[] {
   const ground = groundOf(pixels, box);
@@ -542,10 +545,12 @@ export function splitLines(pixels: Pixels, box: Box): Box[] {
   const tall = Math.max(0, ...lines.map((l) => l.bottom - l.top + 1));
   const real = lines.filter((l) => l.bottom - l.top + 1 >= tall * 0.45);
   if (real.length < 3) return [];
-  return real.slice(1).map((line, i) => {
-    const before = real[i] as { bottom: number };
-    const after = real[i + 2];
-    const top = Math.ceil((before.bottom + line.top) / 2);
+  const first = real[0] as { top: number; bottom: number };
+  const skip = afterBullet(ink, x0, x1, first.top, first.bottom) > x0 ? 0 : 1;
+  return real.slice(skip).map((line, i) => {
+    const before = real[i + skip - 1];
+    const after = real[i + skip + 1];
+    const top = before ? Math.ceil((before.bottom + line.top) / 2) : Math.max(y0, line.top - 3);
     const bottom = after ? Math.ceil((line.bottom + after.top) / 2) : Math.min(y1, line.bottom + 3);
     const start = afterBullet(ink, x0, x1, line.top, line.bottom);
     return {

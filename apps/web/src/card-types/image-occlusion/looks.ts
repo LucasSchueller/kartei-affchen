@@ -79,7 +79,10 @@ export function usePicture(url: string | undefined): Picture | null | undefined 
 export interface Look {
   /** Colour of the sticker; missing = the sticker colour of the app. */
   color?: string;
-  /** The picture itself shows the answer once the sticker is off. */
+  /**
+   * The picture itself shows the answer once the sticker is off. With an answer text that is only
+   * sure on a box of a flow chart; elsewhere the writing may be a number next to a drawing.
+   */
   writing: boolean;
 }
 
@@ -91,7 +94,8 @@ export function looksOf(fields: IoFields, picture: Picture | null): Map<string, 
       // A mask much larger than the box hides more than the box.
       const onBox = box && mask.w * mask.h <= box.w * box.h * 1.4 ? box : undefined;
       const color = mask.color ?? fields.style?.color ?? onBox?.color;
-      const writing = picture ? (groundOf(picture.pixels, mask)?.writing ?? false) : false;
+      const sure = onBox !== undefined || (mask.answer ?? '').trim() === '';
+      const writing = picture && sure ? (groundOf(picture.pixels, mask)?.writing ?? false) : false;
       return [mask.id, { writing, ...(color === undefined ? {} : { color }) }];
     }),
   );

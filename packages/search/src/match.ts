@@ -42,7 +42,7 @@ function readable(text: string): string {
   return stripHighlights(text)
     .replace(MEDIA_OR_ID, ' ')
     .replace(/!\[([^\]]*)\]\(\s*\)/g, '$1')
-    .replace(/^[ \t]*(?:[-*+]|#{1,6}|>)[ \t]+/gm, '')
+    .replace(/^[ \t]*(?:[-*+]|#{1,6})[ \t]+/gm, '')
     .replace(/\*\*/g, '')
     .replace(/\s+/g, ' ')
     .trim();
