@@ -60,7 +60,9 @@ export function ignoreSkippedTransitions(doc: Document = document): void {
   const start = doc.startViewTransition.bind(doc);
   doc.startViewTransition = (...args) => {
     const transition = start(...args);
-    transition.ready.catch((err: unknown) => logger.debug('page transition skipped', { err }));
+    transition.ready.catch((err: unknown) =>
+      logger.debug('page transition skipped', { reason: String(err) }),
+    );
     return transition;
   };
 }
