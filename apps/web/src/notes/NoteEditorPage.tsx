@@ -505,7 +505,7 @@ function NoteForm({ deckId, origin, note, typeId }: FormProps) {
       {preview && <DraftPreview entries={preview} onClose={() => setPreview(null)} />}
       <div aria-hidden="true" className="h-16" />
       <div className="ka-dock">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <OriginLink origin={origin} className="ka-btn ka-btn--secondary px-3 sm:px-5">
             <Icon name="close" size={20} className="sm:hidden" />
             {/* Icon only on phones, so all three fit in one row. */}

@@ -87,4 +87,9 @@ test('the text size of the browser changes the text of the app', async ({ page }
   await page.addStyleTag({ content: 'html { font-size: 150% }' });
   expect(await sizes()).toEqual(before.map((n) => n * 1.5));
   expect(await overflow(page)).toBe(0);
+
+  await openNewNote(page, deckId, 'Basis');
+  await page.addStyleTag({ content: 'html { font-size: 150% }' });
+  const save = await page.getByRole('button', { name: 'Speichern' }).boundingBox();
+  expect(save!.width).toBeGreaterThan(save!.height);
 });

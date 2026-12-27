@@ -767,7 +767,8 @@
     background: transparent;
     color: var(--ka-text-secondary);
     font: inherit;
-    font-size: 0.6875rem;
+    /* The bar has a fixed height and four columns: larger labels would not fit. */
+    font-size: 11px;
     font-weight: 500;
     text-decoration: none;
   }
@@ -776,6 +777,10 @@
     color: var(--ka-on-primary);
   }
 
+  /* With large text the buttons wrap to a new row instead of breaking inside a word. */
+  .ka-dock .ka-btn {
+    overflow-wrap: break-word;
+  }
   /* Study focus mode: action dock fixed at the bottom, inside the safe area */
   .ka-dock {
     position: fixed;
