@@ -1,6 +1,6 @@
 # Stapel erstellen · Anleitung für Agenten
 
-Fassung 1.2 · 27.12.2026 · gilt für App-Version 0.4.0, Format `lernpaket` Version 1 und alle Kartentypen in Version 1
+Fassung 1.4 · 27.12.2026 · gilt für App-Version 0.5.0, Format `lernpaket` Version 1 und alle Kartentypen in Version 1
 
 Diese Anleitung richtet sich an Agenten, die Lernstapel für Kartei-Äffchen erzeugen. Sie reicht ohne Zugriff auf das Repo aus. Einzelheiten zum Import stehen in [lernpaket.md](lernpaket.md), das maschinenlesbare Schema in [lernpaket-v1.schema.json](lernpaket-v1.schema.json).
 
@@ -25,6 +25,7 @@ Ist beim Auftrag etwas unklar, kläre vorher Thema und Umfang, erlaubte Quellen 
   "kind": "share",
   "createdBy": "stapel-agent",
   "createdAt": "2026-12-27T12:00:00.000Z",
+  "packageId": "botanik-grundlagen",
   "packageVersion": "1.0.0"
 }
 ```
@@ -63,8 +64,9 @@ Beide Dateien sind UTF-8 und liegen direkt auf der obersten Ebene des ZIP, nicht
 | Kartenbrowser, CSV-Import | 0.3.0 |
 | Farbige Markierungen wie `:rot[Text]` | 0.4.0 |
 | Beim Import einen Stapel überschreiben | 0.4.0 |
+| Neue Fassung abgleichen, `packageId` und `packageVersion` werden ausgewertet | 0.5.0 |
 
-Die laufende Version steht unter `https://kartei.amoplex.de/gesund` im Feld `version`. Ab 0.4.0 steht alles aus dieser Anleitung zur Verfügung. Nutzt der Empfänger eine ältere App, etwa ein Gerät ohne Update, gilt die Tabelle. Version 0.2.0 nimmt Notizen der vier neueren Typen an, legt aber keine Karten dafür an. Nach dem Update muss dieselbe Datei noch einmal importiert werden.
+Die laufende Version steht unter `https://kartei.amoplex.de/gesund` im Feld `version`. Ab 0.5.0 steht alles aus dieser Anleitung zur Verfügung. Nutzt der Empfänger eine ältere App, etwa ein Gerät ohne Update, gilt die Tabelle. Version 0.2.0 nimmt Notizen der vier neueren Typen an, legt aber keine Karten dafür an. Nach dem Update muss dieselbe Datei noch einmal importiert werden.
 
 ## 4. Aufbau von `content.json`
 
@@ -499,15 +501,22 @@ Ein falscher Wert macht das ganze Paket ungültig. `dailyMinutes` und `fsrsParam
 
 ## 10. Versionierung
 
-Fünf Angaben klingen ähnlich, bedeuten aber Verschiedenes.
+Sechs Angaben klingen ähnlich, bedeuten aber Verschiedenes.
 
 | Angabe | Wo | Wert und Zweck |
 | --- | --- | --- |
 | Formatversion | `version` im Manifest | immer die Zahl 1. Steigt nur, wenn sich das Dateiformat unverträglich ändert. Eine höhere Zahl als die App kennt wird abgelehnt. |
 | Typversion | `typeVersion` je Notiz | immer 1. Schreib sie hin, sonst nimmt eine spätere App ihre dann neueste Version an. |
-| Paketversion | `packageVersion` im Manifest und im Dateinamen | deine eigene Zählung für den Inhalt. Die App wertet sie nicht aus und zeigt sie nicht an. |
+| Paketkennung | `packageId` im Manifest | benennt das Paket über alle Fassungen hinweg, 1 bis 200 Zeichen, zum Beispiel `botanik-grundlagen`. Einmal vergeben, bleibt sie für immer gleich. |
+| Paketversion | `packageVersion` im Manifest und im Dateinamen | deine eigene Zählung für den Inhalt. Ab 0.5.0 zeigt die App sie an und erkennt daran, welche Fassung neuer ist. Ältere Apps übergehen sie. |
 | Quellenstand | `version` an der Quelle | Ausgabe oder Datum des Werks, etwa `2025-04-30` |
 | Änderungszeit | `updatedAt` je Datensatz | Zeitpunkt deiner letzten Änderung, UTC im Format `2026-12-27T12:00:00.000Z` |
+
+### Paket wiedererkennen
+
+Die App merkt sich zu jedem Paket, welche Fassung zuletzt importiert wurde. Sie findet es über `packageId`. Fehlt die Angabe, gilt die ID des obersten Stapels. Gib neuen Paketen immer eine `packageId`. Ein Paket ohne darfst du nachträglich damit versehen, solange die ID des obersten Stapels gleich bleibt.
+
+Ob eine Datei neuer ist, entscheidet zuerst `packageVersion`, Stelle für Stelle als Zahl verglichen (1.10.0 ist neuer als 1.9.0). Bei gleicher oder fehlender Version entscheidet `createdAt` aus dem Manifest. Setze beides bei jeder Auslieferung neu.
 
 ### Paketversion zählen
 
@@ -521,13 +530,13 @@ Nenne die Datei `thema-1.2.0.lernpaket` und führe daneben eine `CHANGELOG.md`.
 
 Geh immer von der letzten ausgelieferten Fassung aus und liefere das vollständige Paket, nicht nur die Änderungen. Behalte alle IDs. Setze `updatedAt` nur bei geänderten Datensätzen neu. Vergleiche mit `--vorher` (Abschnitt 11).
 
-Beim erneuten Import gilt normalerweise die Datei. Schaltet der Lernende „Lokale Änderungen behalten“ ein, gewinnt eine Notiz der Datei nur, wenn ihr `updatedAt` neuer ist als die lokale Fassung. Ohne `updatedAt` würde sie dann nie aktualisiert.
+Ab 0.5.0 gleicht die App die neue Fassung mit dem ab, was beim Lernenden liegt. Vor dem Import zeigt sie, welche Notizen neu, geändert, auf beiden Seiten geändert oder entfallen sind, und jede Notiz alt gegen neu. Der Lernende entscheidet je Gruppe. Hat er eine Stelle selbst geändert, bleibt seine Fassung, solange er nichts anderes wählt. Anmerkungen, Markierungen und Lernstand bleiben immer. Bis 0.4.0 gewann die Datei, mit „Lokale Änderungen behalten“ nur bei neuerem `updatedAt`. Setze `updatedAt` deshalb weiterhin.
 
-Ab 0.4.0 wählt der Lernende beim Import zwischen „Hinzufügen“ (Standard) und „Einen Stapel überschreiben“. Die Tabelle gilt für „Hinzufügen“. Beim Überschreiben enthält der gewählte Stapel danach genau das, was in der Datei steht. Wiedererkannte Notizen behalten ihren Lernstand.
+Der Lernende wählt beim Import zwischen „Hinzufügen“ (Standard) und „Einen Stapel überschreiben“ (ab 0.4.0). Die Tabelle gilt für „Hinzufügen“ ab 0.5.0 mit den Vorgaben. Beim Überschreiben enthält der gewählte Stapel danach genau das, was in der Datei steht. Wiedererkannte Notizen behalten ihren Lernstand.
 
 | Änderung | Folge beim Lernenden |
 | --- | --- |
-| Text, Tags, Ebene, Quellen, Zusatz | wird übernommen, Lernstand bleibt |
+| Text, Tags, Ebene, Quellen, Zusatz | wird übernommen, Lernstand bleibt. Was der Lernende selbst geändert hat, bleibt bei ihm. |
 | Antworten, Schritte oder Paare ergänzen oder umsortieren | Lernstand bleibt |
 | neue Lückennummer, neue Zeile bei `perRow`, `reverse` einschalten | neue Karte, die übrigen behalten ihren Stand |
 | Lückennummer, Zeile oder Maskenfeld entfernen | diese Karte entfällt. Kehrt dieselbe Nummer oder ID zurück, kommt auch der Lernstand zurück. |
@@ -535,12 +544,12 @@ Ab 0.4.0 wählt der Lernende beim Import zwischen „Hinzufügen“ (Standard) u
 | `mode` wechseln oder Masken neu gruppieren | andere Karten, Lernstand beginnt neu |
 | `type` ändern | verboten. Lege eine neue Notiz mit neuer ID an. |
 | ID ändern | die Notiz ist doppelt vorhanden, alte und neue |
-| Notiz aus der Datei streichen | sie bleibt beim Lernenden. Nur „Einen Stapel überschreiben“ entfernt sie. |
+| Notiz aus der Datei streichen | die App zeigt sie als entfallen. Sie bleibt, außer der Lernende wählt „Aus dem Stapel entfernen“. Bis 0.4.0 entfernt sie nur „Einen Stapel überschreiben“. |
 | `deckId` oder `parentId` ändern | wirkt nur bei neuen Notizen und Stapeln, vorhandene bleiben, wo sie sind. Beim Überschreiben wandern die Notizen mit. |
-| `name`, `color`, `icon`, `settings` am Stapel | werden ersetzt. Fehlt etwas in der neuen Datei, wird es auch lokal entfernt. Beim Überschreiben fragt die App, ob die bisherigen Einstellungen bleiben, und Fehlendes bleibt immer. |
-| Lernender hat die Notiz gelöscht | sie bleibt gelöscht. Beim Überschreiben kommt sie zurück. Nach 0.4.0 bietet der Import das Zurückholen auch beim Hinzufügen an. |
+| `name`, `color`, `icon`, `settings` am Stapel | werden ersetzt, sofern der Lernende sie nicht selbst geändert hat. Fehlt etwas in der neuen Datei, wird es dann auch lokal entfernt. Beim Überschreiben fragt die App, ob die bisherigen Einstellungen bleiben, und Fehlendes bleibt immer. |
+| Lernender hat die Notiz gelöscht | sie bleibt gelöscht. Beim Überschreiben kommt sie zurück. Ab 0.5.0 bietet der Import das Zurückholen auch beim Hinzufügen an. |
 
-Soll eine Notiz verschwinden, streiche sie aus der Datei und empfiehl bei der Übergabe „Einen Stapel überschreiben“. Fügt der Lernende lieber hinzu oder nutzt er eine ältere App, lass sie im Paket, gib ihr den Tag `veraltet` und nenne sie bei der Übergabe. Der Lernende findet sie im Kartenbrowser („Alle Karten“) mit `tag:veraltet` und kann sie dort gesammelt löschen.
+Soll eine Notiz verschwinden, streiche sie aus der Datei und nenne sie bei der Übergabe. Der Lernende wählt dann beim Import „Aus dem Stapel entfernen“. Nutzt er eine App vor 0.5.0, empfiehl „Einen Stapel überschreiben“ oder lass sie im Paket, gib ihr den Tag `veraltet` und nenne sie bei der Übergabe. Der Lernende findet sie im Kartenbrowser („Alle Karten“) mit `tag:veraltet` und kann sie dort gesammelt löschen.
 
 ## 11. Bauen und prüfen
 
@@ -686,12 +695,27 @@ def check_note(n, decks, sources, shorts, notes, files):
         warnings.append(f"{at}: updatedAt fehlt")
 
 
+def number(version):
+    return [int(x) for x in re.findall(r"\d+", str(version or "").split("-")[0])]
+
+
+def compare_manifest(old, new, old_decks, decks):
+    if old.get("packageId") and new.get("packageId") != old["packageId"]:
+        errors.append("Manifest: packageId geändert, die App erkennt das Paket nicht wieder")
+    if number(new.get("packageVersion")) <= number(old.get("packageVersion")):
+        warnings.append("Manifest: packageVersion ist nicht höher als vorher")
+    if not old.get("packageId"):
+        for d in old_decks:
+            if not d.get("parentId") and d["id"] not in decks:
+                errors.append(f"Oberster Stapel {d['id']} fehlt, daran erkennt die App das Paket")
+
+
 def compare(old, new):
     now = {n["id"]: n for n in new.get("notes", [])}
     for o in old.get("notes", []):
         n = now.get(o["id"])
         if not n:
-            errors.append(f"Notiz {o['id']} fehlt gegenüber vorher (behalten und mit veraltet taggen)")
+            warnings.append(f"Notiz {o['id']} entfällt (Absicht? Apps vor 0.5.0 behalten sie)")
         elif n["type"] != o["type"]:
             errors.append(f"Notiz {o['id']}: Typ geändert")
         elif n.get("externalId") != o.get("externalId"):
@@ -719,6 +743,8 @@ def main():
         errors.append("Manifest: format oder version falsch")
     if manifest.get("kind", "share") != "share" or manifest.get("includesProgress"):
         errors.append("Manifest: nur kind share ohne Lernstand")
+    if not manifest.get("packageId"):
+        warnings.append("Manifest: packageId fehlt")
     for x in files:
         if not x.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")):
             errors.append(f"{x}: Dateityp nicht erlaubt")
@@ -746,7 +772,10 @@ def main():
         check_note(n, decks, sources, shorts, notes, files)
     if a.vorher and not errors:
         with zipfile.ZipFile(a.vorher) as z:
-            compare(json.loads(z.read("content.json")), content)
+            before = json.loads(z.read("content.json"))
+            compare_manifest(json.loads(z.read("manifest.json")), manifest,
+                             before.get("decks", []), decks)
+            compare(before, content)
     for w in warnings:
         print("WARNUNG", w)
     for e in errors:
@@ -804,6 +833,7 @@ Liefere die Datei `.lernpaket`, die `CHANGELOG.md` und eine kurze Nachricht. Sie
 
 | Fassung | Datum | Änderung |
 | --- | --- | --- |
+| 1.4 | 27.12.2026 | Stand App 0.5.0, neue Fassungen werden abgeglichen, `packageId` und `packageVersion` haben eine Wirkung, Skript prüft beide |
 | 1.2 | 27.12.2026 | Stand App 0.4.0, farbige Markierungen, Stapel beim Import überschreiben |
 | 1.1 | 27.12.2026 | Stand App 0.3.0, Stapelsymbole aus den Icon-Paketen, neuer Weg zum Import, Skript prüft Symbole |
 | 1.0 | 27.12.2026 | Erste Fassung für Format 1 mit zehn Kartentypen |

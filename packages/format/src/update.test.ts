@@ -316,9 +316,7 @@ describe('what the app remembers', () => {
       ))
         parts.push(c);
       const { unzipSync } = await import('fflate');
-      const files = unzipSync(
-        new Uint8Array(await new Blob(parts as Uint8Array<ArrayBuffer>[]).arrayBuffer()),
-      );
+      const files = unzipSync(new Uint8Array(await new Blob(parts).arrayBuffer()));
       return new TextDecoder().decode(files['content.json']);
     };
     expect(await text('share')).not.toMatch(/"packages"|"base"/);

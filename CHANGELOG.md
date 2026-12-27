@@ -8,9 +8,13 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
 - Import: Der Dialog zeigt vorher, was wegen früheren Löschens fehlen würde, und holt es auf Wunsch zurück, mit altem Lernstand oder als neue Karten (ADR 0028).
+- Import: Eine neue Fassung eines Lernpakets wird mit dem eigenen Stapel abgeglichen. Der Dialog zeigt vorher, was neu, geändert, auf beiden Seiten geändert oder entfallen ist, jede Notiz alt gegen neu, mit einer Entscheidung je Gruppe. Eigene Änderungen bleiben (ADR 0032).
+- Beispielstapel: Die App sagt auf der Startseite und auf der Import-Seite, wenn es eine neue Fassung gibt.
+- Lernpaket: `packageId` und `packageVersion` im Manifest benennen Paket und Fassung. Ältere Dateien funktionieren weiter.
 
 ### Fehlerbehebungen
 
+- Sync: Was der Server nach 90 Tagen endgültig entfernt hat, erreicht nach einem erneuten Import wieder alle Geräte (ADR 0033).
 - Import: Ein neuer Stapel landet nicht mehr auf oberster Ebene, wenn sein Elternstapel früher gelöscht wurde.
 
 ## 0.4.0 · 2026-12-27

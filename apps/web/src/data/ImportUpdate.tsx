@@ -105,6 +105,13 @@ export function ImportUpdate({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contents, offer, decks, store]);
 
+  function choose<G extends Group>(group: G, value: UpdateChoices[G]) {
+    const next = { ...choices, [group]: value };
+    chosen.current = next;
+    setChoices(next);
+    onChange(next, true);
+  }
+
   if (preview === null)
     return (
       <p role="status" className="text-sm text-muted">
@@ -119,17 +126,10 @@ export function ImportUpdate({
     );
   if (!preview.known) return null;
 
-  function choose<G extends Group>(group: G, value: UpdateChoices[G]) {
-    const next = { ...choices, [group]: value };
-    chosen.current = next;
-    setChoices(next);
-    onChange(next, true);
-  }
-
   const here = preview.here && releaseName(t, preview.here);
   const file = releaseName(t, preview.file);
   const groups = GROUPS.map((group) => ({ group, notes: notesOf(preview, group) })).filter(
-    (g) => g.notes.length > 0,
+    (g) => g.notes.length !== 0,
   );
   return (
     <section
@@ -196,7 +196,7 @@ function GroupHint({ group, preview }: { group: Group; preview: UpdatePreview })
       </p>
     );
   const learned = preview.dropped.reduce((n, d) => n + d.learned, 0);
-  if (group === 'dropped' && learned > 0)
+  if (group === 'dropped' && learned !== 0)
     return (
       <p className="text-sm text-muted">{t('import.update.dropped.learned', { count: learned })}</p>
     );
@@ -219,7 +219,7 @@ function Notes({ group, notes }: { group: Group; notes: readonly ComparedNote[] 
               <NoteChange note={n} />
             </li>
           ))}
-          {notes.length > shown && (
+          {shown < notes.length && (
             <li>
               <button
                 type="button"

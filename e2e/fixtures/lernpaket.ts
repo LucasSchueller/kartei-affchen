@@ -109,3 +109,33 @@ export function pathImagePackage(png: Buffer): Buffer {
     'media/pflanze.png': png,
   });
 }
+
+/** One version of a package with several notes in two decks (ADR 0032). Made-up contents. */
+export function versionedPackage(
+  packageVersion: string,
+  notes: { id: string; front: string; back: string; tags?: string[] }[],
+): Buffer {
+  return zip({
+    'manifest.json': JSON.stringify({
+      format: 'lernpaket',
+      version: 1,
+      kind: 'share',
+      createdBy: 'e2e',
+      packageId: 'e2e/pflanzen',
+      packageVersion,
+    }),
+    'content.json': JSON.stringify({
+      decks: [
+        { id: 'd-pflanzen', name: 'Pflanzenkunde' },
+        { id: 'd-blatt', name: 'Blätter', parentId: 'd-pflanzen' },
+      ],
+      notes: notes.map(({ id, front, back, tags = [] }) => ({
+        id,
+        deckId: 'd-blatt',
+        type: 'basic',
+        fields: { front, back },
+        tags,
+      })),
+    }),
+  });
+}

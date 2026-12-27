@@ -222,6 +222,6 @@ Aufgaben: Capacitor-Hülle, natives SQLite hinter der Repository-Schnittstelle, 
 
 ## M10 · Teilen und Ausbau (v1.0)
 
-Vorgezogen (2026-12-25): CrowdAnki, Probeklausur, Netzansicht der Verknüpfungen, einzelne Stapel als Datei teilen.
+Vorgezogen (2026-12-25): CrowdAnki, Probeklausur, Netzansicht der Verknüpfungen, einzelne Stapel als Datei teilen. Der Abgleich neuer Fassungen mit eigenen Änderungen ist umgesetzt (ADR 0032), er ist die Grundlage für Abo-Stapel.
 
-Aufgaben: Abo-Stapel mit Aktualisierung, CrowdAnki-Import und -Export, Probeklausur, Lernplan-Ansicht, Netzansicht der Verknüpfungen, optionale KI-Module.
+Aufgaben: Abo-Stapel (Veröffentlichen und Einladen), CrowdAnki-Import und -Export, Probeklausur, Lernplan-Ansicht, Netzansicht der Verknüpfungen, optionale KI-Module.

@@ -111,13 +111,15 @@ function Cards({ before, after }: { before: Note | undefined; after: NoteInput |
     (k) => old.get(k) !== next.get(k),
   );
   // masks and modes are no text
-  if (keys.length === 0) return <p className="text-sm">{t('import.update.sameText')}</p>;
+  if (keys.length === 0) {
+    return <p className="text-sm">{t('import.update.sameText')}</p>;
+  }
   return (
     <>
       {keys.slice(0, MAX_CARDS).map((k) => (
         <Sides key={k} before={old.get(k)} after={next.get(k)} />
       ))}
-      {keys.length > MAX_CARDS && (
+      {MAX_CARDS < keys.length && (
         <p className="text-sm text-muted">
           {t('import.update.moreCards', { count: keys.length - MAX_CARDS })}
         </p>

@@ -100,7 +100,7 @@ async function withDeck(version: string | null) {
   const store = createMemoryStore();
   const deck = await store.decks.create({ parentId: null, name: 'Erste Hilfe' });
   const packages = { [deck.id]: { version, importedAt: '2030-01-01T00:00:00.000Z' } };
-  if (version !== null) await store.importWriter.commit({ decks: [{ ...deck, packages } as Deck] });
+  if (version !== null) await store.importWriter.commit({ decks: [{ ...deck, packages }] });
   const example: Example = {
     ...LIST.examples[0]!,
     packageKey: deck.id,
