@@ -19,6 +19,7 @@
     "@fontsource-variable/lexend": "^5.3.0",
     "@kartei/anki": "workspace:*",
     "@kartei/card-types": "workspace:*",
+    "@kartei/connector": "workspace:*",
     "@kartei/content": "workspace:*",
     "@kartei/core": "workspace:*",
     "@kartei/csv": "workspace:*",

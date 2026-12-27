@@ -120,6 +120,16 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     app.all('/api/admin/*', (c) => c.json({ error: 'auth_unconfigured' }, 503));
   }
 
+  // Machine endpoints of the connector: when it is off, a clear 404 instead of the web app.
+  for (const path of [
+    '/mcp',
+    '/oauth/*',
+    '/.well-known/oauth-protected-resource/*',
+    '/.well-known/oauth-authorization-server/*',
+  ]) {
+    app.all(path, (c) => c.json({ error: 'not_found' }, 404));
+  }
+
   app.all('/api', (c) => c.json({ error: 'not_found' }, 404));
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
 

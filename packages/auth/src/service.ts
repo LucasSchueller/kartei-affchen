@@ -14,6 +14,11 @@ import {
 import { ipRateKey } from './limits/ip.js';
 import { RULES } from './limits/rules.js';
 import { createAuthLimiter, type AuthLimiter } from './limits/store.js';
+import {
+  createConnectorService,
+  type AuthorizeParams,
+  type ConnectorService,
+} from './connector/service.js';
 import { invitationContext, linkSink } from './context.js';
 import { createAccountDeletion } from './account-deletion.js';
 import {
@@ -272,6 +277,17 @@ export interface AuthService {
   /** Cleanup and media removal for deleted accounts; safe to call from several instances. */
   maintenance(): Promise<MaintenanceReport>;
   limiter: AuthLimiter;
+  /** Connector for Claude (ADR 0026): connections, codes and tokens. */
+  connector: ConnectorService;
+  /**
+   * Consent of the signed-in user: issues a code and returns where the browser goes next. Needs a
+   * fresh session (`REAUTH_REQUIRED`), so a stolen cookie alone cannot create a lasting access.
+   */
+  connectorApprove(
+    params: AuthorizeParams,
+    scopes: readonly string[],
+    meta: RequestMeta,
+  ): Promise<AuthResult<{ redirectTo: string }>>;
 }
 
 const fail = (
@@ -345,6 +361,7 @@ export function createAuth(o: AuthOptions): AuthService {
         ? ({ email, link }: { email: string; link: string }) =>
             mailer.send({ to: email, ...resetMail(link) })
         : null;
+  const connector = createConnectorService({ db, baseUrl: o.baseUrl, now, log });
   const invitations = createInvitationStore({ db, now });
   const deletion = createAccountDeletion({
     db,
@@ -374,6 +391,7 @@ export function createAuth(o: AuthOptions): AuthService {
     onPasswordReset: async (user) => {
       await limiter.reset(user.email);
       await dropResetTokens(user.id);
+      await connector.disconnectAll(user.id);
     },
   });
 
@@ -640,6 +658,7 @@ export function createAuth(o: AuthOptions): AuthService {
       if (!user) return false;
       log.info('admin.revoke_sessions', { actorId, targetId: user.id });
       await db.delete(schema.authSession).where(eq(schema.authSession.userId, user.id));
+      await connector.disconnectAll(user.id);
       return true;
     },
 
@@ -724,6 +743,7 @@ export function createAuth(o: AuthOptions): AuthService {
             < ${cutoff.toISOString()}::timestamptz`,
       )
       .returning({ id: schema.authInvitation.id });
+    await connector.purge(db);
     return {
       sessions: sessions.length,
       verifications: verifications.length,
@@ -735,6 +755,20 @@ export function createAuth(o: AuthOptions): AuthService {
 
   const service: AuthService = {
     limiter,
+    connector,
+
+    connectorApprove(params, scopes, meta) {
+      return guarded(async () => {
+        const me = await currentSession(meta);
+        if (!me) return fail(401, 'unauthorized');
+        const checked = connector.check(params);
+        if (!checked.ok) return fail(422, 'validation');
+        if (!(await isFresh(me.sessionId))) return fail(403, 'REAUTH_REQUIRED');
+        const redirectTo = await connector.approve(me.user.id, checked.request, scopes);
+        return redirectTo === null ? fail(422, 'validation') : ok({ redirectTo }, me.setCookie);
+      });
+    },
+
     admin,
     googleEnabled: google !== null,
 
@@ -1073,6 +1107,7 @@ export function createAuth(o: AuthOptions): AuthService {
       return guarded(async () => {
         const me = await currentSession(meta);
         if (!me) return fail(401, 'unauthorized');
+        await connector.disconnectAll(me.user.id);
         if (!includeCurrent) {
           await db
             .delete(schema.authSession)
@@ -1111,6 +1146,7 @@ export function createAuth(o: AuthOptions): AuthService {
           });
           await limiter.reset(me.user.email);
           await dropResetTokens(me.user.id);
+          await connector.disconnectAll(me.user.id);
           return ok(null, res.headers.getSetCookie());
         } catch (err) {
           if (isApiError(err) && codeOf(err) === 'INVALID_PASSWORD') {

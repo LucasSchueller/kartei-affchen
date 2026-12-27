@@ -6,6 +6,7 @@ import { createApp } from './app.js';
 import { adminRoutes } from './admin/routes.js';
 import { createAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
+import { connectorRoutes } from './connector/routes.js';
 import { legalRoutes } from './legal.js';
 import { migrationLogger, silentLogger } from './logging.js';
 import { cleanupUnusedMedia, expireStaleUploads } from './media/cleanup.js';
@@ -95,6 +96,7 @@ export async function startServer(
         createAuthRoutes(auth, {
           registrationMode: config.registrationMode,
           mail: config.smtpUrl !== undefined,
+          connector: config.connectorEnabled,
         }),
       );
       a.route('/', adminRoutes(auth));
@@ -108,6 +110,17 @@ export async function startServer(
           log: log.child({ scope: 'media' }),
         }),
       );
+      if (config.connectorEnabled && authConfig !== null) {
+        a.route(
+          '/',
+          connectorRoutes(auth, {
+            db,
+            baseUrl: authConfig.baseUrl,
+            version: config.appVersion,
+            log: log.child({ scope: 'connector' }),
+          }),
+        );
+      }
     },
     ...(options.databaseTimeoutMs === undefined
       ? {}
