@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -90,6 +90,59 @@ describe('decks page', () => {
     const decks = await store.decks.list();
     const anatomie = decks.find((d) => d.name === 'Anatomie')!;
     expect(decks.find((d) => d.name === 'Herz')!.parentId).toBe(anatomie.id);
+  });
+
+  it('collapses sub-decks on every level, also after coming back', async () => {
+    const a = await store.decks.create({ parentId: null, name: 'A' });
+    const a1 = await store.decks.create({ parentId: a.id, name: 'A1' });
+    await store.decks.create({ parentId: a1.id, name: 'A1a' });
+    await store.decks.create({ parentId: null, name: 'B' });
+    const user = userEvent.setup();
+    const { router } = await renderApp('/decks');
+    await screen.findByRole('link', { name: 'A1a' });
+    const toggle = (name: string) =>
+      screen.getByRole('button', { name: `Unterstapel von ${name}` });
+    expect(screen.queryByRole('button', { name: 'Unterstapel von B' })).toBeNull();
+
+    await user.click(toggle('A1'));
+    expect(names()).toEqual(['A', 'A1', 'B']);
+    await user.click(toggle('A'));
+    expect(names()).toEqual(['A', 'B']);
+    expect(toggle('A')).toHaveAttribute('aria-expanded', 'false');
+
+    await act(() => router.navigate({ to: '/daten' }));
+    await waitFor(() => expect(screen.queryByTestId('deck-tree')).toBeNull());
+    await act(() => router.navigate({ to: '/decks' }));
+    await screen.findByRole('link', { name: 'A' });
+    expect(names()).toEqual(['A', 'B']);
+
+    // The inner deck keeps its own state.
+    await user.click(toggle('A'));
+    expect(names()).toEqual(['A', 'A1', 'B']);
+  });
+
+  it('expands a collapsed deck when a deck is moved or created inside it', async () => {
+    const a = await store.decks.create({ parentId: null, name: 'A' });
+    await store.decks.create({ parentId: a.id, name: 'A1' });
+    await store.decks.create({ parentId: null, name: 'B' });
+    const user = userEvent.setup();
+    await renderApp('/decks');
+    await screen.findByRole('link', { name: 'A1' });
+    const toggle = () => screen.getByRole('button', { name: 'Unterstapel von A' });
+    await user.click(toggle());
+    await editMode(user);
+
+    await user.click((await options(user, 'B')).getByRole('button', { name: 'Einrücken' }));
+    await waitFor(() => expect(names()).toEqual(['A', 'A1', 'B']));
+
+    await user.click(toggle());
+    await user.click(
+      (await options(user, 'A')).getByRole('button', { name: 'Unterstapel anlegen' }),
+    );
+    await user.type(screen.getByLabelText('Name'), 'C');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByRole('link', { name: 'C' });
+    expect(names()).toEqual(['A', 'A1', 'B', 'C']);
   });
 
   it('renames and colors a deck with a color of its own', async () => {

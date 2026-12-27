@@ -16,6 +16,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Ruhigere Stapelansicht: Der Rückweg ist auf allen Unterseiten ein Pfeil neben dem App-Namen, ein Tipp auf das Stapelsymbol ändert Name, Farbe und Symbol, Sortieren ist ein Symbol neben den Reitern.
 - Neuer Karten-Editor für alle Kartentypen: Du schreibst direkt auf der Karte. Werkzeuge erscheinen nur beim Schreiben, alles Weitere liegt hinter „Mehr“. Vor dem Verlassen fragt er nach, wenn etwas ungespeichert ist (ADR 0036).
 - Bildverdeckung für Behandlungspfade: Felder liegen als Sticker in Form und Farbe des Kastens auf dem Bild, kleine Schrift erscheint vergrößert, dazu „Nächstes Feld“ und eine große Ansicht. Im Editor macht ein Tipp einen Kasten zum Feld, ein Knopf nimmt alle, Sammelkästen lassen sich in Zeilen teilen (ADR 0038). Vorhandene Karten sehen ohne neuen Import neu aus.
+- Stapelübersicht: Stapel mit Unterstapeln lassen sich auf jeder Ebene ein- und ausklappen. Das Gerät merkt sich den Zustand.
 - Kartensuche zeigt die Fundstelle, wenn der Titel das gesuchte Wort nicht enthält.
 - Suche: Eine Lupe oben rechts öffnet die Kartensuche. In einem Stapel sucht sie zuerst dort und mit einem Tipp überall.
 - Die Kartenliste zeigt die eigentliche Frage statt der wiederholten Überschrift. Der Kartentyp steht mit eigenem Symbol darüber, auch in „Alle Karten“, in der Ansicht und in der Vorschau.
