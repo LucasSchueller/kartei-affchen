@@ -9,6 +9,7 @@ import { useAction } from '../errors/useAction';
 import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
 import { SettingGroups } from './SettingGroups';
+import { usePageTitle } from '../pageTitle';
 
 /** All settings of one preset, grouped; valid values are saved immediately. */
 export function PresetPage() {
@@ -20,6 +21,7 @@ export function PresetPage() {
   const { error, run } = useAction('presets');
   const preset = live.status === 'ready' ? live.value.find((p) => p.id === presetId) : undefined;
   const storedName = preset?.name;
+  usePageTitle(storedName);
 
   useEffect(() => {
     if (storedName !== undefined) setName(storedName);

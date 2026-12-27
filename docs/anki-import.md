@@ -32,6 +32,12 @@ Auch eine Bildverdeckung nimmt den Ersatzweg, wenn die Maskendatei nicht lesbar 
 * **Add-on:** Die Masken stehen im Add-on in einer SVG-Datei. Die App liest die Formen daraus, speichert die SVG-Datei aber nicht. Nicht lesbare Formen (zum Beispiel freie Pfade) entfallen und werden im Bericht gezählt.
 * Der Modus ist „Eins raten“, weil jede Anki-Karte ihren eigenen Lernverlauf hat. Du kannst eine Notiz später im Editor auf „Erkunden“ umstellen.
 
+### Farbige Markierungen
+
+Farbige Hintergründe werden zu Markierungen in einer von sieben Farben (Gelb, Orange, Rot, Rosa, Lila, Blau, Grün). Es zählt der Farbton, ähnliche Töne fallen also zusammen. Schwarze, weiße und graue Hintergründe entfallen.
+
+Hast du die Sammlung schon ohne Farben importiert, importiere dieselbe Datei noch einmal. Die App trägt die Farben nach. Texte, die du inzwischen geändert hast, bleiben wie sie sind, und dein Lernstand ändert sich nicht.
+
 ## Lernstand und Verlauf
 
 Die App übernimmt jede einzelne Bewertung aus dem Anki-Verlauf. Den Kartenstand liest sie nicht aus Anki ab. Sie rechnet ihn aus dem Verlauf neu, so wie sie es überall tut.
@@ -64,7 +70,7 @@ Die Stapelstruktur bleibt erhalten. In den Optionen kannst du alles unter einem 
 
 ## Was verloren geht
 
-* **Farben und Schriftarten** im Text. Der Text bleibt, die Farbe entfällt.
+* **Schriftfarben und Schriftarten.** Der Text bleibt, die Farbe entfällt. Farbige Hintergründe bleiben erhalten (siehe „Farbige Markierungen“).
 * **Unterstreichung.** Der Text bleibt ohne Unterstreichung.
 * **Audio-Verhalten** wie automatisches Abspielen und Wiederholen.
 * **SVG-Grafiken** in Feldern. Sie werden aus Sicherheitsgründen nicht übernommen. Die Karte zeigt „Bild fehlt“.
@@ -94,11 +100,16 @@ Du kannst dieselbe Datei beliebig oft importieren. Es entstehen keine Doppelten.
 
 * Neue Notizen kommen dazu.
 * Neue Bewertungen, die du seit dem letzten Import in Anki gelernt hast, kommen dazu. Die Karte wird aus dem gesamten Verlauf neu berechnet.
+* Kann eine neue App-Version mehr aus der Datei übernehmen (zum Beispiel Farben), aktualisiert sie vorhandene Notizen, die du nicht bearbeitet hast.
 * Hast du eine Notiz nur in Anki geändert, übernimmt die App die Änderung.
 * Hast du sie in Anki und in der App geändert, bleibt die App-Fassung. Der Bericht zählt einen Konflikt.
 * Lokal gelöschte Notizen bleiben gelöscht.
 * Stapel behalten ihren Namen und ihre Reihenfolge, auch wenn du sie umsortiert hast.
 * Schaltest du „Lokale Änderungen behalten“ aus, gewinnt die Datei bei jeder Notiz. Deine eigenen Anmerkungen an einer Notiz überschreibt das nie.
+
+## Einen Stapel überschreiben
+
+Im Dialog lässt sich statt „Hinzufügen“ auch „Einen Stapel überschreiben“ wählen. Der gewählte Stapel enthält danach genau das, was in der Datei steht. Das geht mit Anki-Dateien, CrowdAnki und geteilten Lernpaketen. Vor dem Start zeigt der Dialog, wie viele Notizen bleiben, neu sind und entfernt werden. Regeln und Gründe stehen in ADR 0027, die Einzelheiten in `austausch.md`.
 
 ## Warum Fälligkeiten von Anki abweichen können
 

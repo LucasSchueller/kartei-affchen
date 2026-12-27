@@ -10,10 +10,12 @@ import { MockResultView, MockAssess } from './MockResultView';
 import { MockRun } from './MockRun';
 import { MockSetupForm } from './MockSetupForm';
 import { drawQuestions, useMockExam, type MockSetup } from './useMockExam';
+import { usePageTitle } from '../pageTitle';
 
 /** Mock exam (concept 4.9): set up, answer without any solution, evaluate at the end. */
 export function MockExamPage() {
   const { t } = useTranslation();
+  usePageTitle(t('mockExam.title'));
   const { pruefung } = useSearch({ from: '/probeklausur' });
   const state = useMockExam();
   const live = useLive(

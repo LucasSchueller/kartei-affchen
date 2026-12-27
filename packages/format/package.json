@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@kartei/card-types": "workspace:*",
+    "@kartei/content": "workspace:*",
     "@kartei/core": "workspace:*",
     "@kartei/glossary": "workspace:*",
     "@kartei/scheduler": "workspace:*",

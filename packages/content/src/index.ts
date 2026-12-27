@@ -8,3 +8,11 @@ export {
   type HtmlToMarkdownResult,
 } from './html.js';
 export { AUTOLINK_SKIP_SELECTOR, skipsAutoLink } from './autolink.js';
+export {
+  adoptHighlights,
+  applyHighlight,
+  HIGHLIGHT_COLORS,
+  stripHighlights,
+  type HighlightColor,
+  type TextEdit,
+} from './highlight.js';

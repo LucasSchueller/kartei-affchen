@@ -22,6 +22,7 @@
     "test:integration": "vitest run --root . --config ../../vitest.config.integration.ts --passWithNoTests"
   },
   "dependencies": {
+    "@kartei/content": "workspace:*",
     "@kartei/core": "workspace:*",
     "@kartei/scheduler": "workspace:*"
   }

@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
 import { stripReserved } from './cloze.js';
+import { nearestHighlight, type HighlightColor } from './highlight.js';
 
 /** Options for {@link htmlToMarkdown}. */
 export interface HtmlToMarkdownOptions {
@@ -34,7 +35,15 @@ const OPEN = '';
 const CLOSE = '';
 const MATH_A = '';
 const MATH_B = '';
-const OWN_RE = /[-]/g;
+// Highlights: `:` + MARK_A + colour + MARK_B … MARK_C + `]`. The real punctuation is part of the
+// placeholder so the printer sees it when it decides about `**` next to letters.
+const MARK_A = '\uE106';
+const MARK_B = '\uE107';
+const MARK_C = '\uE108';
+const BRACKET = '\uE109';
+const MARK_END = `${MARK_C}]`;
+const OWN_RE = /[-\uE106-\uE109]/g;
+const MARK_OPEN_RE = new RegExp(`^:${MARK_A}([a-z]+)${MARK_B}$`);
 const CLOZE_OPEN_RE = /^\{\{c(\d+)::/;
 
 const KEEP = new Set([
@@ -136,10 +145,88 @@ function protect(html: string): { html: string; math: string[] } {
 }
 
 function restore(md: string, math: string[]): string {
-  return md
+  return restoreMarks(md)
     .replace(new RegExp(`${OPEN}(\\d+)${OPEN}`, 'g'), '{{c$1::')
     .replace(new RegExp(CLOSE, 'g'), '}}')
     .replace(new RegExp(`${MATH_A}(\\d+)${MATH_B}`, 'g'), (_, n: string) => math[Number(n)] ?? '');
+}
+
+/**
+ * Fits highlights to clozes, on the printed text with placeholders. A hint is plain text, so it
+ * carries none; a highlight that starts in an answer ends with it and goes on behind the cloze.
+ */
+function fitMarks(md: string): string {
+  if (!md.includes(MARK_A) || !md.includes(OPEN)) return md;
+  const tokens = new RegExp(
+    `${OPEN}\\d+${OPEN}|${CLOSE}|:${MARK_A}[a-z]+${MARK_B}|${MARK_C}\\]|${BRACKET}|::(?!${MARK_A})`,
+    'g',
+  );
+  /** Open highlights; `at` is the cloze depth they started in, `on` false = not written. */
+  const marks: { open: string; at: number; on: boolean }[] = [];
+  const hints: boolean[] = [];
+  /** Depths of highlights that end inside a cloze they did not start in: they end behind it. */
+  let late: number[] = [];
+  let out = md.replace(tokens, (tok, offset: number) => {
+    const inner = () => marks.filter((m) => m.at >= hints.length && m.on);
+    if (tok.startsWith(OPEN)) {
+      hints.push(false);
+      return tok;
+    }
+    if (tok === BRACKET) return marks.some((m) => m.on) ? tok : ']';
+    if (tok === CLOSE) {
+      const cut = inner();
+      hints.pop();
+      const ended = MARK_END.repeat(late.filter((at) => at >= hints.length).length);
+      late = late.filter((at) => at < hints.length);
+      for (const m of marks) m.at = Math.min(m.at, hints.length);
+      // Highlights that were only opened in a hint start behind the cloze.
+      const later = marks.filter((m) => !m.on && !hints.includes(true));
+      for (const m of later) m.on = true;
+      const reopen = marks.filter((m) => cut.includes(m) || later.includes(m));
+      return MARK_END.repeat(cut.length) + tok + ended + reopen.map((m) => m.open).join('');
+    }
+    if (tok === '::') {
+      if (hints.length === 0 || hints.at(-1)) return tok;
+      const cut = inner();
+      hints[hints.length - 1] = true;
+      for (const m of cut) m.on = false;
+      return MARK_END.repeat(cut.length) + tok;
+    }
+    if (tok === MARK_END) {
+      const mark = marks.pop();
+      if (!mark?.on) return '';
+      const end = md.indexOf(CLOSE, offset);
+      // Not across lines: the highlight was closed because its block ends.
+      if (mark.at < hints.length && end >= 0 && !/(?<!\\)\n/.test(md.slice(offset, end))) {
+        late.push(mark.at);
+        return '';
+      }
+      return tok;
+    }
+    const on = !hints.includes(true);
+    marks.push({ open: tok, at: hints.length, on });
+    return on ? tok : '';
+  });
+  // Pairs left empty, from the inside out.
+  const empty = new RegExp(`:${MARK_A}[a-z]+${MARK_B}${MARK_C}\\]`, 'g');
+  for (let before = ''; before !== out;) {
+    before = out;
+    out = out.replace(empty, '');
+  }
+  return out;
+}
+
+function restoreMarks(md: string): string {
+  return (
+    md
+      // A colon directly before would make `::rot[`, which is a cloze hint or a block directive.
+      .replace(new RegExp(`\\\\?:(?=:${MARK_A})`, 'g'), '&#58;')
+      // `{…}` directly behind would be read as attributes. Clozes are placeholders here.
+      .replace(new RegExp(`(${MARK_C}\\])\\{`, 'g'), '$1\\{')
+      .replace(new RegExp(`${MARK_A}([a-z]+)${MARK_B}`, 'g'), '$1[')
+      .replace(new RegExp(MARK_C, 'g'), '')
+      .replace(new RegExp(BRACKET, 'g'), '\\]')
+  );
 }
 
 function safeDecode(name: string): string {
@@ -183,6 +270,111 @@ function wrapInline(tag: string, nodes: ElementContent[]): ElementContent[] {
     } else run.push(n);
   }
   flush();
+  return out;
+}
+
+const markOpen = (color: HighlightColor): ElementContent => text(`:${MARK_A}${color}${MARK_B}`);
+const openColor = (n: ElementContent | undefined): string | undefined =>
+  n?.type === 'text' ? MARK_OPEN_RE.exec(n.value)?.[1] : undefined;
+const isMarkEnd = (n: ElementContent | undefined): boolean =>
+  n?.type === 'text' && n.value === MARK_END;
+
+/** Brackets in marked text must not end the highlight. Code stays as it is. */
+function guardBrackets(nodes: ElementContent[]): ElementContent[] {
+  return nodes.map((n) => {
+    if (n.type === 'text')
+      return isMarkEnd(n) ? n : { ...n, value: n.value.replace(/\]/g, BRACKET) };
+    if (n.type !== 'element' || n.tagName === 'code') return n;
+    return { ...n, children: guardBrackets(n.children) };
+  });
+}
+
+/** Code cannot be escaped, so a bracket in it would end the highlight. */
+function hasBracketCode(n: ElementContent): boolean {
+  if (n.type !== 'element') return false;
+  return n.tagName === 'code' ? /[[\]]/.test(textOf(n)) : n.children.some(hasBracketCode);
+}
+
+/** Marks inline runs; blocks are entered, so a highlight never crosses a block border. */
+function wrapMark(color: HighlightColor, nodes: ElementContent[]): ElementContent[] {
+  const out: ElementContent[] = [];
+  let run: ElementContent[] = [];
+  const blank = (n: ElementContent | undefined): boolean =>
+    n !== undefined &&
+    ((n.type === 'text' && n.value.trim() === '') || (n.type === 'element' && n.tagName === 'br'));
+  const flush = (): void => {
+    let a = 0;
+    let b = run.length;
+    while (a < b && blank(run[a])) a++;
+    while (b > a && blank(run[b - 1])) b--;
+    const body = run.slice(a, b);
+    out.push(...run.slice(0, a));
+    if (body.some((n) => textOf(n).trim() !== '') && !body.some(hasBracketCode)) {
+      // Spaces at the border stay outside.
+      const first = body[0];
+      const lead =
+        first?.type === 'text'
+          ? first.value.slice(0, first.value.length - first.value.trimStart().length)
+          : '';
+      if (first?.type === 'text' && lead) body[0] = text(first.value.slice(lead.length));
+      const last = body.at(-1);
+      const trail = last?.type === 'text' ? last.value.slice(last.value.trimEnd().length) : '';
+      if (last?.type === 'text' && trail)
+        body[body.length - 1] = text(last.value.slice(0, -trail.length));
+      if (lead) out.push(text(lead));
+      out.push(markOpen(color), ...guardBrackets(body), text(MARK_END));
+      if (trail) out.push(text(trail));
+    } else out.push(...body);
+    out.push(...run.slice(b));
+    run = [];
+  };
+  for (const n of nodes) {
+    if (n.type === 'element' && BLOCK.has(n.tagName)) {
+      flush();
+      out.push(n.tagName === 'pre' ? n : { ...n, children: wrapMark(color, n.children) });
+    } else run.push(n);
+  }
+  flush();
+  return out;
+}
+
+/** Joins neighbouring text nodes; the converter is quadratic in their number otherwise. */
+function joinText(parent: Root | Element): void {
+  const out: ElementContent[] = [];
+  let run: string[] = [];
+  const flush = (): void => {
+    if (run.length > 0) out.push(text(run.join('')));
+    run = [];
+  };
+  for (const n of parent.children as ElementContent[]) {
+    if (n.type === 'text') run.push(n.value);
+    else {
+      flush();
+      if (n.type === 'element') joinText(n);
+      out.push(n);
+    }
+  }
+  flush();
+  parent.children = out;
+}
+
+/** Joins highlights of one colour that touch (Anki splits them into many spans). */
+function joinMarks(nodes: ElementContent[]): ElementContent[] {
+  const out: ElementContent[] = [];
+  const open: string[] = [];
+  let closed: string | undefined;
+  for (const n of nodes) {
+    const color = openColor(n);
+    if (color !== undefined) {
+      open.push(color);
+      if (closed === color) out.pop();
+      else out.push(n);
+      closed = undefined;
+    } else {
+      closed = isMarkEnd(n) ? open.pop() : undefined;
+      out.push(n);
+    }
+  }
   return out;
 }
 
@@ -238,7 +430,7 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
   }
 
   function kids(nodes: RootContent[], inCell: boolean): ElementContent[] {
-    return nodes.flatMap((n) => node(n, inCell));
+    return joinMarks(nodes.flatMap((n) => node(n, inCell)));
   }
 
   let depth = 0;
@@ -250,10 +442,48 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
     }
     depth++;
     try {
-      return nodeInner(n, inCell);
+      if (n.type !== 'element') return nodeInner(n, inCell);
+      const outer = marked;
+      const outerCode = inCode;
+      let color = highlightOf(n);
+      if (color && inCode) {
+        // Inside code the syntax would be shown literally.
+        dropped.color++;
+        color = undefined;
+      }
+      if (n.tagName === 'code' || n.tagName === 'pre') inCode = true;
+      if (color) marked = color;
+      try {
+        const res = nodeInner(n, inCell);
+        return color && color !== outer ? wrapMark(color, res) : res;
+      } finally {
+        marked = outer;
+        inCode = outerCode;
+      }
     } finally {
       depth--;
     }
+  }
+
+  /** Colour of the highlight around the current node. */
+  let marked: HighlightColor | undefined;
+  let inCode = false;
+  /** Highlight colour of an element; counts colours that cannot be kept. */
+  function highlightOf(n: Element): HighlightColor | undefined {
+    if (DROP_ALL.has(n.tagName)) return undefined;
+    const style = str(n.properties.style);
+    // Black, white and grey text carries no meaning (it only keeps text readable on a colour).
+    const ink = /(?:^|;)\s*color\s*:\s*([^;]+)/i.exec(style)?.[1] ?? str(n.properties.color);
+    let lost = ink !== '' && nearestHighlight(ink) !== 'none';
+    const value = /(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/i.exec(style)?.[1];
+    let color: HighlightColor | undefined;
+    if (value !== undefined) {
+      const near = nearestHighlight(value);
+      if (near === null) lost = true;
+      else if (near !== 'none') color = near;
+    } else if (n.tagName === 'mark') color = 'gelb';
+    if (lost) dropped.color++;
+    return color;
   }
 
   function nodeInner(n: RootContent, inCell: boolean): ElementContent[] {
@@ -279,11 +509,8 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
       // Content stays, the tag goes.
       if (tag === 'font') {
         dropped.font++;
-        if (p.color) dropped.color++;
       } else if (tag === 'u') dropped.underline++;
-      else if (tag === 'span') {
-        if (/(^|;)\s*(background(-color)?|color)\s*:/i.test(str(p.style))) dropped.color++;
-      } else dropped.unknownTag++;
+      else if (tag !== 'span' && tag !== 'mark') dropped.unknownTag++;
       return kids(n.children, inCell);
     }
     switch (tag) {
@@ -325,12 +552,26 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
         ) {
           return wrapInline(name, children);
         }
+        // `**:rot[a]**` is no bold text next to a letter, `:rot[**a**]` always is.
+        const [first] = children;
+        if (
+          INLINE_FORMAT.has(tag) &&
+          openColor(first) !== undefined &&
+          children.findIndex(isMarkEnd) === children.length - 1
+        ) {
+          return [
+            first as ElementContent,
+            el(name, {}, children.slice(1, -1)),
+            children.at(-1) as ElementContent,
+          ];
+        }
         return [el(name, {}, children)];
       }
     }
   }
 
   root.children = kids(root.children, false);
+  joinText(root);
   return { dropped, missing: [...missing] };
 }
 
@@ -365,6 +606,14 @@ export function htmlToMarkdown(html: string, o: HtmlToMarkdownOptions): HtmlToMa
     result.dropped.unknownTag++;
   }
   let md = String(printer.stringify(printer.runSync(tree)));
+  // Next to `**` the printer may write a character as a reference; placeholders must stay intact.
+  md = md
+    .replace(new RegExp(`&#x3A;(?=${MARK_A})`, 'gi'), ':')
+    .replace(/&#x(E10[6-9]|F00[0-3]);/gi, (_m, h: string) =>
+      String.fromCharCode(Number.parseInt(h, 16)),
+    )
+    .replace(new RegExp(`(?<=${MARK_C})&#x5D;`, 'gi'), ']');
+  md = fitMarks(md);
   // Anki text that happens to look like our extensions stays plain text.
   md = md.replace(/\[\[/g, '\\[\\[').replace(/:::/g, ':\\::');
   md = restore(md, math)

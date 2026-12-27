@@ -365,6 +365,13 @@ export interface ImportWriter {
   lastCardPosition(): Promise<string | null>;
   listCardsByNotes(noteIds: readonly Id[]): Promise<Card[]>;
   listLogsByCards(cardIds: readonly Id[]): Promise<ReviewLog[]>;
+  /** Live notes of these decks (not of their sub-decks); for an import that replaces a deck. */
+  listNotesByDecks(deckIds: readonly Id[]): Promise<Note[]>;
+  /**
+   * Soft-deletes these notes with their cards and outgoing links in one transaction, like
+   * `NoteRepository.softDelete`. Unknown and already deleted ids are ignored.
+   */
+  softDeleteNotes(noteIds: readonly Id[]): Promise<void>;
   /**
    * One transaction, all or nothing: validates every record with the core schemas first
    * (`KarteiError('validation')`, nothing written), then upserts presets, sources, decks, notes

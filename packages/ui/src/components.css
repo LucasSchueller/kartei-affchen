@@ -433,6 +433,8 @@
     gap: var(--ka-space-1);
   }
   .ka-toolbar__wide {
+    /* An open panel goes below all tools instead of splitting the row. */
+    order: 1;
     flex-basis: 100%;
   }
   .ka-tool {
@@ -989,12 +991,55 @@
     font-style: normal;
     white-space: nowrap;
   }
+  /* Coloured highlights `:rot[text]` (ADR 0026); the same classes colour the picker. */
+  .ka-mark-gelb {
+    --ka-mark: var(--ka-mark-gelb);
+  }
+  .ka-mark-orange {
+    --ka-mark: var(--ka-mark-orange);
+  }
+  .ka-mark-rot {
+    --ka-mark: var(--ka-mark-rot);
+  }
+  .ka-mark-rosa {
+    --ka-mark: var(--ka-mark-rosa);
+  }
+  .ka-mark-lila {
+    --ka-mark: var(--ka-mark-lila);
+  }
+  .ka-mark-blau {
+    --ka-mark: var(--ka-mark-blau);
+  }
+  .ka-mark-gruen {
+    --ka-mark: var(--ka-mark-gruen);
+  }
+  .ka-mark {
+    padding: 0.05em 0.2em;
+    border-radius: 0.3em;
+    background: var(--ka-mark);
+    color: var(--ka-text);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .ka-swatch--mark {
+    border: 1px solid var(--ka-border);
+    background: var(--ka-mark);
+    color: var(--ka-text);
+  }
   .cloze-revealed {
     background: var(--ka-primary-soft);
     color: var(--ka-text);
     font-weight: 600;
     border-radius: var(--ka-radius-s);
     padding: 0 var(--ka-space-2);
+  }
+  /* An opened gap inside a highlight keeps the colour of the highlight. */
+  .ka-mark .cloze-revealed {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
   }
 
   .ka-aeffchen {
@@ -1026,7 +1071,7 @@
 
   /*
    * Motion while studying. Everything runs once, is short and never blocks input. The monkey
-   * only moves between cards and at the end, never next to an open card (docs/design.md).
+   * moves with each step of the session, not while a card is being read (docs/design.md).
    */
   .ka-card-in {
     animation: ka-card-in var(--ka-motion-duration-slow) var(--ka-motion-ease-enter);
@@ -1046,7 +1091,231 @@
   }
   .ka-streak {
     flex: none;
+    gap: 4px;
+    animation: ka-burst var(--ka-motion-duration-flip) var(--ka-motion-ease-float);
+  }
+  .ka-streak[data-heat='1'],
+  .ka-streak[data-heat='2'] {
+    --ka-pill-bg: var(--ka-banana-soft);
+    --ka-pill-ink: var(--ka-banana-ink);
+  }
+  .ka-streak[data-heat='2'] {
+    box-shadow: 0 0 0 2px var(--ka-banana);
+  }
+
+  /* Which way a card comes in: from the pile, or back from where it went (undo). */
+  .ka-card-in[data-entrance='known'],
+  .ka-card-in[data-entrance='missed'] {
+    animation-name: ka-card-up;
+  }
+  .ka-card-in[data-entrance='undo'] {
+    animation-name: ka-card-back;
+  }
+  .ka-card-exit {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--ka-radius-xl);
+    background: var(--ka-banana-soft);
+    color: var(--ka-primary);
+    opacity: 0;
+    pointer-events: none;
+    animation: ka-exit-known var(--ka-motion-duration-flip) var(--ka-motion-ease-exit);
+  }
+  .ka-card-exit[data-kind='missed'] {
+    background: var(--ka-primary-soft);
+    animation-name: ka-exit-missed;
+  }
+
+  /* The monkey on its way along the progress bar */
+  .ka-runner {
+    display: flex;
+    flex-direction: column;
+  }
+  .ka-runner__track {
+    position: relative;
+    display: block;
+    height: 28px;
+    margin-bottom: -2px;
+  }
+  .ka-runner__monkey {
+    position: absolute;
+    bottom: -4px;
+    left: calc((100% - 32px) * var(--ka-part));
+    z-index: 1;
+    transition: left var(--ka-motion-duration-travel) var(--ka-motion-ease-standard);
+  }
+  .ka-runner__goal {
+    position: absolute;
+    right: 0;
+    bottom: 5px;
+  }
+  .ka-aeffchen--step {
+    transform-origin: 50% 90%;
+    animation: ka-hop var(--ka-motion-duration-travel) var(--ka-motion-ease-standard) 1;
+  }
+  .ka-aeffchen--hop {
+    transform-origin: 50% 90%;
+    animation: ka-hop 700ms var(--ka-motion-ease-standard) 1;
+  }
+
+  /* Cheer for a long streak: looks over the upper edge of the card and is gone again. */
+  .ka-cheer {
+    position: absolute;
+    top: -58px;
+    right: 12px;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: var(--ka-space-2);
+    opacity: 0;
+    pointer-events: none;
+    animation: ka-cheer 1.6s var(--ka-motion-ease-standard) 1;
+  }
+  .ka-cheer__bubble {
+    padding: var(--ka-space-2) var(--ka-space-4);
+    border-radius: var(--ka-radius-m);
+    background: var(--ka-banana-soft);
+    color: var(--ka-banana-ink);
+    font-weight: 600;
+    box-shadow: var(--ka-shadow-2);
+  }
+
+  /* Rewards: bananas, level, badges */
+  .ka-banana {
+    flex: none;
+  }
+  .ka-banana--drop {
+    animation: ka-drop 620ms var(--ka-motion-ease-float) 1;
+  }
+  .ka-banana-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    margin-top: 2px;
+    padding: 0 12px 0 8px;
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-banana-soft);
+    color: var(--ka-banana-ink);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    position: relative;
+  }
+  /* Touch target of 44 px without a taller pill. */
+  .ka-banana-link::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+  .ka-banana-link:hover .ka-banana {
+    animation: ka-wiggle 420ms ease-in-out 1;
+  }
+  .ka-mascot-button {
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ka-radius-l);
+    background: transparent;
+    cursor: pointer;
+  }
+  .ka-reward {
+    border-radius: var(--ka-radius-l);
+    background: var(--ka-surface-solid);
+    box-shadow: var(--ka-shadow-1);
+  }
+  .ka-level {
+    height: 12px;
+    overflow: hidden;
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-track);
+  }
+  .ka-level__fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ka-banana);
+    transform: translateX(calc((var(--ka-to) - 1) * 100%));
+    animation: ka-fill 900ms var(--ka-motion-ease-standard) 200ms backwards;
+  }
+  .ka-levelup {
+    align-self: center;
+    padding: var(--ka-space-2) var(--ka-space-5);
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-banana);
+    color: var(--ka-monkey-eye);
+    font-weight: 600;
+    animation: ka-burst 620ms var(--ka-motion-ease-float) 300ms backwards;
+  }
+  .ka-medal {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--ka-medal, 56px);
+    height: var(--ka-medal, 56px);
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-track);
+    color: var(--ka-text-muted);
+  }
+  .ka-medal[data-earned='true'] {
+    background: var(--ka-banana-soft);
+    color: var(--ka-banana-ink);
+    box-shadow: inset 0 0 0 2px var(--ka-banana);
+  }
+  .ka-star {
+    color: var(--ka-text-disabled);
+  }
+  .ka-star[data-on='true'] {
+    color: var(--ka-banana-dark);
+    fill: var(--ka-banana);
+  }
+  .ka-day {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-track);
+  }
+  .ka-day[data-active='true'] {
+    background: var(--ka-banana-soft);
+  }
+
+  /* Lists and charts build up once, a little after each other (at most eight steps). */
+  .ka-list-in {
+    animation: ka-rise-in var(--ka-motion-duration-slow) var(--ka-motion-ease-enter)
+      calc(min(var(--ka-i, 0), 8) * 35ms) backwards;
+  }
+  .ka-bar-in {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: ka-grow 420ms var(--ka-motion-ease-enter) calc(min(var(--ka-i, 0), 30) * 10ms)
+      backwards;
+  }
+  .ka-menu {
+    transform-origin: 100% 0;
+    animation: ka-pop-in var(--ka-motion-duration-fast) var(--ka-motion-ease-enter);
+  }
+  .ka-tabbar__item[aria-current='page'] > svg {
     animation: ka-bump var(--ka-motion-duration-flip) var(--ka-motion-ease-float);
+  }
+
+  /* Page changes (theme/transitions.ts): these parts stay in place while the page moves. */
+  .ka-tabbar {
+    view-transition-name: ka-tabbar;
+  }
+  .ka-tabbar__item[aria-current='page'] {
+    view-transition-name: ka-tab;
+  }
+  .ka-app-header {
+    view-transition-name: ka-header;
   }
   .ka-aeffchen--jump {
     transform-origin: 50% 90%;
@@ -1114,6 +1383,101 @@
     transform: scale(1.05);
   }
 }
+@keyframes ka-burst {
+  from {
+    transform: scale(0.8);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+}
+@keyframes ka-hop {
+  35% {
+    transform: translateY(-10%) rotate(-5deg);
+  }
+  70% {
+    transform: scale(1.04, 0.95) rotate(3deg);
+  }
+}
+@keyframes ka-wiggle {
+  30% {
+    transform: rotate(-16deg);
+  }
+  70% {
+    transform: rotate(12deg);
+  }
+}
+@keyframes ka-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-48px) rotate(-70deg);
+  }
+}
+@keyframes ka-fill {
+  from {
+    transform: translateX(calc((var(--ka-from) - 1) * 100%));
+  }
+}
+@keyframes ka-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes ka-card-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.95);
+  }
+}
+@keyframes ka-card-back {
+  from {
+    opacity: 0;
+    transform: translateX(-28px) rotate(-1.2deg);
+  }
+}
+@keyframes ka-exit-known {
+  from {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(55%, -18%) rotate(14deg);
+  }
+}
+@keyframes ka-exit-missed {
+  from {
+    opacity: 1;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-14%, 10%) rotate(-5deg) scale(0.9);
+  }
+}
+@keyframes ka-cheer {
+  0% {
+    opacity: 0;
+    transform: translateY(44px) scale(0.8);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.04);
+  }
+  28%,
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(36px) scale(0.9);
+  }
+}
 @keyframes ka-jump {
   30% {
     transform: scale(1.05, 0.93);
@@ -1141,7 +1505,63 @@
   }
 }
 
+/*
+ * Page changes. The old page leaves quickly, the new one follows in the same direction. Clicks go
+ * through to the new page at once. The tab bar stays and its marker glides to the new tab.
+ */
+::view-transition {
+  background: var(--ka-bg-gradient);
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: var(--ka-motion-duration-base);
+  animation-timing-function: var(--ka-motion-ease-standard);
+}
+::view-transition-group(ka-tab) {
+  animation-duration: var(--ka-motion-duration-flip);
+  animation-timing-function: var(--ka-motion-ease-float);
+}
+::view-transition-old(root) {
+  animation: ka-page-out var(--ka-motion-duration-fast) var(--ka-motion-ease-exit) both;
+}
+::view-transition-new(root) {
+  animation: ka-page-in var(--ka-motion-duration-base) var(--ka-motion-ease-enter) both;
+}
+:root:active-view-transition-type(ka-forward) {
+  --ka-page-x: 36px;
+}
+:root:active-view-transition-type(ka-back) {
+  --ka-page-x: -36px;
+}
+:root:active-view-transition-type(ka-enter) {
+  --ka-page-in-scale: 0.92;
+  --ka-page-out-scale: 1.05;
+}
+:root:active-view-transition-type(ka-leave) {
+  --ka-page-in-scale: 1.05;
+  --ka-page-out-scale: 0.92;
+}
+@keyframes ka-page-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--ka-page-x, 0px) * -1)) scale(var(--ka-page-out-scale, 1));
+  }
+}
+@keyframes ka-page-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--ka-page-x, 0px)) scale(var(--ka-page-in-scale, 1));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .ka-card-exit,
+  .ka-cheer,
   .ka-confetti {
     display: none;
   }
@@ -1161,7 +1581,15 @@
 }
 
 /* The same rules for the app's own switch (Einstellungen, `data-motion="off"`). */
+/* Pseudo-elements of a page change hang on the root element and cannot be nested below. */
+:root[data-motion='off']::view-transition-group(*),
+:root[data-motion='off']::view-transition-old(*),
+:root[data-motion='off']::view-transition-new(*) {
+  animation: none !important;
+}
 :root[data-motion='off'] {
+  .ka-card-exit,
+  .ka-cheer,
   .ka-confetti {
     display: none;
   }

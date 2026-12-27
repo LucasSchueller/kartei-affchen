@@ -18,6 +18,7 @@ import { Mascot } from '../theme/mascot';
 import { LinkedFrom } from '../links/LinkedFrom';
 import { DeckSettingsPanel } from '../presets/DeckSettingsPanel';
 import { ExamHint } from '../exams/ExamHint';
+import { usePageTitle } from '../pageTitle';
 
 export function summaryOf(note: Note): string | undefined {
   const def = cardTypeRegistry.get(note.type);
@@ -82,6 +83,7 @@ export function DeckPage() {
   }
 
   const data = live.status === 'ready' ? live.value : undefined;
+  usePageTitle(data?.deck?.name);
   const items: NoteItem[] = (data?.notes ?? [])
     .map((note) => {
       const cards = (data?.cards ?? []).filter((c) => c.noteId === note.id);

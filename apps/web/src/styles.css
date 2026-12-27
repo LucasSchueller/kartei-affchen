@@ -49,6 +49,8 @@
   }
   body {
     min-height: 100vh;
+    /* Cards fly past the edge of the screen without making the page wider. */
+    overflow-x: clip;
     margin: 0;
     background: var(--ka-bg-gradient) fixed;
     color: var(--ka-text);
