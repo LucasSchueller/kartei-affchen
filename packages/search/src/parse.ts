@@ -97,7 +97,9 @@ export function parseQuery(text: string): Query {
     pos = TOKEN.lastIndex;
     const [token, minus, key, quoted, closing, bare] = m;
     const negated = minus !== undefined;
-    const value = normalizeText(quoted ?? bare ?? '').trim();
+    const value = normalizeText(quoted ?? bare ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
     const problem = (reason: ProblemReason): void => void problems.push({ token, reason });
     if (quoted !== undefined && closing === '') problem('unterminatedQuote');
     if (key === undefined) {

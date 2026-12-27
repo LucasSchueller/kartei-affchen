@@ -30,19 +30,88 @@ export interface SearchContext {
 const MEDIA_OR_ID = /(?:media:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 function collect(value: unknown, out: string[]): void {
-  if (typeof value === 'string') out.push(stripHighlights(value).replace(MEDIA_OR_ID, ' '));
+  if (typeof value === 'string') out.push(value);
   else if (Array.isArray(value)) for (const v of value) collect(v, out);
   else if (value !== null && typeof value === 'object') {
     for (const v of Object.values(value)) collect(v, out);
   }
 }
 
-/** All text of a note that free text searches: its fields (any card type), extra, note, tags. */
-export function searchText(note: Note): string {
+/** One text as a reader sees it: on one line, without marks, media and ids. */
+function readable(text: string): string {
+  return stripHighlights(text)
+    .replace(MEDIA_OR_ID, ' ')
+    .replace(/!\[([^\]]*)\]\(\s*\)/g, '$1')
+    .replace(/^[ \t]*(?:[-*+]|#{1,6}|>)[ \t]+/gm, '')
+    .replace(/\*\*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * The searched texts of a note: its fields, extra and annotation. `fieldTexts` are the texts a
+ * card type names itself (`searchTexts`); without them every string in the fields counts.
+ */
+function noteTexts(note: Note, fieldTexts?: readonly string[]): string[] {
   const out: string[] = [];
-  collect(note.fields, out);
-  collect([note.extra, note.annotation, note.tags], out);
-  return normalizeText(out.join('\n'));
+  collect(fieldTexts ?? note.fields, out);
+  collect([note.extra, note.annotation], out);
+  return out;
+}
+
+/** All text of a note that free text searches: its fields (any card type), extra, note, tags. */
+export function searchText(note: Note, fieldTexts?: readonly string[]): string {
+  return normalizeText([...noteTexts(note, fieldTexts), ...note.tags].map(readable).join('\n'));
+}
+
+/** The place of a note that a search found, for the list of hits. */
+export interface Snippet {
+  before: string;
+  match: string;
+  after: string;
+}
+
+const BEFORE = 24;
+const AFTER = 80;
+
+/** Cuts at a space near the wanted place, so that no word is torn apart. */
+function start(text: string, at: number): string {
+  if (at <= BEFORE) return text.slice(0, at);
+  const space = text.lastIndexOf(' ', at - BEFORE);
+  return `…${text.slice(space + 1, at)}`;
+}
+
+function end(text: string, from: number): string {
+  if (text.length - from <= AFTER) return text.slice(from);
+  const space = text.lastIndexOf(' ', from + AFTER);
+  return `${text.slice(from, space > from ? space : from + AFTER)}…`;
+}
+
+/**
+ * Why a note was found: the place of the first searched word that `title` does not show already.
+ * Undefined when the title says it all, or when only tags or filters matched.
+ */
+export function findSnippet(
+  query: Query,
+  note: Note,
+  title: string,
+  fieldTexts?: readonly string[],
+): Snippet | undefined {
+  const shown = normalizeText(title);
+  const texts = noteTexts(note, fieldTexts).map((text) => readable(text).normalize('NFC'));
+  for (const term of query.terms) {
+    if (term.kind !== 'text' || term.negated || shown.includes(term.value)) continue;
+    for (const text of texts) {
+      const lower = normalizeText(text);
+      const at = lower.indexOf(term.value);
+      if (at < 0) continue;
+      // a few letters change their length in lower case; then the place cannot be marked exactly
+      if (lower.length !== text.length) return { before: end(text, 0), match: '', after: '' };
+      const to = at + term.value.length;
+      return { before: start(text, at), match: text.slice(at, to), after: end(text, to) };
+    }
+  }
+  return undefined;
 }
 
 export function isBuriedAt(card: Card, now: IsoDateTime): boolean {

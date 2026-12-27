@@ -229,6 +229,23 @@ describe('image occlusion definition', () => {
     expect(one.back).not.toContain('- A1');
   });
 
+  it('is named after its heading, unless many pictures share it', () => {
+    const fields = {
+      ...fieldsOf([rect('1', 0), rect('2', 0.2)]),
+      header: '**Welke Blätter**\n\nTippe die Felder an.',
+    };
+    expect(def.summary(fields)).toBe('Welke Blätter');
+    expect(def.summary(fields, new Set(['Welke Blätter']))).toBe('A1, A2');
+  });
+
+  it('lets the search see heading, answers and hints, but no ids or settings', () => {
+    const fields = {
+      ...fieldsOf([{ ...rect('1', 0), hint: 'Tipp', color: '#ffcc00' }]),
+      header: 'Welke Blätter',
+    };
+    expect(def.searchTexts?.(fields)).toEqual(['Welke Blätter', 'A1', 'Tipp']);
+  });
+
   it('keeps the optional header from Anki: shown above the image, its media counted', () => {
     const header = 'Zelle ![](media:0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2c)';
     const fields = parseFields(def, { ...fieldsOf([rect('1', 0)]), header }, 1);
