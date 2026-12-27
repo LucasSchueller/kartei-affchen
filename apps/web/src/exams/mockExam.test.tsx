@@ -131,6 +131,49 @@ describe('mock exam', () => {
     expect(await screen.findByTestId('study-progress')).toHaveTextContent('Karte 1 von 1');
   });
 
+  it('assigns pairs as in the study view, reveals nothing and keeps them when going back', async () => {
+    const deck = await store.decks.create({ parentId: null, name: 'Tiere' });
+    const pairs = (names: string[]) => names.map((n) => ({ id: n, left: n, right: `${n} rechts` }));
+    const ids: string[] = [];
+    for (const names of [
+      ['A1', 'A2'],
+      ['B1', 'B2'],
+    ])
+      ids.push((await add(deck, 'match', { prompt: names[0], pairs: pairs(names) })).cards[0]!.id);
+    await renderAt('/probeklausur');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('checkbox', { name: 'Zuordnen' }));
+    await user.click(screen.getByRole('button', { name: 'Probeklausur starten' }));
+    const states = () => screen.getAllByTestId('match-left').map((el) => el.dataset['state']);
+
+    // First question: both pairs swapped, so both are wrong.
+    await screen.findByTestId('mock-question');
+    const first = screen.getAllByTestId('match-left')[0]!.textContent.slice(0, 1);
+    await user.click(
+      screen.getAllByTestId('match-right').find((el) => el.textContent.includes(`${first}2`))!,
+    );
+    await user.click(screen.getByTestId('match-right'));
+    expect(states()).toEqual(['joined', 'joined']);
+    expect(screen.queryByText(/Richtig|Falsch/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(states()).toEqual(['open', 'idle']);
+    await user.click(screen.getByRole('button', { name: 'Zurück' }));
+    expect(states()).toEqual(['joined', 'joined']);
+    expect(screen.getAllByTestId('match-assigned')[0]).toHaveTextContent(`${first}2 rechts`);
+    await user.click(screen.getByRole('button', { name: 'Weiter' }));
+
+    const second = first === 'A' ? 'B' : 'A';
+    await user.click(
+      screen.getAllByTestId('match-right').find((el) => el.textContent.includes(`${second}1`))!,
+    );
+    await user.click(screen.getByTestId('match-right'));
+    await user.click(screen.getByRole('button', { name: 'Abgeben' }));
+    expect(await score()).toHaveTextContent('50 %');
+    await screen.findByText('Gespeichert. Deine Planung bleibt unverändert.');
+    const logs = (await Promise.all(ids.map((id) => store.reviews.listByCard(id)))).flat();
+    expect(logs.map((l) => l.rating).sort()).toEqual([1, 3]);
+  });
+
   it('hands in when the time is over, counts and can save again after a failure', async () => {
     const { choice, free } = await seed();
     await renderAt('/probeklausur');
