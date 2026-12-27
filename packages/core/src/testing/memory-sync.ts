@@ -22,7 +22,6 @@ import {
   deriveClocks,
   effectiveClocks,
   hasStaleClocks,
-  isLiveOversized,
   isUnsavedSettings,
   keepsPurged,
   stampedUpdatedAtOf,
@@ -415,10 +414,7 @@ export function createMemorySync(host: MemorySyncHost): {
           if (isUnsavedSettings(t, rec)) continue;
           const id = syncRecordId(t, rec);
           const stored = clocks.get(key(t, id));
-          if (stored && !hasStaleClocks(rec, stamped.get(key(t, id)))) {
-            if (isLiveOversized(t, rec)) enqueue(t, id, Object.keys(stored));
-            continue;
-          }
+          if (stored && !hasStaleClocks(rec, stamped.get(key(t, id)))) continue;
           const h = hlc().tick();
           const paths = valuePaths(t, rec);
           const next: FieldClocks = { ...stored };

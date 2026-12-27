@@ -142,9 +142,6 @@ export interface SyncRepository {
    * row, or `updatedAt` newer than every field clock, see `hasStaleClocks`), stamps all their
    * paths with a fresh HLC and queues them. Scans every record, so call it rarely (engine start,
    * full uploads). Returns the number of repaired records.
-   *
-   * Also queues live records that are too big to sync with all their paths: version 0.4.0 dropped
-   * them from the outbox, and shortened later only the edited fields would reach the server.
    */
   repairStaleClocks(): Promise<number>;
   /**
@@ -202,6 +199,10 @@ function contentClock(time: IsoDateTime | null, now: Hlc): Hlc {
  * if something changed), others keep theirs.
  * With `contentTime` (imports) the content of a record new to this device is only as recent as the
  * file says, so it never beats changes other devices made since (ADR 0017, Nachtrag).
+ *
+ * `paths` are the ones to send: the changed ones, or all of them once a record that was too big to
+ * sync fits. The server may never have seen it, and version 0.4.0 dropped such records from the
+ * outbox. The other paths keep their clocks, so nothing newer is overwritten.
  */
 export function stampRecord(
   t: SyncedTable,
@@ -224,7 +225,9 @@ export function stampRecord(
   if (a.updatedAt !== undefined) clocks.updatedAt = content;
   // Bringing the record in is what the user does now: it also undoes an older deletion.
   if (isNew && a.deletedAt === null) clocks.deletedAt = hlc;
-  return { clocks, paths };
+  const fitsNow =
+    b !== undefined && a.deletedAt === null && isTooLargeToSync(t, b) && !isTooLargeToSync(t, a);
+  return { clocks, paths: fitsNow ? Object.keys(clocks) : paths };
 }
 
 /**
@@ -255,11 +258,6 @@ export function isTooLargeToSync(t: SyncedTable, record: object): boolean {
   if (JSON.stringify(record).length < MAX_RECORD_BYTES / 16) return false;
   const clocks = deriveClocks(t, record, '00000000-0000-4000-8000-000000000000');
   return isRecordTooLarge(buildChange(t, record, clocks));
-}
-
-/** True for a record that is not deleted and too big to sync (see `repairStaleClocks`). */
-export function isLiveOversized(t: SyncedTable, record: object): boolean {
-  return (record as { deletedAt?: unknown }).deletedAt === null && isTooLargeToSync(t, record);
 }
 
 /**

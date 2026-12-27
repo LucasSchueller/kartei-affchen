@@ -24,7 +24,6 @@ import {
   deriveClocks,
   effectiveClocks,
   hasStaleClocks,
-  isLiveOversized,
   isUnsavedSettings,
   keepsPurged,
   stampedUpdatedAtOf,
@@ -691,11 +690,7 @@ export function createLedger(o: LedgerOptions): {
           const entries: Array<{ t: OutboxTable; id: Id; paths: string[] }> = [];
           recs.forEach((rec, i) => {
             const stored = rows[i]?.clocks;
-            if (stored && !hasStaleClocks(rec, rows[i]?.updatedAt)) {
-              if (isLiveOversized(t, rec))
-                entries.push({ t, id: ids[i]!, paths: Object.keys(stored) });
-              return;
-            }
+            if (stored && !hasStaleClocks(rec, rows[i]?.updatedAt)) return;
             c.dirty = true;
             const h = c.clock.tick();
             const paths = valuePaths(t, rec);
@@ -705,8 +700,10 @@ export function createLedger(o: LedgerOptions): {
             entries.push({ t, id: ids[i]!, paths });
             n++;
           });
-          if (written.length > 0) await db.fieldClocks.bulkPut(written);
-          await enqueue(c, entries);
+          if (written.length > 0) {
+            await db.fieldClocks.bulkPut(written);
+            await enqueue(c, entries);
+          }
         }
         return n;
       }),
