@@ -341,6 +341,8 @@ const presetRoute = createRoute({
 const planningRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/planung',
+  validateSearch: (search: Record<string, unknown>): { tab?: 'kalender' } =>
+    search['tab'] === 'kalender' ? { tab: 'kalender' } : {},
   component: withBoundary('planning', PlanningPage),
 });
 

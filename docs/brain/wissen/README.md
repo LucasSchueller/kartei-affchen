@@ -4,6 +4,7 @@ Eine Notiz pro Thema. Neue Notizen hier verlinken.
 
 - [Plattform-Grenzen iOS](ios-plattform.md)
 - [Anki-Paketformat](anki-format.md)
+- [Wiederherstellung: Rollen, Bilder, Bash-Fallen](wiederherstellung.md)
 - [Drizzle verpackt Postgres-Fehler](drizzle-pg-fehler.md)
 - [Abgebrochene Postgres-Verbindung beendet den Prozess](pg-verbindungsabbruch.md)
 - [Dexie und fake-indexeddb](dexie.md)
