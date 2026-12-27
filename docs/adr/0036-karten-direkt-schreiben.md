@@ -1,4 +1,4 @@
-# 0034 · Karten direkt auf der Karte schreiben
+# 0036 · Karten direkt auf der Karte schreiben
 
 Status: angenommen
 Datum: 2026-12-27

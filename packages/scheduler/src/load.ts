@@ -58,25 +58,40 @@ interface Footprint {
 
 const DAY_MS = 86_400_000;
 
-async function footprint(
-  snapshot: SchedulerSnapshot,
-  estimate: TimeEstimate,
-  day: DayOptions,
-  today: string,
-  days: number,
-): Promise<Footprint> {
-  const seconds = new Array<number>(days).fill(0);
-  const start = Date.parse(studyDayStart(today, day));
+/** Answers of one card on one study day; `offset` counts days from the first answer. */
+export interface AnswerDay {
+  offset: number;
+  /** Expected seconds of that day, learning steps and the share of forgotten answers included. */
+  seconds: number;
+}
+
+/**
+ * Runs one card through ts-fsrs, always rated "good" and without fuzz, starting at noon of `today`.
+ * Shared by the forecast and the study plan, so both rest on the same model.
+ */
+export async function answerDays(i: {
+  start: CardSchedule;
+  /** Seconds of the very first answer: a new card takes longer than a review. */
+  firstSeconds: number;
+  snapshot: SchedulerSnapshot;
+  estimate: TimeEstimate;
+  day: DayOptions;
+  today: string;
+  days: number;
+}): Promise<AnswerDay[]> {
+  const out: AnswerDay[] = [];
   // Noon of the study day, so that learning steps stay on the same day.
-  let at = new Date(start + DAY_MS / 2).toISOString();
-  let schedule = initialSchedule();
-  const fixed = { ...snapshot, enableFuzz: false };
+  let at = noonOf(i.today, i.day);
+  let schedule = i.start;
+  const fixed = { ...i.snapshot, enableFuzz: false };
   for (let n = 0; n < MAX_ANSWERS; n += 1) {
-    const offset = daysBetween(today, studyDay(at, day));
-    if (offset >= days) break;
-    let cost = n === 0 ? estimate.newSeconds : estimate.reviewSeconds;
-    if (schedule.state === 2) cost += (1 - snapshot.desiredRetention) * estimate.reviewSeconds;
-    seconds[offset] = (seconds[offset] ?? 0) + cost;
+    const offset = daysBetween(i.today, studyDay(at, i.day));
+    if (offset >= i.days) break;
+    let cost = n === 0 ? i.firstSeconds : i.estimate.reviewSeconds;
+    if (schedule.state === 2) cost += (1 - i.snapshot.desiredRetention) * i.estimate.reviewSeconds;
+    const last = out.at(-1);
+    if (last?.offset === offset) last.seconds += cost;
+    else out.push({ offset, seconds: cost });
     schedule = await applyReview({
       cardId: '00000000-0000-0000-0000-000000000000',
       before: schedule,
@@ -87,11 +102,35 @@ async function footprint(
     const next = Math.max(Date.parse(schedule.due), Date.parse(at) + 60_000);
     at = new Date(next).toISOString();
   }
+  return out;
+}
+
+export const noonOf = (date: string, day: DayOptions): IsoDateTime =>
+  new Date(Date.parse(studyDayStart(date, day)) + DAY_MS / 2).toISOString();
+
+async function footprint(
+  snapshot: SchedulerSnapshot,
+  estimate: TimeEstimate,
+  day: DayOptions,
+  today: string,
+  days: number,
+): Promise<Footprint> {
+  const seconds = new Array<number>(days).fill(0);
+  const answers = await answerDays({
+    start: initialSchedule(),
+    firstSeconds: estimate.newSeconds,
+    snapshot,
+    estimate,
+    day,
+    today,
+    days,
+  });
+  for (const a of answers) seconds[a.offset] = a.seconds;
   return { seconds };
 }
 
 /** New cards per deck on one day; a parent's limit caps what its subtree may take together. */
-function takeNewCards(decks: readonly LoadDeck[], left: Map<Id, number>): Map<Id, number> {
+export function takeNewCards(decks: readonly LoadDeck[], left: Map<Id, number>): Map<Id, number> {
   const ids = new Set(decks.map((d) => d.id));
   const children = new Map<Id | null, LoadDeck[]>();
   for (const d of decks) {
