@@ -35,6 +35,7 @@ Stand: 2026-12-27 · Live ist `v0.3.0` (Kartentypen, Kartenbrowser, Anki-Austaus
 * Cloud-Sitzung kann nicht direkt nach `main` pushen und keine Tags setzen (Proxy 403). Releases laufen über Freigabe durch Lucas (`docs/arbeitsweise.md`, Abschnitt 4).
 
 ## Wartet auf Server
+* Nachricht 015 (Ordner für Beispielstapel, `EXAMPLES_DIR`): von Lucas mit der Stapeldatei weiterzugeben.
 * Nachrichten 012 (Sync/Medien), 013 (Google-Secrets, Redirect-URI) und 014 (Release v0.2.0): von Lucas weiterzugeben.
 * Wiederherstellungstest der Sicherung (offen).
 * Sicherung außer Haus (restic): zurückgestellt.

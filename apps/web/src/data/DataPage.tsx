@@ -8,6 +8,7 @@ import type { AnkiExportRunner } from './ankiExportClient';
 import type { ShareEnv } from './backup';
 import { runExportInWorker, type ExportRunner } from './client';
 import { CsvImportDialog } from './CsvImportDialog';
+import { ExampleDecks } from './ExampleDecks';
 import { ExportDialog } from './ExportDialog';
 import { parseStoredReport } from './importReport';
 import { ImportDialog } from './ImportDialog';
@@ -34,6 +35,7 @@ export function DataPage({
 }: DataPageProps) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [example, setExample] = useState<File | null>(null);
   // The import runs in a worker with its own connection. `onWritten` bumps `written`, so the
   // queries of this page re-run even if the change notice of Dexie does not cross contexts.
   const [written, setWritten] = useState(0);
@@ -54,23 +56,38 @@ export function DataPage({
     ...(shareEnv ? { shareEnv } : {}),
     ...(copy ? { copy } : {}),
     onWritten: () => setWritten((n) => n + 1),
-    onClose: () => setDialog(null),
+    onClose: () => {
+      setDialog(null);
+      setExample(null);
+    },
   };
 
   return (
     <section className="flex flex-col gap-5" data-testid="data-page">
       <SettingsCard icon="download" title={t('data.import.title')} hint={t('data.import.hint')}>
         {dialog === 'import' ? (
-          <ImportDialog mode="import" {...dialogProps} />
+          <ImportDialog
+            mode="import"
+            {...dialogProps}
+            {...(example ? { initialFile: example } : {})}
+          />
         ) : (
-          <button
-            type="button"
-            data-testid="import-open"
-            className="ka-btn ka-btn--primary self-start"
-            onClick={() => setDialog('import')}
-          >
-            {t('data.import.open')}
-          </button>
+          <>
+            <button
+              type="button"
+              data-testid="import-open"
+              className="ka-btn ka-btn--primary self-start"
+              onClick={() => setDialog('import')}
+            >
+              {t('data.import.open')}
+            </button>
+            <ExampleDecks
+              onPick={(file) => {
+                setExample(file);
+                setDialog('import');
+              }}
+            />
+          </>
         )}
         {report && dialog !== 'import' && (
           <div className="flex flex-col gap-2" data-testid="import-last">

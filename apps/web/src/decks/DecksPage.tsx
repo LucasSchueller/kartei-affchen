@@ -18,6 +18,7 @@ import { requestPersistenceOnce } from '../offline/persist';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
 import { loadStudyContext, deckCounts } from '@kartei/session';
+import { useExamples } from '../data/examples';
 import { BackupReminder } from '../data/BackupReminder';
 import { TodayPlan } from '../planning/TodayPlan';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
@@ -68,6 +69,7 @@ export function DecksPage() {
   // `live` re-runs the query after writes (cards, logs, decks). Passing time alone changes
   // what is due (learning steps, day change), so the query also re-runs every minute.
   const minute = useMinute();
+  const hasExamples = useExamples().length > 0;
   const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [], {
     refresh: minute,
   });
@@ -203,7 +205,7 @@ export function DecksPage() {
             {t('deck.startFirst')}
           </button>
           <Link to="/daten" className="ka-link">
-            {t('deck.importFirst')}
+            {t(hasExamples ? 'deck.importFirstOrExample' : 'deck.importFirst')}
           </Link>
         </div>
       )}

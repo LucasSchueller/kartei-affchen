@@ -13,6 +13,7 @@ export const CONFIG_VARIABLES = [
   'MEDIA_DIR',
   'MEDIA_MAX_FILE_MB',
   'MEDIA_QUOTA_MB',
+  'EXAMPLES_DIR',
   'BASE_URL',
   'AUTH_SECRET',
   'ACCOUNTS_ENABLED',
@@ -59,6 +60,8 @@ export interface Config {
   mediaMaxFileMb: number;
   /** Media storage per user in MB, `0` = unlimited (`MEDIA_QUOTA_MB`, ADR 0018 section 4). */
   mediaQuotaMb: number;
+  /** Folder with example decks (`EXAMPLES_DIR`, ADR 0025); `null` offers none. */
+  examplesDir: string | null;
   /** Public origin from `BASE_URL`, also set if accounts are off. */
   baseUrl: string | undefined;
   /** `null` while one of the three account variables is missing (accounts off). */
@@ -230,6 +233,9 @@ const schema = z
       .refine((s) => isAbsolute(s), { error: 'must be an absolute path' }),
     MEDIA_MAX_FILE_MB: megabytes(32, 1),
     MEDIA_QUOTA_MB: megabytes(2048, 0),
+    EXAMPLES_DIR: optionalText.refine((s) => s === undefined || isAbsolute(s), {
+      error: 'must be an absolute path',
+    }),
     BASE_URL: optionalText.transform((s, ctx) => {
       if (s === undefined) return undefined;
       const url = parseUrl(s);
@@ -350,6 +356,7 @@ export function loadConfig(
     mediaDir: v.MEDIA_DIR,
     mediaMaxFileMb: v.MEDIA_MAX_FILE_MB,
     mediaQuotaMb: v.MEDIA_QUOTA_MB,
+    examplesDir: v.EXAMPLES_DIR ?? null,
     baseUrl: v.BASE_URL,
     auth,
     accountsEnabled: v.ACCOUNTS_ENABLED,

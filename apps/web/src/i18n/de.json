@@ -161,6 +161,7 @@
     },
     "startFirst": "Ersten Stapel anlegen",
     "importFirst": "Aus Anki oder Datei importieren",
+    "importFirstOrExample": "Datei oder Beispielstapel importieren",
     "emptyHint": "Ein Stapel sammelt Karten zu einem Thema. Danach fügst du Karten hinzu und lernst los.",
     "newWaiting_one": "{{count}} neue Karte wartet",
     "newWaiting_other": "{{count}} neue Karten warten",
@@ -1665,6 +1666,13 @@
       "hint": "Aus Anki (.apkg, .colpkg, CrowdAnki-ZIP) oder aus einem Lernpaket.",
       "open": "Datei importieren",
       "last": "Letzter Import am {{date}}"
+    },
+    "examples": {
+      "title": "Beispielstapel",
+      "hint": "Zum Ausprobieren. Es wird erst etwas gespeichert, wenn du den Import startest.",
+      "open": "„{{name}}“ importieren",
+      "loading": "Wird geladen …",
+      "failed": "Der Beispielstapel konnte nicht geladen werden. Bitte noch einmal versuchen."
     },
     "export": {
       "title": "Stapel weitergeben",

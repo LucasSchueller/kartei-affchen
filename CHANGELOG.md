@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## Unveröffentlicht
+
+### Features
+
+- Beispielstapel zum Importieren auf der Seite „Import und Export“, nur für angemeldete Nutzer und nur auf Klick. Neue optionale Umgebungsvariable `EXAMPLES_DIR` (ADR 0025).
+
 ## 0.3.0 · 2026-12-27
 
 Neue Kartentypen, Kartenbrowser, Austausch mit Anki und neu geordnete Einstellungen in einem Release. Keine Datenbank-Migration, keine neuen Umgebungsvariablen.
