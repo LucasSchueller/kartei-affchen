@@ -119,6 +119,38 @@ describe('study plan', () => {
     expect(days[1]!.newCards).toBe(6);
   });
 
+  it('spreads reviews over the daily limit, which leaves room for new cards', async () => {
+    const decks = [
+      deck('p', { newPerDay: 5, reviewLimitPerDay: 20 }),
+      deck('a', { parentId: 'p', reviewLimitPerDay: 200 }),
+    ];
+    const cards = [...review(0, 50), ...fresh(5)];
+    const p = await prepare({ decks, cards, reviewedToday: new Map([['a', 5]]) });
+    const { days } = simulateStudyPlan(p, noLimit);
+    expect(days[0]).toMatchObject({ reviews: 15, newCards: 5, waiting: 35 });
+    expect(days[1]).toMatchObject({ reviews: 20 });
+  });
+
+  it('does not limit the reviews of an upcoming exam, like its session', async () => {
+    const p = await prepare({
+      decks: [deck('a', { reviewLimitPerDay: 20 })],
+      cards: review(0, 50, { examIds: ['x'] }),
+      exams: [exam(2)],
+    });
+    const plan = simulateStudyPlan(p, noLimit);
+    expect(plan.days[0]!.reviews).toBe(50);
+    expect(plan.exams[0]!.enough).toBe(true);
+  });
+
+  it('plans one card on a short day even when cards take longer than that', async () => {
+    const p = await prepare({
+      cards: fresh(3),
+      estimate: { newSeconds: 60, reviewSeconds: 30 },
+    });
+    const { days } = simulateStudyPlan(p, () => 1);
+    expect(days[0]!.newCards).toBe(1);
+  });
+
   it('leaves out cards of a hidden tier unless an exam asks for them', async () => {
     const hidden = { regular: false };
     const without = await prepare({ cards: fresh(3, hidden) });
@@ -167,6 +199,21 @@ describe('exams in the study plan', () => {
       ['x', true],
       ['late', true],
     ]);
+  });
+
+  it('counts a card once when it belongs to two exams', async () => {
+    const both = { examIds: ['x', 'y'] };
+    const p = await prepare({
+      cards: fresh(100, both),
+      exams: [exam(10), exam(12, { id: 'y' })],
+    });
+    const alone = await prepare({
+      cards: fresh(100, { examIds: ['x'] }),
+      exams: [exam(10)],
+    });
+    const perDay = (plan: typeof p) => simulateStudyPlan(plan, noLimit).days.map((d) => d.newCards);
+    expect(perDay(p)).toEqual(perDay(alone));
+    expect(perDay(p)[0]).toBe(13);
   });
 
   it('counts due cards that stay open before the exam', async () => {

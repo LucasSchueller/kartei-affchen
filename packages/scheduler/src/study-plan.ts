@@ -18,6 +18,11 @@ import { answerDays, noonOf, takeNewCards, type AnswerDay, type LoadDeck } from 
 export const PLAN_MIN_DAYS = 28;
 export const PLAN_MAX_DAYS = 366;
 
+export interface StudyPlanDeck extends Omit<LoadDeck, 'newCards'> {
+  /** Daily review limit of the deck and everything below it; without one there is no limit. */
+  reviewLimitPerDay?: number;
+}
+
 export interface StudyPlanCard {
   deckId: Id;
   schedule: CardSchedule;
@@ -43,12 +48,14 @@ export interface StudyPlanInput {
   day: DayOptions;
   /** Cards that take part (not suspended, not archived), new ones in the order of introduction. */
   cards: readonly StudyPlanCard[];
-  decks: readonly Omit<LoadDeck, 'newCards'>[];
+  decks: readonly StudyPlanDeck[];
   /** Exams; those of today or earlier are ignored. */
   exams: readonly StudyPlanExam[];
   estimate: TimeEstimate;
   /** New cards introduced today per deck; they use up the daily limit. */
   takenToday?: ReadonlyMap<Id, number>;
+  /** Reviews already done today per deck; they use up the daily limit as well. */
+  reviewedToday?: ReadonlyMap<Id, number>;
   /** Seconds already learned today; they use up today's budget. */
   learnedSecondsToday?: number;
 }
@@ -61,6 +68,8 @@ interface Batch {
   answers: readonly AnswerDay[];
   /** Index into `answers` of the visit that is due. */
   step: number;
+  /** Whether the daily review limit counts the visit; learning steps are never limited. */
+  limited: boolean;
 }
 
 interface NewCard {
@@ -81,9 +90,10 @@ export interface PreparedStudyPlan {
   exams: readonly PlannedExam[];
   due: readonly (readonly Batch[])[];
   newCards: readonly NewCard[];
-  decks: readonly Omit<LoadDeck, 'newCards'>[];
+  decks: readonly StudyPlanDeck[];
   newAnswers: ReadonlyMap<Id, readonly AnswerDay[]>;
   takenToday: ReadonlyMap<Id, number>;
+  reviewedToday: ReadonlyMap<Id, number>;
   learnedSecondsToday: number;
 }
 
@@ -166,7 +176,7 @@ export async function prepareStudyPlan(i: StudyPlanInput): Promise<PreparedStudy
 
   const runs = new Map<string, Promise<AnswerDay[]>>();
   const run = (
-    deck: Omit<LoadDeck, 'newCards'>,
+    deck: StudyPlanDeck,
     key: string,
     start: () => CardSchedule,
     firstSeconds: number,
@@ -216,7 +226,14 @@ export async function prepareStudyPlan(i: StudyPlanInput): Promise<PreparedStudy
       () => dueAtNoon(card.schedule, noon),
       i.estimate.reviewSeconds,
     );
-    due[offset]!.set(key, { count: 1, deckId: card.deckId, examIds, answers, step: 0 });
+    due[offset]!.set(key, {
+      count: 1,
+      deckId: card.deckId,
+      examIds,
+      answers,
+      step: 0,
+      limited: card.schedule.state === 2,
+    });
   }
 
   const newAnswers = new Map<Id, readonly AnswerDay[]>();
@@ -232,6 +249,7 @@ export async function prepareStudyPlan(i: StudyPlanInput): Promise<PreparedStudy
     decks: i.decks,
     newAnswers,
     takenToday: i.takenToday ?? new Map(),
+    reviewedToday: i.reviewedToday ?? new Map(),
     learnedSecondsToday: i.learnedSecondsToday ?? 0,
   };
 }
@@ -241,6 +259,14 @@ const EPSILON = 1e-6;
 
 export function simulateStudyPlan(p: PreparedStudyPlan, budgetOf: BudgetOf): StudyPlan {
   const parentOf = new Map(p.decks.map((d) => [d.id, d.parentId]));
+  const reviewLimits = new Map(p.decks.map((d) => [d.id, d.reviewLimitPerDay ?? Infinity]));
+  const examDay = new Map(p.exams.map((e) => [e.id, e.daysToExam]));
+  /** The deck and all decks above it: a daily limit covers the whole subtree. */
+  const lineOf = (deckId: Id): Id[] => {
+    const line: Id[] = [];
+    for (let id: Id | null = deckId; id !== null; id = parentOf.get(id) ?? null) line.push(id);
+    return line;
+  };
   const pending: Batch[][] = p.due.map((batches) => [...batches]);
   const introducedCards = new Array<boolean>(p.newCards.length).fill(false);
 
@@ -290,6 +316,11 @@ export function simulateStudyPlan(p: PreparedStudyPlan, budgetOf: BudgetOf): Stu
     const date = shiftDay(p.today, n);
     const budget = budgetOf(date);
     let free = budget === null ? Infinity : budget * 60 - (n === 0 ? p.learnedSecondsToday : 0);
+    const full = free;
+    const untouched = budget !== null && budget > 0 && free === budget * 60;
+    /** How many cards fit; a day with time always holds one, however slow the cards are. */
+    const fitting = (seconds: number): number =>
+      Math.max(untouched && free === full ? 1 : 0, Math.floor(free / seconds + EPSILON));
     const decks = new Map<Id, PlanDeckDay>();
     const deckDay = (deckId: Id): PlanDeckDay => {
       let d = decks.get(deckId);
@@ -303,21 +334,40 @@ export function simulateStudyPlan(p: PreparedStudyPlan, budgetOf: BudgetOf): Stu
       const next = batch.answers[batch.step + 1];
       if (!next) return;
       const at = n + next.offset - batch.answers[batch.step]!.offset;
-      if (at < p.days) pending[at]!.push({ ...batch, count, step: batch.step + 1 });
+      if (at < p.days) pending[at]!.push({ ...batch, count, step: batch.step + 1, limited: true });
     };
 
     // Due cards first, those that have waited longest at the front.
     let reviewSeconds = 0;
     let reviews = 0;
     const left: Batch[] = [];
+    let outOfTime = false;
+    const reviewsUnder = new Map<Id, number>();
+    const countReviews = (deckId: Id, count: number): void => {
+      for (const id of lineOf(deckId)) reviewsUnder.set(id, (reviewsUnder.get(id) ?? 0) + count);
+    };
+    if (n === 0) for (const [deckId, count] of p.reviewedToday) countReviews(deckId, count);
     for (const batch of [...waiting, ...pending[n]!]) {
       const seconds = batch.answers[batch.step]!.seconds;
-      const fit = Math.max(0, Math.min(batch.count, Math.floor(free / seconds + EPSILON)));
+      // The session of an exam offers all of its due cards, only normal sessions have a limit.
+      const forExam = batch.examIds.some((id) => examDay.get(id)! > n);
+      const allowed =
+        batch.limited && !forExam
+          ? lineOf(batch.deckId).reduce(
+              (min, id) =>
+                Math.min(min, (reviewLimits.get(id) ?? Infinity) - (reviewsUnder.get(id) ?? 0)),
+              batch.count,
+            )
+          : batch.count;
+      const wanted = Math.max(0, Math.min(batch.count, allowed));
+      const fit = Math.max(0, Math.min(wanted, fitting(seconds)));
+      if (fit < wanted) outOfTime = true;
       if (fit > 0) {
         free -= fit * seconds;
         reviewSeconds += fit * seconds;
         reviews += fit;
         deckDay(batch.deckId).reviews += fit;
+        if (batch.limited) countReviews(batch.deckId, fit);
         follow(batch, fit);
       }
       if (fit < batch.count) left.push({ ...batch, count: batch.count - fit });
@@ -328,11 +378,12 @@ export function simulateStudyPlan(p: PreparedStudyPlan, budgetOf: BudgetOf): Stu
     let newCards = 0;
     const takenUnder = new Map<Id, number>();
     const countTaken = (deckId: Id, count: number): void => {
-      for (let id: Id | null = deckId; id !== null; id = parentOf.get(id) ?? null) {
-        takenUnder.set(id, (takenUnder.get(id) ?? 0) + count);
-      }
+      for (const id of lineOf(deckId)) takenUnder.set(id, (takenUnder.get(id) ?? 0) + count);
     };
     if (n === 0) for (const [deckId, count] of p.takenToday) countTaken(deckId, count);
+    /** New cards of this day per exam; one card counts for every exam it belongs to. */
+    const takenForExam = new Map<Id, number>();
+    if (n === 0) for (const e of p.exams) takenForExam.set(e.id, e.takenToday ?? 0);
     /** Introduces the next card of a queue; false when nothing is left or the day is full. */
     const introduce = (queue: number[]): boolean => {
       const idx = nextOf(queue);
@@ -340,7 +391,7 @@ export function simulateStudyPlan(p: PreparedStudyPlan, budgetOf: BudgetOf): Stu
       const card = p.newCards[idx]!;
       const answers = p.newAnswers.get(card.deckId)!;
       const seconds = answers[0]!.seconds;
-      if (waiting.length > 0 || seconds > free + EPSILON) return false;
+      if (outOfTime || fitting(seconds) < 1) return false;
       introducedCards[idx] = true;
       free -= seconds;
       newSeconds += seconds;
@@ -348,11 +399,15 @@ export function simulateStudyPlan(p: PreparedStudyPlan, budgetOf: BudgetOf): Stu
       deckDay(card.deckId).newCards += 1;
       if (card.regular) leftInDeck.set(card.deckId, leftInDeck.get(card.deckId)! - 1);
       countTaken(card.deckId, 1);
-      follow({ count: 1, deckId: card.deckId, examIds: card.examIds, answers, step: 0 }, 1);
+      follow(
+        { count: 1, deckId: card.deckId, examIds: card.examIds, answers, step: 0, limited: false },
+        1,
+      );
       for (const id of card.examIds) {
         const outlook = outlooks.get(id)!;
         const left = leftInExam.get(id)! - 1;
         leftInExam.set(id, left);
+        takenForExam.set(id, (takenForExam.get(id) ?? 0) + 1);
         if (n < p.exams.find((e) => e.id === id)!.newDays) {
           outlook.introduced += 1;
           if (left === 0) outlook.doneOn = date;
@@ -364,7 +419,7 @@ export function simulateStudyPlan(p: PreparedStudyPlan, budgetOf: BudgetOf): Stu
     // The nearest exam first, evenly spread like the exam plan for today.
     for (const exam of p.exams) {
       if (n >= exam.newDays) continue;
-      const taken = n === 0 ? (exam.takenToday ?? 0) : 0;
+      const taken = takenForExam.get(exam.id) ?? 0;
       const rate = Math.ceil((leftInExam.get(exam.id)! + taken) / (exam.newDays - n));
       const want = Math.max(exam.newPerDay, rate) - taken;
       for (let k = 0; k < want; k += 1) if (!introduce(byExam.get(exam.id)!)) break;

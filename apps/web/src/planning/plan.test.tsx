@@ -149,6 +149,13 @@ describe('study plan', () => {
     expect(outlook.className).not.toMatch(/danger|error|warning/);
   });
 
+  it('does not ask for cards when there are some that are due much later', async () => {
+    const deck = await store.decks.create({ parentId: null, name: 'Herz' });
+    await addCards(deck, 1, '2027-03-01');
+    await renderPlan();
+    expect(await screen.findByText(/In den nächsten Wochen steht nichts an/)).toBeInTheDocument();
+  });
+
   it('leaves out archived decks and past exams', async () => {
     const old = await store.decks.create({ parentId: null, name: 'Alt' });
     await addCards(old, 3, '2026-12-22');

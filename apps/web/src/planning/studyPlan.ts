@@ -10,6 +10,7 @@ import {
   type Id,
 } from '@kartei/core';
 import {
+  countToday,
   dayBudget,
   effectiveLogs,
   prepareStudyPlan,
@@ -54,6 +55,7 @@ export interface PlanData {
   budgetOf: BudgetOf;
   plan: StudyPlan;
   exams: PlanExam[];
+  hasCards: boolean;
   deckNames: ReadonlyMap<Id, string>;
 }
 
@@ -103,12 +105,8 @@ export async function buildStudyPlan(ctx: PlanningContext, allExams: Exam[]): Pr
     if (!log.countedForFsrs || log.fsrsBefore.state !== 0) continue;
     if (studyDay(log.at, ctx.day) === ctx.today) freshToday.add(log.cardId);
   }
-  const takenToday = new Map<Id, number>();
-  for (const card of cards) {
-    const deckId = noteById.get(card.noteId)?.deckId;
-    if (deckId && freshToday.has(card.id))
-      takenToday.set(deckId, (takenToday.get(deckId) ?? 0) + 1);
-  }
+  const deckOfCard = new Map(cards.map((c) => [c.id, noteById.get(c.noteId)?.deckId]));
+  const today = [...countToday(ctx.recentLogs, (id) => deckOfCard.get(id), ctx.today, ctx.day)];
 
   const exams = allExams
     .filter((e) => e.date > ctx.today)
@@ -140,6 +138,7 @@ export async function buildStudyPlan(ctx: PlanningContext, allExams: Exam[]): Pr
           id: deck.id,
           parentId: deck.parentId,
           newPerDay: own.newPerDay,
+          reviewLimitPerDay: own.reviewLimitPerDay,
           snapshot: snapshotFromSettings(own, null, ctx.day),
         },
       ];
@@ -153,7 +152,8 @@ export async function buildStudyPlan(ctx: PlanningContext, allExams: Exam[]): Pr
       takenToday: [...freshToday].filter((id) => ids.has(id)).length,
     })),
     estimate: ctx.estimate,
-    takenToday,
+    takenToday: new Map(today.map(([id, count]) => [id, count.new])),
+    reviewedToday: new Map(today.map(([id, count]) => [id, count.review])),
     learnedSecondsToday: learnedSecondsOn(ctx.recentLogs, ctx.today, ctx.day),
   });
 
@@ -178,6 +178,7 @@ export async function buildStudyPlan(ctx: PlanningContext, allExams: Exam[]): Pr
       const own = cards.filter((c) => ids.has(c.id));
       return { exam, outlook, topics: topicsOf(exam, own, ctx) };
     }),
+    hasCards: cards.length > 0,
     deckNames: new Map(study.decks.map((d) => [d.id, d.name])),
   };
 }

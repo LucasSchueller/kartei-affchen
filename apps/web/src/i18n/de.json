@@ -1090,6 +1090,7 @@
       "submit": "Konto anlegen",
       "done": "Dein Konto ist angelegt, du bist angemeldet.",
       "installedHint": "Nutzt du die installierte App auf dem Home-Bildschirm, melde dich dort einmal mit deinen Daten an. Sie teilt sich die Anmeldung nicht mit dem Browser.",
+      "idle": "In den nächsten Wochen steht nichts an. Genieß die freie Zeit.",
       "toDecks": "Zu den Stapeln",
       "google": "Mit Google registrieren",
       "googleHint": "Nutze das Google-Konto zu {{email}}.",

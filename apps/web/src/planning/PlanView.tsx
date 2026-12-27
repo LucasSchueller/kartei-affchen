@@ -40,7 +40,7 @@ export function PlanView({ kinds }: { kinds: readonly DayKindView[] }) {
     return (
       <div className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center">
         <Mascot mood="rest" size={120} label={t('aeffchen.rest')} />
-        <p className="max-w-xs">{t('plan.empty')}</p>
+        <p className="max-w-xs">{t(data.hasCards ? 'plan.idle' : 'plan.empty')}</p>
         <Link to="/decks" className="ka-btn ka-btn--secondary">
           {t('plan.toDecks')}
         </Link>
