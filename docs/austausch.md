@@ -31,6 +31,14 @@ Alles unter Einstellungen, „Import und Export“ (`/daten`), ohne Server. Sich
 - **Format:** Trennzeichen `;`, `,` oder Tab. Felder mit Trennzeichen, Anführungszeichen oder Zeilenumbruch stehen in `"…"`, ein `"` darin wird verdoppelt. UTF-8 (mit oder ohne BOM), sonst Windows-1252. Höchstens 5 MB.
 - **Erneuter Import:** Mit ID-Spalte wird die Karte über Zielstapel und ID erkannt, ohne sie über Zielstapel und Vorderseite. Zwei Listen mit denselben IDs in verschiedenen Stapeln berühren sich nicht. Geänderte Werte werden aktualisiert, der Lernstand bleibt. Nicht zugeordnete Spalten überschreiben nichts. In der App gelöschte Karten bleiben gelöscht.
 
+## Mit Claude erstellen
+
+„Skill herunterladen“ liefert `lernpaket-erstellen.zip` für Claude. Der Skill schreibt aus einem Thema, Text oder Skript ein `.lernpaket`, das über „Datei importieren“ in die App kommt. Die App spricht dabei nicht mit Claude, jeder nutzt sein eigenes Konto. Die Schritte zum Einrichten stehen in der App und folgen der [Claude-Hilfe](https://support.claude.com/de/articles/12512180-use-skills-in-claude).
+
+- **Eine Quelle:** Format und Bauskript kommen beim Bauen der App aus `format/stapel-erstellen.md`. Wer die Anleitung ändert, ändert damit auch den Skill. Nur der kurze Ablauf steht eigens in `apps/web/src/skill/SKILL.md`.
+- **Fassung:** Nach dem Herunterladen nennt die App die Fassung der Anleitung. Ein Skill, der schon in Claude liegt, aktualisiert sich nicht von selbst.
+- **Offline:** Das ZIP entsteht im Browser, der Server wird nicht gebraucht.
+
 ## Für Anki exportieren
 
 - **Umfang:** alle Stapel oder ein Stapel mit Unterstapeln.

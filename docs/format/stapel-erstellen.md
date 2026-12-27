@@ -544,7 +544,7 @@ Soll eine Notiz verschwinden, streiche sie aus der Datei und empfiehl bei der Ü
 
 ## 11. Bauen und prüfen
 
-Das Skript braucht nur Python ab 3.9. Speichere es als `lernpaket_bauen.py`. Der Ordner enthält `manifest.json`, `content.json` und bei Bedarf `media/`.
+Das Skript braucht nur Python ab 3.9. Speichere es als `lernpaket_bauen.py`, falls die Datei noch nicht neben dieser Anleitung liegt. Der Ordner enthält `manifest.json`, `content.json` und bei Bedarf `media/`.
 
 ```text
 python lernpaket_bauen.py mein-ordner thema-1.1.0.lernpaket --vorher thema-1.0.0.lernpaket

@@ -1749,6 +1749,22 @@
     },
     "intro": "Karten hereinholen oder weitergeben."
   },
+  "claudeSkill": {
+    "title": "Mit Claude erstellen",
+    "hint": "Claude macht aus einem Thema, Text oder Skript fertige Karten. Dafür gibt es einen Skill zum Herunterladen.",
+    "download": "Skill herunterladen",
+    "done": "Skill gespeichert (Fassung {{edition}}).",
+    "again": "Der Skill ist fertig. Bitte noch einmal auf „Skill herunterladen“ tippen.",
+    "failed": "Der Skill konnte nicht erstellt werden. Bitte noch einmal versuchen.",
+    "steps": "So richtest du ihn ein",
+    "stepEnable": "Schalte in Claude unter „Einstellungen“, „Funktionen“ die Option „Code-Ausführung und Dateierstellung“ ein. Je nach Ansicht heißt sie „Dateien erstellen und bearbeiten“.",
+    "stepUpload": "Öffne in Claude „Plugins“, tippe auf „Hinzufügen“ und „Plugin hochladen“ und wähle die heruntergeladene ZIP-Datei.",
+    "openClaude": "Plugins in Claude öffnen",
+    "stepAsk": "Schreib in einem neuen Chat zum Beispiel „Erstelle mir ein Lernpaket für Kartei-Äffchen zum Thema Photosynthese“. Die fertige Datei liest du hier über „Datei importieren“ ein.",
+    "oldLayout": "Steht in der Seitenleiste noch „Anpassen“, geht es über „Anpassen“, „Skills“, das Plus, „Skill erstellen“ und „Skill hochladen“.",
+    "account": "Du brauchst ein eigenes Claude-Konto, das kostenlose reicht. Lade nur Inhalte hoch, bei denen du das darfst.",
+    "update": "Kommen in der App neue Kartentypen dazu, lade den Skill erneut herunter und ersetze den alten in Claude."
+  },
   "export": {
     "title": "Lernpaket erstellen",
     "scope": "Was soll hinein?",

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { importClient, type ImportClient } from '../import/client';
 import { SettingsCard } from '../settings/rows';
+import { ClaudeSkillCard } from '../skill/ClaudeSkillCard';
 import { useLive } from '../store/useLive';
 import { AnkiExportDialog } from './AnkiExportDialog';
 import type { AnkiExportRunner } from './ankiExportClient';
@@ -90,6 +91,8 @@ export function DataPage({
           </div>
         )}
       </SettingsCard>
+
+      <ClaudeSkillCard {...(shareEnv ? { shareEnv } : {})} />
 
       <SettingsCard icon="spreadsheet" title={t('csv.cardTitle')} hint={t('csv.cardHint')}>
         {dialog === 'csv' ? (

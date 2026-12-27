@@ -7,7 +7,8 @@
     "vitest.config*.ts",
     "playwright.config.ts",
     ".nvmrc",
-    "package.json"
+    "package.json",
+    "docs/format/stapel-erstellen.md"
   ],
   "tasks": {
     "build": {
