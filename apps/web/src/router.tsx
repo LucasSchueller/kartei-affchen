@@ -47,9 +47,11 @@ import { AccountSettings } from './account/AccountSettings';
 import { AdminPage } from './admin/AdminPage';
 import { LegalPage } from './legal/LegalPage';
 import { StatsPage } from './stats/StatsPage';
+import { usePageTitle } from './pageTitle';
 
 function NotFound() {
   const { t } = useTranslation();
+  usePageTitle(t('route.notFoundTitle'));
   return <p>{t('route.notFound')}</p>;
 }
 

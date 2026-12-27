@@ -30,6 +30,7 @@ import {
   type KeyboardMove,
   type MovePlan,
 } from '@kartei/core';
+import { usePageTitle } from '../pageTitle';
 
 function useMinute(): number {
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
@@ -63,6 +64,7 @@ type Dialog =
 
 export function DecksPage() {
   const { t } = useTranslation();
+  usePageTitle(t('nav.decks'));
   const store = useStore();
   const live = useLive((s) => s.decks.list(), [], { critical: true });
   // `live` re-runs the query after writes (cards, logs, decks). Passing time alone changes

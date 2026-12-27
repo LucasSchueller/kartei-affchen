@@ -1,6 +1,7 @@
 {
   "app": {
     "title": "Kartei-Äffchen",
+    "pageTitle": "{{page}} | {{app}}",
     "subtitle": "Karteikarten lernen, auch ohne Netz."
   },
   "update": {
@@ -36,7 +37,8 @@
     "retry": "Erneut versuchen"
   },
   "route": {
-    "notFound": "Diese Seite gibt es nicht."
+    "notFound": "Diese Seite gibt es nicht.",
+    "notFoundTitle": "Seite nicht gefunden"
   },
   "errors": {
     "not_found": {

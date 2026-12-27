@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { BackLink } from '../settings/BackLink';
+import { usePageTitle } from '../pageTitle';
 
 /** Common frame of the account pages: a way back to the settings, a title, calm white space. */
 export function AccountShell({ title, children }: { title: string; children: ReactNode }) {
+  usePageTitle(title);
   return (
     <section className="flex flex-col gap-5">
       <BackLink />

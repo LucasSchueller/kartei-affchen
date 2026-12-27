@@ -39,6 +39,7 @@ import { GentleEnd } from '../planning/GentleEnd';
 import { PomodoroBreak } from '../planning/PomodoroBreak';
 import { PomodoroClock } from '../planning/PomodoroClock';
 import { useStudyOptions } from '../planning/useStudyOptions';
+import { usePageTitle } from '../pageTitle';
 
 const UNDO_KEY = 'Z';
 
@@ -795,6 +796,7 @@ export function StudyPage() {
   }, [options, deckId, selection]);
 
   const deckValue = deck.status === 'ready' ? deck.value : undefined;
+  usePageTitle(deckValue && t('study.title', { name: deckValue.name }));
   // Focus mode: the app header is hidden by CSS while this page is mounted.
   useEffect(() => {
     document.documentElement.dataset['focus'] = 'study';

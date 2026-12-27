@@ -30,6 +30,7 @@ import { BulkActions, type Unit } from './BulkActions';
 import type { ActionResult } from './actions';
 import { cached, deckPaths, summaries, texts } from './rows';
 import type { BrowserSearch } from './search';
+import { usePageTitle } from '../pageTitle';
 
 export const PAGE_SIZE = 100;
 const DEBOUNCE_MS = 200;
@@ -99,6 +100,7 @@ interface Result {
 /** Card browser (Konzept 4.1): search, filters, multi-selection and bulk actions. */
 export function BrowserPage() {
   const { t, i18n } = useTranslation();
+  usePageTitle(t('browser.title'));
   const store = useStore();
   const params = useSearch({ from: '/karten' });
   const navigate = useNavigate({ from: '/karten' });
