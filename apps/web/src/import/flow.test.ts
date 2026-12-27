@@ -434,7 +434,7 @@ describe('a shared .lernpaket with images by path', () => {
 
 type ImportOptions = Parameters<typeof runImport>[2];
 
-describe('a newer version of a shared package (ADR 0032)', () => {
+describe('a newer version of a shared package (ADR 0036)', () => {
   const pack = (packageVersion: string, back: string, extra: object[] = []): File => {
     const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
     const note = { id: 'n1', deckId: 'd', type: 'basic', fields: { front: 'Frage', back } };

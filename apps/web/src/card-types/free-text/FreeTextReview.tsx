@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { freeTextType, hasKeywords, type FreeTextFields } from '@kartei/card-types';
 import { Icon } from '@kartei/ui';
+import { AnswerPanel } from '../shared/AnswerPanel';
 import type { ReviewProps } from '../types';
 import { Markdown } from './shared';
 
@@ -56,31 +57,28 @@ function FreeTextReviewInner({
             value={text}
             onChange={(e) => setText(e.target.value)}
             className="ka-input"
+            aria-keyshortcuts="Control+Enter"
           />
+          <p className="ka-keyboard-only text-sm text-muted">{t('cardTypes.freeText.keyHint')}</p>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-4">
           <section
             aria-label={t('cardTypes.freeText.yourAnswer')}
             data-testid="free-text-own"
-            className="ka-notice p-3"
+            className="ka-own-answer"
           >
-            <h3 className="mb-1 font-medium">{t('cardTypes.freeText.yourAnswer')}</h3>
+            <h3 className="text-sm font-medium text-muted">{t('cardTypes.freeText.yourAnswer')}</h3>
             {text.trim() === '' ? (
               <p className="text-muted">{t('cardTypes.freeText.noAnswer')}</p>
             ) : (
               <p className="whitespace-pre-wrap">{text}</p>
             )}
           </section>
-          <section
-            aria-label={t('cardTypes.freeText.modelAnswer')}
-            data-testid="free-text-model"
-            className="ka-notice p-3"
-          >
-            <h3 className="mb-1 font-medium">{t('cardTypes.freeText.modelAnswer')}</h3>
+          <AnswerPanel label={t('cardTypes.freeText.modelAnswer')} data-testid="free-text-model">
             <Markdown source={fields.answer} resolveMedia={resolveMedia} />
             {extra !== '' && <Markdown source={extra} resolveMedia={resolveMedia} />}
-          </section>
+          </AnswerPanel>
         </div>
       )}
       {revealed && withKeywords && (

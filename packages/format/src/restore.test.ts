@@ -12,7 +12,7 @@ import {
   type ImportBundle,
 } from './index.js';
 
-// ADR 0028: importing what was deleted here before.
+// ADR 0032: importing what was deleted here before.
 
 const T0 = '2030-01-01T10:00:00.000Z';
 const uuid = (n: number): Id => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -161,7 +161,7 @@ async function deleted() {
   return { s, schedule };
 }
 
-describe('importing what was deleted here (ADR 0028)', () => {
+describe('importing what was deleted here (ADR 0032)', () => {
   it('without restoring, a new deck keeps its place below its deleted parents', async () => {
     const { s } = await deleted();
     expect(await preview(s, SECOND)).toEqual({

@@ -14,7 +14,7 @@ import { StoreProvider } from '../store/StoreProvider';
 import { DataPage } from './DataPage';
 import { ImportDialog } from './ImportDialog';
 
-// ADR 0032: the dialog with the real analysis and the real import, only without the worker.
+// ADR 0036: the dialog with the real analysis and the real import, only without the worker.
 
 type Note = [id: string, back: string, tags?: string[]];
 

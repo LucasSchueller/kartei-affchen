@@ -50,7 +50,7 @@ export const NoteSchema = z.looseObject({
   annotation: z.string().optional(),
   /**
    * `updatedAt` from before the deletion, which overwrites it. Tells an import that brings the
-   * note back whether it was edited here (ADR 0028). Only meaningful while `deletedAt` is set.
+   * note back whether it was edited here (ADR 0032). Only meaningful while `deletedAt` is set.
    */
   updatedBeforeDelete: IsoDateTimeSchema.optional(),
   ...timestampShape,
@@ -90,6 +90,8 @@ export const CardSchema = z.looseObject({
   suspended: z.boolean(),
   buriedUntil: IsoDateTimeSchema.optional(),
   flags: z.array(z.string()).optional(),
+  /** The user's question or finding on a marked card (ADR 0030); empty = none. */
+  markNote: z.string().optional(),
   subItems: z
     .record(
       z.string(),

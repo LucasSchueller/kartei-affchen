@@ -13,6 +13,14 @@ Entwurf und Begründung: [Design-Canvas](https://claude.ai/artifact/VujLb3N8wG1z
 * Beide Paletten stehen in `tokens.ts` (`colors.light`, `colors.dark`).
 * Standard ist „Automatisch“ (Systemeinstellung). Die Auswahl unter Einstellungen, „Aussehen“ (Automatisch, Hell, Dunkel) setzt `data-theme` am Wurzelelement; die Wahl liegt nur lokal (`localStorage`, Schlüssel `kartei.theme`, Logik in `packages/ui/src/theme.ts`).
 * Bei `prefers-reduced-transparency` und ohne `backdrop-filter` fallen Glasflächen auf die deckende Variante zurück.
+* Die Farbe der Browserleiste (`theme-color`) ist `bg.top` und folgt derselben Auswahl (`apps/web/src/theme/themeColor.ts`). Die Werte in `apps/web/index.html` müssen den Tokens entsprechen, ein Test prüft das. Die Farben im Manifest (`apps/web/vite.config.ts`) sind ebenfalls `bg.top` in Hell und werden von Hand nachgezogen.
+
+## Seitenkopf und Linkvorschau
+
+* `apps/web/index.html` enthält Beschreibung, Linkvorschau (Open Graph) und `noindex`. Die App ist privat und soll nicht in Suchmaschinen stehen.
+* `robots.txt` sperrt nur `/api/`. Eine Sperre für `/` würde verhindern, dass Suchmaschinen das `noindex` lesen, und könnte die Vorschau in Messengern abschalten.
+* Die Vorschau ist für jede Adresse gleich. Namen von Stapeln, Karten oder Glossaren dürfen nie hinein, denn wer den Link bekommt, ist nicht unbedingt angemeldet.
+* Das Vorschaubild `vorschau.png` entsteht zusammen mit den App-Symbolen (siehe „Das Äffchen“). Der Server setzt `BASE_URL` vor seine Adresse, weil Messenger eine vollständige Adresse erwarten.
 
 ## Stapelfarben-Regel
 
@@ -37,11 +45,35 @@ Die fünfstufige Skala heißt: Nochmal, Schwer, Unsicher, Gut, Leicht (Texte in 
 ## Das Äffchen
 
 * Grafik `Aeffchen` mit den Stimmungen joy, encourage, focus, rest, celebrate, curious. Bewegung kommt nur über Klassen: `ka-aeffchen--jump` (Abschluss), `--breathe` (Warten, Rundenpause), `--hop` (Startseite, Sammlung) und `--step` (Fortschritt). Jede endet von selbst.
-* Startseite: Das Äffchen ist antippbar, hüpft und sagt reihum einen kurzen Satz (`decks/Greeting.tsx`).
+* Startseite: Das Äffchen grüßt passend zur Tageszeit, ist antippbar, bewegt sich reihum anders (`--hop`, `--swing`, `--spin`, `--nod`, `--squash`) und sagt einen kurzen Satz (`decks/Greeting.tsx`).
 * Lernansicht: Es läuft über dem Fortschrittsbalken von Karte zu Karte auf eine Banane zu (`study/Runner.tsx`). Es bewegt sich nur beim Kartenwechsel und steht still, während eine Karte gelesen wird. In Fehlerrunden ohne Balken steht es klein daneben.
 * Bei 5, 10 und dann jeder zehnten gewussten Karte in Folge schaut es 1,6 Sekunden über den Kartenrand (`study/StreakCheer.tsx`). Es nimmt keine Eingaben an.
 * Dazu am Ende einer Sitzung (celebrate) und in leeren Zuständen.
+* App-Symbol, Browser-Tab und Linkvorschau zeigen den Kopf desselben Äffchens (`MONKEY_HEAD` in `packages/ui/src/aeffchenArt.ts`). `apps/web/scripts/make-icons.mjs` erzeugt daraus alle Dateien in `apps/web/public/`, sie werden nie von Hand geändert. Im Tab steht der Kopf ohne Hintergrund, damit er bei 16 px erkennbar bleibt. Nach einer Änderung am Äffchen das Skript laufen lassen, ein Test erinnert daran. Ändert sich ein Symbol, bekommt die Datei einen neuen Namen, damit installierte Apps und Zwischenspeicher es bemerken.
+* **Sprüche** stehen als Listen unter `sayings` in `de.json` und kommen über `Saying`, `MonkeySaying` oder `useSay` (`theme/sayings.ts`). Jede Liste wird wie ein gemischter Stapel gezogen: Erst wenn alle dran waren, wiederholt sich einer, auch nach einem Neustart (`kartei.sayings`). Regeln für neue Texte: kurz, nie auf Kosten des Lernstoffs oder von Patienten, nach vielen Fehlern freundlich statt witzig, kein Druck und kein Hinweis auf Versäumtes.
+* **Kleiderschrank:** Jedes Level ab 2 bringt ein Kleidungsstück (`packages/ui/src/outfits.ts`), auswählbar in der Sammlung und direkt nach dem Levelaufstieg. Angezogen wird nur auf Antippen. Die Auswahl gilt auf diesem Gerät (`kartei.outfit`) und überall, wo `Mascot` steht.
 * Einstellung „Äffchen anzeigen“ (Einstellungen, „Aussehen“), Standard an, lokal gespeichert (`kartei.mascot`, `packages/ui/src/mascot.ts`). Im Web immer `Mascot` aus `apps/web/src/theme/mascot.tsx` verwenden, nicht `Aeffchen` direkt, damit die Einstellung überall gilt.
+
+## Frage und Antwort
+
+Die Lösung sieht bei jedem Kartentyp gleich aus: Grün, immer mit Wort oder Häkchen, nie nur über Farbe oder Schriftgröße.
+
+* Ein eigener Lösungstext steht in `AnswerPanel` (`card-types/shared/AnswerPanel.tsx`, Stil `ka-answer`): grüner Rahmen, Kopfzeile mit Häkchen und „Antwort“, „Musterlösung“ oder „Richtige Reihenfolge“. Der Text steht auf der festen Fläche, damit farbige Markierungen lesbar bleiben. Die Vorschau einer verknüpften Karte benutzt dasselbe Feld.
+* Einzelne Lösungen in einer Zeile (Tabelle, Merkwort) tragen `ka-solution`, aufgedeckte Lücken `cloze-revealed`, aufgedeckte Bildfelder `io-field--answer`. Bei „Eins raten“ steht die Antwort zusätzlich unter dem Bild.
+* Zuordnen verbindet zwei feste Spalten mit Linien in den Farben `pair.1` bis `pair.6` (Kontrast mindestens 4,5:1 zur Fläche). Beim Zuordnen und beim Prüfen ändert nichts seinen Platz, darum steht die Lösung unter den Linien.
+* Ein Lückentext wird nach dem Aufdecken nicht noch einmal darunter wiederholt, die Antwort steht in der Lücke.
+* Was die lernende Person selbst geschrieben oder gesagt hat, steht ruhig davor (`ka-own-answer`). Nicht gewählte falsche Optionen treten zurück.
+* Neue Kartentypen setzen `data-answer` an die Lösung (`AnswerPanel` tut das schon). Liegt sie unterhalb des sichtbaren Bereichs, rollt die Lernansicht dorthin. Zeigt eine Karte das Ergebnis an Ort und Stelle (Zuordnen), setzt sie `data-answer-in-place`, dann rollt nichts.
+
+## Tastatur
+
+Alles ist ohne Maus erreichbar. `?` öffnet überall die Übersicht (`a11y/ShortcutsDialog.tsx`), sie steht auch in den Einstellungen. Ein neues Kürzel gehört dort hinein.
+
+* **Beim Lernen** (`study/StudyPage.tsx`, `study/cardKeys.ts`): Leertaste oder Enter deckt auf, Ziffern bewerten, Pfeil links und rechts wählen eine Bewertung und Enter bestätigt, Pfeil hoch und runter gehen durch die Teile der Karte (Optionen, Zeilen, Lücken, Bildfelder, Textfeld). `Z` nimmt zurück, `E` bearbeitet, `M` markiert, `S` setzt aus, `B` stellt zurück. Strg+Enter deckt auch aus dem Textfeld auf, Esc verlässt es. Eine gehaltene Taste läuft nie zur nächsten Karte weiter.
+* **Überall sonst** (`a11y/AppKeys.tsx`): `G` und dann `S`, `P`, `T` oder `E` wechselt den Bereich, `/` öffnet die Kartensuche. Seiten machen über Attribute mit, nicht über eigene Listener: `data-nav-item` (Eintrag einer Liste, Pfeil hoch und runter), `data-shortcut="l"` (Element für eine Taste, zuerst in der fokussierten Zeile, sonst nur wenn es genau eines gibt) und `data-enter` (Hauptaktion, wenn nichts fokussiert ist).
+* Auf Seiten mit offenem Formular, beim Import und in der Probeklausur wechseln Einzeltasten nie die Seite (`mayLeave`), sonst ginge Ungespeichertes verloren.
+* Einzeltasten hören am `window`, prüfen `isTyping` (`a11y/keys.ts`) und ruhen, solange ein `ModalScrim` offen ist.
+* Der Fokusring gilt für alles Fokussierbare (`styles.css`). Tastenkappen (`ka-key`) und Hinweise (`ka-keyboard-only`) erscheinen nur mit Maus oder Trackpad und ab 640 px Breite.
 
 ## Bewegung
 
@@ -62,8 +94,8 @@ Alle Animationen stehen in `packages/ui/src/components.css` und nutzen die Zeite
 Grundlage ist ADR 0024. Bananen, Level und Abzeichen werden aus den Lernprotokollen berechnet (`packages/stats/src/rewards.ts`) und gehen nie verloren.
 
 * Startseite: eine Pille mit den Bananen von heute, sie führt zur Sammlung (`/sammlung`). Mehr steht dort nicht, damit die Seite ruhig bleibt.
-* Sitzungsende: gesammelte Bananen, Weg zum nächsten Level und neue Sterne.
-* Sammlung: Level, die letzten sieben Tage und sechs Abzeichen mit Sternen.
+* Sitzungsende: gesammelte Bananen, Weg zum nächsten Level, neue Sterne und übertroffene Rekorde. Beim Levelaufstieg regnet es Bananen, dazu das neue Kleidungsstück.
+* Sammlung: Level mit einem kurzen Satz, Kleiderschrank, eigene Rekorde, die letzten sieben Tage und sechs Abzeichen mit Sternen.
 * Farbe ist Gelb (`banana`, `banana.soft`, `banana.ink`, `banana.dark`) und nur für Belohnungen und lange Serien da.
 * Texte loben und erinnern nie an Versäumtes. Pausen werden ausdrücklich gutgeheißen.
 * Abschaltbar unter Einstellungen, „Aussehen“, „Belohnungen anzeigen“ (`kartei.rewards`, nur auf diesem Gerät).
@@ -72,7 +104,7 @@ Grundlage ist ADR 0024. Bananen, Level und Abzeichen werden aus den Lernprotokol
 
 Die Übersicht (`/einstellungen`) besteht aus Konto, Abgleich und drei Listen. Jede Zeile hat Symbol, Name und eine Zeile Erklärung oder den aktuellen Wert. Eingestellt wird auf der Unterseite.
 
-* **Lernen:** Lernvorlagen (`/presets`), Lerntag und Lernzeit (`/einstellungen/lerntag`), Verknüpfungsarten (`/einstellungen/verknuepfungsarten`).
+* **Lernen:** Lernvorlagen (`/presets`), Lerntag und Lernzeit (`/einstellungen/lerntag`), Verknüpfungsarten (`/einstellungen/verknuepfungsarten`), Kartentypen mit Beispielen (`/einstellungen/kartentypen`).
 * **App und Daten:** Aussehen (`/einstellungen/aussehen`), Sicherung (`/einstellungen/sicherung`), Import und Export (`/daten`).
 * **Hilfe und Rechtliches:** Fehlerbericht, Impressum, Datenschutzerklärung, darunter die Version.
 
@@ -84,6 +116,10 @@ Regeln:
 * Beschriftungen sagen, was passiert, nicht wie es technisch heißt. Technische Schlüssel fragt die App nie ab (`links/newKindKey.ts` bildet sie aus der Bezeichnung).
 * Die Tab-Leiste markiert den Bereich auch auf Seiten, deren Pfad woanders liegt (`router.tsx`).
 
+### Kartentypen mit Beispielen
+
+Die Liste zeigt jeden registrierten Kartentyp, die Unterseite (`/einstellungen/kartentypen/<Typ>`) erklärt ihn und lässt ihn ausprobieren. `demo/DemoCard.tsx` benutzt dieselben `Review`-Ansichten wie die Lernansicht, Änderungen dort erscheinen also von selbst. Es gibt keine Sitzung und keine Bewertung, in die Datenbank wird nichts geschrieben. „Karte anlegen“ öffnet den Editor mit `?typ=<Typ>`.
+
 ## Stapelseite und Lerneinstellungen
 
 * Kopf mit Name, Zahlen und den Aktionen Lernen, Neue Karte, Teilen. Darunter zwei Ansichten, „Karten“ (Standard) und „Lerneinstellungen“ (`?tab=einstellungen`, bleibt beim Neuladen).
@@ -93,6 +129,13 @@ Regeln:
 * Jedes Feld ist direkt änderbar. Eine Änderung am Stapel wird zur eigenen Einstellung (`overrides`) und lässt sich einzeln zurücksetzen. Die Herkunft steht nur da, wenn der Wert nicht der eingebaute Standard ist.
 * Neue Felder brauchen `presets.field.<key>.hint` oder je Option `presets.optionHint.<key>.<option>`. Der Text sagt, was beim Lernen passiert, ohne Fachwörter wie FSRS.
 * In der Oberfläche heißt ein Preset „Vorlage“ oder „Lernvorlage“. Code und Datenmodell bleiben bei `preset`.
+
+## Kartenliste eines Stapels
+
+* Die ganze Zeile öffnet die Ansicht der Karte (`ka-open-row`), nichts wird beim Darüberfahren unterstrichen. Rechts stehen Lernen und „…“, dahinter klappen Bearbeiten, Verschieben und Löschen auf (`decks/NoteOptions.tsx`).
+* Über dem Titel steht der Kartentyp mit eigenem Symbol und Namen (`card-types/CardTypeLabel.tsx`), genauso in „Alle Karten“, in der Ansicht und in der Vorschau. Der Titel ist die eigentliche Frage. Wiederholte Überschriften werden übersprungen (ADR 0031).
+* Unter dem Stapelnamen steht die Gesamtzahl, in `decks/DeckToday.tsx`, was heute dran ist und was wegen des Tageslimits wartet. Eine Zahl ohne diesen Zusammenhang zeigen wir nicht.
+* Die Ansicht (`study/CardViewPage.tsx`) sagt immer, dass sich der Lernstand nicht ändert. Leertaste deckt auf und blättert weiter, die Pfeiltasten blättern.
 
 ## Formulare und Aktionslisten
 
@@ -107,7 +150,7 @@ Modale Dialoge liegen in `ModalScrim` (`apps/web/src/a11y/ModalScrim.tsx`): abge
 
 ## Karten-Editor
 
-Unter jedem Textfeld steht eine Werkzeugleiste (`ka-toolbar` mit `ka-tool`): Symbol mit kurzer Beschriftung darunter, der volle Name steht im `aria-label`. Neue Kartentypen bekommen sie über `MarkdownField` oder `MarkdownImageInput`. Die Vorschau erscheint erst, wenn im Feld etwas steht. Seltenes wie „Mehr“ und „Neue Verknüpfung“ ist zugeklappt.
+Unter jedem Textfeld steht eine Werkzeugleiste (`ka-toolbar` mit `ka-tool`): Symbol mit kurzer Beschriftung darunter, der volle Name steht im `aria-label`. Neue Kartentypen bekommen sie über `MarkdownField` oder `MarkdownImageInput`. Die Vorschau am Feld erscheint nur bei formatiertem Text oder Bildern, sonst würde sie das Feld wiederholen. „Vorschau“ in der festen Leiste unten zeigt die ganze Karte wie beim Lernen, auch ungespeichert. Tags und Ebene, Zusatzinfo, Belege und Verknüpfungen sind zugeklappte Zeilen unter „Weitere Angaben“. Nach dem Speichern geht es dorthin zurück, wo der Editor geöffnet wurde.
 
 Der Knopf „Markieren“ (`HighlightTool`) öffnet die sieben Markierungsfarben. Er färbt die Auswahl, ändert eine vorhandene Markierung oder entfernt sie. Farben stehen als `mark.*` in `tokens.ts`, der Kontrast zur Schrift ist mindestens 7:1 (Test in `packages/ui`).
 
@@ -124,7 +167,7 @@ Regeln, damit keine Ansicht überladen wirkt:
 * Keine doppelten Texte: Der App-Name steht einmal im Kopf; der Untertitel erscheint nur im leeren Startzustand.
 * Titel im Browser-Tab: „Seite | Kartei-Äffchen“, in der Regel mit der Überschrift der Seite, bei Stapel, Glossar und Lernvorlage mit deren Namen. Jede Seite setzt ihn mit `usePageTitle` (`apps/web/src/pageTitle.ts`), `SettingsShell` und `AccountShell` erledigen das für ihre Seiten. Eine neue Route braucht einen Eintrag in `pageTitle.test.tsx`.
 * Höchstens zwei Schriftgrößen-Ebenen pro Bereich, Sekundärtext in `text-secondary` bzw. `text-muted`.
-* Lernansicht: nur Zurück, Stapelname, Auswahlmenü (Icon `sliders`), Fortschritt, Karte und Bewertungsleiste. Das Äffchen ist klein (32 px) und läuft über dem Fortschritt. Der Tastaturhinweis erscheint erst ab Desktop-Breite. Unter der Karte steht ein Platzhalter in Höhe der Leiste, damit nichts verdeckt wird.
+* Lernansicht: nur Zurück, Stapelname, Auswahlmenü (Icon `sliders`), Fortschritt, Karte und Bewertungsleiste. Das Äffchen ist klein (32 px) und läuft über dem Fortschritt. Tastenkappen und der Verweis auf die Tastenkürzel erscheinen erst ab Desktop-Breite. Unter der Karte steht ein Platzhalter in Höhe der Leiste, damit nichts verdeckt wird.
 * Inhaltsbreite höchstens 640 px, zentriert.
 
 PWA: Das Manifest hat `id`, Symbole 192 und 512 (auch maskable) und `display: standalone`. Im normalen iOS-Browser-Tab erscheint oben ein dezenter, schließbarer Hinweis „Zum Home-Bildschirm hinzufügen“ (Icon `close`). Einstellungen, „Sicherung“ zeigt den Speicherstatus (`navigator.storage.persist()`, wird nach dem ersten Stapel angefragt). Ein wartendes Update wird erst angeboten, wenn keine Lernsitzung läuft.

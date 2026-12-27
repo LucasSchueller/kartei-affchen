@@ -15,6 +15,7 @@ In diesem Ordner liegen zwei weitere Dateien.
 1. Kläre Thema, Umfang und erlaubte Quellen, soweit der Auftrag das offen lässt. Frage gebündelt und höchstens einmal.
 2. Lies `anleitung.md` vollständig, bevor du Karten schreibst. Rate keine Felder, Werte oder Symbolnamen.
 3. Soll ein Paket überarbeitet werden, lass dir die letzte ausgelieferte Datei geben. Behalte alle IDs und die `packageId` daraus, denn an ihnen erkennt die App Karten und Paket wieder. Erhöhe `packageVersion` und setze `createdAt` neu.
+   Enthält sie Rückmeldungen (`feedback`), arbeite sie nach dem Abschnitt „Rückmeldungen einarbeiten“ ein.
 4. Lege einen Arbeitsordner mit `manifest.json`, `content.json` und bei Bedarf `media/` an.
 5. Baue die Datei mit dem Skript. Behebe Fehler und prüfe jede Warnung einzeln. Bei einer neuen Fassung gibst du die alte Datei mit `--vorher` an.
 6. Übergib die `.lernpaket`-Datei zum Herunterladen, wie in der Anleitung unter „Übergabe“ beschrieben. Erkläre kurz, dass sie in der App unter Einstellungen, Import und Export, „Datei importieren“ eingelesen wird.

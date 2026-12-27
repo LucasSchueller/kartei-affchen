@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, useBlocker, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import {
   Icon,
@@ -20,8 +20,13 @@ import {
   type SessionNotice,
   type StudyEntry,
 } from '@kartei/session';
+import { activatesItself, inOpenMenu, isTyping } from '../a11y/keys';
+import { shortcutsStore } from '../a11y/shortcutsStore';
+import { motionAllowed } from '../theme/motionAllowed';
+import { moveInCard, moveInRatings } from './cardKeys';
 import { ErrorPanel } from '../errors/ErrorPanel';
 import { Mascot } from '../theme/mascot';
+import { MonkeySaying } from '../theme/Saying';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { linkedCardsFor } from '../links/data';
@@ -29,6 +34,9 @@ import { useLive } from '../store/useLive';
 import type { RevealDetail } from '../card-types/types';
 import { CardStage } from './CardStage';
 import { ScratchPad } from './ScratchPad';
+import { MarkToggle } from './MarkToggle';
+import { RunningMarkNote } from './RunningMarkNote';
+import { MARKED_LIST } from './marked';
 import { CardMenu, LeechHint } from './CardMenu';
 import { SessionDone } from './SessionDone';
 import { STREAK_FROM, useStreak, type LastStep } from './streak';
@@ -43,6 +51,7 @@ import { PomodoroBreak } from '../planning/PomodoroBreak';
 import { PomodoroClock } from '../planning/PomodoroClock';
 import { useStudyOptions } from '../planning/useStudyOptions';
 import { usePageTitle } from '../pageTitle';
+import { noteOfList } from './noteList';
 
 const UNDO_KEY = 'Z';
 
@@ -143,6 +152,9 @@ function RatingButtons({
               onClick={() => onRate(button.value)}
             >
               <kbd className="sr-only">{button.key}</kbd>
+              <kbd aria-hidden="true" className="ka-key">
+                {button.key}
+              </kbd>
             </RatingButtonView>
           );
         })}
@@ -227,6 +239,7 @@ function StudyHeader({
         </span>
       )}
       {state.round > 0 && <Mascot mood="focus" size={32} />}
+      <MarkToggle key={`mark:${state.entry.card.id}`} cardId={state.entry.card.id} />
       <CardMenu
         key={entryKey(state.entry)}
         controller={controller}
@@ -268,6 +281,7 @@ function Waiting({
   return (
     <div className="ka-glass ka-pop-in flex flex-col items-center gap-3 px-5 py-6 text-center">
       <Mascot mood="rest" size={140} label={t('aeffchen.rest')} className="ka-aeffchen--breathe" />
+      <MonkeySaying pool="wait" />
       <p role="status">
         {t('study.nextCard', {
           interval: t(`study.interval.${interval.unit}`, { count: interval.count }),
@@ -333,6 +347,7 @@ function RoundBreak({
         label={t('aeffchen.encourage')}
         className="ka-aeffchen--breathe"
       />
+      <MonkeySaying pool="round" />
       <h3 id="study-round-title" className="text-lg font-semibold">
         {t('study.roundBreak.title', { round: state.round, count: state.count })}
       </h3>
@@ -347,6 +362,7 @@ function RoundBreak({
           type="button"
           disabled={blocked}
           onClick={() => void controller.continueRound()}
+          data-enter=""
           className="ka-btn ka-btn--primary ka-btn--l"
         >
           {t('study.roundBreak.continue')}
@@ -492,19 +508,58 @@ function ActiveSession({
     else controller.reveal();
   }, [controller, onAction, ownReveal]);
 
+  const cardRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const noteId = entry.note.id;
+
+  // A long question can push the answer below the fold.
+  useEffect(() => {
+    if (!state.revealed) return;
+    // A card that shows its result in place says so and is not scrolled away.
+    if (cardRef.current?.querySelector('[data-answer-in-place]')) return;
+    cardRef.current
+      ?.querySelector('[data-answer]')
+      ?.scrollIntoView?.({ block: 'nearest', behavior: motionAllowed() ? 'smooth' : 'auto' });
+  }, [state.revealed]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target;
-      if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Reads the live state, not a render snapshot: effects may lag behind fast key presses.
       const live = controller.getState();
-      if (live.status !== 'active') return;
+      if (e.defaultPrevented || live.status !== 'active') return;
+      // The only shortcut that also works while typing an answer.
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !live.revealed) {
+        e.preventDefault();
+        if (!e.repeat) primary();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || inOpenMenu(target)) return;
+      if (isTyping(target)) {
+        // Back to the shortcuts without a mouse.
+        if (e.key === 'Escape' && target instanceof HTMLElement) target.blur();
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (cardRef.current && moveInCard(cardRef.current, e.key === 'ArrowDown' ? 1 : -1))
+          e.preventDefault();
+        return;
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (!live.revealed || !dockRef.current || target instanceof HTMLMediaElement) return;
+        e.preventDefault();
+        moveInRatings(dockRef.current, live.buttons, e.key === 'ArrowRight' ? 1 : -1);
+        return;
+      }
       if (e.key === ' ' || e.key === 'Enter') {
         // A focused link, button or field handles its own activation.
-        if (target instanceof HTMLElement && target.closest('a, button, summary, [role="button"]'))
-          return;
+        if (activatesItself(target)) return;
+        // Space ticks a focused answer option, Enter checks the card.
+        if (e.key === ' ' && target instanceof HTMLInputElement) return;
         e.preventDefault();
+        // A held key must not run through one card after the other.
+        if (e.repeat) return;
         if (!live.revealed) {
           primary();
         } else if (e.key === 'Enter' && live.saveError === null) {
@@ -513,18 +568,25 @@ function ActiveSession({
         }
         return;
       }
-      if (!live.revealed || live.saveError !== null) return;
+      if (e.repeat || live.saveError !== null) return;
+      if (e.key === 'e' || e.key === 'E') {
+        e.preventDefault();
+        void navigate({ to: '/notes/$noteId', params: { noteId } });
+        return;
+      }
+      if (!live.revealed) return;
       const button = live.buttons.find((b) => b.key === e.key);
       if (button) rate(button.value);
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [controller, primary, rate]);
+  }, [controller, primary, rate, navigate, noteId]);
 
   return (
     <div className="flex flex-col gap-6">
       <div className="relative">
         <div
+          ref={cardRef}
           data-entrance={entrance ?? undefined}
           className="ka-glass ka-study-card ka-card-in flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
           style={{ borderLeftColor: entry.deck.color ?? color }}
@@ -568,12 +630,24 @@ function ActiveSession({
           </button>
         </div>
       )}
-      <p className="hidden text-xs text-muted md:block">{t('study.shortcuts')}</p>
+      <button
+        type="button"
+        onClick={() => shortcutsStore.set(true)}
+        className="ka-link ka-btn-text ka-keyboard-only items-center gap-2 self-start text-sm"
+      >
+        {t('shortcuts.show')}
+        <kbd aria-hidden="true" className="ka-key">
+          {'?'}
+        </kbd>
+      </button>
       <div aria-hidden="true" className="h-56" />
-      <div className="ka-dock" data-testid="study-dock">
+      <div ref={dockRef} className="ka-dock" data-testid="study-dock">
         {!state.revealed ? (
           <button type="button" onClick={primary} className="ka-btn ka-btn--primary ka-btn--l">
             {t(view?.revealLabelKey ?? 'study.reveal')}
+            <kbd aria-hidden="true" className="ka-key">
+              {t('shortcuts.key.space')}
+            </kbd>
           </button>
         ) : (
           <RatingButtons
@@ -599,13 +673,15 @@ function SessionView({
   controller,
   deckId,
   selection,
-  cardList,
+  list,
+  singleNote,
   color,
 }: {
   controller: SessionController;
   deckId: Id;
   selection: Selection;
-  cardList: boolean;
+  list: string | undefined;
+  singleNote: boolean;
   color: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -661,7 +737,7 @@ function SessionView({
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target;
-      if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (isTyping(target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Reads the live state, not a render snapshot: effects may lag behind fast key presses.
       const live = controller.getState();
@@ -725,6 +801,7 @@ function SessionView({
             <button
               type="button"
               onClick={() => void controller.resume()}
+              data-enter=""
               className="ka-btn ka-btn--primary ka-btn--l"
             >
               {t('study.resume.continue', { position: state.position, total: state.total })}
@@ -748,7 +825,9 @@ function SessionView({
           bestStreak={streak.best}
           since={since}
           selection={selection}
-          cardList={cardList}
+          cardList={list !== undefined}
+          markedOnly={list === MARKED_LIST}
+          singleNote={singleNote}
           undo={
             <UndoButton
               controller={controller}
@@ -799,6 +878,7 @@ function SessionView({
             streak={streak.current}
             onSetAside={setAside}
           />
+          <RunningMarkNote key={`note:${entryKey(state.entry)}`} cardId={state.entry.card.id} />
           <div className="relative">
             <ActiveSession
               key={entryKey(state.entry)}
@@ -847,6 +927,7 @@ export function StudyPage() {
       linkedCards: linkedCardsFor(options.store),
       pomodoro: options.pomodoro,
       ...(options.cardList ? { cardList: options.cardList } : {}),
+      ...(options.cardListKind ? { cardListKind: options.cardListKind } : {}),
       ...(selection ? { selection } : {}),
     });
     setController(created);
@@ -868,13 +949,15 @@ export function StudyPage() {
   }, []);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  // A single card is started from the card list, so that is the way back.
+  const singleNote = noteOfList(list) !== undefined;
 
   return (
     <section className="flex flex-col gap-6">
       <div className="flex items-center gap-3">
         <Link
-          to="/decks"
-          aria-label={t('common.back')}
+          {...(singleNote ? { to: '/decks/$deckId', params: { deckId } } : { to: '/decks' })}
+          aria-label={t(singleNote ? 'note.backToDeck' : 'common.back')}
           className="ka-btn ka-btn--glass ka-btn--icon"
         >
           <Icon name="left" />
@@ -917,6 +1000,17 @@ export function StudyPage() {
                   {t(choice.label)}
                 </Link>
               ))}
+              <Link
+                to="/study/$deckId"
+                params={{ deckId }}
+                search={{ list: MARKED_LIST }}
+                activeOptions={{ includeSearch: true }}
+                className="ka-menu__item"
+                onClick={() => setMenuOpen(false)}
+              >
+                <Icon name="flag" size={20} />
+                {t('study.quick.marked')}
+              </Link>
               <Link to="/zu-zweit/$deckId" params={{ deckId }} className="ka-menu__item">
                 <Icon name="arrowLeftRight" size={20} />
                 {t('pair.menu')}
@@ -933,7 +1027,8 @@ export function StudyPage() {
           controller={controller}
           deckId={deckId}
           selection={selection}
-          cardList={list !== undefined}
+          list={list}
+          singleNote={singleNote}
           color={deckValue?.color}
         />
       )}

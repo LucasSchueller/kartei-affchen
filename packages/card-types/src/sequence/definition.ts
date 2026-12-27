@@ -48,7 +48,7 @@ export const sequenceType: CardTypeDefinition<SequenceFields> = {
     arrows: true,
   }),
   generateCards: () => [{ ordinal: 1, key: 'q' }],
-  summary: (fields) => firstLine(fields.prompt),
+  summary: (fields, repeated) => firstLine(fields.prompt, repeated),
   faces: (fields) => {
     const texts = fields.steps.map(textOf);
     // The front must not give the order away: alphabetical, reversed if that is the answer.

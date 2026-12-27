@@ -11,6 +11,8 @@ beforeEach(() => {
   window.localStorage.clear();
   // jsdom has no canvas; drawing itself is covered by the e2e test.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  // jsdom refuses to capture the made-up pointers of these tests; real ones are always active.
+  vi.spyOn(HTMLElement.prototype, 'setPointerCapture').mockImplementation(() => undefined);
 });
 afterEach(() => {
   cleanup();

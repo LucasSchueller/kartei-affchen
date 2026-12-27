@@ -1,8 +1,8 @@
-# 0032 · Stapel mit neuen Fassungen aktualisieren
+# 0036 · Stapel mit neuen Fassungen aktualisieren
 
 Status: angenommen
 Datum: 2026-12-27
-Betrifft: `packages/format`, `packages/core`, `apps/web`, `apps/server/src/examples.ts`, Konzept 4.12, ergänzt ADR 0016 Abschnitt 5, 0025, 0027 und 0028
+Betrifft: `packages/format`, `packages/core`, `apps/web`, `apps/server/src/examples.ts`, Konzept 4.12, ergänzt ADR 0016 Abschnitt 5, 0025, 0027 und 0032
 
 ## Kontext
 
@@ -47,7 +47,7 @@ Anmerkung, Markierungen und Lernstand fasst der Abgleich nie an.
 | Geändert | neue Fassung, bisherige |
 | Auf beiden Seiten geändert | meine Fassung, neue Fassung |
 | Entfallen | behalten, entfernen |
-| Früher gelöscht | wie ADR 0028 |
+| Früher gelöscht | wie ADR 0032 |
 
 - Wer eine Änderung auslässt, bekommt sie beim nächsten Import wieder angeboten. Wer bei einem Konflikt die eigene Fassung behält, wird erst wieder gefragt, wenn der Autor die Stelle erneut ändert.
 - **Entfallen** sind Notizen in den Stapeln des Pakets, die nachweislich aus ihm stammen und in der Datei fehlen. Bei alten Importen ohne Merkmal zählen Notizen mit abgeleiteter ID (UUIDv5), die direkt in einem Stapel der Datei liegen. Selbst angelegte Notizen zählen nie. Entfernen heißt weich löschen, dadurch leer gewordene Stapel des Pakets gehen mit.

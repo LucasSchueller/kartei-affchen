@@ -73,7 +73,7 @@ describe('effectiveLogs', () => {
     const [a] = await build([rate(1, 0, 3)]);
     const b = (await simulate(uuid(0xbeef), [rate(2, 1, 3)])).logs[0]!;
     const foreign = { ...a!, id: uuid(3), kind: 'undo', countedForFsrs: false, undoes: b.id };
-    expect(ids(effectiveLogs([a!, b, foreign as ReviewLog]))).toEqual([uuid(1), uuid(2)]);
+    expect(ids(effectiveLogs([a!, b, foreign]))).toEqual([uuid(1), uuid(2)]);
   });
 
   it('matches ids case-insensitively', async () => {

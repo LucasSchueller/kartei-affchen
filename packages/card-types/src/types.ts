@@ -51,7 +51,11 @@ export interface CardTypeDefinition<F> {
   fieldsSchema: z.ZodType<F>;
   emptyFields(): F;
   generateCards(fields: F): CardSpec[];
-  summary(fields: F): string;
+  /**
+   * Short plain title for lists. `repeated` holds titles many notes share (a topic above every
+   * question): the title then comes from what follows, if there is anything.
+   */
+  summary(fields: F, repeated?: ReadonlySet<string>): string;
   /** Text faces of one card (list preview, default review view, later Anki export). */
   faces(fields: F, card: CardRef): CardFaces;
   /** Semantic checks beyond the schema; an empty array means savable. */

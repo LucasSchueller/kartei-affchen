@@ -1,3 +1,4 @@
+import { CardTypeLabel } from '../card-types/CardTypeLabel';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buildDeckTree, type Deck, type DeckTreeNode, type Exam } from '@kartei/core';
@@ -119,7 +120,7 @@ export function MockSetupForm({
                 setSelected(next);
               }}
             />
-            <span>{t(def.labelKey)}</span>
+            <CardTypeLabel typeId={def.id} />
           </label>
         ))}
       </fieldset>

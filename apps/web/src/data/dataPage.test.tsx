@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import type { KarteiStore } from '@kartei/core';
@@ -12,6 +12,7 @@ import {
   type ImportHint,
   type ImportRunReport,
 } from '../import/protocol';
+import { incomingFile } from '../platform/incomingFile';
 import { StoreProvider } from '../store/StoreProvider';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
@@ -174,7 +175,7 @@ describe('import dialog: analysis', () => {
     expect(screen.queryByTestId('import-option-keep')).toBeNull();
   });
 
-  it('has no options for a shared package: it is compared instead (ADR 0032)', async () => {
+  it('has no options for a shared package: it is compared instead (ADR 0036)', async () => {
     const client = fakeClient({
       analyse: () => Promise.resolve(analysis({ format: 'lernpaket', kind: 'share' })),
     });
@@ -183,6 +184,23 @@ describe('import dialog: analysis', () => {
     await screen.findByTestId('import-analysis');
     expect(screen.queryByTestId('import-option-keep')).toBeNull();
     expect(screen.queryByTestId('import-option-parent')).toBeNull();
+  });
+});
+
+describe('a file handed over by another app', () => {
+  it('starts its analysis at once, and a second file starts over with that one', async () => {
+    const client = fakeClient();
+    incomingFile.offer(new File(['a'], 'a.lernpaket'));
+    await renderPage(createMemoryStore(), { client });
+    await screen.findByTestId('import-analysis');
+    expect(client.analyse.mock.calls.at(-1)?.[0]).toMatchObject({ name: 'a.lernpaket' });
+    expect(incomingFile.get()).toBeNull();
+
+    act(() => incomingFile.offer(new File(['b'], 'b.apkg')));
+    await waitFor(() =>
+      expect(client.analyse.mock.calls.at(-1)?.[0]).toMatchObject({ name: 'b.apkg' }),
+    );
+    expect(screen.getAllByTestId('import-dialog')).toHaveLength(1);
   });
 });
 
@@ -280,7 +298,7 @@ describe('import dialog: backup first', () => {
   });
 });
 
-describe('import dialog: deleted before (ADR 0028)', () => {
+describe('import dialog: deleted before (ADR 0032)', () => {
   /** A deck with one learned note, and an analysed file that has both. */
   async function setup() {
     const store = createMemoryStore();
@@ -551,6 +569,37 @@ describe('export dialog', () => {
       expect.any(Blob),
       expect.stringMatching(/^kartei-affchen-alles-\d{4}-\d{2}-\d{2}\.lernpaket$/),
     );
+  });
+
+  it('says how many notes on marked cards go along and can leave them out', async () => {
+    const store = createMemoryStore();
+    const deck = await store.decks.create({ name: 'Anatomie', parentId: null });
+    const { cards } = await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'Frage', back: 'Antwort', reverse: false },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: 'fwd' }],
+    );
+    await store.cards.update(cards[0]!.id, { flags: ['marked'], markNote: 'Stimmt das?' });
+    const runExport = vi.fn<ExportRunner>(() =>
+      Promise.resolve({ blob: new Blob(['PK']), counts: COUNTS }),
+    );
+    await openExport(store, runExport);
+    const option = await screen.findByLabelText('1 Notiz zu einer markierten Karte mitgeben');
+    expect(option).toBeChecked();
+    await userEvent.click(screen.getByTestId('export-start'));
+    await waitFor(() => expect(runExport).toHaveBeenCalledTimes(1));
+    expect(runExport.mock.calls[0]?.[0]).toMatchObject({ includeMarkNotes: true });
+    await userEvent.click(option);
+    await userEvent.click(await screen.findByTestId('export-start'));
+    await waitFor(() => expect(runExport).toHaveBeenCalledTimes(2));
+    expect(runExport.mock.calls[1]?.[0]).toMatchObject({ includeMarkNotes: false });
   });
 
   it('passes the chosen deck and the progress option to the export', async () => {

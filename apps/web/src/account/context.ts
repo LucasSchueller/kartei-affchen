@@ -10,7 +10,14 @@ export type AccountState =
       /** Why `server` is `null`. */
       reason?: 'offline' | 'unconfigured';
     }
-  | { status: 'signedIn'; user: AuthUser; checkedAt: string; offline: boolean };
+  | {
+      status: 'signedIn';
+      user: AuthUser;
+      checkedAt: string;
+      offline: boolean;
+      /** What the server offers; missing until it has answered (offline, right after signing in). */
+      server?: ServerInfo;
+    };
 
 export interface AccountContextValue {
   state: AccountState;

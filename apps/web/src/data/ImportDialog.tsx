@@ -14,6 +14,7 @@ import {
   type ImportRunReport,
   type RestoreChoice,
 } from '../import/protocol';
+import { IS_APP } from '../platform/shell';
 import { useStore } from '../store/StoreProvider';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
@@ -52,7 +53,7 @@ export interface ImportDialogProps {
   hasData: boolean;
   /** Live decks: one of them can be replaced by the file. Without it only adding is offered. */
   decks?: readonly Deck[];
-  /** Already chosen file (example deck): the dialog starts with its analysis. */
+  /** Already chosen file (example deck, or handed over by another app): the dialog starts with its analysis. */
   initialFile?: File;
   runExport: ExportRunner;
   shareEnv?: ShareEnv;
@@ -77,7 +78,7 @@ function megabytes(bytes: number): string {
 
 /**
  * The import dialog (ADR 0015 section 10, plan M4 F12): file, analysis, options, optional backup,
- * progress with cancel, report. Note content is only shown to compare a package (ADR 0032).
+ * progress with cancel, report. Note content is only shown to compare a package (ADR 0036).
  */
 export function ImportDialog({
   client,
@@ -224,7 +225,10 @@ export function ImportDialog({
             <input
               type="file"
               data-testid="import-file"
-              accept={mode === 'restore' ? '.lernpaket' : '.apkg,.colpkg,.zip,.lernpaket'}
+              // Android knows no type for these endings and would grey the files out.
+              {...(IS_APP
+                ? {}
+                : { accept: mode === 'restore' ? '.lernpaket' : '.apkg,.colpkg,.zip,.lernpaket' })}
               className="ka-input"
               onChange={(e) => {
                 const file = e.target.files?.[0];

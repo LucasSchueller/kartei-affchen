@@ -6,11 +6,13 @@ import { createApp } from './app.js';
 import { adminRoutes } from './admin/routes.js';
 import { createAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
+import { connectorRoutes } from './connector/routes.js';
 import { exampleRoutes } from './examples.js';
 import { legalRoutes } from './legal.js';
 import { migrationLogger, silentLogger } from './logging.js';
 import { cleanupUnusedMedia, expireStaleUploads } from './media/cleanup.js';
 import { createMediaRoutes, mediaLimits } from './media/routes.js';
+import { purgeDecidedProposals } from './connector/proposals.js';
 import { startMaintenance } from './maintenance.js';
 import { createSyncService } from './sync/service.js';
 import { syncRoutes } from './sync/routes.js';
@@ -96,6 +98,7 @@ export async function startServer(
         createAuthRoutes(auth, {
           registrationMode: config.registrationMode,
           mail: config.smtpUrl !== undefined,
+          connector: config.connectorEnabled,
         }),
       );
       a.route('/', adminRoutes(auth));
@@ -110,6 +113,17 @@ export async function startServer(
           log: log.child({ scope: 'media' }),
         }),
       );
+      if (config.connectorEnabled && authConfig !== null) {
+        a.route(
+          '/',
+          connectorRoutes(auth, {
+            db,
+            baseUrl: authConfig.baseUrl,
+            version: config.appVersion,
+            log: log.child({ scope: 'connector' }),
+          }),
+        );
+      }
     },
     ...(options.databaseTimeoutMs === undefined
       ? {}
@@ -130,6 +144,7 @@ export async function startServer(
         : startMaintenance(auth, log.child({ scope: 'auth' }), {
             tasks: [
               { name: 'sync.purge_deleted', run: () => sync.purgeDeleted(TOMBSTONE_DAYS) },
+              { name: 'connector.purge_decided', run: () => purgeDecidedProposals(db) },
               { name: 'media.expire_uploads', run: () => expireStaleUploads(db, config.mediaDir) },
               {
                 name: 'media.cleanup_unused',

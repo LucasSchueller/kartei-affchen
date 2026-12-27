@@ -22,7 +22,7 @@ export type UpdateRule =
   | 'always'
   | 'ifNewer'
   | 'ifSourceChanged'
-  /** Compares every part with what the file said last time (ADR 0032). */
+  /** Compares every part with what the file said last time (ADR 0036). */
   | 'merge';
 
 /** What happens to decks, presets, sources, glossaries and links that exist already. */
@@ -42,7 +42,7 @@ export interface NoteImportMeta {
    * file improve notes that are already there (ADR 0026).
    */
   converter?: number;
-  /** Key of the package the note came from (`PackageInfo.key`, ADR 0032). */
+  /** Key of the package the note came from (`PackageInfo.key`, ADR 0036). */
   package?: Id;
   /** On a deck that stands for another deck of the file: that one's id. */
   deck?: Id;
@@ -69,6 +69,7 @@ export interface BundleCard {
   suspended?: boolean;
   buriedUntil?: IsoDateTime;
   flags?: string[];
+  markNote?: string;
   createdAt?: IsoDateTime;
   updatedAt?: IsoDateTime;
   /**
@@ -107,7 +108,7 @@ export interface ImportBundle {
   /**
    * What happens to decks, presets and sources that exist already: 'never' keeps them (default, Anki), 'always' takes
    * name, colour, icon, description and overrides (presets and sources: the whole record), 'ifNewer'
-   * only if the file's record is newer, 'merge' what only the file changed (ADR 0032). Parent and
+   * only if the file's record is newer, 'merge' what only the file changed (ADR 0036). Parent and
    * position of existing decks always stay.
    */
   structureUpdate?: StructureRule;
@@ -152,11 +153,11 @@ export interface ImportReport {
     skippedInvalid: number;
     /** The note's deck was deleted locally and stays deleted. */
     skippedDeckDeleted: number;
-    /** Left out because the user chose so in an update (ADR 0032). */
+    /** Left out because the user chose so in an update (ADR 0036). */
     declined?: number;
     /** Both sides changed: the local version stays. */
     conflicts: number;
-    /** Deleted here, back again: when a deck was replaced (ADR 0027) or on request (ADR 0028). */
+    /** Deleted here, back again: when a deck was replaced (ADR 0027) or on request (ADR 0032). */
     restored?: number;
     /** Same content, moved into the replaced deck (this and the next only when one was). */
     moved?: number;
@@ -167,7 +168,7 @@ export interface ImportReport {
     created: number;
     restored: number;
     removed: number;
-    /** Brought back without their learning state (ADR 0028). */
+    /** Brought back without their learning state (ADR 0032). */
     reset?: number;
   };
   logs: { added: number; existing: number; discarded: number };
@@ -176,7 +177,7 @@ export interface ImportReport {
     updated: number;
     /** Only when a deck was replaced. */
     removed?: number;
-    /** Deleted here, back again: on request, or to hold a new deck (ADR 0028). */
+    /** Deleted here, back again: on request, or to hold a new deck (ADR 0032). */
     restored?: number;
   };
   /** The sections below are missing in reports stored by versions before ADR 0019 section 9. */

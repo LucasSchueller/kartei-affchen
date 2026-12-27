@@ -1,3 +1,4 @@
+import { serverFetch } from '../platform/serverFetch';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import type { Deck } from '@kartei/core';
@@ -16,7 +17,7 @@ const listSchema = z.object({
       file: z.string(),
       name: z.string(),
       size: z.number(),
-      // which package it is (ADR 0032); missing on an older server or for a damaged file
+      // which package it is (ADR 0036); missing on an older server or for a damaged file
       packageKey: z.string().optional().catch(undefined),
       rootDeckIds: z.array(z.string()).optional().catch(undefined),
       version: z.string().optional().catch(undefined),
@@ -32,7 +33,7 @@ const NONE: readonly Example[] = [];
 
 /** Downloads the package; the import dialog treats it like a file the user picked. */
 export async function loadExample(example: Example): Promise<File> {
-  const response = await fetch(`/api/examples/${encodeURIComponent(example.file)}`, {
+  const response = await serverFetch(`/api/examples/${encodeURIComponent(example.file)}`, {
     credentials: 'same-origin',
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -51,7 +52,7 @@ export function useExamples(): readonly Example[] {
   useEffect(() => {
     if (userId === null) return;
     const ctl = new AbortController();
-    fetch('/api/examples', { credentials: 'same-origin', signal: ctl.signal })
+    serverFetch('/api/examples', { credentials: 'same-origin', signal: ctl.signal })
       .then(async (r) => (r.ok ? listSchema.parse(await r.json()).examples : NONE))
       .then(
         (examples) => {

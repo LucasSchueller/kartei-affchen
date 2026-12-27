@@ -1,4 +1,5 @@
 import { builtinCardTypes, cardRefFor, type CardTypeDefinition } from '@kartei/card-types';
+import { markNoteOf } from '@kartei/core';
 import type {
   Card,
   Deck,
@@ -15,6 +16,7 @@ import type {
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import { withoutMarks } from './marks.js';
 import { CURRENT_VERSION } from './migrate.js';
+import type { PackageFeedback } from './schema/content.js';
 import { glossaryCollector, withInheritedSettings } from './share.js';
 
 /** MIME type of a `.lernpaket` file (ADR 0016 section 1). */
@@ -67,6 +69,8 @@ export interface ExportOptions {
   deckIds?: readonly Id[];
   /** Share only: include cards and logs. A backup always includes them. */
   includeProgress: boolean;
+  /** Share only: add the notes on marked cards as `feedback`. A backup has them on its cards. */
+  includeMarkNotes?: boolean;
   /** Written to the manifest, e.g. "Kartei-Äffchen 0.0.6". */
   createdBy: string;
   /** Card types for card keys, media references and the manifest (default: built-in types). */
@@ -194,12 +198,16 @@ export async function* exportLernpaket(
   const withProgress = backup || o.includeProgress;
   const types = o.types ?? builtinCardTypes();
   const typeById = new Map(types.map((t) => [t.id, t]));
+  const keyOf = (c: Card, n: Note | undefined): string | undefined => {
+    const def = n && typeById.get(n.type);
+    return def ? cardRefFor(def, n.fields, c.ordinal)?.key : undefined;
+  };
   const pageSize = Math.min(Math.max(1, o.pageSize ?? 500), LOGS_PER_FILE);
   const now = o.now ?? (() => new Date());
   const mtime = now();
   const abort = (): void => o.signal?.throwIfAborted();
 
-  /** What this app remembers about its own imports stays out of a shared file (ADR 0032). */
+  /** What this app remembers about its own imports stays out of a shared file (ADR 0036). */
   const own = <T extends object>(x: T): T => (backup ? x : withoutMarks(x));
 
   const chunks: Uint8Array[] = [];
@@ -306,6 +314,7 @@ export async function* exportLernpaket(
   const content = deflated('content.json');
   text(content, '{"notes":[');
   let notesDone = 0;
+  const feedback: PackageFeedback[] = [];
   for (let after: Id | null = null; ;) {
     const page: Note[] = await r.pageNotes(after, pageSize);
     abort();
@@ -315,6 +324,22 @@ export async function* exportLernpaket(
     for (const n of page) {
       if (!wanted.has(n.id) || n.deletedAt !== null) continue;
       parts.push((notesDone === 0 && parts.length === 0 ? '' : ',') + JSON.stringify(own(n)));
+    }
+    if (!backup && o.includeMarkNotes) {
+      const notes = new Map(page.filter((n) => wanted.has(n.id)).map((n) => [n.id, n]));
+      const cards = notes.size > 0 ? await r.listCardsByNotes([...notes.keys()]) : [];
+      abort();
+      for (const c of cards) {
+        const text = c.deletedAt === null ? markNoteOf(c) : undefined;
+        if (text === undefined) continue;
+        const cardKey = keyOf(c, notes.get(c.noteId));
+        feedback.push({
+          noteId: c.noteId,
+          cardId: c.id,
+          ...(cardKey === undefined ? {} : { cardKey }),
+          text,
+        });
+      }
     }
     if (parts.length > 0) {
       notesDone += parts.length;
@@ -340,6 +365,7 @@ export async function* exportLernpaket(
     glossaries: glossaries.map(own),
     glossary: glossaryEntries.map(own),
     links: links.map(own),
+    ...(feedback.length > 0 ? { feedback } : {}),
   };
   if (backup) {
     tail['exams'] = await store.exams.list();
@@ -370,10 +396,11 @@ export async function* exportLernpaket(
       for (const c of cards) {
         if (!backup && c.deletedAt !== null) continue;
         cardIds.add(c.id);
-        const n = notes.get(c.noteId);
-        const def = n ? typeById.get(n.type) : undefined;
-        const key = def && n ? cardRefFor(def, n.fields, c.ordinal)?.key : undefined;
-        lines.push(JSON.stringify(key === undefined ? c : { ...c, key }) + '\n');
+        const key = keyOf(c, notes.get(c.noteId));
+        const line: Card & { key?: string } = key === undefined ? { ...c } : { ...c, key };
+        // Personal: a share carries these notes only on request, as `feedback`.
+        if (!backup) delete line.markNote;
+        lines.push(JSON.stringify(line) + '\n');
       }
       if (lines.length > 0) {
         cardsDone += lines.length;

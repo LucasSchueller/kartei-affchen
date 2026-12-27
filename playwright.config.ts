@@ -8,11 +8,11 @@ const chromiumPath = process.env['PLAYWRIGHT_CHROMIUM_PATH'];
 
 export default defineConfig({
   testDir: 'e2e',
-  // smoke.spec.ts, konten.spec.ts and passkeys.spec.ts need the server image (/gesund, /api,
+  // smoke.spec.ts, konten.spec.ts, passkeys.spec.ts and konnektor.spec.ts need the server image (/gesund, /api,
   // accounts), so they only run with E2E_BASE_URL.
   ...(externalBaseUrl
     ? {}
-    : { testIgnore: ['smoke.spec.ts', 'konten.spec.ts', 'passkeys.spec.ts'] }),
+    : { testIgnore: ['smoke.spec.ts', 'konten.spec.ts', 'passkeys.spec.ts', 'konnektor.spec.ts'] }),
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   reporter: 'list',

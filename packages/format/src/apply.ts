@@ -88,12 +88,12 @@ export interface ApplyImportOptions {
    */
   replace?: ReplaceScope;
   /**
-   * Bring back what the file has and was deleted here (ADR 0028). Default: it stays deleted.
+   * Bring back what the file has and was deleted here (ADR 0032). Default: it stays deleted.
    * Has no effect together with `replace`, which has its own rules.
    */
   restore?: RestoreDeleted;
   /**
-   * For notes with the rule 'merge' (ADR 0032): what happens to each group. `scope`: the decks in
+   * For notes with the rule 'merge' (ADR 0036): what happens to each group. `scope`: the decks in
    * which notes of the package may have been dropped (`packageScope`). Default: `DEFAULT_UPDATE`.
    */
   update?: UpdateChoices & { scope: readonly Id[] };
@@ -462,7 +462,7 @@ export async function applyImport(
     return out;
   }
 
-  /** The note with its package and what the file said (ADR 0032). */
+  /** The note with its package and what the file said (ADR 0036). */
   function marked(note: Note, base: NoteBase, created = false): Note {
     if (!pkg) return note;
     const meta = importMeta(note);
@@ -969,6 +969,7 @@ export async function applyImport(
           suspended: fc?.suspended ?? false,
           ...(fc?.buriedUntil !== undefined ? { buriedUntil: fc.buriedUntil } : {}),
           ...(fc?.flags !== undefined ? { flags: fc.flags } : {}),
+          ...(fc?.markNote !== undefined ? { markNote: fc.markNote } : {}),
           createdAt: keepStamps ? (fc?.createdAt ?? t) : t,
           updatedAt: keepStamps ? (fc?.updatedAt ?? t) : t,
           deletedAt: ghost ? (fc?.deletedAt ?? t) : null,
@@ -988,6 +989,7 @@ export async function applyImport(
             ...(fc.position !== undefined ? { position: fc.position } : {}),
             ...(fc.buriedUntil !== undefined ? { buriedUntil: fc.buriedUntil } : {}),
             ...(fc.flags !== undefined ? { flags: fc.flags } : {}),
+            ...(fc.markNote !== undefined ? { markNote: fc.markNote } : {}),
           };
         }
         if (next !== ex) card = { ...next, updatedAt: stamp() };
@@ -1096,7 +1098,7 @@ async function prepareDecks(
   // Without new notes there is nothing for new decks to hold.
   const skipNew = bundle.structureUpdate === 'merge' && choices.created === 'skip';
   const fileDecks = skipNew ? bundle.decks.filter((d) => existing.has(d.id)) : bundle.decks;
-  // A new deck never ends up at the top because the decks above it were deleted (ADR 0028).
+  // A new deck never ends up at the top because the decks above it were deleted (ADR 0032).
   const parents = new Map(parentsToRevive(fileDecks, existing).map((r) => [r.id, r]));
   const pkg = bundle.package;
   const mark = (deck: Deck, file: Deck): Deck => (pkg ? markDeck(deck, file) : deck);

@@ -1,6 +1,6 @@
 /**
  * A record without what the app noted for updating it: `packages` of a deck, `package`, `deck` and
- * `base` in `import` (ADR 0032). They describe one collection and mean nothing in another.
+ * `base` in `import` (ADR 0036). They describe one collection and mean nothing in another.
  */
 export function withoutMarks<T extends object>(record: T): T {
   const { packages, import: meta, ...rest } = record as T & Record<string, unknown>;

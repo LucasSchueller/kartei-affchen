@@ -113,7 +113,7 @@ test('scenario 7: a corrected package updates the text and keeps the learning st
   expect(errors).toEqual([]);
 });
 
-test('a newer version of a package shows what changes and lets the user decide (ADR 0032)', async ({
+test('a newer version of a package shows what changes and lets the user decide (ADR 0036)', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -282,7 +282,7 @@ test('a file replaces one deck: the preview names what goes, other decks stay (A
   expect(errors).toEqual([]);
 });
 
-test('a package whose deck was deleted comes back with its learning state (ADR 0028)', async ({
+test('a package whose deck was deleted comes back with its learning state (ADR 0032)', async ({
   page,
 }) => {
   const errors: string[] = [];

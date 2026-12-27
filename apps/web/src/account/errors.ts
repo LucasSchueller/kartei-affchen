@@ -12,6 +12,7 @@ const KNOWN = new Set([
   'email_taken',
   'weak_password',
   'token_invalid',
+  'account_mismatch',
   'mail_unavailable',
   'auth_unconfigured',
   'validation',
@@ -22,6 +23,7 @@ const KNOWN = new Set([
   'LAST_METHOD',
   'password_set',
   'not_found',
+  'accountMismatch',
 ]);
 
 /** Better Auth's passkey codes that all mean "the passkey ceremony did not work". */

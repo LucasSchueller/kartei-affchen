@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ExplainFields } from '@kartei/card-types';
 import { Icon } from '@kartei/ui';
+import { AnswerPanel } from '../shared/AnswerPanel';
 import type { ReviewProps } from '../types';
 import { Markdown } from '../free-text/shared';
 
@@ -105,29 +106,26 @@ function ExplainReviewInner({
         </div>
       )}
       {revealed && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-4">
           {url && (
             <section
               aria-label={t('cardTypes.explain.yourRecording')}
               data-testid="explain-recording"
-              className="ka-notice p-3"
+              className="ka-own-answer"
             >
-              <h3 className="mb-1 font-medium">{t('cardTypes.explain.yourRecording')}</h3>
+              <h3 className="text-sm font-medium text-muted">
+                {t('cardTypes.explain.yourRecording')}
+              </h3>
               <audio controls src={url} data-testid="explain-audio" />
               <button type="button" className="ka-btn ka-btn--secondary mt-2" onClick={discard}>
                 {t('cardTypes.explain.discard')}
               </button>
             </section>
           )}
-          <section
-            aria-label={t('cardTypes.explain.modelAnswer')}
-            data-testid="explain-model"
-            className="ka-notice p-3"
-          >
-            <h3 className="mb-1 font-medium">{t('cardTypes.explain.modelAnswer')}</h3>
+          <AnswerPanel label={t('cardTypes.explain.modelAnswer')} data-testid="explain-model">
             <Markdown source={fields.answer} resolveMedia={resolveMedia} />
             {extra !== '' && <Markdown source={extra} resolveMedia={resolveMedia} />}
-          </section>
+          </AnswerPanel>
         </div>
       )}
     </div>

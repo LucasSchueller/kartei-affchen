@@ -537,7 +537,7 @@ export async function readLernpaket(
   };
   const update: UpdateRule = o.update ?? (manifest.kind === 'backup' ? 'ifNewer' : 'always');
   const share = manifest.kind === 'share';
-  /** Marks of the sender's own imports say nothing here (ADR 0032). */
+  /** Marks of the sender's own imports say nothing here (ADR 0036). */
   const unmarked = <T extends object>(x: T): T => (share ? withoutMarks(x) : x);
   const unsupported: Record<string, number> = {};
   const count = (k: string, n: number): void => {

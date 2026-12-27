@@ -15,7 +15,7 @@ Alles unter Einstellungen, „Import und Export“ (`/daten`), ohne Server. Sich
 
 ## Früher Gelöschtes beim Import
 
-Hast du etwas aus der Datei früher gelöscht, sagt der Dialog das vor dem Start und nennt die Stapel. Gründe stehen in ADR 0028.
+Hast du etwas aus der Datei früher gelöscht, sagt der Dialog das vor dem Start und nennt die Stapel. Gründe stehen in ADR 0032.
 
 - **Mit altem Lernstand zurückholen:** Stapel, Notizen und Verknüpfungen kommen zurück, die Karten machen weiter wie vor dem Löschen. Ist „Lokale Änderungen behalten“ an und unklar, ob du eine Notiz vor dem Löschen bearbeitet hattest, bleibt dein Text und der Bericht zählt einen Konflikt. Das ist vorgewählt, wenn ganze Stapel fehlen würden.
 - **Zurückholen und neu anfangen:** Die gelöschten Karten kommen als neue Karten zurück. Ihr alter Lernstand ist danach weg. Nicht gelöschte Karten behalten ihren.
@@ -75,7 +75,7 @@ Wer ein geteiltes Lernpaket noch einmal importiert, sieht vorher den Abgleich mi
 | Geänderte Notizen | neue Fassung | bisherige behalten |
 | Auf beiden Seiten geändert | eigene Fassung behalten | Fassung aus der Datei |
 | In der Datei nicht mehr enthalten | behalten | aus dem Stapel entfernen |
-| Früher gelöscht | siehe [ADR 0028](adr/0028-geloeschtes-beim-import-zurueckholen.md) | |
+| Früher gelöscht | siehe [ADR 0032](adr/0032-geloeschtes-beim-import-zurueckholen.md) | |
 
 - Jede Notiz lässt sich aufklappen und zeigt alt gegen neu, geänderte Wörter sind farbig. Neue Bilder sind erst nach dem Import zu sehen.
 - Lernstand, Anmerkungen und Markierungen bleiben immer. Selbst angelegte Notizen zählen nie als entfallen.
@@ -84,13 +84,13 @@ Wer ein geteiltes Lernpaket noch einmal importiert, sieht vorher den Abgleich mi
 - Bei Stapeln, die vor dieser Funktion importiert wurden, ist die Fassung unbekannt. Der Abgleich läuft trotzdem. Ist nicht sicher, wer eine Notiz geändert hat, fragt die App nach.
 - Wurde das Paket auf einen eigenen Stapel gelegt, folgt der Abgleich dorthin.
 
-Regeln und Begründung in [ADR 0032](adr/0032-stapel-aktualisieren.md).
+Regeln und Begründung in [ADR 0036](adr/0036-stapel-aktualisieren.md).
 
 ## Beispielstapel
 
 Liegen auf dem Server Pakete im Ordner aus `EXAMPLES_DIR`, bietet die Import-Seite sie angemeldeten Nutzern an. Ein Klick lädt die Datei und öffnet den normalen Import mit Prüfung und Vorschau. Von selbst wird nichts angelegt, neue Konten bleiben leer. Ohne Verbindung oder ohne Anmeldung fehlt das Angebot, alles andere geht wie gewohnt.
 
-- `GET /api/examples` liefert `{ "examples": [{ "file", "name", "size", "packageKey", "rootDeckIds", "version", "createdAt" }] }`. Die letzten vier nennen Paket und Fassung (ADR 0032). Sie fehlen, wenn der Server sie nicht lesen kann.
+- `GET /api/examples` liefert `{ "examples": [{ "file", "name", "size", "packageKey", "rootDeckIds", "version", "createdAt" }] }`. Die letzten vier nennen Paket und Fassung (ADR 0036). Sie fehlen, wenn der Server sie nicht lesen kann.
 - `GET /api/examples/<file>` liefert das Paket. Beide antworten ohne Anmeldung mit 401, ein unbekannter Name mit 404.
 
 Zum Austauschen genügt es, die Datei zu ersetzen. Bleiben die IDs im Paket gleich, behalten Nutzer beim erneuten Import ihren Lernstand. Wer den Stapel schon hat, sieht auf der Startseite und auf der Import-Seite, dass es eine neue Fassung gibt. Übernommen wird sie nur auf Klick. Dafür muss `packageVersion` oder `createdAt` im Manifest steigen. Begründung in [ADR 0025](adr/0025-beispielstapel.md).

@@ -2,7 +2,7 @@ import type { Deck, Id, ImportWriter } from '@kartei/core';
 import { matchNotes, type DeckRef, type NoteRef } from './replace.js';
 
 /*
- * What an import finds deleted here (ADR 0028): normally it stays deleted, with
+ * What an import finds deleted here (ADR 0032): normally it stays deleted, with
  * `ApplyImportOptions.restore` it comes back. The preview and `applyImport` share the deck rules.
  */
 

@@ -4,11 +4,11 @@ import { LERNPAKET_NAMESPACE, localId } from './ids.js';
 import type { Manifest } from './schema/manifest.js';
 
 /*
- * Which package a file is, which version of it, and which version is already here (ADR 0032).
+ * Which package a file is, which version of it, and which version is already here (ADR 0036).
  * Used by the server for the example decks too: no card types, no Markdown.
  */
 
-/** Version of a package. Both parts are optional, files made before ADR 0032 may lack them. */
+/** Version of a package. Both parts are optional, files made before ADR 0036 may lack them. */
 export interface Release {
   /** `packageVersion` of the manifest, usually SemVer. */
   version?: string | undefined;

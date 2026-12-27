@@ -13,6 +13,7 @@ import {
 import type { PullResponse } from '@kartei/sync-protocol';
 import { z, type ZodType } from 'zod';
 import { limitedFetch } from '../net/limitedFetch';
+import { serverFetch } from '../platform/serverFetch';
 
 /**
  * Pull answers are only shape-checked here: a newer server may send tables or fields this
@@ -55,7 +56,9 @@ async function errorCode(res: Response): Promise<string | undefined> {
  * network failures and unreadable answers. Messages never contain request or response bodies.
  */
 export function createFetchTransport(
-  fetchFn: SyncFetch = limitedFetch({ totalMs: SYNC_TIMEOUT_MS }),
+  fetchFn: SyncFetch = limitedFetch({ totalMs: SYNC_TIMEOUT_MS }, (input, init) =>
+    serverFetch(input as string, init),
+  ),
 ): SyncTransport {
   async function call<T>(
     path: string,

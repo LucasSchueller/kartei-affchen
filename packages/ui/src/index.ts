@@ -6,8 +6,18 @@ export * from './deckColor.js';
 export { deckStyleVars } from './deckStyle.js';
 export * from './theme.js';
 export * from './mascot.js';
+export {
+  OUTFIT_IDS,
+  OUTFIT_STORAGE_KEY,
+  gainedOutfit,
+  outfitLevel,
+  readOutfit,
+  writeOutfit,
+  type Outfit,
+} from './outfits.js';
 export * from './reading.js';
 export * from './motionPreference.js';
+export { MONKEY_HEAD } from './aeffchenArt.js';
 export {
   AEFFCHEN_MOODS,
   Aeffchen,

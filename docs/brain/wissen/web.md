@@ -14,3 +14,4 @@
 * `notes.update` gleicht die Karten mit den übergebenen Schlüsseln ab. Fehlt ein Schlüssel, wird die Karte gelöscht. Sammelaktionen überspringen deshalb Notizen mit unbekanntem oder neuerem Typ.
 * Der Test `no-hardcoded-text` schlägt in `.tsx` auch bei Generics und `>` in Konstanten an. Logik gehört in `.ts`.
 * Ein Kartentyp mit eigener Ansicht zeigt Text kurz bevor die Sitzung als aufgedeckt gilt. Browsertests warten auf die Bewertungstaste, bevor sie eine Ziffer drücken.
+* `useEffect(() => el.scrollIntoView())` stürzt in neueren Chromium-Versionen beim Abbau ab: Der Aufruf liefert ein Promise, das React für die Aufräumfunktion hält. Immer geschweifte Klammern setzen. jsdom zeigt den Fehler nicht, nur der Browsertest.

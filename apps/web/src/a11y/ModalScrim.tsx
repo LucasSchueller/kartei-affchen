@@ -41,6 +41,8 @@ export function ModalScrim({ onClose, children }: ModalScrimProps) {
     open.push(id);
     const listener = (event: KeyboardEvent) => {
       if (open[open.length - 1] === id) latest.current(event);
+      // Single-key shortcuts of the page listen on the window; they rest while a dialog is open.
+      event.stopPropagation();
     };
     document.addEventListener('keydown', listener);
     return () => {
