@@ -1977,7 +1977,7 @@
 
 @layer components {
   /*
-   * Card editor (ADR 0034): the texts are written on the card itself. The text field lies on top
+   * Card editor (ADR 0036): the texts are written on the card itself. The text field lies on top
    * of a copy of its text; both must wrap at the same places, so they share every text style.
    */
   .ka-editor-bar {
