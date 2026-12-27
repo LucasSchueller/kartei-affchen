@@ -146,27 +146,28 @@ describe('mock exam', () => {
     await user.click(screen.getByRole('button', { name: 'Probeklausur starten' }));
     const states = () => screen.getAllByTestId('match-left').map((el) => el.dataset['state']);
 
+    const answer = (text: string) =>
+      within(
+        screen.getAllByTestId('match-right').find((el) => el.textContent.includes(text))!,
+      ).getByRole('button');
+
     // First question: both pairs swapped, so both are wrong.
     await screen.findByTestId('mock-question');
     const first = screen.getAllByTestId('match-left')[0]!.textContent.slice(0, 1);
-    await user.click(
-      screen.getAllByTestId('match-right').find((el) => el.textContent.includes(`${first}2`))!,
-    );
-    await user.click(screen.getByTestId('match-right'));
+    await user.click(answer(`${first}2`));
+    await user.click(answer(`${first}1`));
     expect(states()).toEqual(['joined', 'joined']);
     expect(screen.queryByText(/Richtig|Falsch/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Weiter' }));
     expect(states()).toEqual(['open', 'idle']);
     await user.click(screen.getByRole('button', { name: 'Zurück' }));
     expect(states()).toEqual(['joined', 'joined']);
-    expect(screen.getAllByTestId('match-assigned')[0]).toHaveTextContent(`${first}2 rechts`);
+    expect(answer(`${first}2`)).toHaveAccessibleDescription(`Verbunden mit ${first}1`);
     await user.click(screen.getByRole('button', { name: 'Weiter' }));
 
     const second = first === 'A' ? 'B' : 'A';
-    await user.click(
-      screen.getAllByTestId('match-right').find((el) => el.textContent.includes(`${second}1`))!,
-    );
-    await user.click(screen.getByTestId('match-right'));
+    await user.click(answer(`${second}1`));
+    await user.click(answer(`${second}2`));
     await user.click(screen.getByRole('button', { name: 'Abgeben' }));
     expect(await score()).toHaveTextContent('50 %');
     await screen.findByText('Gespeichert. Deine Planung bleibt unverändert.');

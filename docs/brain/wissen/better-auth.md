@@ -1,6 +1,6 @@
 # Better Auth 1.7 in `packages/auth`
 
-Stand: 2026-12-05 (Version 1.7.29, Lizenz MIT). Gilt für `packages/auth/src/better-auth.ts`.
+Stand: 2026-12-05 (Version 1.7.29, Lizenz MIT; seit 2026-12-27 läuft 1.7.32). Gilt für `packages/auth/src/better-auth.ts`.
 
 * **Handler nur hinter Positivliste (ADR 0020).** `ba-handler.ts` reicht nur fünf Pfade durch, baut die Anfrage neu (nur bekannte Header, vertrauenswürdige IP in `x-kartei-client-ip`, Origin aus `BASE_URL`) und übersetzt Fehler zu `{ error: CODE }`; `SESSION_NOT_FRESH` wird `403 REAUTH_REQUIRED`. Die Pfadnamen aus dem ADR stimmen mit `@better-auth/passkey@1.7.29` überein. Abweichend vom ADR: `trustedProviders: []` (so greift die Prüfung `emailVerified` auf beiden Seiten), `allowUnlinkingAll: true` (die Regel `LAST_METHOD` setzt unsere Route), Passwort festlegen unter `POST /api/auth/password/set`, Re-Auth unter `POST /api/auth/reauth`.
 * **Google im Test:** Token-Endpunkt (`oauth2.googleapis.com/token`) und Zertifikate sind in Better Auth fest verdrahtet; die Tests ersetzen `globalThis.fetch` und signieren ein RS256-ID-Token selbst. Der Software-Authenticator (`webauthn.testing.ts`) baut Attestation `none` mit eigenem CBOR-Schreiber, Signatur ES256 über `node:crypto`.
