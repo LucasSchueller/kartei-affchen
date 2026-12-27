@@ -96,6 +96,7 @@ export function DataPage({
               {t('data.import.open')}
             </button>
             <ExampleDecks
+              decks={deckList}
               onPick={(file) => {
                 setExample(file);
                 setDialog('import');

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PackageIdSchema } from './common.js';
 
 /** `manifest.json`: small, read first. */
 export const ManifestSchema = z.looseObject({
@@ -8,6 +9,10 @@ export const ManifestSchema = z.looseObject({
   kind: z.enum(['share', 'backup']).default('share'),
   createdAt: z.iso.datetime().optional(),
   createdBy: z.string().optional(),
+  /** Names the package, the same in all its versions (ADR 0037). Never makes a file invalid. */
+  packageId: PackageIdSchema.optional().catch(undefined),
+  /** Version of the content, like `1.2.0`. Never makes a file invalid. */
+  packageVersion: z.string().min(1).max(50).optional().catch(undefined),
   includesProgress: z.boolean().default(false),
   counts: z
     .looseObject({

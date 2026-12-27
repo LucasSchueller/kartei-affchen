@@ -20,9 +20,14 @@ import {
 import {
   applyImport,
   countBundleCards,
+  DEFAULT_UPDATE,
+  locatePackage,
   noteRef,
+  packageScope,
   planReplace,
+  relocateBundle,
   remapBundle,
+  type ApplyImportOptions,
   type ImportBundle,
   type ReplacePlan,
 } from '@kartei/format';
@@ -186,9 +191,6 @@ async function load(
     const read = await readLernpaketBundle(file, {
       store: write?.store ?? null,
       registry: env.registry,
-      // "keep local changes" means: only newer records from the file win; otherwise the file's own
-      // rule holds (`always` for a share, `ifNewer` for a backup, never `always` for a restore)
-      ...(write?.options.keepLocalChanges ? { update: 'ifNewer' as const } : {}),
       ...(write?.options.fallbackGlossaryName
         ? { fallbackGlossaryName: write.options.fallbackGlossaryName }
         : {}),
@@ -268,6 +270,14 @@ export async function analyseFile(file: Blob, name: string, env: FlowEnv): Promi
             presets: bundle.presets,
             notes: bundle.notes.map(noteRef),
             ...(bundle.lostNotes ? { lostNotes: bundle.lostNotes } : {}),
+            ...(bundle.package
+              ? {
+                  offer: {
+                    package: bundle.package,
+                    notes: bundle.notes.map((n) => ({ ...noteRef(n), note: n.note })),
+                  },
+                }
+              : {}),
           },
         }
       : {}),
@@ -323,7 +333,7 @@ export async function runImport(
 
   const loaded = await load(file, name, env, { store, options });
   // Anki: "keep local changes" is the mapping's own rule `ifSourceChanged`; off means the file
-  // always wins. A `.lernpaket` got its rule while reading.
+  // always wins. A backup keeps the rule of the reader, a shared package is merged below.
   let bundle: ImportBundle =
     options.keepLocalChanges || loaded.format !== 'anki'
       ? loaded.bundle
@@ -350,6 +360,28 @@ export async function runImport(
       replaceDeckId,
     );
   }
+  let update: ApplyImportOptions['update'];
+  if (loaded.format === 'lernpaket' && bundle.kind === 'share' && !replace) {
+    // a newer version of a package: what was changed here stays (ADR 0037)
+    if (bundle.package)
+      bundle = relocateBundle(
+        bundle,
+        await locatePackage(
+          { decks: bundle.decks, notes: bundle.notes.map(noteRef), package: bundle.package },
+          decks,
+          store.importWriter,
+        ),
+      );
+    bundle = {
+      ...bundle,
+      structureUpdate: 'merge',
+      notes: bundle.notes.map((n) => ({ ...n, update: 'merge' })),
+    };
+    update = {
+      ...(options.update ?? DEFAULT_UPDATE),
+      scope: packageScope(bundle.decks, decks),
+    };
+  }
   // settings of a backup only into an empty database (ADR 0016 section 6): no live decks and no notes
   const applySettings =
     bundle.kind === 'backup' &&
@@ -365,6 +397,7 @@ export async function runImport(
     now,
     applySettings,
     ...(replace ? { replace } : {}),
+    ...(update ? { update } : {}),
     ...(options.restoreDeleted
       ? {
           restore: {
