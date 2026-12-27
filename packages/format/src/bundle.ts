@@ -28,6 +28,11 @@ export interface NoteImportMeta {
   origin?: string;
   ankiModified?: number;
   importedAt?: IsoDateTime;
+  /**
+   * Version of the text conversion that made the content (missing = 1). A newer one lets the same
+   * file improve notes that are already there (ADR 0024).
+   */
+  converter?: number;
 }
 
 /** Note as translated from a file: timestamps optional, never deleted, local id already assigned. */

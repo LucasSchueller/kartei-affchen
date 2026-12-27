@@ -109,6 +109,8 @@ Modale Dialoge liegen in `ModalScrim` (`apps/web/src/a11y/ModalScrim.tsx`): abge
 
 Unter jedem Textfeld steht eine Werkzeugleiste (`ka-toolbar` mit `ka-tool`): Symbol mit kurzer Beschriftung darunter, der volle Name steht im `aria-label`. Neue Kartentypen bekommen sie über `MarkdownField` oder `MarkdownImageInput`. Die Vorschau erscheint erst, wenn im Feld etwas steht. Seltenes wie „Mehr“ und „Neue Verknüpfung“ ist zugeklappt.
 
+Der Knopf „Markieren“ (`HighlightTool`) öffnet die sieben Markierungsfarben. Er färbt die Auswahl, ändert eine vorhandene Markierung oder entfernt sie. Farben stehen als `mark.*` in `tokens.ts`, der Kontrast zur Schrift ist mindestens 7:1 (Test in `packages/ui`).
+
 ## Schrift und Lizenz
 
 Lexend wird lokal aus dem npm-Paket `@fontsource-variable/lexend` eingebunden, nur die Teilmenge Latin (deckt deutsche Umlaute ab). Es wird nichts von einem Schriftdienst geladen. Lexend steht unter der SIL Open Font License 1.1, der Lizenztext liegt im Paket (`@fontsource-variable/lexend/LICENSE`) und wird mit ausgeliefert, sofern das Paket verteilt wird. Der `@font-face` steht in `apps/web/src/styles.css`.

@@ -1,9 +1,6 @@
+import { firstLine } from '../shared.js';
 import type { CardSpec, CardTypeDefinition } from '../types.js';
 import { basicFieldsSchema, type BasicFields } from './schema.js';
-
-function firstLine(text: string): string {
-  return text.trim().split(/\r?\n/, 1)[0] ?? '';
-}
 
 function text(v: unknown): string {
   return typeof v === 'string' ? v : '';

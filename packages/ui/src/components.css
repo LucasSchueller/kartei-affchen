@@ -433,6 +433,8 @@
     gap: var(--ka-space-1);
   }
   .ka-toolbar__wide {
+    /* An open panel goes below all tools instead of splitting the row. */
+    order: 1;
     flex-basis: 100%;
   }
   .ka-tool {
@@ -989,12 +991,55 @@
     font-style: normal;
     white-space: nowrap;
   }
+  /* Coloured highlights `:rot[text]` (ADR 0024); the same classes colour the picker. */
+  .ka-mark-gelb {
+    --ka-mark: var(--ka-mark-gelb);
+  }
+  .ka-mark-orange {
+    --ka-mark: var(--ka-mark-orange);
+  }
+  .ka-mark-rot {
+    --ka-mark: var(--ka-mark-rot);
+  }
+  .ka-mark-rosa {
+    --ka-mark: var(--ka-mark-rosa);
+  }
+  .ka-mark-lila {
+    --ka-mark: var(--ka-mark-lila);
+  }
+  .ka-mark-blau {
+    --ka-mark: var(--ka-mark-blau);
+  }
+  .ka-mark-gruen {
+    --ka-mark: var(--ka-mark-gruen);
+  }
+  .ka-mark {
+    padding: 0.05em 0.2em;
+    border-radius: 0.3em;
+    background: var(--ka-mark);
+    color: var(--ka-text);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .ka-swatch--mark {
+    border: 1px solid var(--ka-border);
+    background: var(--ka-mark);
+    color: var(--ka-text);
+  }
   .cloze-revealed {
     background: var(--ka-primary-soft);
     color: var(--ka-text);
     font-weight: 600;
     border-radius: var(--ka-radius-s);
     padding: 0 var(--ka-space-2);
+  }
+  /* An opened gap inside a highlight keeps the colour of the highlight. */
+  .ka-mark .cloze-revealed {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
   }
 
   .ka-aeffchen {

@@ -415,6 +415,9 @@ importers:
       '@kartei/card-types':
         specifier: workspace:*
         version: link:../card-types
+      '@kartei/content':
+        specifier: workspace:*
+        version: link:../content
       '@kartei/core':
         specifier: workspace:*
         version: link:../core
@@ -472,6 +475,9 @@ importers:
 
   packages/search:
     dependencies:
+      '@kartei/content':
+        specifier: workspace:*
+        version: link:../content
       '@kartei/core':
         specifier: workspace:*
         version: link:../core

@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { ImageInput } from './ImageInput';
 import type { IngestDeps } from './ingest';
 import { GlossaryRefTool } from '../glossary/GlossaryRefTool';
+import { HighlightTool } from '../highlight/HighlightTool';
 import { insertAtCursor, mediaMarkdown } from './insert';
 
 /**
  * Tools of a Markdown text field: "insert image" adds an image reference at the cursor position,
- * "Glossar-Verweis" adds a glossary reference there.
+ * "Markieren" highlights the selection, "Glossar-Verweis" adds a glossary reference there.
  */
 export function MarkdownImageInput({
   textareaRef,
@@ -46,6 +47,7 @@ export function MarkdownImageInput({
           });
         }}
       />
+      <HighlightTool textareaRef={textareaRef} value={value} onValue={onValue} />
       <GlossaryRefTool textareaRef={textareaRef} value={value} onValue={onValue} />
     </div>
   );

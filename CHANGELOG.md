@@ -7,6 +7,8 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 ### Features
 
 - Import: Auf Wunsch überschreibt eine Datei einen vorhandenen Stapel. Wiedererkannte Karten behalten ihren Lernstand, der Dialog zeigt vorher, was entfernt wird (ADR 0024).
+- Farbige Markierungen im Kartentext mit sieben Farben, Knopf „Markieren“ in den Textfeldern (ADR 0024).
+- Der Anki-Import übernimmt farbige Hintergründe. Ein erneuter Import derselben Datei trägt sie bei vorhandenen Notizen nach, ohne Lernstand oder eigene Änderungen anzutasten. Der Anki-Export gibt sie wieder aus.
 
 ### Fixes
 

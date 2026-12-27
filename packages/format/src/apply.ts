@@ -24,6 +24,7 @@ import {
   applyReview,
   type DayOptions,
 } from '@kartei/scheduler';
+import { adoptHighlights } from '@kartei/content';
 import { generateCardsChecked, parseFields, type CardTypeRegistry } from '@kartei/card-types';
 import type {
   BundleCard,
@@ -88,6 +89,26 @@ function contentKey(n: NoteLike): string {
 function importMeta(n: object): NoteImportMeta | undefined {
   const m = (n as { import?: unknown }).import;
   return m && typeof m === 'object' ? m : undefined;
+}
+
+/** `local` with the highlights of `incoming` in every string whose text is the same. */
+function adoptDeep(local: unknown, incoming: unknown): unknown {
+  if (typeof local === 'string') {
+    return typeof incoming === 'string' ? adoptHighlights(local, incoming) : local;
+  }
+  if (Array.isArray(local)) {
+    return Array.isArray(incoming) ? local.map((x, i) => adoptDeep(x, incoming[i])) : local;
+  }
+  if (local && typeof local === 'object' && incoming && typeof incoming === 'object') {
+    const from = incoming as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.entries(local).map(([k, v]) => [
+        k,
+        Object.hasOwn(from, k) ? adoptDeep(v, from[k]) : v,
+      ]),
+    );
+  }
+  return local;
 }
 
 /**
@@ -465,6 +486,10 @@ export async function applyImport(
     let next: Note = local;
     let contentChanged = false;
     let conflict = false;
+    /** Edited locally: only highlights are added, everything else stays. */
+    let adopted: Pick<Note, 'fields' | 'extra'> | undefined;
+    /** Remembers the conversion that was compared, so the same file never offers it again. */
+    let seenOnly = false;
     const sameContent = contentKey(local) === contentKey(input);
     if (
       bundle.origin === 'anki' &&
@@ -485,6 +510,25 @@ export async function applyImport(
         if (mine?.importedAt !== undefined && local.updatedAt === mine.importedAt) {
           contentChanged = true;
         } else conflict = true;
+      } else if (
+        (importMeta(input)?.converter ?? 1) > (mine?.converter ?? 1) &&
+        local.type === input.type &&
+        !sameContent
+      ) {
+        // Same source, better conversion.
+        if (mine?.importedAt !== undefined && local.updatedAt === mine.importedAt) {
+          contentChanged = true;
+        } else {
+          const merged = {
+            fields: adoptDeep(local.fields, input.fields) as Note['fields'],
+            ...(local.extra !== undefined
+              ? { extra: adoptHighlights(local.extra, input.extra ?? '') }
+              : {}),
+          };
+          if (stable([merged.fields, merged.extra]) !== stable([local.fields, local.extra]))
+            adopted = merged;
+          else seenOnly = true;
+        }
       }
     }
     if (contentChanged) {
@@ -510,6 +554,16 @@ export async function applyImport(
         updatedAt: bn.update === 'ifNewer' ? inputUpdated : t,
       };
       c.updatedNoteIds.push(local.id);
+    } else if (adopted || seenOnly) {
+      const converter = importMeta(input)?.converter;
+      next = {
+        ...local,
+        ...adopted,
+        // `importedAt` stays older than `updatedAt`: the note still counts as edited locally.
+        import: { ...importMeta(local), ...(converter !== undefined ? { converter } : {}) },
+        updatedAt: adopted ? stamp() : local.updatedAt,
+      };
+      if (adopted) c.updatedNoteIds.push(local.id);
     }
     const placed = place(next, input.deckId, inside);
     const revived = local.deletedAt !== null;
@@ -517,17 +571,18 @@ export async function applyImport(
     if (placed !== next) {
       const t = stamp();
       const meta = importMeta(placed);
+      const asInFile = stampsImport(bn) && !conflict && !adopted && !seenOnly;
       next = {
         ...placed,
         // content as in the file: moving it here is no local edit
-        ...(stampsImport(bn) && !conflict && meta ? { import: { ...meta, importedAt: t } } : {}),
+        ...(asInFile && meta ? { import: { ...meta, importedAt: t } } : {}),
         updatedAt: t,
       };
     }
     if (next !== local) ctx.block.notes.push(next);
     if (revived) c.notes.restored = (c.notes.restored ?? 0) + 1;
     else if (conflict) c.notes.conflicts++;
-    else if (contentChanged) c.notes.updated++;
+    else if (contentChanged || adopted) c.notes.updated++;
     else if (moved) c.notes.moved = (c.notes.moved ?? 0) + 1;
     else c.notes.unchanged++;
     keep(local.id, inside);

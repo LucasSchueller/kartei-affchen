@@ -380,6 +380,7 @@ Unterstützt wird Markdown mit Tabellen, Listen, Links, Code und Durchstreichung
 | Schreibweise | Wirkung |
 | --- | --- |
 | `:::merke`, Text, `:::` je in eigener Zeile | Merkkasten, ebenso `:::cave` (Warnung) und `:::vertiefung` |
+| `:rot[Text]` | Farbige Markierung (nach 0.3.0). Farben sind `gelb`, `orange`, `rot`, `rosa`, `lila`, `blau` und `gruen`. Ältere Versionen zeigen die Schreibweise wörtlich. Vor dem Doppelpunkt steht ein Leerzeichen oder der Zeilenanfang. |
 | `![Beschreibung](media/bild.png)` | Bild aus dem Paket |
 | `[BIO 112]` | Beleg im Text. `BIO` ist das Feld `short` einer Quelle, ohne Leerzeichen und mit genau gleicher Schreibweise. Auch `[BIO 112-114]` und `[BIO 12a]` gehen. |
 | `[[g:Chloroplast]]` | Glossar-Eintrag zum Antippen, gesucht wird nach Begriff, Synonym oder lateinischer Form |

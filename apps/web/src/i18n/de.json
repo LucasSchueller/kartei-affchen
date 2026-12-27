@@ -1433,6 +1433,22 @@
       "short": "Glossar"
     }
   },
+  "highlight": {
+    "button": "Farbig markieren",
+    "short": "Markieren",
+    "title": "Farbe der Markierung",
+    "remove": "Markierung entfernen",
+    "hint": "Erst den Text auswählen, dann eine Farbe antippen.",
+    "color": {
+      "gelb": "Gelb",
+      "orange": "Orange",
+      "rot": "Rot",
+      "rosa": "Rosa",
+      "lila": "Lila",
+      "blau": "Blau",
+      "gruen": "Grün"
+    }
+  },
   "admin": {
     "title": "Verwaltung",
     "invitations": {
@@ -1705,8 +1721,8 @@
       "mediaSvg_other": "{{count}} SVG-Grafiken werden nicht übernommen",
       "stateWithoutHistory_one": "{{count}} Karte hat einen Lernstand ohne Verlauf und startet neu",
       "stateWithoutHistory_other": "{{count}} Karten haben einen Lernstand ohne Verlauf und starten neu",
-      "formattingSimplified_one": "{{count}} Hervorhebung (Farbe oder Unterstreichung) geht verloren, der Text bleibt",
-      "formattingSimplified_other": "{{count}} Hervorhebungen (Farben oder Unterstreichungen) gehen verloren, der Text bleibt",
+      "formattingSimplified_one": "{{count}} Hervorhebung (Schriftfarbe oder Unterstreichung) geht verloren, der Text bleibt",
+      "formattingSimplified_other": "{{count}} Hervorhebungen (Schriftfarben oder Unterstreichungen) gehen verloren, der Text bleibt",
       "mediaDiscarded_one": "{{count}} Medium wird verworfen",
       "mediaDiscarded_other": "{{count}} Medien werden verworfen",
       "unsupportedContent_one": "{{count}} Eintrag wird nicht unterstützt und ausgelassen",
