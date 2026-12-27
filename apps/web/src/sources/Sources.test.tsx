@@ -104,7 +104,7 @@ describe('evidence on notes', () => {
     await store.sources.create({ short: 'NS', title: 'Lehrbuch' });
     const { note } = await addBasicNote(store, deck, 'Vorne', 'Hinten');
     await renderApp(`/notes/${note.id}`);
-    await user.click(await screen.findByText('Mehr'));
+    await user.click(await screen.findByText('Belege', { selector: 'summary *' }));
     await user.type(screen.getByLabelText('Seite'), '529');
     await user.type(screen.getByLabelText('Abschnitt'), 'Atemwege');
     await user.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }));

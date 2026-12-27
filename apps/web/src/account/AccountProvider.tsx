@@ -42,7 +42,7 @@ export function AccountProvider({
       if (user) {
         const checkedAt = new Date().toISOString();
         writeCopy({ ...user, checkedAt });
-        setState({ status: 'signedIn', user, checkedAt, offline: false });
+        setState({ status: 'signedIn', user, checkedAt, offline: false, server });
       } else {
         clearCopy();
         setState({ status: 'signedOut', server });

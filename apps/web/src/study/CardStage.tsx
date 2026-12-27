@@ -80,6 +80,10 @@ export interface CardStageProps {
   revealSignal: number;
   onReveal: (detail?: RevealDetail) => void;
   onFailedSubItemsChange: (ids: readonly string[]) => void;
+  /** Only looking at the card: nothing below it can change data. */
+  readOnly?: boolean;
+  /** Links lead away from the page, which would lose the input of an open editor. */
+  showLinks?: boolean;
 }
 
 function CardStageBody({
@@ -90,6 +94,8 @@ function CardStageBody({
   revealSignal,
   onReveal,
   onFailedSubItemsChange,
+  readOnly = false,
+  showLinks = true,
 }: CardStageProps) {
   const { t } = useTranslation();
   const mediaIds = useMemo(
@@ -128,9 +134,9 @@ function CardStageBody({
       {!Review && faces && (
         <TextFacesReview faces={faces} revealed={revealed} resolveMedia={resolveMedia} />
       )}
-      {revealed && <ReviewNeeded cardId={entry.card.id} />}
+      {revealed && !readOnly && <ReviewNeeded cardId={entry.card.id} />}
       {revealed && <AfterReveal note={entry.note} />}
-      {revealed && <LinksBox noteId={entry.note.id} />}
+      {revealed && showLinks && <LinksBox noteId={entry.note.id} />}
     </NoteRefPreview>
   );
 }

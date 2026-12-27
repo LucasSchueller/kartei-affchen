@@ -10,6 +10,8 @@ import { BadgeTile } from './BadgeTile';
 import { CountUp } from './CountUp';
 import { loadRewards } from './data';
 import { LevelBar } from './LevelBar';
+import { Records } from './Records';
+import { Wardrobe } from './Wardrobe';
 
 function weekday(day: string, language: string): { short: string; long: string } {
   // Noon UTC of the calendar day, so no time zone moves it to a neighbour.
@@ -89,9 +91,13 @@ export function RewardsPage() {
                 </span>
               </p>
               <LevelBar level={live.value.level} />
+              <p className="text-sm text-secondary">
+                {t(`rewards.levelText.${live.value.level.level}`)}
+              </p>
             </div>
           </div>
-          <Week week={live.value.week} />
+          <Wardrobe level={live.value.level.level} />
+          <Records records={live.value.records} />
           <section className="flex flex-col gap-3">
             <h3 className="text-lg font-semibold">{t('rewards.badges')}</h3>
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -100,6 +106,7 @@ export function RewardsPage() {
               ))}
             </ul>
           </section>
+          <Week week={live.value.week} />
           <p className="text-sm text-muted">{t('rewards.explain')}</p>
         </>
       )}

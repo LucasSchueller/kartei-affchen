@@ -342,6 +342,7 @@ describe('note editor link drafts', () => {
     const a = await addBasicNote(store, deck, 'Sepsis', 'x');
     const user = userEvent.setup();
     await renderApp(`/notes/${a.note.id}`);
+    await user.click(await screen.findByText('Verknüpfungen', { selector: 'summary *' }));
     await addTagLink(user, 'entwurf');
     const editor = screen.getByTestId('links-editor');
     expect(within(editor).getByText('entwurf', { exact: false })).toBeVisible();

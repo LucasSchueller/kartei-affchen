@@ -38,7 +38,6 @@ export function SourceRefsEditor({ value, onChange }: SourceRefsEditorProps) {
       aria-label={t('note.sources.title')}
       className="flex flex-col gap-3"
     >
-      <h3 className="font-medium">{t('note.sources.title')}</h3>
       {value.length > 0 && (
         <ul className="flex flex-col gap-1" aria-label={t('note.sources.listLabel')}>
           {value.map((ref, index) => {

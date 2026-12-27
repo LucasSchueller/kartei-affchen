@@ -1,5 +1,8 @@
-import { useCallback, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { logger } from '../errors/logger';
+import { browserLoginDone, openBrowserLogin } from '../platform/browserLogin';
+import { IS_APP } from '../platform/shell';
 import { Field } from './AccountShell';
 import type { AuthApi } from './api';
 import { failureText } from './errors';
@@ -68,6 +71,20 @@ function ReauthDialog({
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Google and passkeys of the packaged app: the browser confirms and hands over a fresh session.
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  });
+  useEffect(() => browserLoginDone.subscribe(() => done.current(true)), []);
+  const inBrowser = () => {
+    setMessage(null);
+    openBrowserLogin(true).catch((e: unknown) => {
+      logger.warn('opening the browser failed', { err: e });
+      setMessage(t('account.appLogin.noBrowser'));
+    });
+  };
+
   const withPassword = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -134,7 +151,14 @@ function ReauthDialog({
           </button>
         </div>
       )}
-      {!offerPassword && !offerPasskey && (
+      {IS_APP && (
+        <div>
+          <button type="button" className="ka-btn ka-btn--secondary" onClick={inBrowser}>
+            {t('account.appLogin.confirmInBrowser')}
+          </button>
+        </div>
+      )}
+      {!offerPassword && !offerPasskey && !IS_APP && (
         <p className="text-sm text-muted">{t('account.settings.reauth.signInAgain')}</p>
       )}
       {message && (

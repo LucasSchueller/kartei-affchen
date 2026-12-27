@@ -1,6 +1,7 @@
 import type { Logger } from '@kartei/log';
 import { Hono, type Context } from 'hono';
 import { matchedRoutes } from 'hono/route';
+import { appClientMiddleware, type AppClientVariables } from './app-client.js';
 import { buildHealthReport, type CheckDatabase } from './health.js';
 import { clientIpMiddleware, type ProxyVariables, type RemoteAddressGetter } from './proxy.js';
 import { httpFailure } from './errors.js';
@@ -45,7 +46,7 @@ export interface AppDeps {
 /** Largest body of `/api/auth/*` and `/api/admin/*` (ADR 0012). */
 export const AUTH_BODY_LIMIT = 16 * 1024;
 
-export type AppEnv = { Variables: ProxyVariables & RequestIdVariables };
+export type AppEnv = { Variables: ProxyVariables & RequestIdVariables & AppClientVariables };
 
 /** Most specific matched route pattern that is not a bare wildcard, else the plain path. */
 function routeLabel(c: Context): string {
@@ -85,6 +86,10 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       log.warn('proxy.untrusted_forwarded_for');
     }),
   );
+  // The packaged app (ADR 0028). Before the CSRF guard, which lets its requests pass.
+  const appClient = appClientMiddleware(deps.baseUrl);
+  app.use('/gesund', appClient);
+  app.use('/api/*', appClient);
   app.use(
     '/api/*',
     csrfGuard(deps.baseUrl, {
@@ -120,10 +125,20 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     app.all('/api/admin/*', (c) => c.json({ error: 'auth_unconfigured' }, 503));
   }
 
+  // Machine endpoints of the connector: when it is off, a clear 404 instead of the web app.
+  for (const path of [
+    '/mcp',
+    '/oauth/*',
+    '/.well-known/oauth-protected-resource/*',
+    '/.well-known/oauth-authorization-server/*',
+  ]) {
+    app.all(path, (c) => c.json({ error: 'not_found' }, 404));
+  }
+
   app.all('/api', (c) => c.json({ error: 'not_found' }, 404));
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
 
-  app.all('*', staticHandler(deps.webRoot));
+  app.all('*', staticHandler(deps.webRoot, deps.baseUrl));
 
   app.onError((err, c) => {
     const reqId = c.get('reqId') as string | undefined;

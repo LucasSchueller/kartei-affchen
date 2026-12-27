@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Deck, Id } from '@kartei/core';
+import { buildDeckTree, descendantIds, markNoteOf, type Deck, type Id } from '@kartei/core';
 import type { ExportProgress } from '@kartei/format';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { logger } from '../errors/logger';
+import { useLive } from '../store/useLive';
 import { exportFileName, shareOrDownload, type ShareEnv } from './backup';
 import { ExportFailedError, exportError, runExportInWorker, type ExportRunner } from './client';
 
@@ -51,8 +52,22 @@ export function ExportDialog({
   const [scope, setScope] = useState<'alles' | 'stapel'>(fixedDeck ? 'stapel' : 'alles');
   const [deckId, setDeckId] = useState<string>(fixedDeck?.id ?? options[0]?.id ?? '');
   const [withProgress, setWithProgress] = useState(false);
+  const [withMarkNotes, setWithMarkNotes] = useState(true);
   const [state, setState] = useState<State>({ status: 'idle' });
   const abort = useRef<AbortController | null>(null);
+
+  const chosen = scope === 'stapel' ? deckId : '';
+  const markNotes = useLive(
+    async (s) => {
+      const all = await s.decks.list();
+      const ids = chosen ? descendantIds(buildDeckTree(all), chosen) : all.map((d) => d.id);
+      const notes = await s.notes.listByDecks(ids);
+      const cards = await s.cards.listByNotes(notes.map((n) => n.id));
+      return cards.filter((c) => markNoteOf(c) !== undefined).length;
+    },
+    [chosen],
+  );
+  const markNoteCount = markNotes.status === 'ready' ? markNotes.value : 0;
 
   // Closing the dialog also stops a running export; its file would pop up out of nowhere.
   useEffect(() => () => abort.current?.abort(), []);
@@ -76,6 +91,8 @@ export function ExportDialog({
           kind: 'share',
           ...(scope === 'stapel' && deckId ? { deckIds: [deckId] } : {}),
           includeProgress: withProgress,
+          // Only what the dialog has shown goes along.
+          includeMarkNotes: withMarkNotes && markNoteCount > 0,
           createdBy: `Kartei-Äffchen ${__APP_VERSION__}`,
         },
         (progress) => setState({ status: 'running', progress }),
@@ -182,6 +199,22 @@ export function ExportDialog({
           {withProgress ? t('export.withProgressHint') : t('export.withoutProgressHint')}
         </p>
       </fieldset>
+      {markNoteCount > 0 && (
+        <fieldset className="flex flex-col gap-2" disabled={busy}>
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              data-testid="export-mark-notes-option"
+              checked={withMarkNotes}
+              onChange={(e) => setWithMarkNotes(e.target.checked)}
+            />
+            <span>{t('export.withMarkNotes', { count: markNoteCount })}</span>
+          </label>
+          <p className="text-sm text-muted">
+            {t(withMarkNotes ? 'export.withMarkNotesHint' : 'export.withoutMarkNotesHint')}
+          </p>
+        </fieldset>
+      )}
       {state.status === 'running' && (
         <p role="status" className="text-sm">
           {state.progress && state.progress.phase !== 'done'
@@ -228,6 +261,8 @@ export function ExportDialog({
               <button
                 type="button"
                 data-testid="export-start"
+                // The offer to take the notes along must be known first.
+                disabled={markNotes.status === 'loading'}
                 className="ka-btn ka-btn--primary"
                 onClick={() => void start()}
               >
