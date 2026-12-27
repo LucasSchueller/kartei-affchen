@@ -57,6 +57,9 @@ function toCode(e: unknown): ImportErrorCode {
   return 'unknown';
 }
 
+// One array for all renders: ImportDeleted counts again whenever the decks change.
+const NO_DECKS: readonly Deck[] = [];
+
 const isAbort = (e: unknown): boolean => e instanceof DOMException && e.name === 'AbortError';
 
 function megabytes(bytes: number): string {
@@ -71,7 +74,7 @@ export function ImportDialog({
   client,
   mode,
   hasData,
-  decks = [],
+  decks = NO_DECKS,
   initialFile,
   runExport,
   shareEnv,
