@@ -26,6 +26,7 @@ import {
   hasStaleClocks,
   stampedUpdatedAtOf,
   mergeRemote,
+  outlivesPurge,
   newId,
   stampRecord,
   syncRecordId,
@@ -486,6 +487,12 @@ export function createLedger(o: LedgerOptions): {
           else if (r === 'added') recompute.add((raw as ReviewLog).cardId);
         }
         for (const p of purged) {
+          const mine = await getRecord(p.t, p.id);
+          const own = mine && (await clocksOf(p.t, mine, c.deviceId));
+          if (mine && own && outlivesPurge(mine, own, p)) {
+            await enqueue(c, [{ t: p.t, id: p.id, paths: Object.keys(own) }]);
+            continue;
+          }
           await table(p.t)?.delete(p.id);
           await db.fieldClocks.delete([p.t, p.id]);
           await db.outbox.delete([p.t, p.id]);

@@ -10,6 +10,7 @@ import {
   isRecordTooLarge,
   mergeFields,
   parseHlc,
+  revivesTombstone,
   unescapeSegment,
   type ChangeRecord,
   type FieldMap,
@@ -167,8 +168,10 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
         const purged: PullResponse['purged'] = [];
         for (const row of page) {
           if (row.kind === 'l') logs.push(row.data as ReviewLogWire);
-          else if (row.purged) purged.push({ t: row.tbl as SyncedTable, id: row.id });
-          else changes.push({ t: row.tbl as SyncedTable, id: row.id, f: row.field_hlc });
+          else if (row.purged) {
+            const h = row.field_hlc['deletedAt']?.h;
+            purged.push({ t: row.tbl as SyncedTable, id: row.id, ...(h ? { h } : {}) });
+          } else changes.push({ t: row.tbl as SyncedTable, id: row.id, f: row.field_hlc });
         }
         const last = page[page.length - 1];
         // An empty page must not raise the high-water mark to a client-supplied cursor: that
@@ -198,7 +201,7 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
         SELECT tbl, id, data, field_hlc, server_seq, deleted_since, purged FROM sync_record
         WHERE user_id = ${userId} AND tbl = ${ch.t} AND id = ${ch.id} FOR UPDATE`)
     ).rows[0];
-    if (cur?.purged) return;
+    if (cur?.purged && !revivesTombstone(cur.field_hlc, ch.f)) return;
     const { merged, changed } = mergeFields(cur?.field_hlc, ch.f);
     if (cur && changed.length === 0) return;
     const data = { ...fromPaths(ch.t, fieldMapValues(merged)) };
@@ -210,7 +213,8 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
               ${JSON.stringify(merged)}::jsonb, nextval('sync_seq'), ${since})
       ON CONFLICT (user_id, tbl, id) DO UPDATE
         SET data = excluded.data, field_hlc = excluded.field_hlc,
-            server_seq = excluded.server_seq, deleted_since = excluded.deleted_since`);
+            server_seq = excluded.server_seq, deleted_since = excluded.deleted_since,
+            purged = false`);
   }
 
   async function insertLog(tx: Tx, userId: string, log: ReviewLogWire): Promise<void> {

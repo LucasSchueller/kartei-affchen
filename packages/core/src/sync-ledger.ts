@@ -2,6 +2,7 @@ import {
   LOCAL_ONLY_FIELDS,
   SETTINGS_RECORD_ID,
   changedPaths,
+  compareHlc,
   fieldMapValues,
   fromPaths,
   hlcFromIso,
@@ -53,6 +54,26 @@ export interface RecordKey {
   id: Id;
 }
 
+/** A record the server removed for good; `h` is the clock of its deletion (ADR 0033). */
+export interface PurgedKey extends RecordKey {
+  h?: Hlc | undefined;
+}
+
+/**
+ * True if the record was brought back here after the deletion the server purged. It stays and is
+ * sent as a whole, everything else goes away.
+ */
+export function outlivesPurge(record: object, clocks: FieldClocks, purged: PurgedKey): boolean {
+  const deletedAt = (record as { deletedAt?: unknown }).deletedAt;
+  const restored = clocks['deletedAt'];
+  return (
+    deletedAt === null &&
+    purged.h !== undefined &&
+    restored !== undefined &&
+    compareHlc(restored, purged.h) > 0
+  );
+}
+
 /** Position of `scanAll`: the last item of the previous page. */
 export interface ScanCursor {
   t: OutboxTable;
@@ -83,11 +104,12 @@ export interface SyncRepository {
    * Merges foreign changes without outbox entries and without re-stamping; observes every
    * remote HLC. `cardsToRecompute` lists locally present cards with new logs or newly arrived;
    * the caller recomputes `schedule` and writes it with `cards.setSchedule`.
+   * Purged records are deleted, except those of `outlivesPurge`: they are queued completely.
    */
   applyRemote(
     changes: readonly ChangeRecord[],
     logs: readonly unknown[],
-    purged: readonly RecordKey[],
+    purged: readonly PurgedKey[],
   ): Promise<{ cardsToRecompute: Id[]; quarantined: number }>;
   /** All records with clocks, then all logs, in pages (initial and restore upload). */
   scanAll(

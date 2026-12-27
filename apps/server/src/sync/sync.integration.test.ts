@@ -372,11 +372,24 @@ describe('ADR 0017 sections 7, 13: isolation and tombstones', () => {
     const n = await createSyncService(h.runtime.db).purgeDeleted(90);
     expect(n).toBe(1);
     const p = await pull(alice.cookie, DEV_B, cursor);
-    expect(p.body.purged).toEqual([{ t: 'notes', id: id(81) }]);
+    expect(p.body.purged).toEqual([{ t: 'notes', id: id(81), h: hlc(NOW, 1) }]);
     // A late push onto the tombstone is ignored.
     await push(alice.cookie, DEV_B, [note(81, { front: { h: hlc(NOW, 99), v: 'zombie' } })]);
     const after = await pull(alice.cookie, DEV_B, cursor);
     expect(after.body.changes.find((c) => c.id === id(81))).toBeUndefined();
+    // A restored record without all its fields is ignored as well, a complete one comes back.
+    const back = {
+      front: { h: hlc(NOW, 100), v: 'neu' },
+      deletedAt: { h: hlc(NOW, 100), v: null },
+    };
+    await push(alice.cookie, DEV_B, [note(81, back)]);
+    expect((await pull(alice.cookie, DEV_B, cursor)).body.purged).toHaveLength(1);
+    const createdAt = { h: hlc(NOW, 100), v: '2026-06-01T00:00:00Z' };
+    await push(alice.cookie, DEV_B, [note(81, { ...back, createdAt })]);
+    const revived = await pull(alice.cookie, DEV_A, cursor);
+    expect(revived.body.purged).toEqual([]);
+    expect(revived.body.changes.find((c) => c.id === id(81))?.f['front']?.v).toBe('neu');
+    expect(await createSyncService(h.runtime.db).purgeDeleted(90)).toBe(0);
   });
 
   it('deleting the account cascades to all sync data', async () => {
