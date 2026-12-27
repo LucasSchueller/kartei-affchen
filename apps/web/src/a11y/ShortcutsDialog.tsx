@@ -56,7 +56,8 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         aria-labelledby="shortcuts-title"
         className="ka-dialog ka-shortcuts"
       >
-        <h3 id="shortcuts-title" className="text-lg font-semibold">
+        {/* Focus starts at the top, or a low window would open scrolled to the button. */}
+        <h3 id="shortcuts-title" tabIndex={-1} data-autofocus className="text-lg font-semibold">
           {t('shortcuts.title')}
         </h3>
         {GROUPS.map((group) => (

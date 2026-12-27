@@ -59,6 +59,7 @@ Alles ist ohne Maus erreichbar. `?` öffnet überall die Übersicht (`a11y/Short
 
 * **Beim Lernen** (`study/StudyPage.tsx`, `study/cardKeys.ts`): Leertaste oder Enter deckt auf, Ziffern bewerten, Pfeil links und rechts wählen eine Bewertung und Enter bestätigt, Pfeil hoch und runter gehen durch die Teile der Karte (Optionen, Zeilen, Lücken, Bildfelder, Textfeld). `Z` nimmt zurück, `E` bearbeitet, `S` setzt aus, `B` stellt zurück. Strg+Enter deckt auch aus dem Textfeld auf, Esc verlässt es. Eine gehaltene Taste läuft nie zur nächsten Karte weiter.
 * **Überall sonst** (`a11y/AppKeys.tsx`): `G` und dann `S`, `P`, `T` oder `E` wechselt den Bereich, `/` öffnet die Kartensuche. Seiten machen über Attribute mit, nicht über eigene Listener: `data-nav-item` (Eintrag einer Liste, Pfeil hoch und runter), `data-shortcut="l"` (Element für eine Taste, zuerst in der fokussierten Zeile, sonst nur wenn es genau eines gibt) und `data-enter` (Hauptaktion, wenn nichts fokussiert ist).
+* Auf Seiten mit offenem Formular, beim Import und in der Probeklausur wechseln Einzeltasten nie die Seite (`mayLeave`), sonst ginge Ungespeichertes verloren.
 * Einzeltasten hören am `window`, prüfen `isTyping` (`a11y/keys.ts`) und ruhen, solange ein `ModalScrim` offen ist.
 * Der Fokusring gilt für alles Fokussierbare (`styles.css`). Tastenkappen (`ka-key`) und Hinweise (`ka-keyboard-only`) erscheinen nur mit Maus oder Trackpad und ab 640 px Breite.
 

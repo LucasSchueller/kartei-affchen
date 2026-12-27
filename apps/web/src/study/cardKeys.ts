@@ -15,7 +15,8 @@ export function moveInCard(card: HTMLElement, by: 1 | -1): boolean {
     parts.find((part) => part === active),
     by,
   );
-  if (!next) return false;
+  // At the end the key scrolls the page as usual.
+  if (!next || next === active) return false;
   next.focus();
   if (next instanceof HTMLInputElement && next.type === 'radio') next.click();
   return true;

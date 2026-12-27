@@ -29,7 +29,8 @@ export function Tappable({ onTap, disabled, children, ...rest }: TappableProps) 
         if (disabled || !own(e) || (e.key !== 'Enter' && e.key !== ' ')) return;
         e.preventDefault();
         e.stopPropagation();
-        onTap(true);
+        // The focus may move on after a tap; a held key must not tap one part after the other.
+        if (!e.repeat) onTap(true);
       }}
     >
       {children}

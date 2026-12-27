@@ -44,6 +44,18 @@ test('from the deck list to a rated card without a mouse', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('single keys never leave a half-filled form', async ({ page }) => {
+  const deckId = await createDeck(page, 'Entwurf');
+  await openNewNote(page, deckId, 'Basis');
+  await page.getByLabel('Vorderseite', { exact: true }).fill('Noch nicht fertig');
+  await page.getByLabel(/^Umkehrkarte/).check();
+  await page.keyboard.press('/');
+  await page.keyboard.press('g');
+  await page.keyboard.press('s');
+  await expect(page.getByLabel('Vorderseite', { exact: true })).toHaveValue('Noch nicht fertig');
+  await expect(page).toHaveURL(/\/notes\/new$/);
+});
+
 test('match by keyboard: the focus moves on by itself, Enter checks at the end', async ({
   page,
 }) => {

@@ -8,6 +8,16 @@ import { shortcutsStore } from './shortcutsStore';
 const AREAS = { s: '/decks', p: '/planung', t: '/statistik', e: '/einstellungen' } as const;
 const CHORD_MS = 1500;
 
+/** Pages where leaving can stop a running import or an exam. */
+const BUSY_PAGES = /^\/(daten|probeklausur)(\/|$)/;
+const FORM =
+  'main :is(textarea, [role="dialog"], input:not([type]), input[type="text"], input[type="password"], input[type="email"])';
+
+/** Single keys never leave a page that may hold something unsaved: a slip would lose it. */
+function mayLeave(): boolean {
+  return !BUSY_PAGES.test(window.location.pathname) && document.querySelector(FORM) === null;
+}
+
 function focusables(root: ParentNode, selector: string): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(selector)];
 }
@@ -84,7 +94,7 @@ export function AppKeys({ studying }: { studying: boolean }) {
         main.click();
         return;
       }
-      if (studying) return;
+      if (studying || !mayLeave()) return;
       const key = e.key.toLowerCase();
       const chord = Date.now() - chordAt.current < CHORD_MS;
       chordAt.current = 0;
