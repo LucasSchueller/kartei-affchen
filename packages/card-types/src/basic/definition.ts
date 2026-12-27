@@ -18,7 +18,7 @@ export const basicType: CardTypeDefinition<BasicFields> = {
     if (fields.reverse) cards.push({ ordinal: 2, key: 'rev' });
     return cards;
   },
-  summary: (fields) => firstLine(fields.front),
+  summary: (fields, repeated) => firstLine(fields.front, repeated),
   // Key `rev` swaps the sides; every other key shows front/back as stored.
   faces: (fields, card) => {
     const front = text(fields.front);

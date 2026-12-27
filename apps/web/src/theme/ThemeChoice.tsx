@@ -8,6 +8,7 @@ import {
   type ThemePreference,
 } from '@kartei/ui';
 import { Segments } from '../settings/Segments';
+import { applyThemeColor } from './themeColor';
 
 function storage(): Storage | undefined {
   try {
@@ -17,9 +18,14 @@ function storage(): Storage | undefined {
   }
 }
 
+function apply(preference: ThemePreference): void {
+  applyThemePreference(document.documentElement, preference);
+  applyThemeColor(document, preference);
+}
+
 /** Applies the stored choice to the page. Call once before the first render to avoid a flash. */
 export function initTheme(): void {
-  applyThemePreference(document.documentElement, readThemePreference(storage()));
+  apply(readThemePreference(storage()));
 }
 
 const ICONS = { system: 'sunMoon', light: 'sun', dark: 'moon' } as const;
@@ -42,7 +48,7 @@ export function ThemeChoice() {
       onChange={(value) => {
         const next = value as ThemePreference;
         setPreference(next);
-        applyThemePreference(document.documentElement, next);
+        apply(next);
         writeThemePreference(storage(), next);
       }}
     />

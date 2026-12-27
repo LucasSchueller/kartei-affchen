@@ -26,7 +26,10 @@ export type ResolvedCard =
   | { kind: 'missingCard' };
 
 /** Looks up definition and view and parses the fields; never throws (the UI shows a notice). */
-export function resolveCard(entry: StudyEntry): ResolvedCard {
+export function resolveCard(entry: {
+  note: Pick<StudyEntry['note'], 'type' | 'fields' | 'typeVersion'>;
+  card: Pick<StudyEntry['card'], 'ordinal'>;
+}): ResolvedCard {
   const { note, card } = entry;
   const def = cardTypeRegistry.get(note.type);
   if (!def) return { kind: 'unknownType' };

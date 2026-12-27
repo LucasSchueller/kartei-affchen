@@ -181,3 +181,8 @@ describe('plugin helpers', () => {
     }
   });
 });
+
+it('gives every card type its own icon', () => {
+  const icons = builtinCardTypes().map((d) => d.icon);
+  expect(new Set(icons).size).toBe(icons.length);
+});

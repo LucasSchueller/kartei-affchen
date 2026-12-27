@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from '@tanstack/react-router';
 import {
@@ -18,12 +19,19 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import type { Id, Note } from '@kartei/core';
 import { Icon } from '@kartei/ui';
+import { noteList } from '../study/noteList';
+import { CardTypeLabel } from '../card-types/CardTypeLabel';
+import { NoteOptions } from './NoteOptions';
 
 export interface NoteItem {
   note: Note;
   /** undefined: unknown card type or unreadable fields. */
   summary: string | undefined;
   cardCount: number;
+  /** At least one card of the note is marked. */
+  marked: boolean;
+  /** At least one card is not suspended. */
+  canStudy: boolean;
   firstCardId: Id | undefined;
   position: string;
 }
@@ -32,10 +40,17 @@ export interface NoteListProps {
   items: readonly NoteItem[];
   deckId: Id;
   names: ReadonlyMap<Id, string>;
-  /** Sorting mode shows the handle and the arrows instead of deleting. */
+  /** Whether the list includes the cards of sub-decks; viewing cards goes through the same list. */
+  withChildren: boolean;
+  /** There is another deck a card can move to. */
+  canChangeDeck: boolean;
+  /** Sorting mode shows the handle and the arrows instead of the options. */
+  /** Cards of an archived deck are never studied. */
+  canStudy: boolean;
   sorting: boolean;
   /** `index` is the target index in the resulting list. */
   onMove: (id: Id, index: number) => void;
+  onChangeDeck: (note: Note) => void;
   onDelete: (note: Note) => void;
 }
 
@@ -44,6 +59,8 @@ const buttonClass = 'ka-btn ka-btn--secondary ka-btn--icon';
 export function NoteList(props: NoteListProps) {
   const { t } = useTranslation();
   const { items, onMove } = props;
+  // One at a time, so the list stays short.
+  const [openId, setOpenId] = useState<Id | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -90,6 +107,8 @@ export function NoteList(props: NoteListProps) {
               index={index}
               last={index === items.length - 1}
               label={label(item)}
+              open={!props.sorting && item.note.id === openId}
+              onToggle={() => setOpenId((id) => (id === item.note.id ? null : item.note.id))}
               {...props}
             />
           ))}
@@ -104,12 +123,26 @@ function NoteRow({
   index,
   last,
   label,
+  open,
+  onToggle,
   deckId,
   names,
+  withChildren,
+  canChangeDeck,
+  canStudy,
   sorting,
   onMove,
+  onChangeDeck,
   onDelete,
-}: NoteListProps & { item: NoteItem; index: number; last: boolean; label: string }) {
+}: NoteListProps & {
+  item: NoteItem;
+  index: number;
+  last: boolean;
+  label: string;
+  /** The options of this card are shown. */
+  open: boolean;
+  onToggle: () => void;
+}) {
   const { t } = useTranslation();
   const { note } = item;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } =
@@ -119,7 +152,7 @@ function NoteRow({
       ref={setNodeRef}
       data-note-id={note.id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className="ka-card flex flex-wrap items-center gap-3 px-4 py-3"
+      className="ka-card ka-open-row flex flex-wrap items-center gap-2 px-4 py-3"
     >
       {sorting && (
         <button
@@ -134,17 +167,27 @@ function NoteRow({
         </button>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <CardTypeLabel typeId={note.type} />
         <Link
-          to="/notes/$noteId"
-          params={{ noteId: note.id }}
-          className="font-medium break-words hover:underline"
+          to="/decks/$deckId/ansehen"
+          params={{ deckId }}
+          search={{ karte: note.id, ...(withChildren ? {} : { nur: 'stapel' }) }}
+          data-nav-item=""
+          className="ka-open-row__link font-medium break-words"
         >
           {label}
         </Link>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
           {note.deckId !== deckId && <span>{names.get(note.deckId) ?? ''}</span>}
-          <span>{t('note.tierLabel', { tier: t(`note.tier_${note.tier}`) })}</span>
+          {/* Core is the normal case, so only the other tier is named. */}
+          {note.tier === 'vertiefung' && <span>{t('note.tierVertiefung')}</span>}
           <span>{t('note.cardCount', { count: item.cardCount })}</span>
+          {item.marked && (
+            <span className="ka-pill gap-1">
+              <Icon name="flag" size={16} />
+              {t('mark.marked')}
+            </span>
+          )}
           {note.tags.map((tag) => (
             <span key={tag} className="ka-pill">
               {tag}
@@ -174,14 +217,41 @@ function NoteRow({
           </button>
         </>
       ) : (
-        <button
-          type="button"
-          onClick={() => onDelete(note)}
-          aria-label={t('note.delete', { name: item.summary ?? note.type })}
-          className="ka-btn ka-btn--icon ka-btn--glass text-danger"
-        >
-          <Icon name="trash" />
-        </button>
+        <>
+          {canStudy && item.canStudy && (
+            <Link
+              to="/study/$deckId"
+              params={{ deckId }}
+              search={{ list: noteList(note.id) }}
+              aria-label={t('study.startDeck', { name: label })}
+              className={buttonClass}
+            >
+              <Icon name="play" />
+            </Link>
+          )}
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={t('note.options.open', { name: label })}
+            onClick={onToggle}
+            className={buttonClass}
+          >
+            <Icon name="more" />
+          </button>
+          {open && (
+            <NoteOptions
+              noteId={note.id}
+              deckId={deckId}
+              name={label}
+              first={index === 0}
+              last={last}
+              canChangeDeck={canChangeDeck}
+              onMove={(by) => onMove(note.id, index + by)}
+              onChangeDeck={() => onChangeDeck(note)}
+              onDelete={() => onDelete(note)}
+            />
+          )}
+        </>
       )}
     </li>
   );

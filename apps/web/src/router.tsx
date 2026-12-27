@@ -14,12 +14,15 @@ import { Icon, TabBar } from '@kartei/ui';
 import { useRouteFocus } from './a11y/useRouteFocus';
 import { GraphPage } from './links/GraphPage';
 import { BrowserPage } from './browser/BrowserPage';
-import { validateBrowserSearch } from './browser/search';
+import { validateBrowserSearch, validateFromBrowser, type FromBrowser } from './browser/search';
 import { AppearancePage } from './settings/AppearancePage';
 import { BackupPage } from './settings/BackupPage';
 import { DataSettingsPage } from './settings/DataSettingsPage';
 import { LinkKindsPage } from './settings/LinkKindsPage';
+import { CardTypeDemoPage } from './demo/CardTypeDemoPage';
+import { CardTypesPage } from './demo/CardTypesPage';
 import { StudyDayPage } from './settings/StudyDayPage';
+import { ReminderPage } from './settings/ReminderPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { DeckPage } from './decks/DeckPage';
 import { ErrorPanel } from './errors/ErrorPanel';
@@ -33,6 +36,7 @@ import { PresetPage } from './presets/PresetPage';
 import { PresetsPage } from './presets/PresetsPage';
 import { PairPage } from './study/PairPage';
 import { StudyPage } from './study/StudyPage';
+import { CardViewPage } from './study/CardViewPage';
 import { PlanningPage } from './planning/PlanningPage';
 import { ExamsPage } from './exams/ExamsPage';
 import { MockExamPage } from './exams/MockExamPage';
@@ -43,11 +47,17 @@ import { ForgotPasswordPage } from './account/ForgotPasswordPage';
 import { InvitationPage } from './account/InvitationPage';
 import { ResetPasswordPage } from './account/ResetPasswordPage';
 import { guarded } from './account/guard';
+import { AppSignInPage } from './account/AppSignInPage';
 import { SignInPage } from './account/SignInPage';
+import { ClaudeSettingsPage } from './connector/ClaudeSettingsPage';
+import { ConnectPage } from './connector/ConnectPage';
+import { ProposalPage } from './connector/ProposalPage';
+import { ProposalsPage } from './connector/ProposalsPage';
 import { AccountSettings } from './account/AccountSettings';
 import { AdminPage } from './admin/AdminPage';
 import { LegalPage } from './legal/LegalPage';
 import { StatsPage } from './stats/StatsPage';
+import { AppKeys } from './a11y/AppKeys';
 import { usePageTitle } from './pageTitle';
 import { RewardsPage } from './rewards/RewardsPage';
 import { supportsTransitionTypes, viewTransitionTypes } from './theme/transitions';
@@ -69,22 +79,26 @@ const bounded = {
 };
 
 /** Pages that belong to an area but do not live below its path; the tab bar marks the area. */
-const DECK_PAGES = /^\/(karten|notes|glossar|quellen|verknuepfungen|sammlung)(\/|$)/;
+const DECK_PAGES = /^\/(karten|notes|glossar|quellen|verknuepfungen|vorschlaege|sammlung)(\/|$)/;
 const PLANNING_PAGES = /^\/(pruefungen|probeklausur)(\/|$)/;
-const SETTINGS_PAGES = /^\/(presets|daten|konto|admin|fehlerbericht|impressum|datenschutz)(\/|$)/;
+const SETTINGS_PAGES =
+  /^\/(presets|daten|konto|admin|verbinden|fehlerbericht|impressum|datenschutz)(\/|$)/;
 
 /** Floating navigation to the areas that exist; the active one is marked with aria-current. */
 function RootLayout() {
   const { t } = useTranslation();
   // Focus mode: while studying there is no navigation, only the way back at the top.
   const path = useRouterState({ select: (r) => r.location.pathname });
-  const studying = path.startsWith('/study/');
+  // Looking at cards and editing one have their own buttons at the bottom of the screen.
+  const studying =
+    path.startsWith('/study/') || /^\/(notes\/|decks\/[^/]+\/(ansehen|notes\/))/.test(path);
   // The resolved location changes once the new page is there, the other one right on the tap.
   useRouteFocus(useRouterState({ select: (r) => r.resolvedLocation?.pathname }));
   const mark = (pages: RegExp) => (pages.test(path) ? { 'aria-current': 'page' as const } : {});
   return (
     <>
       <Outlet />
+      <AppKeys studying={studying} />
       {!studying && (
         <TabBar label={t('nav.label')}>
           <Link to="/decks" className="ka-tabbar__item" {...mark(DECK_PAGES)}>
@@ -141,15 +155,46 @@ const browserRoute = createRoute({
   component: withBoundary('decks', BrowserPage),
 });
 
+/** `nur=stapel` leaves out the cards of sub-decks, like the card list does. */
+const onlyDeck = (search: Record<string, unknown>): { nur?: 'stapel' } =>
+  search['nur'] === 'stapel' ? { nur: 'stapel' } : {};
+const textParam = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+const cardViewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/decks/$deckId/ansehen',
+  // `karte` is a card, or a note for its first card.
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { karte?: string; nur?: 'stapel' } & FromBrowser => ({
+    ...(textParam(search['karte']) ? { karte: search['karte'] } : {}),
+    ...onlyDeck(search),
+    ...validateFromBrowser(search),
+  }),
+  component: withBoundary('study', CardViewPage),
+});
+
 const newNoteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/decks/$deckId/notes/new',
+  validateSearch: (search: Record<string, unknown>): { typ?: string } =>
+    typeof search['typ'] === 'string' ? { typ: search['typ'] } : {},
   component: bounded.NewNotePage,
 });
 
 const editNoteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/notes/$noteId',
+  // Where the editor returns to: the deck `stapel`, with `karte` the view of that
+  // card, with only `liste` the card browser.
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { stapel?: string; karte?: string; nur?: 'stapel' } & FromBrowser => ({
+    ...(textParam(search['stapel']) ? { stapel: search['stapel'] } : {}),
+    ...(textParam(search['karte']) ? { karte: search['karte'] } : {}),
+    ...onlyDeck(search),
+    ...validateFromBrowser(search),
+  }),
   component: bounded.EditNotePage,
 });
 
@@ -162,8 +207,9 @@ const studyRoute = createRoute({
     ...(search['selection'] === 'all' || search['selection'] === 'mistakes'
       ? { selection: search['selection'] }
       : {}),
-    // Card list of a planned session, `exam:`, `prework:` or `mock:` plus id or date (ADR 0019 sections 5 and 6).
-    ...(typeof search['list'] === 'string' && /^(exam|prework|mock):[\w-]+$/.test(search['list'])
+    // `marked` (marked cards of the deck), `note:` plus id (cards of one note) or the card list of a planned session, `exam:`, `prework:` or `mock:` plus id or date (ADR 0019 sections 5 and 6).
+    ...(typeof search['list'] === 'string' &&
+    /^(marked|(exam|prework|mock|note):[\w-]+)$/.test(search['list'])
       ? { list: search['list'] }
       : {}),
   }),
@@ -195,6 +241,11 @@ const settingsPages = [
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: '/einstellungen/erinnerung',
+    component: withBoundary('settings', ReminderPage),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: '/einstellungen/sicherung',
     component: withBoundary('data', BackupPage),
   }),
@@ -202,6 +253,40 @@ const settingsPages = [
     getParentRoute: () => rootRoute,
     path: '/einstellungen/verknuepfungsarten',
     component: withBoundary('settings', LinkKindsPage),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/einstellungen/claude',
+    component: withBoundary('connector', guarded(ClaudeSettingsPage)),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/einstellungen/kartentypen',
+    component: withBoundary('settings', CardTypesPage),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/einstellungen/kartentypen/$typeId',
+    component: withBoundary('settings', CardTypeDemoPage),
+  }),
+] as const;
+
+// Connector for Claude (ADR 0029). `/verbinden` is the OAuth authorization endpoint.
+const connectorRoutes = [
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/verbinden',
+    component: withBoundary('connector', guarded(ConnectPage)),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/vorschlaege',
+    component: withBoundary('connector', guarded(ProposalsPage)),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/vorschlaege/$proposalId',
+    component: withBoundary('connector', guarded(ProposalPage)),
   }),
 ] as const;
 
@@ -289,7 +374,8 @@ const graphRoute = createRoute({
 
 const accountRoutes = (
   [
-    ['/anmelden', SignInPage],
+    ['/anmelden', () => <SignInPage />],
+    ['/app-anmeldung', AppSignInPage],
     ['/einladung', InvitationPage],
     ['/passwort-vergessen', ForgotPasswordPage],
     ['/passwort-neu', ResetPasswordPage],
@@ -338,11 +424,13 @@ const routeTree = rootRoute.addChildren([
   decksRoute,
   deckRoute,
   browserRoute,
+  cardViewRoute,
   newNoteRoute,
   editNoteRoute,
   studyRoute,
   settingsRoute,
   ...settingsPages,
+  ...connectorRoutes,
   statsRoute,
   rewardsRoute,
   dataRoute,

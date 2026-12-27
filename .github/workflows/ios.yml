@@ -1,0 +1,62 @@
+# iPhone- und iPad-App (ADR 0033, docs/ios-app.md). Startet nur von Hand, nie durch einen Push.
+name: ios
+
+on:
+  workflow_dispatch:
+    inputs:
+      ziel:
+        description: Was soll passieren?
+        type: choice
+        default: simulator
+        options:
+          - simulator
+          - testflight
+
+concurrency:
+  group: ios
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    # Standard-Runner, für öffentliche Repos kostenlos. Xcode 26 ist dort voreingestellt.
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Im Simulator prüfen
+        if: inputs.ziel == 'simulator'
+        run: node apps/mobile/scripts/build-ios.mjs simulator
+
+      - name: Bild aus dem Simulator
+        if: inputs.ziel == 'simulator' && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-simulator
+          path: apps/mobile/dist/ios-simulator.png
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Zu TestFlight hochladen
+        if: inputs.ziel == 'testflight'
+        run: node apps/mobile/scripts/build-ios.mjs testflight
+        env:
+          KARTEI_BUILD: ${{ github.run_number }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

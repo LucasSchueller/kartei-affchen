@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from '@kartei/ui';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import {
   buildDeckTree,
   descendantIds,
+  isMarked,
+  markNoteOf,
   type Card,
   type Deck,
   type Id,
@@ -22,12 +25,15 @@ import {
   type CardStateFilter,
   type Query,
 } from '@kartei/search';
+import { CardTypeLabel } from '../card-types/CardTypeLabel';
 import { cardTypeRegistry } from '../card-types/registry';
 import { summaryOf } from '../decks/DeckPage';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { BulkActions, type Unit } from './BulkActions';
-import type { ActionResult } from './actions';
+import { setMarked, type ActionResult } from './actions';
+import { MarkButton } from './MarkButton';
+import { MarkNote } from './MarkNote';
 import { cached, deckPaths, summaries, texts } from './rows';
 import type { BrowserSearch } from './search';
 import { usePageTitle } from '../pageTitle';
@@ -235,11 +241,6 @@ export function BrowserPage() {
     });
   }
 
-  function typeLabel(typeId: string): string {
-    const def = cardTypeRegistry.get(typeId);
-    return def ? t(def.labelKey) : t('browser.unknownType', { type: typeId });
-  }
-
   function dueLabel(card: Card): string {
     if (!view || card.schedule.state === 0) return t('browser.due.none');
     if (isDueToday(card, view.ctx.now, view.day)) return t('browser.due.today');
@@ -412,27 +413,28 @@ export function BrowserPage() {
                     })
                   : summary;
               return (
-                <li key={card.id} className="ka-card flex items-start gap-3 p-3">
+                <li key={card.id} className="ka-card ka-open-row flex items-start gap-3 p-3">
                   <input
                     type="checkbox"
-                    className="mt-1 size-5"
+                    className="relative z-1 mt-1 size-5"
                     checked={selected.has(card.id)}
                     disabled={busy}
                     onChange={(e) => toggle(card.id, e.target.checked)}
                     aria-label={t('browser.select', { name })}
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <CardTypeLabel typeId={note.type} />
                     <Link
-                      to="/notes/$noteId"
-                      params={{ noteId: note.id }}
-                      className="ka-link truncate"
+                      to="/decks/$deckId/ansehen"
+                      params={{ deckId: note.deckId }}
+                      search={{ karte: card.id, nur: 'stapel', liste: params }}
+                      data-nav-item=""
+                      className="ka-open-row__link truncate font-medium"
                     >
                       {name}
                     </Link>
                     <span className="text-sm text-muted">
-                      {[view.pathOf.get(note.deckId), typeLabel(note.type), dueLabel(card)].join(
-                        ' · ',
-                      )}
+                      {[view.pathOf.get(note.deckId), dueLabel(card)].join(' · ')}
                     </span>
                     <span className="flex flex-wrap gap-1">
                       {STATES.filter((state) => hasState(card, state, view.ctx.now)).map(
@@ -443,7 +445,29 @@ export function BrowserPage() {
                         ),
                       )}
                     </span>
+                    {isMarked(card) && (
+                      <div className="relative z-1 self-start">
+                        <MarkNote cardId={card.id} note={markNoteOf(card)} showText />
+                      </div>
+                    )}
                   </div>
+                  <MarkButton
+                    marked={isMarked(card)}
+                    name={name}
+                    disabled={busy}
+                    onToggle={(marked) =>
+                      void run('cards', () => setMarked(store, [card.id], marked))
+                    }
+                  />
+                  <Link
+                    to="/notes/$noteId"
+                    params={{ noteId: note.id }}
+                    search={{ liste: params }}
+                    aria-label={t('note.editNamed', { name })}
+                    className="ka-btn ka-btn--secondary ka-btn--icon"
+                  >
+                    <Icon name="edit" />
+                  </Link>
                 </li>
               );
             })}

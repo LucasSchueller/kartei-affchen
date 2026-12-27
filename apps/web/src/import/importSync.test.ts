@@ -1,7 +1,7 @@
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { builtinCardTypes, createRegistry } from '@kartei/card-types';
-import { DEFAULT_SETTINGS, type Deck, type Id } from '@kartei/core';
+import { DEFAULT_SETTINGS, type Deck } from '@kartei/core';
 import { applyImport, type BundleNote, type ImportBundle } from '@kartei/format';
 import { recomputeSchedule } from '@kartei/scheduler';
 import { openDexieStore } from '@kartei/storage-dexie';

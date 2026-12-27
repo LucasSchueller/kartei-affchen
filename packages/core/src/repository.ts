@@ -363,6 +363,8 @@ export interface ImportWriter {
   findGlossaries(ids: readonly Id[]): Promise<Glossary[]>;
   findGlossaryEntries(ids: readonly Id[]): Promise<GlossaryEntry[]>;
   findLinks(ids: readonly Id[]): Promise<Link[]>;
+  /** Outgoing links of these notes, including soft-deleted ones. */
+  listLinksByNotes(noteIds: readonly Id[]): Promise<Link[]>;
   findExams(ids: readonly Id[]): Promise<Exam[]>;
   /** All day plan records (soft-deleted included) of these dates (YYYY-MM-DD). */
   findDayPlans(dates: readonly string[]): Promise<DayPlan[]>;

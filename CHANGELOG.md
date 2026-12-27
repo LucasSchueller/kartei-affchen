@@ -6,10 +6,26 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ### Features
 
+- Konnektor für Claude: Claude schlägt Karten vor, die du in der App annimmst oder ablehnst, und liest auf Wunsch Karten und Lernstand. Einrichten unter Einstellungen, „Claude“ (ADR 0029, `docs/konnektor.md`). Migration `0005_konnektor`, neue Variable `CONNECTOR_ENABLED`.
+- Karten markieren: Fähnchen beim Lernen (Taste M) und im Kartenbrowser, Filter „Markiert“ (`ist:markiert`) und eine Sitzung nur mit markierten Karten. Fähnchen aus Anki gelten als Markierung, auch bei schon importierten Karten (ADR 0030).
+- Notiz zur Markierung: Frage oder Fehler an einer markierten Karte festhalten. Ein Lernpaket gibt die Notizen als Rückmeldung mit, im Dialog abwählbar. Die Anleitung für Agenten (Fassung 1.3) beschreibt das Einarbeiten.
+- Einstellungen: „Kartentypen mit Beispielen“ erklärt jeden Kartentyp und lässt ihn ausprobieren, ohne Lernstand oder Statistik zu ändern. Von dort geht es direkt zu einer eigenen Karte dieses Typs.
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
+- Karten im Stapel und in „Alle Karten“ ansehen: Ein Klick zeigt die Karte wie beim Lernen, mit Aufdecken und Durchblättern, ohne den Lernstand zu ändern. Einzelne Karten lassen sich direkt lernen, bearbeiten und in einen anderen Stapel verschieben (ADR 0031).
+- Der Karten-Editor ist aufgeräumt: Inhalt zuerst, Seltenes zugeklappt, Vorschau der ganzen Karte vor dem Speichern.
+- Die Kartenliste zeigt die eigentliche Frage statt der wiederholten Überschrift. Der Kartentyp steht mit eigenem Symbol darüber, auch in „Alle Karten“, in der Ansicht und in der Vorschau.
+- Stapel zeigen die Gesamtzahl der Karten, was heute dran ist und was wegen des Tageslimits noch wartet.
+- Import: Der Dialog zeigt vorher, was wegen früheren Löschens fehlen würde, und holt es auf Wunsch zurück, mit altem Lernstand oder als neue Karten (ADR 0032).
+- Android-App als Installationsdatei ohne Play Store, mit Anmeldung, Erinnerungen und Teilen (ADR 0028, `docs/android-app.md`).
+- Anmeldung mit Google und Passkey in der App über den Browser des Geräts. Das iPhone-Projekt ist vorbereitet, aber noch nie gebaut (ADR 0033, `docs/ios-app.md`).
+- Die Antwort ist bei allen Kartentypen klar in Grün hervorgehoben. Die App lässt sich ganz per Tastatur bedienen, `?` zeigt alle Kürzel.
+- Zuordnen braucht nur noch einen Tipp je Paar, auch in der Probeklausur.
+- Kleiderschrank fürs Äffchen, eigene Rekorde, mehr Sprüche und Animationen (ADR 0024).
+- Linkvorschau mit Bild, neue App-Symbole mit dem Äffchen, die App bleibt aus Suchmaschinen heraus.
 
 ### Fixes
 
+- Import: Ein neuer Stapel landet nicht mehr auf oberster Ebene, wenn sein Elternstapel früher gelöscht wurde.
 - Sync: Beim Anmelden auf einem weiteren Gerät bleiben Tagesbeginn, Zeitzone und die übrigen Einstellungen des Kontos erhalten.
 - Sync: Wird die App während des Abgleichs geschlossen, holt sie die Termine der Karten beim nächsten Mal nach. Betroffene Karten werden einmalig neu berechnet.
 - Sync: Ein vor mehr als 90 Tagen gelöschter Stapel kommt nach einem neuen Import wieder auf allen Geräten an.

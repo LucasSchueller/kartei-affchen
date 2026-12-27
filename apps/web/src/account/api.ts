@@ -1,4 +1,7 @@
+import { createConnectorApi, type ConnectorApi } from '../connector/api';
 import { logger } from '../errors/logger';
+import { serverFetch } from '../platform/serverFetch';
+import { IS_APP } from '../platform/shell';
 /** Typed fetch client for `/api/auth/*` (contract: docs/plan/m5.md, ADR 0012 section 8). */
 
 export interface AuthUser {
@@ -15,6 +18,10 @@ export interface ServerInfo {
   google?: boolean;
   /** The server accepts passkeys. Absent on older servers. */
   passkeys?: boolean;
+  /** The connector for Claude is on (ADR 0029). Absent on older servers. */
+  connector?: boolean;
+  /** The packaged app can sign in through the browser (ADR 0033). Absent on older servers. */
+  appLogin?: boolean;
 }
 
 export interface PasskeyView {
@@ -80,6 +87,8 @@ export interface AdminUserView {
 export type LegalPage = 'impressum' | 'datenschutz';
 
 export type AuthErrorCode =
+  | 'accountMismatch'
+  | 'already_decided'
   | 'unauthorized'
   | 'forbidden'
   | 'csrf'
@@ -93,6 +102,7 @@ export type AuthErrorCode =
   | 'email_taken'
   | 'weak_password'
   | 'token_invalid'
+  | 'account_mismatch'
   | 'mail_unavailable'
   | 'auth_unconfigured'
   | 'REAUTH_REQUIRED'
@@ -120,7 +130,7 @@ export const isOutage = (r: ApiResult<unknown>): boolean =>
 
 /** Route without the ids of sessions, users and invitations. */
 const routeOf = (path: string): string =>
-  path.replace(/\/(sessions|users|invitations)\/[^/]+/, '/$1/:id');
+  path.replace(/\/(sessions|users|invitations|connections|proposals)\/[^/]+/, '/$1/:id');
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -133,6 +143,7 @@ async function call<T>(
   path: string,
   body?: unknown,
   expectJson = false,
+  headers: Readonly<Record<string, string>> = {},
 ): Promise<ApiResult<T>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -141,9 +152,11 @@ async function call<T>(
       method,
       credentials: 'same-origin',
       signal: controller.signal,
-      ...(body === undefined
-        ? {}
-        : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+      headers: {
+        ...headers,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const json: unknown = response.status === 204 ? null : await response.json().catch(() => null);
     if (response.ok) {
@@ -211,6 +224,10 @@ export interface AuthApi {
   setPassword(newPassword: string): Promise<ApiResult<null>>;
   /** Confirms the password and gets a fresh session (answer to `403 REAUTH_REQUIRED`). */
   reauth(password: string): Promise<ApiResult<{ user: AuthUser }>>;
+  /** Browser side of the app sign-in: one-time code for the app that made `challenge` (ADR 0033). */
+  appCode(challenge: string, fresh: boolean): Promise<ApiResult<{ code: string }>>;
+  /** App side: redeems the code for a session of its own. */
+  appSession(code: string, verifier: string): Promise<ApiResult<{ user: AuthUser }>>;
   /** WebAuthn steps (request and answer of the browser's ceremony, ADR 0020 section 2). */
   passkeyRegisterOptions(): Promise<ApiResult<unknown>>;
   passkeyVerifyRegistration(response: unknown, name: string | null): Promise<ApiResult<unknown>>;
@@ -227,14 +244,28 @@ export interface AuthApi {
     revokeUserSessions(id: string): Promise<ApiResult<null>>;
     unlock(id: string): Promise<ApiResult<null>>;
   };
+  connector: ConnectorApi;
   legal(page: LegalPage): Promise<ApiResult<{ markdown: string | null }>>;
 }
 
+/** The packaged app reaches Google and passkeys only through the browser (`appLogin`, ADR 0033). */
+const offered = (server: ServerInfo): ServerInfo =>
+  IS_APP ? { ...server, google: false, passkeys: false } : server;
+
 /** Builds the client; `fetchFn` is injectable so tests run against a stub instead of a server. */
-export function createAuthApi(fetchFn: FetchLike = (i, init) => fetch(i, init)): AuthApi {
+export function createAuthApi(fetchFn: FetchLike = serverFetch): AuthApi {
   return {
     health: () => call(fetchFn, 'GET', '/gesund', undefined, true),
-    me: () => call(fetchFn, 'GET', '/api/auth/me', undefined, true),
+    me: async () => {
+      const r = await call<{ user: AuthUser | null; server: ServerInfo }>(
+        fetchFn,
+        'GET',
+        '/api/auth/me',
+        undefined,
+        true,
+      );
+      return r.ok ? { ok: true, data: { ...r.data, server: offered(r.data.server) } } : r;
+    },
     signIn: (email, password) =>
       call(fetchFn, 'POST', '/api/auth/sign-in', { email, password }, true),
     signOut: () => call(fetchFn, 'POST', '/api/auth/sign-out'),
@@ -253,7 +284,10 @@ export function createAuthApi(fetchFn: FetchLike = (i, init) => fetch(i, init)):
       call(fetchFn, 'POST', '/api/auth/password/change', { currentPassword, newPassword }),
     updateProfile: (name) => call(fetchFn, 'PATCH', '/api/auth/profile', { name }, true),
     deleteAccount: (password) => call(fetchFn, 'POST', '/api/auth/delete-account', { password }),
-    meta: () => call(fetchFn, 'GET', '/api/auth/meta', undefined, true),
+    meta: async () => {
+      const r = await call<ServerInfo>(fetchFn, 'GET', '/api/auth/meta', undefined, true);
+      return r.ok ? { ok: true, data: offered(r.data) } : r;
+    },
     methods: () => call(fetchFn, 'GET', '/api/auth/methods', undefined, true),
     renamePasskey: (id, name) => call(fetchFn, 'POST', '/api/auth/passkeys/rename', { id, name }),
     deletePasskey: (id) => call(fetchFn, 'POST', '/api/auth/passkeys/delete', { id }),
@@ -261,6 +295,10 @@ export function createAuthApi(fetchFn: FetchLike = (i, init) => fetch(i, init)):
     googleUnlink: () => call(fetchFn, 'POST', '/api/auth/google/unlink'),
     setPassword: (newPassword) => call(fetchFn, 'POST', '/api/auth/password/set', { newPassword }),
     reauth: (password) => call(fetchFn, 'POST', '/api/auth/reauth', { password }, true),
+    appCode: (challenge, fresh) =>
+      call(fetchFn, 'POST', '/api/auth/app/code', { challenge, fresh }, true),
+    appSession: (code, verifier) =>
+      call(fetchFn, 'POST', '/api/auth/app/session', { code, verifier }, true),
     passkeyRegisterOptions: () =>
       call(fetchFn, 'GET', `${BA}/passkey/generate-register-options`, undefined, true),
     passkeyVerifyRegistration: (response, name) =>
@@ -301,6 +339,9 @@ export function createAuthApi(fetchFn: FetchLike = (i, init) => fetch(i, init)):
         call(fetchFn, 'POST', `/api/admin/users/${encodeURIComponent(id)}/revoke-sessions`),
       unlock: (id) => call(fetchFn, 'POST', `/api/admin/users/${encodeURIComponent(id)}/unlock`),
     },
+    connector: createConnectorApi((method, path, options) =>
+      call(fetchFn, method, path, options?.body, options?.expectJson, options?.headers),
+    ),
     legal: (page) => call(fetchFn, 'GET', `/api/legal/${page}`, undefined, true),
   };
 }

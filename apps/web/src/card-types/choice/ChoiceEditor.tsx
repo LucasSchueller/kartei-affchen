@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { ChoiceFields, ChoiceOption } from '@kartei/card-types';
 import { Icon } from '@kartei/ui';
 import { MarkdownImageInput } from '../../media/MarkdownImageInput';
-import { MarkdownPreview } from '../MarkdownPreview';
+import { FieldPreview } from '../FieldPreview';
 import type { EditorProps } from '../types';
 
 function freshId(options: readonly ChoiceOption[]): string {
@@ -98,11 +98,7 @@ export function ChoiceEditor({ fields, onChange, issues }: EditorProps<ChoiceFie
           onValue={(value) => onChange({ ...fields, question: value })}
         />
         {issueText('question')}
-        {fields.question.trim() !== '' && (
-          <div role="group" aria-label={t('cardTypes.choice.preview')} className="ka-notice p-2">
-            <MarkdownPreview source={fields.question} />
-          </div>
-        )}
+        <FieldPreview source={fields.question} label={t('cardTypes.choice.preview')} />
       </div>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -176,21 +172,26 @@ export function ChoiceEditor({ fields, onChange, issues }: EditorProps<ChoiceFie
                   <span className="sr-only">{` ${index + 1}`}</span>
                 </span>
               </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={option.pinned === true}
-                  onChange={(e) => {
-                    const rest = without(option, 'pinned');
-                    const next: ChoiceOption = e.target.checked ? { ...rest, pinned: true } : rest;
-                    setOptions(options.map((o, i) => (i === index ? next : o)));
-                  }}
-                />
-                <span>
-                  {t('cardTypes.choice.pinned')}
-                  <span className="sr-only">{` ${index + 1}`}</span>
-                </span>
-              </label>
+              {/* A fixed place only means something while the options are shuffled. */}
+              {(fields.shuffle || option.pinned === true) && (
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={option.pinned === true}
+                    onChange={(e) => {
+                      const rest = without(option, 'pinned');
+                      const next: ChoiceOption = e.target.checked
+                        ? { ...rest, pinned: true }
+                        : rest;
+                      setOptions(options.map((o, i) => (i === index ? next : o)));
+                    }}
+                  />
+                  <span>
+                    {t('cardTypes.choice.pinned')}
+                    <span className="sr-only">{` ${index + 1}`}</span>
+                  </span>
+                </label>
+              )}
               <span className="ml-auto flex gap-1">
                 <button
                   type="button"

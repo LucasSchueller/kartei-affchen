@@ -7,6 +7,7 @@ export interface ExportJob {
   kind: 'share' | 'backup';
   deckIds?: Id[];
   includeProgress: boolean;
+  includeMarkNotes?: boolean;
   createdBy: string;
 }
 

@@ -24,6 +24,8 @@ export const BADGE_GOALS = {
 export type BadgeId = keyof typeof BADGE_GOALS;
 export const BADGE_IDS = Object.keys(BADGE_GOALS) as readonly BadgeId[];
 
+const DAY_MS = 86_400_000;
+
 /** Days without studying after which coming back is worth a badge. */
 export const COMEBACK_DAYS = 7;
 
@@ -48,12 +50,39 @@ export interface Badge {
   next: number | null;
 }
 
+/**
+ * Personal bests. `memory` is the longest time after which a card was still known, `nut` the most
+ * misses in a row before a card was known after all. Later answers never
+ * lower them; only answers synced in from another device can.
+ */
+export const RECORD_IDS = ['run', 'memory', 'nut', 'day'] as const;
+export type RecordId = (typeof RECORD_IDS)[number];
+
+/**
+ * From here on a new best is worth a mention after a session. The best day has none on purpose:
+ * cheering it would push towards studying too much (ADR 0024).
+ */
+export const RECORD_CHEER_FROM: Readonly<Partial<Record<RecordId, number>>> = {
+  run: 10,
+  memory: 7,
+  nut: 3,
+};
+
+export interface PersonalBest {
+  id: RecordId;
+  /** 0 as long as there is none. */
+  value: number;
+  /** Study day it was reached first. */
+  day: string | null;
+}
+
 export interface Rewards {
   /** One per known answer. */
   bananas: number;
   bananasToday: number;
   level: Level;
   badges: Badge[];
+  records: PersonalBest[];
   /** The last seven study days, oldest first. */
   week: { day: string; active: boolean }[];
 }
@@ -100,9 +129,20 @@ export function rewards(logs: readonly ReviewLog[], ctx: StatsContext): Rewards 
   let bananas = 0;
   let bananasToday = 0;
   let run = 0;
-  let bestRun = 0;
   let comebacks = 0;
   let previousDay: string | undefined;
+  let knownToday = 0;
+  const missesInRow = new Map<Id, number>();
+  const lastSeen = new Map<Id, number>();
+  const best: Record<RecordId, PersonalBest> = {
+    run: { id: 'run', value: 0, day: null },
+    memory: { id: 'memory', value: 0, day: null },
+    nut: { id: 'nut', value: 0, day: null },
+    day: { id: 'day', value: 0, day: null },
+  };
+  const raise = (id: RecordId, value: number, day: string) => {
+    if (value > best[id].value) best[id] = { id, value, day };
+  };
 
   for (let i = 0; i < effective.length; i += 1) {
     const log = effective[i]!;
@@ -111,19 +151,33 @@ export function rewards(logs: readonly ReviewLog[], ctx: StatsContext): Rewards 
     activeDays.add(day);
     if (day !== previousDay) {
       run = 0;
+      knownToday = 0;
       if (previousDay !== undefined && day >= shiftDay(previousDay, COMEBACK_DAYS)) comebacks += 1;
       previousDay = day;
     }
     const cardId = log.cardId.toLowerCase();
+    const at = Date.parse(log.at);
+    // Answers that do not count for FSRS leave `lastReview` alone, but the card was seen.
+    const seen = Math.max(
+      lastSeen.get(cardId) ?? 0,
+      Date.parse(log.fsrsBefore.lastReview ?? '') || 0,
+    );
+    lastSeen.set(cardId, at);
     if (log.rating > 1) {
       bananas += 1;
       if (day === today) bananasToday += 1;
       run += 1;
-      bestRun = Math.max(bestRun, run);
+      knownToday += 1;
+      raise('run', run, day);
+      raise('day', knownToday, day);
+      raise('nut', missesInRow.get(cardId) ?? 0, day);
+      missesInRow.delete(cardId);
+      if (seen > 0) raise('memory', Math.floor((at - seen) / DAY_MS), day);
       if (missed.has(cardId)) recovered.add(cardId);
     } else {
       run = 0;
       missed.add(cardId);
+      missesInRow.set(cardId, (missesInRow.get(cardId) ?? 0) + 1);
     }
     // Once reached it stays, even if the card is forgotten later.
     const after = log.fsrsAfter;
@@ -134,7 +188,7 @@ export function rewards(logs: readonly ReviewLog[], ctx: StatsContext): Rewards 
   const counts: Record<BadgeId, number> = {
     days: activeDays.size,
     answers,
-    run: bestRun,
+    run: best.run.value,
     recovered: recovered.size,
     consolidated: consolidated.size,
     comeback: comebacks,
@@ -144,6 +198,7 @@ export function rewards(logs: readonly ReviewLog[], ctx: StatsContext): Rewards 
     bananasToday,
     level: levelOf(bananas),
     badges: BADGE_IDS.map((id) => badge(id, counts[id])),
+    records: RECORD_IDS.map((id) => best[id]),
     week: Array.from({ length: 7 }, (_, i) => {
       const day = shiftDay(from, i);
       return { day, active: activeDays.has(day) };
@@ -156,6 +211,8 @@ export interface RewardGain {
   levelUp: boolean;
   /** Badges with at least one new star. */
   badges: Badge[];
+  /** Beaten personal bests; the first value ever is a start and no record. */
+  records: PersonalBest[];
 }
 
 /** What was added between two states, e.g. by one session. */
@@ -165,5 +222,10 @@ export function rewardGain(before: Rewards, after: Rewards): RewardGain {
     bananas: Math.max(0, after.bananas - before.bananas),
     levelUp: after.level.level > before.level.level,
     badges: after.badges.filter((b) => b.stars > (stars.get(b.id) ?? 0)),
+    records: after.records.filter((r) => {
+      const from = RECORD_CHEER_FROM[r.id];
+      const old = before.records.find((b) => b.id === r.id)?.value ?? 0;
+      return from !== undefined && r.value >= from && old > 0 && r.value > old;
+    }),
   };
 }

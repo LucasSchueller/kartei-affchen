@@ -23,6 +23,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { DeckTreeNode, Id } from '@kartei/core';
+import type { DeckOverview } from '@kartei/session';
 import {
   flattenTree,
   projectDrag,
@@ -47,8 +48,8 @@ export interface DeckTreeProps {
   onDelete: (id: Id) => void;
   /** Edit mode shows the handle and the options of each deck; otherwise only learning. */
   editMode: boolean;
-  /** Due and new cards per deck (subtree); hidden while missing. */
-  counts?: ReadonlyMap<Id, { due: number; new: number }>;
+  /** What is up per deck (subtree); hidden while missing. */
+  counts?: ReadonlyMap<Id, DeckOverview>;
 }
 
 const buttonClass = 'ka-btn ka-btn--secondary ka-btn--compact ka-btn--icon';
@@ -191,7 +192,7 @@ function DeckRow({
         opacity: isDragging ? 0.6 : 1,
         ...({ '--ka-i': index } as CSSProperties),
       }}
-      className="ka-card ka-list-in flex flex-wrap items-center gap-4 px-4 py-4"
+      className="ka-card ka-open-row ka-list-in flex flex-wrap items-center gap-4 px-4 py-4"
     >
       {editMode && (
         <button
@@ -216,14 +217,20 @@ function DeckRow({
         <Link
           to="/decks/$deckId"
           params={{ deckId: item.id }}
-          className="truncate font-medium hover:underline"
+          data-nav-item=""
+          className="ka-open-row__link truncate font-medium"
         >
           {name}
         </Link>
         <span className="sr-only">{t('deck.level', { level: depth + 1 })}</span>
         {count && (
           <span className="text-sm text-muted" data-testid="deck-counts">
-            {t('study.counts', { due: count.due, new: count.new })}
+            {count.session === undefined
+              ? t('study.counts', { due: count.due, new: count.new })
+              : t('study.countsSession', { count: count.session })}
+            <span className="whitespace-nowrap">
+              {t('study.countsTotal', { count: count.total })}
+            </span>
           </span>
         )}
       </div>
@@ -231,6 +238,8 @@ function DeckRow({
         <Link
           to="/study/$deckId"
           params={{ deckId: item.id }}
+          data-shortcut="l"
+          aria-keyshortcuts="L"
           className="ka-btn ka-btn--glass ka-btn--icon"
           aria-label={t('study.startDeck', { name })}
         >

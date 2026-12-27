@@ -20,9 +20,9 @@ describe('0004_passkeys on a database at the state of 0003', () => {
     cpSync(migrationsFolder, before, { recursive: true });
     const journalPath = path.join(before, 'meta', '_journal.json');
     const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
-      entries: Array<{ tag: string }>;
+      entries: Array<{ idx: number; tag: string }>;
     };
-    journal.entries = journal.entries.filter((e) => e.tag !== '0004_passkeys');
+    journal.entries = journal.entries.filter((e) => e.idx < 4);
     writeFileSync(journalPath, JSON.stringify(journal));
   });
   afterAll(async () => {

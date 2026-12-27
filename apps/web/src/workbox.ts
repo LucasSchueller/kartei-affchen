@@ -7,8 +7,15 @@
  */
 export const workboxOptions = {
   globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}', 'icon-lizenzen.txt'],
+  // Only messengers load the link preview, no device needs it offline.
+  globIgnores: ['vorschau.png'],
   navigateFallback: 'index.html',
-  navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/gesund(\/|$)/, /^\/\.well-known\//],
+  navigateFallbackDenylist: [
+    /^\/api(\/|$)/,
+    /^\/gesund(\/|$)/,
+    /^\/\.well-known\//,
+    /^\/robots\.txt$/,
+  ],
   cleanupOutdatedCaches: true,
   runtimeCaching: [
     {

@@ -3,11 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryHistory } from '@tanstack/react-router';
-import type { KarteiStore } from '@kartei/core';
+import type { Card, KarteiStore } from '@kartei/core';
 import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { App } from '../App';
 import { initI18n } from '../i18n';
+import de from '../i18n/de.json';
+import { logReview } from '../planning/testLogs';
 import { AppRouter, createAppRouter } from '../router';
 import { StoreProvider } from '../store/StoreProvider';
 import { addBasicNote } from '../study/testUtils';
@@ -66,7 +68,7 @@ it('can be switched off', async () => {
   const user = userEvent.setup();
   await user.click(await screen.findByRole('checkbox', { name: /^Belohnungen anzeigen/ }));
   await user.click(screen.getByRole('link', { name: 'Stapel' }));
-  await screen.findByText('Hallo!');
+  await screen.findByTestId('greeting');
   expect(screen.queryByTestId('rewards-link')).not.toBeInTheDocument();
 
   await user.click(screen.getByRole('link', { name: 'Einstellungen' }));
@@ -79,5 +81,64 @@ it('can be switched off', async () => {
 it('lets the monkey answer a tap', async () => {
   await renderAt('/decks');
   await userEvent.click(await screen.findByRole('button', { name: 'Äffchen anstupsen' }));
-  expect(screen.getByRole('heading', { name: 'Huiii!' })).toBeInTheDocument();
+  const heading = screen.getByTestId('greeting');
+  const first = heading.textContent;
+  expect(de.sayings.poke).toContain(first);
+  await userEvent.click(screen.getByRole('button', { name: 'Äffchen anstupsen' }));
+  expect(de.sayings.poke).toContain(heading.textContent);
+  expect(heading.textContent).not.toBe(first);
+});
+
+/** `count` known answers on earlier days, eight a day. */
+async function seedKnown(card: Card, count: number) {
+  for (let i = 0; i < count; i += 1) {
+    const day = String(1 + Math.floor(i / 8)).padStart(2, '0');
+    await logReview(store, card, `2026-01-${day}T10:0${i % 8}:00.000Z`, 1000);
+  }
+}
+
+it('celebrates a new level and puts the new outfit on with one tap', async () => {
+  const deck = await store.decks.create({ parentId: null, name: 'Reihe' });
+  await store.decks.update(deck.id, {
+    overrides: { selection: 'all', failedHandling: 'none', offScheduleRunsAffectFsrs: false },
+  });
+  const { cards } = await addBasicNote(store, deck, 'Frage 1', 'Antwort 1');
+  await seedKnown(cards[0]!, 24);
+  await renderAt(`/study/${deck.id}`);
+  const user = userEvent.setup();
+  await screen.findByText('Frage 1');
+  await user.keyboard(' ');
+  await screen.findByTestId('study-back');
+  await user.keyboard('2');
+
+  const levelUp = await screen.findByTestId('level-up');
+  expect(levelUp).toHaveTextContent('Neu im Kleiderschrank: Blüte');
+  expect(document.querySelector('.ka-aeffchen [data-outfit="flower"]')).toBeInTheDocument();
+  await user.click(within(levelUp).getByRole('button', { name: 'Anziehen' }));
+  expect(within(levelUp).getByRole('status')).toHaveTextContent('Steht ihm gut!');
+  expect(window.localStorage.getItem('kartei.outfit')).toBe('flower');
+
+  await user.click(screen.getByRole('link', { name: 'Sammlung ansehen' }));
+  const wardrobe = await screen.findByTestId('wardrobe');
+  expect(within(wardrobe).getByRole('button', { name: 'Blüte' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(within(wardrobe).getByRole('button', { name: 'Krone, ab Level 12' })).toBeDisabled();
+  await user.click(within(wardrobe).getByRole('button', { name: 'Ohne' }));
+  expect(window.localStorage.getItem('kartei.outfit')).toBe('none');
+});
+
+it('shows the own records with their day and stays calm about missing ones', async () => {
+  const deck = await store.decks.create({ parentId: null, name: 'Reihe' });
+  const { cards } = await addBasicNote(store, deck, 'Frage 1', 'Antwort 1');
+  await seedKnown(cards[0]!, 11);
+  await renderAt('/sammlung');
+  const records = await screen.findByTestId('records');
+  const run = records.querySelector<HTMLElement>('[data-record="run"]')!;
+  expect(run).toHaveTextContent('8 Karten in Folge gewusst');
+  expect(run).toHaveTextContent('am 01.01.2026');
+  expect(records.querySelector('[data-record="nut"]')).toHaveTextContent(
+    'Kommt mit der Zeit von allein',
+  );
 });

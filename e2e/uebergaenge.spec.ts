@@ -40,7 +40,7 @@ test('page changes move, stay quick to use and can be switched off', async ({ pa
   await page.getByRole('checkbox', { name: /^Animationen/ }).uncheck();
   const before = (await types()).length;
   await nav.getByRole('link', { name: 'Stapel' }).click();
-  await expect(page.getByRole('heading', { name: 'Hallo!' })).toBeVisible();
+  await expect(page.getByTestId('greeting')).toBeVisible();
   expect((await types()).length).toBe(before);
   expect(errors).toEqual([]);
 });
