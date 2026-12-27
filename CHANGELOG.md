@@ -14,6 +14,11 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Der Karten-Editor ist aufgeräumt: Inhalt zuerst, Seltenes zugeklappt, Vorschau der ganzen Karte vor dem Speichern.
 - Die Kartenliste zeigt die eigentliche Frage statt der wiederholten Überschrift. Der Kartentyp steht mit eigenem Symbol darüber, auch in „Alle Karten“, in der Ansicht und in der Vorschau.
 - Stapel zeigen die Gesamtzahl der Karten, was heute dran ist und was wegen des Tageslimits noch wartet.
+- Import: Der Dialog zeigt vorher, was wegen früheren Löschens fehlen würde, und holt es auf Wunsch zurück, mit altem Lernstand oder als neue Karten (ADR 0028).
+
+### Fehlerbehebungen
+
+- Import: Ein neuer Stapel landet nicht mehr auf oberster Ebene, wenn sein Elternstapel früher gelöscht wurde.
 
 ## 0.4.0 · 2026-12-27
 

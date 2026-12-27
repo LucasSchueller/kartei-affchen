@@ -261,17 +261,15 @@ export async function analyseFile(file: Blob, name: string, env: FlowEnv): Promi
     hints: anki ? hintsOf(anki) : lernpaketHints(bundle, lernpaketMedia),
     ...(anki ? { anki } : {}),
     space,
-    ...(bundle.kind === 'share' || format === 'anki'
-      ? bundle.notes.length > 0
-        ? {
-            contents: {
-              decks: bundle.decks,
-              presets: bundle.presets,
-              notes: bundle.notes.map(noteRef),
-              ...(bundle.lostNotes ? { lostNotes: bundle.lostNotes } : {}),
-            },
-          }
-        : {}
+    ...(bundle.notes.length > 0
+      ? {
+          contents: {
+            decks: bundle.decks,
+            presets: bundle.presets,
+            notes: bundle.notes.map(noteRef),
+            ...(bundle.lostNotes ? { lostNotes: bundle.lostNotes } : {}),
+          },
+        }
       : {}),
   };
 }
@@ -367,6 +365,14 @@ export async function runImport(
     now,
     applySettings,
     ...(replace ? { replace } : {}),
+    ...(options.restoreDeleted
+      ? {
+          restore: {
+            progress: options.restoreDeleted,
+            deviceId: await store.settings.getDeviceId(),
+          },
+        }
+      : {}),
     ...(env.batchSize === undefined ? {} : { batchSize: env.batchSize }),
     ...(env.signal ? { signal: env.signal } : {}),
     onProgress: (p) => env.onProgress?.({ phase: 'notes', done: p.done, total: p.total }),

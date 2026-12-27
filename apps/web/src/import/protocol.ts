@@ -1,7 +1,13 @@
 import type { WorkerErrorDetail } from '../errors/workerError';
 import type { AnkiMappingStats } from '@kartei/anki';
 import type { Deck, Id, Preset } from '@kartei/core';
-import type { ImportBundle, ImportReport, NoteRef, ReplaceSettings } from '@kartei/format';
+import type {
+  ImportBundle,
+  ImportReport,
+  NoteRef,
+  ReplaceSettings,
+  RestoreDeleted,
+} from '@kartei/format';
 import type { LernpaketMediaStats } from './lernpaket';
 import type { MediaResolverStats } from './mediaResolver';
 
@@ -28,7 +34,12 @@ export interface ImportOptions {
   replaceDeckId?: Id;
   /** With `replaceDeckId`: whose name, look and study settings hold. Default 'keep'. */
   replaceSettings?: ReplaceSettings;
+  /** Bring back what was deleted here (ADR 0028); missing: it stays deleted. */
+  restoreDeleted?: RestoreChoice;
 }
+
+/** With the learning state from before the deletion, or as new cards. */
+export type RestoreChoice = RestoreDeleted['progress'];
 
 export const DEFAULT_IMPORT_OPTIONS: ImportOptions = {
   underParentDeck: false,
@@ -90,8 +101,8 @@ export interface ImportAnalysis {
   /** Free space after the import would need `neededBytes`; `availableBytes` is null if the browser does not say. */
   space: { neededBytes: number; availableBytes: number | null };
   /**
-   * Decks, presets and note ids of the file, to show what replacing a deck would do. Missing for a backup
-   * and for a file without notes: neither can replace a deck. Never logged or stored.
+   * Decks, presets and note ids of the file, to show what replacing a deck would do and what stays
+   * deleted. Missing for a file without notes. Never logged or stored.
    */
   contents?: {
     decks: Deck[];
