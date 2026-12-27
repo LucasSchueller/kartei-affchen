@@ -19,8 +19,8 @@ import { toggleBold } from './format';
 import { FormatTools } from './FormatTools';
 import { pieces } from './syntax';
 
-/** Gaps appear as filled and highlighted text. */
-const GAPS_SHOWN = { active: 'all', reveal: true } as const;
+/** One object for all renders, so the preview is not rendered anew each time. */
+const ALL_FILLED = { active: 'all', reveal: true } as const;
 
 export interface CardTextProps {
   /** Name for screen readers. */
@@ -128,7 +128,7 @@ export function CardText({
           </div>
         ) : (
           <div aria-hidden="true" className="ka-write__card" data-testid={testId}>
-            <MarkdownPreview source={value} {...(cloze ? { cloze: GAPS_SHOWN } : {})} />
+            <MarkdownPreview source={value} {...(cloze ? { cloze: ALL_FILLED } : {})} />
           </div>
         )}
         <textarea
