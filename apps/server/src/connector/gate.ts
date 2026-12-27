@@ -11,7 +11,7 @@ interface Waiting {
 /**
  * Bounds concurrent work: one job per key at a time and `total` over all keys. Tool calls read
  * whole study histories and hold a database connection, so without it a single user could take
- * the pool and the memory from everybody else (ADR 0026 section 5).
+ * the pool and the memory from everybody else (ADR 0029 section 5).
  */
 export function createGate(o: { total: number; waitingPerKey: number; waitMs: number }): Gate {
   const running = new Set<string>();

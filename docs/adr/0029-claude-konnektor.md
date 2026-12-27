@@ -1,4 +1,4 @@
-# 0026 · Konnektor für Claude (Remote-MCP-Server)
+# 0029 · Konnektor für Claude (Remote-MCP-Server)
 
 Status: angenommen (2026-12-27)
 Datum: 2026-12-27

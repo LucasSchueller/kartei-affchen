@@ -166,7 +166,7 @@ describe('accepting', () => {
     const payload = payloadOf({ title: 'T', new_deck_name: 'New', cards: [one.basic] });
     const noteIds = new Set(payload.notes.map((n) => n.id));
     const { deckId } = await acceptProposal(s, registry, payload, { target: 'new', noteIds });
-    const [note] = await s.notes.listByDecks([deckId: deckId!]);
+    const [note] = await s.notes.listByDecks([deckId!]);
     const [card] = await s.cards.listByNotes([note!.id]);
     const learned = { ...card!.schedule, state: 2, stability: 30, reps: 4 };
     await s.cards.setSchedule(card!.id, learned);

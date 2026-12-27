@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { createDeck } from './helpers.js';
 
-// The connector for Claude against the running image (ADR 0026): scripts/smoke.sh sets
+// The connector for Claude against the running image (ADR 0029): scripts/smoke.sh sets
 // E2E_BASE_URL and E2E_CONNECTOR_INVITE. The test plays Claude's part (OAuth client and MCP
 // calls); claude.ai itself is never contacted, its callback address is answered by the test.
 

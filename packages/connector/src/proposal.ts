@@ -26,7 +26,7 @@ export const ProposalDeckSchema = z.discriminatedUnion('kind', [
 ]);
 export type ProposalDeck = z.infer<typeof ProposalDeckSchema>;
 
-/** Content of `connector_proposal.payload` (ADR 0026). */
+/** Content of `connector_proposal.payload` (ADR 0029). */
 export const ProposalPayloadSchema = z.object({
   version: z.literal(1),
   /** `null`: the user picks a deck when accepting. */

@@ -1,9 +1,6 @@
+import { firstLine } from '../shared.js';
 import type { CardTypeDefinition, FieldIssue, GradeResult } from '../types.js';
 import { choiceFieldsSchema, type ChoiceFields, type ChoiceOption } from './schema.js';
-
-function firstLine(text: string): string {
-  return text.trim().split(/\r?\n/, 1)[0] ?? '';
-}
 
 /**
  * Options in display order. Fisher-Yates over the unpinned options; pinned options keep

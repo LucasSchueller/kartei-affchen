@@ -162,7 +162,7 @@ export const authPasskey = pgTable(
   ],
 );
 
-// Connector for Claude (ADR 0026): our own OAuth tables, not used by Better Auth. Codes and tokens
+// Connector for Claude (ADR 0029): our own OAuth tables, not used by Better Auth. Codes and tokens
 // are stored as SHA-256 only. Ending a connection deletes its grant; everything else cascades.
 
 /** One consent of a user: an active connection of a client with its rights. */

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { BackLink } from '../settings/BackLink';
 import type { ErrorReport } from '@kartei/log';
 import { createReport, reportFileName } from './report';
+import { usePageTitle } from '../pageTitle';
 
 type Notice = 'copied' | 'copyFailed' | null;
 
@@ -81,6 +82,8 @@ export function ErrorReportView({ error }: { error?: unknown }) {
 
 /** Route `/fehlerbericht`. */
 export function ErrorReportPage() {
+  const { t } = useTranslation();
+  usePageTitle(t('errorReport.title'));
   return (
     <div className="flex flex-col gap-3">
       <BackLink />

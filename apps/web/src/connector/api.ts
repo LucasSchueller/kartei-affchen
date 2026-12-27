@@ -40,7 +40,7 @@ export type ApiCall = <T>(
   options?: { body?: unknown; expectJson?: boolean; headers?: Record<string, string> },
 ) => Promise<ApiResult<T>>;
 
-/** `/api/connector/*` (ADR 0026, docs/konnektor.md). */
+/** `/api/connector/*` (ADR 0029, docs/konnektor.md). */
 export interface ConnectorApi {
   connections(): Promise<ApiResult<{ url: string; connections: ConnectionView[] }>>;
   disconnect(id: string): Promise<ApiResult<null>>;

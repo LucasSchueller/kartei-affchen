@@ -18,7 +18,7 @@ export const RULES = {
   /** Status reads every app start makes (`GET /me`, `GET /meta`); cheap and not guessable. */
   authReadIp: { name: 'auth_read_ip', limit: 600, windowSeconds: 60 },
   /**
-   * Connector (ADR 0026 section 5). Everyone using Claude shares its few addresses, so the limits
+   * Connector (ADR 0029 section 5). Everyone using Claude shares its few addresses, so the limits
    * per IP only stop floods; the real limit is per user.
    */
   connectorTokenIp: { name: 'connector_token_ip', limit: 300, windowSeconds: 60 },

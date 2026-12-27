@@ -206,3 +206,18 @@ describe('components', () => {
     expect(bar).toContain('width:50%');
   });
 });
+
+describe('highlight colours', () => {
+  const marks = Object.keys(colors.light).filter((k) => k.startsWith('mark.'));
+  it.each(['light', 'dark'] as const)('keep text readable in the %s theme', (theme) => {
+    const c = colors[theme] as Record<string, string>;
+    expect(marks).toHaveLength(7);
+    for (const m of marks) {
+      // Hidden clozes (primary) and citations (muted) stand on them, too.
+      expect(contrast(parseHex(c.text ?? ''), parseHex(c[m] ?? '')), m).toBeGreaterThanOrEqual(7);
+      expect(contrast(parseHex(c.primary ?? ''), parseHex(c[m] ?? '')), m).toBeGreaterThanOrEqual(
+        3,
+      );
+    }
+  });
+});

@@ -16,7 +16,7 @@ export interface ServerInfo {
   google?: boolean;
   /** The server accepts passkeys. Absent on older servers. */
   passkeys?: boolean;
-  /** The connector for Claude is on (ADR 0026). Absent on older servers. */
+  /** The connector for Claude is on (ADR 0029). Absent on older servers. */
   connector?: boolean;
 }
 

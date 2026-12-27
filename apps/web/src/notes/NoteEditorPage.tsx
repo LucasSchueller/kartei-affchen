@@ -19,6 +19,7 @@ import { useLive } from '../store/useLive';
 import { droppedCardsWithLogs } from './reconcile';
 import { LinksEditor } from '../links/LinksEditor';
 import { applyLinkChanges, loadDrafts, type LinkDraft } from '../links/draft';
+import { usePageTitle } from '../pageTitle';
 
 const NO_ISSUES: readonly FieldIssue[] = [];
 
@@ -362,6 +363,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
 
 export function NewNotePage() {
   const { t } = useTranslation();
+  usePageTitle(t('note.newTitle'));
   const { deckId } = useParams({ from: '/decks/$deckId/notes/new' });
   const live = useLive((s) => s.decks.get(deckId), [deckId], { critical: true });
   const types = cardTypeRegistry.list();
@@ -406,6 +408,7 @@ export function NewNotePage() {
 
 export function EditNotePage() {
   const { t } = useTranslation();
+  usePageTitle(t('note.editTitle'));
   const { noteId } = useParams({ from: '/notes/$noteId' });
   // Loaded once: later live updates must not overwrite what the user is typing.
   const live = useLive((s) => s.notes.get(noteId), [noteId], { critical: true });

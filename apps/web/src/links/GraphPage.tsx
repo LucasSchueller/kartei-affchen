@@ -6,6 +6,7 @@ import { useLive } from '../store/useLive';
 import { connectionRows, graphView, loadGraphData, type ViewNode } from './graphData';
 import { GraphPicture } from './GraphPicture';
 import { NotePreview } from './NotePreview';
+import { usePageTitle } from '../pageTitle';
 
 function Node({ node, onOpen }: { node: ViewNode; onOpen: (noteId: string) => void }) {
   const { t } = useTranslation();
@@ -27,6 +28,7 @@ function Node({ node, onOpen }: { node: ViewNode; onOpen: (noteId: string) => vo
 /** Network view of the links (concept 4.6): picture plus the same connections as a list. */
 export function GraphPage() {
   const { t } = useTranslation();
+  usePageTitle(t('links.graph.title'));
   const { notiz } = useSearch({ from: '/verknuepfungen' });
   const live = useLive(loadGraphData, []);
   const data = live.status === 'ready' ? live.value : undefined;

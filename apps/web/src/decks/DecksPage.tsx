@@ -19,11 +19,13 @@ import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
 import { loadStudyContext, deckCounts } from '@kartei/session';
 import { ProposalsHint } from '../connector/ProposalsHint';
+import { useExamples } from '../data/examples';
 import { BackupReminder } from '../data/BackupReminder';
 import { TodayPlan } from '../planning/TodayPlan';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
 import { Lookups } from './Lookups';
 import { DeckTree } from './DeckTree';
+import { Greeting } from './Greeting';
 import {
   isNoopMove,
   planKeyboardMove,
@@ -31,6 +33,7 @@ import {
   type KeyboardMove,
   type MovePlan,
 } from '@kartei/core';
+import { usePageTitle } from '../pageTitle';
 
 function useMinute(): number {
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
@@ -64,11 +67,13 @@ type Dialog =
 
 export function DecksPage() {
   const { t } = useTranslation();
+  usePageTitle(t('nav.decks'));
   const store = useStore();
   const live = useLive((s) => s.decks.list(), [], { critical: true });
   // `live` re-runs the query after writes (cards, logs, decks). Passing time alone changes
   // what is due (learning steps, day change), so the query also re-runs every minute.
   const minute = useMinute();
+  const hasExamples = useExamples().length > 0;
   const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [], {
     refresh: minute,
   });
@@ -147,17 +152,7 @@ export function DecksPage() {
 
   return (
     <section className="flex flex-col gap-8">
-      <div className="flex items-center gap-3">
-        <Mascot mood="joy" size={88} label={t('aeffchen.joy')} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="text-2xl font-semibold">{t('deck.greeting')}</h2>
-          {counts.status === 'ready' && (
-            <p className="text-secondary" data-testid="due-today">
-              {todayText(t, today)}
-            </p>
-          )}
-        </div>
-      </div>
+      <Greeting due={counts.status === 'ready' ? todayText(t, today) : null} minute={minute} />
       <BackupReminder />
       <ProposalsHint />
       <TodayPlan />
@@ -205,7 +200,7 @@ export function DecksPage() {
             {t('deck.startFirst')}
           </button>
           <Link to="/daten" className="ka-link">
-            {t('deck.importFirst')}
+            {t(hasExamples ? 'deck.importFirstOrExample' : 'deck.importFirst')}
           </Link>
         </div>
       )}

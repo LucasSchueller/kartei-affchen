@@ -277,7 +277,7 @@ export interface AuthService {
   /** Cleanup and media removal for deleted accounts; safe to call from several instances. */
   maintenance(): Promise<MaintenanceReport>;
   limiter: AuthLimiter;
-  /** Connector for Claude (ADR 0026): connections, codes and tokens. */
+  /** Connector for Claude (ADR 0029): connections, codes and tokens. */
   connector: ConnectorService;
   /**
    * Consent of the signed-in user: issues a code and returns where the browser goes next. Needs a

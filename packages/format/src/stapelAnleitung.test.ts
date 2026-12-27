@@ -63,4 +63,14 @@ describe('guide for deck-writing agents', () => {
     for (const key of Object.keys(PresetSettingsSchema.shape))
       expect(guide).toContain(`\`${key}\``);
   });
+
+  it('names only deck icons that exist', () => {
+    const index = JSON.parse(
+      readFileSync(new URL('../../icons/data/index.json', import.meta.url), 'utf8'),
+    ) as { icons: [string, string][] };
+    const known = new Set(index.icons.map(([pack, name]) => `${pack}:${name}`));
+    const named = [...guide.matchAll(/[`"]((?:hi|ph|fe):[a-z0-9-]+)[`"]/g)].map((m) => m[1] ?? '');
+    expect(named.length).toBeGreaterThan(50);
+    expect(named.filter((ref) => !known.has(ref))).toEqual([]);
+  });
 });

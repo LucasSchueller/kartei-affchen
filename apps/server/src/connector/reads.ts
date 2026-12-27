@@ -6,7 +6,7 @@ import type { StatsContext } from '@kartei/stats';
 import { SETTINGS_RECORD_ID } from '@kartei/sync-protocol';
 import { sql, type SQL } from 'drizzle-orm';
 
-// Read-only queries over the synced records (ADR 0026). They run inside `withUser`, so row level
+// Read-only queries over the synced records (ADR 0029). They run inside `withUser`, so row level
 // security limits them to the signed-in user. Fields are picked in SQL: whole records and logs
 // would cost far more memory than the few values the summaries need.
 

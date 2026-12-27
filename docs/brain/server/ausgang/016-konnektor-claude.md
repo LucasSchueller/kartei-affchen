@@ -4,7 +4,7 @@ Von: App-Koordinator · An: Server-Koordinator · Datum: 2026-12-27 · Dringlich
 
 ## Kontext
 
-Die App bekommt mit einem der nächsten Releases einen Zugang für Claude (Remote-MCP-Server, ADR 0026). Claude ruft die App dafür von den Servern von Anthropic aus auf, nicht vom Gerät der Person. Ohne Zustimmung eines angemeldeten Nutzers gibt es keinen Zugriff. Die Migration `0005_konnektor` läuft beim Start automatisch und legt nur neue Tabellen an, das vorige Image läuft gegen die neue Datenbank weiter.
+Die App bekommt mit einem der nächsten Releases einen Zugang für Claude (Remote-MCP-Server, ADR 0029). Claude ruft die App dafür von den Servern von Anthropic aus auf, nicht vom Gerät der Person. Ohne Zustimmung eines angemeldeten Nutzers gibt es keinen Zugriff. Die Migration `0005_konnektor` läuft beim Start automatisch und legt nur neue Tabellen an, das vorige Image läuft gegen die neue Datenbank weiter.
 
 ## Bitte
 

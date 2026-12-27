@@ -53,7 +53,7 @@ CREATE INDEX "auth_connector_grant_user_id_idx" ON "auth_connector_grant" USING 
 CREATE INDEX "auth_connector_token_grant_id_idx" ON "auth_connector_token" USING btree ("grant_id");--> statement-breakpoint
 CREATE INDEX "connector_proposal_status" ON "connector_proposal" USING btree ("user_id","status","created_at");--> statement-breakpoint
 CREATE POLICY "connector_proposal_owner" ON "connector_proposal" AS PERMISSIVE FOR ALL TO "kartei_app" USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());--> statement-breakpoint
--- Custom part (ADR 0026): decided proposals of all users disappear after `days`. Runs as owner
+-- Custom part (ADR 0029): decided proposals of all users disappear after `days`. Runs as owner
 -- because row level security hides other users' rows from kartei_app.
 CREATE FUNCTION connector_purge_decided(days integer) RETURNS bigint
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp

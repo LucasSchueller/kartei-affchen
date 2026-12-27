@@ -51,9 +51,13 @@ import { AccountSettings } from './account/AccountSettings';
 import { AdminPage } from './admin/AdminPage';
 import { LegalPage } from './legal/LegalPage';
 import { StatsPage } from './stats/StatsPage';
+import { usePageTitle } from './pageTitle';
+import { RewardsPage } from './rewards/RewardsPage';
+import { supportsTransitionTypes, viewTransitionTypes } from './theme/transitions';
 
 function NotFound() {
   const { t } = useTranslation();
+  usePageTitle(t('route.notFoundTitle'));
   return <p>{t('route.notFound')}</p>;
 }
 
@@ -68,7 +72,7 @@ const bounded = {
 };
 
 /** Pages that belong to an area but do not live below its path; the tab bar marks the area. */
-const DECK_PAGES = /^\/(karten|notes|glossar|quellen|verknuepfungen|vorschlaege)(\/|$)/;
+const DECK_PAGES = /^\/(karten|notes|glossar|quellen|verknuepfungen|vorschlaege|sammlung)(\/|$)/;
 const PLANNING_PAGES = /^\/(pruefungen|probeklausur)(\/|$)/;
 const SETTINGS_PAGES =
   /^\/(presets|daten|konto|admin|verbinden|fehlerbericht|impressum|datenschutz)(\/|$)/;
@@ -208,7 +212,7 @@ const settingsPages = [
   }),
 ] as const;
 
-// Connector for Claude (ADR 0026). `/verbinden` is the OAuth authorization endpoint.
+// Connector for Claude (ADR 0029). `/verbinden` is the OAuth authorization endpoint.
 const connectorRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
@@ -231,6 +235,12 @@ const statsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/statistik',
   component: withBoundary('stats', StatsPage),
+});
+
+const rewardsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sammlung',
+  component: withBoundary('stats', RewardsPage),
 });
 
 const dataRoute = createRoute({
@@ -361,6 +371,7 @@ const routeTree = rootRoute.addChildren([
   ...settingsPages,
   ...connectorRoutes,
   statsRoute,
+  rewardsRoute,
   dataRoute,
   sourcesRoute,
   glossariesRoute,
@@ -378,6 +389,8 @@ const routeTree = rootRoute.addChildren([
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({
     routeTree,
+    // Pages slide in the direction the user goes (docs/design.md, "Bewegung").
+    defaultViewTransition: supportsTransitionTypes() && { types: viewTransitionTypes },
     // Whatever escapes the boundaries of the areas (the layout, a guard, a route parameter).
     defaultErrorComponent: ({ error, reset }) => <ErrorPanel error={error} onRetry={reset} />,
     defaultOnCatch: (err) => {

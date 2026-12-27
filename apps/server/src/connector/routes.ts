@@ -51,7 +51,7 @@ type Ctx = Context<AppEnv>;
 const userId = (c: Ctx): string => (c as unknown as { get(k: 'user'): AuthUser }).get('user').id;
 const isUuid = (id: string): boolean => z.uuid().safeParse(id).success;
 
-/** Connector for Claude (ADR 0026, docs/konnektor.md): OAuth, `/mcp` and the app's own API. */
+/** Connector for Claude (ADR 0029, docs/konnektor.md): OAuth, `/mcp` and the app's own API. */
 export function connectorRoutes(auth: AuthService, o: ConnectorRoutesOptions): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const { connector } = auth;

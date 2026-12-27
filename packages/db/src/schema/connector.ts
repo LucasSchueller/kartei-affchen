@@ -16,7 +16,7 @@ import { authUser } from './auth.js';
 const tstz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
 /**
- * Cards Claude proposed (ADR 0026 section 1). Deliberately apart from the sync tables: only the
+ * Cards Claude proposed (ADR 0029 section 1). Deliberately apart from the sync tables: only the
  * app turns an accepted proposal into notes, through its own repository and the normal sync.
  */
 export const connectorProposal = pgTable(

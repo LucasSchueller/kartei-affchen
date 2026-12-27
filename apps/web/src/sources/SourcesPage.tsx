@@ -22,6 +22,7 @@ import {
 import { sourceTitle } from './inline';
 import { cardsCiting, reviewQuery, versionChanged } from './review';
 import { setReviewNeeded } from '../browser/actions';
+import { usePageTitle } from '../pageTitle';
 
 const FIELDS: readonly {
   name: keyof SourceFormValues;
@@ -157,6 +158,7 @@ type Mode = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; source: Sour
 /** Source directory: create, edit and soft-delete the books and papers notes cite. */
 export function SourcesPage() {
   const { t } = useTranslation();
+  usePageTitle(t('sources.title'));
   const store = useStore();
   const sources = useLive((s) => s.sources.list(), [], { critical: true });
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });

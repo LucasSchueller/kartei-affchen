@@ -1,6 +1,6 @@
 /**
  * German tool names; Claude shows them when it asks for permission. They live here because the
- * server has no i18n catalogue (ADR 0026 section 6).
+ * server has no i18n catalogue (ADR 0029 section 6).
  */
 export const TOOL_TITLES = {
   list_decks: 'Stapel ansehen',

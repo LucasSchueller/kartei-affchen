@@ -68,7 +68,7 @@ const failure = (message: string): CallToolResult => ({ ...text(message), isErro
 const UNKNOWN_DECK = failure('No such deck. Call list_decks for valid ids.');
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 
-/** The tools a connection may use; what it has no right to is not even listed (ADR 0026). */
+/** The tools a connection may use; what it has no right to is not even listed (ADR 0029). */
 function createServer(
   deps: McpDeps,
   gate: Gate,

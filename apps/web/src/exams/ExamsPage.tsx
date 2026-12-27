@@ -13,6 +13,7 @@ import { useLive } from '../store/useLive';
 import { formatDate } from '../planning/calendar';
 import { loadExamOverviews, type ExamOverview } from './examData';
 import { ExamForm, type ExamDraft } from './ExamForm';
+import { usePageTitle } from '../pageTitle';
 
 function useMinute(): number {
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
@@ -125,6 +126,7 @@ type ExamDialog = { kind: 'new' } | { kind: 'edit'; exam: Exam } | { kind: 'dele
 /** Exams: list with readiness and plan, create, edit, delete (ADR 0019 section 6). */
 export function ExamsPage() {
   const { t } = useTranslation();
+  usePageTitle(t('exams.title'));
   const store = useStore();
   const minute = useMinute();
   const live = useLive(

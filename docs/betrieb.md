@@ -61,6 +61,7 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 | `MEDIA_DIR` | nein | `/data/media` | Ablage der Mediendateien, `/gesund` meldet den freien Platz dort |
 | `MEDIA_MAX_FILE_MB` | nein | `32` | größte einzelne Mediendatei in MB (ganze Zahl ab 1), wird als `Tus-Max-Size` gemeldet; ungültige Werte verhindern den Start ([ADR 0018](adr/0018-medien-sync.md)) |
 | `MEDIA_QUOTA_MB` | nein | `2048` | Speicher je Nutzer für Medien in MB (fertige Dateien plus offene Uploads), `0` = ohne Grenze; ungültige Werte verhindern den Start |
+| `EXAMPLES_DIR` | nein | leer | Ordner mit Beispielstapeln (`*.lernpaket`), absoluter Pfad, nur lesend nötig. Angemeldete Nutzer können sie auf der Import-Seite importieren, der Dateiname ohne Endung ist der angezeigte Name. Dateien lassen sich ohne Neustart tauschen. Leer oder Ordner fehlt: kein Angebot ([ADR 0025](adr/0025-beispielstapel.md)) |
 | `SMTP_URL` | nein | leer | Geheimnis (auch `SMTP_URL_FILE`). Ohne Wert zeigt der Admin-Bereich Einladungs- und Reset-Links zum Kopieren |
 | `MAIL_FROM` | wenn SMTP | | Absender, z. B. `Kartei-Äffchen <noreply@post.kartei.amoplex.de>` |
 | `LEGAL_IMPRINT`, `LEGAL_PRIVACY` | nein | leer | Markdown-Texte für Impressum und Datenschutz, höchstens 64 KB je Text; auf dem Server als `LEGAL_IMPRINT_FILE` und `LEGAL_PRIVACY_FILE` (in `compose.example.yaml` auskommentiert: erst aktivieren, wenn die Dateien existieren, sonst startet der Stack nicht). Fehlen sie bei `https://`-`BASE_URL`, warnt der Start mit `legal.missing` |

@@ -18,11 +18,13 @@ import { SyncProvider } from './sync/SyncProvider';
 import { initReading } from './theme/reading';
 import { initTheme } from './theme/ThemeChoice';
 import { initMotion } from './theme/motion';
+import { ignoreSkippedTransitions } from './theme/transitions';
 import './styles.css';
 
 initTheme();
 initReading();
 initMotion();
+ignoreSkippedTransitions();
 installGlobalHandlers();
 // Before the router reads the address: it would rewrite values such as a purely numeric `state`.
 captureConnectRequest(window.location, window.history);

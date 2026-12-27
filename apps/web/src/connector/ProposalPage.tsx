@@ -23,6 +23,7 @@ import { deckPathOptions } from '../data/deckOptions';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
 import { requestPersistenceOnce } from '../offline/persist';
+import { usePageTitle } from '../pageTitle';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { useSync } from '../sync/useSync';
@@ -53,6 +54,7 @@ function ProposalView({ accountId, proposalId }: { accountId: Id | null; proposa
   const { state, api } = useAccountContext();
   const [proposal, setProposal] = useState<Loaded | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  usePageTitle(proposal?.title ?? t('connector.proposals.title'));
 
   useEffect(() => {
     if (accountId === null) return;

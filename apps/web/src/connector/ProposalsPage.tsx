@@ -4,12 +4,14 @@ import { Icon } from '@kartei/ui';
 import { failureText } from '../account/errors';
 import { formatDate } from '../account/format';
 import { useAccount } from '../account/useAccount';
+import { usePageTitle } from '../pageTitle';
 import type { ProposalSummary } from './api';
 import { useProposals } from './useProposals';
 
 /** All proposals of Claude: waiting ones first, decided ones for 30 days. */
 export function ProposalsPage() {
   const { t } = useTranslation();
+  usePageTitle(t('connector.proposals.title'));
   const { state } = useAccount();
   const { proposals, failure } = useProposals();
   const open = (proposals ?? []).filter((p) => p.status === 'open');

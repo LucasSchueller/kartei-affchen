@@ -1,3 +1,4 @@
+import { firstLine } from '../shared.js';
 import type { CardTypeDefinition, FieldIssue, GradeResult } from '../types.js';
 import { freeTextFieldsSchema, type FreeTextFields } from './schema.js';
 
@@ -32,10 +33,6 @@ export function matchKeywords(keywords: readonly string[], text: string): Keywor
 
 export function hasKeywords(fields: FreeTextFields): boolean {
   return fields.keywords.some((k) => k.trim() !== '');
-}
-
-function firstLine(text: string): string {
-  return text.trim().split(/\r?\n/, 1)[0] ?? '';
 }
 
 function responseText(response: unknown): string {

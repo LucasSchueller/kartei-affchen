@@ -1,6 +1,6 @@
 # Konnektor für Claude
 
-Mit dem Konnektor legt Claude Karten direkt in Kartei-Äffchen an und liest auf Wunsch den Lernstand. Entscheidungen und Grenzen stehen in [ADR 0026](adr/0026-claude-konnektor.md), diese Seite beschreibt Einrichtung und Schnittstellen.
+Mit dem Konnektor legt Claude Karten direkt in Kartei-Äffchen an und liest auf Wunsch den Lernstand. Entscheidungen und Grenzen stehen in [ADR 0029](adr/0029-claude-konnektor.md), diese Seite beschreibt Einrichtung und Schnittstellen.
 
 ## Einrichten
 

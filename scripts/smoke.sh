@@ -73,7 +73,7 @@ esac
 
 # Eigene Einladung für e2e/passkeys.spec.ts (virtueller WebAuthn-Authenticator).
 passkey_invite="$("${compose[@]}" exec -T app node dist/cli.js invite passkey@example.test)"
-# Eigene Einladung für e2e/konnektor.spec.ts (Verbindung mit Claude, ADR 0026).
+# Eigene Einladung für e2e/konnektor.spec.ts (Verbindung mit Claude, ADR 0029).
 connector_invite="$("${compose[@]}" exec -T app node dist/cli.js invite konnektor@example.test)"
 
 # E2E_BASE_URL muss zum Origin von BASE_URL (compose.ci.yaml) passen, sonst greift der CSRF-Schutz.

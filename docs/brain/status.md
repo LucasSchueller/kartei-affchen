@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-27 · Live ist `v0.3.0` (Kartentypen, Kartenbrowser, Anki-Austausch, Symbolauswahl, neue Einstellungen), am selben Tag unter `/gesund` bestätigt.
+Stand: 2026-12-27 · Live ist `v0.3.0` (Kartentypen, Kartenbrowser, Anki-Austausch, Symbolauswahl, neue Einstellungen), am selben Tag unter `/gesund` bestätigt. `v0.4.0` (farbige Markierungen, verspielte Oberfläche mit Belohnungen, Stapel überschreiben, Beispielstapel) ist von Lucas freigegeben und auf dem Weg nach `main`.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
@@ -35,9 +35,11 @@ Stand: 2026-12-27 · Live ist `v0.3.0` (Kartentypen, Kartenbrowser, Anki-Austaus
 * Cloud-Sitzung kann nicht direkt nach `main` pushen und keine Tags setzen (Proxy 403). Releases laufen über Freigabe durch Lucas (`docs/arbeitsweise.md`, Abschnitt 4).
 
 ## Wartet auf Server
+* Nachricht 015 (Ordner für Beispielstapel, `EXAMPLES_DIR`): von Lucas mit der Stapeldatei weiterzugeben.
 * Nachrichten 012 (Sync/Medien), 013 (Google-Secrets, Redirect-URI) und 014 (Release v0.2.0): von Lucas weiterzugeben.
 * Wiederherstellungstest der Sicherung (offen).
 * Sicherung außer Haus (restic): zurückgestellt.
+* Nachricht 016 (Konnektor für Claude, Proxy-Pfade und Migration `0005_konnektor`): vor dem nächsten Release von Lucas weiterzugeben.
 
 ## Offene Fragen
 * Lucas: F1-Inventur lokal ausführen und Ausgabe schicken; Sicherung außer Haus vor M7 (Vorschlag nein); Tag `Anki-Import::Prüfen` für unbekannte Typen; Zeitpunkt Apple-Entwicklerkonto (spätestens M9).

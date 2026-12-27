@@ -6,6 +6,7 @@ import { failureText } from '../account/errors';
 import { navigateTo } from '../account/navigation';
 import { useReauth } from '../account/reauth';
 import { useAccountContext } from '../account/useAccount';
+import { usePageTitle } from '../pageTitle';
 import type { ConnectRequestView, Right } from './api';
 import { clearConnectRequest, connectRequest } from './pending';
 import { rightKey } from './RightsText';
@@ -20,6 +21,7 @@ export function ConnectPage() {
 
 function Consent({ accountId }: { accountId: string | null }) {
   const { t } = useTranslation();
+  usePageTitle(t('connector.connect.title'));
   const { state, api } = useAccountContext();
   // Read once: approving clears the stored request while the page is still visible.
   const [params] = useState(connectRequest);

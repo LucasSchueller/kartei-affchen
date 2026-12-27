@@ -1,4 +1,4 @@
-/** Rights a connection can have (ADR 0026 section 2). */
+/** Rights a connection can have (ADR 0029 section 2). */
 export const CONNECTOR_SCOPES = ['cards:read', 'cards:propose'] as const;
 export type ConnectorScope = (typeof CONNECTOR_SCOPES)[number];
 

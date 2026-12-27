@@ -1,6 +1,7 @@
 {
   "app": {
     "title": "Kartei-Äffchen",
+    "pageTitle": "{{page}} | {{app}}",
     "subtitle": "Karteikarten lernen, auch ohne Netz."
   },
   "update": {
@@ -36,7 +37,8 @@
     "retry": "Erneut versuchen"
   },
   "route": {
-    "notFound": "Diese Seite gibt es nicht."
+    "notFound": "Diese Seite gibt es nicht.",
+    "notFoundTitle": "Seite nicht gefunden"
   },
   "errors": {
     "not_found": {
@@ -161,6 +163,7 @@
     },
     "startFirst": "Ersten Stapel anlegen",
     "importFirst": "Aus Anki oder Datei importieren",
+    "importFirstOrExample": "Datei oder Beispielstapel importieren",
     "emptyHint": "Ein Stapel sammelt Karten zu einem Thema. Danach fügst du Karten hinzu und lernst los.",
     "newWaiting_one": "{{count}} neue Karte wartet",
     "newWaiting_other": "{{count}} neue Karten warten",
@@ -352,7 +355,12 @@
     "streak": "{{count}} in Folge gewusst",
     "bestStreak": "Deine beste Serie: {{count}} in Folge",
     "stoppedTitle": "Bis zum nächsten Mal",
-    "stoppedBody": "Deine Karten warten hier auf dich."
+    "stoppedBody": "Deine Karten warten hier auf dich.",
+    "cheer": {
+      "good": "Stark!",
+      "big": "Wahnsinn!",
+      "huge": "Unglaublich!"
+    }
   },
   "cardTypes": {
     "basic": {
@@ -1027,7 +1035,7 @@
       "letters": "Aa"
     },
     "motion": "Animationen",
-    "motionHint": "Bewegung beim Lernen und Konfetti am Ende",
+    "motionHint": "Übergänge, Bewegung beim Lernen und Konfetti",
     "back": "Zurück zu den Einstellungen",
     "saveError": "Die Einstellung konnte nicht gespeichert werden.",
     "group": {
@@ -1041,7 +1049,7 @@
     "version": "Kartei-Äffchen, Version {{version}}",
     "appearance": {
       "title": "Aussehen",
-      "rowHint": "Hell oder dunkel, Schriftgröße, Animationen",
+      "rowHint": "Hell oder dunkel, Schriftgröße, Animationen, Belohnungen",
       "intro": "Gilt nur auf diesem Gerät. So kann das iPad anders aussehen als der Laptop."
     },
     "studyDay": {
@@ -1254,8 +1262,15 @@
     }
   },
   "mascot": {
+    "poke": "Äffchen anstupsen",
     "show": "Äffchen anzeigen",
-    "hint": "Begleitet dich auf der Startseite und beim Lernen"
+    "hint": "Begleitet dich auf der Startseite und beim Lernen",
+    "says": {
+      "swing": "Huiii!",
+      "curious": "Was lernst du heute?",
+      "proud": "Du machst das gut!",
+      "banana": "Banane gefällig?"
+    }
   },
   "theme": {
     "title": "Hell oder dunkel",
@@ -1420,6 +1435,22 @@
       "short": "Glossar"
     }
   },
+  "highlight": {
+    "button": "Farbig markieren",
+    "short": "Markieren",
+    "title": "Farbe der Markierung",
+    "remove": "Markierung entfernen",
+    "hint": "Erst den Text auswählen, dann eine Farbe antippen.",
+    "color": {
+      "gelb": "Gelb",
+      "orange": "Orange",
+      "rot": "Rot",
+      "rosa": "Rosa",
+      "lila": "Lila",
+      "blau": "Blau",
+      "gruen": "Grün"
+    }
+  },
   "admin": {
     "title": "Verwaltung",
     "invitations": {
@@ -1556,13 +1587,50 @@
       "notes": "Notizen",
       "cards": "Karten",
       "logs": "Bewertungen",
-      "media": "Medien"
+      "media": "Medien",
+      "sources": "Quellen",
+      "glossaryEntries": "Glossareinträge"
     },
     "space": "Platzbedarf: etwa {{size}} MB",
     "options": "Optionen",
     "option": {
       "parent": "Alles unter dem Elternstapel „Anki-Import“ ablegen",
       "keepLocal": "Lokale Änderungen behalten"
+    },
+    "target": {
+      "title": "Wohin mit den Karten?",
+      "add": "Hinzufügen",
+      "addHint": "Neue Karten kommen dazu, vorhandene werden aktualisiert. Es wird nichts entfernt.",
+      "replace": "Einen Stapel überschreiben",
+      "replaceHint": "Der gewählte Stapel enthält danach genau das, was in der Datei steht. Bei wiedererkannten Karten bleibt der Lernstand.",
+      "deck": "Welcher Stapel?",
+      "choose": "Bitte wählen",
+      "counting": "Unterschiede werden gezählt …",
+      "failed": "Die Unterschiede konnten nicht gezählt werden. Bitte noch einmal versuchen.",
+      "kept_one": "{{count}} Notiz wird wiedererkannt und behält ihren Lernstand.",
+      "kept_other": "{{count}} Notizen werden wiedererkannt und behalten ihren Lernstand.",
+      "created_one": "{{count}} Notiz ist neu.",
+      "created_other": "{{count}} Notizen sind neu.",
+      "moved_one": "{{count}} davon kommt aus einem anderen Stapel hierher.",
+      "moved_other": "{{count}} davon kommen aus anderen Stapeln hierher.",
+      "restored_one": "{{count}} davon war gelöscht und kommt zurück.",
+      "restored_other": "{{count}} davon waren gelöscht und kommen zurück.",
+      "removed_one": "{{count}} Notiz fehlt in der Datei und wird aus dem Stapel entfernt.",
+      "removed_other": "{{count}} Notizen fehlen in der Datei und werden aus dem Stapel entfernt.",
+      "nothingRemoved": "Es wird nichts entfernt.",
+      "noMatch": "Keine Notiz wird wiedererkannt. Der Lernstand dieses Stapels geht dadurch verloren.",
+      "settings": "Welche Einstellungen soll der Stapel haben?",
+      "settingsDiffer": "Stapel und Datei unterscheiden sich hier: {{list}}.",
+      "difference": {
+        "name": "Name",
+        "color": "Farbe",
+        "icon": "Symbol",
+        "description": "Beschreibung",
+        "study": "Lerneinstellungen"
+      },
+      "settingsKeep": "Bisherige behalten",
+      "settingsFile": "Neue aus der Datei übernehmen",
+      "start": "Stapel überschreiben"
     },
     "start": "Importieren",
     "startRestore": "Wiederherstellen",
@@ -1598,6 +1666,9 @@
       "notesUpdated": "Notizen aktualisiert",
       "notesUnchanged": "Notizen unverändert",
       "notesConflicts": "Notizen mit Konflikt, lokale Fassung behalten",
+      "notesRestored": "Notizen zurückgeholt",
+      "notesMoved": "Notizen in den Stapel verschoben",
+      "notesRemoved": "Notizen entfernt, nicht in der Datei",
       "notesSkippedDeleted": "Notizen übersprungen, lokal gelöscht",
       "notesSkippedInvalid": "Notizen übersprungen, ungültig",
       "notesSkippedDeckDeleted": "Notizen übersprungen, Stapel gelöscht",
@@ -1609,6 +1680,7 @@
       "logsDiscarded": "Bewertungen verworfen",
       "decksCreated": "Stapel neu",
       "decksUpdated": "Stapel aktualisiert",
+      "decksRemoved": "Unterstapel entfernt, nicht in der Datei",
       "glossariesCreated": "Glossare neu",
       "glossariesUpdated": "Glossare aktualisiert",
       "glossaryEntriesCreated": "Glossareinträge neu",
@@ -1651,8 +1723,8 @@
       "mediaSvg_other": "{{count}} SVG-Grafiken werden nicht übernommen",
       "stateWithoutHistory_one": "{{count}} Karte hat einen Lernstand ohne Verlauf und startet neu",
       "stateWithoutHistory_other": "{{count}} Karten haben einen Lernstand ohne Verlauf und starten neu",
-      "formattingSimplified_one": "{{count}} Hervorhebung (Farbe oder Unterstreichung) geht verloren, der Text bleibt",
-      "formattingSimplified_other": "{{count}} Hervorhebungen (Farben oder Unterstreichungen) gehen verloren, der Text bleibt",
+      "formattingSimplified_one": "{{count}} Hervorhebung (Schriftfarbe oder Unterstreichung) geht verloren, der Text bleibt",
+      "formattingSimplified_other": "{{count}} Hervorhebungen (Schriftfarben oder Unterstreichungen) gehen verloren, der Text bleibt",
       "mediaDiscarded_one": "{{count}} Medium wird verworfen",
       "mediaDiscarded_other": "{{count}} Medien werden verworfen",
       "unsupportedContent_one": "{{count}} Eintrag wird nicht unterstützt und ausgelassen",
@@ -1666,6 +1738,13 @@
       "hint": "Aus Anki (.apkg, .colpkg, CrowdAnki-ZIP) oder aus einem Lernpaket.",
       "open": "Datei importieren",
       "last": "Letzter Import am {{date}}"
+    },
+    "examples": {
+      "title": "Beispielstapel",
+      "hint": "Zum Ausprobieren. Es wird erst etwas gespeichert, wenn du den Import startest.",
+      "open": "„{{name}}“ importieren",
+      "loading": "Wird geladen …",
+      "failed": "Der Beispielstapel konnte nicht geladen werden. Bitte noch einmal versuchen."
     },
     "export": {
       "title": "Stapel weitergeben",
@@ -2379,6 +2458,83 @@
     "glossary": "Glossar",
     "sources": "Quellen",
     "links": "Kartennetz"
+  },
+  "rewards": {
+    "title": "Deine Sammlung",
+    "back": "Zurück zu den Stapeln",
+    "open": "Sammlung ansehen",
+    "error": "Die Sammlung konnte nicht geladen werden. Deine Karten sind davon nicht betroffen.",
+    "show": "Belohnungen anzeigen",
+    "showHint": "Bananen, Level und Abzeichen fürs Lernen",
+    "today_one": "{{count}} Banane heute",
+    "today_other": "{{count}} Bananen heute",
+    "bananaWord_one": "Banane",
+    "bananaWord_other": "Bananen",
+    "level": "Level {{level}}",
+    "levelProgress": "Fortschritt bis zum nächsten Level",
+    "levelNext_one": "Noch {{count}} Banane bis zum nächsten Level",
+    "levelNext_other": "Noch {{count}} Bananen bis zum nächsten Level",
+    "levelMax": "Höchstes Level erreicht",
+    "levelUp": "Neues Level!",
+    "levelName": {
+      "1": "Wolkenhüpfer",
+      "2": "Astkletterer",
+      "3": "Lianenschwinger",
+      "4": "Bananenfinder",
+      "5": "Baumturner",
+      "6": "Wipfelstürmer",
+      "7": "Dschungelkenner",
+      "8": "Pfadfinder",
+      "9": "Bananenmeister",
+      "10": "Wolkenreiter",
+      "11": "Dschungellegende",
+      "12": "Oberäffchen"
+    },
+    "badges": "Abzeichen",
+    "stars": "{{stars}} von {{max}} Sternen",
+    "nextStar": "Nächster Stern bei {{goal}}",
+    "newStar": "Neuer Stern, {{stars}} von {{max}}",
+    "badge": {
+      "days": {
+        "name": "Dabeigewesen",
+        "text_one": "{{count}} Lerntag insgesamt",
+        "text_other": "{{count}} Lerntage insgesamt"
+      },
+      "answers": {
+        "name": "Fleißige Pfoten",
+        "text_one": "{{count}} Karte beantwortet",
+        "text_other": "{{count}} Karten beantwortet"
+      },
+      "run": {
+        "name": "Guter Lauf",
+        "text_one": "Bestwert {{count}} in Folge gewusst",
+        "text_other": "Bestwert {{count}} in Folge gewusst"
+      },
+      "recovered": {
+        "name": "Drangeblieben",
+        "text_one": "{{count}} Karte erst nicht, dann doch gewusst",
+        "text_other": "{{count}} Karten erst nicht, dann doch gewusst"
+      },
+      "consolidated": {
+        "name": "Fest verwurzelt",
+        "text_one": "{{count}} Karte sitzt über Wochen",
+        "text_other": "{{count}} Karten sitzen über Wochen"
+      },
+      "comeback": {
+        "name": "Wieder da",
+        "text_one": "{{count}} Mal nach einer Pause zurück",
+        "text_other": "{{count}} Mal nach einer Pause zurück"
+      }
+    },
+    "week": {
+      "title": "Die letzten sieben Tage",
+      "active": "{{day}}, gelernt",
+      "free": "{{day}}, frei",
+      "count_zero": "Pausen sind völlig in Ordnung.",
+      "count_one": "An {{count}} Tag gelernt. Pausen gehören dazu.",
+      "count_other": "An {{count}} Tagen gelernt. Pausen gehören dazu."
+    },
+    "explain": "Für jede gewusste Karte gibt es eine Banane. Bananen, Level und Abzeichen verfallen nie. Aus Anki übernommene Antworten zählen nicht mit."
   },
   "connector": {
     "rights": {

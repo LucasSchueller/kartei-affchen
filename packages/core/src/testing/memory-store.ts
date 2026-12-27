@@ -692,6 +692,21 @@ export function createMemoryStore(
         const want = new Set(cardIds);
         return Promise.resolve([...logs.values()].filter((l) => want.has(l.cardId)));
       },
+      listNotesByDecks: (deckIds) =>
+        Promise.resolve(live(notes).filter((n) => deckIds.includes(n.deckId))),
+      softDeleteNotes: (noteIds) => {
+        const want = new Set(noteIds);
+        const t = now();
+        for (const n of live(notes))
+          if (want.has(n.id)) put('notes', notes, n.id, { ...n, deletedAt: t, updatedAt: t });
+        for (const c of live(cards))
+          if (want.has(c.noteId)) put('cards', cards, c.id, { ...c, deletedAt: t, updatedAt: t });
+        for (const l of live(links))
+          if (want.has(l.fromNoteId))
+            put('links', links, l.id, { ...l, deletedAt: t, updatedAt: t });
+        changed();
+        return Promise.resolve();
+      },
       commit: (batch) => {
         let parsed;
         try {

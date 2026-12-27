@@ -4,6 +4,7 @@ import { BackLink } from '../settings/BackLink';
 import { renderMarkdown } from '@kartei/content';
 import { isOutage, type LegalPage as LegalKey } from '../account/api';
 import { useAccountContext } from '../account/useAccount';
+import { usePageTitle } from '../pageTitle';
 
 /** Texts fetched in this session; the page keeps showing them when the network drops. */
 const cache = new Map<LegalKey, string | null>();
@@ -23,6 +24,7 @@ type Loaded =
  */
 export function LegalPage({ page }: { page: LegalKey }) {
   const { t } = useTranslation();
+  usePageTitle(t(`legal.${page}`));
   const { api } = useAccountContext();
   const [loaded, setLoaded] = useState<Loaded>(() =>
     cache.has(page) ? { status: 'done', markdown: cache.get(page) ?? null } : { status: 'loading' },
