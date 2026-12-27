@@ -159,7 +159,7 @@ Modale Dialoge liegen in `ModalScrim` (`apps/web/src/a11y/ModalScrim.tsx`): abge
 Der Editor sieht aus wie die Karte beim Lernen (ADR 0034). Oben stehen nur Schließen, Kartentyp und „Speichern“, unten eine ruhige Zeile „Mehr“.
 
 * **Texte** kommen aus `CardText` (`card-types/writing/`): in Ruhe der fertige Text, beim Schreiben der Quelltext mit blassen Zeichen. Größen `question`, `answer`, `strong` und `small`, `plain` für Texte ohne Formatierung. Kein Rahmen, keine sichtbare Beschriftung, der Name steht als Platzhalter im leeren Feld und im `aria-label`.
-* **Werkzeuge** erscheinen erst beim Schreiben, an der Stelle von „Mehr“. Sie sind nur Symbole, der volle Name steht im `aria-label` und als Hinweis beim Darüberfahren. Auf dem Handy bleiben sie über der Bildschirmtastatur.
+* **Werkzeuge** erscheinen erst beim Schreiben, an der Stelle von „Mehr“. Sie sind nur Symbole, der volle Name steht im `aria-label` und als Hinweis beim Darüberfahren. Auf dem Handy bleiben sie über der Bildschirmtastatur. Mit der Tastatur führt Alt+F10 vom Text zu ihnen und Esc zurück, Strg+B macht fett.
 * **Zeilen** (Antworten, Schritte, Paare, Merkmale) kommen aus `RowList`. Verschieben und Löschen zeigt nur die Zeile, an der gerade gearbeitet wird.
 * **„Mehr“** öffnet ein Blatt (`a11y/Sheet.tsx`, auf dem Handy von unten): zuerst die Optionen des Kartentyps (`EditorOptions`), dann Tags und Ebene, Zusatzinfo, Belege und Verknüpfungen als zugeklappte Zeilen, zuletzt Kartenzahl und Vorschau. Die Zeile „Mehr“ nennt, was eingetragen ist.
 * Nach dem Speichern geht es dorthin zurück, wo der Editor geöffnet wurde. Vorher fragt jeder andere Weg nach, wenn etwas ungespeichert ist (`LeaveQuestion`).

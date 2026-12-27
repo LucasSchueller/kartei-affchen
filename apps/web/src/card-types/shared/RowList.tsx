@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FieldIssue } from '@kartei/card-types';
 import { Icon } from '@kartei/ui';
@@ -47,6 +47,9 @@ export function RowList<R extends { id: string }>({
 }: RowListProps<R>) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<string | null>(null);
+  // A row opens after the click, not while the button is pressed: the one that closes above it
+  // would pull the clicked place away, and the click would get lost.
+  const pressed = useRef(false);
   function move(index: number, by: -1 | 1) {
     const next = [...rows];
     [next[index], next[index + by]] = [next[index + by] as R, next[index] as R];
@@ -63,7 +66,22 @@ export function RowList<R extends { id: string }>({
           <div
             key={row.id}
             data-testid={rowTestId}
-            onFocusCapture={() => setOpen(row.id)}
+            onPointerDownCapture={() => {
+              pressed.current = true;
+            }}
+            onPointerCancel={() => {
+              pressed.current = false;
+            }}
+            onClick={() => {
+              pressed.current = false;
+              setOpen(row.id);
+            }}
+            onKeyDownCapture={() => {
+              pressed.current = false;
+            }}
+            onFocusCapture={() => {
+              if (!pressed.current) setOpen(row.id);
+            }}
             className="flex gap-4"
           >
             {lead?.(row, index, patch)}

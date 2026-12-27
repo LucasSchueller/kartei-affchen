@@ -190,3 +190,17 @@ test('source: create it, cite it in a card and see the evidence after revealing'
   await expect(inline).toHaveAttribute('title', /Lehrbuch Anatomie/);
   expect(errors).toEqual([]);
 });
+
+test('the right answer can be ticked while another option is being written', async ({ page }) => {
+  const deckId = await createDeck(page, 'Fragen');
+  await openNewNote(page, deckId, 'Auswahl');
+  // The first row closes and gets lower as soon as the second one is used.
+  await page.getByLabel('Text der Option 1').fill('Blüte');
+  const second = page.getByRole('checkbox', { name: 'richtig 2' });
+  const box = (await second.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  await expect(second).toBeChecked();
+});

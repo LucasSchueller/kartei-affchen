@@ -100,7 +100,7 @@ function NoteForm({ deckId, origin, note, firstType }: FormProps) {
     annotation: note?.annotation ?? '',
     refs: [...(note?.sources ?? [])],
   }));
-  const [startDetails] = useState(details);
+  const startDetails = useRef(details);
   const { tags, tier, extra, annotation, refs } = details;
   const [links, setLinks] = useState<LinkDraft[]>([]);
   const startLinks = useRef<LinkDraft[]>([]);
@@ -289,6 +289,11 @@ function NoteForm({ deckId, origin, note, firstType }: FormProps) {
         // Keep what was written: a retry must not create these links a second time.
         setLinks(drafts);
         setStoredLinkIds(stored);
+        // Only the links are still missing; everything else is safe by now.
+        start.current = fields;
+        startDetails.current = details;
+        startLinks.current = drafts.filter((d) => d.id && stored.includes(d.id));
+        others.current.clear();
         setLinkError(toKarteiError(err));
         return;
       }
@@ -312,7 +317,7 @@ function NoteForm({ deckId, origin, note, firstType }: FormProps) {
     const now = [fields, details, links, ...[...others.current.values()].map((o) => o.fields)];
     const then = [
       start.current,
-      startDetails,
+      startDetails.current,
       startLinks.current,
       ...[...others.current.values()].map((o) => o.start),
     ];
