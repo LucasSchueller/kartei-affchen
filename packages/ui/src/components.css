@@ -803,8 +803,9 @@
     color: var(--ka-on-primary);
   }
 
-  /* With large text the buttons wrap to a new row instead of breaking inside a word. */
-  .ka-dock .ka-btn {
+  /* With large text the main buttons never break inside a word. */
+  .ka-dock .ka-btn,
+  button[type='submit'].ka-btn {
     overflow-wrap: break-word;
   }
   /* Study focus mode: action dock fixed at the bottom, inside the safe area */
