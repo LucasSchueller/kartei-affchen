@@ -85,6 +85,14 @@ async function renderSection(store: KarteiStore, runExport: ExportRunner, shareE
 }
 
 describe('BackupSection', () => {
+  it('says how many images are missing because this device has not loaded them yet', async () => {
+    const runExport: ExportRunner = () =>
+      Promise.resolve({ blob: new Blob(['PK']), counts: { ...COUNTS, missingMedia: 2 } });
+    await renderSection(createMemoryStore(), runExport, env());
+    await userEvent.click(await screen.findByRole('button', { name: 'Jetzt sichern' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('2 Bilder fehlen in der Sicherung');
+  });
+
   it('"Jetzt sichern" writes a full backup, hands it over and records the time', async () => {
     const store = createMemoryStore();
     const blob = new Blob(['PK']);
