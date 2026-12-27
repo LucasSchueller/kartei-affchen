@@ -1744,6 +1744,8 @@
     "ready": "Die Sicherungsdatei ist fertig.",
     "save": "Datei sichern",
     "done": "Sicherung erstellt.",
+    "missingMedia_one": "{{count}} Bild fehlt in der Sicherung, weil es noch nicht auf diesem Gerät geladen ist. Öffne die App mit Internet, warte den Abgleich ab und sichere dann noch einmal.",
+    "missingMedia_other": "{{count}} Bilder fehlen in der Sicherung, weil sie noch nicht auf diesem Gerät geladen sind. Öffne die App mit Internet, warte den Abgleich ab und sichere dann noch einmal.",
     "failed": "Die Sicherung ist fehlgeschlagen. Bitte noch einmal versuchen.",
     "reminder": {
       "text": "Seit der letzten Sicherung hast du gelernt. Sichere deine Daten, damit nichts verloren geht.",

@@ -45,8 +45,10 @@ pnpm build
 if [ "$docker_check" -eq 1 ]; then
   step "smoke test (Docker image, includes e2e)"
   scripts/smoke.sh
+  step "restore drill (backup, loss, restore, sync)"
+  scripts/restore-drill.sh
   echo
-  echo "verify: alles grün, Smoke-Test gelaufen."
+  echo "verify: alles grün, Smoke-Test und Wiederherstellungs-Übung gelaufen."
 else
   step "e2e (vite preview)"
   pnpm test:e2e
