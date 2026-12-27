@@ -1,9 +1,12 @@
 import { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  hitTest,
   imageOcclusionType,
   initialEditorState,
   ioEditorReducer,
+  subItemIdOf,
+  subItemsOf,
   type IoEditorState,
   type IoFields,
 } from '@kartei/card-types';
@@ -14,6 +17,7 @@ import { useMediaUrls } from '../../media/urls';
 import type { EditorProps } from '../types';
 import { EditorOptions } from '../writing/EditorOptions';
 import { IoCanvas } from './editor/IoCanvas';
+import { useFoundFields } from './editor/useFoundFields';
 import { IoReview } from './IoReview';
 
 const TOOLS: ReadonlyArray<{ tool: IoEditorState['tool']; icon: IconName; key: string }> = [
@@ -138,6 +142,20 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
   }) => {
     for (const m of selectedMasks) dispatch({ type: 'setProps', id: m.id, props });
   };
+  const found = useFoundFields(state.fields, imageUrl, mask);
+  const ordering = state.tool === 'order';
+  const numbers = new Map(subItemsOf(state.fields).map((item, i) => [item.id, i + 1]));
+
+  // A tap means what lies there: a field, else a box of the picture that becomes one.
+  const onTap = ({ x, y }: { x: number; y: number }): void => {
+    const hit = hitTest(state.fields, x, y);
+    const field = hit === undefined ? found.fieldAt(x, y) : undefined;
+    if (field) dispatch({ type: 'addFields', fields: [field] });
+    else {
+      const ids = state.fields.masks.filter((m) => subItemIdOf(m) === hit).map((m) => m.id);
+      dispatch({ type: 'select', ids: ids.slice(0, 1), additive: multi });
+    }
+  };
   const previewCard = imageOcclusionType.generateCards(state.fields)[0];
   const modeChanged = initial.current.existing && state.fields.mode !== initial.current.mode;
 
@@ -192,6 +210,12 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
                 {iconButton('ungroup', 'ungroup', () => dispatch({ type: 'ungroup' }), {
                   disabled: !canUngroup,
                 })}
+                {iconButton(
+                  'order',
+                  'listOrdered',
+                  () => dispatch({ type: 'setTool', tool: ordering ? 'select' : 'order' }),
+                  { disabled: numbers.size < 2, pressed: ordering },
+                )}
                 {iconButton('delete', 'trash', () => dispatch({ type: 'delete' }), {
                   disabled: state.selected.length === 0,
                 })}
@@ -248,8 +272,67 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
               </div>
             </div>
           ) : (
-            <div className="flex flex-col gap-4 md:flex-row md:items-start">
-              <div className="min-w-0 flex-1">
+            <div className="io-desk">
+              {/* Above the picture on a phone, so the text stands close to the tapped field. */}
+              <div className="io-desk__text">
+                {mask && !ordering ? (
+                  <>
+                    <label htmlFor={`${id}-answer`} className="font-medium">
+                      {t('cardTypes.image-occlusion.answer')}
+                    </label>
+                    <textarea
+                      id={`${id}-answer`}
+                      rows={1}
+                      className="ka-input io-desk__answer"
+                      value={mask.answer ?? ''}
+                      onChange={(e) =>
+                        dispatch({
+                          type: 'setProps',
+                          id: mask.id,
+                          props: { answer: e.target.value },
+                        })
+                      }
+                    />
+                    {found.lines.length > 1 && (
+                      <button
+                        type="button"
+                        className="ka-add-row"
+                        onClick={() => dispatch({ type: 'split', id: mask.id, boxes: found.lines })}
+                      >
+                        <Icon name="list" size={20} />
+                        {t('cardTypes.image-occlusion.splitLines', { count: found.lines.length })}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <p className="text-secondary">
+                      {t(
+                        ordering
+                          ? 'cardTypes.image-occlusion.orderHint'
+                          : found.free.length > 0
+                            ? 'cardTypes.image-occlusion.tapBox'
+                            : 'cardTypes.image-occlusion.pickField',
+                      )}
+                    </p>
+                    {!ordering && found.free.length > 1 && (
+                      <button
+                        type="button"
+                        className="ka-btn ka-btn--secondary self-start"
+                        onClick={() => dispatch({ type: 'addFields', fields: found.free })}
+                      >
+                        {t(
+                          state.fields.masks.length === 0
+                            ? 'cardTypes.image-occlusion.coverAll'
+                            : 'cardTypes.image-occlusion.coverRest',
+                          { count: found.free.length },
+                        )}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+              <div className="io-desk__picture">
                 <IoCanvas
                   imageUrl={imageUrl}
                   image={state.fields.image}
@@ -261,6 +344,10 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
                   defaultColor={styleDefaults?.color}
                   defaultOpacity={styleDefaults?.opacity}
                   label={t('cardTypes.image-occlusion.canvas')}
+                  foundColors={found.colors}
+                  order={{ numbers, placed: state.placed }}
+                  onTap={onTap}
+                  onPlace={(subItemId) => dispatch({ type: 'placeNext', id: subItemId })}
                   onDraw={(shape, box) => dispatch({ type: 'addShape', shape, box })}
                   onSelect={(ids, additive) => dispatch({ type: 'select', ids, additive })}
                   onTransform={(maskId, box, points) =>
@@ -280,24 +367,9 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
                   </p>
                 ) : null}
               </div>
-              <div className="flex flex-col gap-3 md:w-72">
-                {mask ? (
+              <div className="io-desk__more">
+                {mask && !ordering ? (
                   <>
-                    <label htmlFor={`${id}-answer`} className="font-medium">
-                      {t('cardTypes.image-occlusion.answer')}
-                    </label>
-                    <input
-                      id={`${id}-answer`}
-                      className="ka-input"
-                      value={mask.answer ?? ''}
-                      onChange={(e) =>
-                        dispatch({
-                          type: 'setProps',
-                          id: mask.id,
-                          props: { answer: e.target.value },
-                        })
-                      }
-                    />
                     <label htmlFor={`${id}-hint`} className="font-medium">
                       {t('cardTypes.image-occlusion.hint')}
                     </label>
@@ -314,9 +386,7 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
                       }
                     />
                   </>
-                ) : (
-                  <p className="text-secondary">{t('cardTypes.image-occlusion.pickField')}</p>
-                )}
+                ) : null}
                 {firstSelected ? (
                   <fieldset className="flex flex-col gap-2">
                     <legend className="font-medium">{t('cardTypes.image-occlusion.look')}</legend>
@@ -324,7 +394,12 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
                     <input
                       id={`${id}-color`}
                       type="color"
-                      value={firstSelected.color ?? styleDefaults?.color ?? DEFAULT_COLOR}
+                      value={
+                        firstSelected.color ??
+                        styleDefaults?.color ??
+                        found.colors.get(firstSelected.id) ??
+                        DEFAULT_COLOR
+                      }
                       onChange={(e) => setSelectedProps({ color: e.target.value })}
                     />
                     <label htmlFor={`${id}-opacity`}>

@@ -550,6 +550,12 @@
         "restart": "Neu starten"
       },
       "pickField": "Wähle ein Feld, um die Antwort einzutragen.",
+      "tapBox": "Tippe auf einen Kasten im Bild, um ihn zu verdecken.",
+      "coverAll": "Alle {{count}} Kästen verdecken",
+      "coverRest": "Die übrigen {{count}} Kästen verdecken",
+      "splitLines": "In {{count}} Zeilen teilen",
+      "order": "Reihenfolge ändern",
+      "orderHint": "Tippe die Felder in der Reihenfolge an, in der sie aufgedeckt werden.",
       "answer": "Antwort",
       "hint": "Hinweis",
       "mode": {
