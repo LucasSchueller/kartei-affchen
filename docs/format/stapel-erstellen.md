@@ -1,6 +1,6 @@
 # Stapel erstellen · Anleitung für Agenten
 
-Fassung 1.0 · 27.12.2026 · gilt für Format `lernpaket` Version 1 und alle Kartentypen in Version 1
+Fassung 1.1 · 27.12.2026 · gilt für App-Version 0.3.0, Format `lernpaket` Version 1 und alle Kartentypen in Version 1
 
 Diese Anleitung richtet sich an Agenten, die Lernstapel für Kartei-Äffchen erzeugen. Sie reicht ohne Zugriff auf das Repo aus. Einzelheiten zum Import stehen in [lernpaket.md](lernpaket.md), das maschinenlesbare Schema in [lernpaket-v1.schema.json](lernpaket-v1.schema.json).
 
@@ -10,7 +10,7 @@ Diese Anleitung richtet sich an Agenten, die Lernstapel für Kartei-Äffchen erz
 2. Du beschreibst Stapel und Notizen. Karten, Karten-IDs und Lernstand erzeugt die App selbst.
 3. Jede Notiz bekommt eine sprechende ID, die du nie wieder änderst. An ihr hängt der Lernstand.
 4. Vor der Abgabe läuft das Skript aus Abschnitt 11. Fehler behebst du, Warnungen prüfst du einzeln.
-5. Der Mensch importiert die Datei in der App unter Daten, „Datei importieren“. Eine Schnittstelle zum direkten Hochladen gibt es nicht.
+5. Der Mensch importiert die Datei in der App unter Einstellungen, Import und Export, „Datei importieren“. Eine Schnittstelle zum direkten Hochladen gibt es nicht.
 
 Ist beim Auftrag etwas unklar, kläre vorher Thema und Umfang, erlaubte Quellen und die App-Version (Abschnitt 3).
 
@@ -58,10 +58,11 @@ Beide Dateien sind UTF-8 und liegen direkt auf der obersten Ebene des ZIP, nicht
 | --- | --- |
 | Kartentypen `basic`, `cloze`, `choice`, `image-occlusion`, `free-text`, `explain` | 0.2.0 |
 | Glossar, Verknüpfungen, Quellen, Bilder, Lerneinstellungen im Paket | 0.2.0 |
-| Kartentypen `sequence`, `table`, `mnemonic`, `match` | nach 0.2.0 (nächster Release) |
-| CSV-Import | nach 0.2.0 (nächster Release) |
+| Kartentypen `sequence`, `table`, `mnemonic`, `match` | 0.3.0 |
+| Symbole aus den Paketen wie `hi:lungs`, Einstellung `buryRelated` | 0.3.0 |
+| Kartenbrowser, CSV-Import | 0.3.0 |
 
-Die laufende Version steht unter `https://kartei.amoplex.de/gesund` im Feld `version`. Meldet sie noch `0.2.0`, verwende die vier neuen Typen nicht. Die App nimmt solche Notizen zwar an, legt aber keine Karten dafür an. Nach dem Update muss dieselbe Datei dann noch einmal importiert werden.
+Die laufende Version steht unter `https://kartei.amoplex.de/gesund` im Feld `version`. Seit dem 27.12.2026 ist das 0.3.0, damit steht alles aus dieser Anleitung zur Verfügung. Nur wenn der Empfänger eine ältere App nutzt, etwa ein Gerät ohne Update, gilt die Tabelle. Version 0.2.0 nimmt Notizen der vier neueren Typen an, legt aber keine Karten dafür an. Nach dem Update muss dieselbe Datei noch einmal importiert werden.
 
 ## 4. Aufbau von `content.json`
 
@@ -93,8 +94,23 @@ Alle Listen sind optional. Verweise nutzen immer die IDs aus derselben Datei.
 
 * `parentId` verschachtelt, fehlend oder `null` heißt oberste Ebene. Der Elternstapel muss in der Datei stehen, Kreise sind verboten. Beides macht sonst die ganze Datei ungültig.
 * Die Reihenfolge in der Liste ist die Reihenfolge in der App. Dasselbe gilt für Notizen. Lass `position` weg.
-* `color` ist ein Hexwert wie `#2F855A`, `icon` ein einzelnes Emoji.
+* `color` ist ein Hexwert wie `#2F855A`, `icon` ein Symbol aus der App oder ein einzelnes Emoji (siehe unten).
 * `description` wird gespeichert, in der App derzeit aber nicht angezeigt.
+
+### Symbole für Stapel
+
+Ein Symbol der App heißt `Paket:Name`. Es gibt `hi` (Health Icons, Medizin und Körper), `ph` (Phosphor, Allgemeines) und `fe` (Fluent Emoji, bunt), zusammen 3.878 Symbole. Diese Auswahl ist geprüft.
+
+| Thema | Symbole |
+| --- | --- |
+| Körper | `hi:heart-organ`, `hi:lungs`, `hi:neurology`, `hi:kidneys`, `hi:liver`, `hi:stomach`, `hi:intestine`, `hi:skeleton`, `hi:joints`, `hi:eye`, `hi:ear`, `hi:tooth` |
+| Medizin | `hi:cardiogram`, `hi:blood-pressure`, `hi:stethoscope`, `hi:syringe`, `hi:pill-1`, `hi:ambulance`, `hi:pediatrics`, `hi:pregnant`, `hi:poison`, `hi:burn`, `hi:virus`, `hi:mental-health` |
+| Lernen und Schule | `ph:book-open`, `ph:graduation-cap`, `ph:calculator`, `ph:function`, `ph:translate`, `ph:globe`, `ph:map-trifold`, `ph:music-notes`, `ph:palette`, `ph:lightbulb`, `ph:question` |
+| Natur und Technik | `ph:flask`, `ph:atom`, `ph:planet`, `ph:leaf`, `ph:tree`, `ph:paw-print`, `ph:lightning`, `ph:code`, `ph:cpu`, `ph:gear`, `ph:car` |
+| Recht und Wirtschaft | `ph:scales`, `ph:gavel`, `ph:bank`, `ph:currency-eur`, `ph:chart-line`, `ph:users`, `ph:shield`, `ph:warning` |
+| Bunt | `fe:brain`, `fe:books`, `fe:herb`, `fe:test-tube`, `fe:rocket`, `fe:trophy`, `fe:abacus`, `fe:classical-building`, `fe:monkey-face` |
+
+Weitere Namen stehen im [Symbolverzeichnis](https://raw.githubusercontent.com/LucasSchueller/kartei-affchen/main/packages/icons/data/index.json) unter `icons`, jeder Eintrag beginnt mit Paket und Name. Rate keine Namen, denn ein unbekannter zeigt nur das Standardsymbol. Bleibe innerhalb eines Stapelbaums möglichst bei einem Paket.
 
 ### Notizen
 
@@ -412,7 +428,7 @@ Dieses Beispiel zeigt alle drei zusammen.
     }
   ],
   "decks": [
-    { "id": "d-biologie", "name": "Biologie", "color": "#2F855A", "icon": "🌿" },
+    { "id": "d-biologie", "name": "Biologie", "color": "#2F855A", "icon": "ph:leaf" },
     { "id": "d-biologie-zelle", "parentId": "d-biologie", "name": "Zelle", "settings": { "newPerDay": 10, "autoLinkGlossary": "first" } }
   ],
   "notes": [
@@ -473,7 +489,7 @@ Einstellungen stehen entweder am Stapel in `settings` oder in einem Eintrag unte
 | `autoLinkGlossary` | **`off`**, `first`, `all` | Glossarbegriffe automatisch verlinken |
 | `glossaryIds` | Liste von UUIDs (**leer heißt alle**) | verwendete Glossare, Umrechnung in Abschnitt 6 |
 | `studyLinkedOnFail` | `true`, **`false`** | verknüpfte Karten in der Fehlerrunde mitlernen |
-| `buryRelated` | `true`, **`false`** | Karten derselben Notiz auf verschiedene Tage legen, wirkt nach 0.2.0 |
+| `buryRelated` | `true`, **`false`** | Karten derselben Notiz auf verschiedene Tage legen, wirkt ab 0.3.0 |
 | `timer` | **`null`** oder `{ "pomodoroWork": 50, "pomodoroBreak": 20 }` | Lern- und Pausenzeit in Minuten |
 
 Ein falscher Wert macht das ganze Paket ungültig. `dailyMinutes` und `fsrsParams` sind im Schema erlaubt, haben aber noch keine Wirkung.
@@ -519,7 +535,7 @@ Beim erneuten Import gilt normalerweise die Datei. Schaltet der Lernende „Loka
 | `name`, `color`, `icon`, `settings` am Stapel | werden ersetzt. Fehlt etwas in der neuen Datei, wird es auch lokal entfernt. |
 | Lernender hat die Notiz gelöscht | sie bleibt gelöscht |
 
-Soll eine Notiz verschwinden, lass sie im Paket, gib ihr den Tag `veraltet` und nenne sie bei der Übergabe. Ab der Version nach 0.2.0 findet man sie im Kartenbrowser mit `tag:veraltet` und kann sie dort gesammelt löschen.
+Soll eine Notiz verschwinden, lass sie im Paket, gib ihr den Tag `veraltet` und nenne sie bei der Übergabe. Der Lernende findet sie im Kartenbrowser („Alle Karten“) mit `tag:veraltet` und kann sie dort gesammelt löschen.
 
 ## 11. Bauen und prüfen
 
@@ -714,6 +730,12 @@ def main():
             cur = parents.get(cur)
         if not d.get("name") or cur is not None or d.get("parentId") not in decks | {None}:
             errors.append(f"Stapel {d.get('id')}: Name, Elternstapel oder Kreis prüfen")
+        icon = d.get("icon") or ""
+        if re.match(r"(hi|ph|fe):", icon):
+            if not re.fullmatch(r"(hi|ph|fe):[a-z0-9]+(-[a-z0-9]+)*", icon):
+                errors.append(f"Stapel {d.get('id')}: Symbol {icon} ungültig")
+        elif len(icon) > 8:
+            warnings.append(f"Stapel {d.get('id')}: Symbol {icon} erscheint als Text")
     shorts = {s.get("short") for s in content.get("sources", [])}
     for n in content.get("notes", []):
         check_note(n, decks, sources, shorts, notes, files)
@@ -737,7 +759,7 @@ if __name__ == "__main__":
     main()
 ```
 
-Das Skript prüft den Aufbau und die häufigsten Fehler, aber nicht jeden Wert der Lerneinstellungen und nicht den fachlichen Inhalt. Wer ein Werkzeug für JSON Schema hat, prüft zusätzlich `content.json` gegen `$defs.content` aus dem [Schema](https://raw.githubusercontent.com/LucasSchueller/kartei-affchen/dev/docs/format/lernpaket-v1.schema.json).
+Das Skript prüft den Aufbau und die häufigsten Fehler, aber nicht jeden Wert der Lerneinstellungen und nicht den fachlichen Inhalt. Wer ein Werkzeug für JSON Schema hat, prüft zusätzlich `content.json` gegen `$defs.content` aus dem [Schema](https://raw.githubusercontent.com/LucasSchueller/kartei-affchen/main/docs/format/lernpaket-v1.schema.json).
 
 Lehnt die App die Datei trotzdem ab, wurde nichts übernommen.
 
@@ -770,13 +792,14 @@ Liefere die Datei `.lernpaket`, die `CHANGELOG.md` und eine kurze Nachricht. Sie
 
 ## 14. Andere Wege
 
-* **CSV** (nach 0.2.0) reicht für einfache Frage-Antwort-Listen. Spalten sind `Vorderseite`, `Rückseite`, `Tags`, `Zusatzinfo`, `Ebene` und `ID`, höchstens 5 MB. Zellen sind reiner Text ohne Markdown.
+* **CSV** (ab 0.3.0) reicht für einfache Frage-Antwort-Listen. Spalten sind `Vorderseite`, `Rückseite`, `Tags`, `Zusatzinfo`, `Ebene` und `ID`, höchstens 5 MB. Zellen sind reiner Text ohne Markdown.
 * **Anki** (`.apkg`, `.colpkg`) importiert die App ebenfalls. Für neu erzeugte Stapel ist `.lernpaket` besser, weil Anki die meisten Kartentypen nicht kennt.
 
 ## 15. Änderungen an dieser Anleitung
 
 | Fassung | Datum | Änderung |
 | --- | --- | --- |
+| 1.1 | 27.12.2026 | Stand App 0.3.0, Stapelsymbole aus den Icon-Paketen, neuer Weg zum Import, Skript prüft Symbole |
 | 1.0 | 27.12.2026 | Erste Fassung für Format 1 mit zehn Kartentypen |
 
 Kommt ein Kartentyp, ein Feld oder eine Einstellung hinzu, steigt die zweite Zahl. Ändert sich das Format unverträglich, steigt die erste. Der Test `packages/format/src/stapelAnleitung.test.ts` prüft alle Beispiele gegen den echten Import und schlägt an, wenn ein Kartentyp fehlt.
