@@ -516,7 +516,8 @@
         "zoomReset": "Ganzes Bild",
         "openLarge": "Bild groß ansehen",
         "closeLarge": "Große Ansicht schließen",
-        "large": "Bild in groß"
+        "large": "Bild in groß",
+        "words": "Eingetragene Antworten"
       },
       "label": "Bildverdeckung",
       "loading": "Editor wird geladen …",

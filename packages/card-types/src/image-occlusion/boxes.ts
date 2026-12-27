@@ -1,4 +1,4 @@
-import type { Box } from './schema.js';
+import { maskContains, type Box, type Mask } from './schema.js';
 
 /** RGBA pixels of a picture, as `ImageData` has them. */
 export interface Pixels {
@@ -459,20 +459,50 @@ export interface Ground {
   writing: boolean;
 }
 
-/** The colour below a mask and whether writing stands on it. */
-export function groundOf({ data, width, height }: Pixels, box: Box): Ground | undefined {
+/** A plain box counts as a rectangle. */
+type Area = Box & Partial<Pick<Mask, 'shape' | 'points'>>;
+
+/** The colour below a mask and whether writing stands on it; only the shape itself counts. */
+export function groundOf({ data, width, height }: Pixels, box: Area): Ground | undefined {
   // A little inside: a mask often ends on the outline of its box, and that is no writing.
   const inset = Math.min(3, Math.floor(Math.min(box.w * width, box.h * height) / 6));
   const x0 = Math.max(0, Math.floor(box.x * width) + inset);
   const y0 = Math.max(0, Math.floor(box.y * height) + inset);
   const x1 = Math.min(width, Math.ceil((box.x + box.w) * width) - inset);
   const y1 = Math.min(height, Math.ceil((box.y + box.h) * height) - inset);
-  const total = (x1 - x0) * (y1 - y0);
   if (x1 <= x0 || y1 <= y0) return undefined;
+  const shape = box.shape ?? 'rect';
+  // Corners outside of an ellipse or a polygon are paper. The shape is drawn in like the box.
+  const shrink = 1 - (2 * (inset + 1)) / Math.min(box.w * width, box.h * height);
+  const middle = [box.x + box.w / 2, box.y + box.h / 2] as const;
+  const counts = (x: number, y: number): boolean => {
+    if (x < x0 || y < y0 || x >= x1 || y >= y1) return false;
+    if (shape === 'rect') return true;
+    if (shrink <= 0) return false;
+    return maskContains(
+      { ...box, id: '', shape },
+      middle[0] + ((x + 0.5) / width - middle[0]) / shrink,
+      middle[1] + ((y + 0.5) / height - middle[1]) / shrink,
+    );
+  };
+  const columns = x1 - x0;
+  const area = new Uint8Array(columns * (y1 - y0));
+  let total = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      if (!counts(x, y)) continue;
+      area[(y - y0) * columns + x - x0] = 1;
+      total++;
+    }
+  }
+  if (total === 0) return undefined;
+  const inArea = (x: number, y: number) =>
+    x >= x0 && x < x1 && y >= y0 && y < y1 && area[(y - y0) * columns + x - x0] === 1;
   const bins = new Map<number, [number, number, number, number]>();
   const at = (x: number, y: number, k: number) => data[(y * width + x) * 4 + k] as number;
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
+      if (!inArea(x, y)) continue;
       const r = at(x, y, 0);
       const g = at(x, y, 1);
       const b = at(x, y, 2);
@@ -495,12 +525,13 @@ export function groundOf({ data, width, height }: Pixels, box: Box): Ground | un
   let edgeInk = 0;
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
+      if (!inArea(x, y)) continue;
       let d = 0;
       for (let k = 0; k < 3; k++) d = Math.max(d, Math.abs(at(x, y, k) - (color[k] as number)));
       const isInk = d > 70;
       if (d < 40) same++;
       if (isInk) ink++;
-      if (x === x0 || y === y0 || x === x1 - 1 || y === y1 - 1) {
+      if (!inArea(x - 1, y) || !inArea(x + 1, y) || !inArea(x, y - 1) || !inArea(x, y + 1)) {
         edge++;
         if (isInk) edgeInk++;
       }

@@ -3,7 +3,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next';
 import { polygonBounds, type IoFields, type IoSubItem, type Mask } from '@kartei/card-types';
 import { Icon } from '@kartei/ui';
-import { fitFont, nearestMask } from './layout';
+import { fitFont, nearestMask, overlaps } from './layout';
 import type { Look } from './looks';
 import { usePanZoom } from './usePanZoom';
 
@@ -173,8 +173,10 @@ export function IoPicture({
     const rect = e.currentTarget.getBoundingClientRect();
     const id = maskNear({ x: e.clientX - rect.left, y: e.clientY - rect.top });
     const v = id === undefined ? undefined : views.find((f) => f.item.maskIds.includes(id));
-    if (v && id !== undefined) activate(v, id);
-    else onSpotlight(null);
+    if (!v || id === undefined) onSpotlight(null);
+    // Beside an open field: shows its answer, but only a tap on the field itself marks it.
+    else if (v.state === 'open') onSpotlight(v.neutral ? null : id);
+    else activate(v, id);
   };
 
   const onKey = (v: FieldView) => (e: KeyboardEvent) => {
@@ -199,6 +201,14 @@ export function IoPicture({
       .filter(Boolean)
       .join(' ');
 
+  const styleOf = (v: FieldView) => {
+    const first = maskOf(v.item.maskIds[0] ?? '');
+    return {
+      '--io-fill': looks.get(first?.id ?? '')?.color,
+      '--io-opacity': first?.opacity ?? fields.style?.opacity,
+    } as CSSProperties;
+  };
+
   const bubble = () => {
     const mask = spotlight === null ? undefined : maskOf(spotlight);
     const view = views.find((v) => mask && v.item.maskIds.includes(mask.id));
@@ -207,8 +217,9 @@ export function IoPicture({
     const answer = (mask.answer ?? '').trim();
     const width = box.w * size.width;
     const height = box.h * size.height;
+    // The writing in the picture may differ from the answer text ("Step 3"), so that is always said.
     const small = looks.get(mask.id)?.writing
-      ? width * transform.scale < READABLE_WIDTH
+      ? answer !== '' || width * transform.scale < READABLE_WIDTH
       : answer !== '' && (fitFont(answer, width, height) ?? 0) * transform.scale < READABLE_FONT;
     // Without an answer text the writing in the picture itself is magnified.
     const k = Math.min(BUBBLE_ZOOM, BUBBLE_WIDTH / width, BUBBLE_HEIGHT / height);
@@ -231,6 +242,11 @@ export function IoPicture({
       ...(answer === '' ? {} : { maxWidth: Math.min(BUBBLE_WIDTH + 32, frameWidth - edge - 8) }),
       '--io-tip': `${(right ? frameWidth - x : x) - edge - 6}px`,
     };
+    // A field that is still covered stays covered in the magnified crop, too.
+    const covers = views
+      .filter((v) => v.state === 'hidden')
+      .flatMap((v) => v.item.maskIds.map((id) => ({ v, mask: maskOf(id) })))
+      .filter(({ mask: m }) => m !== undefined && overlaps(bounds(m), box));
     return (
       <div
         className={`io-bubble${answer === '' ? ' io-bubble--crop' : ''}${right ? ' io-bubble--right' : ''}${below ? '' : ' io-bubble--above'}`}
@@ -250,7 +266,28 @@ export function IoPicture({
               backgroundSize: `${size.width * k}px ${size.height * k}px`,
               backgroundPosition: `${-box.x * size.width * k}px ${-box.y * size.height * k}px`,
             }}
-          />
+          >
+            {covers.length > 0 && (
+              <svg
+                viewBox={`${box.x * ratio} ${box.y} ${box.w * ratio} ${box.h}`}
+                preserveAspectRatio="none"
+              >
+                {covers.map(
+                  ({ v, mask: m }) =>
+                    m && (
+                      <g key={m.id} className={classOf(v)} style={styleOf(v)}>
+                        <Shape
+                          mask={m}
+                          ratio={ratio}
+                          className="io-shape"
+                          sharp={looks.get(m.id)?.color !== undefined}
+                        />
+                      </g>
+                    ),
+                )}
+              </svg>
+            )}
+          </span>
         )}
       </div>
     );
@@ -335,11 +372,6 @@ export function IoPicture({
           <img src={url} alt={t('cardTypes.image-occlusion.review.imageAlt')} draggable={false} />
           <svg className="io-svg" viewBox={`0 0 ${ratio} 1`} preserveAspectRatio="none">
             {views.map((v) => {
-              const first = maskOf(v.item.maskIds[0] ?? '');
-              const style = {
-                '--io-fill': looks.get(first?.id ?? '')?.color,
-                '--io-opacity': first?.opacity ?? fields.style?.opacity,
-              } as CSSProperties;
               return (
                 <g
                   key={v.item.id}
@@ -348,7 +380,7 @@ export function IoPicture({
                   data-field={v.item.id}
                   aria-label={nameOf(v)}
                   className={classOf(v)}
-                  style={style}
+                  style={styleOf(v)}
                   onClick={(e) => {
                     const id = (e.target as Element).getAttribute('data-mask');
                     activate(v, id ?? v.item.maskIds[0] ?? '');

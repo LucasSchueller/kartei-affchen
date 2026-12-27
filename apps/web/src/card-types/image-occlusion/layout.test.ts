@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitFont, nearestMask } from './layout';
+import { fitFont, nearestMask, overlaps } from './layout';
 import { IDENTITY } from './panZoom';
 
 describe('fitFont', () => {
@@ -38,5 +38,16 @@ describe('nearestMask', () => {
     const zoomed = { scale: 4, x: 0, y: 0 };
     expect(nearestMask(masks, { x: 170, y: 100 }, zoomed, size, 12)).toBe('a');
     expect(nearestMask(masks, { x: 200, y: 100 }, zoomed, size, 12)).toBeUndefined();
+  });
+});
+
+describe('overlaps', () => {
+  const box = { x: 0.2, y: 0.2, w: 0.2, h: 0.2 };
+
+  it('is true for shared area only', () => {
+    expect(overlaps(box, { x: 0.35, y: 0.35, w: 0.2, h: 0.2 })).toBe(true);
+    expect(overlaps(box, { x: 0.25, y: 0.25, w: 0.02, h: 0.02 })).toBe(true);
+    expect(overlaps({ x: 0, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0, w: 0.5, h: 0.5 })).toBe(false);
+    expect(overlaps(box, { x: 0.25, y: 0.6, w: 0.2, h: 0.2 })).toBe(false);
   });
 });
