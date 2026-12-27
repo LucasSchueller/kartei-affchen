@@ -27,6 +27,7 @@ import { deckPatch } from './deckPatch';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
 import { Lookups } from './Lookups';
 import { DeckTree } from './DeckTree';
+import { setDeckCollapsed } from './collapsed';
 import { Greeting } from './Greeting';
 import {
   isNoopMove,
@@ -107,6 +108,8 @@ export function DecksPage() {
   function move(id: Id, plan: MovePlan) {
     if (isNoopMove(roots, id, plan)) return;
     const position = positionForPlan(roots, id, plan);
+    // Never let the moved deck vanish inside a collapsed one.
+    if (plan.parentId) setDeckCollapsed(plan.parentId, false);
     void run(() => store.decks.move(id, plan.parentId, position));
   }
 
@@ -131,6 +134,7 @@ export function DecksPage() {
         // The first data worth protecting exists: ask the browser not to evict it.
         void requestPersistenceOnce();
       });
+      if (done && current.parentId) setDeckCollapsed(current.parentId, false);
     } else {
       const deck = byId.get(current.id);
       done = await runOnce(() => store.decks.update(current.id, deckPatch(deck, value)));
@@ -233,7 +237,10 @@ export function DecksPage() {
                 <button
                   type="button"
                   aria-label={t('deck.archive.restoreNamed', { name: deck.name })}
-                  onClick={() => void run(() => store.decks.update(deck.id, { archived: false }))}
+                  onClick={() => {
+                    void run(() => store.decks.update(deck.id, { archived: false }));
+                    if (deck.parentId) setDeckCollapsed(deck.parentId, false);
+                  }}
                   className="ka-btn ka-btn--secondary ka-btn--compact"
                 >
                   {t('deck.archive.restore')}

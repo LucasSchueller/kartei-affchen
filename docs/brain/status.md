@@ -15,7 +15,7 @@ Stand: 2026-12-27 · Live ist `v0.4.0` (farbige Markierungen, verspielte Oberfl�
 * M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind vorgezogen und mit `v0.3.0` released. Android-App und iOS-Projekt sind vorbereitet (ADR 0028, 0033), für iOS fehlt das Apple-Konto. Offen bleiben „Mit Apple anmelden“, Abo-Stapel und KI. Die Lernplan-Ansicht kommt mit `v0.5.0` (ADR 0034).
 
 ## Release 0.5.0
-PR 35 und 40 bis 60, Freigabe von Lucas am 27.12.2026. Nach dem Update:
+PR 35, 40 bis 60, 63 und 65, Freigabe von Lucas am 27.12.2026. Nach dem Update:
 * Server tauscht `legal_privacy.md`, erstellt den Container neu und prüft `/datenschutz` und die Aufrufe aus 017.
 * Tag `v0.5.0` setzt Lucas.
 * Skill `lernpaket-erstellen` in Lucas' Konto auf Fassung 1.4 der Anleitung bringen.
