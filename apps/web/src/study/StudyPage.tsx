@@ -508,6 +508,8 @@ function ActiveSession({
   // A long question can push the answer below the fold.
   useEffect(() => {
     if (!state.revealed) return;
+    // A card that shows its result in place says so and is not scrolled away.
+    if (cardRef.current?.querySelector('[data-answer-in-place]')) return;
     cardRef.current
       ?.querySelector('[data-answer]')
       ?.scrollIntoView?.({ block: 'nearest', behavior: motionAllowed() ? 'smooth' : 'auto' });

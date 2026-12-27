@@ -48,10 +48,11 @@ Die fünfstufige Skala heißt: Nochmal, Schwer, Unsicher, Gut, Leicht (Texte in 
 Die Lösung sieht bei jedem Kartentyp gleich aus: Grün, immer mit Wort oder Häkchen, nie nur über Farbe oder Schriftgröße.
 
 * Ein eigener Lösungstext steht in `AnswerPanel` (`card-types/shared/AnswerPanel.tsx`, Stil `ka-answer`): grüner Rahmen, Kopfzeile mit Häkchen und „Antwort“, „Musterlösung“ oder „Richtige Reihenfolge“. Der Text steht auf der festen Fläche, damit farbige Markierungen lesbar bleiben. Die Vorschau einer verknüpften Karte benutzt dasselbe Feld.
-* Einzelne Lösungen in einer Zeile (Tabelle, Merkwort, Zuordnen) tragen `ka-solution`, aufgedeckte Lücken `cloze-revealed`, aufgedeckte Bildfelder `io-field--answer`. Bei „Eins raten“ steht die Antwort zusätzlich unter dem Bild.
+* Einzelne Lösungen in einer Zeile (Tabelle, Merkwort) tragen `ka-solution`, aufgedeckte Lücken `cloze-revealed`, aufgedeckte Bildfelder `io-field--answer`. Bei „Eins raten“ steht die Antwort zusätzlich unter dem Bild.
+* Zuordnen verbindet zwei feste Spalten mit Linien in den Farben `pair.1` bis `pair.6` (Kontrast mindestens 4,5:1 zur Fläche). Beim Zuordnen und beim Prüfen ändert nichts seinen Platz, darum steht die Lösung unter den Linien.
 * Ein Lückentext wird nach dem Aufdecken nicht noch einmal darunter wiederholt, die Antwort steht in der Lücke.
 * Was die lernende Person selbst geschrieben oder gesagt hat, steht ruhig davor (`ka-own-answer`). Nicht gewählte falsche Optionen treten zurück.
-* Neue Kartentypen setzen `data-answer` an die Lösung (`AnswerPanel` tut das schon). Liegt sie unterhalb des sichtbaren Bereichs, rollt die Lernansicht dorthin.
+* Neue Kartentypen setzen `data-answer` an die Lösung (`AnswerPanel` tut das schon). Liegt sie unterhalb des sichtbaren Bereichs, rollt die Lernansicht dorthin. Zeigt eine Karte das Ergebnis an Ort und Stelle (Zuordnen), setzt sie `data-answer-in-place`, dann rollt nichts.
 
 ## Tastatur
 
