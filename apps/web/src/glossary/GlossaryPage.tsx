@@ -3,6 +3,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import type { GlossaryEntry } from '@kartei/core';
+import { ConfirmDialog } from '../browser/ConfirmDialog';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
 import { useStore } from '../store/StoreProvider';
@@ -107,6 +108,7 @@ export function GlossaryPage() {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [learning, setLearning] = useState(false);
+  const [deleting, setDeleting] = useState<GlossaryEntry | null>(null);
   const { error, run } = useAction('glossary');
 
   const loaded = entries.status === 'ready' ? entries.value : undefined;
@@ -242,7 +244,7 @@ export function GlossaryPage() {
               </button>
               <button
                 type="button"
-                onClick={() => void remove(e)}
+                onClick={() => setDeleting(e)}
                 aria-label={t('glossary.entries.delete', { term: e.term })}
                 className="ka-btn ka-btn--secondary ka-btn--compact"
               >
@@ -251,6 +253,18 @@ export function GlossaryPage() {
             </li>
           ))}
         </ul>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title={t('glossary.entries.deleteTitle', { term: deleting.term })}
+          body={t('glossary.entries.deleteBody')}
+          confirm={t('glossary.entries.deleteConfirm')}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => {
+            setDeleting(null);
+            void remove(deleting);
+          }}
+        />
       )}
     </section>
   );

@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, TabBar } from '@kartei/ui';
+import { useRouteFocus } from './a11y/useRouteFocus';
 import { GraphPage } from './links/GraphPage';
 import { BrowserPage } from './browser/BrowserPage';
 import { validateBrowserSearch } from './browser/search';
@@ -78,6 +79,8 @@ function RootLayout() {
   // Focus mode: while studying there is no navigation, only the way back at the top.
   const path = useRouterState({ select: (r) => r.location.pathname });
   const studying = path.startsWith('/study/');
+  // The resolved location changes once the new page is there, the other one right on the tap.
+  useRouteFocus(useRouterState({ select: (r) => r.resolvedLocation?.pathname }));
   const mark = (pages: RegExp) => (pages.test(path) ? { 'aria-current': 'page' as const } : {});
   return (
     <>

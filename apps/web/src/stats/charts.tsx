@@ -91,25 +91,27 @@ export function Heatmap({ days }: { days: readonly DayActivity[] }) {
         </svg>
         {t('stats.heatmap.more')}
       </p>
-      <table className="sr-only" data-testid="heatmap-table">
-        <caption>{t('stats.heatmap.tableCaption')}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t('stats.heatmap.month')}</th>
-            <th scope="col">{t('stats.heatmap.reviews')}</th>
-            <th scope="col">{t('stats.heatmap.activeDays')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {months.map(([month, m]) => (
-            <tr key={month}>
-              <th scope="row">{month}</th>
-              <td>{m.reviews}</td>
-              <td>{m.active}</td>
+      <div className="sr-only">
+        <table data-testid="heatmap-table">
+          <caption>{t('stats.heatmap.tableCaption')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('stats.heatmap.month')}</th>
+              <th scope="col">{t('stats.heatmap.reviews')}</th>
+              <th scope="col">{t('stats.heatmap.activeDays')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {months.map(([month, m]) => (
+              <tr key={month}>
+                <th scope="row">{month}</th>
+                <td>{m.reviews}</td>
+                <td>{m.active}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -197,29 +199,31 @@ export function StackedBars({
           ))}
         </ul>
       )}
-      <table className="sr-only" data-testid={`${testId}-table`}>
-        <caption>{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{dayLabel}</th>
-            {series.map((s) => (
-              <th key={s.key} scope="col">
-                {s.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.day}>
-              <th scope="row">{r.day}</th>
-              {r.values.map((v, s) => (
-                <td key={series[s]!.key}>{v}</td>
+      <div className="sr-only">
+        <table data-testid={`${testId}-table`}>
+          <caption>{caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{dayLabel}</th>
+              {series.map((s) => (
+                <th key={s.key} scope="col">
+                  {s.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.day}>
+                <th scope="row">{r.day}</th>
+                {r.values.map((v, s) => (
+                  <td key={series[s]!.key}>{v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -154,33 +154,35 @@ export function StatsView({ stats }: { stats: Stats }) {
         {progressRows.length === 0 ? (
           <p>{t('stats.progress.empty')}</p>
         ) : (
-          <table className="w-full text-left" data-testid="progress-table">
-            <caption className="sr-only">{t('stats.progress.tableCaption')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('stats.progress.deck')}</th>
-                <th scope="col">{t('stats.progress.tier')}</th>
-                <th scope="col">{t('stats.progress.new')}</th>
-                <th scope="col">{t('stats.progress.working')}</th>
-                <th scope="col">{t('stats.progress.consolidated')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {progressRows.flatMap(([id, p]) =>
-                (['kern', 'vertiefung'] as const).map((tier) => (
-                  <tr key={`${id}-${tier}`} data-deck={deckName(id)} data-tier={tier}>
-                    <th scope="row" className="font-normal">
-                      {deckName(id)}
-                    </th>
-                    <td>{t(`stats.progress.${tier}`)}</td>
-                    <td>{p[tier].new}</td>
-                    <td>{p[tier].working}</td>
-                    <td>{p[tier].consolidated}</td>
-                  </tr>
-                )),
-              )}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left" data-testid="progress-table">
+              <caption className="sr-only">{t('stats.progress.tableCaption')}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t('stats.progress.deck')}</th>
+                  <th scope="col">{t('stats.progress.tier')}</th>
+                  <th scope="col">{t('stats.progress.new')}</th>
+                  <th scope="col">{t('stats.progress.working')}</th>
+                  <th scope="col">{t('stats.progress.consolidated')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {progressRows.flatMap(([id, p]) =>
+                  (['kern', 'vertiefung'] as const).map((tier) => (
+                    <tr key={`${id}-${tier}`} data-deck={deckName(id)} data-tier={tier}>
+                      <th scope="row" className="font-normal">
+                        {deckName(id)}
+                      </th>
+                      <td>{t(`stats.progress.${tier}`)}</td>
+                      <td>{p[tier].new}</td>
+                      <td>{p[tier].working}</td>
+                      <td>{p[tier].consolidated}</td>
+                    </tr>
+                  )),
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
       </Section>
 
