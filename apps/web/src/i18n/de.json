@@ -412,6 +412,7 @@
         "single": "Alle Lücken in einer Karte"
       },
       "allCard": "Alle Lücken",
+      "hints": "Hinweise",
       "review": {
         "hiddenGap": "Verdeckte Lücke, antippen zum Aufdecken"
       },
@@ -497,7 +498,8 @@
         "moveDown": "Option {{n}} nach unten",
         "remove": "Option {{n}} entfernen"
       },
-      "options": "Antwortoptionen"
+      "options": "Antwortoptionen",
+      "negatedNotice": "Gesucht ist, was nicht zutrifft."
     },
     "image-occlusion": {
       "otherImage": "Anderes Bild",

@@ -24,4 +24,8 @@ export const de = {
     subject: 'Google getrennt',
     text: 'Die Verknüpfung deines Kontos mit Google wurde getrennt.\n\nWar das nicht deine Absicht, ändere dein Passwort und prüfe deine Anmeldewege.\n',
   },
+  connectorAdded: {
+    subject: 'Claude verbunden',
+    text: 'Dein Konto wurde mit Claude verbunden. Je nach Zustimmung kann Claude deine Karten und deinen Lernstand lesen und neue Karten vorschlagen.\n\nWar das nicht deine Absicht, melde dich an, trenne die Verbindung unter Einstellungen, „Claude“ und ändere dein Passwort.\n',
+  },
 } as const;
