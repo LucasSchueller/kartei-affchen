@@ -35,7 +35,10 @@ export function ImportDeleted({
   const [chosen, setChosen] = useState(initial);
 
   // Whole decks are expected back. Single deleted notes were sorted out, they stay away.
-  const choiceFor = (p: DeletedPreview) => chosen ?? (p.decks.length > 0 ? 'keep' : 'leave');
+  const choiceFor = (p: DeletedPreview) =>
+    chosen === 'discard' && p.learned === 0
+      ? 'keep' // nothing to discard, the option is not offered
+      : (chosen ?? (p.decks.length > 0 ? 'keep' : 'leave'));
   const report = (p: DeletedPreview, choice: RestoreChoice | 'leave') =>
     onChange(p.notes === 0 || choice === 'leave' ? undefined : choice, true);
 

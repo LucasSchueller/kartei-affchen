@@ -319,6 +319,30 @@ describe('importing what was deleted here (ADR 0028)', () => {
     expect((await s.notes.get(uuid(101)))?.fields).toMatchObject({ front: 'drei' });
   });
 
+  it('an edit another device made after the deletion is not overwritten silently', async () => {
+    const s = newStore();
+    const anki = (front: string, ankiModified: number) => {
+      const n = note(1, A, front);
+      return bundle(
+        TREE,
+        [{ ...n, update: 'ifSourceChanged', note: { ...n.note, import: { ankiModified } } }],
+        { origin: 'anki', structureUpdate: 'never' },
+      );
+    };
+    await run(s, anki('eins', 1));
+    await s.notes.softDelete(uuid(101));
+    // as the sync merges it: the edit wins per field, the note stays deleted
+    const [gone] = await s.importWriter.findNotes({ externalIds: [], ids: [uuid(101)] });
+    const fields = { front: 'meins', back: 'Antwort', reverse: false };
+    await s.importWriter.commit({
+      notes: [{ ...gone!, fields, updatedAt: '2030-06-01T00:00:00.000Z' }],
+    });
+    expect((await run(s, anki('zwei', 2), 'keep')).notes.conflicts).toBe(1);
+    const back = await s.notes.get(uuid(101));
+    expect(back?.fields).toMatchObject({ front: 'meins' });
+    expect(back).not.toHaveProperty('updatedBeforeDelete');
+  });
+
   it('with "keep local changes" the file wins if it is newer than the last edit, not than the deletion', async () => {
     const s = newStore();
     await run(s, FIRST);

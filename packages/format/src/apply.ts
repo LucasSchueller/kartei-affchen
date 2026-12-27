@@ -102,6 +102,23 @@ type NoteLike = Pick<Note, 'type' | 'typeVersion' | 'fields' | 'tags' | 'tier' |
   extra?: string | undefined;
 };
 
+/**
+ * When the note was last edited. Deleting overwrites `updatedAt`, `updatedBeforeDelete` keeps it.
+ * Undefined if that is unknown: deleted by an older version, or edited on another device after
+ * the deletion. Then the local content stays, and the report says so.
+ */
+function lastEdit(n: Note): IsoDateTime | undefined {
+  if (n.deletedAt === null) return n.updatedAt;
+  return n.updatedAt === n.deletedAt ? n.updatedBeforeDelete : undefined;
+}
+
+/** The deleted note alive again in this deck. */
+function alive(n: Note, deckId: Id): Note {
+  const { updatedBeforeDelete: _edited, ...rest } = n;
+  void _edited;
+  return { ...rest, deckId, deletedAt: null };
+}
+
 /** Content a re-import may replace. `annotation` is the user's own and never overwritten. */
 function contentKey(n: NoteLike): string {
   return stable([n.type, n.typeVersion, n.fields, n.tags, n.tier, n.sources, n.license, n.extra]);
@@ -549,9 +566,7 @@ export async function applyImport(
 
     // Existing note: decide whether the content changes.
     const inputUpdated = input.updatedAt ?? input.createdAt ?? '';
-    // Deleting overwrote the time of the last edit. Unknown for notes deleted by older versions:
-    // then the local content stays, and the report says so.
-    const edited = local.deletedAt === null ? local.updatedAt : local.updatedBeforeDelete;
+    const edited = lastEdit(local);
     let next: Note = local;
     let contentChanged = false;
     let conflict = false;
@@ -717,10 +732,10 @@ export async function applyImport(
       const home = homeOf(note.deckId, deckId, ctx.decks, fileDecks);
       reviveDeck(home, ctx);
       revivedNotes.add(note.id);
-      return { ...note, deckId: home, deletedAt: null };
+      return alive(note, home);
     }
     if (!inside || (note.deletedAt === null && note.deckId === deckId)) return note;
-    return { ...note, deckId, deletedAt: null };
+    return alive(note, deckId);
   }
 
   async function reconcileCards(
