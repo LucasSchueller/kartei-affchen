@@ -131,9 +131,10 @@ Der Server schreibt JSON-Zeilen nach stdout (`docker logs kartei-app`), eine pro
 
 * **Sichern:** zuerst `pg_dump` der Datenbank, danach den Medienordner kopieren. Mediendateien sind unveränderlich und nach ihrem SHA-256 benannt, deshalb ist diese Reihenfolge immer konsistent. Überzählige Dateien schaden nicht.
 * **Auf dem Server:** täglich um 03:40 erst `pg_dump` der Datenbank `kartei` im Custom-Format, dann ein tar des Volumes `media`. Aufbewahrung 14 Tage in der App-VM. Zusätzlich das nächtliche VM-Backup des Hosts (3 Stände).
-* **Noch nicht außer Haus:** Die Sicherungen liegen nur im selben Rechenzentrum und sind unverschlüsselt. Verschlüsselung und Ablage außer Haus folgen mit der Sicherung für den ganzen Server.
-* **Offen:** Ein vollständiger Wiederherstellungstest steht noch aus. Der erste Dump ist lesbar (`pg_restore --list`, 2026-12-05).
-* **Zurückspielen:** zuerst Medien, dann Datenbank. Danach erkennen die Geräte über `instance_id` und Server-Nummer einen älteren Stand und bieten die Wiederherstellung vom Gerät an (Konzept 9.5).
+* **Zurückspielen, im Ernstfall:** [Wiederherstellung](wiederherstellung.md), Schritt für Schritt. Nie nur `pg_restore` in einen leeren Server laufen lassen: Ohne die Rolle `kartei_app` fehlen danach alle Rechte und Regeln, und `/gesund` meldet trotzdem `ok`.
+* **Skripte** in `docker/backup/` ([ADR 0032](adr/0032-sicherung-ausser-haus.md)): `backup.sh` sichert verschlüsselt außer Haus, `restore.sh` spielt zurück, `verify.sh` probiert eine Sicherung in Wegwerf-Containern aus. Einstellungen in `backup.env` (Vorlage `backup.env.example`).
+* **Außer Haus:** vorbereitet und getestet, es fehlen Speicherort und Zugang. Bis dahin liegen alle Sicherungen unverschlüsselt im selben Rechenzentrum.
+* **Übung:** `pnpm drill` baut einen Server auf, sichert, zerstört ihn, spielt zurück und prüft Anmeldung und Abgleich mit zwei Browsern. Läuft in `pnpm verify` mit, in GitHub Actions nicht. Mit echten Sicherungen vom Server ist noch nichts geprobt (Nachricht 018).
 
 ## Ausfälle
 

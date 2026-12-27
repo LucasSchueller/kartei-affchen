@@ -43,6 +43,8 @@ export interface ExportCounts {
   cards: number;
   logs: number;
   media: number;
+  /** Images the export should hold but whose file is not on this device (yet); 0 if absent. */
+  missingMedia?: number;
 }
 
 /** Progress of an export; numbers only, never content. */
@@ -283,11 +285,15 @@ export async function* exportLernpaket(
   // Media first: only media whose blob is there are listed, so no entry points to a missing file.
   const mediaOut: Record<string, unknown>[] = [];
   let mediaDone = 0;
+  let missingMedia = 0;
   for (const m of mediaAll) {
     if (!backup && !mediaRefs.has(m.id.toLowerCase())) continue;
     const blob = await store.media.getBlob(m.id);
     abort();
-    if (!blob) continue;
+    if (!blob) {
+      missingMedia++;
+      continue;
+    }
     const file = mediaFileName(m);
     const entry = new ZipPassThrough(file);
     entry.mtime = mtime;
@@ -417,6 +423,7 @@ export async function* exportLernpaket(
     cards: cardsDone,
     logs: logsDone,
     media: mediaOut.length,
+    ...(missingMedia > 0 ? { missingMedia } : {}),
   };
   const manifest = {
     format: 'lernpaket',

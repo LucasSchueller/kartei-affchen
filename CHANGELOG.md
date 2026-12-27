@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 ### Features
 
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
+- Sicherung: Nach „Jetzt sichern“ sagt die App, wenn Bilder fehlen, weil sie noch nicht auf diesem Gerät geladen sind.
+- Betrieb: Skripte für eine verschlüsselte Sicherung außer Haus, das Zurückspielen und eine regelmäßige Probe (`docker/backup/`, ADR 0032), Anleitung in `docs/wiederherstellung.md`.
+
+### Fixes
+
+- „Server aus diesem Gerät wiederherstellen“ lädt auch Bilder sofort wieder hoch. Bisher fehlten sie dem Server und anderen Geräten bis zu einem Tag oder bis zum Neustart der App.
 
 ## 0.4.0 · 2026-12-27
 

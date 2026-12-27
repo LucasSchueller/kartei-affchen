@@ -391,6 +391,8 @@ describe('exportLernpaket (ADR 0016 sections 1 and 6)', () => {
     const p = parsed(await run(s.store, { ...base, kind: 'backup', includeProgress: true }));
     expect(p.content.media.map((m) => m.id)).toEqual([M_A1]);
     expect(p.manifest.counts?.media).toBe(1);
+    // the backup view tells the person, the file alone would look complete
+    expect(p.manifest.counts).toMatchObject({ missingMedia: 1 });
   });
 
   it('stops with the abort reason and reads nothing more', async () => {

@@ -38,8 +38,8 @@ Stand: 2026-12-27 · Live ist `v0.4.0` (farbige Markierungen, verspielte Oberfl�
 ## Wartet auf Server
 * Nachricht 015 (Ordner für Beispielstapel, `EXAMPLES_DIR`): von Lucas mit der Stapeldatei weiterzugeben.
 * Nachrichten 012 (Sync/Medien), 013 (Google-Secrets, Redirect-URI) und 014 (Release v0.2.0): von Lucas weiterzugeben.
-* Wiederherstellungstest der Sicherung (offen).
-* Sicherung außer Haus (restic): zurückgestellt.
+* Nachricht 018 (Probe der echten Sicherung, monatlicher Zeitplan, Ablage außer Haus): von Lucas weiterzugeben. Mit erfundenen Daten ist das Zurückspielen geübt (`docs/wiederherstellung.md`), mit einer echten Sicherung noch nicht.
+* Sicherung außer Haus: Skripte fertig, wartet auf Speicherort und Zugang von Lucas.
 
 ## Offene Fragen
 * Lucas: F1-Inventur lokal ausführen und Ausgabe schicken; Sicherung außer Haus vor M7 (Vorschlag nein); Tag `Anki-Import::Prüfen` für unbekannte Typen; Zeitpunkt Apple-Entwicklerkonto (spätestens M9).

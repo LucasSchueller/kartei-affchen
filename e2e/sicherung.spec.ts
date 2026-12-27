@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
-import { collectErrors, createDeck } from './helpers.js';
+import { collectErrors, createDeck, openNewNote, readLogs, uploadImage } from './helpers.js';
 
 /** Reads one entry of a zip through its central directory (stored or deflated). */
 function zipEntry(zip: Buffer, name: string): Buffer | undefined {
@@ -57,4 +57,53 @@ test('"Jetzt sichern" downloads a backup .lernpaket with the local data (ADR 001
   };
   expect(content.decks.map((d) => d.name)).toEqual(['Sicherungstest']);
   expect(errors).toEqual([]);
+});
+
+test('a backup restores cards, picture and learning state on an empty device', async ({
+  page,
+  browser,
+}) => {
+  const deck = await createDeck(page, 'Rundreise');
+  await openNewNote(page, deck, 'Basis');
+  await page.getByLabel('Vorderseite', { exact: true }).fill('Mit Bild ');
+  await uploadImage(page);
+  await expect(page.getByLabel('Vorderseite', { exact: true })).toHaveValue(/media:/);
+  await page.getByLabel('Rückseite', { exact: true }).fill('Antwort');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByTestId('note-list')).toContainText('Mit Bild');
+  await page.goto('/decks');
+  await page.getByRole('link', { name: 'Rundreise lernen' }).click();
+  await expect(page.getByText('Mit Bild')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('study-back')).toBeVisible();
+  await page.keyboard.press('2');
+  await expect.poll(async () => (await readLogs(page)).length).toBe(1);
+
+  await page.goto('/einstellungen/sicherung');
+  const downloading = page.waitForEvent('download');
+  await page.getByTestId('backup-section').getByRole('button', { name: 'Jetzt sichern' }).click();
+  const buffer = await readFile(await (await downloading).path());
+
+  const empty = await browser.newContext();
+  const other = await empty.newPage();
+  await other.goto('/einstellungen/sicherung');
+  await other.getByTestId('restore-open').click();
+  await other
+    .getByTestId('import-file')
+    .setInputFiles({ name: 'sicherung.lernpaket', mimeType: 'application/zip', buffer });
+  await expect(other.getByTestId('import-analysis')).toBeVisible();
+  await other.getByTestId('import-start').click();
+  await expect(other.getByTestId('import-report')).toBeVisible();
+
+  expect(await readLogs(other)).toEqual(await readLogs(page));
+  await other.goto(`/decks/${deck}`);
+  await other
+    .getByTestId('note-list')
+    .getByRole('link', { name: /Mit Bild/ })
+    .click();
+  const image = other.getByTestId('preview-front').locator('img');
+  await expect
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await empty.close();
 });

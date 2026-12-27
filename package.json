@@ -18,6 +18,7 @@
     "test:e2e": "playwright test --pass-with-no-tests",
     "verify": "scripts/verify.sh",
     "smoke": "scripts/smoke.sh",
+    "drill": "scripts/restore-drill.sh",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
