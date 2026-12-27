@@ -329,6 +329,7 @@ describe('note editor link drafts', () => {
     await renderApp(`/decks/${deck.id}/notes/new`);
     await user.type(await screen.findByLabelText('Vorderseite'), 'Neu');
     await user.type(screen.getByLabelText('Rückseite'), 'Alt');
+    await openMore(user, 'Verknüpfungen');
     await addTagLink(user, 'eins');
     await addTagLink(user, 'zwei');
     const original = store.links.create.bind(store.links);

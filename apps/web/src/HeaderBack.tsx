@@ -3,22 +3,27 @@ import { createPortal } from 'react-dom';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { Icon } from '@kartei/ui';
 
-/** Place in the app header for the way back of the current page; null outside the shell. */
-const Slot = createContext<HTMLElement | null>(null);
+/** Places in the app header: before the name of the app and at its end; null outside the shell. */
+export interface HeaderPlaces {
+  back: HTMLElement | null;
+  end: HTMLElement | null;
+}
 
-export function HeaderBackSlot({
-  element,
-  children,
-}: {
-  element: HTMLElement | null;
-  children: ReactNode;
-}) {
-  return <Slot.Provider value={element}>{children}</Slot.Provider>;
+const Places = createContext<HeaderPlaces>({ back: null, end: null });
+
+export function HeaderSlots({ places, children }: { places: HeaderPlaces; children: ReactNode }) {
+  return <Places.Provider value={places}>{children}</Places.Provider>;
+}
+
+/** Shows its content at the end of the app header. */
+export function HeaderEnd({ children }: { children: ReactNode }) {
+  const { end } = useContext(Places);
+  return end && createPortal(children, end);
 }
 
 /** Way back of a page: an icon in one line with the name of the app. */
 export function HeaderBack({ label, ...target }: LinkProps & { label: string }) {
-  const slot = useContext(Slot);
+  const { back: slot } = useContext(Places);
   const link = (
     <Link
       {...target}

@@ -1,8 +1,8 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KarteiError } from '@kartei/core';
 import { backgroundError } from './errors/backgroundError';
-import { HeaderBackSlot } from './HeaderBack';
+import { HeaderSlots } from './HeaderBack';
 import { InstallHint } from './offline/InstallHint';
 import { canOfferUpdate, useStudyRunning } from './offline/studyGate';
 
@@ -26,7 +26,9 @@ export function App({
   children,
 }: AppProps) {
   const { t } = useTranslation();
-  const [backSlot, setBackSlot] = useState<HTMLElement | null>(null);
+  const [back, setBack] = useState<HTMLElement | null>(null);
+  const [end, setEnd] = useState<HTMLElement | null>(null);
+  const places = useMemo(() => ({ back, end }), [back, end]);
   const studyRunning = useStudyRunning();
   const failedInBackground = useSyncExternalStore(backgroundError.subscribe, backgroundError.get);
   const reload = onReload ?? (() => window.location.reload());
@@ -38,8 +40,9 @@ export function App({
   return (
     <div className="mx-auto flex min-h-screen max-w-[640px] flex-col gap-6 px-6 pt-8 pb-32">
       <header className="ka-app-header">
-        <span ref={setBackSlot} className="contents" />
+        <span ref={setBack} className="contents" />
         <h1 className="text-base font-semibold text-secondary">{t('app.title')}</h1>
+        <span ref={setEnd} className="ml-auto flex" />
       </header>
       {fatal && (
         <div role="status" className="flex flex-col gap-2 ka-notice">
@@ -85,7 +88,7 @@ export function App({
       )}
       {!studyRunning && !fatal && !notice && <InstallHint />}
       <main className="flex-1">
-        <HeaderBackSlot element={backSlot}>{children}</HeaderBackSlot>
+        <HeaderSlots places={places}>{children}</HeaderSlots>
       </main>
     </div>
   );

@@ -14,7 +14,6 @@ import {
 import { generateCardsChecked, parseFields } from '@kartei/card-types';
 import { renderMarkdown } from '@kartei/content';
 import type { Deck, Id } from '@kartei/core';
-import { Icon } from '@kartei/ui';
 import type { ApiResult } from '../account/api';
 import { failureText } from '../account/errors';
 import { useAccountContext } from '../account/useAccount';
@@ -23,6 +22,7 @@ import { deckPathOptions } from '../data/deckOptions';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
 import { requestPersistenceOnce } from '../offline/persist';
+import { HeaderBack } from '../HeaderBack';
 import { usePageTitle } from '../pageTitle';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
@@ -80,13 +80,7 @@ function ProposalView({ accountId, proposalId }: { accountId: Id | null; proposa
 
   return (
     <section className="flex flex-col gap-5">
-      <Link
-        to="/vorschlaege"
-        className="ka-link inline-flex min-h-11 items-center gap-1 self-start no-underline"
-      >
-        <Icon name="left" size={16} />
-        {t('connector.proposal.back')}
-      </Link>
+      <HeaderBack to="/vorschlaege" label={t('connector.proposal.back')} />
       {state.status === 'signedOut' && (
         <p className="ka-notice">
           {t('connector.settings.needsAccount')}{' '}

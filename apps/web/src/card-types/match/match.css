@@ -95,10 +95,3 @@
   z-index: 1;
   padding: var(--ka-space-2) var(--ka-space-4) var(--ka-space-3);
 }
-
-/* Editor: the field grows with its text, so long answers stay readable while typing. */
-.ka-match-input {
-  min-height: 44px;
-  resize: vertical;
-  field-sizing: content;
-}

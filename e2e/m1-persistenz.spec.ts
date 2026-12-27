@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { closeMore, openMore } from './helpers.js';
 
 const chromiumPath = process.env['PLAYWRIGHT_CHROMIUM_PATH'];
 
@@ -58,7 +59,9 @@ async function setUp(page: Page) {
   await page.getByRole('link', { name: 'Neue Karte' }).click();
   await page.getByLabel('Vorderseite', { exact: true }).fill('Wo liegt der Sinusknoten?');
   await page.getByLabel('Rückseite', { exact: true }).fill('Im **rechten Vorhof**');
+  await openMore(page);
   await page.getByLabel(/Umkehrkarte/).check();
+  await closeMore(page);
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByTestId('note-list')).toContainText('2 Karten');
 }

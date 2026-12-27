@@ -2455,6 +2455,12 @@
     }
   },
   "browser": {
+    "searchAll": "Karten suchen",
+    "searchDeck": "In diesem Stapel suchen",
+    "scope": {
+      "only": "Nur in „{{deck}}“",
+      "all": "Überall suchen"
+    },
     "open": "Alle Karten",
     "title": "Kartenbrowser",
     "search": "Suchen",

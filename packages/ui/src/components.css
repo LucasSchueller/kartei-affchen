@@ -2251,8 +2251,9 @@
     font-size: 0;
   }
   .ka-writing .ka-tool--main {
-    flex: 1 1 40%;
+    flex: 1 1 46%;
     flex-direction: row;
+    white-space: nowrap;
     gap: var(--ka-space-2);
     max-width: none;
     color: var(--ka-primary);
