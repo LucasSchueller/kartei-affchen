@@ -31,10 +31,12 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Sync: Ein vor mehr als 90 Tagen gelöschter Stapel kommt nach einem neuen Import wieder auf allen Geräten an.
 - Import: Auf einem noch nicht abgeglichenen Gerät überschreibt ein Import keine neueren Änderungen aus dem Konto mehr.
 - Sync: Karten in einem Stapel, den ein anderes Gerät inzwischen gelöscht hat, bleiben erreichbar. Der Stapel kommt mit ihnen zurück.
+- Sync: Notizen über 1 MB werden in den Einstellungen genannt und bleiben vorgemerkt. Gekürzt kommen sie vollständig auf den anderen Geräten an.
 - Lernen: Eine Bewertung mit vorgehender Geräteuhr blockiert die Karte nicht mehr.
 - Handy: Lange Wörter und breite Tabellen schieben keine Knöpfe mehr aus dem Bild, im Querformat bleibt mehr Platz für die Karte.
 - Glossar: Vor dem Löschen eines Eintrags fragt die App nach.
 - Barrierefreiheit: Nach einem Seitenwechsel steht der Fokus auf der Überschrift, das Aufdecken wird angesagt.
+- Barrierefreiheit: Die Schrift folgt der Textgröße des Browsers. Felder einer Bildverdeckung lassen sich mit der Tastatur anlegen, verschieben und in der Größe ändern.
 - Konto: Ein abgelaufener Link zum Zurücksetzen führt direkt zu einem neuen.
 
 ## 0.4.0 · 2026-12-27

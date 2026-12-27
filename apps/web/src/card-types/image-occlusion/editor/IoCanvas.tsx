@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import {
@@ -22,7 +22,7 @@ import {
 import { Icon } from '@kartei/ui';
 import { logger } from '../../../errors/logger';
 import { IDENTITY, MAX_SCALE, panBy, zoomAt, type PanZoom } from '../panZoom';
-import { groupColor, polygonTap, toRelative } from './geometry';
+import { groupColor, KEY_BOX, nudgeBox, polygonTap, toRelative } from './geometry';
 
 const FILL = '#f59e0b';
 const STROKE = '#b45309';
@@ -97,6 +97,7 @@ interface Point {
 /** Drawing surface (Konva). Only `IoEditor.tsx` and `editor/` may import Konva (ESLint). */
 export function IoCanvas(props: IoCanvasProps) {
   const { t } = useTranslation();
+  const helpId = useId();
   const { image, masks, selected, tool, draftPoints } = props;
   const wrapper = useRef<HTMLDivElement>(null);
   const available = useAvailableWidth(wrapper);
@@ -301,6 +302,36 @@ export function IoCanvas(props: IoCanvasProps) {
     [draft, width, height],
   );
 
+  /** Drawing without a pointer: Enter adds a field, arrows move or resize, Page keys choose. */
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.altKey || e.metaKey || draftPoints.length > 0) return;
+    const current = masks.findIndex((m) => m.id === selected[selected.length - 1]);
+    if (e.key === 'Enter') {
+      if (!e.repeat) props.onDraw(tool === 'ellipse' ? 'ellipse' : 'rect', KEY_BOX);
+    } else if (e.key === 'PageDown' || e.key === 'PageUp') {
+      if (masks.length === 0) return;
+      const by = e.key === 'PageDown' ? 1 : -1;
+      const start = current === -1 && by === -1 ? 0 : current;
+      props.onSelect([masks[(start + by + masks.length) % masks.length]!.id], false);
+    } else {
+      const moved = masks
+        .filter((m) => selected.includes(m.id))
+        .map((m) => ({
+          id: m.id,
+          box: nudgeBox({ x: m.x, y: m.y, w: m.w, h: m.h }, e.key, {
+            resize: e.shiftKey,
+            fine: e.ctrlKey,
+          }),
+        }));
+      if (moved.every((m) => !m.box)) return;
+      for (const m of moved) if (m.box) props.onTransform(m.id, m.box);
+    }
+    e.preventDefault();
+  };
+  const percent = (n: number): number => Math.round(n * 100);
+  const chosen = selected.length === 1 ? masks.findIndex((m) => m.id === selected[0]) : -1;
+  const chosenMask = masks[chosen];
+
   const common = (m: Mask) => ({
     fill: m.color ?? props.defaultColor ?? FILL,
     opacity: m.opacity ?? props.defaultOpacity ?? DEFAULT_OPACITY,
@@ -349,8 +380,11 @@ export function IoCanvas(props: IoCanvasProps) {
     <div className="relative w-full">
       <div
         ref={wrapper}
-        role="img"
+        role="application"
+        tabIndex={0}
         aria-label={props.label}
+        aria-describedby={helpId}
+        onKeyDown={onKeyDown}
         data-testid="io-canvas"
         data-zoom={view.scale.toFixed(2)}
         className="w-full overflow-hidden"
@@ -523,6 +557,21 @@ export function IoCanvas(props: IoCanvasProps) {
         )}
         {zoomButton('reset', 'maximize', () => applyView(IDENTITY), view.scale === 1)}
       </div>
+      <p id={helpId} className="ka-keyboard-only mt-1 text-sm text-secondary">
+        {t('cardTypes.image-occlusion.keys')}
+      </p>
+      <p role="status" className="sr-only">
+        {chosenMask
+          ? t('cardTypes.image-occlusion.position', {
+              n: chosen + 1,
+              total: masks.length,
+              x: percent(chosenMask.x),
+              y: percent(chosenMask.y),
+              w: percent(chosenMask.w),
+              h: percent(chosenMask.h),
+            })
+          : ''}
+      </p>
     </div>
   );
 }

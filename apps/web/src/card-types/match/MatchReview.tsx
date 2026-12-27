@@ -63,7 +63,7 @@ function MatchReviewInner({
   const wrong = revealed ? (wrongPairs(fields, assigned) ?? []) : undefined;
   return (
     <div className="flex flex-col gap-4" data-testid="match-card">
-      <section aria-label={t('study.front')} className="text-[26px] leading-snug font-semibold">
+      <section aria-label={t('study.front')} className="text-[1.625rem] leading-snug font-semibold">
         <Markdown source={fields.prompt} resolveMedia={resolveMedia} />
       </section>
       <MatchStatus fields={fields} assigned={assigned} {...(wrong ? { wrong } : {})} />

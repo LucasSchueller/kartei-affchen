@@ -81,7 +81,7 @@ function ExplainReviewInner({
     <div className="flex flex-col gap-4" data-testid="explain-card">
       <section aria-label={t('study.front')} className="flex flex-col gap-2">
         <p className="text-sm font-medium text-muted">{t('cardTypes.explain.speakAloud')}</p>
-        <div className="text-[26px] leading-snug font-semibold">
+        <div className="text-[1.625rem] leading-snug font-semibold">
           <Markdown source={fields.prompt} resolveMedia={resolveMedia} />
         </div>
       </section>

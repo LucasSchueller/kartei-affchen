@@ -99,7 +99,7 @@ export function MonthCalendar({
                       <span>{dayNumber}</span>
                       <span
                         aria-hidden="true"
-                        className="max-w-full truncate text-[10px] leading-3"
+                        className="max-w-full truncate text-[0.625rem] leading-3"
                       >
                         {kind ? labelOf(kind) : '\u00a0'}
                       </span>

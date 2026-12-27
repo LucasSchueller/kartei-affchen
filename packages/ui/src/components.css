@@ -69,7 +69,7 @@
     border: 1px solid currentcolor;
     border-radius: 6px;
     font-family: inherit;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     line-height: 1;
     white-space: nowrap;
@@ -247,7 +247,7 @@
     padding: var(--ka-space-2) 2px;
     border-radius: var(--ka-radius-s);
     color: var(--ka-text-secondary);
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1.2;
     text-align: center;
     cursor: pointer;
@@ -410,7 +410,7 @@
     gap: 4px;
     min-height: 56px;
     padding: 4px 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1.2;
   }
   .ka-action-move:disabled {
@@ -452,7 +452,7 @@
     border: 1px solid transparent;
     border-radius: var(--ka-radius-pill);
     font: inherit;
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 500;
     line-height: 1.2;
     text-decoration: none;
@@ -474,7 +474,7 @@
   }
   .ka-btn--l {
     min-height: var(--ka-size-button-l);
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
   .ka-btn--primary {
     background: var(--ka-primary);
@@ -524,7 +524,7 @@
   }
   .ka-btn--compact {
     padding: 0 var(--ka-space-3);
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .ka-btn--icon {
     width: 44px;
@@ -555,7 +555,7 @@
     min-height: 48px;
     border-radius: var(--ka-radius-s);
     color: var(--ka-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1.2;
     cursor: pointer;
   }
@@ -599,7 +599,7 @@
     background: var(--ka-surface-solid);
     color: var(--ka-text);
     font: inherit;
-    font-size: 16px;
+    font-size: 1rem;
   }
   textarea.ka-input {
     padding: var(--ka-space-3) var(--ka-space-4);
@@ -618,11 +618,11 @@
     align-items: center;
     gap: 6px;
     color: var(--ka-danger);
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .ka-hint {
     color: var(--ka-text-muted);
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   /* Notices */
@@ -634,7 +634,7 @@
     border-radius: var(--ka-radius-m);
     background: var(--ka-primary-soft);
     color: var(--ka-text);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.45;
   }
   .ka-notice--warning {
@@ -655,7 +655,7 @@
     border-radius: var(--ka-radius-pill);
     background: var(--ka-pill-bg, var(--ka-primary-soft));
     color: var(--ka-pill-ink, var(--ka-primary));
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 500;
   }
   .ka-tabs {
@@ -678,7 +678,7 @@
     background: transparent;
     color: var(--ka-text-secondary);
     font: inherit;
-    font-size: 15px;
+    font-size: 0.9375rem;
     text-decoration: none;
     cursor: pointer;
   }
@@ -724,7 +724,7 @@
     background: transparent;
     color: var(--ka-text-secondary);
     font: inherit;
-    font-size: 11px;
+    font-size: 0.6875rem;
     font-weight: 500;
     text-decoration: none;
   }
@@ -842,7 +842,7 @@
     background: var(--ka-surface-solid);
     color: var(--ka-text);
     font: inherit;
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 500;
     cursor: pointer;
     transition: transform var(--ka-motion-duration-instant) var(--ka-motion-ease-standard);
@@ -857,7 +857,7 @@
     min-height: 64px;
     padding: 0 4px;
     border-radius: 22px;
-    font-size: 15px;
+    font-size: 0.9375rem;
   }
   /* Two wide buttons: the interval goes below the name, or both would wrap on a phone. */
   .ka-rates[data-count='2'] .ka-rate {
@@ -882,7 +882,7 @@
   }
   .ka-rate__interval {
     white-space: nowrap;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 400;
   }
   .ka-rate--again {
@@ -1023,7 +1023,7 @@
     background: transparent;
     color: var(--ka-text-secondary);
     font: inherit;
-    font-size: 14px;
+    font-size: 0.875rem;
     cursor: pointer;
   }
   .ka-icon-picker__chip[aria-pressed='true'] {
@@ -1038,7 +1038,7 @@
     }
     .ka-icon-picker__chip {
       padding: 0 10px;
-      font-size: 13px;
+      font-size: 0.8125rem;
     }
   }
   @media (min-width: 640px) and (pointer: fine) {
@@ -1142,7 +1142,7 @@
     padding: 6px var(--ka-space-4);
     background: var(--ka-success-soft);
     color: var(--ka-success);
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 600;
   }
   .ka-answer__body {
@@ -1150,7 +1150,7 @@
     flex-direction: column;
     gap: var(--ka-space-2);
     padding: var(--ka-space-3) var(--ka-space-4) var(--ka-space-4);
-    font-size: 18px;
+    font-size: 1.125rem;
   }
   /* A single solution inside a row (table, mnemonic, match). */
   .ka-solution {
@@ -1419,7 +1419,7 @@
     border-radius: var(--ka-radius-pill);
     background: var(--ka-banana-soft);
     color: var(--ka-banana-ink);
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 500;
     text-decoration: none;
     position: relative;
@@ -1514,7 +1514,7 @@
     background: var(--ka-surface-solid);
     color: var(--ka-text);
     font: inherit;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 500;
     box-shadow: var(--ka-shadow-1);
     cursor: pointer;

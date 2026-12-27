@@ -185,9 +185,11 @@ describe('SyncSection media issue', () => {
     } as never;
     render(
       <I18nextProvider i18n={i18n}>
-        <SyncContext.Provider value={{ engine, view, mediaIssue: 'quota' }}>
-          <SyncSection />
-        </SyncContext.Provider>
+        <StoreProvider store={store}>
+          <SyncContext.Provider value={{ engine, view, mediaIssue: 'quota' }}>
+            <SyncSection />
+          </SyncContext.Provider>
+        </StoreProvider>
       </I18nextProvider>,
     );
     expect(screen.getByTestId('media-issue')).toHaveTextContent(i18n.t('sync.media.quota'));

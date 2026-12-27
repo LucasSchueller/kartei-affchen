@@ -172,7 +172,7 @@ export function IoReview({
   );
   const header =
     headerHtml === null ? null : (
-      <div className="text-[20px] leading-snug font-semibold">
+      <div className="text-[1.25rem] leading-snug font-semibold">
         <div
           className="markdown"
           data-testid="io-header"

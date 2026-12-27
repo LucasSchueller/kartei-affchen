@@ -614,8 +614,8 @@ export class SyncEngine {
   /**
    * Pushes a packet. If the server refuses it as a whole (413 too big, 400 for an entry it cannot
    * read or store) the packet is halved until the culprit stands alone, so one broken entry never
-   * blocks the others. A single entry that is too big counts as rejected like on the server; a
-   * single unreadable one lands in `seen.refused` and must stay queued. After too many of them the
+   * blocks the others. A single entry that is too big or unreadable lands in `seen.refused` and
+   * must stay queued. After too many of them the
    * rest of the packet is left for later (`seen.unsent`).
    */
   private async pushPacket(
@@ -630,7 +630,10 @@ export class SyncEngine {
     try {
       const res = await this.deps.transport.push(packet);
       this.reportDropped(res.rejected);
-      seen.accepted += packet.changes.length + packet.logs.length;
+      // Kept in the outbox like unreadable entries: once shortened, a record goes out completely.
+      const tooLarge = res.rejected.filter((r) => r.reason === 'tooLarge');
+      for (const r of tooLarge) seen.refused.add(`${r.t}/${r.id}`);
+      seen.accepted += packet.changes.length + packet.logs.length - tooLarge.length;
       return { rejected: res.rejected, maxSeq: res.maxSeq };
     } catch (e) {
       const status = e instanceof SyncTransportError ? e.status : undefined;
@@ -660,19 +663,16 @@ export class SyncEngine {
         ? { t: change.t, id: change.id }
         : logs[0] && { t: 'reviewLogs' as const, id: logs[0].id };
       if (!only) throw e;
-      if (tooBig) {
-        const rejected: PushResponse['rejected'] = [{ ...only, reason: 'tooLarge' }];
-        this.reportDropped(rejected);
-        return { rejected, maxSeq: 0 };
-      }
       seen.refused.add(`${only.t}/${only.id}`);
-      seen.lastError = e as SyncTransportError;
+      // Too big is about this one entry, never a sign that the server refuses everything.
+      if (tooBig) seen.accepted++;
+      else seen.lastError = e as SyncTransportError;
       return { rejected: [], maxSeq: 0 };
     }
   }
 
   private reportDropped(rejected: PushResponse['rejected']): void {
-    const count = rejected.filter((r) => r.reason !== 'clockAhead').length;
+    const count = rejected.filter((r) => r.reason === 'invalid').length;
     if (count > 0) this.report({ what: 'dropped', count });
   }
 
@@ -789,7 +789,7 @@ export class SyncEngine {
           }
       }
       // clockAhead rows are restamped with the corrected clock and sent once more (ADR 0017
-      // section 1); tooLarge and invalid rows would never be accepted and are dropped.
+      // section 1); tooLarge rows stay (`seen.refused`), invalid ones would never be accepted.
       const ahead = new Set(
         res.rejected.filter((r) => r.reason === 'clockAhead').map((r) => `${r.t}/${r.id}`),
       );

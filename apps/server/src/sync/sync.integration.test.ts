@@ -414,6 +414,22 @@ describe('ADR 0017 sections 7, 13: isolation and tombstones', () => {
     expect(await send({ a: { h: hlc(NOW, 4), v: 'short' } })).toEqual([]);
   });
 
+  it('takes the deletion of a record even if its new content is too big', async () => {
+    const big = { h: hlc(NOW, 2), v: 'x'.repeat(1_100_000) };
+    const gone = { h: hlc(NOW, 2), v: '2026-12-01T00:00:00.000Z' };
+    await push(alice.cookie, DEV_A, [note(85, { a: { h: hlc(NOW, 1), v: 'short' } })]);
+    const r = await push(alice.cookie, DEV_A, [
+      note(85, { a: big, deletedAt: gone }),
+      note(86, { a: big, deletedAt: gone }),
+      note(87, { a: big }),
+    ]);
+    expect(r.json['rejected']).toEqual([{ t: 'notes', id: id(87), reason: 'tooLarge' }]);
+    const rows = await h.owner.db.execute<{ id: string; data: Record<string, unknown> }>(sql`
+      SELECT id, data FROM sync_record
+       WHERE user_id = ${alice.id} AND id IN (${id(85)}, ${id(86)}, ${id(87)})`);
+    expect(rows.rows).toEqual([{ id: id(85), data: { a: 'short', deletedAt: gone.v } }]);
+  });
+
   it('checks the size of the merged record', async () => {
     const part = (n: number) =>
       note(83, { [`fields/f${n}`]: { h: hlc(NOW, n), v: 'x'.repeat(600_000) } });

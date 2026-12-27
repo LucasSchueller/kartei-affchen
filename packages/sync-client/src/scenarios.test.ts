@@ -600,4 +600,54 @@ describe('losses found in the audit of December 2026', () => {
       expect((await d.store.notes.get(note.id))?.fields).toEqual(note.fields);
     }
   });
+
+  it('a note that is too big waits, and arrives completely once it is shortened', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server);
+    const { note } = await seedDeck(a, 1);
+    await ok(a);
+    const long = { Vorderseite: 'x'.repeat(1_100_000), Rückseite: 'r1' };
+    await a.store.notes.update(note.id, { fields: long, tags: ['neu'] }, specs(1));
+    const fresh = await a.store.notes.create(
+      { ...NOTE_INPUT, deckId: note.deckId, fields: long },
+      [],
+    );
+    await ok(a);
+    expect(a.engine.getStatus()).toMatchObject({ refused: 2, pending: 2 });
+    for (const id of [note.id, fresh.note.id])
+      await a.store.notes.update(id, { fields: { ...long, Vorderseite: 'kurz' } }, []);
+    await ok(a);
+    await ok(b);
+    expect(a.engine.getStatus()).toMatchObject({ refused: 0, pending: 0 });
+    expect(await b.store.notes.get(note.id)).toMatchObject({
+      tags: ['neu'],
+      fields: { Vorderseite: 'kurz', Rückseite: 'r1' },
+    });
+    expect(await b.store.notes.get(fresh.note.id)).toBeDefined();
+  });
+
+  it('deleting a note that grew too big offline still reaches the other devices', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server);
+    const { deck, note } = await seedDeck(a, 1);
+    await ok(a);
+    await ok(b);
+    const fields = { Vorderseite: 'x'.repeat(1_100_000), Rückseite: 'r' };
+    await a.store.notes.update(note.id, { fields }, specs(1));
+    // never known to the server: nothing to delete there either
+    await a.store.notes.create({ ...NOTE_INPUT, deckId: deck.id, fields }, []);
+    await a.store.decks.softDelete(deck.id);
+    await ok(a);
+    await ok(b);
+    await ok(a);
+    expect(a.engine.getStatus()).toMatchObject({ refused: 0, pending: 0 });
+    for (const d of [a, b]) {
+      expect(await d.store.notes.get(note.id)).toBeUndefined();
+      expect(await d.store.decks.get(deck.id)).toBeUndefined();
+    }
+  });
 });

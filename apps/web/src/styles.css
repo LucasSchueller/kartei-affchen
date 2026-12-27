@@ -72,7 +72,7 @@
     background: var(--ka-bg-gradient) fixed;
     color: var(--ka-text);
     font-family: var(--ka-font-family);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.5;
     /* Long German words must not push buttons off a phone screen. */
     overflow-wrap: anywhere;

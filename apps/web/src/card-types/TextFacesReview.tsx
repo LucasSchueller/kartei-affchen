@@ -41,7 +41,7 @@ export function TextFacesReview({ faces, revealed, resolveMedia }: TextFacesRevi
   );
   return (
     <div className="flex flex-col gap-4" data-testid="study-card">
-      <section aria-label={t('study.front')} className="text-[26px] leading-snug font-semibold">
+      <section aria-label={t('study.front')} className="text-[1.625rem] leading-snug font-semibold">
         <Markdown html={front} />
       </section>
       {back !== null && (

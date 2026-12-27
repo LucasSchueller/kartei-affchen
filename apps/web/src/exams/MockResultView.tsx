@@ -86,7 +86,7 @@ export function MockResultView({ state }: { state: MockExamState }) {
     <div className="flex flex-col gap-4">
       <div className="ka-glass flex flex-col items-center gap-2 px-5 py-6 text-center">
         <Mascot mood="celebrate" size={130} label={t('aeffchen.celebrate')} />
-        <h3 className="text-[32px] leading-tight font-semibold" data-testid="mock-score">
+        <h3 className="text-[2rem] leading-tight font-semibold" data-testid="mock-score">
           {t('mockExam.result.percent', { percent: result.percent })}
         </h3>
         <p>{t('mockExam.result.tally', { correct: result.correct, count: result.total })}</p>

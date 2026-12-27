@@ -160,3 +160,31 @@ test('a polygon and a group: grouped fields open together when learning', async 
 
   expect(errors).toEqual([]);
 });
+
+test('fields can be drawn, moved, resized and deleted with the keyboard alone', async ({
+  page,
+}) => {
+  const deckId = await createDeck(page, 'Tastatur');
+  await openNewNote(page, deckId, 'Bildverdeckung');
+  await uploadImage(page);
+  const canvas = page.getByTestId('io-canvas');
+  await expect(canvas.locator('canvas').first()).toBeVisible();
+  const position = page.getByRole('status').filter({ hasText: 'Feld' });
+  await canvas.focus();
+  await page.keyboard.press('Enter');
+  await expect(position).toHaveText(/Feld 1 von 1: 40 Prozent von links, 45 Prozent von oben/);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(position).toHaveText(/42 Prozent von links, .* 20 Prozent breit, 12 Prozent hoch/);
+  await page.keyboard.press('Enter');
+  await expect(position).toHaveText(/Feld 2 von 2/);
+  await page.keyboard.press('PageUp');
+  await expect(position).toHaveText(/Feld 1 von 2: 42/);
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('PageDown');
+  await expect(position).toHaveText(/Feld 1 von 1/);
+  await page.getByLabel('Antwort', { exact: true }).fill('Aorta');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByTestId('note-list')).toContainText('Aorta');
+});

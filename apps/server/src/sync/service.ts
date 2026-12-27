@@ -7,6 +7,7 @@ import {
   detectDataLoss,
   fieldMapValues,
   fromPaths,
+  deletionOnly,
   isDeleted,
   isRecordTooLarge,
   outgrowsLimit,
@@ -131,15 +132,14 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
         for (const raw of req.changes) {
           const ch = stripLocalOnly(raw);
           if (Object.keys(ch.f).length === 0) continue;
-          if (isRecordTooLarge(ch)) {
-            rejected.push({ t: ch.t, id: ch.id, reason: 'tooLarge' });
-            continue;
-          }
           if (Object.values(ch.f).some((fv) => parseHlc(fv.h).ms - nowMs > MAX_DRIFT_MS)) {
             rejected.push({ t: ch.t, id: ch.id, reason: 'clockAhead' });
             continue;
           }
-          if ((await mergeChange(tx, userId, ch)) === 'tooLarge')
+          const fits = !isRecordTooLarge(ch) && (await mergeChange(tx, userId, ch)) !== 'tooLarge';
+          if (fits) continue;
+          const deletion = deletionOnly(ch);
+          if (!deletion || (await mergeChange(tx, userId, deletion, true)) === 'tooLarge')
             rejected.push({ t: ch.t, id: ch.id, reason: 'tooLarge' });
         }
         for (const log of req.logs) await insertLog(tx, userId, log);
@@ -197,12 +197,15 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
     tx: Tx,
     userId: string,
     ch: ChangeRecord,
+    onlyKnown = false,
   ): Promise<'tooLarge' | undefined> {
     const cur = (
       await tx.execute<RecordRow>(sql`
         SELECT tbl, id, data, field_hlc, server_seq, deleted_since, purged FROM sync_record
         WHERE user_id = ${userId} AND tbl = ${ch.t} AND id = ${ch.id} FOR UPDATE`)
     ).rows[0];
+    // Never seen here: nothing to delete, and a record of deletion fields alone would be broken.
+    if (!cur && onlyKnown) return undefined;
     if (cur?.purged && !revivesPurged(cur.field_hlc, ch.f)) return undefined;
     const { merged, changed } = mergeFields(cur?.field_hlc, ch.f);
     if (cur && changed.length === 0) return undefined;
