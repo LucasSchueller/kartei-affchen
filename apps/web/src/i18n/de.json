@@ -355,12 +355,7 @@
     "streak": "{{count}} in Folge gewusst",
     "bestStreak": "Deine beste Serie: {{count}} in Folge",
     "stoppedTitle": "Bis zum nächsten Mal",
-    "stoppedBody": "Deine Karten warten hier auf dich.",
-    "cheer": {
-      "good": "Stark!",
-      "big": "Wahnsinn!",
-      "huge": "Unglaublich!"
-    }
+    "stoppedBody": "Deine Karten warten hier auf dich."
   },
   "cardTypes": {
     "basic": {
@@ -1263,13 +1258,7 @@
   "mascot": {
     "poke": "Äffchen anstupsen",
     "show": "Äffchen anzeigen",
-    "hint": "Begleitet dich auf der Startseite und beim Lernen",
-    "says": {
-      "swing": "Huiii!",
-      "curious": "Was lernst du heute?",
-      "proud": "Du machst das gut!",
-      "banana": "Banane gefällig?"
-    }
+    "hint": "Begleitet dich auf der Startseite und beim Lernen"
   },
   "theme": {
     "title": "Hell oder dunkel",
@@ -2548,6 +2537,227 @@
       "count_one": "An {{count}} Tag gelernt. Pausen gehören dazu.",
       "count_other": "An {{count}} Tagen gelernt. Pausen gehören dazu."
     },
-    "explain": "Für jede gewusste Karte gibt es eine Banane. Bananen, Level und Abzeichen verfallen nie. Aus Anki übernommene Antworten zählen nicht mit."
+    "explain": "Für jede gewusste Karte gibt es eine Banane. Bananen, Level und Abzeichen verfallen nie. Aus Anki übernommene Antworten zählen nicht mit.",
+    "levelText": {
+      "1": "Aller Anfang ist wolkig.",
+      "2": "Der erste Ast ist erklommen.",
+      "3": "Mit Schwung zur nächsten Liane.",
+      "4": "Du riechst Bananen aus der Ferne.",
+      "5": "Kopfüber lernt es sich auch gut.",
+      "6": "Die Aussicht wird immer besser.",
+      "7": "Du kennst hier jeden Baum.",
+      "8": "Du findest den Weg auch im Dunkeln.",
+      "9": "Bananen fragen dich um Rat.",
+      "10": "Die Wolken hören auf dein Kommando.",
+      "11": "Man erzählt sich Geschichten über dich.",
+      "12": "Der Dschungel verneigt sich."
+    },
+    "outfits": {
+      "title": "Kleiderschrank",
+      "hint": "Jedes neue Level bringt etwas zum Anziehen.",
+      "none": "Ohne",
+      "locked": "{{name}}, ab Level {{level}}",
+      "from": "Level {{level}}",
+      "new": "Neu im Kleiderschrank: {{name}}",
+      "wear": "Anziehen",
+      "worn": "Steht ihm gut!",
+      "name": {
+        "flower": "Blüte",
+        "leaf": "Blättchen",
+        "headband": "Stirnband",
+        "bow": "Fliege",
+        "straw": "Strohhut",
+        "explorer": "Entdeckerhut",
+        "glasses": "Brille",
+        "banana": "Bananenhut",
+        "shades": "Sonnenbrille",
+        "wreath": "Blumenkranz",
+        "crown": "Krone"
+      }
+    },
+    "records": {
+      "title": "Deine Rekorde",
+      "hint": "Nur für dich. Sie bleiben stehen, egal was kommt.",
+      "empty": "Kommt mit der Zeit von allein",
+      "new": "Neuer Rekord",
+      "reached": "am {{date}}",
+      "name": {
+        "run": "Längste Serie",
+        "memory": "Längste Erinnerung",
+        "nut": "Härteste Nuss",
+        "day": "Vollster Bananenkorb"
+      },
+      "value": {
+        "run_one": "{{count}} Karte in Folge gewusst",
+        "run_other": "{{count}} Karten in Folge gewusst",
+        "memory_one": "nach {{count}} Tag noch gewusst",
+        "memory_other": "nach {{count}} Tagen noch gewusst",
+        "nut_one": "nach {{count}} Fehlversuch geknackt",
+        "nut_other": "nach {{count}} Fehlversuchen geknackt",
+        "day_one": "{{count}} Banane an einem Tag",
+        "day_other": "{{count}} Bananen an einem Tag"
+      }
+    }
+  },
+  "sayings": {
+    "greetMorning": [
+      "Guten Morgen!",
+      "Schön, dass du da bist!",
+      "Na, schon wach?",
+      "Der frühe Affe fängt die Banane.",
+      "Morgen! Kaffee steht bereit, oder?",
+      "Ein neuer Tag auf der Wolke!"
+    ],
+    "greetDay": [
+      "Hallo!",
+      "Hey, da bist du ja!",
+      "Schön, dich zu sehen!",
+      "Bereit für ein paar Karten?",
+      "Hallo! Ich habe den Ast schon angewärmt.",
+      "Na, Lust auf Bananen?"
+    ],
+    "greetEvening": [
+      "Guten Abend!",
+      "Feierabend oder Kartenabend?",
+      "Schön, dass du noch vorbeischaust!",
+      "Noch ein Ründchen vor dem Sofa?",
+      "Hallo! Gemütlich hier oben.",
+      "Ein ruhiger Abend auf der Wolke."
+    ],
+    "greetNight": [
+      "Du bist ja noch wach!",
+      "Leise, die Wolke schläft schon.",
+      "Nachtschicht? Ich leiste dir Gesellschaft.",
+      "Hallo, Nachteule!",
+      "Ein paar Karten reichen jetzt auch."
+    ],
+    "poke": [
+      "Huiii!",
+      "Hihi, das kitzelt!",
+      "Nochmal!",
+      "Banane gefällig?",
+      "Ich hänge hier nur so rum.",
+      "Du machst das gut!",
+      "Uh uh ah ah!",
+      "Was lernst du heute?",
+      "Vorsicht, hier wird geschaukelt!",
+      "Hast du heute schon getrunken?",
+      "Kurz mal strecken?",
+      "Meine Wolke ist deine Wolke.",
+      "Ich glaube an dich!",
+      "Psst, ich zähle gerade Bananen.",
+      "Schwungvoll!",
+      "Heute siehst du klug aus.",
+      "Ich habe geübt. Schau mal!",
+      "Wer hat die letzte Banane?",
+      "Ein Klopfer, ein Freund.",
+      "Pause ist auch erlaubt.",
+      "Ganz ruhig, eins nach dem anderen.",
+      "Du hast mich gefunden!",
+      "Affenstark, dass du da bist.",
+      "Noch ein Trick? Na gut!"
+    ],
+    "doneClean": [
+      "Alles gewusst. Ich bin sprachlos!",
+      "Kein einziger Ausrutscher!",
+      "Das saß wie angegossen.",
+      "Von Ast zu Ast ohne Wackeln.",
+      "Einmal quer durch den Stapel, sauber!",
+      "Dafür gibt es einen Purzelbaum.",
+      "Das sah richtig leicht aus.",
+      "So sieht sicheres Wissen aus.",
+      "Affenstarke Runde!",
+      "Da staunt sogar die Wolke."
+    ],
+    "doneMixed": [
+      "Schöne Runde!",
+      "Wieder ein Stück höher geklettert.",
+      "Das bleibt hängen.",
+      "Stück für Stück wird das richtig rund.",
+      "Gut gemacht, jetzt darf es sich setzen.",
+      "Dein Gedächtnis sagt danke.",
+      "Der Stapel kennt dich jetzt.",
+      "Solide geklettert!",
+      "Dranbleiben zahlt sich aus.",
+      "Das war Zeit, die sich lohnt."
+    ],
+    "doneTough": [
+      "Das waren harte Nüsse. Gut, dass du drangeblieben bist.",
+      "Schwere Karten zeigen, wo es sich lohnt.",
+      "Fehler heute, Wissen morgen.",
+      "Jeder Versuch macht die Spur im Kopf tiefer.",
+      "Zäh, aber geschafft. Stark von dir.",
+      "Beim nächsten Mal sitzt schon mehr davon.",
+      "Auch Kletterprofis rutschen mal ab.",
+      "Genau so lernt man das."
+    ],
+    "doneShort": [
+      "Kurz und gut!",
+      "Auch kleine Runden zählen.",
+      "Ein Häppchen Wissen, lecker.",
+      "Kleine Runde, großer Schritt.",
+      "Schnell mal eben schlauer geworden.",
+      "Zwischendurch ist auch gelernt."
+    ],
+    "empty": [
+      "Zeit für die Hängematte.",
+      "Alles im grünen Bereich.",
+      "Dein Gedächtnis arbeitet gerade allein weiter.",
+      "Freie Zeit, frei nach Affenart.",
+      "Nichts zu tun ist auch mal schön.",
+      "Ich halte solange die Wolke warm."
+    ],
+    "wait": [
+      "Kurz durchatmen.",
+      "Einmal Schultern kreisen lassen.",
+      "Ein Schluck Wasser wäre jetzt nett.",
+      "Augen zu, Wolke an.",
+      "Das Wissen setzt sich gerade.",
+      "Schau mal kurz aus dem Fenster.",
+      "Kleine Pause, großer Effekt.",
+      "Ich schaukle so lange."
+    ],
+    "round": [
+      "Du bist gut dabei.",
+      "Die nächste Runde wird leichter.",
+      "Beim zweiten Mal sitzt es oft schon.",
+      "Eins nach dem anderen.",
+      "Kurz sammeln, dann weiter.",
+      "Ich komme mit!",
+      "Das kriegen wir hin.",
+      "Die kennst du jetzt schon ein bisschen.",
+      "Locker bleiben, weiterklettern.",
+      "Jede Runde macht den Ast stabiler."
+    ],
+    "cheerGood": [
+      "Stark!",
+      "Läuft!",
+      "Prima!",
+      "Weiter so!",
+      "Schwungvoll!",
+      "Sauber!",
+      "Klasse!",
+      "Sitzt!"
+    ],
+    "cheerBig": [
+      "Wahnsinn!",
+      "Affenstark!",
+      "Was für ein Lauf!",
+      "Richtig stark!",
+      "Du fliegst ja!",
+      "Bärenstark, äh, affenstark!",
+      "Hut ab!",
+      "Grandios!"
+    ],
+    "cheerHuge": [
+      "Unglaublich!",
+      "Legendär!",
+      "Die Wolke wackelt!",
+      "Der Dschungel tobt!",
+      "Nicht zu bremsen!",
+      "Sagenhaft!",
+      "Bananenregen!",
+      "Weltklasse!"
+    ]
   }
 }

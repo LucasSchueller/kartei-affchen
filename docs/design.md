@@ -37,10 +37,12 @@ Die fünfstufige Skala heißt: Nochmal, Schwer, Unsicher, Gut, Leicht (Texte in 
 ## Das Äffchen
 
 * Grafik `Aeffchen` mit den Stimmungen joy, encourage, focus, rest, celebrate, curious. Bewegung kommt nur über Klassen: `ka-aeffchen--jump` (Abschluss), `--breathe` (Warten, Rundenpause), `--hop` (Startseite, Sammlung) und `--step` (Fortschritt). Jede endet von selbst.
-* Startseite: Das Äffchen ist antippbar, hüpft und sagt reihum einen kurzen Satz (`decks/Greeting.tsx`).
+* Startseite: Das Äffchen grüßt passend zur Tageszeit, ist antippbar, bewegt sich reihum anders (`--hop`, `--swing`, `--spin`, `--nod`, `--squash`) und sagt einen kurzen Satz (`decks/Greeting.tsx`).
 * Lernansicht: Es läuft über dem Fortschrittsbalken von Karte zu Karte auf eine Banane zu (`study/Runner.tsx`). Es bewegt sich nur beim Kartenwechsel und steht still, während eine Karte gelesen wird. In Fehlerrunden ohne Balken steht es klein daneben.
 * Bei 5, 10 und dann jeder zehnten gewussten Karte in Folge schaut es 1,6 Sekunden über den Kartenrand (`study/StreakCheer.tsx`). Es nimmt keine Eingaben an.
 * Dazu am Ende einer Sitzung (celebrate) und in leeren Zuständen.
+* **Sprüche** stehen als Listen unter `sayings` in `de.json` und kommen über `Saying`, `MonkeySaying` oder `useSay` (`theme/sayings.ts`). Jede Liste wird wie ein gemischter Stapel gezogen: Erst wenn alle dran waren, wiederholt sich einer, auch nach einem Neustart (`kartei.sayings`). Regeln für neue Texte: kurz, nie auf Kosten des Lernstoffs oder von Patienten, nach vielen Fehlern freundlich statt witzig, kein Druck und kein Hinweis auf Versäumtes.
+* **Kleiderschrank:** Jedes Level ab 2 bringt ein Kleidungsstück (`packages/ui/src/outfits.ts`), auswählbar in der Sammlung und direkt nach dem Levelaufstieg. Angezogen wird nur auf Antippen. Die Auswahl gilt auf diesem Gerät (`kartei.outfit`) und überall, wo `Mascot` steht.
 * Einstellung „Äffchen anzeigen“ (Einstellungen, „Aussehen“), Standard an, lokal gespeichert (`kartei.mascot`, `packages/ui/src/mascot.ts`). Im Web immer `Mascot` aus `apps/web/src/theme/mascot.tsx` verwenden, nicht `Aeffchen` direkt, damit die Einstellung überall gilt.
 
 ## Bewegung
@@ -62,8 +64,8 @@ Alle Animationen stehen in `packages/ui/src/components.css` und nutzen die Zeite
 Grundlage ist ADR 0024. Bananen, Level und Abzeichen werden aus den Lernprotokollen berechnet (`packages/stats/src/rewards.ts`) und gehen nie verloren.
 
 * Startseite: eine Pille mit den Bananen von heute, sie führt zur Sammlung (`/sammlung`). Mehr steht dort nicht, damit die Seite ruhig bleibt.
-* Sitzungsende: gesammelte Bananen, Weg zum nächsten Level und neue Sterne.
-* Sammlung: Level, die letzten sieben Tage und sechs Abzeichen mit Sternen.
+* Sitzungsende: gesammelte Bananen, Weg zum nächsten Level, neue Sterne und übertroffene Rekorde. Beim Levelaufstieg regnet es Bananen, dazu das neue Kleidungsstück.
+* Sammlung: Level mit einem kurzen Satz, Kleiderschrank, eigene Rekorde, die letzten sieben Tage und sechs Abzeichen mit Sternen.
 * Farbe ist Gelb (`banana`, `banana.soft`, `banana.ink`, `banana.dark`) und nur für Belohnungen und lange Serien da.
 * Texte loben und erinnern nie an Versäumtes. Pausen werden ausdrücklich gutgeheißen.
 * Abschaltbar unter Einstellungen, „Aussehen“, „Belohnungen anzeigen“ (`kartei.rewards`, nur auf diesem Gerät).

@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Aeffchen, readMascotEnabled, writeMascotEnabled, type AeffchenProps } from '@kartei/ui';
+import { useRewardsEnabled } from '../rewards/enabled';
+import { useOutfit } from '../rewards/outfit';
 import { SwitchRow } from '../settings/rows';
 
 const CHANGE_EVENT = 'kartei:mascot-change';
@@ -45,10 +47,15 @@ export function useMascotEnabled(): [boolean, (enabled: boolean) => void] {
   return [enabled, set];
 }
 
-/** The monkey, unless the user switched it off. Use this instead of `Aeffchen` everywhere. */
+/**
+ * The monkey, unless the user switched it off, in the outfit chosen in the collection. Use this
+ * instead of `Aeffchen` everywhere.
+ */
 export function Mascot(props: AeffchenProps) {
   const [enabled] = useMascotEnabled();
-  return enabled ? <Aeffchen {...props} /> : null;
+  const [rewards] = useRewardsEnabled();
+  const [outfit] = useOutfit();
+  return enabled ? <Aeffchen outfit={rewards ? outfit : null} {...props} /> : null;
 }
 
 export function MascotToggle() {

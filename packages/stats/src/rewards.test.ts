@@ -97,6 +97,49 @@ describe('rewards', () => {
   });
 });
 
+describe('personal bests', () => {
+  const best = (r: Rewards, id: string) => r.records.find((b) => b.id === id)!;
+  const before = (l: ReviewLog, lastReview: string): ReviewLog => ({
+    ...l,
+    fsrsBefore: { ...l.fsrsBefore, lastReview },
+  });
+
+  it('finds the longest run, the best day and when they were reached first', () => {
+    const r = rewards([...known(4, '2026-03-08'), ...known(4, '2026-03-09')], CTX);
+    expect(best(r, 'run')).toMatchObject({ value: 4, day: '2026-03-08' });
+    expect(best(r, 'day')).toMatchObject({ value: 4, day: '2026-03-08' });
+  });
+
+  it('counts misses in a row only once the card is known, each card for itself', () => {
+    const miss = (cardId: number, minute: number) =>
+      log({ cardId, at: `2026-03-10T10:0${minute}:00.000Z`, rating: 1 });
+    const open = [miss(1, 0), miss(2, 1), miss(1, 2), miss(1, 3)];
+    expect(best(rewards(open, CTX), 'nut')).toMatchObject({ value: 0, day: null });
+    const solved = [...open, log({ cardId: 1, at: '2026-03-10T10:04:00.000Z' })];
+    expect(best(rewards(solved, CTX), 'nut').value).toBe(3);
+  });
+
+  it('measures full days since the last review and only for known answers', () => {
+    const r = rewards(
+      [
+        before(log({ at: '2026-03-09T10:00:00.000Z', rating: 1 }), '2025-03-09T10:00:00.000Z'),
+        before(log({ at: '2026-03-10T09:00:00.000Z' }), '2026-02-08T10:00:00.000Z'),
+      ],
+      CTX,
+    );
+    expect(best(r, 'memory').value).toBe(29);
+  });
+
+  it('cheers beaten bests, but neither first values nor the best day', () => {
+    const old = known(10, '2026-03-08');
+    const more = [...old, ...known(12, '2026-03-10')];
+    expect(rewardGain(rewards([], CTX), rewards(old, CTX)).records).toEqual([]);
+    expect(rewardGain(rewards(old, CTX), rewards(more, CTX)).records.map((r) => r.id)).toEqual([
+      'run',
+    ]);
+  });
+});
+
 describe('levels', () => {
   it('switches exactly at the step and ends on the last level', () => {
     expect(levelOf(0)).toEqual({ level: 1, from: 0, next: 25, progress: 0 });

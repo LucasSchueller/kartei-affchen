@@ -105,4 +105,4 @@ Konzept 4.8. „So viel kommt auf dich zu“ (Statistik) zeigt die geschätzten 
 
 ## Belohnungen
 
-Bananen, Level und Abzeichen unter `/sammlung`, berechnet aus den Lernprotokollen (`packages/stats/src/rewards.ts`, ADR 0024). Nichts verfällt, importierte Anki-Antworten zählen nicht, abschaltbar unter „Aussehen“.
+Bananen, Level und Abzeichen unter `/sammlung`, berechnet aus den Lernprotokollen (`packages/stats/src/rewards.ts`, ADR 0024). Nichts verfällt, importierte Anki-Antworten zählen nicht, abschaltbar unter „Aussehen“. Dazu gehören eigene Rekorde (`records`) und ein Kleiderschrank für das Äffchen, der mit den Leveln wächst.
