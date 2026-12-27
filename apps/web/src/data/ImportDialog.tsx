@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Deck } from '@kartei/core';
 import { logger } from '../errors/logger';
 import { ImportFailedError, type ImportClient } from '../import/client';
 import {
@@ -15,6 +16,7 @@ import { useStore } from '../store/StoreProvider';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
 import { createBackup } from './createBackup';
+import { ImportTarget, type ReplaceTarget } from './ImportTarget';
 import { ImportReportView, type CopyText } from './ImportReportView';
 
 type Step =
@@ -33,6 +35,8 @@ export interface ImportDialogProps {
   mode: 'import' | 'restore';
   /** The database holds decks: "Vorher sichern" is offered. */
   hasData: boolean;
+  /** Live decks: one of them can be replaced by the file. Without it only adding is offered. */
+  decks?: readonly Deck[];
   runExport: ExportRunner;
   shareEnv?: ShareEnv;
   copy?: CopyText;
@@ -62,6 +66,7 @@ export function ImportDialog({
   client,
   mode,
   hasData,
+  decks = [],
   runExport,
   shareEnv,
   copy,
@@ -210,6 +215,7 @@ export function ImportDialog({
         <AnalysisView
           analysis={state.analysis}
           mode={mode}
+          decks={decks}
           options={options}
           onOptions={setOptions}
           onStart={() => start(state.file, state.analysis)}
@@ -355,6 +361,7 @@ export function ImportDialog({
 function AnalysisView({
   analysis,
   mode,
+  decks,
   options,
   onOptions,
   onStart,
@@ -362,6 +369,7 @@ function AnalysisView({
 }: {
   analysis: ImportAnalysis;
   mode: 'import' | 'restore';
+  decks: readonly Deck[];
   options: ImportOptions;
   onOptions: (o: ImportOptions) => void;
   onStart: () => void;
@@ -370,6 +378,10 @@ function AnalysisView({
   const { t } = useTranslation();
   const backup = analysis.format === 'lernpaket' && analysis.kind === 'backup';
   const { counts, space } = analysis;
+  // '' = replacing is chosen, but no deck yet
+  const [target, setTarget] = useState<ReplaceTarget | null>(null);
+  const canReplace = mode === 'import' && !backup && !!analysis.contents && decks.length > 0;
+  const replacing = canReplace && target !== null;
   const tight = space.availableBytes !== null && space.availableBytes < space.neededBytes;
   return (
     <>
@@ -406,7 +418,24 @@ function AnalysisView({
           </p>
         )}
       </div>
-      {!backup && (
+      {canReplace && analysis.contents && (
+        <ImportTarget
+          contents={analysis.contents}
+          decks={decks}
+          onChange={(next) => {
+            setTarget(next);
+            const { replaceDeckId: _deck, replaceSettings: _settings, ...rest } = options;
+            void _deck;
+            void _settings;
+            onOptions(
+              next && next.deckId !== ''
+                ? { ...rest, replaceDeckId: next.deckId, replaceSettings: next.settings }
+                : rest,
+            );
+          }}
+        />
+      )}
+      {!backup && !replacing && (
         <fieldset className="flex flex-col gap-2">
           <legend className="font-medium">{t('import.options')}</legend>
           {analysis.format === 'anki' && (
@@ -439,9 +468,14 @@ function AnalysisView({
           type="button"
           data-testid="import-start"
           className="ka-btn ka-btn--primary"
+          disabled={replacing && !target.ready}
           onClick={onStart}
         >
-          {backup ? t('import.startRestore') : t('import.start')}
+          {backup
+            ? t('import.startRestore')
+            : replacing
+              ? t('import.target.start')
+              : t('import.start')}
         </button>
       </div>
     </>

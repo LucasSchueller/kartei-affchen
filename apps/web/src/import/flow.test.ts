@@ -327,3 +327,44 @@ describe('restoring a backup (plan M4 F10/F11, ADR 0016 section 6)', () => {
     }
   });
 });
+
+describe('runImport replacing a deck (ADR 0024)', () => {
+  it('lays an Anki file onto a deck in the database, also a second time, and a normal import still works after it', async () => {
+    const target = await store.decks.create({ parentId: null, name: 'Mein Stapel' });
+    const old = await store.notes.create(
+      {
+        deckId: target.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'alt', back: 'alt' },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: 'fwd' }],
+    );
+    const analysis = await analyseFile(colpkg(), 'sammlung.colpkg', env());
+    expect(analysis.contents?.notes).toHaveLength(analysis.counts.notes);
+
+    const options = { ...OPTIONS, replaceDeckId: target.id };
+    const first = await runImport(colpkg(), 'sammlung.colpkg', options, env());
+    expect(first.report.notes).toMatchObject({ created: analysis.counts.notes, removed: 1 });
+    expect(await store.notes.get(old.note.id)).toBeUndefined();
+    const decks = await store.decks.list();
+    expect(decks.filter((d) => d.parentId === null).map((d) => d.name)).toEqual(['Mein Stapel']);
+
+    const again = await runImport(colpkg(), 'sammlung.colpkg', options, env());
+    expect(again.report.notes).toMatchObject({ created: 0, updated: 0, removed: 0 });
+    const usual = await runImport(colpkg(), 'sammlung.colpkg', OPTIONS, env());
+    expect(usual.report.notes).toMatchObject({ created: 0, updated: 0, conflicts: 0 });
+  });
+
+  it('refuses a deck that is gone and writes nothing', async () => {
+    const options = { ...OPTIONS, replaceDeckId: '00000000-0000-4000-8000-000000000001' };
+    const code = await runImport(colpkg(), 'sammlung.colpkg', options, env()).catch((e: unknown) =>
+      toImportErrorCode(e),
+    );
+    expect(code).toBe('gone');
+    expect((await snapshot()).notes).toEqual([]);
+  });
+});

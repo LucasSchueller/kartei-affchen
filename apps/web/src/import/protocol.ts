@@ -1,6 +1,7 @@
 import type { WorkerErrorDetail } from '../errors/workerError';
 import type { AnkiMappingStats } from '@kartei/anki';
-import type { ImportReport } from '@kartei/format';
+import type { Deck, Id, Preset } from '@kartei/core';
+import type { ImportReport, NoteRef, ReplaceSettings } from '@kartei/format';
 import type { LernpaketMediaStats } from './lernpaket';
 import type { MediaResolverStats } from './mediaResolver';
 
@@ -20,6 +21,13 @@ export interface ImportOptions {
   keepLocalChanges: boolean;
   /** Name (UI text) of the glossary that takes loose glossary entries of a Lernpaket. */
   fallbackGlossaryName?: string;
+  /**
+   * Replace this deck with the file (ADR 0024). The file always wins then, and the two options
+   * above have no effect.
+   */
+  replaceDeckId?: Id;
+  /** With `replaceDeckId`: whose name, look and study settings hold. Default 'keep'. */
+  replaceSettings?: ReplaceSettings;
 }
 
 export const DEFAULT_IMPORT_OPTIONS: ImportOptions = {
@@ -72,6 +80,11 @@ export interface ImportAnalysis {
   anki?: AnkiMappingStats;
   /** Free space after the import would need `neededBytes`; `availableBytes` is null if the browser does not say. */
   space: { neededBytes: number; availableBytes: number | null };
+  /**
+   * Decks, presets and note ids of the file, to show what replacing a deck would do. Missing for a backup
+   * and for a file without notes: neither can replace a deck. Never logged or stored.
+   */
+  contents?: { decks: Deck[]; presets: Preset[]; notes: NoteRef[] };
 }
 
 /** Result of a run, also kept as the last report in `meta` (numbers only). */

@@ -160,6 +160,46 @@ test('imports a generated .colpkg: deck tree and counts appear without a reload,
   expect(errors).toEqual([]);
 });
 
+test('a file replaces one deck: the preview names what goes, other decks stay (ADR 0024)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  await page.goto('/daten');
+  const colpkg = Buffer.from((await buildFixtures())['colpkg-anki21b']);
+  await importFile(page, 'sammlung.colpkg', colpkg);
+  await closeImport(page);
+
+  await page.getByTestId('import-open').click();
+  await page.getByTestId('import-file').setInputFiles({
+    name: 'neu.lernpaket',
+    mimeType: 'application/zip',
+    buffer: sharePackage({
+      front: 'Neue Frage',
+      back: 'Neue Antwort',
+      updatedAt: '2030-01-01T00:00:00.000Z',
+    }),
+  });
+  await page.getByTestId('import-target-replace').check();
+  await expect(page.getByTestId('import-start')).toBeDisabled();
+  await page.getByTestId('import-replace-deck').selectOption({ label: 'Biologie' });
+  await expect(page.getByTestId('import-replace-preview')).toContainText('1 Notiz ist neu.');
+  await expect(page.getByTestId('import-replace-preview')).toContainText('fehlen in der Datei');
+  await page.getByTestId('import-start').click();
+  await page.getByTestId('import-skip-backup').click();
+  await expect(page.getByTestId('import-report')).toContainText('Notizen entfernt');
+  await closeImport(page);
+
+  await page.getByRole('link', { name: 'Stapel', exact: true }).first().click();
+  await expect(page.getByRole('link', { name: 'Biologie', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sprachen', exact: true })).toBeVisible();
+  // its sub-deck is gone, and the root deck of the file did not become a deck of its own
+  await expect(page.getByRole('link', { name: 'Zelle', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Paketstapel', exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('backup reminder shows after a review once the period passed and goes after "Jetzt sichern"', async ({
   page,
 }) => {

@@ -34,6 +34,8 @@ import type {
   ImportReport,
   NoteImportMeta,
 } from './bundle.js';
+import { statedSettings, type ReplaceScope } from './replace.js';
+import { sameContent, stable } from './stable.js';
 
 export interface ApplyImportOptions {
   signal?: AbortSignal;
@@ -46,6 +48,12 @@ export interface ApplyImportOptions {
   now?: Clock;
   /** Take `bundle.settings` (a restore into a non-empty database needs consent). Default false. */
   applySettings?: boolean;
+  /**
+   * Make these decks look like the file (ADR 0024): its notes are moved into them, locally deleted
+   * ones come back, and at the end the notes and sub-decks the file lacks are soft-deleted. The
+   * bundle must already be laid onto the local decks (`remapBundle`).
+   */
+  replace?: ReplaceScope;
 }
 
 interface Block {
@@ -66,18 +74,6 @@ interface Ctx {
 }
 
 type Counters = Pick<ImportReport, 'notes' | 'cards' | 'logs' | 'updatedNoteIds'>;
-
-function stable(v: unknown): string {
-  return JSON.stringify(v, (_k, x: unknown) =>
-    x && typeof x === 'object' && !Array.isArray(x)
-      ? Object.fromEntries(
-          Object.entries(x as Record<string, unknown>)
-            .filter(([, y]) => y !== undefined)
-            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-        )
-      : x,
-  );
-}
 
 type NoteLike = Pick<Note, 'type' | 'typeVersion' | 'fields' | 'tags' | 'tier' | 'sources'> & {
   license?: string | undefined;
@@ -205,7 +201,7 @@ export async function applyImport(
 
   // Presets, sources, decks first: idempotent, and notes need their decks.
   if (o.signal?.aborted) return { ...report, aborted: true };
-  const head = await prepareDecks(bundle, w, stamp, report);
+  const head = await prepareDecks(bundle, w, stamp, report, o.replace);
   if (o.applySettings && bundle.settings) {
     head.settings = {
       ...DEFAULT_USER_SETTINGS,
@@ -217,7 +213,7 @@ export async function applyImport(
   const presets = takeNew(
     bundle.presets,
     await w.findPresets(bundle.presets.map((p) => p.id)),
-    rule,
+    o.replace ? (o.replace.settings === 'file' ? 'always' : 'never') : rule,
   );
   const sources = takeNew(
     bundle.sources,
@@ -241,6 +237,14 @@ export async function applyImport(
   const noteIdMap = new Map<Id, Id>();
   const seenExternalIds = new Set<string>();
   const logOwner = new Map<Id, Id>();
+  const replace = o.replace;
+  /** Local ids of all notes the file knows; only filled when a deck is replaced. */
+  const keptNotes = new Set<Id>();
+  /** Kept notes that ended up in the replaced decks. */
+  const keptInside = new Set<Id>();
+  // Anki notes remember when the app took them over, so that a later import can tell local edits.
+  const stampsImport = (bn: BundleNote): boolean =>
+    bn.update === 'ifSourceChanged' || (replace !== undefined && bundle.origin === 'anki');
 
   const total = bundle.notes.length;
   for (let start = 0; start < total; start += batchSize) {
@@ -272,7 +276,8 @@ export async function applyImport(
     });
     const localNotes = found.filter((n) => n.deletedAt === null);
     const cardsByNote = new Map<Id, Card[]>();
-    for (const c of await w.listCardsByNotes(localNotes.map((n) => n.id))) {
+    const withCards = replace ? found : localNotes;
+    for (const c of await w.listCardsByNotes(withCards.map((n) => n.id))) {
       cardsByNote.set(c.noteId, [...(cardsByNote.get(c.noteId) ?? []), c]);
     }
     const decks = new Map<Id, Deck>();
@@ -311,6 +316,10 @@ export async function applyImport(
     ] as const) {
       report.notes[k] += counters.notes[k];
     }
+    if (replace) {
+      for (const k of ['restored', 'moved'] as const)
+        report.notes[k] = (report.notes[k] ?? 0) + (counters.notes[k] ?? 0);
+    }
     for (const k of ['created', 'restored', 'removed'] as const)
       report.cards[k] += counters.cards[k];
     for (const k of ['added', 'existing', 'discarded'] as const) report.logs[k] += counters.logs[k];
@@ -318,16 +327,62 @@ export async function applyImport(
     o.onProgress?.({ phase: 'notes', done: Math.min(start + batchSize, total), total });
   }
   if (o.signal?.aborted) return { ...report, aborted: true };
-  await applyExtras(bundle, w, stamp, report, noteIdMap);
+  await applyExtras(bundle, w, stamp, report, noteIdMap, keptInside);
+  // Last, so that an aborted or failed run never removes anything. A file that brought nothing
+  // usable into the deck does not empty it either.
+  if (replace && keptInside.size > 0) await removeRest(replace);
   return report;
+
+  async function removeRest(scope: ReplaceScope): Promise<void> {
+    const rest = (await w.listNotesByDecks(scope.subtree))
+      .map((n) => n.id)
+      .filter((id) => !keptNotes.has(id));
+    report.notes.removed = 0;
+    for (let i = 0; i < rest.length; i += batchSize) {
+      if (o.signal?.aborted) {
+        report.aborted = true;
+        return;
+      }
+      const ids = rest.slice(i, i + batchSize);
+      await w.softDeleteNotes(ids);
+      report.notes.removed += ids.length;
+    }
+    // Sub-decks the file lacks, unless they still hold something (notes the file keeps elsewhere).
+    const candidates = (await w.findDecks(scope.subtree)).filter((d) => d.deletedAt === null);
+    const needed = new Set<Id>([
+      ...scope.deckIds,
+      ...(await w.listNotesByDecks(scope.subtree)).map((n) => n.deckId),
+    ]);
+    const byId = new Map(candidates.map((d) => [d.id, d]));
+    for (const id of [...needed]) {
+      let parent = byId.get(id)?.parentId ?? null;
+      while (parent !== null && !needed.has(parent)) {
+        needed.add(parent);
+        parent = byId.get(parent)?.parentId ?? null;
+      }
+    }
+    const t = stamp();
+    const gone = candidates
+      .filter((d) => !needed.has(d.id))
+      .map((d) => ({ ...d, deletedAt: t, updatedAt: t }));
+    if (gone.length > 0) await w.commit({ decks: gone });
+    report.decks.removed = gone.length;
+  }
+
+  function keep(id: Id, inside: boolean): void {
+    if (!replace) return;
+    keptNotes.add(id);
+    if (inside) keptInside.add(id);
+  }
 
   async function processNote(bn: BundleNote, ctx: Ctx): Promise<void> {
     const input = bn.note;
     const ext = input.externalId;
-    const live = ctx.localNotes;
-    const local =
-      (ext === undefined ? undefined : live.find((n) => n.externalId === ext)) ??
-      live.find((n) => n.id === input.id);
+    const match = (list: readonly Note[]): Note | undefined =>
+      (ext === undefined ? undefined : list.find((n) => n.externalId === ext)) ??
+      list.find((n) => n.id === input.id);
+    const inside = replace?.deckIds.has(input.deckId) ?? false;
+    const local = match(ctx.localNotes) ?? (inside ? match(ctx.found) : undefined);
     const specsOfFile = specsFor(o.registry, input, bn.cards);
     const c = ctx.counters;
     if (seenNoteIds.has(input.id) || (ext !== undefined && seenExternalIds.has(ext))) {
@@ -338,7 +393,12 @@ export async function applyImport(
     // On another device the first part took the id of the original; then the parts belong together.
     const wholeIsPart =
       whole?.externalId !== undefined && !!ext?.startsWith(`${whole.externalId}~`);
+    if (whole && !wholeIsPart && inside) {
+      if (!keptNotes.has(whole.id)) await keepWhole(whole, bn, ctx);
+      return;
+    }
     if (whole && !wholeIsPart) {
+      keep(whole.id, false);
       if (whole.deletedAt !== null) c.notes.skippedDeleted++;
       else c.notes.unchanged++;
       return;
@@ -372,13 +432,14 @@ export async function applyImport(
       const meta = importMeta(input);
       const note: Note = {
         ...input,
-        ...(bn.update === 'ifSourceChanged' ? { import: { ...meta, importedAt: t } } : {}),
-        createdAt: bn.update === 'ifSourceChanged' ? t : (input.createdAt ?? t),
-        updatedAt: bn.update === 'ifSourceChanged' ? t : (input.updatedAt ?? input.createdAt ?? t),
+        ...(stampsImport(bn) ? { import: { ...meta, importedAt: t } } : {}),
+        createdAt: stampsImport(bn) ? t : (input.createdAt ?? t),
+        updatedAt: stampsImport(bn) ? t : (input.updatedAt ?? input.createdAt ?? t),
         deletedAt: null,
       };
       ctx.block.notes.push(note);
       c.notes.created++;
+      keep(note.id, inside);
       await reconcileCards(bn, note, undefined, specsOfFile, false, ctx);
       return;
     }
@@ -425,21 +486,35 @@ export async function applyImport(
         sources: input.sources,
         ...(input.license !== undefined ? { license: input.license } : {}),
         ...(input.extra !== undefined ? { extra: input.extra } : {}),
-        ...(bn.update === 'ifSourceChanged'
+        ...(stampsImport(bn)
           ? { import: { ...importMeta(input), importedAt: t } }
           : importMeta(input)
             ? { import: importMeta(input) }
             : {}),
         updatedAt: bn.update === 'ifNewer' ? inputUpdated : t,
       };
-      ctx.block.notes.push(next);
-      c.notes.updated++;
       c.updatedNoteIds.push(local.id);
-    } else if (conflict) {
-      c.notes.conflicts++;
-    } else {
-      c.notes.unchanged++;
     }
+    const placed = place(next, input.deckId, inside);
+    const revived = local.deletedAt !== null;
+    const moved = placed.deckId !== local.deckId;
+    if (placed !== next) {
+      const t = stamp();
+      const meta = importMeta(placed);
+      next = {
+        ...placed,
+        // content as in the file: moving it here is no local edit
+        ...(stampsImport(bn) && !conflict && meta ? { import: { ...meta, importedAt: t } } : {}),
+        updatedAt: t,
+      };
+    }
+    if (next !== local) ctx.block.notes.push(next);
+    if (revived) c.notes.restored = (c.notes.restored ?? 0) + 1;
+    else if (conflict) c.notes.conflicts++;
+    else if (contentChanged) c.notes.updated++;
+    else if (moved) c.notes.moved = (c.notes.moved ?? 0) + 1;
+    else c.notes.unchanged++;
+    keep(local.id, inside);
 
     const desired = specsFor(o.registry, next, bn.cards);
     const fileNewer =
@@ -448,6 +523,38 @@ export async function applyImport(
       inputUpdated > local.updatedAt &&
       (bn.cards?.length ?? 0) > 0;
     await reconcileCards(bn, next, ctx.cardsByNote.get(local.id) ?? [], desired, fileNewer, ctx);
+  }
+
+  /** The original of a note our own export had to split: it stays as it is, in the replaced deck. */
+  async function keepWhole(whole: Note, part: BundleNote, ctx: Ctx): Promise<void> {
+    const c = ctx.counters.notes;
+    const placed = place(whole, part.note.deckId, true);
+    keep(whole.id, true);
+    if (placed === whole) {
+      c.unchanged++;
+      return;
+    }
+    const next = { ...placed, updatedAt: stamp() };
+    ctx.block.notes.push(next);
+    if (whole.deletedAt === null) {
+      c.moved = (c.moved ?? 0) + 1;
+      return;
+    }
+    c.restored = (c.restored ?? 0) + 1;
+    await reconcileCards(
+      { note: part.note, update: part.update, media: [] },
+      next,
+      ctx.cardsByNote.get(whole.id) ?? [],
+      specsFor(o.registry, next, undefined),
+      false,
+      ctx,
+    );
+  }
+
+  /** The note alive and in the deck the file names, if that deck is being replaced. */
+  function place(note: Note, deckId: Id, inside: boolean): Note {
+    if (!inside || (note.deletedAt === null && note.deckId === deckId)) return note;
+    return { ...note, deckId, deletedAt: null };
   }
 
   async function reconcileCards(
@@ -625,6 +732,7 @@ async function prepareDecks(
   w: ImportWriter,
   stamp: () => IsoDateTime,
   report: ImportReport,
+  replace: ReplaceScope | undefined,
 ): Promise<NonNullable<Parameters<ImportWriter['commit']>[0]>> {
   const head: NonNullable<Parameters<ImportWriter['commit']>[0]> = {};
   if (bundle.decks.length === 0) return head;
@@ -638,6 +746,18 @@ async function prepareDecks(
     if (!ex) {
       out.push(d);
       report.decks.created++;
+      continue;
+    }
+    if (ex.deletedAt !== null && replace?.deckIds.has(d.id)) {
+      out.push({ ...d, createdAt: ex.createdAt, updatedAt: stamp(), deletedAt: null });
+      report.decks.created++;
+      continue;
+    }
+    if (replace?.deckIds.has(d.id)) {
+      const next: Deck = { ...ex, ...statedSettings(d) };
+      if (replace.settings !== 'file' || stable(next) === stable(ex)) continue;
+      out.push({ ...next, updatedAt: stamp() });
+      report.decks.updated++;
       continue;
     }
     if (ex.deletedAt !== null || rule === 'never') continue;
@@ -681,18 +801,6 @@ function takeNew<T extends { id: Id; updatedAt: IsoDateTime; deletedAt: IsoDateT
 
 type Plan<T> = { write: T[]; created: number; updated: number; unchanged: number; stayed: T[] };
 
-/** Timestamps never count as a content change. */
-function sameContent(a: object, b: object): boolean {
-  const strip = (x: object): object => {
-    const { createdAt, updatedAt, deletedAt, ...rest } = x as Record<string, unknown>;
-    void createdAt;
-    void updatedAt;
-    void deletedAt;
-    return rest;
-  };
-  return stable(strip(a)) === stable(strip(b));
-}
-
 /**
  * Per-record decision for glossaries, entries, links and exams (ADR 0016 section 5, ADR 0019
  * section 9): new records are written, live local records follow the rule ('never' keeps them,
@@ -732,6 +840,7 @@ async function applyExtras(
   stamp: () => IsoDateTime,
   report: Required<ImportReport>,
   noteIdMap: ReadonlyMap<Id, Id>,
+  replacedNotes: ReadonlySet<Id>,
 ): Promise<void> {
   const rule = bundle.structureUpdate ?? 'never';
   const batch: NonNullable<Parameters<ImportWriter['commit']>[0]> = {};
@@ -793,7 +902,12 @@ async function applyExtras(
     const liveNotes = new Set(sources.filter((n) => n.deletedAt === null).map((n) => n.id));
     const usable = links.filter((l) => liveNotes.has(l.fromNoteId));
     report.links.discarded += links.length - usable.length;
-    const lp = plan(usable, await w.findLinks(usable.map((l) => l.id)), rule);
+    // Links went with their note, in a replaced deck they come back with it. Not tied to notes
+    // revived in this run: an aborted one may have revived them already.
+    const known = (await w.findLinks(usable.map((l) => l.id))).filter(
+      (l) => l.deletedAt === null || !replacedNotes.has(l.fromNoteId),
+    );
+    const lp = plan(usable, known, rule);
     batch.links = lp.write;
     report.links.created += lp.created;
     report.links.updated += lp.updated;
