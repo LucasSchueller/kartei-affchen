@@ -27,53 +27,90 @@ const workerSafeEntities: Plugin = {
   },
 };
 
-export default defineConfig({
-  define: {
-    __APP_VERSION__: JSON.stringify(pkg.version),
-    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
-  },
-  plugins: [
-    react(),
-    tailwindcss(),
-    VitePWA({
-      // "prompt": a new service worker waits until the app asks the user to reload.
-      registerType: 'prompt',
-      manifest: {
-        name: 'Kartei-Äffchen',
-        short_name: 'Äffchen',
-        description: 'Karteikarten lernen, auch ohne Netz.',
-        id: '/',
-        lang: 'de',
-        categories: ['education'],
-        start_url: '/',
-        scope: '/',
-        display: 'standalone',
-        orientation: 'any',
-        // Token bg.top (light), so the splash screen fades into the app.
-        background_color: '#CDE8FF',
-        theme_color: '#CDE8FF',
-        icons: [
-          { src: 'aeffchen-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'aeffchen-512.png', sizes: '512x512', type: 'image/png' },
-          {
-            src: 'aeffchen-randlos-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
-          },
-          { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml' },
-        ],
+/** `vite build --mode app`: the files for the packaged app (apps/mobile, ADR 0028). */
+const appBuild = (serverUrl: string): Plugin => ({
+  name: 'kartei-app-csp',
+  // The server's policy (apps/server/src/security.ts) as a tag: the app loads its files locally.
+  transformIndexHtml: () => [
+    {
+      tag: 'meta',
+      injectTo: 'head-prepend',
+      attrs: {
+        'http-equiv': 'Content-Security-Policy',
+        content: [
+          "default-src 'self'",
+          "script-src 'self' 'wasm-unsafe-eval'",
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data: blob:",
+          "media-src 'self' blob:",
+          `connect-src 'self' ${serverUrl}`,
+          "worker-src 'self' blob:",
+          "object-src 'none'",
+          "base-uri 'self'",
+          "form-action 'self'",
+        ].join('; '),
       },
-      workbox: workboxOptions,
-    }),
+    },
   ],
-  build: { outDir: 'dist', emptyOutDir: true },
-  worker: { format: 'es', plugins: () => [workerSafeEntities] },
-  test: {
-    environment: 'jsdom',
-    setupFiles: ['./vitest.setup.ts'],
-    testTimeout: 15000,
-    include: ['src/**/*.test.{ts,tsx}'],
-    exclude: ['src/**/*.integration.test.{ts,tsx}', '**/node_modules/**', '**/dist/**'],
-  },
+});
+
+export default defineConfig(({ mode }) => {
+  const app = mode === 'app';
+  const serverUrl = app
+    ? new URL(process.env['KARTEI_SERVER_URL'] ?? 'https://kartei.amoplex.de').origin
+    : '';
+  return {
+    define: {
+      __APP_SHELL__: JSON.stringify(app),
+      __SERVER_URL__: JSON.stringify(serverUrl),
+      __APP_VERSION__: JSON.stringify(pkg.version),
+      __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    },
+    plugins: [
+      react(),
+      tailwindcss(),
+      ...(app ? [appBuild(serverUrl)] : []),
+      VitePWA({
+        disable: app,
+        // "prompt": a new service worker waits until the app asks the user to reload.
+        registerType: 'prompt',
+        manifest: {
+          name: 'Kartei-Äffchen',
+          short_name: 'Äffchen',
+          description: 'Karteikarten lernen, auch ohne Netz.',
+          id: '/',
+          lang: 'de',
+          categories: ['education'],
+          start_url: '/',
+          scope: '/',
+          display: 'standalone',
+          orientation: 'any',
+          // Token bg.top (light), so the splash screen fades into the app.
+          background_color: '#CDE8FF',
+          theme_color: '#CDE8FF',
+          icons: [
+            { src: 'aeffchen-192.png', sizes: '192x192', type: 'image/png' },
+            { src: 'aeffchen-512.png', sizes: '512x512', type: 'image/png' },
+            {
+              src: 'aeffchen-randlos-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+            { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml' },
+          ],
+        },
+        workbox: workboxOptions,
+      }),
+    ],
+    build: { outDir: app ? 'dist-app' : 'dist', emptyOutDir: true },
+    worker: { format: 'es', plugins: () => [workerSafeEntities] },
+    test: {
+      environment: 'jsdom',
+      setupFiles: ['./vitest.setup.ts'],
+      testTimeout: 15000,
+      include: ['src/**/*.test.{ts,tsx}'],
+      exclude: ['src/**/*.integration.test.{ts,tsx}', '**/node_modules/**', '**/dist/**'],
+    },
+  };
 });

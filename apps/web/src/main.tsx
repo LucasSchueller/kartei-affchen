@@ -1,5 +1,5 @@
 import './zod-config';
-import { StrictMode, useCallback, useState } from 'react';
+import { lazy, StrictMode, Suspense, useCallback, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import type { KarteiError } from '@kartei/core';
@@ -29,6 +29,8 @@ installGlobalHandlers();
 // Before the router reads the address: it would rewrite values such as a purely numeric `state`.
 captureConnectRequest(window.location, window.history);
 const router = createAppRouter();
+const AppBridge = __APP_SHELL__ ? lazy(() => import('./platform/AppBridge')) : null;
+const openImport = (): void => void router.navigate({ to: '/daten' });
 
 function Root({ i18n }: { i18n: Awaited<ReturnType<typeof initI18n>> }) {
   const [updateReady, setUpdateReady] = useState(false);
@@ -40,6 +42,11 @@ function Root({ i18n }: { i18n: Awaited<ReturnType<typeof initI18n>> }) {
       <ErrorBoundary scope="shell">
         <App updateReady={updateReady} fatal={fatal} onReload={pwa.reload}>
           <StoreProvider onFatal={onFatal}>
+            {AppBridge && (
+              <Suspense fallback={null}>
+                <AppBridge openImport={openImport} />
+              </Suspense>
+            )}
             <AccountProvider>
               <SyncProvider onUpdateRequired={pwa.checkForUpdate}>
                 <AppRouter router={router} />
@@ -58,7 +65,11 @@ const startupFailed = (err: unknown): void => {
   logger.error('app stopped', { err });
   showStartupError(container);
 };
-initI18n().then((i18n) => {
+// The packaged app needs its session before anything asks the server.
+const ready = __APP_SHELL__
+  ? import('./platform/native').then((m) => m.startApp())
+  : Promise.resolve();
+ready.then(initI18n).then((i18n) => {
   // Reached only if even the error view of the outer boundary fails; React then clears the page.
   createRoot(container, { onUncaughtError: startupFailed }).render(
     <StrictMode>

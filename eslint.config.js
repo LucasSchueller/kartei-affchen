@@ -29,7 +29,17 @@ export const AUTH_TABLES = [
 ];
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', '**/.turbo/**', 'private/**'] },
+  {
+    ignores: [
+      '**/dist/**',
+      '**/dist-app/**',
+      'apps/mobile/android/**',
+      '**/node_modules/**',
+      '**/coverage/**',
+      '**/.turbo/**',
+      'private/**',
+    ],
+  },
   ...tseslint.configs.recommendedTypeChecked,
   {
     languageOptions: {

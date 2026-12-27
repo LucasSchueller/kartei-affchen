@@ -83,6 +83,7 @@ const TITLES: Record<string, string> = {
   '/einstellungen': 'Einstellungen',
   '/einstellungen/aussehen': 'Aussehen',
   '/einstellungen/lerntag': 'Lerntag und Lernzeit',
+  '/einstellungen/erinnerung': 'Lernerinnerung',
   '/einstellungen/sicherung': 'Sicherung',
   '/einstellungen/verknuepfungsarten': 'Verknüpfungsarten',
   '/einstellungen/claude': 'Claude',

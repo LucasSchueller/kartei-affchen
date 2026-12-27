@@ -1,6 +1,7 @@
 import type { Logger } from '@kartei/log';
 import { Hono, type Context } from 'hono';
 import { matchedRoutes } from 'hono/route';
+import { appClientMiddleware, type AppClientVariables } from './app-client.js';
 import { buildHealthReport, type CheckDatabase } from './health.js';
 import { clientIpMiddleware, type ProxyVariables, type RemoteAddressGetter } from './proxy.js';
 import { httpFailure } from './errors.js';
@@ -45,7 +46,7 @@ export interface AppDeps {
 /** Largest body of `/api/auth/*` and `/api/admin/*` (ADR 0012). */
 export const AUTH_BODY_LIMIT = 16 * 1024;
 
-export type AppEnv = { Variables: ProxyVariables & RequestIdVariables };
+export type AppEnv = { Variables: ProxyVariables & RequestIdVariables & AppClientVariables };
 
 /** Most specific matched route pattern that is not a bare wildcard, else the plain path. */
 function routeLabel(c: Context): string {
@@ -85,6 +86,10 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       log.warn('proxy.untrusted_forwarded_for');
     }),
   );
+  // The packaged app (ADR 0028). Before the CSRF guard, which lets its requests pass.
+  const appClient = appClientMiddleware(deps.baseUrl);
+  app.use('/gesund', appClient);
+  app.use('/api/*', appClient);
   app.use(
     '/api/*',
     csrfGuard(deps.baseUrl, {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import type { KarteiStore } from '@kartei/core';
@@ -12,6 +12,7 @@ import {
   type ImportHint,
   type ImportRunReport,
 } from '../import/protocol';
+import { incomingFile } from '../platform/incomingFile';
 import { StoreProvider } from '../store/StoreProvider';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
@@ -183,6 +184,23 @@ describe('import dialog: analysis', () => {
     expect(await screen.findByTestId('import-option-keep')).toBeVisible();
     expect(screen.getByTestId('import-option-keep')).not.toBeChecked();
     expect(screen.queryByTestId('import-option-parent')).toBeNull();
+  });
+});
+
+describe('a file handed over by another app', () => {
+  it('starts its analysis at once, and a second file starts over with that one', async () => {
+    const client = fakeClient();
+    incomingFile.offer(new File(['a'], 'a.lernpaket'));
+    await renderPage(createMemoryStore(), { client });
+    await screen.findByTestId('import-analysis');
+    expect(client.analyse.mock.calls.at(-1)?.[0]).toMatchObject({ name: 'a.lernpaket' });
+    expect(incomingFile.get()).toBeNull();
+
+    act(() => incomingFile.offer(new File(['b'], 'b.apkg')));
+    await waitFor(() =>
+      expect(client.analyse.mock.calls.at(-1)?.[0]).toMatchObject({ name: 'b.apkg' }),
+    );
+    expect(screen.getAllByTestId('import-dialog')).toHaveLength(1);
   });
 });
 
