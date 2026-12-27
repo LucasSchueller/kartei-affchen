@@ -15,8 +15,8 @@ Die iPhone-App soll aus derselben Hülle kommen wie die Android-App (ADR 0028). 
 - Die App öffnet `/app-anmeldung?c=<Challenge>` im Browser des Systems (Custom Tab, Safari-Ansicht). Dort geht jeder Anmeldeweg der Web-App, auch Google und Passkey.
 - Die Seite fragt immer nach, bevor sie das Konto übergibt. Danach holt sie mit `POST /api/auth/app/code` einen Einmal-Code und öffnet `de.amoplex.kartei://anmeldung?code=…`.
 - Die App löst den Code mit `POST /api/auth/app/session` ein und bekommt eine **eigene Sitzung**. Browser und App melden sich unabhängig voneinander ab.
-- Schutz: PKCE (`S256`), der Code gilt 60 Sekunden und genau einen Versuch, in der Datenbank steht nur sein Hash (`auth_verification`, keine Migration). Fängt eine fremde App die Adresse ab, fehlt ihr der Verifier. Ist die Browser-Sitzung inzwischen beendet, ist der Code wertlos. Eine Antwort, die niemand angefordert hat, ignoriert die App.
-- Die neue Sitzung übernimmt das Alter der Browser-Sitzung. Das Übergeben zählt nicht als frische Anmeldung. Für heikle Änderungen verlangt die App mit `neu=1` eine frische Sitzung im Browser, und zwar für dasselbe Konto.
+- Schutz: PKCE (`S256`), der Code gilt 60 Sekunden und genau einen Versuch, in der Datenbank steht nur sein Hash (`auth_verification`, keine Migration). Fängt eine fremde App die Adresse ab, fehlt ihr der Verifier. Ist die Browser-Sitzung inzwischen beendet, ist der Code wertlos. Wird während des Einlösens überall abgemeldet, nimmt der Server die neue Sitzung wieder zurück. Eine Antwort, die niemand angefordert hat, ignoriert die App. Ein fremder Code beendet eine laufende Anmeldung nicht, der Verifier bleibt bis zum Erfolg oder 15 Minuten gespeichert.
+- Die neue Sitzung übernimmt das Alter der Browser-Sitzung. Das Übergeben zählt nicht als frische Anmeldung. Für heikle Änderungen verlangt die App mit `neu=1` eine frische Sitzung im Browser, und zwar für dasselbe Konto. Dafür schickt sie die erwartete Konto-ID mit, der Schutz gilt also auch, wenn ihre eigene Sitzung inzwischen abgelaufen ist.
 - Passkeys anlegen und Google verknüpfen bleibt im Browser, die App verlinkt dorthin.
 
 ### 2 · iOS-Projekt

@@ -105,7 +105,7 @@ export function SignInPage({ returnTo }: { returnTo?: string }) {
 
   const inBrowser = () => {
     setMessage(null);
-    openBrowserLogin(false).catch((e: unknown) => {
+    openBrowserLogin(null).catch((e: unknown) => {
       logger.warn('opening the browser failed', { err: e });
       setMessage(t('account.appLogin.noBrowser'));
     });

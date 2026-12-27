@@ -174,6 +174,24 @@ describe('passkeys and Google sign-in (ADR 0020)', () => {
     expect(res.json).toMatchObject({ google: true, passkeys: true });
   });
 
+  it('goes back to the sign-in of the packaged app when Google refuses', async () => {
+    const page = `/app-anmeldung?c=${'a'.repeat(43)}&neu=1`;
+    const refusedAt = async (returnTo: string): Promise<URL> => {
+      const flow = await startGoogle({ mode: 'signIn', returnTo });
+      const res = await h.call(
+        'GET',
+        `${BA}/callback/google?error=access_denied&state=${flow.state ?? ''}`,
+        { cookie: flow.cookie, origin: null },
+      );
+      expect(res.status).toBe(302);
+      return new URL(res.headers.get('location') ?? '/', BASE);
+    };
+    const back = await refusedAt(page);
+    expect(back.origin).toBe(new URL(BASE).origin);
+    expect(back.pathname + back.search).toBe(`${page}&error=access_denied`);
+    expect((await refusedAt('/verbinden')).pathname).toBe('/konto');
+  });
+
   it('only listed Better Auth paths are reachable', async () => {
     for (const [method, path] of [
       ['POST', '/sign-in/email'],

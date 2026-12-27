@@ -63,7 +63,7 @@ const bodies = {
   setPassword: z.strictObject({ newPassword: password }),
   reauth: z.strictObject({ password }),
   appCode: z.strictObject({ challenge: token, fresh: z.boolean().optional() }),
-  appSession: z.strictObject({ code: token, verifier: token }),
+  appSession: z.strictObject({ code: token, verifier: token, account: z.uuid().optional() }),
 } as const;
 
 type Ctx = Context<AppEnv>;
