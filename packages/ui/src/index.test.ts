@@ -221,3 +221,16 @@ describe('highlight colours', () => {
     }
   });
 });
+
+describe('line colours of matched pairs', () => {
+  it.each(['light', 'dark'] as const)('stand out from the surface in the %s theme', (theme) => {
+    const c = colors[theme] as Record<string, string>;
+    const pairs = Object.keys(c).filter((k) => k.startsWith('pair.'));
+    expect(pairs).toHaveLength(6);
+    for (const p of pairs)
+      expect(
+        contrast(parseHex(c[p] ?? ''), parseHex(c['surface.solid'] ?? '')),
+        p,
+      ).toBeGreaterThanOrEqual(4.5);
+  });
+});
