@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AuthService } from '@kartei/auth';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { strToU8, zipSync } from 'fflate';
 import { createApp } from './app.js';
 import { exampleRoutes } from './examples.js';
 
@@ -67,4 +68,38 @@ it('offers nothing without a configured or existing folder', async () => {
     const res = await app(d).request('/api/examples');
     expect(await res.json()).toEqual({ examples: [] });
   }
+});
+
+it('says which package a file is and its version, also after a swap', async () => {
+  const write = (packageVersion: string) =>
+    writeFile(
+      path.join(dir, 'a.lernpaket'),
+      zipSync({
+        'manifest.json': strToU8(
+          JSON.stringify({
+            format: 'lernpaket',
+            version: 1,
+            kind: 'share',
+            createdBy: 'test',
+            createdAt: '2030-01-01T00:00:00.000Z',
+            packageVersion,
+          }),
+        ),
+        'content.json': strToU8(
+          JSON.stringify({ decks: [{ id: 'd', name: 'D' }], notes: [], padding: packageVersion }),
+        ),
+      }),
+    );
+  const server = app(dir);
+  const list = async () =>
+    ((await (await server.request('/api/examples')).json()) as { examples: unknown[] }).examples;
+  await write('1.0.0');
+  const [first] = (await list()) as { packageKey: string }[];
+  expect(first).toMatchObject({
+    version: '1.0.0',
+    createdAt: '2030-01-01T00:00:00.000Z',
+    rootDeckIds: [first?.packageKey],
+  });
+  await write('1.0.0-later');
+  expect(await list()).toMatchObject([{ version: '1.0.0-later', packageKey: first?.packageKey }]);
 });

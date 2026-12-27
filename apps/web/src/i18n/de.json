@@ -1870,7 +1870,7 @@
     "target": {
       "title": "Wohin mit den Karten?",
       "add": "Hinzufügen",
-      "addHint": "Neue Karten kommen dazu, vorhandene werden aktualisiert. Es wird nichts entfernt.",
+      "addHint": "Neue Karten kommen dazu, vorhandene werden aktualisiert. Entfernt wird nur, was du ausdrücklich wählst.",
       "replace": "Einen Stapel überschreiben",
       "replaceHint": "Der gewählte Stapel enthält danach genau das, was in der Datei steht. Bei wiedererkannten Karten bleibt der Lernstand.",
       "deck": "Welcher Stapel?",
@@ -1996,7 +1996,8 @@
         "notesWithoutImage": "Notizen ohne Bild nicht übernommen",
         "exams": "Prüfungen aus geteiltem Paket nicht übernommen",
         "dayPlans": "Dienstplan aus geteiltem Paket nicht übernommen"
-      }
+      },
+      "notesDeclined": "Notizen mit Änderungen, auf deinen Wunsch nicht übernommen"
     },
     "hint": {
       "unknownNotetype_one": "{{count}} Notiz mit unbekanntem Notiztyp",
@@ -2023,6 +2024,69 @@
       "mediaDiscarded_other": "{{count}} Medien werden verworfen",
       "unsupportedContent_one": "{{count}} Eintrag wird nicht unterstützt und ausgelassen",
       "unsupportedContent_other": "{{count}} Einträge werden nicht unterstützt und ausgelassen"
+    },
+    "update": {
+      "title": "Abgleich mit deinem Stapel",
+      "comparing": "Die Datei wird mit deinen Karten verglichen …",
+      "failed": "Die Datei konnte nicht mit deinen Karten verglichen werden. Bitte noch einmal öffnen.",
+      "here": "Bei dir: {{release}}",
+      "file": "In der Datei: {{release}}",
+      "unknown": "unbekannte Fassung",
+      "ofDate": "Fassung vom {{date}}",
+      "versionOfDate": "{{version}} vom {{date}}",
+      "older": "Die Datei ist älter als der Stand auf diesem Gerät. Deshalb ist überall vorgewählt, dass alles bleibt, wie es ist.",
+      "nothing": "Alle Karten sind schon auf dem Stand der Datei.",
+      "unchanged_one": "{{count}} Notiz bleibt gleich. Dein Lernstand, deine Anmerkungen und Markierungen bleiben immer erhalten.",
+      "unchanged_other": "{{count}} Notizen bleiben gleich. Dein Lernstand, deine Anmerkungen und Markierungen bleiben immer erhalten.",
+      "look_one": "{{count}} Notiz ansehen",
+      "look_other": "{{count}} Notizen ansehen",
+      "more_one": "{{count}} weitere zeigen",
+      "more_other": "{{count}} weitere zeigen",
+      "moreCards_one": "und {{count}} weitere Karte dieser Notiz",
+      "moreCards_other": "und {{count}} weitere Karten dieser Notiz",
+      "untitled": "Notiz ohne Text",
+      "unreadable": "Diese Notiz lässt sich hier nicht anzeigen.",
+      "sameText": "Der Text ist gleich. Geändert haben sich Einstellungen der Karte, zum Beispiel die Lage einer Verdeckung.",
+      "sourcesChanged": "Die Quellenangaben sind anders.",
+      "empty": "leer",
+      "newImage": "Neues Bild, nach dem Import zu sehen",
+      "before": "Bei dir",
+      "after": "In der Datei",
+      "part": {
+        "tags": "Tags",
+        "tier": "Ebene",
+        "sources": "Quellen",
+        "extra": "Zusatzinfo",
+        "license": "Lizenz"
+      },
+      "created": {
+        "title_one": "{{count}} neue Notiz",
+        "title_other": "{{count}} neue Notizen",
+        "take": "Übernehmen",
+        "skip": "Auslassen"
+      },
+      "changed": {
+        "title_one": "{{count}} geänderte Notiz",
+        "title_other": "{{count}} geänderte Notizen",
+        "take": "Neue Fassung übernehmen",
+        "keep": "Bisherige Fassung behalten"
+      },
+      "conflicts": {
+        "title_one": "{{count}} Notiz, die auch du geändert hast",
+        "title_other": "{{count}} Notizen, die auch du geändert hast",
+        "hint": "Du und die Datei haben dieselbe Stelle geändert.",
+        "unsure": "Der Stapel wurde importiert, bevor die App sich Fassungen gemerkt hat. Bei diesen Notizen lässt sich nicht sicher sagen, ob du sie selbst geändert hast.",
+        "mine": "Meine Fassung behalten",
+        "file": "Fassung aus der Datei übernehmen"
+      },
+      "dropped": {
+        "title_one": "{{count}} Notiz fehlt in der Datei",
+        "title_other": "{{count}} Notizen fehlen in der Datei",
+        "learned_one": "{{count}} Karte davon hast du schon gelernt.",
+        "learned_other": "{{count}} Karten davon hast du schon gelernt.",
+        "keep": "Behalten",
+        "remove": "Aus dem Stapel entfernen"
+      }
     }
   },
   "data": {
@@ -2038,7 +2102,14 @@
       "hint": "Zum Ausprobieren. Es wird erst etwas gespeichert, wenn du den Import startest.",
       "open": "„{{name}}“ importieren",
       "loading": "Wird geladen …",
-      "failed": "Der Beispielstapel konnte nicht geladen werden. Bitte noch einmal versuchen."
+      "failed": "Der Beispielstapel konnte nicht geladen werden. Bitte noch einmal versuchen.",
+      "update": "„{{name}}“ aktualisieren",
+      "newer": "Neue Fassung verfügbar. Du hast {{here}}, neu ist {{file}}.",
+      "current": "Du hast die aktuelle Fassung ({{release}}).",
+      "compare": "Dieser Stapel ist schon bei dir. Beim Öffnen siehst du, was sich unterscheidet.",
+      "hintNew": "Für „{{name}}“ gibt es eine neue Fassung.",
+      "hintLook": "Ansehen",
+      "hintDismiss": "Später"
     },
     "export": {
       "title": "Stapel weitergeben",

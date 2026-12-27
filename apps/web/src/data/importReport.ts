@@ -12,6 +12,7 @@ export function reportLines(run: ImportRunReport): ReportLine[] {
   const lines: ReportLine[] = [
     { key: 'notesCreated', count: r.notes.created },
     { key: 'notesUpdated', count: r.notes.updated },
+    { key: 'notesDeclined', count: r.notes.declined ?? 0 },
     { key: 'notesUnchanged', count: r.notes.unchanged },
     { key: 'notesConflicts', count: r.notes.conflicts },
     { key: 'notesRestored', count: r.notes.restored ?? 0 },

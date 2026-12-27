@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Deck } from '@kartei/core';
+import type { UpdateChoices } from '@kartei/format';
 import { logger } from '../errors/logger';
 import { ImportFailedError, type ImportClient } from '../import/client';
 import {
@@ -23,6 +24,8 @@ import { createBackup } from './createBackup';
 import { ImportDeleted } from './ImportDeleted';
 import { ImportTarget, type ReplaceTarget } from './ImportTarget';
 import { ImportReportView, type CopyText } from './ImportReportView';
+import { ImportUpdate } from './ImportUpdate';
+import { useLocalContents } from './useLocalContents';
 
 type Step =
   | { step: 'pick' }
@@ -33,6 +36,16 @@ type Step =
   | { step: 'report'; report: ImportRunReport }
   | { step: 'stopped' }
   | { step: 'error'; code: ImportErrorCode };
+
+/** The choices of an aborted run. */
+interface Stopped {
+  file: string;
+  deleted: RestoreChoice | 'leave';
+  update?: UpdateChoices;
+}
+
+/** One and the same list: looking up again on every render would never end. */
+const NO_DECKS: readonly Deck[] = [];
 
 export interface ImportDialogProps {
   client: ImportClient;
@@ -59,9 +72,6 @@ function toCode(e: unknown): ImportErrorCode {
   return 'unknown';
 }
 
-// One array for all renders: ImportDeleted counts again whenever the decks change.
-const NO_DECKS: readonly Deck[] = [];
-
 const isAbort = (e: unknown): boolean => e instanceof DOMException && e.name === 'AbortError';
 
 function megabytes(bytes: number): string {
@@ -70,7 +80,7 @@ function megabytes(bytes: number): string {
 
 /**
  * The import dialog (ADR 0015 section 10, plan M4 F12): file, analysis, options, optional backup,
- * progress with cancel, report. Only numbers and codes are shown, never note content.
+ * progress with cancel, report. Note content is only shown to compare a package (ADR 0037).
  */
 export function ImportDialog({
   client,
@@ -90,10 +100,8 @@ export function ImportDialog({
   const [state, setState] = useState<Step>({ step: initialFile ? 'analysing' : 'pick' });
   const [options, setOptions] = useState<ImportOptions>(DEFAULT_IMPORT_OPTIONS);
   const abort = useRef<AbortController | null>(null);
-  // An aborted run already brought part of the decks back: the next one goes on the same way.
-  const [stopped, setStopped] = useState<{ file: string; choice: RestoreChoice | 'leave' } | null>(
-    null,
-  );
+  // An aborted run already did part of it: the next one goes on the same way.
+  const [stopped, setStopped] = useState<Stopped | null>(null);
   // closing the dialog any other way stops a running analysis or import after its block
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -113,9 +121,7 @@ export function ImportDialog({
       if (outdated()) return;
       const analysis = await client.analyse(file, { signal: ctl.signal });
       if (outdated()) return;
-      // A shared .lernpaket is a corrected version by default: the file wins (ADR 0016 section 5,
-      // rule `always`, Konzept 4.12); Anki keeps local edits (`ifSourceChanged`).
-      setOptions({ ...DEFAULT_IMPORT_OPTIONS, keepLocalChanges: analysis.format === 'anki' });
+      setOptions(DEFAULT_IMPORT_OPTIONS);
       setState({ step: 'analysed', file, analysis });
     } catch (e) {
       if (outdated()) return;
@@ -155,7 +161,11 @@ export function ImportDialog({
       );
       setStopped(
         report.report.aborted
-          ? { file: file.name, choice: options.restoreDeleted ?? 'leave' }
+          ? {
+              file: file.name,
+              deleted: options.restoreDeleted ?? 'leave',
+              ...(options.update ? { update: options.update } : {}),
+            }
           : null,
       );
       setState({ step: 'report', report });
@@ -261,7 +271,7 @@ export function ImportDialog({
           mode={mode}
           decks={decks}
           options={options}
-          resume={stopped?.file === state.file.name ? stopped.choice : null}
+          resume={stopped?.file === state.file.name ? stopped : null}
           onOptions={setOptions}
           onStart={() => start(state.file, state.analysis)}
           onCancel={onClose}
@@ -427,7 +437,7 @@ function AnalysisView({
   mode: 'import' | 'restore';
   decks: readonly Deck[];
   options: ImportOptions;
-  resume: RestoreChoice | 'leave' | null;
+  resume: Stopped | null;
   onOptions: Dispatch<SetStateAction<ImportOptions>>;
   onStart: () => void;
   onCancel: () => void;
@@ -441,6 +451,8 @@ function AnalysisView({
   const replacing = canReplace && target !== null;
   // false until it is on screen what was deleted here before
   const [deletedReady, setDeletedReady] = useState(!analysis.contents);
+  const [updateReady, setUpdateReady] = useState(!analysis.contents?.offer);
+  const { contents, current } = useLocalContents(analysis, decks);
   const tight = space.availableBytes !== null && space.availableBytes < space.neededBytes;
   return (
     <>
@@ -487,8 +499,10 @@ function AnalysisView({
               replaceDeckId: _deck,
               replaceSettings: _settings,
               restoreDeleted: _restore,
+              update: _update,
               ...rest
             } = options;
+            void _update;
             void _deck;
             void _settings;
             void _restore;
@@ -500,11 +514,26 @@ function AnalysisView({
           }}
         />
       )}
-      {!replacing && analysis.contents && (
-        <ImportDeleted
-          contents={analysis.contents}
+      {!replacing && contents?.offer && (
+        <ImportUpdate
+          contents={contents}
+          offer={contents.offer}
           decks={decks}
-          initial={resume}
+          initial={resume?.update ?? null}
+          onChange={(update, ready) => {
+            setUpdateReady(ready);
+            onOptions(({ update: _update, ...rest }) => {
+              void _update;
+              return update ? { ...rest, update } : rest;
+            });
+          }}
+        />
+      )}
+      {!replacing && contents && (
+        <ImportDeleted
+          contents={contents}
+          decks={decks}
+          initial={resume?.deleted ?? null}
           onChange={(choice, ready) => {
             setDeletedReady(ready);
             // the counting takes a moment, other options may have changed meanwhile
@@ -515,20 +544,18 @@ function AnalysisView({
           }}
         />
       )}
-      {!backup && !replacing && (
+      {analysis.format === 'anki' && !replacing && (
         <fieldset className="flex flex-col gap-2">
           <legend className="font-medium">{t('import.options')}</legend>
-          {analysis.format === 'anki' && (
-            <label className="flex items-start gap-2">
-              <input
-                type="checkbox"
-                data-testid="import-option-parent"
-                checked={options.underParentDeck}
-                onChange={(e) => onOptions({ ...options, underParentDeck: e.target.checked })}
-              />
-              <span>{t('import.option.parent')}</span>
-            </label>
-          )}
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              data-testid="import-option-parent"
+              checked={options.underParentDeck}
+              onChange={(e) => onOptions({ ...options, underParentDeck: e.target.checked })}
+            />
+            <span>{t('import.option.parent')}</span>
+          </label>
           <label className="flex items-start gap-2">
             <input
               type="checkbox"
@@ -548,7 +575,7 @@ function AnalysisView({
           type="button"
           data-testid="import-start"
           className="ka-btn ka-btn--primary"
-          disabled={replacing ? !target.ready : !deletedReady}
+          disabled={replacing ? !target.ready : !deletedReady || !updateReady || !current}
           onClick={onStart}
         >
           {backup

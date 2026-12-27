@@ -28,6 +28,7 @@
     "@kartei/connector": "workspace:*",
     "@kartei/core": "workspace:*",
     "@kartei/db": "workspace:*",
+    "@kartei/format": "workspace:*",
     "@kartei/log": "workspace:*",
     "@kartei/stats": "workspace:*",
     "@kartei/sync-protocol": "workspace:*",
@@ -39,6 +40,7 @@
   "devDependencies": {
     "@kartei/sync-client": "workspace:*",
     "@modelcontextprotocol/client": "2.6.0",
-    "@types/node": "^22.20.7"
+    "@types/node": "^22.20.7",
+    "fflate": "^0.8.3"
   }
 }

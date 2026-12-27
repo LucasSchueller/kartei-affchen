@@ -27,6 +27,9 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Zuordnen braucht nur noch einen Tipp je Paar, auch in der Probeklausur.
 - Kleiderschrank fürs Äffchen, eigene Rekorde, mehr Sprüche und Animationen (ADR 0024).
 - Linkvorschau mit Bild, neue App-Symbole mit dem Äffchen, die App bleibt aus Suchmaschinen heraus.
+- Import: Eine neue Fassung eines Lernpakets wird mit dem eigenen Stapel abgeglichen. Der Dialog zeigt vorher, was neu, geändert, auf beiden Seiten geändert oder entfallen ist, jede Notiz alt gegen neu, mit einer Entscheidung je Gruppe. Eigene Änderungen bleiben (ADR 0037).
+- Beispielstapel: Die App sagt auf der Startseite und auf der Import-Seite, wenn es eine neue Fassung gibt.
+- Lernpaket: `packageId` und `packageVersion` im Manifest benennen Paket und Fassung. Ältere Dateien funktionieren weiter.
 - Sicherung: Nach „Jetzt sichern“ sagt die App, wenn Bilder fehlen, weil sie noch nicht auf diesem Gerät geladen sind.
 - Betrieb: Skripte für eine verschlüsselte Sicherung außer Haus, das Zurückspielen und eine regelmäßige Probe (`docker/backup/`, ADR 0035), Anleitung in `docs/wiederherstellung.md`.
 
