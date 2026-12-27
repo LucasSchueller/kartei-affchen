@@ -41,7 +41,7 @@ export default defineConfig({
       manifest: {
         name: 'Kartei-Äffchen',
         short_name: 'Äffchen',
-        description: 'Karteikarten lernen, auch offline.',
+        description: 'Karteikarten lernen, auch ohne Netz.',
         id: '/',
         lang: 'de',
         categories: ['education'],
