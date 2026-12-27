@@ -173,8 +173,9 @@ function Review({ proposal, accountId }: { proposal: Loaded; accountId: Id }) {
       if (target === null) return;
       setNotice(null);
       // The live status above changes with every sync cycle; the stored owner does not.
-      const owner = (await store.sync.getState())?.accountId;
-      if (owner !== undefined && owner !== accountId) {
+      // Without an owner (never synced) the data belongs to nobody else.
+      const owner = (await store.sync.getState())?.accountId ?? null;
+      if (owner !== null && owner !== accountId) {
         setNotice(t('connector.proposal.mismatch'));
         return;
       }

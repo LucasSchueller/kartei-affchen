@@ -398,6 +398,14 @@ describe('proposals', () => {
     expect(sent(DECIDE)).toHaveLength(0);
   });
 
+  it('accepts on a device whose data belongs to no account yet', async () => {
+    const { fetchFn } = fakeServer(routes({ [DECIDE]: () => json(204) }));
+    vi.spyOn(store.sync, 'getState').mockResolvedValue({ accountId: null } as SyncState);
+    await renderAt(`/vorschlaege/${ID}`, fetchFn);
+    await userEvent.click(await screen.findByRole('button', { name: '2 Notizen übernehmen' }));
+    expect(await screen.findByText('2 Notizen sind jetzt in deinem Stapel.')).toBeInTheDocument();
+  });
+
   it('clears the page when another account takes over', async () => {
     let user = mira;
     const { fetchFn } = fakeServer({
