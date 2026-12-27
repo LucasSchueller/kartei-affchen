@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { failureText } from '../account/errors';
 import { useAccountContext } from '../account/useAccount';
-import { browserLoginDone, takeBrowserLogin } from './browserLogin';
+import { browserLoginDone, endBrowserLogin, isWaitingFor, readBrowserLogin } from './browserLogin';
 import { listenForUrls } from './native';
 
 /** Finishes a sign-in that ran in the browser, also when it had to start the app again. */
@@ -11,11 +11,17 @@ export default function BrowserLoginReturn({ onSignedIn }: { onSignedIn: () => v
   const { api, adopt } = useAccountContext();
   const [message, setMessage] = useState<string | null>(null);
 
+  const tried = useRef(new Set<string>());
+
   const finish = async (url: string): Promise<void> => {
-    const login = takeBrowserLogin(url);
-    if (login === null) return;
-    const result = await api.appSession(login.code, login.verifier);
+    const login = readBrowserLogin(url);
+    // The system may deliver the same address twice.
+    if (login === null || tried.current.has(login.code)) return;
+    tried.current.add(login.code);
+    const result = await api.appSession(login.code, login.verifier, login.account);
     if (!result.ok) {
+      // A foreign code that lost against the right one is nothing to report.
+      if (!isWaitingFor(login)) return;
       setMessage(
         result.kind === 'http' && result.error === 'token_invalid'
           ? t('account.appLogin.expired')
@@ -23,9 +29,10 @@ export default function BrowserLoginReturn({ onSignedIn }: { onSignedIn: () => v
       );
       return;
     }
+    endBrowserLogin(login);
     setMessage(null);
     adopt(result.data.user);
-    browserLoginDone.emit();
+    if (login.account !== null) browserLoginDone.emit();
     onSignedIn();
   };
   const latest = useRef(finish);

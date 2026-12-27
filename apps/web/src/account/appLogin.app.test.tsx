@@ -64,20 +64,19 @@ it('offers the browser for Google and passkeys and signs in with what it brings 
   await userEvent
     .setup()
     .click(await screen.findByRole('button', { name: 'Mit Google oder Passkey anmelden' }));
-  expect(openBrowserLogin).toHaveBeenCalledWith(false);
+  expect(openBrowserLogin).toHaveBeenCalledWith(null);
   expect(screen.queryByRole('button', { name: 'Mit Google anmelden' })).not.toBeInTheDocument();
 
   native.onUrl(RETURN); // nothing was started: another app opened the address
   expect(redeemed).toEqual([]);
 
-  await beginBrowserLogin(false);
-  native.onUrl(RETURN);
+  await beginBrowserLogin(null);
+  native.onUrl(`${RETURN}x`); // a foreign code
   expect(await screen.findByText(/aus dem Browser ist abgelaufen/)).toBeInTheDocument();
   expect(onSignedIn).not.toHaveBeenCalled();
 
   status = 200;
-  await beginBrowserLogin(false);
-  native.onUrl(RETURN);
+  native.onUrl(RETURN); // the same sign-in goes on
   await waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce());
   expect(redeemed.at(-1)).toMatchObject(['/api/auth/app/session', { code: 'abc' }]);
   expect(screen.queryByText(/aus dem Browser ist abgelaufen/)).not.toBeInTheDocument();
@@ -86,10 +85,12 @@ it('offers the browser for Google and passkeys and signs in with what it brings 
 
 it('repeats a sensitive change after the confirmation in the browser', async () => {
   let fresh = false;
-  const fetchFn = (path: string): Promise<Response> => {
+  const sent: unknown[] = [];
+  const fetchFn = (path: string, init?: RequestInit): Promise<Response> => {
     if (path === '/gesund') return Promise.resolve(json(200, { accounts: true }));
     if (path === '/api/auth/me') return Promise.resolve(json(200, { user: mira, server }));
     fresh = true;
+    sent.push(JSON.parse(init?.body as string));
     return Promise.resolve(json(200, { user: mira }));
   };
   function Change() {
@@ -130,8 +131,9 @@ it('repeats a sensitive change after the confirmation in the browser', async () 
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'change' }));
   await user.click(await screen.findByRole('button', { name: 'Im Browser bestätigen' }));
-  expect(openBrowserLogin).toHaveBeenLastCalledWith(true);
-  await beginBrowserLogin(true);
+  expect(openBrowserLogin).toHaveBeenLastCalledWith('u1');
+  await beginBrowserLogin('u1');
   native.onUrl(RETURN);
   await waitFor(() => expect(document.title).toBe('changed'));
+  expect(sent).toMatchObject([{ code: 'abc', account: 'u1' }]);
 });
