@@ -4,7 +4,7 @@ import { I18nextProvider } from 'react-i18next';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../i18n';
-import { beginBrowserLogin, takeBrowserLogin } from '../platform/browserLogin';
+import { beginBrowserLogin, endBrowserLogin, readBrowserLogin } from '../platform/browserLogin';
 import { AppRouter, createAppRouter } from '../router';
 import { AccountProvider } from './AccountProvider';
 import type { FetchLike } from './api';
@@ -23,29 +23,40 @@ afterEach(() => {
 });
 
 describe('sign-in of the packaged app, app side', () => {
-  it('opens the page with the hash of the verifier and takes the answer once', async () => {
-    const url = new URL(await beginBrowserLogin(true), 'https://k.example');
+  it('opens the page with the hash of the verifier and keeps waiting until it is settled', async () => {
+    const url = new URL(await beginBrowserLogin('u1'), 'https://k.example');
     expect(url.pathname).toBe('/app-anmeldung');
     expect(url.searchParams.get('neu')).toBe('1');
 
     const answer = 'de.amoplex.kartei://anmeldung?code=abc';
-    const taken = takeBrowserLogin(answer);
-    expect(taken?.code).toBe('abc');
+    const taken = readBrowserLogin(answer);
+    expect(taken).toMatchObject({ code: 'abc', account: 'u1' });
     const hash = await crypto.subtle.digest(
       'SHA-256',
       new TextEncoder().encode(taken?.verifier ?? ''),
     );
     expect(url.searchParams.get('c')).toBe(Buffer.from(hash).toString('base64url'));
-    expect(takeBrowserLogin(answer)).toBeNull();
+    // Another app opened the address with a made-up code: the right answer still counts.
+    expect(readBrowserLogin('de.amoplex.kartei://anmeldung?code=x')?.verifier).toBe(
+      taken?.verifier,
+    );
+    if (taken) endBrowserLogin(taken);
+    expect(readBrowserLogin(answer)).toBeNull();
+
+    if (taken) {
+      await beginBrowserLogin(null);
+      endBrowserLogin(taken); // settled late, a new sign-in has started since
+    }
+    expect(readBrowserLogin(answer)).toMatchObject({ account: null });
   });
 
   it('ignores answers nobody asked for, other addresses and late ones', async () => {
     const answer = 'de.amoplex.kartei://anmeldung?code=abc';
-    expect(takeBrowserLogin(answer)).toBeNull();
-    await beginBrowserLogin(false, localStorage, 0);
-    expect(takeBrowserLogin('content://files/deck.apkg', localStorage, 1)).toBeNull();
-    expect(takeBrowserLogin('de.amoplex.kartei://anmeldungx?code=a', localStorage, 1)).toBeNull();
-    expect(takeBrowserLogin(answer, localStorage, 16 * 60 * 1000)).toBeNull();
+    expect(readBrowserLogin(answer)).toBeNull();
+    await beginBrowserLogin(null, localStorage, 0);
+    expect(readBrowserLogin('content://files/deck.apkg', localStorage, 1)).toBeNull();
+    expect(readBrowserLogin('de.amoplex.kartei://anmeldungx?code=a', localStorage, 1)).toBeNull();
+    expect(readBrowserLogin(answer, localStorage, 16 * 60 * 1000)).toBeNull();
   });
 });
 
@@ -125,6 +136,21 @@ describe('sign-in of the packaged app, browser side', () => {
       expect(calls.find((c) => c.key === 'POST /api/auth/google/start')?.body).toEqual({
         mode: 'signIn',
         returnTo: `/app-anmeldung?c=${CHALLENGE}&neu=1`,
+      }),
+    );
+  });
+
+  it('offers the same sign-in again when Google refused', async () => {
+    const { calls } = await renderPage(`?c=${CHALLENGE}&error=access_denied`, {
+      'GET /api/auth/me': () => json(200, { user: null, server }),
+      'POST /api/auth/google/start': () => json(200, { url: 'https://accounts.example.test/x' }),
+    });
+    vi.spyOn(navigationHooks, 'assign').mockImplementation(() => undefined);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Mit Google anmelden' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === 'POST /api/auth/google/start')?.body).toMatchObject({
+        returnTo: `/app-anmeldung?c=${CHALLENGE}`,
       }),
     );
   });

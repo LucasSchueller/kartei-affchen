@@ -71,8 +71,12 @@ public class KarteiFilesPlugin extends Plugin {
         }
         intent.putExtra(HANDLED, true);
         // Only content:// carries a permission of the sender. A file:// address could point at
-        // our own private files.
-        if (uri == null || !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
+        // our own private files, and so could one of our own provider.
+        if (
+            uri == null ||
+            !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme()) ||
+            IncomingFiles.isOwn(uri.getAuthority(), getContext().getPackageName())
+        ) {
             notifyListeners("fileFailed", new JSObject(), true);
             return;
         }
@@ -91,7 +95,7 @@ public class KarteiFilesPlugin extends Plugin {
                 OutputStream out = new FileOutputStream(target)
             ) {
                 if (in == null) throw new IOException("file not readable");
-                copy(in, out);
+                IncomingFiles.copy(in, out, IncomingFiles.MAX_BYTES);
             }
             JSObject data = new JSObject();
             data.put("path", Uri.fromFile(target).toString());
@@ -165,19 +169,13 @@ public class KarteiFilesPlugin extends Plugin {
                 OutputStream out = getContext().getContentResolver().openOutputStream(target, "wt")
             ) {
                 if (out == null) throw new IOException("target not writable");
-                copy(in, out);
+                IncomingFiles.copy(in, out, Long.MAX_VALUE);
             } catch (Exception e) {
                 call.reject("saving failed", e);
                 return;
             }
             call.resolve(new JSObject().put("saved", true));
         });
-    }
-
-    /** `InputStream.transferTo` only exists from Android 13 on. */
-    private static void copy(InputStream in, OutputStream out) throws IOException {
-        byte[] buffer = new byte[64 * 1024];
-        for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) out.write(buffer, 0, n);
     }
 
     private static void deleteAll(File file) {

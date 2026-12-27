@@ -226,8 +226,12 @@ export interface AuthApi {
   reauth(password: string): Promise<ApiResult<{ user: AuthUser }>>;
   /** Browser side of the app sign-in: one-time code for the app that made `challenge` (ADR 0033). */
   appCode(challenge: string, fresh: boolean): Promise<ApiResult<{ code: string }>>;
-  /** App side: redeems the code for a session of its own. */
-  appSession(code: string, verifier: string): Promise<ApiResult<{ user: AuthUser }>>;
+  /** App side: redeems the code for a session of its own, with `account` only for that account. */
+  appSession(
+    code: string,
+    verifier: string,
+    account: string | null,
+  ): Promise<ApiResult<{ user: AuthUser }>>;
   /** WebAuthn steps (request and answer of the browser's ceremony, ADR 0020 section 2). */
   passkeyRegisterOptions(): Promise<ApiResult<unknown>>;
   passkeyVerifyRegistration(response: unknown, name: string | null): Promise<ApiResult<unknown>>;
@@ -297,8 +301,14 @@ export function createAuthApi(fetchFn: FetchLike = serverFetch): AuthApi {
     reauth: (password) => call(fetchFn, 'POST', '/api/auth/reauth', { password }, true),
     appCode: (challenge, fresh) =>
       call(fetchFn, 'POST', '/api/auth/app/code', { challenge, fresh }, true),
-    appSession: (code, verifier) =>
-      call(fetchFn, 'POST', '/api/auth/app/session', { code, verifier }, true),
+    appSession: (code, verifier, account) =>
+      call(
+        fetchFn,
+        'POST',
+        '/api/auth/app/session',
+        { code, verifier, ...(account === null ? {} : { account }) },
+        true,
+      ),
     passkeyRegisterOptions: () =>
       call(fetchFn, 'GET', `${BA}/passkey/generate-register-options`, undefined, true),
     passkeyVerifyRegistration: (response, name) =>
