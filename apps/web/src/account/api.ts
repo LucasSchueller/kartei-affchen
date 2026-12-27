@@ -1,3 +1,4 @@
+import { createConnectorApi, type ConnectorApi } from '../connector/api';
 import { logger } from '../errors/logger';
 /** Typed fetch client for `/api/auth/*` (contract: docs/plan/m5.md, ADR 0012 section 8). */
 
@@ -15,6 +16,8 @@ export interface ServerInfo {
   google?: boolean;
   /** The server accepts passkeys. Absent on older servers. */
   passkeys?: boolean;
+  /** The connector for Claude is on (ADR 0026). Absent on older servers. */
+  connector?: boolean;
 }
 
 export interface PasskeyView {
@@ -120,7 +123,7 @@ export const isOutage = (r: ApiResult<unknown>): boolean =>
 
 /** Route without the ids of sessions, users and invitations. */
 const routeOf = (path: string): string =>
-  path.replace(/\/(sessions|users|invitations)\/[^/]+/, '/$1/:id');
+  path.replace(/\/(sessions|users|invitations|connections|proposals)\/[^/]+/, '/$1/:id');
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -133,6 +136,7 @@ async function call<T>(
   path: string,
   body?: unknown,
   expectJson = false,
+  headers: Readonly<Record<string, string>> = {},
 ): Promise<ApiResult<T>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -141,9 +145,11 @@ async function call<T>(
       method,
       credentials: 'same-origin',
       signal: controller.signal,
-      ...(body === undefined
-        ? {}
-        : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+      headers: {
+        ...headers,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const json: unknown = response.status === 204 ? null : await response.json().catch(() => null);
     if (response.ok) {
@@ -227,6 +233,7 @@ export interface AuthApi {
     revokeUserSessions(id: string): Promise<ApiResult<null>>;
     unlock(id: string): Promise<ApiResult<null>>;
   };
+  connector: ConnectorApi;
   legal(page: LegalPage): Promise<ApiResult<{ markdown: string | null }>>;
 }
 
@@ -301,6 +308,9 @@ export function createAuthApi(fetchFn: FetchLike = (i, init) => fetch(i, init)):
         call(fetchFn, 'POST', `/api/admin/users/${encodeURIComponent(id)}/revoke-sessions`),
       unlock: (id) => call(fetchFn, 'POST', `/api/admin/users/${encodeURIComponent(id)}/unlock`),
     },
+    connector: createConnectorApi((method, path, options) =>
+      call(fetchFn, method, path, options?.body, options?.expectJson, options?.headers),
+    ),
     legal: (page) => call(fetchFn, 'GET', `/api/legal/${page}`, undefined, true),
   };
 }

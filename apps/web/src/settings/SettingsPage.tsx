@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { AccountSection } from '../account/AccountSection';
+import { ClaudeRow } from '../connector/ClaudeRow';
 import { useLive } from '../store/useLive';
 import { SyncSection } from '../sync/SyncSection';
 import { formatHour } from './hours';
@@ -65,6 +66,7 @@ export function SettingsPage() {
           title={t('data.title')}
           hint={t('settings.dataHint')}
         />
+        <ClaudeRow />
       </RowGroup>
       <RowGroup title={t('settings.group.help')}>
         <NavRow

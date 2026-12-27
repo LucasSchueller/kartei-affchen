@@ -1161,7 +1161,7 @@
         "title": "Passwort ändern",
         "current": "Aktuelles Passwort",
         "submit": "Passwort ändern",
-        "done": "Passwort geändert. Auf allen anderen Geräten wurdest du abgemeldet."
+        "done": "Passwort geändert. Auf allen anderen Geräten wurdest du abgemeldet, Verbindungen mit Claude sind getrennt."
       },
       "sessions": {
         "title": "Geräte",
@@ -2378,5 +2378,104 @@
     "glossary": "Glossar",
     "sources": "Quellen",
     "links": "Kartennetz"
+  },
+  "connector": {
+    "rights": {
+      "read": {
+        "title": "Karten und Lernstand lesen",
+        "hint": "Claude sieht deine Stapel und Karten und welche dir schwerfallen. Name, E-Mail-Adresse, eigene Anmerkungen und Bilder gibt Kartei-Äffchen nicht weiter.",
+        "short": "Lesen"
+      },
+      "propose": {
+        "title": "Neue Karten vorschlagen",
+        "hint": "Claude legt Vorschläge an. Erst wenn du sie annimmst, werden daraus Karten.",
+        "short": "Karten vorschlagen"
+      }
+    },
+    "connect": {
+      "title": "Mit Claude verbinden",
+      "intro": "{{client}} ({{host}}) möchte sich mit deinen Karteikarten verbinden. Du entscheidest, was erlaubt ist.",
+      "account": "Angemeldet als {{email}}",
+      "rights": "Erlaubnisse",
+      "privacy": "Was Claude liest, wird an den Anbieter Anthropic übertragen und dort in deinem Claude-Konto verarbeitet. Vorhandene Karten und dein Lernstand können dabei nicht verändert werden. Du kannst die Verbindung jederzeit in den Einstellungen trennen.",
+      "approve": "Verbinden",
+      "deny": "Ablehnen",
+      "signInFirst": "Claude möchte sich mit deinen Karteikarten verbinden. Melde dich dafür zuerst mit deinem Konto an.",
+      "nothing": "Hier gibt es gerade nichts zu bestätigen. Starte die Verbindung in Claude noch einmal.",
+      "invalid": "Diese Anfrage ist ungültig oder kommt nicht von Claude. Es wurde nichts verbunden. Starte die Verbindung in Claude noch einmal."
+    },
+    "settings": {
+      "title": "Claude",
+      "rowHint": "Karten von Claude vorschlagen lassen",
+      "intro": "Verbinde Claude mit deinen Karteikarten. Dann kannst du dort zum Beispiel schreiben „Mach mir Karten zu Atropin“ oder „Womit tue ich mich gerade schwer?“.",
+      "off": "Dieser Server bietet die Verbindung mit Claude nicht an.",
+      "needsAccount": "Dafür brauchst du ein Konto.",
+      "connections": "Verbunden",
+      "since": "Verbunden seit {{date}}.",
+      "lastUsed": "Zuletzt genutzt am {{date}}.",
+      "neverUsed": "Noch nicht genutzt.",
+      "disconnect": "Trennen",
+      "disconnected": "Die Verbindung ist getrennt. Claude hat keinen Zugriff mehr.",
+      "toProposals": "Vorschläge von Claude ansehen",
+      "setup": "So verbindest du Claude",
+      "setupHint": "Du brauchst ein eigenes Claude-Konto. Im kostenlosen Tarif ist ein eigener Konnektor möglich.",
+      "address": "Adresse für den Konnektor",
+      "copy": "Kopieren",
+      "copied": "Die Adresse ist kopiert.",
+      "copyFailed": "Kopieren ging nicht. Markiere die Adresse und kopiere sie von Hand.",
+      "openClaude": "Konnektoren in Claude öffnen",
+      "steps": {
+        "open": "Öffne in Claude die Einstellungen und dort den Bereich Konnektoren.",
+        "add": "Wähle „Hinzufügen“ und dann „Eigenen Konnektor hinzufügen“. Füge die Adresse von oben ein.",
+        "signIn": "Verbinde den Konnektor. Kartei-Äffchen öffnet sich, du meldest dich an und stimmst zu.",
+        "ask": "Schalte Kartei-Äffchen im Chat über das Plus ein und frag los."
+      },
+      "safety": "Was Claude darf",
+      "safetyHint": "Claude liest nur, was dein Konto abgeglichen hat, und kann neue Karten vorschlagen. Ändern oder löschen kann es nichts. Wenn du dein Passwort änderst oder dich auf allen Geräten abmeldest, endet auch diese Verbindung."
+    },
+    "hint": {
+      "one": "Claude schlägt dir neue Karten vor: {{title}}",
+      "many_one": "Claude hat {{count}} Vorschlag für dich.",
+      "many_other": "Claude hat {{count}} Vorschläge für dich.",
+      "action": "Ansehen"
+    },
+    "proposals": {
+      "title": "Vorschläge von Claude",
+      "intro": "Neue Karten kommen erst in deine Stapel, wenn du sie annimmst.",
+      "none": "Gerade wartet kein Vorschlag auf dich.",
+      "decided": "Erledigt",
+      "waiting_one": "{{count}} Notiz, vorgeschlagen am {{date}}",
+      "waiting_other": "{{count}} Notizen, vorgeschlagen am {{date}}",
+      "accepted": "Angenommen, {{count}} von {{total}} übernommen",
+      "rejected": "Abgelehnt"
+    },
+    "proposal": {
+      "back": "Zurück zu den Vorschlägen",
+      "intro": "Schau die Karten durch. Was du nicht möchtest, wählst du ab. Claude kann sich irren, prüfe wichtige Angaben.",
+      "gone": "Diesen Vorschlag gibt es nicht mehr.",
+      "unreadable": "Dieser Vorschlag braucht eine neuere Version der App. Lade die App neu.",
+      "deck": "Stapel",
+      "pickDeck": "Stapel wählen",
+      "newDeck": "Neuer Stapel „{{name}}“",
+      "accept_one": "{{count}} Notiz übernehmen",
+      "accept_other": "{{count}} Notizen übernehmen",
+      "reject": "Vorschlag ablehnen",
+      "take": "Notiz {{number}} übernehmen",
+      "cards_one": "{{count}} Karte",
+      "cards_other": "{{count}} Karten",
+      "extra": "Vertiefung",
+      "added_one": "{{count}} Notiz ist jetzt in deinem Stapel.",
+      "added_other": "{{count}} Notizen sind jetzt in deinem Stapel.",
+      "addedNotTold": "Die Karten sind auf diesem Gerät gespeichert. Der Server war gerade nicht erreichbar, deshalb steht der Vorschlag noch als offen in der Liste. Du kannst ihn später noch einmal annehmen, doppelt angelegt wird nichts.",
+      "toDeck": "Zum Stapel",
+      "failed": "Die Karten konnten nicht übernommen werden.",
+      "mismatch": "Auf diesem Gerät liegen noch Daten eines anderen Kontos. Kläre das zuerst in den Einstellungen.",
+      "unsupported_one": "{{count}} Notiz braucht eine neuere Version der App und fehlt hier.",
+      "unsupported_other": "{{count}} Notizen brauchen eine neuere Version der App und fehlen hier.",
+      "already": {
+        "accepted": "Diesen Vorschlag hast du angenommen.",
+        "rejected": "Diesen Vorschlag hast du abgelehnt."
+      }
+    }
   }
 }

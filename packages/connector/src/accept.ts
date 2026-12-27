@@ -23,7 +23,13 @@ export interface AcceptResult {
 /** True if this app version can store and show the note. */
 export function isUsable(note: ProposalNote, registry: CardTypeRegistry): boolean {
   const def = registry.get(note.type);
-  return def !== undefined && canEdit(def, note);
+  if (def === undefined || !canEdit(def, note)) return false;
+  try {
+    return generateCardsChecked(def, parseFields(def, note.fields, note.typeVersion)).length > 0;
+  } catch {
+    // Fields this version does not understand: the caller reports the note as unusable.
+    return false;
+  }
 }
 
 /**

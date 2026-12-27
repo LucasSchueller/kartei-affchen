@@ -1,7 +1,7 @@
 import { CONNECTOR_SCOPES, ipRateKey, RULES, type AuthService, type AuthUser } from '@kartei/auth';
 import { withUser, type Db } from '@kartei/db';
 import type { Logger } from '@kartei/log';
-import { Hono, type Context } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../app.js';
 import { ipLimit } from '../auth/limits.js';
@@ -168,10 +168,11 @@ export function connectorRoutes(auth: AuthService, o: ConnectorRoutesOptions): H
   // The app's own API: always with the session cookie, never with a connector token.
   app.use('/api/connector/*', jsonBodyLimit(SMALL_BODY_LIMIT));
   app.use('/api/connector/*', requireUser(auth));
-  app.use('/api/connector/*', async (c, next) => {
+  const limitAppUser: MiddlewareHandler<AppEnv> = async (c, next) => {
     const hit = await auth.limiter.hit(RULES.connectorAppUser, userId(c));
     return hit.allowed ? next() : tooMany(c, hit.retryAfterSeconds);
-  });
+  };
+  app.use('/api/connector/*', limitAppUser);
 
   app.get('/api/connector/connections', async (c) =>
     c.json({ url: resource, connections: await connector.list(userId(c)) }),

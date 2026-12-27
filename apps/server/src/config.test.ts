@@ -170,6 +170,12 @@ describe('loadConfig', () => {
     );
   });
 
+  it('offers the connector unless CONNECTOR_ENABLED is false', () => {
+    expect(loadConfig(base).connectorEnabled).toBe(true);
+    expect(loadConfig({ ...base, CONNECTOR_ENABLED: 'false' }).connectorEnabled).toBe(false);
+    expect(problems({ ...base, CONNECTOR_ENABLED: 'vielleicht' })).toHaveLength(1);
+  });
+
   it('requires MAIL_FROM with SMTP_URL', () => {
     expect(problems({ ...base, SMTP_URL: 'smtp://mail:25' })).toEqual([
       'MAIL_FROM: is required when SMTP_URL is set',

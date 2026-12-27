@@ -584,7 +584,7 @@ describe('tools', () => {
   it('puts cards into a proposal, never into the synced data', async () => {
     const snapshot = async () =>
       (
-        await h.owner.pool.query(
+        await h.owner.pool.query<{ r: string | null; l: string | null }>(
           `SELECT (SELECT json_agg(r ORDER BY id) FROM sync_record r)::text AS r,
                   (SELECT json_agg(l ORDER BY id) FROM sync_review_log l)::text AS l`,
         )
