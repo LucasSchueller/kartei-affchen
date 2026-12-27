@@ -9,12 +9,13 @@ type Contents = NonNullable<ImportAnalysis['contents']>;
 
 /**
  * The contents of the file laid onto the decks where the package lives here (ADR 0032), like the
- * import does it. Undefined while that is looked up, and for a file without contents.
+ * import does it. After a change of the decks the previous result stays until the next one is there
+ * (`current` is false meanwhile), so that no choice of the user is lost.
  */
 export function useLocalContents(
   { contents }: ImportAnalysis,
   decks: readonly Deck[],
-): Contents | undefined {
+): { contents: Contents | undefined; current: boolean } {
   const store = useStore();
   const [found, setFound] = useState<{ of: Contents; decks: readonly Deck[]; laid: Contents }>();
   const offer = contents?.offer;
@@ -45,6 +46,7 @@ export function useLocalContents(
       stale = true;
     };
   }, [contents, offer, decks, store]);
-  if (!offer) return contents;
-  return found?.of === contents && found?.decks === decks ? found.laid : undefined;
+  if (!offer) return { contents, current: true };
+  const laid = found?.of === contents ? found?.laid : undefined;
+  return { contents: laid, current: laid !== undefined && found?.decks === decks };
 }

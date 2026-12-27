@@ -113,13 +113,24 @@ export function lastEdit(n: Note): IsoDateTime | undefined {
 }
 
 /** Made from an id text of a file; the app itself never makes such ids. */
-export const isDerivedId = (id: Id): boolean => uuidVersion(id) === 5;
+const isDerivedId = (id: Id): boolean => uuidVersion(id) === 5;
+
+/** Imported from a `.lernpaket` for sure: rows of a CSV and Anki notes have derived ids as well. */
+export const isFromFile = (n: Note): boolean => {
+  const meta = importMeta(n);
+  return (
+    isDerivedId(n.id) &&
+    meta?.origin === undefined &&
+    meta?.ankiModified === undefined &&
+    !n.externalId?.startsWith('csv:')
+  );
+};
 
 /** A note imported before ADR 0032 that was surely not written since: like in its file. */
 function untouched(local: Note, file: NoteInput, cards: readonly Card[]): boolean {
   const edited = lastEdit(local);
   // A note made here and coming back from someone else was never like a file.
-  if (edited === undefined || !isDerivedId(local.id)) return false;
+  if (edited === undefined || !isFromFile(local)) return false;
   // The import makes the first card right after the note, an edit comes later.
   const firstCard = cards.map((c) => c.createdAt).sort()[0];
   return (
@@ -228,8 +239,17 @@ export function markDeck(deck: Deck, file: Deck): Deck {
 const statedNewer = (file: Stored, ex: Stored): boolean =>
   file.updatedAt !== file.createdAt && file.updatedAt > ex.updatedAt;
 
-/** Name, look and settings: what was changed here stays, the rest follows the file. */
-export function mergeDeck(ex: Deck, file: Deck, t: IsoDateTime): Deck {
+/**
+ * Name, look and settings: what was changed here stays, the rest follows the file. A deck that only
+ * stands for the one in the file keeps its own, unless this package (`key`) made it.
+ */
+export function mergeDeck(ex: Deck, file: Deck, t: IsoDateTime, key: Id | undefined): Deck {
+  const { deck: from } = importMeta(file) ?? {};
+  const owner = importMeta(ex)?.package;
+  if (from !== undefined && (owner === undefined || owner !== key)) {
+    if (owner !== undefined || importMeta(ex)?.deck === from) return ex;
+    return { ...ex, import: { ...importMeta(ex), deck: from } };
+  }
   const [mine, theirs] = [partsOf(ex), partsOf(file)];
   const base = (baseOf(ex) ?? {}) as Record<string, string | undefined>;
   // An own deck the package was laid onto was never like the file.
@@ -300,13 +320,7 @@ export async function droppedNotes(
     const meta = importMeta(n);
     if (meta?.package !== undefined) return keys.has(meta.package);
     // Imported before notes were marked. Own notes never have a derived id, CSV rows do.
-    return (
-      meta?.origin === undefined &&
-      meta?.ankiModified === undefined &&
-      isDerivedId(n.id) &&
-      !n.externalId?.startsWith('csv:') &&
-      fileDecks.has(n.deckId)
-    );
+    return isFromFile(n) && fileDecks.has(n.deckId);
   });
 }
 
@@ -327,17 +341,16 @@ export async function noteHomes(
   return out;
 }
 
-/** The live deck that remembers the latest import of the package. */
-function latestRoot(info: PackageInfo, live: readonly Deck[]): Deck | undefined {
+/** The live decks that remember the latest import of the package. */
+function latestRoots(info: PackageInfo, live: readonly Deck[]): Deck[] {
   const keys = packageKeys(info);
   const imported = (d: Deck): string =>
     Object.entries(deckPackages(d))
       .flatMap(([k, r]) => (keys.has(k) ? [r.importedAt] : []))
       .sort()
       .at(-1) ?? '';
-  return live
-    .filter((d) => imported(d) !== '')
-    .sort((a, b) => (imported(a) < imported(b) ? 1 : -1))[0];
+  const latest = live.map(imported).sort().at(-1) ?? '';
+  return latest === '' ? [] : live.filter((d) => imported(d) === latest);
 }
 
 /**
@@ -361,9 +374,11 @@ export function followPackage(
   };
 
   // 1. What the last import noted: which deck stands for which deck of the file.
-  const top = latestRoot(info, live);
+  const tops = latestRoots(info, live);
+  const [top] = tops;
   if (top) {
-    const below = new Set(descendantIds(buildDeckTree(live), top.id));
+    const tree = buildDeckTree(live);
+    const below = new Set(tops.flatMap((d) => descendantIds(tree, d.id)));
     for (const d of live) {
       const from = below.has(d.id) ? importMeta(d)?.deck : undefined;
       if (from !== undefined && inFile.has(from) && !map.has(from)) put(from, d.id);
@@ -547,7 +562,13 @@ export async function previewUpdate(
       for (const c of await w.listCardsByNotes(ids.slice(i, i + 500)))
         cards.set(c.noteId, [...(cards.get(c.noteId) ?? []), c]);
   };
-  await load(hits.flatMap(({ local }) => (importMeta(local)?.base ? [] : [local.id])));
+  await load(
+    hits.flatMap(({ local }) => {
+      const base = importMeta(local)?.base;
+      // the cards tell whether an unmarked note was edited, as in `applyImport`
+      return NOTE_PARTS.some((p) => base?.[p] === undefined) ? [local.id] : [];
+    }),
+  );
   const changed: ChangedNote[] = [];
   const conflicts: ChangedNote[] = [];
   for (const { local, file: note } of hits) {

@@ -41,6 +41,9 @@ interface Stopped {
   update?: UpdateChoices;
 }
 
+/** One and the same list: looking up again on every render would never end. */
+const NO_DECKS: readonly Deck[] = [];
+
 export interface ImportDialogProps {
   client: ImportClient;
   /** `restore`: from "Wiederherstellen", the file is expected to be a backup. */
@@ -80,7 +83,7 @@ export function ImportDialog({
   client,
   mode,
   hasData,
-  decks = [],
+  decks = NO_DECKS,
   initialFile,
   runExport,
   shareEnv,
@@ -439,7 +442,7 @@ function AnalysisView({
   // false until it is on screen what was deleted here before
   const [deletedReady, setDeletedReady] = useState(!analysis.contents);
   const [updateReady, setUpdateReady] = useState(!analysis.contents?.offer);
-  const contents = useLocalContents(analysis, decks);
+  const { contents, current } = useLocalContents(analysis, decks);
   const tight = space.availableBytes !== null && space.availableBytes < space.neededBytes;
   return (
     <>
@@ -562,7 +565,7 @@ function AnalysisView({
           type="button"
           data-testid="import-start"
           className="ka-btn ka-btn--primary"
-          disabled={replacing ? !target.ready : !deletedReady || !updateReady}
+          disabled={replacing ? !target.ready : !deletedReady || !updateReady || !current}
           onClick={onStart}
         >
           {backup

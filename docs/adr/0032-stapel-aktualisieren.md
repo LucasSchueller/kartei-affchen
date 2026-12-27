@@ -55,7 +55,7 @@ Anmerkung, Markierungen und Lernstand fasst der Abgleich nie an.
 - Jede Notiz lässt sich aufklappen und zeigt alt gegen neu. Dafür gibt der Import-Worker die Notizen eines geteilten Pakets an den Hauptthread. Sie werden weder gespeichert noch protokolliert.
 - „Lokale Änderungen behalten“ entfällt bei Lernpaketen, der Abgleich ersetzt es. Bei Anki-Dateien bleibt es.
 - **Überschreiben** (ADR 0027) bleibt der Weg für „genau wie in der Datei“ und merkt sich den Stand ebenfalls.
-- **Umgehängte Pakete:** Wurde das Paket auf einen eigenen Stapel gelegt, folgt der Abgleich dorthin, auch wenn der alte Stapel leer daneben stehen blieb. Jeder Stapel merkt sich dafür in `import.deck`, für welchen Stapel der Datei er steht. Fehlt das, zählt, wo die Notizen des Pakets liegen, und darüber, wo seine Unterstapel gemeinsam hängen.
+- **Umgehängte Pakete:** Wurde das Paket auf einen eigenen Stapel gelegt, folgt der Abgleich dorthin, auch wenn der alte Stapel leer daneben stehen blieb. Jeder Stapel merkt sich dafür in `import.deck`, für welchen Stapel der Datei er steht. Fehlt das, zählt, wo die Notizen des Pakets liegen, und darüber, wo seine Unterstapel gemeinsam hängen. Ein Stapel, der nicht aus dem Paket stammt, behält dabei Namen, Aussehen und Einstellungen.
 - **Eigene Notizen bleiben eigene**, auch wenn sie mit einem geteilten Stapel von jemand anderem zurückkommen. Weicht der Text ab, fragt die App nach, und entfallen können sie nie. Eigene Stapel werden nie mit entfernt.
 - **Alles ausgelassen:** Dann bleibt die gemerkte Fassung stehen, die neue wird weiter gemeldet.
 

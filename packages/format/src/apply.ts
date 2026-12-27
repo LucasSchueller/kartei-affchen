@@ -61,7 +61,7 @@ import {
   markDeck,
   markRecord,
   mergedContent,
-  isDerivedId,
+  isFromFile,
   mergeDeck,
   noteHashes,
   planNoteUpdate,
@@ -467,7 +467,7 @@ export async function applyImport(
     if (!pkg) return note;
     const meta = importMeta(note);
     // An own note that comes back from someone else stays an own one: it can never be dropped.
-    const theirs = meta?.package !== undefined || isDerivedId(note.id) || created;
+    const theirs = meta?.package !== undefined || isFromFile(note) || created;
     const next = { ...meta, ...(theirs ? { package: pkg.key } : {}), base };
     return stable(next) === stable(meta) ? note : { ...note, import: next };
   }
@@ -478,6 +478,7 @@ export async function applyImport(
     if (!pkg || (nothingNew && !replace && (report.notes.declined ?? 0) > 0)) return;
     const keys = packageKeys(pkg);
     const decks = (await w.findDecks(pkg.markDecks)).filter((d) => d.deletedAt === null);
+    const importedAt = stamp();
     const out = decks.flatMap((d) => {
       const marks = deckPackages(d);
       const mine = Object.entries(marks).filter(([k]) => keys.has(k));
@@ -487,7 +488,7 @@ export async function applyImport(
       const release = {
         ...(pkg.version !== undefined ? { version: pkg.version } : {}),
         ...(pkg.createdAt !== undefined ? { createdAt: pkg.createdAt } : {}),
-        importedAt: stamp(),
+        importedAt,
       };
       return [{ ...d, packages: { ...others, [pkg.key]: release } }];
     });
@@ -589,6 +590,7 @@ export async function applyImport(
         r.parentId,
         rule,
         stamp(),
+        pkg?.key,
       );
       ctx.decks.set(deck.id, deck);
       ctx.block.decks.push(deck);
@@ -1126,12 +1128,12 @@ async function prepareDecks(
     }
     const parent = parents.get(d.id);
     if (parent) {
-      out.push(revivedDeck(ex, d, parent.parentId, rule, stamp()));
+      out.push(revivedDeck(ex, d, parent.parentId, rule, stamp(), pkg?.key));
       report.decks.restored = (report.decks.restored ?? 0) + 1;
       continue;
     }
     if (ex.deletedAt !== null) continue;
-    const next = updatedDeck(ex, d, rule, stamp);
+    const next = updatedDeck(ex, d, rule, stamp, pkg?.key);
     if (next === ex) continue;
     out.push(next);
     // otherwise only the comparison basis was missing
@@ -1148,13 +1150,20 @@ function revivedDeck(
   parentId: Id | null,
   rule: StructureRule,
   t: IsoDateTime,
+  key: Id | undefined,
 ): Deck {
-  return { ...updatedDeck(ex, d, rule, () => t), parentId, deletedAt: null, updatedAt: t };
+  return { ...updatedDeck(ex, d, rule, () => t, key), parentId, deletedAt: null, updatedAt: t };
 }
 
 /** An existing deck with name, look and settings of the file, as far as the rule allows it. */
-function updatedDeck(ex: Deck, d: Deck, rule: StructureRule, stamp: () => IsoDateTime): Deck {
-  if (rule === 'merge') return mergeDeck(ex, d, stamp());
+function updatedDeck(
+  ex: Deck,
+  d: Deck,
+  rule: StructureRule,
+  stamp: () => IsoDateTime,
+  key: Id | undefined,
+): Deck {
+  if (rule === 'merge') return mergeDeck(ex, d, stamp(), key);
   if (rule === 'never' || (rule === 'ifNewer' && !(d.updatedAt > ex.updatedAt))) return ex;
   const { color, icon, description, overrides, ...rest } = ex;
   void color;

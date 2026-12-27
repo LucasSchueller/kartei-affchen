@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { zipSync } from 'fflate';
 import { I18nextProvider } from 'react-i18next';
@@ -12,6 +12,7 @@ import { analyseFile, runImport, type FlowEnv } from '../import/flow';
 import { DEFAULT_IMPORT_OPTIONS } from '../import/protocol';
 import { StoreProvider } from '../store/StoreProvider';
 import { DataPage } from './DataPage';
+import { ImportDialog } from './ImportDialog';
 
 // ADR 0032: the dialog with the real analysis and the real import, only without the worker.
 
@@ -170,4 +171,43 @@ it('replacing the deck instead shows its own preview and sends no choices', asyn
   expect(screen.queryByTestId('import-update')).toBeNull();
   await start();
   expect(run.mock.calls[0]?.[1]).not.toHaveProperty('update');
+});
+
+it('keeps the choices when decks change meanwhile', async () => {
+  await add(V1());
+  await open(V2());
+  await userEvent.click(screen.getByTestId('import-update-changed-keep'));
+  await act(async () => {
+    await store.decks.create({ parentId: null, name: 'Von einem anderen Gerät' });
+  });
+  await waitFor(() => expect(screen.getByTestId('import-start')).toBeEnabled());
+  expect(screen.getByTestId('import-update-changed-keep')).toBeChecked();
+});
+
+it('a shared package under "Wiederherstellen" is looked up once, not forever', async () => {
+  await add(V1());
+  const i18n = await initI18n();
+  const find = vi.spyOn(store.importWriter, 'findNotes');
+  const client: ImportClient = {
+    analyse: (f) => analyseFile(f, 'p.lernpaket', env()),
+    run: vi.fn<ImportClient['run']>(),
+  };
+  render(
+    <I18nextProvider i18n={i18n}>
+      <StoreProvider store={store}>
+        <ImportDialog
+          client={client}
+          mode="restore"
+          hasData
+          runExport={vi.fn()}
+          onClose={() => undefined}
+        />
+      </StoreProvider>
+    </I18nextProvider>,
+  );
+  await userEvent.upload(screen.getByTestId('import-file'), V2());
+  await waitFor(() => expect(screen.getByTestId('import-start')).toBeEnabled());
+  const calls = find.mock.calls.length;
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  expect(find.mock.calls.length).toBe(calls);
 });

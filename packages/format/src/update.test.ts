@@ -524,6 +524,24 @@ describe('own content stays own', () => {
     expect(await s.decks.get(deck.id)).toBeDefined();
   });
 
+  it('notes from Anki or a CSV file count as own ones when they come back', async () => {
+    const s = newStore();
+    await run(s, await V1());
+    await forgetMarks(s);
+    const own = await find(s, 'n1');
+    const row = await find(s, 'n2');
+    await s.importWriter.commit({
+      notes: [
+        { ...own, import: { origin: 'anki', ankiModified: 1 } } as typeof own,
+        { ...row, externalId: 'csv:1' },
+      ],
+    });
+    const back = await file([{ id: 'n1', back: 'Anders' }, { id: 'n2' }, { id: 'n3' }]);
+    expect(await preview(s, back)).toMatchObject({ changed: [], conflicts: ['Frage n1'] });
+    await run(s, back);
+    expect((await preview(s, await file([{ id: 'n3' }]))).dropped).toEqual([]);
+  });
+
   it('an older file that changes nothing does not turn an own edit into an old text', async () => {
     const s = newStore();
     await run(s, await V1());
@@ -622,6 +640,17 @@ describe('decks imported before the app remembered versions', () => {
     expect(await preview(s, v2)).toMatchObject({ relation: 'same', changed: [], conflicts: [] });
   });
 
+  it('preview and import agree after an older file was declined', async () => {
+    const s = newStore();
+    await run(s, await V1());
+    await forgetMarks(s);
+    await run(s, await file([{ id: 'n1', back: 'Alt' }]), KEEP_ALL);
+    const v3 = await file([{ id: 'n1', back: 'Drei' }], { version: '3' });
+    const { changed, conflicts } = await preview(s, v3);
+    const report = await run(s, v3);
+    expect(report.notes).toMatchObject({ updated: changed.length, conflicts: conflicts.length });
+  });
+
   it('never counts own notes as dropped', async () => {
     const s = newStore();
     await run(s, await V1());
@@ -714,6 +743,46 @@ describe('a package that was laid onto another deck', () => {
     const v4 = await file([{ id: 'n1' }, { id: 'n6' }, { id: 'n7' }], { version: '4' });
     await run(s, v4);
     expect(await s.notes.listByDecks([target!.id])).toHaveLength(5);
+  });
+
+  it('never renames a deck of another package that holds the notes now', async () => {
+    const s = newStore();
+    const one = (name: string, version: string) =>
+      file([{ id: 'n1', deckId: 'one' }], { version, decks: [{ id: 'one', name }] });
+    await run(s, await one('Eins', '1'));
+    const other = await file([], { decks: [{ id: 'other', name: 'Andere', color: '#111111' }] });
+    await run(s, other);
+    const target = await deckNamed(s, 'Andere');
+    await s.importWriter.commit({ notes: [{ ...(await find(s, 'n1')), deckId: target.id }] });
+    await s.decks.softDelete((await deckNamed(s, 'Eins')).id);
+    await run(s, await one('Eins neu', '2'));
+    expect(await s.decks.get(target.id)).toMatchObject({
+      name: 'Andere',
+      color: '#111111',
+      import: (target as { import?: object }).import,
+    });
+  });
+
+  it.each([false, true])('finds every root of the package again, order reversed: %s', async (r) => {
+    const s = newStore();
+    const two = [
+      { id: 'r1', name: 'R1' },
+      { id: 'r2', name: 'R2' },
+    ];
+    const pack = (notes: FileNote[], version: string) =>
+      file(notes, { version, packageId: 'zwei', decks: r ? [...two].reverse() : two });
+    const notes = [
+      { id: 'a', deckId: 'r1' },
+      { id: 'b', deckId: 'r2' },
+    ];
+    await run(s, await pack(notes, '1'));
+    const old = await deckNamed(s, 'R2');
+    const own = await replaced(s, await pack(notes, '1'));
+    await s.notes.softDelete((await find(s, 'b')).id);
+    await run(s, await pack([...notes, { id: 'c', deckId: 'r2' }], '2'));
+    expect(await s.notes.listByDecks([old.id])).toEqual([]);
+    const home = (await s.decks.list()).find((d) => d.parentId === own && d.name === 'R2');
+    expect(await s.notes.listByDecks([home!.id])).toHaveLength(1);
   });
 
   it('notes the user moved elsewhere do not move the package', async () => {
