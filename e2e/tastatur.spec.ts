@@ -70,21 +70,24 @@ test('match by keyboard: the focus moves on by itself, Enter checks at the end',
   await page.goto(`/study/${deckId}?selection=all`);
   await expect(page.getByTestId('match-card')).toBeVisible();
 
-  // Italien is open: arrows go through its answers, Enter takes one.
-  await page.keyboard.press('ArrowDown');
-  if (!(await focused(page).innerText()).includes('Rom')) await page.keyboard.press('ArrowDown');
-  await expect(focused(page)).toContainText('Rom');
-  await page.keyboard.press('Enter');
-  await expect(focused(page)).toContainText('Madrid');
+  // Italien is open: digits take an answer, arrows and Enter as well, Backspace takes it back.
+  const joined = page.locator('[data-testid="match-left"][data-state="joined"]');
+  const answer = (name: string) =>
+    page.getByTestId('match-right').filter({ hasText: name }).getByRole('button');
+  await page.keyboard.press((await answer('Rom').getAttribute('aria-keyshortcuts'))!);
+  await expect(joined).toHaveText('Italien');
+  await expect(answer('Madrid')).toBeFocused();
   await page.keyboard.press('Backspace');
-  await expect(page.getByTestId('match-assigned')).toHaveCount(0);
-  const rome = page.getByTestId('match-right').filter({ hasText: 'Rom' });
-  await page.keyboard.press((await rome.getAttribute('aria-keyshortcuts'))!);
-  await expect(page.getByTestId('match-assigned')).toContainText('Rom');
-  await page.keyboard.press('1');
-  await expect(page.getByTestId('match-assigned')).toHaveCount(2);
+  await expect(joined).toHaveCount(0);
+  for (let i = 0; i < 4 && !(await focused(page).innerText()).includes('Rom'); i++)
+    await page.keyboard.press('ArrowDown');
+  await expect(answer('Rom')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-testid="match-result"][data-state="right"]')).toHaveCount(2);
+  await expect(answer('Madrid')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(joined).toHaveCount(2);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-testid="match-left"][data-state="right"]')).toHaveCount(2);
 });
 
 test('sequence by keyboard: Alt and arrow move the step, the focus stays on it', async ({
