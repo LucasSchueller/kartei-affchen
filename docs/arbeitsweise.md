@@ -72,7 +72,7 @@ Eskalation: Scheitert ein `implementer` zweimal an derselben Aufgabe, bekommt de
 
 - Der Workflow läuft nur bei Push auf `main` und manuell (`workflow_dispatch`), mit `paths-ignore` für reine Doku (`docs/**`, `**/*.md`, `.claude/**`).
 - Ein einziger Job statt mehrerer Jobs mit doppeltem Setup, `concurrency` mit Abbruch älterer Läufe, Cache für den pnpm-Store und Docker-Layer (`type=gha`), Playwright nur mit Chromium.
-- Was lokal schon grün war, läuft in CI genau einmal. Keine zusätzlichen Workflows ohne Rücksprache mit Lucas.
+- Was lokal schon grün war, läuft in CI genau einmal. Keine zusätzlichen Workflows ohne Rücksprache mit Lucas. `ios.yml` baut die iPhone-App und startet nur von Hand (`docs/ios-app.md`).
 
 ## 5 · Second Brain
 

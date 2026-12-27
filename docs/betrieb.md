@@ -48,7 +48,7 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 | Variable | Pflicht | Standard | Bedeutung |
 |---|---|---|---|
 | `PORT` | nein | `3000` | interner HTTP-Port |
-| `BASE_URL` | Stufe 2 (siehe unten) | | öffentliche Adresse, z. B. `https://kartei.amoplex.de` |
+| `BASE_URL` | Stufe 2 (siehe unten) | | öffentliche Adresse, z. B. `https://kartei.amoplex.de`. Der Server setzt sie auch vor das Bild der Linkvorschau |
 | `DATABASE_URL` | ja | | Laufzeit-Rolle `kartei_app` (Name fest), ohne Superuser und ohne `BYPASSRLS` |
 | `DATABASE_MIGRATION_URL` | ja | | Eigentümer-Rolle, nur für Migrationen beim Start |
 | `AUTH_SECRET` | Stufe 2 | | Geheimnis (auch `AUTH_SECRET_FILE`), mindestens 32 zufällige Zeichen. Signiert die Sitzungs-Cookies und liefert den Schlüssel für Zähler und Sperren, siehe Abschnitt „Konten“ |

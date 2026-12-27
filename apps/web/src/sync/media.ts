@@ -9,6 +9,7 @@ import {
 import { logger } from '../errors/logger';
 import { MEDIA_FETCH_TIMEOUT_MS } from '../media/ensure';
 import { limitedFetch } from '../net/limitedFetch';
+import { serverFetch } from '../platform/serverFetch';
 import type { MediaIssue } from './context';
 
 /** One chunk of 5 MiB must fit through a slow uplink; a cut upload resumes where it stopped. */
@@ -34,7 +35,8 @@ export function createWebMedia(o: {
   fetchFn?: typeof fetch;
 }): WebMedia {
   const fetchFn: typeof fetch =
-    o.fetchFn ?? ((input, init) => fetch(input, { ...init, credentials: 'same-origin' }));
+    o.fetchFn ??
+    ((input, init) => serverFetch(input as string, { ...init, credentials: 'same-origin' }));
   // A hung download must not block the image placeholder or share its request with the next
   // `ensure`: the fetch itself is cut off after the timeout (ADR 0018 section 6).
   const timedFetch = limitedFetch(

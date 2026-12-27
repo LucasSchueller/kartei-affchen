@@ -12,7 +12,15 @@ Stand: 2026-12-27 · Live ist `v0.4.0` (farbige Markierungen, verspielte Oberfl�
 * M7 · Sync: **released mit `v0.2.0`**. Manueller Test mit zwei Geräten steht aus (`docs/plan/m7.md` Abschnitt 8).
 * M8 · Lernfunktionen: **released mit `v0.2.0`**. Manueller Test nach `docs/plan/m8.md`, Doku `docs/lernfunktionen.md`.
 
-* M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind vorgezogen und mit `v0.3.0` released. Offen bleiben iOS-App, Abo-Stapel, Lernplan-Ansicht und KI.
+* M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind vorgezogen und mit `v0.3.0` released. Android-App und iOS-Projekt sind vorbereitet (ADR 0028, 0033), für iOS fehlt das Apple-Konto. Offen bleiben „Mit Apple anmelden“, Abo-Stapel, Lernplan-Ansicht und KI.
+
+## In `dev`, noch nicht live
+Stand für `0.5.0` ist zusammengeführt: PR 35 und 40 bis 49, Liste im `CHANGELOG.md` unter „Unveröffentlicht“. Vor dem Release fehlen:
+* Ein ausdrückliches Ja von Lucas zu Version und Inhalt.
+* Version auf `0.5.0` anheben. Die Anleitung für Agenten (Fassung 1.3) nennt sie schon.
+* Nachricht 017 an den Server-Koordinator: Proxy-Pfade für `/mcp`, eigene Sicherung vor Migration `0005_konnektor`, Zeitpunkt.
+* Absatz zu Claude in den Datenschutztext, bevor der Konnektor für andere offen ist.
+* Test der Android-App auf einem echten Gerät, auch die Anmeldung über den Browser.
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).

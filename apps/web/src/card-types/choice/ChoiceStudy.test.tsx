@@ -56,7 +56,8 @@ describe('choice card in the study view', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('radio', { name: /Falsche Option/ }));
     expect(screen.queryByText('Darum nicht.')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Prüfen' }));
+    // The clicked option keeps the focus; Enter has to check the card from there.
+    await user.keyboard('{Enter}');
     expect(await screen.findByText('Darum nicht.')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /^Nicht gewusst/ })).toHaveClass(
       'ka-rate--recommended',

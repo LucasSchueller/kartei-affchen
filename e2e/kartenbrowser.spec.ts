@@ -34,5 +34,13 @@ test('search cards, act on the hits and keep the result after a reload', async (
   await expect(page.getByTestId('browser-count')).toContainText('1 Karte');
   await expect(page.getByTestId('browser-list')).toContainText('Herzkranzgefäße');
 
+  // A click anywhere on the row shows the card; the way back keeps the search.
+  await page.getByTestId('browser-list').getByRole('listitem').click();
+  await expect(page.getByTestId('card-view')).toContainText('Herzkranzgefäße');
+  await page.getByRole('link', { name: 'Zurück zu allen Karten' }).first().click();
+  await expect(page.getByTestId('browser-count')).toContainText('1 Karte');
+  await page.getByRole('checkbox', { name: /Herzkranzgefäße/ }).click();
+  await expect(page.getByRole('checkbox', { name: /Herzkranzgefäße/ })).toBeChecked();
+
   expect(errors).toEqual([]);
 });

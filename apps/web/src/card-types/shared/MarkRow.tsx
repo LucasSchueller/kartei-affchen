@@ -21,7 +21,9 @@ export function MarkRow({ head, children, open, failed, previous, onTap }: MarkR
     ? 'border-danger bg-danger-soft'
     : previous && !open
       ? 'border-dashed border-warning'
-      : 'border-line';
+      : open
+        ? 'border-success'
+        : 'border-line';
   return (
     <Tappable
       onTap={onTap}
@@ -33,7 +35,7 @@ export function MarkRow({ head, children, open, failed, previous, onTap }: MarkR
       <div className="w-1/3 shrink-0 font-semibold break-words">{head}</div>
       <div className="min-w-0 flex-1">
         {open ? (
-          children
+          <div className={failed ? 'font-medium' : 'ka-solution font-medium'}>{children}</div>
         ) : (
           <span className="block rounded-[var(--ka-radius-s)] bg-primary-soft px-3 py-1 text-center">
             <span aria-hidden="true">{'?'}</span>

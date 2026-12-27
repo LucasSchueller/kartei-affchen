@@ -23,6 +23,7 @@ import {
   buildDeckTree,
   canMoveDeck,
   cardIdFor,
+  deletedNote,
   descendantIds,
   newId,
   positionBetween,
@@ -428,7 +429,7 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     const notes = (await db.notes.bulkGet([...noteIds])).filter(
       (n): n is Note => n !== undefined && n.deletedAt === null,
     );
-    const nextNotes = notes.map((n) => ({ ...n, deletedAt: t, updatedAt: t }));
+    const nextNotes = notes.map((n) => deletedNote(n, t));
     await db.notes.bulkPut(nextNotes);
     await ledger.stampMany(
       'notes',
@@ -973,6 +974,7 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     findGlossaryEntries: async (ids) =>
       (await db.glossaryEntries.bulkGet([...ids])).flatMap((e) => (e ? [e] : [])),
     findLinks: async (ids) => (await db.links.bulkGet([...ids])).flatMap((l) => (l ? [l] : [])),
+    listLinksByNotes: (noteIds) => byEquals(db.links, 'fromNoteId', noteIds),
     findExams: async (ids) => (await db.exams.bulkGet([...ids])).flatMap((x) => (x ? [x] : [])),
     findDayPlans: (dates) => byEquals(db.dayPlans, 'date', dates),
     findLogIds: async (ids) =>

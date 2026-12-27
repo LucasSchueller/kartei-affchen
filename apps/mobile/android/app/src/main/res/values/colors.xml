@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Design tokens "primary" and "bg.top" (packages/ui/src/tokens.ts). -->
+    <color name="brand">#1665B8</color>
+    <!-- Splash screen, behind the system bars and until the web app is drawn. -->
+    <color name="window">#CDE8FF</color>
+</resources>

@@ -43,7 +43,7 @@ export function useDialogFocus() {
     const first = items[0]!;
     const last = items[items.length - 1]!;
     const active = document.activeElement;
-    if (event.shiftKey && (active === first || !ref.current.contains(active))) {
+    if (event.shiftKey && (active === first || !items.some((item) => item === active))) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && (active === last || !ref.current.contains(active))) {

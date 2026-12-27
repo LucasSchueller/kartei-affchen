@@ -4,6 +4,7 @@ import { Dialog, Progress } from '@kartei/ui';
 import type { ControllerState, SessionController } from '@kartei/session';
 import { useDialogFocus } from '../a11y/useDialogFocus';
 import { Mascot } from '../theme/mascot';
+import { MonkeySaying } from '../theme/Saying';
 
 type BreakState = Extract<ControllerState, { status: 'break' }>;
 
@@ -50,6 +51,7 @@ export function PomodoroBreak({
       className="ka-glass flex flex-col items-center gap-3 px-5 py-6 text-center"
     >
       <Mascot mood="rest" size={120} label={t('aeffchen.rest')} />
+      <MonkeySaying pool="wait" />
       <h3 id="pomodoro-break-title" className="text-lg font-semibold">
         {over ? t('pomodoro.break.overTitle') : t('pomodoro.break.title')}
       </h3>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, createDeck, openNewNote } from './helpers.js';
+import { collectErrors, createDeck, openNewNote, openDetails } from './helpers.js';
 
 /** Creates a basic note through the editor; optionally links it to a note found by search. */
 async function addNote(
@@ -13,6 +13,7 @@ async function addNote(
   await page.getByRole('textbox', { name: 'Vorderseite' }).fill(front);
   await page.getByRole('textbox', { name: 'Rückseite' }).fill(back);
   if (link) {
+    await openDetails(page, 'Verknüpfungen');
     const editor = page.getByTestId('links-editor');
     await editor.getByText('Neue Verknüpfung').click();
     await editor.getByLabel('Notiz suchen').fill(link.search);
@@ -116,6 +117,7 @@ test('the deck page lists the notes that link to the deck', async ({ page }) => 
   await openNewNote(page, source, 'Basis');
   await page.getByRole('textbox', { name: 'Vorderseite' }).fill('Verweis');
   await page.getByRole('textbox', { name: 'Rückseite' }).fill('x');
+  await openDetails(page, 'Verknüpfungen');
   const editor = page.getByTestId('links-editor');
   await editor.getByText('Neue Verknüpfung').click();
   await editor.getByLabel('Ziel').selectOption({ label: 'Stapel' });

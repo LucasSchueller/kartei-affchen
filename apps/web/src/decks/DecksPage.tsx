@@ -17,7 +17,7 @@ import { useStore } from '../store/StoreProvider';
 import { requestPersistenceOnce } from '../offline/persist';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
-import { loadStudyContext, deckCounts } from '@kartei/session';
+import { loadStudyContext, deckOverview } from '@kartei/session';
 import { ProposalsHint } from '../connector/ProposalsHint';
 import { useExamples } from '../data/examples';
 import { BackupReminder } from '../data/BackupReminder';
@@ -74,7 +74,7 @@ export function DecksPage() {
   // what is due (learning steps, day change), so the query also re-runs every minute.
   const minute = useMinute();
   const hasExamples = useExamples().length > 0;
-  const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [], {
+  const counts = useLive(async (s) => deckOverview(await loadStudyContext(s, new Date())), [], {
     refresh: minute,
   });
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -177,6 +177,8 @@ export function DecksPage() {
           <button
             type="button"
             onClick={() => openDialog({ kind: 'create', parentId: null })}
+            data-shortcut="n"
+            aria-keyshortcuts="N"
             className={`ka-btn ka-btn--compact ${roots.length > 0 ? 'ka-btn--primary' : 'ka-btn--secondary'}`}
           >
             <Icon name="plus" size={16} />

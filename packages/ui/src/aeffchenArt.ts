@@ -16,3 +16,21 @@ export const MONKEY_ART = {
   curious:
     '<g style="opacity:var(--ka-monkey-cloud-opacity)"><ellipse cx="78" cy="198" rx="46" ry="20" fill="var(--ka-cloud)"/><ellipse cx="156" cy="194" rx="50" ry="24" fill="var(--ka-cloud)"/><ellipse cx="202" cy="208" rx="30" ry="14" fill="var(--ka-cloud)"/><ellipse cx="40" cy="210" rx="28" ry="13" fill="var(--ka-cloud)"/><ellipse cx="120" cy="212" rx="100" ry="14" fill="var(--ka-cloud)"/></g><ellipse cx="120" cy="194" rx="62" ry="7" fill="var(--ka-monkey-shadow)"/><path d="M180 30 q0 -12 12 -12 q12 0 12 11 q0 8 -9 11 q-3 1 -3 6 v3" stroke="#1665B8" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="192" cy="60" r="2.8" fill="#1665B8"/><g transform="translate(20 4)"><path d="M126 176 C168 180 186 146 176 120 C168 100 146 104 150 120 C153 131 166 128 163 119" stroke="#D88A4B" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M126 176 C168 180 186 146 176 120 C168 100 146 104 150 120 C153 131 166 128 163 119" stroke="#A9572A" stroke-width="10" fill="none" stroke-dasharray="3 12" stroke-dashoffset="-14"/><ellipse cx="100" cy="144" rx="40" ry="40" fill="#D88A4B"/><ellipse cx="100" cy="150" rx="22" ry="29" fill="#F7DDBA"/><circle cx="84" cy="168" r="1.3" fill="#C47A45"/><circle cx="80" cy="162" r="1.3" fill="#C47A45"/><circle cx="116" cy="168" r="1.3" fill="#C47A45"/><circle cx="120" cy="162" r="1.3" fill="#C47A45"/><ellipse cx="72" cy="140" rx="10" ry="24" fill="#D88A4B" transform="rotate(-14 72 140)"/><ellipse cx="84" cy="164" rx="8" ry="6" fill="#A9572A"/><ellipse cx="128" cy="140" rx="10" ry="24" fill="#D88A4B" transform="rotate(14 128 140)"/><ellipse cx="116" cy="164" rx="8" ry="6" fill="#A9572A"/><circle cx="68" cy="174" r="16" fill="#C4733A"/><ellipse cx="68" cy="178" rx="8" ry="6" fill="#8F4A22"/><circle cx="61" cy="168" r="2.8" fill="#8F4A22"/><circle cx="68" cy="165" r="2.8" fill="#8F4A22"/><circle cx="75" cy="168" r="2.8" fill="#8F4A22"/><circle cx="132" cy="174" r="16" fill="#C4733A"/><ellipse cx="132" cy="178" rx="8" ry="6" fill="#8F4A22"/><circle cx="125" cy="168" r="2.8" fill="#8F4A22"/><circle cx="132" cy="165" r="2.8" fill="#8F4A22"/><circle cx="139" cy="168" r="2.8" fill="#8F4A22"/><g transform="rotate(-10 100 96)"><circle cx="44" cy="72" r="16" fill="#D88A4B"/><circle cx="44" cy="72" r="9" fill="#A9572A"/><circle cx="156" cy="72" r="16" fill="#D88A4B"/><circle cx="156" cy="72" r="9" fill="#A9572A"/><path d="M93 34 Q100 20 107 34 Z" fill="#D88A4B"/><ellipse cx="100" cy="78" rx="58" ry="46" fill="#D88A4B"/><path d="M100 66 C92 50 63 50 60 72 C57 94 78 114 100 120 C122 114 143 94 140 72 C137 50 108 50 100 66 Z" fill="#F7DDBA"/><circle cx="80" cy="77" r="11.5" fill="#3A2218"/><circle cx="84.5" cy="72.5" r="3.8" fill="#FFFFFF"/><circle cx="77" cy="81" r="1.5" fill="#FFFFFF"/><circle cx="120" cy="77" r="11.5" fill="#3A2218"/><circle cx="124.5" cy="72.5" r="3.8" fill="#FFFFFF"/><circle cx="117" cy="81" r="1.5" fill="#FFFFFF"/><ellipse cx="100" cy="94" rx="5" ry="3.4" fill="#3A2218"/><path d="M94 102 Q100 106.5 106 102" stroke="#3A2218" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="70" cy="98" r="1.4" fill="#C47A45"/><circle cx="75" cy="103" r="1.4" fill="#C47A45"/><circle cx="66" cy="104" r="1.4" fill="#C47A45"/><circle cx="130" cy="98" r="1.4" fill="#C47A45"/><circle cx="125" cy="103" r="1.4" fill="#C47A45"/><circle cx="134" cy="104" r="1.4" fill="#C47A45"/></g></g>',
 } as const;
+
+/** Opening tag of the head group; every other mood tilts the head. */
+const HEAD_START = '<g transform="rotate(0 100 96)">';
+
+/**
+ * Only the head of the happy monkey, cut out of the artwork above, with its bounds. Source of the
+ * app icons (`apps/web/scripts/make-icons.mjs`), so icon and monkey cannot drift apart.
+ */
+export const MONKEY_HEAD = {
+  art: MONKEY_ART.joy.slice(
+    MONKEY_ART.joy.indexOf(HEAD_START),
+    MONKEY_ART.joy.lastIndexOf('</g></g>') + '</g>'.length,
+  ),
+  x: 28,
+  y: 26,
+  width: 144,
+  height: 98,
+} as const;

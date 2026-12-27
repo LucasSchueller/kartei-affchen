@@ -23,6 +23,7 @@ function serverInfo(auth: AuthService, options: AuthRoutesOptions) {
     google: auth.googleEnabled,
     passkeys: true,
     connector: options.connector ?? false,
+    appLogin: true,
   };
 }
 
@@ -61,6 +62,8 @@ const bodies = {
   passkeyDelete: z.strictObject({ id: z.string().max(64) }),
   setPassword: z.strictObject({ newPassword: password }),
   reauth: z.strictObject({ password }),
+  appCode: z.strictObject({ challenge: token, fresh: z.boolean().optional() }),
+  appSession: z.strictObject({ code: token, verifier: token }),
 } as const;
 
 type Ctx = Context<AppEnv>;
@@ -80,6 +83,7 @@ function ruleFor(path: string, method: string) {
   if (path.endsWith('/ba/passkey/verify-authentication')) return RULES.signInIp;
   if (path.includes('/ba/passkey/generate-')) return RULES.passkeyOptionsIp;
   if (path.endsWith('/google/start')) return RULES.googleStartIp;
+  if (path.endsWith('/app/session')) return RULES.appLoginIp;
   return RULES.authIp;
 }
 
@@ -276,6 +280,23 @@ export function createAuthRoutes(auth: AuthService, options: AuthRoutesOptions):
     const b = await parse(c, bodies.reauth);
     if (!b) return invalid(c);
     return answer(c, await auth.reauth(b.password, requestMeta(c)), (user) => c.json({ user }));
+  });
+
+  // Sign-in of the packaged app through the browser (ADR 0033): the browser makes a code for its
+  // session, the app redeems it. Each side only gets its own half.
+  app.post('/app/code', async (c) => {
+    if (c.get('appClient')) return c.json({ error: 'not_found' }, 404);
+    const b = await parse(c, bodies.appCode);
+    if (!b) return invalid(c);
+    const input = { challenge: b.challenge, fresh: b.fresh ?? false };
+    return answer(c, await auth.appLoginCode(input, requestMeta(c)), (v) => c.json(v));
+  });
+
+  app.post('/app/session', async (c) => {
+    if (!c.get('appClient')) return c.json({ error: 'not_found' }, 404);
+    const b = await parse(c, bodies.appSession);
+    if (!b) return invalid(c);
+    return answer(c, await auth.appLogin(b, requestMeta(c)), (user) => c.json({ user }));
   });
 
   return app;

@@ -234,6 +234,53 @@ test('a file replaces one deck: the preview names what goes, other decks stay (A
   expect(errors).toEqual([]);
 });
 
+test('a package whose deck was deleted comes back with its learning state (ADR 0032)', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  const buffer = sharePackage({
+    front: 'Alte Frage',
+    back: 'Alte Antwort',
+    updatedAt: '2030-01-01T00:00:00.000Z',
+  });
+  await page.goto('/daten');
+  await importFile(page, 'pruefung.lernpaket', buffer);
+  await closeImport(page);
+  await studyOneCard(page, 'Paketstapel', 'Alte Frage');
+  const learned = (await readTable(page, 'cards'))[0]?.schedule;
+  expect(learned).toMatchObject({ reps: 1 });
+
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+  await page.getByRole('button', { name: 'Optionen für Paketstapel' }).click();
+  await page.getByRole('button', { name: 'Stapel löschen' }).click();
+  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Paketstapel', exact: true })).toHaveCount(0);
+
+  await page.goto('/daten');
+  await page.getByTestId('import-open').click();
+  await page
+    .getByTestId('import-file')
+    .setInputFiles({ name: 'pruefung.lernpaket', mimeType: 'application/zip', buffer });
+  await expect(page.getByTestId('import-deleted')).toContainText('„Paketstapel“');
+  await expect(page.getByTestId('import-deleted-keep')).toBeChecked();
+  await page.getByTestId('import-start').click();
+  const skip = page.getByTestId('import-skip-backup');
+  const report = page.getByTestId('import-report');
+  await expect(skip.or(report)).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+  await expect(report).toContainText('Stapel zurückgeholt');
+  await closeImport(page);
+
+  const cards = await readTable(page, 'cards');
+  expect(cards).toHaveLength(1);
+  expect(cards[0]).toMatchObject({ deletedAt: null, schedule: learned });
+  await page.goto('/decks');
+  await expect(page.getByRole('link', { name: 'Paketstapel', exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('backup reminder shows after a review once the period passed and goes after "Jetzt sichern"', async ({
   page,
 }) => {

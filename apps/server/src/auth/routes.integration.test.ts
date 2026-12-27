@@ -66,6 +66,7 @@ describe('/api/auth routes on Postgres', () => {
         google: false,
         passkeys: true,
         connector: false,
+        appLogin: true,
       },
     });
     expect((await h.call('GET', '/gesund')).json['accounts']).toBe(true);

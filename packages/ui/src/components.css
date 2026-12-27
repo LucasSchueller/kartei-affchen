@@ -49,6 +49,47 @@
     box-shadow: 0 0 0 4px var(--ka-focus-halo);
   }
 
+  .ka-option:has(input:focus-visible) {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: var(--ka-focus-offset);
+  }
+  .ka-option input:focus-visible {
+    outline: none;
+  }
+
+  /* Key cap next to an action; only where a keyboard is likely. */
+  .ka-key {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border: 1px solid currentcolor;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .ka-key--always {
+    display: inline-flex;
+  }
+  .ka-keyboard-only {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) and (min-width: 640px) {
+    .ka-key,
+    .ka-keyboard-only {
+      display: inline-flex;
+    }
+    .ka-row.ka-keyboard-only {
+      display: flex;
+    }
+  }
+
   /* Surfaces */
   .ka-glass {
     background: var(--ka-glass-fill);
@@ -88,6 +129,26 @@
     border-radius: var(--ka-radius-s);
     background: var(--ka-primary-soft);
     color: var(--ka-primary);
+  }
+
+  /* Kind of a card: its icon in a small tile and the name beside it */
+  .ka-type-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ka-primary);
+  }
+  .ka-type-label__icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--ka-primary-soft);
   }
 
   /* Rows that belong together: one card, thin lines between the rows */
@@ -263,6 +324,40 @@
     cursor: pointer;
   }
 
+  /* Row of a list that opens as a whole: its link covers it, other controls lie above that */
+  .ka-open-row {
+    position: relative;
+    transition: background-color var(--ka-motion-duration-fast) var(--ka-motion-ease-standard);
+  }
+  .ka-open-row__link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .ka-open-row__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .ka-open-row__link:focus-visible {
+    outline: none;
+  }
+  .ka-open-row__link:focus-visible::after {
+    border-radius: var(--ka-radius-l);
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: calc(-1 * var(--ka-focus-width));
+  }
+  .ka-open-row > .ka-btn,
+  .ka-open-row > .ka-actions {
+    position: relative;
+    z-index: 1;
+  }
+  @media (hover: hover) {
+    .ka-open-row:has(> * > .ka-open-row__link:hover) {
+      background: var(--ka-primary-soft);
+    }
+  }
+
   /* Actions of one thing, opened below it: icon and words, one per line */
   .ka-actions {
     display: flex;
@@ -305,6 +400,9 @@
     padding: 4px;
     border-radius: var(--ka-radius-m);
     background: var(--ka-primary-soft);
+  }
+  .ka-action-moves--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .ka-action-move {
     flex-direction: column;
@@ -400,6 +498,14 @@
     color: var(--ka-text);
     backdrop-filter: blur(var(--ka-glass-blur-card));
   }
+  /* Mark of a card: outlined flag, filled while marked. */
+  .ka-flag[aria-pressed='true'] {
+    background: var(--ka-primary-soft);
+    color: var(--ka-primary);
+  }
+  .ka-flag[aria-pressed='true'] > svg {
+    fill: currentColor;
+  }
   .ka-btn--danger {
     background: var(--ka-danger);
     color: var(--ka-surface-solid);
@@ -444,7 +550,7 @@
     align-items: center;
     justify-content: center;
     gap: 2px;
-    min-width: 64px;
+    min-width: 56px;
     max-width: 96px;
     min-height: 48px;
     border-radius: var(--ka-radius-s);
@@ -702,6 +808,7 @@
     gap: 8px;
   }
   .ka-rate {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -740,6 +847,17 @@
     padding: 6px 10px;
     border-radius: 24px;
     line-height: 1.25;
+  }
+  .ka-rates[data-count='2'] .ka-key {
+    position: absolute;
+    left: 14px;
+  }
+  .ka-rates[data-count='4'] .ka-key {
+    order: -1;
+  }
+  .ka-rates[data-count='4'] .ka-rate > span:first-child {
+    flex: 1;
+    text-align: left;
   }
   .ka-rate__interval {
     white-space: nowrap;
@@ -817,6 +935,9 @@
   }
 
   /* Dialog */
+  .ka-shortcuts.ka-shortcuts {
+    max-width: 480px;
+  }
   .ka-dialog {
     display: flex;
     flex-direction: column;
@@ -849,6 +970,11 @@
     margin: auto;
     max-width: 420px;
     animation: ka-pop-in var(--ka-motion-duration-base) var(--ka-motion-ease-enter);
+  }
+
+  /* Preview of an unsaved card: as wide as the card is while studying */
+  .ka-scrim > .ka-dialog--card {
+    max-width: 640px;
   }
 
   /* Icon picker: the frame keeps its size while the results change, only they scroll. */
@@ -977,6 +1103,49 @@
     box-shadow: var(--ka-shadow-3);
   }
 
+  /*
+   * The solution of a card, the same for every card type (docs/design.md, "Frage und Antwort").
+   * The text stands on the plain surface, so coloured highlights in it stay readable.
+   */
+  .ka-answer {
+    overflow: hidden;
+    border: 2px solid var(--ka-success);
+    border-radius: var(--ka-radius-m);
+    background: var(--ka-surface-solid);
+    color: var(--ka-text);
+  }
+  .ka-answer__label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px var(--ka-space-4);
+    background: var(--ka-success-soft);
+    color: var(--ka-success);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .ka-answer__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ka-space-2);
+    padding: var(--ka-space-3) var(--ka-space-4) var(--ka-space-4);
+    font-size: 18px;
+  }
+  /* A single solution inside a row (table, mnemonic, match). */
+  .ka-solution {
+    padding: 4px var(--ka-space-3);
+    border-radius: var(--ka-radius-s);
+    background: var(--ka-success-soft);
+  }
+  /* What the learner wrote or said: quiet, next to the solution. */
+  .ka-own-answer {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0 var(--ka-space-4);
+    border-left: 3px solid var(--ka-border);
+  }
+
   /* Cloze deletions (rendered by @kartei/content): dash placeholder, tinted answer */
   .cloze-hidden {
     color: var(--ka-primary);
@@ -1027,10 +1196,13 @@
     color: var(--ka-text);
   }
   .cloze-revealed {
-    background: var(--ka-primary-soft);
+    background: var(--ka-success-soft);
+    border-bottom: 2px solid var(--ka-success);
     color: var(--ka-text);
     font-weight: 600;
-    border-radius: var(--ka-radius-s);
+    border-radius: 6px 6px 0 0;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
     padding: 0 var(--ka-space-2);
   }
   /* An opened gap inside a highlight keeps the colour of the highlight. */
@@ -1038,6 +1210,7 @@
     padding: 0;
     border-radius: 0;
     background: transparent;
+    border-bottom: 0;
     text-decoration: underline 2px;
     text-underline-offset: 0.2em;
   }
@@ -1162,6 +1335,30 @@
     animation: ka-hop 700ms var(--ka-motion-ease-standard) 1;
   }
 
+  .ka-aeffchen--swing {
+    transform-origin: 50% 0;
+    animation: ka-swing 900ms ease-in-out 1;
+  }
+  .ka-aeffchen--spin {
+    transform-origin: 50% 60%;
+    animation: ka-spin 800ms var(--ka-motion-ease-standard) 1;
+  }
+  .ka-aeffchen--nod {
+    transform-origin: 50% 90%;
+    animation: ka-nod 700ms ease-in-out 1;
+  }
+  .ka-aeffchen--squash {
+    transform-origin: 50% 90%;
+    animation: ka-squash 620ms var(--ka-motion-ease-standard) 1;
+  }
+  .ka-saying {
+    padding: 6px var(--ka-space-4);
+    border-radius: var(--ka-radius-m);
+    background: var(--ka-primary-soft);
+    color: var(--ka-text);
+    animation: ka-pop-in var(--ka-motion-duration-slow) var(--ka-motion-ease-float) 250ms backwards;
+  }
+
   /* Cheer for a long streak: looks over the upper edge of the card and is gone again. */
   .ka-cheer {
     position: absolute;
@@ -1224,6 +1421,7 @@
     cursor: pointer;
   }
   .ka-reward {
+    position: relative;
     border-radius: var(--ka-radius-l);
     background: var(--ka-surface-solid);
     box-shadow: var(--ka-shadow-1);
@@ -1267,6 +1465,59 @@
     background: var(--ka-banana-soft);
     color: var(--ka-banana-ink);
     box-shadow: inset 0 0 0 2px var(--ka-banana);
+  }
+  .ka-list-in .ka-medal[data-earned='true'] > svg {
+    animation: ka-wiggle 520ms ease-in-out calc(300ms + min(var(--ka-i, 0), 8) * 90ms) 1;
+  }
+  .ka-wardrobe {
+    display: flex;
+    gap: var(--ka-space-2);
+    margin: 0 calc(-1 * var(--ka-space-6));
+    padding: 4px var(--ka-space-6) var(--ka-space-3);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding: 0 var(--ka-space-6);
+  }
+  .ka-wardrobe > li {
+    flex: none;
+  }
+  .ka-wardrobe__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 104px;
+    padding: var(--ka-space-3) var(--ka-space-2);
+    border: 2px solid transparent;
+    border-radius: var(--ka-radius-m);
+    background: var(--ka-surface-solid);
+    color: var(--ka-text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--ka-shadow-1);
+    cursor: pointer;
+  }
+  .ka-wardrobe__item[aria-pressed='true'] {
+    border-color: var(--ka-banana);
+    background: var(--ka-banana-soft);
+    color: var(--ka-banana-ink);
+  }
+  .ka-wardrobe__item:disabled {
+    background: var(--ka-track);
+    color: var(--ka-text-secondary);
+    box-shadow: none;
+    cursor: default;
+  }
+  /* Only the shape is visible, so there is something to look forward to. */
+  .ka-wardrobe__item:disabled .ka-aeffchen {
+    filter: brightness(0);
+    opacity: 0.22;
+  }
+  .ka-confetti.ka-confetti--bananas > span {
+    width: auto;
+    height: auto;
+    background: none;
   }
   .ka-star {
     color: var(--ka-text-disabled);
@@ -1397,6 +1648,47 @@
   }
   70% {
     transform: scale(1.04, 0.95) rotate(3deg);
+  }
+}
+@keyframes ka-swing {
+  20% {
+    transform: rotate(14deg);
+  }
+  45% {
+    transform: rotate(-11deg);
+  }
+  70% {
+    transform: rotate(6deg);
+  }
+  88% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes ka-spin {
+  50% {
+    transform: translateY(-12%) rotate(200deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ka-nod {
+  25% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(0deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes ka-squash {
+  30% {
+    transform: scale(1.14, 0.8);
+  }
+  60% {
+    transform: translateY(-8%) scale(0.94, 1.08);
   }
 }
 @keyframes ka-wiggle {
