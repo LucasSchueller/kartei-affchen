@@ -47,7 +47,8 @@ Neue Fassungen von Lernpaketen abgleichen (ADR 0037) kommt mit PR 58.
 
 ## Wartet auf Server
 * 012, 014 und 015 sind erledigt (016). Von 013 fehlt der OAuth-Client für Google.
-* Nachricht 017 (Konnektor für Claude, Proxy-Pfade und Migration `0005_konnektor`): von Lucas weiterzugeben. Vor dem nächsten Release braucht es die Rückmeldung und den Absatz zu Claude in der Datenschutzerklärung.
+* 017 (Konnektor) ist beantwortet (018), der Datenschutztext zu Claude (019) kommt direkt nach dem Update auf 0.5.0.
+* Nachricht 021 (Datenschutzerklärung, Abschnitte 2 bis 4 seit dem Sync falsch): von Lucas zu prüfen und weiterzugeben, unabhängig vom Release.
 * Nachricht 020 (Probe der echten Sicherung, monatlicher Zeitplan, Ablage außer Haus): von Lucas weiterzugeben. Mit erfundenen Daten ist das Zurückspielen geübt (`docs/wiederherstellung.md`), mit einer echten Sicherung noch nicht.
 * Sicherung außer Haus: Skripte fertig, wartet auf Speicherort und Zugang von Lucas.
 * Noch keine echten Lerndaten (Lucas, 2026-12-27), deshalb vor dem nächsten Update keine eigene Sicherung, nur die nächtliche. Bevor Melli richtig zu lernen beginnt, müssen eine Sicherung vor jedem Update und die Ablage außer Haus stehen.
