@@ -33,6 +33,9 @@ import { useLive } from '../store/useLive';
 import type { RevealDetail } from '../card-types/types';
 import { CardStage } from './CardStage';
 import { ScratchPad } from './ScratchPad';
+import { MarkToggle } from './MarkToggle';
+import { RunningMarkNote } from './RunningMarkNote';
+import { MARKED_LIST } from './marked';
 import { CardMenu, LeechHint } from './CardMenu';
 import { SessionDone } from './SessionDone';
 import { STREAK_FROM, useStreak, type LastStep } from './streak';
@@ -234,6 +237,7 @@ function StudyHeader({
         </span>
       )}
       {state.round > 0 && <Mascot mood="focus" size={32} />}
+      <MarkToggle key={`mark:${state.entry.card.id}`} cardId={state.entry.card.id} />
       <CardMenu
         key={entryKey(state.entry)}
         controller={controller}
@@ -663,13 +667,13 @@ function SessionView({
   controller,
   deckId,
   selection,
-  cardList,
+  list,
   color,
 }: {
   controller: SessionController;
   deckId: Id;
   selection: Selection;
-  cardList: boolean;
+  list: string | undefined;
   color: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -813,7 +817,8 @@ function SessionView({
           bestStreak={streak.best}
           since={since}
           selection={selection}
-          cardList={cardList}
+          cardList={list !== undefined}
+          markedOnly={list === MARKED_LIST}
           undo={
             <UndoButton
               controller={controller}
@@ -864,6 +869,7 @@ function SessionView({
             streak={streak.current}
             onSetAside={setAside}
           />
+          <RunningMarkNote key={`note:${entryKey(state.entry)}`} cardId={state.entry.card.id} />
           <div className="relative">
             <ActiveSession
               key={entryKey(state.entry)}
@@ -912,6 +918,7 @@ export function StudyPage() {
       linkedCards: linkedCardsFor(options.store),
       pomodoro: options.pomodoro,
       ...(options.cardList ? { cardList: options.cardList } : {}),
+      ...(options.cardListKind ? { cardListKind: options.cardListKind } : {}),
       ...(selection ? { selection } : {}),
     });
     setController(created);
@@ -982,6 +989,17 @@ export function StudyPage() {
                   {t(choice.label)}
                 </Link>
               ))}
+              <Link
+                to="/study/$deckId"
+                params={{ deckId }}
+                search={{ list: MARKED_LIST }}
+                activeOptions={{ includeSearch: true }}
+                className="ka-menu__item"
+                onClick={() => setMenuOpen(false)}
+              >
+                <Icon name="flag" size={20} />
+                {t('study.quick.marked')}
+              </Link>
               <Link to="/zu-zweit/$deckId" params={{ deckId }} className="ka-menu__item">
                 <Icon name="arrowLeftRight" size={20} />
                 {t('pair.menu')}
@@ -998,7 +1016,7 @@ export function StudyPage() {
           controller={controller}
           deckId={deckId}
           selection={selection}
-          cardList={list !== undefined}
+          list={list}
           color={deckValue?.color}
         />
       )}

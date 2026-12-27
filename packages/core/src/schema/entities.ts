@@ -77,6 +77,8 @@ export const CardSchema = z.looseObject({
   suspended: z.boolean(),
   buriedUntil: IsoDateTimeSchema.optional(),
   flags: z.array(z.string()).optional(),
+  /** The user's question or finding on a marked card (ADR 0030); empty = none. */
+  markNote: z.string().optional(),
   subItems: z
     .record(
       z.string(),

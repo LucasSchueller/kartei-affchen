@@ -89,6 +89,10 @@ Zeichenfläche unter der Karte (`apps/web/src/study/ScratchPad.tsx`), per Stift-
 
 Unter `/zu-zweit/<deckId>`, Einstieg im Auswahlmenü der Lernansicht. Eine Person hält das Gerät und sieht Frage und Lösung zugleich, die andere antwortet mündlich. Alle Karten des Stapels mit Unterstapeln in zufälliger Reihenfolge (`selection: 'all'`, ohne ausgesetzte Karten und archivierte Stapel). „Gewusst“, „Nicht gewusst“, „Weiter“ (Tasten 2, 1, Pfeil rechts), Hinweis auf Rollentausch alle 3, 5 oder 10 Karten, Ergebnis am Ende. Es wird **nichts** geschrieben, weder Protokolle noch Lernstand. Gezeigt werden die Textseiten des Typs; Bildverdeckung nutzt ihre eigene Ansicht (`solutionNeedsReview`), damit die gefragte Stelle erkennbar ist.
 
+## Karten markieren
+
+Das Fähnchen oben in der Lernansicht (Taste M) und an jeder Zeile im Kartenbrowser markiert eine einzelne Karte (`card.flags`, Wert `marked`, ADR 0030). Fähnchen aus Anki gelten ebenfalls als Markierung. Wiederfinden: Kartenbrowser mit Status „Markiert“ oder `ist:markiert`. Lernen: auf der Stapelseite „… markierte Karten lernen“ oder im Auswahlmenü der Lernansicht „Nur markierte“, jeweils mit Unterstapeln und auch, wenn nichts fällig ist. An einer markierten Karte lässt sich eine Frage oder ein gefundener Fehler notieren („Notiz ergänzen“, `card.markNote`). Beim Teilen eines Lernpakets gehen diese Notizen auf Wunsch mit, damit sie in den Stapel eingearbeitet werden können. Markieren ändert den Lernstand nicht und hat mit „zu prüfen“ nichts zu tun.
+
 ## Neue Version einer Quelle
 
 Konzept 4.7. Wird beim Bearbeiten einer Quelle eine neue, nicht leere Version gespeichert, fragt die App, ob alle Karten der belegenden Notizen als „zu prüfen“ markiert werden sollen (`card.flags`, Wert `review-needed`; andere Flags bleiben). Gezählt werden die Belege der Notiz, nicht Zitate `[KÜRZEL 12]` im Text. Je Quelle führt ein Link in den Kartenbrowser (`quelle:KÜRZEL ist:prüfen`). In der Lernansicht steht nach dem Aufdecken „Zu prüfen“ mit dem Knopf „Geprüft“, der die Markierung entfernt. Der Lernstand bleibt unberührt.

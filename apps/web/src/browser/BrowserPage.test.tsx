@@ -4,6 +4,7 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryHistory } from '@tanstack/react-router';
 import {
+  MARKED_FLAG,
   newId,
   REVIEW_NEEDED_FLAG,
   type Card,
@@ -145,7 +146,7 @@ describe('card browser', () => {
     const { note } = await addNote('Herz');
     const { user } = await renderApp('/karten');
     await user.click(screen.getByRole('checkbox', { name: 'Herz (Karte 2) auswählen' }));
-    for (const action of ['Aussetzen', 'Bis morgen zurückstellen', 'Als „zu prüfen“ markieren']) {
+    for (const action of ['Aussetzen', 'Bis morgen zurückstellen', 'Auf „zu prüfen“ setzen']) {
       // buttons are locked while the previous action writes
       await waitFor(() => expect(screen.getByRole('button', { name: action })).toBeEnabled());
       await click(user, action);
@@ -157,6 +158,38 @@ describe('card browser', () => {
       expect(second).toMatchObject({ suspended: true, flags: [REVIEW_NEEDED_FLAG] });
       expect(Date.parse(second!.buriedUntil!)).toBeGreaterThan(Date.now());
     });
+  });
+
+  it('marks single cards and selections, filters by the mark and leaves the schedule alone', async () => {
+    const { note } = await addNote('Herz');
+    await rate((await cardsOf(note.id))[0]!);
+    const before = new Map((await cardsOf(note.id)).map((c) => [c.id, c]));
+    const { user } = await renderApp('/karten');
+    await click(user, 'Herz (Karte 2) markieren');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Herz (Karte 2) markieren' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
+    await user.selectOptions(screen.getByLabelText('Status'), 'marked');
+    await waitFor(() => expect(screen.getByTestId('browser-count')).toHaveTextContent(/^1 Karte$/));
+    await user.selectOptions(screen.getByLabelText('Status'), '');
+    await selectAll(user);
+    await click(user, 'Markieren');
+    await waitFor(async () => {
+      for (const c of await cardsOf(note.id)) {
+        expect(c.flags).toEqual([MARKED_FLAG]);
+        expect(c.schedule).toEqual(before.get(c.id)!.schedule);
+      }
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Markierung entfernen' })).toBeEnabled(),
+    );
+    await click(user, 'Markierung entfernen');
+    await waitFor(async () =>
+      expect((await cardsOf(note.id)).flatMap((c) => c.flags ?? [])).toEqual([]),
+    );
   });
 
   it('tags and moves once per note, keeps every card and skips newer or unknown notes', async () => {

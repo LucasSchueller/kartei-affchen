@@ -716,6 +716,7 @@ export async function applyImport(
           suspended: fc?.suspended ?? false,
           ...(fc?.buriedUntil !== undefined ? { buriedUntil: fc.buriedUntil } : {}),
           ...(fc?.flags !== undefined ? { flags: fc.flags } : {}),
+          ...(fc?.markNote !== undefined ? { markNote: fc.markNote } : {}),
           createdAt: keepStamps ? (fc?.createdAt ?? t) : t,
           updatedAt: keepStamps ? (fc?.updatedAt ?? t) : t,
           deletedAt: ghost ? (fc?.deletedAt ?? t) : null,
@@ -735,6 +736,7 @@ export async function applyImport(
             ...(fc.position !== undefined ? { position: fc.position } : {}),
             ...(fc.buriedUntil !== undefined ? { buriedUntil: fc.buriedUntil } : {}),
             ...(fc.flags !== undefined ? { flags: fc.flags } : {}),
+            ...(fc.markNote !== undefined ? { markNote: fc.markNote } : {}),
           };
         }
         if (next !== ex) card = { ...next, updatedAt: stamp() };

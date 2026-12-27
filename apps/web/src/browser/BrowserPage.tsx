@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import {
   buildDeckTree,
   descendantIds,
+  isMarked,
+  markNoteOf,
   type Card,
   type Deck,
   type Id,
@@ -27,7 +29,9 @@ import { summaryOf } from '../decks/DeckPage';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { BulkActions, type Unit } from './BulkActions';
-import type { ActionResult } from './actions';
+import { setMarked, type ActionResult } from './actions';
+import { MarkButton } from './MarkButton';
+import { MarkNote } from './MarkNote';
 import { cached, deckPaths, summaries, texts } from './rows';
 import type { BrowserSearch } from './search';
 import { usePageTitle } from '../pageTitle';
@@ -443,7 +447,18 @@ export function BrowserPage() {
                         ),
                       )}
                     </span>
+                    {isMarked(card) && (
+                      <MarkNote cardId={card.id} note={markNoteOf(card)} showText />
+                    )}
                   </div>
+                  <MarkButton
+                    marked={isMarked(card)}
+                    name={name}
+                    disabled={busy}
+                    onToggle={(marked) =>
+                      void run('cards', () => setMarked(store, [card.id], marked))
+                    }
+                  />
                 </li>
               );
             })}

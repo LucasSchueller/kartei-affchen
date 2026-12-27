@@ -39,6 +39,8 @@ export interface SessionDoneProps {
   selection: 'all' | 'mistakes' | undefined;
   /** Exam or prework cards: the quick choices would study something else, so they are left out. */
   cardList: boolean;
+  /** The marked cards of the deck; without any, the end screen says so. */
+  markedOnly: boolean;
   /** Notices and save errors of the session. */
   children?: ReactNode;
   undo: ReactNode;
@@ -54,6 +56,7 @@ export function SessionDone({
   since,
   selection,
   cardList,
+  markedOnly,
   children,
   undo,
 }: SessionDoneProps) {
@@ -85,7 +88,13 @@ export function SessionDone({
         <p>
           {studied
             ? t('study.doneBody', { count: rated })
-            : t(stopped ? 'study.stoppedBody' : 'study.nothingDue')}
+            : t(
+                stopped
+                  ? 'study.stoppedBody'
+                  : markedOnly
+                    ? 'study.nothingMarked'
+                    : 'study.nothingDue',
+              )}
         </p>
         {failed > 0 && <p>{t('study.failedCount', { count: failed })}</p>}
         {bestStreak >= STREAK_FROM && (

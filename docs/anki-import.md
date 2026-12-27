@@ -51,7 +51,7 @@ Die App übernimmt jede einzelne Bewertung aus dem Anki-Verlauf. Den Kartenstand
 
 * **Ausgesetzt** in Anki bleibt ausgesetzt.
 * **Zurückgestellt** wird nicht übernommen. In Anki gilt das nur bis zum nächsten Tag.
-* **Flaggen** bleiben als Information an der Karte erhalten. Die Oberfläche zeigt sie noch nicht.
+* **Fähnchen** gelten als Markierung der Karte, egal in welcher Farbe (ADR 0030). Das Anki-Tag `marked` bleibt ein Tag.
 
 ### Gefilterte Stapel
 

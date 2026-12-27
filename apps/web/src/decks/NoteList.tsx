@@ -24,6 +24,8 @@ export interface NoteItem {
   /** undefined: unknown card type or unreadable fields. */
   summary: string | undefined;
   cardCount: number;
+  /** At least one card of the note is marked. */
+  marked: boolean;
   firstCardId: Id | undefined;
   position: string;
 }
@@ -145,6 +147,12 @@ function NoteRow({
           {note.deckId !== deckId && <span>{names.get(note.deckId) ?? ''}</span>}
           <span>{t('note.tierLabel', { tier: t(`note.tier_${note.tier}`) })}</span>
           <span>{t('note.cardCount', { count: item.cardCount })}</span>
+          {item.marked && (
+            <span className="ka-pill gap-1">
+              <Icon name="flag" size={16} />
+              {t('mark.marked')}
+            </span>
+          )}
           {note.tags.map((tag) => (
             <span key={tag} className="ka-pill">
               {tag}

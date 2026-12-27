@@ -3,7 +3,7 @@
  * names the ADR case it covers. Imports run through `applyImport` into the memory store, so
  * the checks are on what a user would actually get.
  */
-import { cardIdFor, type KarteiStore, type Note } from '@kartei/core';
+import { cardIdFor, isMarked, type KarteiStore, type Note } from '@kartei/core';
 import { applyImport, type ImportBundle } from '@kartei/format';
 import { recomputeSchedule } from '@kartei/scheduler';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -239,6 +239,7 @@ describe.each(RICH_VARIANTS)('rich package %s', (variant: RichVariantName) => {
     expect(card(NOTE.buriedScheduler)).toMatchObject({ suspended: false });
     expect(card(NOTE.buriedScheduler)?.buriedUntil).toBeUndefined();
     expect(card(NOTE.flagged)?.flags).toEqual(['anki:green']);
+    expect(isMarked(card(NOTE.flagged)!)).toBe(true);
     expect(byExt(db.notes, ext(NOTE.flagged)).tags).toContain('marked');
     expect(card(NOTE.stateWithoutLog)?.schedule.status).toBe('new');
     expect(stats.cards).toMatchObject({

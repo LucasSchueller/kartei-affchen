@@ -7,6 +7,8 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 ### Features
 
 - Konnektor für Claude: Claude schlägt Karten vor, die du in der App annimmst oder ablehnst, und liest auf Wunsch Karten und Lernstand. Einrichten unter Einstellungen, „Claude“ (ADR 0029, `docs/konnektor.md`). Migration `0005_konnektor`, neue Variable `CONNECTOR_ENABLED`.
+- Karten markieren: Fähnchen beim Lernen (Taste M) und im Kartenbrowser, Filter „Markiert“ (`ist:markiert`) und eine Sitzung nur mit markierten Karten. Fähnchen aus Anki gelten als Markierung, auch bei schon importierten Karten (ADR 0030).
+- Notiz zur Markierung: Frage oder Fehler an einer markierten Karte festhalten. Ein Lernpaket gibt die Notizen als Rückmeldung mit, im Dialog abwählbar. Die Anleitung für Agenten (Fassung 1.3) beschreibt das Einarbeiten.
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
 
 ## 0.4.0 · 2026-12-27
