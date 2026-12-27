@@ -74,7 +74,7 @@ function RowTable({
               data-testid="table-row"
               data-asked={asked || undefined}
               className={`flex min-h-[56px] items-center gap-3 rounded-[var(--ka-radius-m)] border-2 px-4 py-2 ${
-                asked ? 'border-primary' : 'border-line-subtle'
+                asked ? (revealed ? 'border-success' : 'border-primary') : 'border-line-subtle'
               }`}
             >
               <dt className="w-1/3 shrink-0 font-semibold break-words">
@@ -90,7 +90,12 @@ function RowTable({
                     <span className="sr-only">{t(`${base}.asked`)}</span>
                   </Tappable>
                 ) : (
-                  <Markdown source={row.value} resolveMedia={resolveMedia} />
+                  <div
+                    className={asked ? 'ka-solution text-lg font-semibold' : undefined}
+                    data-answer={asked ? '' : undefined}
+                  >
+                    <Markdown source={row.value} resolveMedia={resolveMedia} />
+                  </div>
                 )}
               </dd>
             </div>

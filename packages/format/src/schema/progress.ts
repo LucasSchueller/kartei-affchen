@@ -14,6 +14,8 @@ export const ProgressCardSchema = z.looseObject({
   suspended: z.boolean().default(false),
   buriedUntil: z.iso.datetime().optional(),
   flags: z.array(z.string()).optional(),
+  /** Backups only; shares carry it in `feedback` of `content.json`. */
+  markNote: z.string().optional(),
   createdAt: OptionalTimeSchema,
   updatedAt: OptionalTimeSchema,
   deletedAt: OptionalTimeSchema.nullable(),

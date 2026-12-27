@@ -6,6 +6,7 @@ export const STATES = [
   'buried',
   'leech',
   'flagged',
+  'marked',
 ] as const;
 export type CardStateFilter = (typeof STATES)[number];
 
@@ -68,6 +69,7 @@ const STATE_ALIASES = new Map<string, CardStateFilter>([
   ['problemkarte', 'leech'],
   ['prüfen', 'flagged'],
   ['pruefen', 'flagged'],
+  ['markiert', 'marked'],
 ]);
 
 /** Comparison form of all searched strings. */

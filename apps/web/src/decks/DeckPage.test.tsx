@@ -62,7 +62,8 @@ describe('deck page', () => {
     await addBasicNote(store, deck, 'Frage', 'Antwort');
     await renderAt(`/decks/${deck.id}`);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /löschen/ }));
+    await user.click(await screen.findByRole('button', { name: 'Optionen für Frage' }));
+    await user.click(screen.getByRole('button', { name: 'Karte löschen' }));
     expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(await store.notes.listByDecks([deck.id])).toHaveLength(1);

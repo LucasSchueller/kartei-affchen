@@ -90,7 +90,7 @@ export function LinksEditor({ noteId, value, onChange }: LinksEditorProps) {
   };
   return (
     <fieldset className="flex flex-col gap-3" data-testid="links-editor">
-      <legend className="font-medium">{t('links.title')}</legend>
+      <legend className="sr-only">{t('links.title')}</legend>
       {value.length === 0 ? (
         <p className="text-secondary">{t('links.editor.empty')}</p>
       ) : (

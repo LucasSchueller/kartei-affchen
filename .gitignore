@@ -1,6 +1,7 @@
 # Abhängigkeiten und Builds
 node_modules/
 dist/
+dist-app/
 build/
 .turbo/
 coverage/
@@ -14,6 +15,11 @@ test-results/
 !.env.example
 *.pem
 *.key
+*.jks
+*.keystore
+keystore.properties
+*.apk
+*.aab
 secrets/
 
 # Private Testdaten (nie committen, siehe CLAUDE.md)

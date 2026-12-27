@@ -27,6 +27,12 @@ const script = (name: string, ...args: string[]): string => {
   console.log(out.replace(/^/gm, '    '));
   return out;
 };
+/** Tables, functions, policies and grants. pg_dump adds a random \\restrict key, which is dropped. */
+const schema = (): string =>
+  compose('exec', '-T', 'db', 'pg_dump', '-U', 'kartei_owner', '--schema-only', 'kartei').replace(
+    /^\\(un)?restrict .*$/gm,
+    '',
+  );
 const sqlIn = (db: string, query: string): string =>
   run('docker', [
     ...['exec', 'kartei-drill-db', 'psql', '-X', '-qAt', '-U', 'kartei_owner', '-d', db, '-c'],
@@ -93,11 +99,8 @@ async function addCard(page: Page, deckId: string, front: string, size?: number)
 /** Opens a card and checks that its picture is really drawn. */
 async function expectPicture(page: Page, deckId: string, front: string): Promise<void> {
   await within(page, `/decks/${deckId}`);
-  await page
-    .getByTestId('note-list')
-    .getByRole('link', { name: new RegExp(front) })
-    .click();
-  const image = page.getByTestId('preview-front').locator('img');
+  await page.getByTestId('note-list').getByRole('link', { name: front, exact: true }).click();
+  const image = page.getByTestId('card-view').locator('img');
   await expect
     .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);
@@ -108,6 +111,7 @@ test('backup, total loss, restore, sync with a newer and an older device', async
   const laptop = await device(browser);
   const tablet = await device(browser);
   let deck = '';
+  let schemaBefore = '';
   const files = [path.join(DIR, 'kartei.dump'), path.join(DIR, 'media.tar.gz')] as const;
 
   await test.step('two devices share one account, then the backups are made', async () => {
@@ -124,6 +128,8 @@ test('backup, total loss, restore, sync with a newer and an older device', async
     await syncNow(tablet);
     await expectPicture(tablet, deck, 'Vor der Sicherung');
 
+    schemaBefore = schema();
+    expect(schemaBefore).toContain('GRANT ALL ON FUNCTION public.connector_purge_decided');
     script('backup', '--init');
     // The same two files the daily job on the server writes: custom dump and tar of the volume.
     run('bash', [
@@ -158,6 +164,7 @@ test('backup, total loss, restore, sync with a newer and an older device', async
     compose('up', '-d', '--wait', 'db');
     compose('up', '--no-start', 'app');
     script('restore', '--restic', 'latest', '--yes');
+    expect(schema()).toBe(schemaBefore); // before the app starts and could repair anything
     compose('up', '-d', '--wait');
     expect(sql("SELECT count(*) FROM sync_record WHERE tbl = 'notes'")).toBe('1');
     expect(mediaFiles()).toBe(1);

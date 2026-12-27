@@ -16,4 +16,5 @@ Eine Notiz pro Thema. Neue Notizen hier verlinken.
 - [Prüfläufe: Exit-Code prüfen](pruefungen-exit-code.md)
 - [Header-Prüfung per curl statt fetch](header-pruefung.md)
 - [Sync-Umsetzung (M7): Stolperfallen und Lösungen](sync-umsetzung.md)
+- [MCP-Konnektor: Stolperfallen](mcp-konnektor.md)
 - [M8 Umsetzung: Stolperfallen (E2E, Build, Markdown-Syntax, Import)](m8-umsetzung.md)

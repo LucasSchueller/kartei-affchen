@@ -107,6 +107,41 @@ describe('study page', () => {
     expect((await store.reviews.listByCard(rev!.id))[0]!.rating).toBe(4);
   });
 
+  it('rests the shortcuts while the overview of the keys is open', async () => {
+    const deck = await fourButtonDeck('Tasten');
+    await addBasicNote(store, deck, 'Vorne', 'Hinten');
+    await renderAt(`/study/${deck.id}`);
+    const user = userEvent.setup();
+    await screen.findByText('Vorne');
+    await user.keyboard('?');
+    const dialog = await screen.findByRole('dialog', { name: 'Tastenkürzel' });
+    act(() => (document.activeElement as HTMLElement).blur());
+    await user.keyboard(' ');
+    expect(screen.queryByTestId('study-back')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(dialog).not.toBeInTheDocument();
+    await user.keyboard(' ');
+    expect(await screen.findByTestId('study-back')).toHaveTextContent('Hinten');
+  });
+
+  it('does not run on to the next card while a key is held', async () => {
+    const deck = await fourButtonDeck('Halten');
+    const { cards } = await addBasicNote(store, deck, 'Vorne', 'Hinten');
+    await renderAt(`/study/${deck.id}`);
+    const user = userEvent.setup();
+    await screen.findByText('Vorne');
+    await user.keyboard(' ');
+    await screen.findByTestId('study-back');
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', repeat: true }));
+    });
+    await user.keyboard('2');
+    await waitFor(async () => {
+      const logs = await store.reviews.listByCard(cards[0]!.id);
+      expect(logs.map((log) => log.rating)).toEqual([2]);
+    });
+  });
+
   it('shows the due and new counts in the deck tree with a study link', async () => {
     const deck = await store.decks.create({ parentId: null, name: 'Anatomie' });
     await addBasicNote(store, deck, 'a', 'b');

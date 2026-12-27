@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { isTyping } from '../a11y/keys';
 import { Icon, type IconName } from '@kartei/ui';
 import { isLeech } from '@kartei/core';
 import type { SessionController, StudyEntry } from '@kartei/session';
@@ -66,7 +67,7 @@ export function CardMenu({
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target;
-      if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (isTyping(target)) return;
       // A held key must not set aside one card after the other.
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const live = controller.getState();

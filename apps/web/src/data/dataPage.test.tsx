@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import type { KarteiStore } from '@kartei/core';
@@ -12,6 +12,7 @@ import {
   type ImportHint,
   type ImportRunReport,
 } from '../import/protocol';
+import { incomingFile } from '../platform/incomingFile';
 import { StoreProvider } from '../store/StoreProvider';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
@@ -186,6 +187,23 @@ describe('import dialog: analysis', () => {
   });
 });
 
+describe('a file handed over by another app', () => {
+  it('starts its analysis at once, and a second file starts over with that one', async () => {
+    const client = fakeClient();
+    incomingFile.offer(new File(['a'], 'a.lernpaket'));
+    await renderPage(createMemoryStore(), { client });
+    await screen.findByTestId('import-analysis');
+    expect(client.analyse.mock.calls.at(-1)?.[0]).toMatchObject({ name: 'a.lernpaket' });
+    expect(incomingFile.get()).toBeNull();
+
+    act(() => incomingFile.offer(new File(['b'], 'b.apkg')));
+    await waitFor(() =>
+      expect(client.analyse.mock.calls.at(-1)?.[0]).toMatchObject({ name: 'b.apkg' }),
+    );
+    expect(screen.getAllByTestId('import-dialog')).toHaveLength(1);
+  });
+});
+
 describe('import dialog: errors', () => {
   it('shows a worker error code as translated text', async () => {
     const client = fakeClient({
@@ -277,6 +295,89 @@ describe('import dialog: backup first', () => {
       keepLocalChanges: false,
       fallbackGlossaryName: 'Importiert',
     });
+  });
+});
+
+describe('import dialog: deleted before (ADR 0032)', () => {
+  /** A deck with one learned note, and an analysed file that has both. */
+  async function setup() {
+    const store = createMemoryStore();
+    const deck = await store.decks.create({ parentId: null, name: 'Pharma' });
+    const { note, cards } = await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'a', back: 'b' },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: 'fwd' }],
+    );
+    const card = cards[0]!;
+    await store.cards.setSchedule(card.id, { ...card.schedule, reps: 3 });
+    const contents = {
+      decks: [deck],
+      presets: [],
+      notes: [{ id: note.id, deckId: deck.id }],
+    };
+    const client = fakeClient({ analyse: () => Promise.resolve(analysis({ contents })) });
+    return { store, deck, note, client };
+  }
+
+  async function start(client: FakeClient) {
+    await userEvent.click(screen.getByTestId('import-start'));
+    const skip = screen.queryByTestId('import-skip-backup');
+    if (skip) await userEvent.click(skip);
+    await screen.findByTestId('import-report');
+    return client.run.mock.calls[0]?.[1];
+  }
+
+  it('names a deleted deck and brings it back with its learning state by default', async () => {
+    const { store, deck, client } = await setup();
+    await store.decks.softDelete(deck.id);
+    await renderPage(store, { client });
+    await pick();
+    const box = await screen.findByTestId('import-deleted');
+    expect(box).toHaveTextContent('1 Notiz aus der Datei würde fehlen');
+    expect(box).toHaveTextContent('Betroffen ist der Stapel „Pharma“.');
+    expect(screen.getByTestId('import-deleted-keep')).toBeChecked();
+    expect(await start(client)).toMatchObject({ restoreDeleted: 'keep' });
+  });
+
+  it('says what starting over costs before it is chosen', async () => {
+    const { store, deck, client } = await setup();
+    await store.decks.softDelete(deck.id);
+    await renderPage(store, { client });
+    await pick();
+    const box = await screen.findByTestId('import-deleted');
+    expect(box).toHaveTextContent('Der alte Lernstand von 1 Karte geht verloren');
+    await userEvent.click(screen.getByTestId('import-deleted-discard'));
+    // another option does not undo the choice
+    await userEvent.click(screen.getByTestId('import-option-keep'));
+    expect(await start(client)).toMatchObject({
+      restoreDeleted: 'discard',
+      keepLocalChanges: false,
+    });
+  });
+
+  it('leaves a single deleted note deleted unless the user wants it back', async () => {
+    const { store, note, client } = await setup();
+    await store.notes.softDelete(note.id);
+    await renderPage(store, { client });
+    await pick();
+    await screen.findByTestId('import-deleted');
+    expect(screen.getByTestId('import-deleted-leave')).toBeChecked();
+    expect(await start(client)).not.toHaveProperty('restoreDeleted');
+  });
+
+  it('asks nothing if nothing was deleted', async () => {
+    const { store, client } = await setup();
+    await renderPage(store, { client });
+    await pick();
+    await waitFor(() => expect(screen.getByTestId('import-start')).toBeEnabled());
+    expect(screen.queryByTestId('import-deleted')).toBeNull();
   });
 });
 
@@ -428,12 +529,22 @@ describe('import dialog: cancel and report', () => {
 describe('restore', () => {
   it('imports a backup file through the same dialog', async () => {
     const client = fakeClient({
-      analyse: () => Promise.resolve(analysis({ format: 'lernpaket', kind: 'backup' })),
+      analyse: () =>
+        Promise.resolve(
+          analysis({
+            format: 'lernpaket',
+            kind: 'backup',
+            // as in every real file: the dialog first counts what was deleted here
+            contents: { decks: [], presets: [], notes: [] },
+          }),
+        ),
     });
+    const store = createMemoryStore();
+    const count = vi.spyOn(store.importWriter, 'findDecks');
     const i18n = await initI18n();
     render(
       <I18nextProvider i18n={i18n}>
-        <StoreProvider store={createMemoryStore()}>
+        <StoreProvider store={store}>
           <RestoreSection client={client} shareEnv={shareEnv()} />
         </StoreProvider>
       </I18nextProvider>,
@@ -441,7 +552,13 @@ describe('restore', () => {
     await userEvent.click(await screen.findByTestId('restore-open'));
     expect(screen.getByTestId('import-file')).toHaveAttribute('accept', '.lernpaket');
     await userEvent.upload(screen.getByTestId('import-file'), file('s.lernpaket'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Wiederherstellen' }));
+    const start = await screen.findByRole('button', { name: 'Wiederherstellen' });
+    await waitFor(() => expect(start).toBeEnabled());
+    // It counts once. Counting on every render kept the button locked for good.
+    const counted = count.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(count.mock.calls.length).toBe(counted);
+    await userEvent.click(start);
     expect(await screen.findByTestId('import-report')).toBeVisible();
     expect(client.run).toHaveBeenCalledTimes(1);
   });
@@ -468,6 +585,37 @@ describe('export dialog', () => {
       expect.any(Blob),
       expect.stringMatching(/^kartei-affchen-alles-\d{4}-\d{2}-\d{2}\.lernpaket$/),
     );
+  });
+
+  it('says how many notes on marked cards go along and can leave them out', async () => {
+    const store = createMemoryStore();
+    const deck = await store.decks.create({ name: 'Anatomie', parentId: null });
+    const { cards } = await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'Frage', back: 'Antwort', reverse: false },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: 'fwd' }],
+    );
+    await store.cards.update(cards[0]!.id, { flags: ['marked'], markNote: 'Stimmt das?' });
+    const runExport = vi.fn<ExportRunner>(() =>
+      Promise.resolve({ blob: new Blob(['PK']), counts: COUNTS }),
+    );
+    await openExport(store, runExport);
+    const option = await screen.findByLabelText('1 Notiz zu einer markierten Karte mitgeben');
+    expect(option).toBeChecked();
+    await userEvent.click(screen.getByTestId('export-start'));
+    await waitFor(() => expect(runExport).toHaveBeenCalledTimes(1));
+    expect(runExport.mock.calls[0]?.[0]).toMatchObject({ includeMarkNotes: true });
+    await userEvent.click(option);
+    await userEvent.click(await screen.findByTestId('export-start'));
+    await waitFor(() => expect(runExport).toHaveBeenCalledTimes(2));
+    expect(runExport.mock.calls[1]?.[0]).toMatchObject({ includeMarkNotes: false });
   });
 
   it('passes the chosen deck and the progress option to the export', async () => {

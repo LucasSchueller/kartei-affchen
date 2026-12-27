@@ -77,6 +77,7 @@ export function MockRun({ state }: { state: MockExamState }) {
           <button
             type="button"
             onClick={() => state.goTo(index + 1)}
+            data-enter=""
             className="ka-btn ka-btn--primary"
           >
             {t('mockExam.run.next')}

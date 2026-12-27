@@ -152,11 +152,8 @@ test('match: assign left to right and check', async ({ page }) => {
 
   await study(page, deckId);
   const card = page.getByTestId('match-card');
-  for (const [animal, sound] of [
-    ['Katze', 'miau'],
-    ['Hund', 'wuff'],
-  ] as const) {
-    await card.getByRole('button', { name: new RegExp(`\\d\\s*${animal}`) }).click();
+  // One tap per pair: the next term opens by itself.
+  for (const sound of ['miau', 'wuff']) {
     await card.getByTestId('match-right').filter({ hasText: sound }).click();
   }
   await page.getByRole('button', { name: 'Prüfen' }).click();

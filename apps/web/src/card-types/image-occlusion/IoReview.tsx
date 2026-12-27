@@ -14,6 +14,7 @@ import {
 } from '@kartei/card-types';
 import { renderMarkdown } from '@kartei/content';
 import { Icon } from '@kartei/ui';
+import { AnswerPanel } from '../shared/AnswerPanel';
 import type { ReviewProps } from '../types';
 import './io.css';
 import { usePanZoom } from './usePanZoom';
@@ -131,6 +132,9 @@ export function IoReview({
     };
   });
 
+  // Labels on the image can be tiny, so the asked field also gets the answer in words.
+  const asked = revealed ? views.find((v) => v.target && v.hasAnswer) : undefined;
+
   const activate = (v: FieldView) => {
     if (explore) dispatch({ type: 'tap', subItemId: v.item.id });
     else if (v.target && !revealed) onReveal();
@@ -192,6 +196,7 @@ export function IoReview({
       v.neutral && v.state === 'hidden' ? 'io-field--neutral' : '',
       v.target && v.state === 'hidden' ? 'io-field--target' : '',
       v.previous && v.state === 'hidden' ? 'io-field--previous' : '',
+      v.state === 'open' && !v.neutral ? 'io-field--answer' : '',
       v.failed ? 'io-field--failed' : '',
     ]
       .filter(Boolean)
@@ -317,7 +322,10 @@ export function IoReview({
               return (
                 <div key={id} aria-hidden="true">
                   {v.state === 'open' && answer !== '' && (
-                    <span className="io-label" style={box}>
+                    <span
+                      className={`io-label${v.neutral || v.failed ? '' : ' io-label--answer'}`}
+                      style={box}
+                    >
                       {answer}
                     </span>
                   )}
@@ -337,6 +345,7 @@ export function IoReview({
           )}
         </div>
       </div>
+      {asked && <AnswerPanel>{asked.item.label}</AnswerPanel>}
     </div>
   );
 }
