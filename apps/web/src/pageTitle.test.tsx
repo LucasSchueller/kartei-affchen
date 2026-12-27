@@ -79,6 +79,7 @@ const TITLES: Record<string, string> = {
   '/pruefungen': 'Prüfungen',
   '/probeklausur': 'Probeklausur',
   '/statistik': 'Statistik',
+  '/sammlung': 'Deine Sammlung',
   '/einstellungen': 'Einstellungen',
   '/einstellungen/aussehen': 'Aussehen',
   '/einstellungen/lerntag': 'Lerntag und Lernzeit',

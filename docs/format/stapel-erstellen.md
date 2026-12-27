@@ -1,6 +1,6 @@
 # Stapel erstellen · Anleitung für Agenten
 
-Fassung 1.1 · 27.12.2026 · gilt für App-Version 0.3.0, Format `lernpaket` Version 1 und alle Kartentypen in Version 1
+Fassung 1.2 · 27.12.2026 · gilt für App-Version 0.4.0, Format `lernpaket` Version 1 und alle Kartentypen in Version 1
 
 Diese Anleitung richtet sich an Agenten, die Lernstapel für Kartei-Äffchen erzeugen. Sie reicht ohne Zugriff auf das Repo aus. Einzelheiten zum Import stehen in [lernpaket.md](lernpaket.md), das maschinenlesbare Schema in [lernpaket-v1.schema.json](lernpaket-v1.schema.json).
 
@@ -61,8 +61,10 @@ Beide Dateien sind UTF-8 und liegen direkt auf der obersten Ebene des ZIP, nicht
 | Kartentypen `sequence`, `table`, `mnemonic`, `match` | 0.3.0 |
 | Symbole aus den Paketen wie `hi:lungs`, Einstellung `buryRelated` | 0.3.0 |
 | Kartenbrowser, CSV-Import | 0.3.0 |
+| Farbige Markierungen wie `:rot[Text]` | 0.4.0 |
+| Beim Import einen Stapel überschreiben | 0.4.0 |
 
-Die laufende Version steht unter `https://kartei.amoplex.de/gesund` im Feld `version`. Seit dem 27.12.2026 ist das 0.3.0, damit steht alles aus dieser Anleitung zur Verfügung. Nur wenn der Empfänger eine ältere App nutzt, etwa ein Gerät ohne Update, gilt die Tabelle. Version 0.2.0 nimmt Notizen der vier neueren Typen an, legt aber keine Karten dafür an. Nach dem Update muss dieselbe Datei noch einmal importiert werden.
+Die laufende Version steht unter `https://kartei.amoplex.de/gesund` im Feld `version`. Ab 0.4.0 steht alles aus dieser Anleitung zur Verfügung. Nutzt der Empfänger eine ältere App, etwa ein Gerät ohne Update, gilt die Tabelle. Version 0.2.0 nimmt Notizen der vier neueren Typen an, legt aber keine Karten dafür an. Nach dem Update muss dieselbe Datei noch einmal importiert werden.
 
 ## 4. Aufbau von `content.json`
 
@@ -380,7 +382,7 @@ Unterstützt wird Markdown mit Tabellen, Listen, Links, Code und Durchstreichung
 | Schreibweise | Wirkung |
 | --- | --- |
 | `:::merke`, Text, `:::` je in eigener Zeile | Merkkasten, ebenso `:::cave` (Warnung) und `:::vertiefung` |
-| `:rot[Text]` | Farbige Markierung (nach 0.3.0). Farben sind `gelb`, `orange`, `rot`, `rosa`, `lila`, `blau` und `gruen`. Ältere Versionen zeigen die Schreibweise wörtlich. Vor dem Doppelpunkt steht ein Leerzeichen oder der Zeilenanfang. |
+| `:rot[Text]` | Farbige Markierung (ab 0.4.0). Farben sind `gelb`, `orange`, `rot`, `rosa`, `lila`, `blau` und `gruen`. Ältere Versionen zeigen die Schreibweise wörtlich. Vor dem Doppelpunkt steht ein Leerzeichen oder der Zeilenanfang. |
 | `![Beschreibung](media/bild.png)` | Bild aus dem Paket |
 | `[BIO 112]` | Beleg im Text. `BIO` ist das Feld `short` einer Quelle, ohne Leerzeichen und mit genau gleicher Schreibweise. Auch `[BIO 112-114]` und `[BIO 12a]` gehen. |
 | `[[g:Chloroplast]]` | Glossar-Eintrag zum Antippen, gesucht wird nach Begriff, Synonym oder lateinischer Form |
@@ -521,6 +523,8 @@ Geh immer von der letzten ausgelieferten Fassung aus und liefere das vollständi
 
 Beim erneuten Import gilt normalerweise die Datei. Schaltet der Lernende „Lokale Änderungen behalten“ ein, gewinnt eine Notiz der Datei nur, wenn ihr `updatedAt` neuer ist als die lokale Fassung. Ohne `updatedAt` würde sie dann nie aktualisiert.
 
+Ab 0.4.0 wählt der Lernende beim Import zwischen „Hinzufügen“ (Standard) und „Einen Stapel überschreiben“. Die Tabelle gilt für „Hinzufügen“. Beim Überschreiben enthält der gewählte Stapel danach genau das, was in der Datei steht. Wiedererkannte Notizen behalten ihren Lernstand.
+
 | Änderung | Folge beim Lernenden |
 | --- | --- |
 | Text, Tags, Ebene, Quellen, Zusatz | wird übernommen, Lernstand bleibt |
@@ -531,12 +535,12 @@ Beim erneuten Import gilt normalerweise die Datei. Schaltet der Lernende „Loka
 | `mode` wechseln oder Masken neu gruppieren | andere Karten, Lernstand beginnt neu |
 | `type` ändern | verboten. Lege eine neue Notiz mit neuer ID an. |
 | ID ändern | die Notiz ist doppelt vorhanden, alte und neue |
-| Notiz aus der Datei streichen | sie bleibt beim Lernenden. Ein Import löscht nie. |
-| `deckId` oder `parentId` ändern | wirkt nur bei neuen Notizen und Stapeln, vorhandene bleiben, wo sie sind |
-| `name`, `color`, `icon`, `settings` am Stapel | werden ersetzt. Fehlt etwas in der neuen Datei, wird es auch lokal entfernt. |
-| Lernender hat die Notiz gelöscht | sie bleibt gelöscht |
+| Notiz aus der Datei streichen | sie bleibt beim Lernenden. Nur „Einen Stapel überschreiben“ entfernt sie. |
+| `deckId` oder `parentId` ändern | wirkt nur bei neuen Notizen und Stapeln, vorhandene bleiben, wo sie sind. Beim Überschreiben wandern die Notizen mit. |
+| `name`, `color`, `icon`, `settings` am Stapel | werden ersetzt. Fehlt etwas in der neuen Datei, wird es auch lokal entfernt. Beim Überschreiben fragt die App, ob die bisherigen Einstellungen bleiben, und Fehlendes bleibt immer. |
+| Lernender hat die Notiz gelöscht | sie bleibt gelöscht. Beim Überschreiben kommt sie zurück. |
 
-Soll eine Notiz verschwinden, lass sie im Paket, gib ihr den Tag `veraltet` und nenne sie bei der Übergabe. Der Lernende findet sie im Kartenbrowser („Alle Karten“) mit `tag:veraltet` und kann sie dort gesammelt löschen.
+Soll eine Notiz verschwinden, streiche sie aus der Datei und empfiehl bei der Übergabe „Einen Stapel überschreiben“. Fügt der Lernende lieber hinzu oder nutzt er eine ältere App, lass sie im Paket, gib ihr den Tag `veraltet` und nenne sie bei der Übergabe. Der Lernende findet sie im Kartenbrowser („Alle Karten“) mit `tag:veraltet` und kann sie dort gesammelt löschen.
 
 ## 11. Bauen und prüfen
 
@@ -800,6 +804,7 @@ Liefere die Datei `.lernpaket`, die `CHANGELOG.md` und eine kurze Nachricht. Sie
 
 | Fassung | Datum | Änderung |
 | --- | --- | --- |
+| 1.2 | 27.12.2026 | Stand App 0.4.0, farbige Markierungen, Stapel beim Import überschreiben |
 | 1.1 | 27.12.2026 | Stand App 0.3.0, Stapelsymbole aus den Icon-Paketen, neuer Weg zum Import, Skript prüft Symbole |
 | 1.0 | 27.12.2026 | Erste Fassung für Format 1 mit zehn Kartentypen |
 

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Rewards } from '@kartei/stats';
 import { Banana, Icon } from '@kartei/ui';
 import { useLive } from '../store/useLive';
+import { usePageTitle } from '../pageTitle';
 import { Mascot } from '../theme/mascot';
 import { BadgeTile } from './BadgeTile';
 import { CountUp } from './CountUp';
@@ -52,6 +53,7 @@ function Week({ week }: { week: Rewards['week'] }) {
 /** `/sammlung`: bananas, level and badges. Only ever grows, there is nothing to lose. */
 export function RewardsPage() {
   const { t } = useTranslation();
+  usePageTitle(t('rewards.title'));
   const live = useLive((s) => loadRewards(s, new Date()), []);
   return (
     <section className="flex flex-col gap-5">

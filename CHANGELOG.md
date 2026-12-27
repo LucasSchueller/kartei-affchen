@@ -2,10 +2,15 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
-## Unveröffentlicht
+## 0.4.0 · 2026-12-27
+
+Farbige Markierungen, verspieltere Oberfläche und ein besserer Import. Keine Datenbank-Migration, keine neuen Umgebungsvariablen.
 
 ### Features
 
+- Verspieltere Oberfläche: Seitenübergänge, Kartenwechsel mit Flug und ein Äffchen, das den Fortschritt entlangläuft. Animationen lassen sich abschalten.
+- Belohnungen unter `/sammlung`: Bananen, zwölf Level und sechs Abzeichen, berechnet aus den Lernprotokollen. Nichts verfällt, abschaltbar (ADR 0024).
+- Der Titel im Browser-Tab zeigt die aktuelle Seite.
 - Import: Auf Wunsch überschreibt eine Datei einen vorhandenen Stapel. Wiedererkannte Karten behalten ihren Lernstand, der Dialog zeigt vorher, was entfernt wird (ADR 0025).
 - Farbige Markierungen im Kartentext mit sieben Farben, Knopf „Markieren“ in den Textfeldern (ADR 0026).
 - Der Anki-Import übernimmt farbige Hintergründe. Ein erneuter Import derselben Datei trägt sie bei vorhandenen Notizen nach, ohne Lernstand oder eigene Änderungen anzutasten. Der Anki-Export gibt sie wieder aus.
