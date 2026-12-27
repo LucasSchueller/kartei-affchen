@@ -34,8 +34,10 @@ export function decksToRevive(
     const inFile = file.get(cur);
     if (!inFile || !deck || deck.deletedAt === null) break;
     const own = deck.parentId;
+    const known = own === null || file.has(own) || local.get(own)?.deletedAt === null;
+    // decks nested the other way round than in the file must not end up inside each other
     const parentId =
-      own === null || file.has(own) || local.get(own)?.deletedAt === null ? own : inFile.parentId;
+      [...(known ? [own] : []), inFile.parentId].find((p) => p === null || !seen.has(p)) ?? null;
     out.push({ id: cur, parentId });
     cur = parentId;
   }
@@ -105,7 +107,7 @@ export async function previewDeleted(
   const fileDecks = new Map(file.decks.map((d) => [d.id, d]));
   const local = await loadDeckStates([...fileDecks.keys()], w);
   const parents = new Set(parentsToRevive(file.decks, local).map((d) => d.id));
-  const gone = new Map<Id, { deckId: Id; into: Id }>();
+  const gone = new Map<Id, { deckId: Id; into: Id; at: string }>();
   const needed = new Set<Id>();
   let fresh = 0;
   const seen = new Set<Id>();
@@ -114,7 +116,7 @@ export async function previewDeleted(
     seen.add(ref.id);
     if (hit) {
       if (hit.deletedAt !== null && !gone.has(hit.id))
-        gone.set(hit.id, { deckId: hit.deckId, into: ref.deckId });
+        gone.set(hit.id, { deckId: hit.deckId, into: ref.deckId, at: hit.deletedAt });
     } else if (!parents.has(ref.deckId) && (local.get(ref.deckId)?.deletedAt ?? null) !== null) {
       fresh++;
       needed.add(ref.deckId);
@@ -129,7 +131,8 @@ export async function previewDeleted(
   const ids = [...gone.keys()];
   for (let i = 0; i < ids.length; i += 500)
     for (const c of await w.listCardsByNotes(ids.slice(i, i + 500)))
-      if (c.schedule.reps > 0) learned++;
+      // cards that were gone before the note (another mode) do not come back with it
+      if (c.schedule.reps > 0 && c.deletedAt === gone.get(c.noteId)?.at) learned++;
   const names = (set: ReadonlySet<Id>): string[] =>
     file.decks.flatMap((d) => (set.has(d.id) ? [local.get(d.id)?.name ?? d.name] : []));
   return { notes: gone.size + fresh, decks: names(decks), learned, parents: names(parents) };

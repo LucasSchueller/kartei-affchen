@@ -48,9 +48,22 @@ export const NoteSchema = z.looseObject({
   license: z.string().optional(),
   extra: z.string().optional(),
   annotation: z.string().optional(),
+  /**
+   * `updatedAt` from before the deletion, which overwrites it. Tells an import that brings the
+   * note back whether it was edited here (ADR 0028). Only meaningful while `deletedAt` is set.
+   */
+  updatedBeforeDelete: IsoDateTimeSchema.optional(),
   ...timestampShape,
 });
 export type Note = z.infer<typeof NoteSchema>;
+
+/** The note soft-deleted at `t`. */
+export const deletedNote = (n: Note, t: string): Note => ({
+  ...n,
+  updatedBeforeDelete: n.updatedAt,
+  deletedAt: t,
+  updatedAt: t,
+});
 
 /** ts-fsrs card without cardId, times as ISO strings (ADR 0007). */
 export const CardScheduleSchema = z.looseObject({

@@ -549,6 +549,9 @@ export async function applyImport(
 
     // Existing note: decide whether the content changes.
     const inputUpdated = input.updatedAt ?? input.createdAt ?? '';
+    // Deleting overwrote the time of the last edit. Unknown for notes deleted by older versions:
+    // then the local content stays, and the report says so.
+    const edited = local.deletedAt === null ? local.updatedAt : local.updatedBeforeDelete;
     let next: Note = local;
     let contentChanged = false;
     let conflict = false;
@@ -568,12 +571,13 @@ export async function applyImport(
     } else if (bn.update === 'always') {
       contentChanged = !sameContent;
     } else if (bn.update === 'ifNewer') {
-      contentChanged = !sameContent && inputUpdated > local.updatedAt;
+      contentChanged = !sameContent && inputUpdated > (edited ?? local.updatedAt);
+      conflict = !sameContent && !contentChanged && edited === undefined;
     } else {
       const theirs = importMeta(input)?.ankiModified;
       const mine = importMeta(local);
       if (theirs !== mine?.ankiModified) {
-        if (mine?.importedAt !== undefined && local.updatedAt === mine.importedAt) {
+        if (mine?.importedAt !== undefined && edited === mine.importedAt) {
           contentChanged = true;
         } else conflict = true;
       } else if (
@@ -582,7 +586,7 @@ export async function applyImport(
         !sameContent
       ) {
         // Same source, better conversion.
-        if (mine?.importedAt !== undefined && local.updatedAt === mine.importedAt) {
+        if (mine?.importedAt !== undefined && edited === mine.importedAt) {
           contentChanged = true;
         } else {
           const merged = {
@@ -664,7 +668,7 @@ export async function applyImport(
     const fileNewer =
       bn.update === 'ifNewer' &&
       bundle.kind !== 'share' &&
-      inputUpdated > local.updatedAt &&
+      inputUpdated > (edited ?? local.updatedAt) &&
       (bn.cards?.length ?? 0) > 0;
     await reconcileCards(
       bn,

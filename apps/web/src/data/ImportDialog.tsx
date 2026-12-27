@@ -11,6 +11,7 @@ import {
   type ImportOptions,
   type ImportProgressMessage,
   type ImportRunReport,
+  type RestoreChoice,
 } from '../import/protocol';
 import { useStore } from '../store/StoreProvider';
 import type { ShareEnv } from './backup';
@@ -82,6 +83,10 @@ export function ImportDialog({
   const [state, setState] = useState<Step>({ step: initialFile ? 'analysing' : 'pick' });
   const [options, setOptions] = useState<ImportOptions>(DEFAULT_IMPORT_OPTIONS);
   const abort = useRef<AbortController | null>(null);
+  // An aborted run already brought part of the decks back: the next one goes on the same way.
+  const [stopped, setStopped] = useState<{ file: string; choice: RestoreChoice | 'leave' } | null>(
+    null,
+  );
   // closing the dialog any other way stops a running analysis or import after its block
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -137,6 +142,11 @@ export function ImportDialog({
             setState((s) => (s.step === 'running' ? { ...s, progress } : s)),
           ...(onWritten ? { onWritten } : {}),
         },
+      );
+      setStopped(
+        report.report.aborted
+          ? { file: file.name, choice: options.restoreDeleted ?? 'leave' }
+          : null,
       );
       setState({ step: 'report', report });
     } catch (e) {
@@ -238,6 +248,7 @@ export function ImportDialog({
           mode={mode}
           decks={decks}
           options={options}
+          resume={stopped?.file === state.file.name ? stopped.choice : null}
           onOptions={setOptions}
           onStart={() => start(state.file, state.analysis)}
           onCancel={onClose}
@@ -394,6 +405,7 @@ function AnalysisView({
   mode,
   decks,
   options,
+  resume,
   onOptions,
   onStart,
   onCancel,
@@ -402,6 +414,7 @@ function AnalysisView({
   mode: 'import' | 'restore';
   decks: readonly Deck[];
   options: ImportOptions;
+  resume: RestoreChoice | 'leave' | null;
   onOptions: Dispatch<SetStateAction<ImportOptions>>;
   onStart: () => void;
   onCancel: () => void;
@@ -478,6 +491,7 @@ function AnalysisView({
         <ImportDeleted
           contents={analysis.contents}
           decks={decks}
+          initial={resume}
           onChange={(choice, ready) => {
             setDeletedReady(ready);
             // the counting takes a moment, other options may have changed meanwhile

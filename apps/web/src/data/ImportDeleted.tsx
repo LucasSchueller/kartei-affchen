@@ -9,6 +9,7 @@ import { useStore } from '../store/StoreProvider';
 type Contents = NonNullable<ImportAnalysis['contents']>;
 
 const MAX_NAMES = 8;
+const CHOICES = ['keep', 'discard', 'leave'] as const;
 
 /**
  * What the file has but was deleted here, and whether it comes back (ADR 0028). Shows nothing if
@@ -17,18 +18,21 @@ const MAX_NAMES = 8;
 export function ImportDeleted({
   contents,
   decks,
+  initial,
   onChange,
 }: {
   contents: Contents;
   /** Live decks; a change (sync, another tab) counts again. */
   decks: readonly Deck[];
+  /** Choice of the aborted run that this one continues. */
+  initial: RestoreChoice | 'leave' | null;
   onChange: (choice: RestoreChoice | undefined, ready: boolean) => void;
 }) {
   const { t } = useTranslation();
   const store = useStore();
   const [preview, setPreview] = useState<DeletedPreview | 'failed' | null>(null);
   /** null: the user has not decided, the default holds. */
-  const [chosen, setChosen] = useState<RestoreChoice | 'leave' | null>(null);
+  const [chosen, setChosen] = useState(initial);
 
   // Whole decks are expected back. Single deleted notes were sorted out, they stay away.
   const choiceFor = (p: DeletedPreview) => chosen ?? (p.decks.length > 0 ? 'keep' : 'leave');
@@ -87,8 +91,7 @@ export function ImportDeleted({
   if (preview.notes === 0) return parents ? <p>{parents}</p> : null;
 
   const choice = choiceFor(preview);
-  const choices =
-    preview.learned > 0 ? (['keep', 'discard', 'leave'] as const) : (['keep', 'leave'] as const);
+  const choices = CHOICES.filter((key) => key !== 'discard' || preview.learned !== 0);
   return (
     <fieldset className="flex flex-col gap-3" data-testid="import-deleted">
       <legend className="mb-1 font-medium">{t('import.deleted.title')}</legend>

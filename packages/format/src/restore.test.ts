@@ -300,4 +300,53 @@ describe('importing what was deleted here (ADR 0028)', () => {
     expect(report.notes.conflicts).toBe(1);
     expect((await s.notes.get(uuid(101)))?.fields).toMatchObject({ front: 'meins' });
   });
+
+  it('an unedited Anki note comes back with the changed text, and later versions still arrive', async () => {
+    const s = newStore();
+    const anki = (front: string, ankiModified: number) => {
+      const n = note(1, A, front);
+      return bundle(
+        TREE,
+        [{ ...n, update: 'ifSourceChanged', note: { ...n.note, import: { ankiModified } } }],
+        { origin: 'anki', structureUpdate: 'never' },
+      );
+    };
+    await run(s, anki('eins', 1));
+    await s.decks.softDelete(ROOT);
+    expect((await run(s, anki('zwei', 2), 'keep')).notes.conflicts).toBe(0);
+    expect((await s.notes.get(uuid(101)))?.fields).toMatchObject({ front: 'zwei' });
+    await run(s, anki('drei', 3));
+    expect((await s.notes.get(uuid(101)))?.fields).toMatchObject({ front: 'drei' });
+  });
+
+  it('with "keep local changes" the file wins if it is newer than the last edit, not than the deletion', async () => {
+    const s = newStore();
+    await run(s, FIRST);
+    await s.notes.softDelete(uuid(101));
+    const newer = (front: string, updatedAt: string): ImportBundle => {
+      const n = note(1, A, front);
+      return bundle(TREE, [{ ...n, update: 'ifNewer', note: { ...n.note, updatedAt } }]);
+    };
+    // edited after the import (T0), before the deletion (March)
+    await run(s, newer('neuer', '2030-02-01T00:00:00.000Z'), 'keep');
+    expect((await s.notes.get(uuid(101)))?.fields).toMatchObject({ front: 'neuer' });
+    await s.notes.softDelete(uuid(101));
+    await run(s, newer('veraltet', T0), 'keep');
+    expect((await s.notes.get(uuid(101)))?.fields).toMatchObject({ front: 'neuer' });
+  });
+
+  it('decks nested the other way round than in the file do not end up inside each other', async () => {
+    const s = newStore();
+    await run(s, FIRST);
+    await s.decks.create({ id: OWN, parentId: null, name: 'Mein Ordner' });
+    await s.decks.move(A, OWN, 'a0');
+    await s.decks.move(PART, A, 'a0');
+    await s.decks.softDelete(OWN);
+    await run(s, bundle(TREE, [note(1, A), note(2, A), note(3, PART)]), 'keep');
+    expect(await content(s)).toEqual({
+      Paket: [],
+      'Paket/Teil': ['n3'],
+      'Paket/Teil/A': ['n1', 'n2'],
+    });
+  });
 });
