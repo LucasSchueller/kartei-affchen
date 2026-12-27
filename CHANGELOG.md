@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## Unveröffentlicht
+
+### Fixes
+
+- Sync: Eine Notiz, die schon früher über 1 MB groß war, kommt nach dem Kürzen vollständig auf den anderen Geräten an.
+
 ## 0.5.0 · 2026-12-27
 
 Neuer Karten-Editor, Karten markieren, Lernplan, Stapel-Updates, Konnektor für Claude und viele Korrekturen beim Abgleich. Eine Datenbank-Migration (`0005_konnektor`, nur neue Tabellen), eine neue optionale Umgebungsvariable (`CONNECTOR_ENABLED`, Vorgabe `true`).
