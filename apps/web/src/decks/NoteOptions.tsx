@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
@@ -30,8 +31,19 @@ export function NoteOptions({
   onDelete,
 }: NoteOptionsProps) {
   const { t } = useTranslation();
+  const panel = useRef<HTMLDivElement>(null);
+  // Opened near the bottom, it would lie below the fold or behind the tab bar.
+  // In braces: newer Chromium returns a promise here, which React would take for a cleanup.
+  useEffect(() => {
+    panel.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
   return (
-    <div role="group" aria-label={t('note.options.label', { name })} className="ka-actions">
+    <div
+      ref={panel}
+      role="group"
+      aria-label={t('note.options.label', { name })}
+      className="ka-actions scroll-mb-28"
+    >
       <Link
         to="/notes/$noteId"
         params={{ noteId }}

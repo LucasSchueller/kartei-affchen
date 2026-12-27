@@ -20,7 +20,7 @@ import { CSS } from '@dnd-kit/utilities';
 import type { Id, Note } from '@kartei/core';
 import { Icon } from '@kartei/ui';
 import { noteList } from '../study/noteList';
-import { cardTypeIcon, cardTypeRegistry } from '../card-types/registry';
+import { CardTypeLabel } from '../card-types/CardTypeLabel';
 import { NoteOptions } from './NoteOptions';
 
 export interface NoteItem {
@@ -43,6 +43,8 @@ export interface NoteListProps {
   /** There is another deck a card can move to. */
   canChangeDeck: boolean;
   /** Sorting mode shows the handle and the arrows instead of the options. */
+  /** Cards of an archived deck are never studied. */
+  canStudy: boolean;
   sorting: boolean;
   /** `index` is the target index in the resulting list. */
   onMove: (id: Id, index: number) => void;
@@ -125,6 +127,7 @@ function NoteRow({
   names,
   withChildren,
   canChangeDeck,
+  canStudy,
   sorting,
   onMove,
   onChangeDeck,
@@ -140,7 +143,6 @@ function NoteRow({
 }) {
   const { t } = useTranslation();
   const { note } = item;
-  const type = cardTypeRegistry.get(note.type);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } =
     useSortable({ id: note.id });
   return (
@@ -163,6 +165,7 @@ function NoteRow({
         </button>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <CardTypeLabel typeId={note.type} />
         <Link
           to="/decks/$deckId/ansehen"
           params={{ deckId }}
@@ -174,12 +177,6 @@ function NoteRow({
         </Link>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
           {note.deckId !== deckId && <span>{names.get(note.deckId) ?? ''}</span>}
-          {type && (
-            <span className="inline-flex items-center gap-1" data-testid="note-type">
-              <Icon name={cardTypeIcon(type.icon)} size={16} />
-              {t(type.labelKey)}
-            </span>
-          )}
           {/* Core is the normal case, so only the other tier is named. */}
           {note.tier === 'vertiefung' && <span>{t('note.tierVertiefung')}</span>}
           <span>{t('note.cardCount', { count: item.cardCount })}</span>
@@ -213,7 +210,7 @@ function NoteRow({
         </>
       ) : (
         <>
-          {item.canStudy && (
+          {canStudy && item.canStudy && (
             <Link
               to="/study/$deckId"
               params={{ deckId }}

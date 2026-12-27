@@ -48,6 +48,7 @@ export function DraftPreview({
           entries={entries}
           index={index}
           onIndex={setIndex}
+          showLinks={false}
           end={
             <button type="button" onClick={onClose} className="ka-btn ka-btn--primary ka-btn--l">
               {t('note.preview.close')}

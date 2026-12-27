@@ -115,8 +115,8 @@ export function CardViewPage() {
             }
             dock
             actions={(shown) =>
-              // A suspended card is left out of every session.
-              shown.card.suspended ? null : (
+              // Suspended cards and archived decks are left out of every session.
+              shown.card.suspended || data?.archived ? null : (
                 <Link
                   to="/study/$deckId"
                   params={{ deckId }}

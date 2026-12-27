@@ -45,7 +45,7 @@ export const freeTextType: CardTypeDefinition<FreeTextFields> = {
   id: 'free-text',
   version: 1,
   labelKey: 'cardTypes.freeText.label',
-  icon: 'textCursor',
+  icon: 'penLine',
   fieldsSchema: freeTextFieldsSchema,
   emptyFields: () => ({ prompt: '', answer: '', keywords: [], extra: '' }),
   generateCards: () => [{ ordinal: 1, key: 'q' }],

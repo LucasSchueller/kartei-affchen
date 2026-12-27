@@ -90,6 +90,26 @@
     color: var(--ka-primary);
   }
 
+  /* Kind of a card: its icon in a small tile and the name beside it */
+  .ka-type-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ka-primary);
+  }
+  .ka-type-label__icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--ka-primary-soft);
+  }
+
   /* Rows that belong together: one card, thin lines between the rows */
   .ka-list {
     overflow: hidden;

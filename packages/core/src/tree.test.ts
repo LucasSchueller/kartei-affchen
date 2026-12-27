@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { v5 as uuidv5 } from 'uuid';
-import { buildDeckTree, canMoveDeck, descendantIds } from './tree.js';
+import { buildDeckTree, canMoveDeck, descendantIds, shownDeckIds } from './tree.js';
 import { positionBetween, reorder, compareByPosition } from './positions.js';
 import type { Deck } from './schema/entities.js';
 
@@ -66,6 +66,22 @@ describe('descendantIds', () => {
   });
   it('returns an empty list for unknown decks', () => {
     expect(descendantIds(tree, id('nope'))).toEqual([]);
+  });
+});
+
+describe('shownDeckIds', () => {
+  const tree = buildDeckTree([
+    deck('a', null),
+    { ...deck('b', 'a'), archived: true },
+    deck('c', 'b'),
+    deck('d', 'a'),
+  ]);
+  it('leaves out archived sub-decks and everything below them', () => {
+    expect(shownDeckIds(tree, id('a'))).toEqual([id('a'), id('d')]);
+  });
+  it('keeps the deck itself when it is archived', () => {
+    expect(shownDeckIds(tree, id('b'))).toEqual([id('b'), id('c')]);
+    expect(shownDeckIds(tree, id('nope'))).toEqual([]);
   });
 });
 

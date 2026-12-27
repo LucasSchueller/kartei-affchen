@@ -10,10 +10,12 @@ Ein Klick auf eine Karte in der Stapelliste öffnete den Editor. Einzelne Karten
 
 ## Entscheidung
 
-- **Ansehen ist nicht Lernen.** `/decks/<id>/ansehen` zeigt Karten mit denselben Ansichten wie die Lernsitzung, bewertet aber nicht und schreibt nichts, weder Protokoll noch Lernstand noch Sitzungsstand. Die Seite sagt das auch.
-- **Eine einzelne Karte lernen zählt.** Der Knopf Lernen einer Zeile startet eine normale Sitzung über die Liste `note:<Notiz-ID>`. Sie bewertet und plant wie jede andere, nimmt alle Karten der Notiz und umgeht das Tageslimit nur in der Auswahl.
+- **Ansehen ist nicht Lernen.** `/decks/<id>/ansehen` zeigt Karten mit denselben Ansichten wie die Lernsitzung, bewertet aber nicht und schreibt nichts, weder Protokoll noch Lernstand noch Sitzungsstand. Die Seite sagt das auch. In der Vorschau des Editors fehlen die Verknüpfungen, weil sie von der Seite wegführen und Eingaben verloren gingen.
+- **Eine einzelne Karte lernen zählt.** Der Knopf Lernen einer Zeile startet eine normale Sitzung über die Liste `note:<Notiz-ID>`. Sie bewertet und plant wie jede andere, nimmt alle Karten der Notiz und umgeht das Tageslimit. Wer „Freiwilliges Üben zählt mit“ (`offScheduleRunsAffectFsrs`) abschaltet, ändert damit auch hier den Zeitplan nicht.
 - **Der Klick öffnet die Ansicht**, Bearbeiten ist überall ein eigener Knopf. Verschieben ändert nur `deckId` oder `position` der Notiz, der Lernstand bleibt.
 - **Zahlen:** `deckOverview` liefert je Stapel samt Unterstapeln Gesamtzahl, heute fällig, heute neu und was wegen des Tageslimits wartet. Zeigt „Lernen“ mit den Einstellungen des Stapels etwas anderes (Auswahl „Alle Karten“), kommt die Größe dieser Sitzung dazu. `deckCounts` ist davon abgeleitet, damit beide nie auseinanderlaufen.
+- **Archivierte Stapel:** Liste, Ansicht und Gesamtzahl benutzen dieselbe Stapelmenge (`shownDeckIds`), ohne archivierte Unterstapel. Auf der Seite eines archivierten Stapels stehen seine Karten, aber kein Lernen.
+- **Kartentyp:** Jeder Typ hat ein eigenes Symbol. Symbol und Name kommen überall aus `CardTypeLabel`.
 - **Listentitel:** `summary` überspringt eine Zeile, die nur aus einer Überschrift oder fettem Text besteht, wenn danach etwas kommt und sie keine Frage ist. Zusätzlich gibt die Stapelseite Titel mit, die mindestens dreimal vorkommen (`repeated`), und bekommt dann die nächste Zeile.
 
 ## Alternativen

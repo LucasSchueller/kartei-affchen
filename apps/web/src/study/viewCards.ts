@@ -1,8 +1,9 @@
 import {
   buildDeckTree,
   compareByPosition,
-  descendantIds,
   resolveSettings,
+  shownDeckIds,
+  archivedDeckIds,
   type Card,
   type CardSpec,
   type Deck,
@@ -28,6 +29,8 @@ export interface DeckCards {
   deck: Deck;
   /** Every card in the order of the deck's card list, suspended ones included. */
   entries: StudyEntry[];
+  /** Archived decks are never studied. */
+  archived: boolean;
 }
 
 /**
@@ -43,7 +46,7 @@ export async function loadDeckCards(
   const byId = new Map(decks.map((d) => [d.id, d]));
   const deck = byId.get(deckId);
   if (!deck) return null;
-  const ids = withChildren ? descendantIds(buildDeckTree(decks), deckId) : [deckId];
+  const ids = withChildren ? shownDeckIds(buildDeckTree(decks), deckId) : [deckId];
   const notes = await store.notes.listByDecks(ids);
   const cards = await store.cards.listByNotes(notes.map((n) => n.id));
   const settingsOf = await settingsResolver(store, decks);
@@ -69,7 +72,7 @@ export async function loadDeckCards(
         previousFailedSubItems: [],
       })),
     );
-  return { deck, entries };
+  return { deck, entries, archived: archivedDeckIds(decks).has(deckId) };
 }
 
 /** Place of a card id or of the first card of a note id; the first card if it is gone. */

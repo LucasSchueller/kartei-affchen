@@ -2600,7 +2600,7 @@
   "cardView": {
     "title": "Karten ansehen: {{name}}",
     "hint": "Nur ansehen. Dein Lernstand ändert sich nicht.",
-    "again": "Wieder verdecken",
+    "again": "Verdecken",
     "next": "Nächste Karte",
     "skip": "Weiterblättern",
     "previous": "Vorherige Karte",

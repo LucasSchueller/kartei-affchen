@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import type { StudyEntry } from '@kartei/session';
+import { CardTypeLabel } from '../card-types/CardTypeLabel';
 import { CardStage } from './CardStage';
 import { resolveCard } from './resolveCard';
 
@@ -15,6 +16,8 @@ export interface CardViewerProps {
   actions?: (entry: StudyEntry) => ReactNode;
   /** Takes the place of "next card" once the last card is revealed. */
   end?: ReactNode;
+  /** Show the links of the card; they lead away from the page. */
+  showLinks?: boolean;
 }
 
 /**
@@ -56,6 +59,7 @@ function ViewedCard({
   dock = false,
   actions,
   end,
+  showLinks = true,
 }: CardViewerProps & { entry: StudyEntry; takeFocus: boolean; onAgain: () => void }) {
   const { t } = useTranslation();
   const resolved = useMemo(() => resolveCard(entry), [entry]);
@@ -125,6 +129,7 @@ function ViewedCard({
         style={{ borderLeftColor: entry.deck.color }}
         data-testid="card-view"
       >
+        <CardTypeLabel typeId={entry.note.type} />
         <CardStage
           entry={entry}
           resolved={resolved}
@@ -133,6 +138,8 @@ function ViewedCard({
           revealSignal={revealSignal}
           onReveal={onReveal}
           onFailedSubItemsChange={() => undefined}
+          readOnly
+          showLinks={showLinks}
         />
       </div>
       {dock && (

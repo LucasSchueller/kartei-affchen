@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import {
   buildDeckTree,
   compareByPosition,
-  descendantIds,
+  shownDeckIds,
+  archivedDeckIds,
   reorder,
   toKarteiError,
   type Card,
@@ -120,13 +121,22 @@ export function DeckPage() {
           notes: [],
           cards: [],
           hasChildren: false,
+          archived: false,
         };
-      const ids = withChildren ? descendantIds(buildDeckTree(decks), deckId) : [deckId];
+      const ids = withChildren ? shownDeckIds(buildDeckTree(decks), deckId) : [deckId];
       const notes = await s.notes.listByDecks(ids);
       const cards = await s.cards.listByNotes(notes.map((n) => n.id));
       const hasChildren = decks.some((d) => d.parentId === deckId);
       const names = new Map(decks.map((d) => [d.id, d.name]));
-      return { deck, names, paths: deckPaths(decks), notes, cards, hasChildren };
+      return {
+        deck,
+        names,
+        paths: deckPaths(decks),
+        notes,
+        cards,
+        hasChildren,
+        archived: archivedDeckIds(decks).has(deckId),
+      };
     },
     [deckId, withChildren],
     { critical: true },
@@ -191,7 +201,7 @@ export function DeckPage() {
     });
   }
 
-  const canStudy = items.length > 0 || data?.hasChildren === true;
+  const canStudy = data?.archived === false && (items.length !== 0 || data.hasChildren);
 
   return (
     <section className="flex flex-col gap-5">
@@ -218,7 +228,9 @@ export function DeckPage() {
               )}
             </div>
           </div>
-          {count && count.total > 0 && <DeckToday deckId={deckId} count={count} />}
+          {count && count.total !== 0 && !data.archived && (
+            <DeckToday deckId={deckId} count={count} />
+          )}
           <div className="flex flex-wrap gap-2">
             {canStudy && (
               <Link to="/study/$deckId" params={{ deckId }} className="ka-btn ka-btn--primary">
@@ -307,6 +319,7 @@ export function DeckPage() {
                   names={data.names}
                   withChildren={withChildren}
                   canChangeDeck={data.paths.length > 1}
+                  canStudy={!data.archived}
                   sorting={sorting}
                   onMove={(id, index) => void moveNote(id, index)}
                   onChangeDeck={askForDeck}

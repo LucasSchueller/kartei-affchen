@@ -592,4 +592,14 @@ describe('deckOverview', () => {
     const config = sessionConfigFrom(settingsOf(ctx).get(child.id)!);
     expect(buildSessionPlan(child.id, ctx, config, 1).cardIds).toHaveLength(2);
   });
+  it('leaves out archived sub-decks, and counts an archived deck without anything to study', async () => {
+    const root = await mkDeck('A');
+    const child = await mkDeck('B', root);
+    await addCard(root, '1');
+    await addCard(child, '2');
+    await store.decks.update(child.id, { archived: true });
+    const overview = deckOverview(await loadStudyContext(store, NOW));
+    expect(overview.get(root.id)).toEqual({ due: 0, new: 1, waiting: 0, total: 1 });
+    expect(overview.get(child.id)).toEqual({ due: 0, new: 0, waiting: 0, total: 1 });
+  });
 });

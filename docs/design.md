@@ -97,7 +97,7 @@ Regeln:
 ## Kartenliste eines Stapels
 
 * Die ganze Zeile öffnet die Ansicht der Karte (`ka-open-row`), nichts wird beim Darüberfahren unterstrichen. Rechts stehen Lernen und „…“, dahinter klappen Bearbeiten, Verschieben und Löschen auf (`decks/NoteOptions.tsx`).
-* Titel ist die eigentliche Frage, darunter Kartentyp mit Symbol und Kartenzahl. Wiederholte Überschriften werden übersprungen (ADR 0031).
+* Über dem Titel steht der Kartentyp mit eigenem Symbol und Namen (`card-types/CardTypeLabel.tsx`), genauso in „Alle Karten“, in der Ansicht und in der Vorschau. Der Titel ist die eigentliche Frage. Wiederholte Überschriften werden übersprungen (ADR 0031).
 * Unter dem Stapelnamen steht die Gesamtzahl, in `decks/DeckToday.tsx`, was heute dran ist und was wegen des Tageslimits wartet. Eine Zahl ohne diesen Zusammenhang zeigen wir nicht.
 * Die Ansicht (`study/CardViewPage.tsx`) sagt immer, dass sich der Lernstand nicht ändert. Leertaste deckt auf und blättert weiter, die Pfeiltasten blättern.
 

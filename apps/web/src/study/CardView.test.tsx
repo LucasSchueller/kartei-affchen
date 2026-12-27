@@ -122,6 +122,34 @@ describe('looking at the cards of a deck', () => {
   });
 });
 
+it('keeps the links of a card out of the preview, they would leave the open editor', async () => {
+  const user = userEvent.setup();
+  const a = await addBasicNote(store, deck, 'Frage A', 'Antwort A');
+  const b = await addBasicNote(store, deck, 'Frage B', 'Antwort B');
+  await store.links.create({ fromNoteId: a.note.id, to: { noteId: b.note.id }, kind: 'seeAlso' });
+  await renderAt(`/decks/${deck.id}/ansehen?karte=${a.note.id}`);
+  await view();
+  await user.keyboard(' ');
+  // The view shows them like a session does.
+  expect(await screen.findByTestId('links-box')).toBeVisible();
+  await user.click(screen.getByRole('link', { name: 'Bearbeiten' }));
+  await user.click(await screen.findByRole('button', { name: 'Vorschau' }));
+  const dialog = await screen.findByTestId('draft-preview');
+  await user.click(within(dialog).getByRole('button', { name: 'Aufdecken' }));
+  expect(dialog).toHaveTextContent('Antwort A');
+  expect(within(dialog).queryByTestId('links-box')).toBeNull();
+});
+
+it('shows the cards of an archived deck without offering to study them', async () => {
+  await addBasicNote(store, deck, 'Frage A', 'Antwort A');
+  await store.decks.update(deck.id, { archived: true });
+  await renderAt(`/decks/${deck.id}`);
+  expect(await list()).toHaveTextContent('Frage A');
+  expect(await screen.findByTestId('deck-page-counts')).toHaveTextContent('1 Karte');
+  expect(screen.queryByRole('link', { name: /lernen/i })).toBeNull();
+  expect(screen.queryByTestId('deck-today')).toBeNull();
+});
+
 describe('card list', () => {
   it('moves a card to another deck and keeps its learning state', async () => {
     const user = userEvent.setup();

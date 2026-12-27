@@ -5,6 +5,7 @@ import {
   compareByPosition,
   effectiveParents,
   resolveAllSettings,
+  shownDeckIds,
   type Card,
   type Deck,
   type DeckTreeNode,
@@ -363,6 +364,7 @@ export function deckOverview(c: StudyContext): Map<Id, DeckOverview> {
   const p = prepare(c);
   const nowMs = Date.parse(c.now);
   const settings = settingsOf(c);
+  const tree = buildDeckTree(c.decks);
   const out = new Map<Id, DeckOverview>();
   for (const deck of c.decks) {
     const own = settings.get(deck.id);
@@ -371,9 +373,11 @@ export function deckOverview(c: StudyContext): Map<Id, DeckOverview> {
     const q = buildQueue(deck.id, c, tiers);
     let total = 0;
     let open = 0;
-    for (const id of subtreeDecks(deck.id, p)) {
+    const archived = p.archived.has(deck.id);
+    for (const id of shownDeckIds(tree, deck.id)) {
       for (const card of p.cardsByDeck.get(id) ?? []) {
         total += 1;
+        if (archived) continue;
         if (card.suspended || isBuried(card, nowMs)) continue;
         if (tiers && !tiers.includes(p.noteOfCard.get(card.id)!.tier)) continue;
         const { state, status } = card.schedule;

@@ -6,7 +6,7 @@ export const explainType: CardTypeDefinition<ExplainFields> = {
   id: 'explain',
   version: 1,
   labelKey: 'cardTypes.explain.label',
-  icon: 'fileText',
+  icon: 'speech',
   fieldsSchema: explainFieldsSchema,
   emptyFields: () => ({ prompt: '', answer: '', extra: '' }),
   generateCards: () => [{ ordinal: 1, key: 'q' }],

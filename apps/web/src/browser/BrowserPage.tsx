@@ -22,6 +22,7 @@ import {
   type CardStateFilter,
   type Query,
 } from '@kartei/search';
+import { CardTypeLabel } from '../card-types/CardTypeLabel';
 import { cardTypeRegistry } from '../card-types/registry';
 import { summaryOf } from '../decks/DeckPage';
 import { useStore } from '../store/StoreProvider';
@@ -235,11 +236,6 @@ export function BrowserPage() {
     });
   }
 
-  function typeLabel(typeId: string): string {
-    const def = cardTypeRegistry.get(typeId);
-    return def ? t(def.labelKey) : t('browser.unknownType', { type: typeId });
-  }
-
   function dueLabel(card: Card): string {
     if (!view || card.schedule.state === 0) return t('browser.due.none');
     if (isDueToday(card, view.ctx.now, view.day)) return t('browser.due.today');
@@ -422,6 +418,7 @@ export function BrowserPage() {
                     aria-label={t('browser.select', { name })}
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <CardTypeLabel typeId={note.type} />
                     <Link
                       to="/notes/$noteId"
                       params={{ noteId: note.id }}
@@ -430,9 +427,7 @@ export function BrowserPage() {
                       {name}
                     </Link>
                     <span className="text-sm text-muted">
-                      {[view.pathOf.get(note.deckId), typeLabel(note.type), dueLabel(card)].join(
-                        ' · ',
-                      )}
+                      {[view.pathOf.get(note.deckId), dueLabel(card)].join(' · ')}
                     </span>
                     <span className="flex flex-wrap gap-1">
                       {STATES.filter((state) => hasState(card, state, view.ctx.now)).map(

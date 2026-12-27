@@ -68,7 +68,7 @@ describe('notes', () => {
     const list = await screen.findByTestId('note-list');
     const item = within(list).getByRole('listitem');
     expect(within(item).getByRole('link', { name: 'Herzminutenvolumen' })).toBeVisible();
-    expect(within(item).getByTestId('note-type')).toHaveTextContent('Basis');
+    expect(within(item).getByTestId('card-type')).toHaveTextContent('Basis');
     expect(item).toHaveTextContent('1 Karte');
     expect(item).toHaveTextContent('kreislauf');
     expect(item).toHaveTextContent('physiologie');
