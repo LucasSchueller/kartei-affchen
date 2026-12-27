@@ -6,6 +6,7 @@ import {
   type PresetSettings,
   type SettingSource,
 } from '@kartei/core';
+import type { IconName } from '@kartei/ui';
 
 export type FieldKey =
   | 'selection'
@@ -36,6 +37,8 @@ export type FieldKey =
 
 export type FieldKind =
   | 'enum'
+  /** Like `enum`, for a few short options that are all visible. */
+  | 'segments'
   | 'orderDue'
   | 'bool'
   | 'int'
@@ -47,15 +50,22 @@ export type FieldKind =
   | 'glossaries'
   | 'filter'
   | 'timer';
-export type GroupKey = 'pace' | 'cards' | 'mistakes' | 'session' | 'glossary' | 'expert';
+export type GroupKey = 'main' | 'order' | 'mistakes' | 'session' | 'glossary' | 'expert';
 
 export interface FieldDef {
   key: FieldKey;
-  group: GroupKey;
+  /** A function when the place depends on other choices. */
+  group: GroupKey | ((s: Partial<PresetSettings>) => GroupKey);
   kind: FieldKind;
   options?: readonly string[];
+  /** Picture next to the label, for the main settings. */
+  icon?: IconName;
+  /** Option marked as recommended in the list of choices. */
+  recommended?: string;
   /** Integer fields: 0 is a valid value. */
   allowZero?: boolean;
+  /** Integer fields: how much the minus and plus buttons change. */
+  step?: number;
   /** Hidden when the dependent choice does not apply (Konzept 4.2). */
   visible?: (s: Partial<PresetSettings>) => boolean;
 }
@@ -65,65 +75,79 @@ export const ORDER_DUE_OPTIONS = [
   'due-mixed',
   'due-sequential',
   'fixed-sequential',
-  'fixed-mixed',
   'random-mixed',
   'random-sequential',
   'interleaved-mixed',
 ] as const;
 
+/**
+ * Settings for whole runs. With "due cards" chosen they only matter for the occasional extra run,
+ * so they move out of the way and the order group shows a single order.
+ */
+const wholeRunGroup = (s: Partial<PresetSettings>): GroupKey =>
+  s.selection === 'due' ? 'expert' : 'order';
+
+export const groupOf = (def: FieldDef, s: Partial<PresetSettings>): GroupKey =>
+  typeof def.group === 'function' ? def.group(s) : def.group;
+
 export const FIELDS: readonly FieldDef[] = [
-  { key: 'newPerDay', group: 'pace', kind: 'int', allowZero: true },
-  { key: 'reviewLimitPerDay', group: 'pace', kind: 'int', allowZero: true },
+  { key: 'newPerDay', group: 'main', kind: 'int', allowZero: true, step: 5, icon: 'sparkles' },
   {
     key: 'selection',
-    group: 'cards',
+    group: 'main',
     kind: 'enum',
     options: ['due', 'all', 'mistakes', 'filter'],
+    recommended: 'due',
+    icon: 'stacks',
   },
   {
     key: 'mistakesScope',
-    group: 'cards',
+    group: 'main',
     kind: 'enum',
     options: ['lastRun', 'days'],
     visible: (s) => s.selection === 'mistakes',
   },
   {
     key: 'mistakesDays',
-    group: 'cards',
+    group: 'main',
     kind: 'int',
     visible: (s) => s.selection === 'mistakes' && s.mistakesScope === 'days',
   },
-  { key: 'filter', group: 'cards', kind: 'filter', visible: (s) => s.selection === 'filter' },
+  { key: 'filter', group: 'main', kind: 'filter', visible: (s) => s.selection === 'filter' },
   {
     key: 'orderDue',
-    group: 'cards',
+    group: 'order',
     kind: 'orderDue',
     options: ORDER_DUE_OPTIONS,
+    recommended: 'due-mixed',
     visible: (s) => s.selection === 'due',
   },
   {
     key: 'order',
-    group: 'cards',
+    group: wholeRunGroup,
     kind: 'enum',
     options: ['fixed', 'random', 'interleaved', 'due'],
   },
-  { key: 'subdeckMode', group: 'cards', kind: 'enum', options: ['sequential', 'mixed'] },
-  { key: 'showTier', group: 'cards', kind: 'tiers' },
+  { key: 'subdeckMode', group: wholeRunGroup, kind: 'enum', options: ['sequential', 'mixed'] },
+  { key: 'showTier', group: 'order', kind: 'tiers' },
+  { key: 'reviewLimitPerDay', group: 'order', kind: 'int', allowZero: true, step: 10 },
   {
     key: 'failedHandling',
-    group: 'mistakes',
+    group: 'main',
     kind: 'enum',
     options: ['endOfRun', 'afterNCards', 'learningSteps', 'none'],
+    recommended: 'endOfRun',
+    icon: 'repeat',
   },
   {
     key: 'failedAfterN',
-    group: 'mistakes',
+    group: 'main',
     kind: 'int',
     visible: (s) => s.failedHandling === 'afterNCards',
   },
   {
     key: 'sessionSteps',
-    group: 'mistakes',
+    group: 'main',
     kind: 'steps',
     visible: (s) => s.failedHandling === 'learningSteps',
   },
@@ -143,9 +167,10 @@ export const FIELDS: readonly FieldDef[] = [
   },
   {
     key: 'ratingScheme',
-    group: 'session',
-    kind: 'enum',
+    group: 'main',
+    kind: 'segments',
     options: ['binary', 'four', 'confidence5'],
+    icon: 'circleCheck',
   },
   { key: 'resumeInterrupted', group: 'session', kind: 'bool' },
   { key: 'timer', group: 'session', kind: 'timer' },
@@ -158,15 +183,8 @@ export const FIELDS: readonly FieldDef[] = [
   { key: 'buryRelated', group: 'expert', kind: 'bool' },
 ];
 
-/** Most used first; the last group holds what most people never need to touch. */
-export const GROUPS: readonly GroupKey[] = [
-  'pace',
-  'cards',
-  'mistakes',
-  'session',
-  'glossary',
-  'expert',
-];
+/** Below the main settings, most used first; the last one holds what most people never touch. */
+export const MORE_GROUPS = ['order', 'mistakes', 'session', 'glossary', 'expert'] as const;
 export const TIERS = ['kern', 'vertiefung'] as const;
 
 /** Pomodoro timer: off, or work and break minutes (ADR 0019 section 7). */
@@ -183,7 +201,7 @@ export const TIMER_LIMITS = { work: [5, 120], rest: [1, 60] } as const;
 export interface FilterDraft {
   tags: string;
   tiers: string[];
-  cardTypes: string;
+  cardTypes: string[];
 }
 
 /** Editable form of a value: strings for text inputs, booleans, tier lists, filter parts. */
@@ -204,9 +222,14 @@ export function toDraft(def: FieldDef, value: unknown): Draft {
     case 'bool':
       return value === true;
     case 'enum':
+    case 'segments':
       return typeof value === 'string' ? value : '';
     case 'orderDue': {
       const v = value as { order?: string; subdeckMode?: string } | undefined;
+      // Three stored pairs mean the same to the session engine; the list offers one of them.
+      if (v?.order === 'interleaved' || (v?.order === 'fixed' && v.subdeckMode === 'mixed')) {
+        return 'interleaved-mixed';
+      }
       return v?.order && v.subdeckMode ? `${v.order}-${v.subdeckMode}` : '';
     }
     case 'int':
@@ -234,7 +257,7 @@ export function toDraft(def: FieldDef, value: unknown): Draft {
       return {
         tags: (f.tags ?? []).join(', '),
         tiers: f.tiers ?? [],
-        cardTypes: (f.cardTypes ?? []).join(', '),
+        cardTypes: f.cardTypes ?? [],
       };
     }
   }
@@ -253,6 +276,7 @@ export function parseDraft(def: FieldDef, draft: Draft, allowEmpty = true): Pars
   switch (def.kind) {
     case 'bool':
     case 'enum':
+    case 'segments':
     case 'tiers':
     case 'glossaries':
       value = draft;
@@ -320,7 +344,7 @@ export function parseDraft(def: FieldDef, draft: Draft, allowEmpty = true): Pars
       const f: Record<string, string[]> = {};
       if (splitList(d.tags).length > 0) f['tags'] = splitList(d.tags);
       if (d.tiers.length > 0) f['tiers'] = d.tiers;
-      if (splitList(d.cardTypes).length > 0) f['cardTypes'] = splitList(d.cardTypes);
+      if (d.cardTypes.length > 0) f['cardTypes'] = d.cardTypes;
       value = f;
       break;
     }
@@ -328,6 +352,17 @@ export function parseDraft(def: FieldDef, draft: Draft, allowEmpty = true): Pars
   const checked = PartialPresetSettingsSchema.safeParse({ [def.key]: value });
   if (!checked.success) return fail('invalid');
   return { ok: true, value };
+}
+
+/**
+ * Next value of the minus and plus buttons. An empty field means "no limit", so plus starts at 1
+ * and never at 0, which would switch the thing off.
+ */
+export function stepped(def: FieldDef, draft: Draft, direction: 1 | -1): string {
+  const min = def.allowZero === true ? 0 : 1;
+  const text = draftText(draft).trim();
+  if (!/^\d+$/.test(text)) return '1';
+  return String(Math.max(min, Number(text) + direction * (def.step ?? 1)));
 }
 
 export interface SourceLabel {

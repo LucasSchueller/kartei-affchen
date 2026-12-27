@@ -12,3 +12,4 @@ docs
 CLAUDE.md
 docker
 packages/ui/src/theme.css
+packages/icons/data

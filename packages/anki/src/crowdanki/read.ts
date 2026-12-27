@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate';
-import { DEFAULT_LIMITS, extract } from '../reader.js';
+import { DEFAULT_LIMITS, extract, looksLikeImageOcclusion } from '../reader.js';
 import { renderTemplate, templateRefs } from '../mapping/template.js';
 import { ANKI_DEFAULT_DECK_ID } from '../mapping/ids.js';
 import {
@@ -88,19 +88,13 @@ function notetypeOf(m: Json, id: number): AnkiNotetype {
     description: str(f['description']),
     tag: typeof f['tag'] === 'number' ? f['tag'] : null,
   }));
-  const kind = m['type'] === 1 ? 'cloze' : 'standard';
+  const kind: AnkiNotetype['kind'] = m['type'] === 1 ? 'cloze' : 'standard';
   const stockKind = typeof m['originalStockKind'] === 'number' ? m['originalStockKind'] : null;
-  const names = new Set(fields.map((f) => f.name));
-  const tags = new Set(fields.map((f) => f.tag));
-  return {
+  const nt = {
     id,
     name: str(m['name']),
     kind,
     stockKind,
-    isImageOcclusion:
-      stockKind === 6 ||
-      (kind === 'cloze' &&
-        ((tags.has(0) && tags.has(1)) || (names.has('Occlusion') && names.has('Image')))),
     css: str(m['css']),
     sortFieldIndex: num(m['sortf'], 0),
     fields: fields.sort((a, b) => a.ord - b.ord),
@@ -112,7 +106,8 @@ function notetypeOf(m: Json, id: number): AnkiNotetype {
         answerFormat: str(t['afmt']),
       }))
       .sort((a, b) => a.ord - b.ord),
-  };
+  } satisfies Omit<AnkiNotetype, 'isImageOcclusion'>;
+  return { ...nt, isImageOcclusion: stockKind === 6 || looksLikeImageOcclusion(nt) };
 }
 
 /** CrowdAnki has no cards: derive them like Anki does, from the cloze numbers or the templates. */

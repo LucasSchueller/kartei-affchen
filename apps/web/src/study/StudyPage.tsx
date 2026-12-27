@@ -7,6 +7,7 @@ import {
   RatingButtonView,
   RatingGroup,
   ratingTones,
+  type IconName,
 } from '@kartei/ui';
 import type { SuggestedRating } from '@kartei/card-types';
 import { KarteiError, type ErrorCode, type Id } from '@kartei/core';
@@ -756,10 +757,10 @@ function SessionView({
   );
 }
 
-const SELECTIONS: readonly { value: Selection; label: string }[] = [
-  { value: undefined, label: 'study.quick.preset' },
-  { value: 'all', label: 'study.quick.all' },
-  { value: 'mistakes', label: 'study.quick.mistakes' },
+const SELECTIONS: readonly { value: Selection; label: string; icon: IconName }[] = [
+  { value: undefined, label: 'study.quick.preset', icon: 'sliders' },
+  { value: 'all', label: 'study.quick.all', icon: 'stacks' },
+  { value: 'mistakes', label: 'study.quick.mistakes', icon: 'repeat' },
 ];
 
 export function StudyPage() {
@@ -848,10 +849,12 @@ export function StudyPage() {
                   className="ka-menu__item"
                   onClick={() => setMenuOpen(false)}
                 >
+                  <Icon name={choice.icon} size={20} />
                   {t(choice.label)}
                 </Link>
               ))}
               <Link to="/zu-zweit/$deckId" params={{ deckId }} className="ka-menu__item">
+                <Icon name="arrowLeftRight" size={20} />
                 {t('pair.menu')}
               </Link>
             </nav>

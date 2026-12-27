@@ -87,12 +87,12 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
         </select>
       </label>
       <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
-      <div className="flex gap-2">
-        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
-          {t('common.save')}
-        </button>
+      <div className="flex justify-end gap-2">
         <button type="button" onClick={onDone} className="ka-btn ka-btn--secondary">
           {t('common.cancel')}
+        </button>
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
+          {t('common.save')}
         </button>
       </div>
     </form>
@@ -120,8 +120,8 @@ export function GlossariesPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/einstellungen" className="ka-link">
-        {t('glossary.backToSettings')}
+      <Link to="/decks" className="ka-link">
+        {t('common.back')}
       </Link>
       <h2 className="text-2xl font-semibold">{t('glossary.title')}</h2>
       <p className="text-secondary">{t('glossary.intro')}</p>

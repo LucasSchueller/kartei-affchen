@@ -1,5 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon, deckStyleVars } from '@kartei/ui';
+import { IconField } from '../icons/IconField';
 
 /** Suggestions only: colors are user data, any #rrggbb value is allowed. */
 export const COLOR_SUGGESTIONS = [
@@ -12,8 +14,6 @@ export const COLOR_SUGGESTIONS = [
   { key: 'pink', hex: '#be185d' },
   { key: 'gray', hex: '#57534e' },
 ] as const;
-
-const HEX = /^#[0-9a-fA-F]{6}$/;
 
 export interface DeckEditorValue {
   name: string;
@@ -30,8 +30,6 @@ export interface DeckEditorProps {
   busy?: boolean;
   onSubmit: (value: DeckEditorValue) => void;
   onCancel: () => void;
-  /** Offers archiving the deck (edit mode only). */
-  onArchive?: () => void;
 }
 
 export function DeckEditor({
@@ -41,18 +39,17 @@ export function DeckEditor({
   busy = false,
   onSubmit,
   onCancel,
-  onArchive,
 }: DeckEditorProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(initial?.name ?? '');
   const [color, setColor] = useState(initial?.color ?? '');
   const [icon, setIcon] = useState(initial?.icon ?? '');
-  const colorValid = color === '' || HEX.test(color);
+  const custom = color !== '' && !COLOR_SUGGESTIONS.some((c) => c.hex === color.toLowerCase());
   const nameValid = name.trim() !== '';
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!nameValid || !colorValid) return;
+    if (!nameValid) return;
     onSubmit({
       name: name.trim(),
       color: color === '' ? undefined : color.toLowerCase(),
@@ -88,70 +85,60 @@ export function DeckEditor({
         />
       </label>
       <fieldset className="flex flex-col gap-2">
-        <legend>{t('deck.color')}</legend>
-        <div className="flex flex-wrap gap-2">
-          {COLOR_SUGGESTIONS.map((c) => (
-            <button
-              key={c.key}
-              type="button"
-              aria-label={t(`color.${c.key}`)}
-              aria-pressed={color.toLowerCase() === c.hex}
-              onClick={() => setColor(c.hex)}
-              style={{ backgroundColor: c.hex }}
-              className="h-11 w-11 rounded-full border-2 border-surface outline outline-1 outline-line aria-pressed:outline-2 aria-pressed:outline-fg"
-            />
-          ))}
+        <legend className="mb-2">{t('deck.color')}</legend>
+        <div className="ka-swatches">
           <button
             type="button"
+            aria-label={t('deck.noColor')}
+            aria-pressed={color === ''}
             onClick={() => setColor('')}
-            className="ka-btn ka-btn--secondary ka-btn--compact"
+            className="ka-swatch ka-swatch--none"
           >
-            {t('deck.noColor')}
+            <Icon name={color === '' ? 'check' : 'x'} size={20} />
           </button>
+          {COLOR_SUGGESTIONS.map((c) => {
+            const chosen = color.toLowerCase() === c.hex;
+            return (
+              <button
+                key={c.key}
+                type="button"
+                aria-label={t(`color.${c.key}`)}
+                aria-pressed={chosen}
+                onClick={() => setColor(c.hex)}
+                style={{ backgroundColor: c.hex }}
+                className="ka-swatch"
+              >
+                {chosen && <Icon name="check" size={20} />}
+              </button>
+            );
+          })}
+          <label
+            className="ka-swatch ka-swatch--custom"
+            data-chosen={custom || undefined}
+            style={custom ? deckStyleVars(color) : undefined}
+          >
+            <Icon name={custom ? 'check' : 'palette'} size={20} />
+            <input
+              type="color"
+              aria-label={t('deck.customColor')}
+              value={color === '' ? '#1d4ed8' : color}
+              onChange={(e) => setColor(e.target.value)}
+            />
+          </label>
         </div>
-        <label className="flex flex-col gap-1">
-          <span>{t('deck.colorHex')}</span>
-          <input
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
-            placeholder={t('deck.colorHexPlaceholder')}
-            aria-invalid={!colorValid}
-            className="ka-input w-32 font-mono"
-          />
-        </label>
-        {!colorValid && (
-          <p role="alert" className="text-sm text-danger">
-            {t('deck.colorInvalid')}
-          </p>
-        )}
       </fieldset>
-      <label className="flex flex-col gap-1">
-        <span>{t('deck.icon')}</span>
-        <input
-          value={icon}
-          maxLength={8}
-          onChange={(e) => setIcon(e.target.value)}
-          className="ka-input w-24"
-        />
-      </label>
-      {onArchive && (
-        <div className="flex flex-col items-start gap-1">
-          <button type="button" onClick={onArchive} className="ka-btn ka-btn--secondary">
-            {t('deck.archive.action')}
-          </button>
-          <p className="text-sm text-muted">{t('deck.archive.hint')}</p>
-        </div>
-      )}
+      <IconField
+        value={icon}
+        onChange={setIcon}
+        deckName={name.trim()}
+        color={color !== '' ? color : undefined}
+      />
       {notice}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
           {t('common.cancel')}
         </button>
-        <button
-          type="submit"
-          disabled={busy || !nameValid || !colorValid}
-          className="ka-btn ka-btn--primary"
-        >
+        <button type="submit" disabled={busy || !nameValid} className="ka-btn ka-btn--primary">
           {t('common.save')}
         </button>
       </div>

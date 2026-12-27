@@ -2,6 +2,8 @@
 
 Verbindlich: ADR 0016, Konzept 6. Diese Seite beschreibt, was Werkzeuge (Projekt-Pipeline, andere Agenten) schreiben dürfen. Das JSON Schema steht in `lernpaket-v1.schema.json` und wird aus den Zod-Schemas in `packages/format/src/schema/` erzeugt (`pnpm --filter @kartei/format schema`). Ein Test stellt sicher, dass die eingecheckte Datei aktuell ist.
 
+Wer Stapel erzeugen will, beginnt mit der [Anleitung für Agenten](stapel-erstellen.md). Sie enthält Beispiele für alle Kartentypen, Regeln zur Versionierung und ein Bauskript.
+
 ## Aufbau
 
 ZIP mit `manifest.json` (zuerst gelesen), `content.json`, optional `progress/cards.jsonl` und `progress/logs-NNNN.jsonl` (nur mit Lernstand) und `media/<id>.<ext>`.

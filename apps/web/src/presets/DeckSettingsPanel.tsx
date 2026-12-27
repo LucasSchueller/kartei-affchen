@@ -4,6 +4,7 @@ import { explainSettings, type Deck, type Id, type Preset, type SettingSource } 
 import { useStore } from '../store/StoreProvider';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
+import { Disclosure } from '../settings/Disclosure';
 import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
 import { SettingGroups } from './SettingGroups';
@@ -36,6 +37,13 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
 
   const danglingPreset = deck.presetId !== null && !presets.has(deck.presetId);
 
+  const inheritLabel =
+    deck.parentId === null ? t('presets.inheritDefault') : t('presets.inheritParent');
+  const presetSummary =
+    deck.presetId === null
+      ? inheritLabel
+      : (presets.get(deck.presetId)?.name ?? t('presets.deletedPreset'));
+
   /** Writes the whole overrides object; only the given key differs from before. */
   function setOverride(key: string, value: unknown) {
     const next = { ...overrides };
@@ -51,35 +59,8 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
       <h3 id="deck-settings-title" className="text-xl font-semibold">
         {t('presets.deckSettings')}
       </h3>
+      <p className="-mt-2 text-sm text-secondary">{t('presets.deckSettingsHint')}</p>
       <ActionErrorNotice error={error} lead={t('presets.saveError')} />
-      <div className="ka-card flex flex-col gap-2 p-4">
-        <label className="flex flex-col gap-1">
-          <span className="font-medium">{t('presets.deckPreset')}</span>
-          <select
-            value={deck.presetId ?? ''}
-            onChange={(e) =>
-              void run(() => store.decks.update(deckId, { presetId: e.target.value || null }))
-            }
-            className="ka-input w-full"
-          >
-            {danglingPreset && (
-              <option value={deck.presetId ?? ''}>{t('presets.deletedPreset')}</option>
-            )}
-            <option value="">
-              {deck.parentId === null ? t('presets.inheritDefault') : t('presets.inheritParent')}
-            </option>
-            {presetsLive.value.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="text-sm text-muted">{t('presets.deckPresetHint')}</p>
-        <Link to="/presets" className="ka-link self-start text-sm">
-          {t('presets.manage')}
-        </Link>
-      </div>
       <SettingGroups
         values={effective}
         changed={(key) => overrides[key] !== undefined}
@@ -124,7 +105,39 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
             </SettingField>
           );
         }}
-      />
+      >
+        <Disclosure
+          testId="preset"
+          icon="fileText"
+          title={t('presets.deckPreset')}
+          summary={presetSummary}
+        >
+          <p className="pb-2 text-sm text-secondary">{t('presets.deckPresetHint')}</p>
+          <div className="flex flex-col gap-1">
+            <select
+              aria-label={t('presets.deckPreset')}
+              value={deck.presetId ?? ''}
+              onChange={(e) =>
+                void run(() => store.decks.update(deckId, { presetId: e.target.value || null }))
+              }
+              className="ka-input w-full"
+            >
+              {danglingPreset && (
+                <option value={deck.presetId ?? ''}>{t('presets.deletedPreset')}</option>
+              )}
+              <option value="">{inheritLabel}</option>
+              {presetsLive.value.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <Link to="/presets" className="ka-link inline-flex min-h-11 items-center self-start">
+              {t('presets.manage')}
+            </Link>
+          </div>
+        </Disclosure>
+      </SettingGroups>
     </section>
   );
 }

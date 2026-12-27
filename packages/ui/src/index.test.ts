@@ -10,7 +10,6 @@ import {
   contrast,
   deckColorStyle,
   deckStyleVars,
-  nextThemePreference,
   packageName,
   parseHex,
   Progress,
@@ -162,12 +161,6 @@ describe('theme preference', () => {
     const storage = memory();
     expect(writeThemePreference(storage, 'dark')).toBe(true);
     expect(readThemePreference(storage)).toBe('dark');
-  });
-
-  it('cycles system, light, dark', () => {
-    expect(nextThemePreference('system')).toBe('light');
-    expect(nextThemePreference('light')).toBe('dark');
-    expect(nextThemePreference('dark')).toBe('system');
   });
 
   it('sets and removes data-theme', () => {

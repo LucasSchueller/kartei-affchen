@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { importClient, type ImportClient } from '../import/client';
+import { SettingsCard } from '../settings/rows';
 import { useLive } from '../store/useLive';
 import { AnkiExportDialog } from './AnkiExportDialog';
 import type { AnkiExportRunner } from './ankiExportClient';
-import { BackupSection } from './BackupSection';
 import type { ShareEnv } from './backup';
 import { runExportInWorker, type ExportRunner } from './client';
 import { CsvImportDialog } from './CsvImportDialog';
@@ -13,7 +13,7 @@ import { parseStoredReport } from './importReport';
 import { ImportDialog } from './ImportDialog';
 import { ImportReportView, type CopyText } from './ImportReportView';
 
-type Dialog = 'import' | 'csv' | 'restore' | 'export' | 'anki-export' | null;
+type Dialog = 'import' | 'csv' | 'export' | 'anki-export' | null;
 
 export interface DataPageProps {
   /** Import client (tests); default: the import worker. */
@@ -24,7 +24,7 @@ export interface DataPageProps {
   copy?: CopyText;
 }
 
-/** `/daten`: import, export and backup (plan M4 F12). */
+/** `/daten`: import and export (plan M4 F12). */
 export function DataPage({
   client = importClient,
   runExport = runExportInWorker,
@@ -59,11 +59,7 @@ export function DataPage({
 
   return (
     <section className="flex flex-col gap-5" data-testid="data-page">
-      <h2 className="text-2xl font-semibold">{t('data.title')}</h2>
-
-      <div className="ka-glass flex flex-col gap-3 p-4">
-        <h3 className="font-medium">{t('data.import.title')}</h3>
-        <p className="text-sm text-muted">{t('data.import.hint')}</p>
+      <SettingsCard icon="download" title={t('data.import.title')} hint={t('data.import.hint')}>
         {dialog === 'import' ? (
           <ImportDialog mode="import" {...dialogProps} />
         ) : (
@@ -93,11 +89,9 @@ export function DataPage({
             />
           </div>
         )}
-      </div>
+      </SettingsCard>
 
-      <div className="ka-glass flex flex-col gap-3 p-4">
-        <h3 className="font-medium">{t('csv.cardTitle')}</h3>
-        <p className="text-sm text-muted">{t('csv.cardHint')}</p>
+      <SettingsCard icon="spreadsheet" title={t('csv.cardTitle')} hint={t('csv.cardHint')}>
         {dialog === 'csv' ? (
           <CsvImportDialog
             decks={deckList}
@@ -114,11 +108,9 @@ export function DataPage({
             {t('csv.open')}
           </button>
         )}
-      </div>
+      </SettingsCard>
 
-      <div className="ka-glass flex flex-col gap-3 p-4">
-        <h3 className="font-medium">{t('data.export.title')}</h3>
-        <p className="text-sm text-muted">{t('data.export.hint')}</p>
+      <SettingsCard icon="share" title={t('data.export.title')} hint={t('data.export.hint')}>
         {dialog === 'export' ? (
           <ExportDialog
             decks={deckList}
@@ -136,11 +128,9 @@ export function DataPage({
             {t('data.export.open')}
           </button>
         )}
-      </div>
+      </SettingsCard>
 
-      <div className="ka-glass flex flex-col gap-3 p-4">
-        <h3 className="font-medium">{t('ankiExport.cardTitle')}</h3>
-        <p className="text-sm text-muted">{t('ankiExport.cardHint')}</p>
+      <SettingsCard icon="upload" title={t('ankiExport.cardTitle')} hint={t('ankiExport.cardHint')}>
         {dialog === 'anki-export' ? (
           <AnkiExportDialog
             decks={deckList}
@@ -158,27 +148,7 @@ export function DataPage({
             {t('ankiExport.open')}
           </button>
         )}
-      </div>
-
-      <div className="ka-glass flex flex-col gap-4 p-4">
-        <BackupSection runExport={runExport} {...(shareEnv ? { shareEnv } : {})} />
-        <div className="flex flex-col gap-1">
-          <h3 className="font-medium">{t('data.restore.title')}</h3>
-          <p className="text-sm text-muted">{t('data.restore.hint')}</p>
-        </div>
-        {dialog === 'restore' ? (
-          <ImportDialog mode="restore" {...dialogProps} />
-        ) : (
-          <button
-            type="button"
-            data-testid="restore-open"
-            className="ka-btn ka-btn--secondary ka-btn--compact self-start"
-            onClick={() => setDialog('restore')}
-          >
-            {t('data.restore.open')}
-          </button>
-        )}
-      </div>
+      </SettingsCard>
     </section>
   );
 }

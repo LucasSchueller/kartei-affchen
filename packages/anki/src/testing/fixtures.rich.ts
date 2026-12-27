@@ -125,7 +125,11 @@ const NOTETYPES: SpecNotetype[] = [
     name: 'Lückentext',
     cloze: true,
     css: '.cloze { font-weight: bold; }',
-    fields: [{ name: 'Text' }, { name: 'Zusatz' }],
+    // Real Anki tags the fields of its cloze type as well (0 text, 1 back extra): not an occlusion.
+    fields: [
+      { name: 'Text', tag: 0 },
+      { name: 'Zusatz', tag: 1 },
+    ],
     templates: [tpl('Lückentext', '{{cloze:Text}}', '{{cloze:Text}}<br>{{Zusatz}}')],
   },
   {

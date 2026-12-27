@@ -96,6 +96,20 @@ describe('CrowdAnki', () => {
     expect(stamp(again.bundle.notes[0]?.note)).not.toBe(stamp(bundle.notes[0]?.note));
   });
 
+  it('keeps cloze notes whose fields carry the tags of the stock cloze type', async () => {
+    // Anki tags text and back extra with 0 and 1, the same numbers as its occlusion fields.
+    const files = unzipSync(await zipped(model()));
+    const deck = JSON.parse(strFromU8(files['Medizin/deck.json']!)) as {
+      note_models: { type: number; flds: { tag?: number }[] }[];
+    };
+    const cloze = deck.note_models.find((m) => m.type === 1)!;
+    cloze.flds.forEach((f, i) => (f.tag = i));
+    files['Medizin/deck.json'] = strToU8(JSON.stringify(deck));
+    const { bundle, stats } = await map(zipSync(files));
+    expect(stats.notes).toMatchObject({ basic: 1, cloze: 1, imageOcclusion: 0, fallback: 0 });
+    expect(bundle.notes[1]?.note.fields['text']).toBe('{{c1::Vorhof}} und {{c3::Kammer}}');
+  });
+
   it('rejects what is not a CrowdAnki archive and keeps the limits', async () => {
     await expect(readCrowdAnki(strToU8('nope'))).rejects.toMatchObject({ code: 'NOT_A_ZIP' });
     await expect(readCrowdAnki(zipSync({ 'x.txt': strToU8('x') }))).rejects.toMatchObject({

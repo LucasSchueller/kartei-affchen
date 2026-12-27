@@ -35,17 +35,17 @@ test('glossary: create an entry, learn a card, tap the term, popup and more, ses
   await page.goto(`/decks/${deckId}`);
   await page.getByRole('link', { name: 'Lerneinstellungen' }).click();
   await page.getByTestId('settings-glossary').locator('summary').click();
-  await page.getByLabel('Glossar automatisch verlinken', { exact: true }).selectOption({
-    label: 'Erstes Vorkommen',
+  await page.getByLabel('Begriffe automatisch markieren', { exact: true }).selectOption({
+    label: 'Nur beim ersten Mal',
   });
-  await expect(page.getByLabel('Glossar automatisch verlinken', { exact: true })).toHaveValue(
+  await expect(page.getByLabel('Begriffe automatisch markieren', { exact: true })).toHaveValue(
     'first',
   );
-  await page.getByTestId('settings-cards').locator('summary').click();
+  await page.getByTestId('settings-expert').locator('summary').click();
   await page
-    .getByLabel('Reihenfolge bei ganzen Durchgängen', { exact: true })
-    .selectOption({ label: 'Feste Reihenfolge' });
-  await expect(page.getByLabel('Reihenfolge bei ganzen Durchgängen', { exact: true })).toHaveValue(
+    .getByLabel('Reihenfolge beim Üben ganzer Stapel', { exact: true })
+    .selectOption({ label: 'Wie im Stapel sortiert' });
+  await expect(page.getByLabel('Reihenfolge beim Üben ganzer Stapel', { exact: true })).toHaveValue(
     'fixed',
   );
 

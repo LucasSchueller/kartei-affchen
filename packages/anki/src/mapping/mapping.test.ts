@@ -13,6 +13,7 @@ import {
   buildRichFixtures,
   DECK,
   NOTE,
+  NT,
   RICH_VARIANTS,
   type RichVariantName,
 } from '../testing/fixtures.rich.js';
@@ -429,6 +430,40 @@ describe.each(RICH_VARIANTS)('rich package %s', (variant: RichVariantName) => {
     const { bundle: b } = await map(changed);
     expect(bundleNote(b, ext(NOTE.optionalWithout)).note.extra).toBe('Merke: Mehrzahl Mäuse');
     expect(bundleNote(b, ext(NOTE.optionalWith)).note.extra).toBeUndefined();
+  });
+
+  it('keeps a basic type whose question hides the answer and whose answer shows an image field (real collection pattern, ADR 0015 section 2)', async () => {
+    const changed: AnkiCollection = {
+      ...col,
+      notetypes: col.notetypes.map((nt) =>
+        nt.id === NT.basic
+          ? {
+              ...nt,
+              fields: [
+                ...nt.fields,
+                { ord: 2, name: 'Bilder', sticky: false, rtl: false, description: '', tag: null },
+              ],
+              templates: nt.templates.map((t) => ({
+                ...t,
+                questionFormat: `<div style='font-family: "Arial"; font-size: 20px;display:none'>{{Rückseite}}</div>\n{{Vorderseite}}`,
+                answerFormat: '{{FrontSide}}<hr id=answer>{{Rückseite}}<br><br>{{Bilder}}',
+              })),
+            }
+          : nt,
+      ),
+      notes: col.notes.map((n) =>
+        n.notetypeId === NT.basic ? { ...n, fields: [...n.fields, 'Skizze der Zelle'] } : n,
+      ),
+    };
+    const { bundle: b, stats } = await map(changed);
+    const review = col.notes.find((n) => n.id === NOTE.review) as { fields: string[] };
+    const note = bundleNote(b, ext(NOTE.review)).note;
+    expect(note.type).toBe('basic');
+    expect(note.tags).not.toContain(REVIEW_TAG);
+    const fields = note.fields as { front: string; back: string };
+    expect(fields.back).toBe(`${review.fields[1] ?? ''}\n\nSkizze der Zelle`);
+    expect(fields.front).not.toContain(review.fields[1] ?? '');
+    expect(stats.fallbackByNotetype['Einfach']).toBeUndefined();
   });
 
   it('ignores a stale original deck of a card in a normal deck', async () => {

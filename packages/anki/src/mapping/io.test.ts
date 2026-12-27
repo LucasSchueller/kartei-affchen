@@ -69,6 +69,22 @@ describe('add-on mask file', () => {
     expect(masks.items[0]?.shapes[0]?.transform).toEqual([2, 0, 0, 1, 5, 0]);
   });
 
+  it('counts text labels of the add-on apart from unknown shapes (real collection pattern)', () => {
+    const svg =
+      '<svg width="100" height="50"><g><title>Masken</title>' +
+      '<rect id="u-ao-1" x="10" y="10" width="20" height="10"/>' +
+      '<text id="u-ao-2" x="40" y="20" font-size="12">Beschriftung</text>' +
+      '<g id="u-ao-3"><rect x="60" y="10" width="10" height="10"/><text x="60" y="30">B</text><path d="M0 0"/></g>' +
+      '</g></svg>';
+    expect(
+      readMaskItems(svg).items.map((i) => [i.id, i.shapes.length, i.skipped, i.textSkipped]),
+    ).toEqual([
+      ['u-ao-1', 1, 0, 0],
+      ['u-ao-2', 0, 0, 1],
+      ['u-ao-3', 1, 1, 1],
+    ]);
+  });
+
   it('refuses a file that is not well-formed', () => {
     for (const bad of ['<svg><rect x="1"', '<svg><g></svg>', '<html></html>', 'kein svg']) {
       expect(() => readMaskItems(bad)).toThrow(SvgError);

@@ -194,8 +194,18 @@ const valid = (p: Primitive): boolean =>
       ? p.w > 0 && p.h > 0
       : p.rx > 0 && p.ry > 0;
 
-function collect(el: SvgElement, parent: Affine, out: SvgShape[], skipped: { n: number }): void {
+function collect(
+  el: SvgElement,
+  parent: Affine,
+  out: SvgShape[],
+  skipped: { n: number; text: number },
+): void {
   const m = multiply(parent, parseTransform(el.attrs.transform));
+  if (el.name === 'text') {
+    // A label the add-on draws on the image, not a mask: counted apart from unknown shapes.
+    skipped.text++;
+    return;
+  }
   if (el.name === 'g') {
     for (const c of el.children) collect(c, m, out, skipped);
     return;
@@ -214,8 +224,10 @@ export interface SvgMaskItem {
   /** `id` attribute (the add-on writes `<uuid>-<ao|oa>-<n>`), if any. */
   id: string | undefined;
   shapes: SvgShape[];
-  /** Child shapes that could not be taken over (path, text …). */
+  /** Child shapes that could not be taken over (path, line …). */
   skipped: number;
+  /** Text labels (no occlusion), left out. */
+  textSkipped: number;
 }
 
 export interface SvgMasks {
@@ -255,9 +267,9 @@ export function readMaskItems(text: string): SvgMasks {
   );
   const items = nodes.map((node) => {
     const shapes: SvgShape[] = [];
-    const skipped = { n: 0 };
+    const skipped = { n: 0, text: 0 };
     collect(node, base, shapes, skipped);
-    return { id: node.attrs.id, shapes, skipped: skipped.n };
+    return { id: node.attrs.id, shapes, skipped: skipped.n, textSkipped: skipped.text };
   });
   return { ...sizeOf(svg), items };
 }

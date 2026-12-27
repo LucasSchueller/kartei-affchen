@@ -40,8 +40,8 @@ export function GraphPage() {
   const rows = useMemo(() => (view && data ? connectionRows(view, data, t) : []), [view, data, t]);
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/einstellungen" className="ka-link">
-        {t('links.graph.back')}
+      <Link to="/decks" className="ka-link">
+        {t('common.back')}
       </Link>
       <h2 className="text-2xl font-semibold">{t('links.graph.title')}</h2>
       <p className="text-secondary">

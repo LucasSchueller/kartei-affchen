@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -25,6 +25,10 @@ describe('parseDraft', () => {
       value: { order: 'fixed', subdeckMode: 'sequential' },
     });
     expect(parseDraft(def('orderDue'), 'zigzag-mixed').ok).toBe(false);
+    // Stored by an earlier version, behaves the same, no longer a choice of its own.
+    expect(toDraft(def('orderDue'), { order: 'fixed', subdeckMode: 'mixed' })).toBe(
+      'interleaved-mixed',
+    );
   });
 
   it('accepts valid learning steps and rejects malformed ones', () => {
@@ -65,7 +69,7 @@ describe('parseDraft', () => {
   });
 
   it('builds the filter object without empty parts', () => {
-    expect(parseDraft(def('filter'), { tags: 'a, b', tiers: [], cardTypes: '' })).toEqual({
+    expect(parseDraft(def('filter'), { tags: 'a, b', tiers: [], cardTypes: [] })).toEqual({
       ok: true,
       value: { tags: ['a', 'b'] },
     });
@@ -168,8 +172,17 @@ describe('deck settings', () => {
     await waitFor(() =>
       expect(screen.getByTestId('source-newPerDay')).toHaveTextContent('Nur hier geändert'),
     );
-    expect(screen.getByTestId('settings-pace')).toHaveTextContent('1 Wert angepasst');
-    expect(screen.getByTestId('summary-pace')).toHaveTextContent('12 neue');
+    // Collapsed rows tell what is set inside and how much of it was changed here.
+    expect(screen.getByTestId('summary-order')).toHaveTextContent('höchstens 200 Wiederholungen');
+    fireEvent.change(screen.getByLabelText('Wiederholungen pro Tag'), { target: { value: '80' } });
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-order')).toHaveTextContent('1 Wert angepasst'),
+    );
+    expect(screen.getByTestId('summary-order')).toHaveTextContent('höchstens 80 Wiederholungen');
+    await user.click(screen.getByRole('button', { name: 'Wiederholungen pro Tag zurücksetzen' }));
+    await waitFor(() =>
+      expect(screen.queryByTestId('source-reviewLimitPerDay')).not.toBeInTheDocument(),
+    );
 
     await user.click(screen.getByRole('button', { name: 'Neue Karten pro Tag zurücksetzen' }));
     await waitFor(async () => expect((await store.decks.get(child.id))?.overrides).toEqual({}));
@@ -181,7 +194,7 @@ describe('deck settings', () => {
     const deck = await store.decks.create({ parentId: null, name: 'Eins' });
     await store.decks.update(deck.id, { overrides: { desiredRetention: 0.85 } });
     await renderApp(`/decks/${deck.id}?tab=einstellungen`);
-    const input = await screen.findByLabelText('Gewünschte Behaltensquote in Prozent');
+    const input = await screen.findByLabelText('Wie viel Prozent willst du behalten?');
     await user.clear(input);
     await user.type(input, '99');
     expect(await screen.findByText(/zwischen 70 und 97 Prozent/)).toBeInTheDocument();
@@ -193,19 +206,16 @@ describe('deck settings', () => {
     const user = userEvent.setup();
     const deck = await store.decks.create({ parentId: null, name: 'Eins' });
     await renderApp(`/decks/${deck.id}?tab=einstellungen`);
-    await screen.findByLabelText('Auswahl der Karten');
-    expect(screen.queryByLabelText('Lernschritte in der Sitzung')).not.toBeInTheDocument();
-    await user.click(
-      within(screen.getByTestId('settings-mistakes')).getByText('Nicht gewusste Karten'),
-    );
-    const handling = screen.getByLabelText('Wann kommt die Karte wieder?');
+    await screen.findByLabelText('Welche Karten kommen dran?');
+    expect(screen.queryByLabelText('Abstände in der Sitzung')).not.toBeInTheDocument();
+    const handling = screen.getByLabelText('Nicht gewusste Karten wiederholen');
     expect(handling).toHaveAccessibleDescription(/Erst alle Karten einmal/);
     await user.selectOptions(handling, 'learningSteps');
-    const steps = await screen.findByLabelText('Lernschritte in der Sitzung');
+    const steps = await screen.findByLabelText('Abstände in der Sitzung');
     // The explanation follows the choice.
     expect(handling).toHaveAccessibleDescription(/nach festen Zeiten wieder/);
     await user.type(steps, 'abc');
-    expect(await screen.findByText(/Lernschritte bestehen aus Zahl und Einheit/)).toBeVisible();
+    expect(await screen.findByText(/Bitte Zahl und Einheit eingeben/)).toBeVisible();
     await user.clear(steps);
     await user.type(steps, '2m, 1h');
     await waitFor(async () =>
@@ -231,6 +241,63 @@ describe('deck settings', () => {
 });
 
 describe('deck settings edge cases', () => {
+  it('changes a number with the buttons and never goes below the smallest value', async () => {
+    const user = userEvent.setup();
+    const deck = await store.decks.create({ parentId: null, name: 'Eins' });
+    await store.decks.update(deck.id, { overrides: { newPerDay: 3 } });
+    await renderApp(`/decks/${deck.id}?tab=einstellungen`);
+    await user.click(await screen.findByRole('button', { name: 'Neue Karten pro Tag erhöhen' }));
+    await waitFor(async () =>
+      expect((await store.decks.get(deck.id))?.overrides).toEqual({ newPerDay: 8 }),
+    );
+    const less = screen.getByRole('button', { name: 'Neue Karten pro Tag verringern' });
+    await user.click(less);
+    await user.click(less);
+    await waitFor(async () =>
+      expect((await store.decks.get(deck.id))?.overrides).toEqual({ newPerDay: 0 }),
+    );
+  });
+
+  it('starts at 1, not at 0, when a limit is added to an unlimited value', async () => {
+    const user = userEvent.setup();
+    const deck = await store.decks.create({ parentId: null, name: 'Eins' });
+    await renderApp(`/decks/${deck.id}?tab=einstellungen`);
+    const field = 'Wie oft höchstens wiederholen?';
+    expect(await screen.findByRole('button', { name: `${field} verringern` })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: `${field} erhöhen` }));
+    await waitFor(async () =>
+      expect((await store.decks.get(deck.id))?.overrides).toEqual({ maxRetryRounds: 1 }),
+    );
+  });
+
+  it('shows the order of whole runs next to the choice only when it applies there', async () => {
+    const user = userEvent.setup();
+    const deck = await store.decks.create({ parentId: null, name: 'Eins' });
+    await renderApp(`/decks/${deck.id}?tab=einstellungen`);
+    const choice = await screen.findByLabelText('Welche Karten kommen dran?');
+    const order = 'Reihenfolge beim Üben ganzer Stapel';
+    expect(within(screen.getByTestId('settings-expert')).getByLabelText(order)).toBeInTheDocument();
+    await user.selectOptions(choice, 'all');
+    expect(
+      await within(screen.getByTestId('settings-order')).findByLabelText(order),
+    ).toBeInTheDocument();
+  });
+
+  it('picks card types by name and keeps a stored type it does not know', async () => {
+    const user = userEvent.setup();
+    const deck = await store.decks.create({ parentId: null, name: 'Eins' });
+    await store.decks.update(deck.id, {
+      overrides: { selection: 'filter', filter: { cardTypes: ['future-type'] } },
+    });
+    await renderApp(`/decks/${deck.id}?tab=einstellungen`);
+    await user.click(await screen.findByRole('checkbox', { name: 'Lückentext' }));
+    await waitFor(async () =>
+      expect((await store.decks.get(deck.id))?.overrides?.filter).toEqual({
+        cardTypes: ['future-type', 'cloze'],
+      }),
+    );
+  });
+
   it('lets an inherited filter be overridden although no filter is set', async () => {
     const user = userEvent.setup();
     const preset = await store.presets.create({ name: 'F', settings: { selection: 'filter' } });
@@ -274,10 +341,7 @@ describe('presets pages', () => {
     await user.click(screen.getByRole('button', { name: 'Vorlage anlegen' }));
     const link = await screen.findByRole('link', { name: 'Prüfung' });
 
-    await user.selectOptions(
-      screen.getByLabelText('Vorlage für alle Stapel ohne eigene Auswahl'),
-      'Prüfung',
-    );
+    await user.selectOptions(screen.getByLabelText('Standardvorlage'), 'Prüfung');
     await waitFor(async () =>
       expect((await store.settings.getUser()).defaultPresetId).not.toBeNull(),
     );

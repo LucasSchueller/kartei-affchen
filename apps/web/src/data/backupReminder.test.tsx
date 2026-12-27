@@ -109,7 +109,11 @@ describe('backupReminderDue (ADR 0016 section 6)', () => {
 async function renderWith(ui: React.ReactNode, store: KarteiStore) {
   const i18n = await initI18n();
   const root = createRootRoute({ component: () => ui });
-  const daten = createRoute({ getParentRoute: () => root, path: '/daten', component: () => null });
+  const daten = createRoute({
+    getParentRoute: () => root,
+    path: '/einstellungen/sicherung',
+    component: () => null,
+  });
   const router = createRouter({
     routeTree: root.addChildren([daten]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -124,12 +128,12 @@ async function renderWith(ui: React.ReactNode, store: KarteiStore) {
 }
 
 describe('BackupReminder', () => {
-  it('shows the hint with a link to /daten and hides it after a backup', async () => {
+  it('shows the hint with a link to /einstellungen/sicherung and hides it after a backup', async () => {
     const store = createMemoryStore();
     await review(store, new Date(Date.now() - 5 * DAY).toISOString());
     await renderWith(<BackupReminder />, store);
     const link = await screen.findByRole('link', { name: 'Jetzt sichern' });
-    expect(link).toHaveAttribute('href', '/daten');
+    expect(link).toHaveAttribute('href', '/einstellungen/sicherung');
     await store.settings.setLastBackupAt(new Date().toISOString());
     await waitFor(() => expect(screen.queryByTestId('backup-reminder')).toBeNull());
   });

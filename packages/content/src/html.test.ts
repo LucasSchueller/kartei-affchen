@@ -103,6 +103,10 @@ describe('htmlToMarkdown: untrusted input', () => {
     expect(rendered).not.toMatch(/<[a-z]+[^>]*\son\w+=/i);
   });
 
+  it('drops elements Anki hides with display: none, so a hidden answer never shows on the front', () => {
+    expect(md('<div style="font-size: 20px;display:none">Antwort</div>Frage')).toBe('Frage');
+  });
+
   it('counts removed scripts and svg', () => {
     const r = htmlToMarkdown(
       '<script>x</script><iframe></iframe><svg><g/></svg><svg></svg><form></form>',

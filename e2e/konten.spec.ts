@@ -99,6 +99,9 @@ test('accounts: invite, register, sign in, see users, sign out everywhere, delet
     await createDeck(melli.page, 'Lokaler Stapel');
 
     await melli.page.goto('/einstellungen');
+    // A sync request still under way when the session ends is rightly answered with 401.
+    await expect(melli.page.getByRole('button', { name: 'Abmelden' })).toBeVisible();
+    await melli.page.waitForLoadState('networkidle');
     await melli.page.getByRole('button', { name: 'Abmelden' }).click();
     await expect(melli.page.getByRole('link', { name: /^Anmelden/ })).toBeVisible();
 
