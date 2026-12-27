@@ -52,4 +52,22 @@ CREATE INDEX "auth_connector_code_user_id_idx" ON "auth_connector_code" USING bt
 CREATE INDEX "auth_connector_grant_user_id_idx" ON "auth_connector_grant" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "auth_connector_token_grant_id_idx" ON "auth_connector_token" USING btree ("grant_id");--> statement-breakpoint
 CREATE INDEX "connector_proposal_status" ON "connector_proposal" USING btree ("user_id","status","created_at");--> statement-breakpoint
-CREATE POLICY "connector_proposal_owner" ON "connector_proposal" AS PERMISSIVE FOR ALL TO "kartei_app" USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());
+CREATE POLICY "connector_proposal_owner" ON "connector_proposal" AS PERMISSIVE FOR ALL TO "kartei_app" USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());--> statement-breakpoint
+-- Custom part (ADR 0026): decided proposals of all users disappear after `days`. Runs as owner
+-- because row level security hides other users' rows from kartei_app.
+CREATE FUNCTION connector_purge_decided(days integer) RETURNS bigint
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+  AS $$
+DECLARE
+  purged bigint;
+BEGIN
+  IF days IS NULL OR days < 30 THEN
+    RAISE EXCEPTION 'connector_purge_decided: days must be at least 30';
+  END IF;
+  DELETE FROM connector_proposal WHERE decided_at < now() - make_interval(days => days);
+  GET DIAGNOSTICS purged = ROW_COUNT;
+  RETURN purged;
+END
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION connector_purge_decided(integer) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION connector_purge_decided(integer) TO kartei_app;

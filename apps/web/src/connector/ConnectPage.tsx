@@ -12,6 +12,13 @@ import { rightKey } from './RightsText';
 
 /** Consent page (OAuth authorization endpoint): who asks, which rights, yes or no. */
 export function ConnectPage() {
+  const { state } = useAccountContext();
+  const accountId = state.status === 'signedIn' ? state.user.id : null;
+  // Another account starts over: rights and re-authentication belong to the person shown.
+  return <Consent key={accountId ?? ''} accountId={accountId} />;
+}
+
+function Consent({ accountId }: { accountId: string | null }) {
   const { t } = useTranslation();
   const { state, api } = useAccountContext();
   // Read once: approving clears the stored request while the page is still visible.
@@ -21,29 +28,29 @@ export function ConnectPage() {
   const [chosen, setChosen] = useState<readonly Right[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const signedIn = state.status === 'signedIn';
-
   useEffect(() => {
-    if (!signedIn || params === null) return;
+    if (accountId === null || params === null) return;
     let live = true;
-    void Promise.all([api.connector.check(params), api.methods()]).then(([checked, known]) => {
-      if (!live) return;
-      if (known.ok) setMethods(known.data);
-      if (checked.ok) {
-        setRequest(checked.data);
-        setChosen(checked.data.scopes);
-      } else {
-        setMessage(
-          checked.kind === 'http' && (checked.status === 422 || checked.status === 404)
-            ? t('connector.connect.invalid')
-            : failureText(t, checked),
-        );
-      }
-    });
+    void Promise.all([api.connector.check(accountId, params), api.methods()]).then(
+      ([checked, known]) => {
+        if (!live) return;
+        if (known.ok) setMethods(known.data);
+        if (checked.ok) {
+          setRequest(checked.data);
+          setChosen(checked.data.scopes);
+        } else {
+          setMessage(
+            checked.kind === 'http' && (checked.status === 422 || checked.status === 404)
+              ? t('connector.connect.invalid')
+              : failureText(t, checked),
+          );
+        }
+      },
+    );
     return () => {
       live = false;
     };
-  }, [api, params, signedIn, t]);
+  }, [accountId, api, params, t]);
 
   const { run, dialog } = useReauth({
     api,
@@ -56,10 +63,10 @@ export function ConnectPage() {
     navigateTo(url);
   };
   const approve = async () => {
-    if (params === null) return;
+    if (accountId === null || params === null) return;
     setBusy(true);
     setMessage(null);
-    const result = await run(() => api.connector.approve(params, chosen));
+    const result = await run(() => api.connector.approve(accountId, params, chosen));
     if (result.ok) {
       leave(result.data.redirectTo);
       return;

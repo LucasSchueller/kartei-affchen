@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAuth, type AuthService, type Mailer, type PasswordHasher } from '@kartei/auth';
 import { createDb } from '@kartei/db';
+import { SYNC_ACCOUNT_HEADER } from '@kartei/sync-protocol';
 import { createTestDatabase, type TestDatabase } from '@kartei/db/testing';
 import type { Hono } from 'hono';
 import { createApp, type AppEnv } from '../app.js';
@@ -26,6 +27,8 @@ export interface CallOptions {
   origin?: string | null;
   contentType?: string | null;
   userAgent?: string;
+  /** Account the client believes to be signed in (`X-Sync-Account`). */
+  account?: string;
 }
 
 export interface Reply {
@@ -146,6 +149,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
     if (o.cookie) headers.set('cookie', o.cookie);
     if (o.forwardedFor) headers.set('x-forwarded-for', o.forwardedFor);
     headers.set('user-agent', o.userAgent ?? 'vitest');
+    if (o.account) headers.set(SYNC_ACCOUNT_HEADER, o.account);
     peer = o.peer ?? nextPeer();
     const res = await app.request(path, {
       method,

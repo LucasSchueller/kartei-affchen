@@ -7,17 +7,20 @@ import {
 import { type Id, type KarteiStore } from '@kartei/core';
 import { findSibling, type ProposalNote, type ProposalPayload } from './proposal.js';
 
-export type AcceptStore = Pick<KarteiStore, 'decks' | 'notes'>;
+export type AcceptStore = Pick<KarteiStore, 'decks' | 'notes' | 'importWriter'>;
 
 /** Where accepted notes go: an existing deck, or the new one the proposal names. */
 export type AcceptTarget = { deckId: Id } | 'new';
 
 export interface AcceptResult {
-  deckId: Id;
+  /** `null` if nothing was left to add, then no deck is created either. */
+  deckId: Id | null;
   /** Notes that exist now, including those of an earlier, interrupted attempt. */
   added: number;
   /** Notes this app version cannot store (newer card type). */
   skipped: number;
+  /** Notes of an earlier attempt the person has deleted since; they stay deleted. */
+  deleted: number;
 }
 
 /** True if this app version can store and show the note. */
@@ -44,11 +47,21 @@ export async function acceptProposal(
   payload: ProposalPayload,
   o: { target: AcceptTarget; noteIds: ReadonlySet<Id> },
 ): Promise<AcceptResult> {
+  const chosen = payload.notes.filter((n) => o.noteIds.has(n.id));
+  // `notes.get` hides deleted notes, but their ids are taken.
+  const known = await store.importWriter.findNotes({
+    externalIds: [],
+    ids: chosen.map((n) => n.id),
+  });
+  const gone = new Set(known.filter((n) => n.deletedAt !== null).map((n) => n.id));
+  const wanted = chosen.filter((n) => !gone.has(n.id));
+  const deleted = gone.size;
+  if (wanted.length === 0) return { deckId: null, added: 0, skipped: 0, deleted };
+
   const deckId = await ensureDeck(store, payload, o.target);
   let added = 0;
   let skipped = 0;
-  for (const note of payload.notes) {
-    if (!o.noteIds.has(note.id)) continue;
+  for (const note of wanted) {
     const def = registry.get(note.type);
     if (!def || !isUsable(note, registry)) {
       skipped += 1;
@@ -74,7 +87,7 @@ export async function acceptProposal(
     );
     added += 1;
   }
-  return { deckId, added, skipped };
+  return { deckId, added, skipped, deleted };
 }
 
 async function ensureDeck(
@@ -93,6 +106,12 @@ async function ensureDeck(
   // Two proposals for the same new deck share it.
   const sibling = findSibling(decks, parentId, deck.name);
   if (sibling) return sibling.id;
-  const created = await store.decks.create({ id: deck.id, parentId, name: deck.name });
+  // The proposal's id is taken if that deck was created before and deleted since.
+  const taken = (await store.importWriter.findDecks([deck.id])).length > 0;
+  const created = await store.decks.create({
+    ...(taken ? {} : { id: deck.id }),
+    parentId,
+    name: deck.name,
+  });
   return created.id;
 }

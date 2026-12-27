@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { newId, type KarteiStore } from '@kartei/core';
+import { newId, type KarteiStore, type SyncState } from '@kartei/core';
 import { openDexieStore, useIndexedDbGlobals } from '@kartei/storage-dexie';
 import { SYNC_ACCOUNT_HEADER } from '@kartei/sync-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -125,6 +125,7 @@ describe('consent page', () => {
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith('https://claude.ai/cb?c=1');
     });
+    expect(sent('POST /api/connector/authorize')[0]?.account).toBe(mira.id);
     expect(sent('POST /api/connector/authorize')[0]?.body).toEqual({
       params: PARAMS,
       scopes: ['cards:propose'],
@@ -184,7 +185,9 @@ describe('consent page', () => {
   it('has nothing to confirm when opened by hand', async () => {
     const { fetchFn, sent } = fakeServer({});
     await renderAt('/verbinden', fetchFn);
-    expect(await screen.findByText(/nichts zu bestätigen/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/nichts zu bestätigen/)).toBeInTheDocument();
+    });
     expect(sent('POST /api/connector/authorize/check')).toHaveLength(0);
   });
 
@@ -357,6 +360,70 @@ describe('proposals', () => {
     expect(sent(DECIDE)[0]?.body).toEqual({ status: 'rejected', acceptedCount: 0 });
     expect(await allNotes()).toHaveLength(0);
     expect(await store.decks.list()).toHaveLength(0);
+  });
+
+  it('shows the decision of another device instead of the own one', async () => {
+    let decided = false;
+    const { fetchFn } = fakeServer(
+      routes({
+        [DETAIL]: () => json(200, { ...summary, status: decided ? 'accepted' : 'open', payload }),
+        [DECIDE]: () => {
+          decided = true;
+          return json(409, { error: 'already_decided' });
+        },
+      }),
+    );
+    await renderAt(`/vorschlaege/${ID}`, fetchFn);
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorschlag ablehnen' }));
+    expect(await screen.findByText('Diesen Vorschlag hast du angenommen.')).toBeInTheDocument();
+  });
+
+  it('reports a changed account instead of a decision', async () => {
+    const { fetchFn } = fakeServer(
+      routes({ [DECIDE]: () => json(409, { error: 'accountMismatch' }) }),
+    );
+    await renderAt(`/vorschlaege/${ID}`, fetchFn);
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorschlag ablehnen' }));
+    expect(await screen.findByText(/inzwischen ein anderes Konto/)).toBeInTheDocument();
+    expect(screen.queryByText('Diesen Vorschlag hast du abgelehnt.')).not.toBeInTheDocument();
+  });
+
+  it('puts nothing into the data of another account', async () => {
+    const { fetchFn, sent } = fakeServer(routes({ [DECIDE]: () => json(204) }));
+    vi.spyOn(store.sync, 'getState').mockResolvedValue({ accountId: 'u2' } as SyncState);
+    await renderAt(`/vorschlaege/${ID}`, fetchFn);
+    await userEvent.click(await screen.findByRole('button', { name: '2 Notizen übernehmen' }));
+    expect((await screen.findAllByText(/Daten eines anderen Kontos/)).length).toBeGreaterThan(0);
+    expect(await store.decks.list()).toHaveLength(0);
+    expect(sent(DECIDE)).toHaveLength(0);
+  });
+
+  it('clears the page when another account takes over', async () => {
+    let user = mira;
+    const { fetchFn } = fakeServer({
+      ...routes(),
+      'GET /api/auth/me': () => json(200, { user, server }),
+      [DETAIL]: () =>
+        user === mira ? json(200, { ...summary, payload }) : json(404, { error: 'not_found' }),
+    });
+    await renderAt(`/vorschlaege/${ID}`, fetchFn);
+    expect(await screen.findByText('Palstek')).toBeInTheDocument();
+    user = { ...mira, id: 'u2', email: 'anna@example.test', name: 'Anna' };
+    window.dispatchEvent(new Event('online'));
+    expect(await screen.findByText('Diesen Vorschlag gibt es nicht mehr.')).toBeInTheDocument();
+    expect(screen.queryByText('Palstek')).not.toBeInTheDocument();
+  });
+
+  it('can be accepted again after a card was deleted, without bringing it back', async () => {
+    const { fetchFn } = fakeServer(routes());
+    await renderAt(`/vorschlaege/${ID}`, fetchFn);
+    await userEvent.click(await screen.findByRole('button', { name: '2 Notizen übernehmen' }));
+    await screen.findByText(/auf diesem Gerät gespeichert/);
+    await store.decks.softDelete(deckId);
+    const other = await store.decks.create({ parentId: null, name: 'Segeln' });
+    await userEvent.click(screen.getByRole('button', { name: '2 Notizen übernehmen' }));
+    expect(await screen.findByText(/2 hattest du schon gelöscht/)).toBeInTheDocument();
+    expect(await store.notes.listByDecks([other.id])).toHaveLength(0);
   });
 
   it('names cards it cannot read instead of losing them silently', async () => {

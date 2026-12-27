@@ -22,6 +22,7 @@ const KNOWN = new Set([
   'LAST_METHOD',
   'password_set',
   'not_found',
+  'accountMismatch',
 ]);
 
 /** Better Auth's passkey codes that all mean "the passkey ceremony did not work". */

@@ -1107,7 +1107,6 @@ export function createAuth(o: AuthOptions): AuthService {
       return guarded(async () => {
         const me = await currentSession(meta);
         if (!me) return fail(401, 'unauthorized');
-        await connector.disconnectAll(me.user.id);
         if (!includeCurrent) {
           await db
             .delete(schema.authSession)
@@ -1117,11 +1116,14 @@ export function createAuth(o: AuthOptions): AuthService {
                 ne(schema.authSession.id, me.sessionId),
               ),
             );
+          // After the sessions, so none of them can approve a new connection in between.
+          await connector.disconnectAll(me.user.id);
           return ok(null, me.setCookie);
         }
         // Sign out first so the response clears the cookie, then drop whatever is left.
         const res = await auth.api.signOut({ headers: toHeaders(meta), returnHeaders: true });
         await db.delete(schema.authSession).where(eq(schema.authSession.userId, me.user.id));
+        await connector.disconnectAll(me.user.id);
         return ok(null, res.headers.getSetCookie());
       });
     },

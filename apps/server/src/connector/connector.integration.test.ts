@@ -5,7 +5,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { BASE, createHarness, PASSWORD, type Harness } from '../auth/harness.testing.js';
 import { createServerLogger } from '../logging.js';
-import { MAX_OPEN_PROPOSALS } from './proposals.js';
+import { MAX_OPEN_PROPOSALS, purgeDecidedProposals } from './proposals.js';
 import { connectorRoutes } from './routes.js';
 
 const CLIENT = CONNECTOR_CLIENTS[0]!;
@@ -57,9 +57,11 @@ const authorizeParams = (challenge: string, more: Record<string, string | undefi
 });
 
 async function consent(cookie: string, scopes = ALL) {
+  const me = await h.call('GET', '/api/auth/me', { cookie });
   const { verifier, challenge } = pkce();
   const res = await h.call('POST', '/api/connector/authorize', {
     cookie,
+    account: (me.json['user'] as { id: string }).id,
     body: { params: authorizeParams(challenge), scopes },
   });
   expect(res.status, res.text).toBe(200);
@@ -219,6 +221,7 @@ describe('consent', () => {
   const check = (more: Record<string, string | undefined>) =>
     h.call('POST', '/api/connector/authorize/check', {
       cookie: alice.cookie,
+      account: alice.id,
       body: authorizeParams(pkce().challenge, more),
     });
 
@@ -272,8 +275,16 @@ describe('consent', () => {
     const foreign = { cookie: alice.cookie, body, origin: 'https://evil.example' };
     expect((await h.call('POST', path, foreign)).status).toBe(403);
     h.clock.offsetMs = 11 * 60_000;
-    const old = await h.call('POST', path, { cookie: alice.cookie, body });
+    const old = await h.call('POST', path, { cookie: alice.cookie, account: alice.id, body });
     expect(old).toMatchObject({ status: 403, json: { error: 'REAUTH_REQUIRED' } });
+  });
+
+  it('connects only the account the page shows, not whoever owns the cookie by now', async () => {
+    const body = { params: authorizeParams(pkce().challenge), scopes: ALL };
+    const path = '/api/connector/authorize';
+    const switched = await h.call('POST', path, { cookie: bob.cookie, account: alice.id, body });
+    expect(switched).toMatchObject({ status: 409, json: { error: 'accountMismatch' } });
+    expect((await h.call('POST', path, { cookie: bob.cookie, body })).status).toBe(400);
   });
 
   it('returns code, state and issuer to Claude and nothing else', async () => {
@@ -646,6 +657,7 @@ describe('tools', () => {
       `UPDATE connector_proposal SET decided_at = now() - interval '31 days' WHERE id = $1`,
       [id],
     );
+    await purgeDecidedProposals(h.runtime.db);
     expect((await tool(both, 'list_proposals')).json).toEqual({ proposals: [] });
   });
 
@@ -674,7 +686,58 @@ describe('tools', () => {
 });
 
 // Last: the jump in time also ends the sessions of the other tests.
+describe('fair use', () => {
+  it('refuses several calls in one request', async () => {
+    const { access } = await connect(alice.cookie);
+    const one = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_decks' } };
+    const res = await rawMcp(access, {}, JSON.stringify([one, { ...one, id: 2 }]));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'batch_not_supported' });
+  });
+
+  it('keeps the app responsive while one connection floods the tools', async () => {
+    const { access } = await connect(alice.cookie);
+    const call = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'study_overview', arguments: {} },
+    });
+    const flood = Array.from({ length: 40 }, async () => (await rawMcp(access, {}, call)).text());
+    const me = await h.call('GET', '/api/connector/connections', { cookie: bob.cookie });
+    expect(me.status).toBe(200);
+    const answers = await Promise.all(flood);
+    const refused = answers.filter((a) => a.includes('Too many calls at the same time'));
+    // One runs, five wait; the exact rest depends on how fast they finish.
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.length).toBeLessThan(40);
+    expect((await tool(access, 'list_decks')).isError).toBe(false);
+  });
+});
+
 describe('cleaning up', () => {
+  it('removes decided proposals after 30 days for everybody, open ones never', async () => {
+    const ids = [randomUUID(), randomUUID(), randomUUID()];
+    const rows = [
+      [alice.id, ids[0], 'accepted', '31 days'],
+      [bob.id, ids[1], 'rejected', '29 days'],
+      [bob.id, ids[2], 'open', null],
+    ];
+    for (const [user, id, status, age] of rows) {
+      await h.owner.pool.query(
+        `INSERT INTO connector_proposal (user_id, id, title, payload, note_count, status, decided_at)
+         VALUES ($1, $2, 't', '{}', 1, $3, now() - $4::interval)`,
+        [user, id, status, age],
+      );
+    }
+    await purgeDecidedProposals(h.runtime.db);
+    const left = await h.owner.pool.query<{ id: string }>(
+      'SELECT id FROM connector_proposal WHERE id = ANY($1)',
+      [ids],
+    );
+    expect(left.rows.map((r) => r.id).sort()).toEqual([ids[1], ids[2]].sort());
+  });
+
   it('keeps at most ten connections and cleans up dead ones', async () => {
     const user = await h.newAccount('many@example.org');
     for (let i = 0; i < 12; i += 1) await connect(user.cookie);

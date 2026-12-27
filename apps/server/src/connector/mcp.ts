@@ -21,6 +21,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { errorFields, isUnstorableText } from '../errors.js';
 import { TOOL_TITLES } from './de.js';
+import { createGate, type Gate } from './gate.js';
 import { addProposal, listProposals, MAX_OPEN_PROPOSALS } from './proposals.js';
 import {
   countNotes,
@@ -68,7 +69,11 @@ const UNKNOWN_DECK = failure('No such deck. Call list_decks for valid ids.');
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 
 /** The tools a connection may use; what it has no right to is not even listed (ADR 0026). */
-function createServer(deps: McpDeps, identity: Pick<ConnectorIdentity, 'userId' | 'scopes'>) {
+function createServer(
+  deps: McpDeps,
+  gate: Gate,
+  identity: Pick<ConnectorIdentity, 'userId' | 'scopes'>,
+) {
   const { db, log } = deps;
   const now = deps.now ?? (() => new Date());
   const registry = createRegistry(builtinCardTypes());
@@ -81,10 +86,13 @@ function createServer(deps: McpDeps, identity: Pick<ConnectorIdentity, 'userId' 
   /** Runs a tool as the user; unexpected errors reach the log by type only, never the model. */
   const run = async (tool: string, fn: (tx: Tx) => Promise<CallToolResult>) => {
     try {
-      return await withUser(db, identity.userId, async (tx) => {
-        await tx.execute(sql`SELECT set_config('statement_timeout', ${STATEMENT_TIMEOUT}, true)`);
-        return fn(tx);
-      });
+      const res = await gate.run(identity.userId, () =>
+        withUser(db, identity.userId, async (tx) => {
+          await tx.execute(sql`SELECT set_config('statement_timeout', ${STATEMENT_TIMEOUT}, true)`);
+          return fn(tx);
+        }),
+      );
+      return res ?? failure('Too many calls at the same time. Call the tools one after another.');
     } catch (err) {
       if (isUnstorableText(err))
         return failure('The text contains characters that cannot be stored.');
@@ -310,11 +318,13 @@ export function createConnectorMcp(deps: McpDeps, maxBytes: number): McpHttpHand
     // Messages may quote what the client sent.
     deps.log.warn('connector.protocol_error', { name: err.name });
   };
+  // Three of the ten database connections at most, the app itself keeps the rest.
+  const gate = createGate({ total: 3, waitingPerKey: 5, waitMs: 8000 });
   return createMcpHandler(
     ({ authInfo }) => {
       const extra = authInfo?.extra as Pick<ConnectorIdentity, 'userId' | 'scopes'> | undefined;
       if (!extra) throw new Error('connector: request without identity');
-      return createServer(deps, extra);
+      return createServer(deps, gate, extra);
     },
     {
       // Tools depend only on the token, there is nothing to subscribe to.

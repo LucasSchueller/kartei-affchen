@@ -1,7 +1,7 @@
 import type { ProposalPayload } from '@kartei/connector';
 import type { Id } from '@kartei/core';
-import { schema, type Tx } from '@kartei/db';
-import { and, asc, count, desc, eq, lt, sql } from 'drizzle-orm';
+import { schema, type Db, type Tx } from '@kartei/db';
+import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
 
 /** Undecided proposals a user can have; more would only pile up. */
 export const MAX_OPEN_PROPOSALS = 50;
@@ -42,11 +42,16 @@ const summary = (r: Row): ProposalSummary => ({
   decidedAt: r.decidedAt?.toISOString() ?? null,
 });
 
-/** All functions run inside `withUser`; row level security keeps users apart. */
+/** Maintenance job over all users; returns how many proposals went. */
+export async function purgeDecidedProposals(db: Db): Promise<number> {
+  const r = await db.execute<{ n: string }>(
+    sql`SELECT connector_purge_decided(${KEEP_DECIDED_DAYS}) AS n`,
+  );
+  return Number(r.rows[0]?.n ?? 0);
+}
+
+/** The functions below run inside `withUser`; row level security keeps users apart. */
 export async function listProposals(tx: Tx): Promise<ProposalSummary[]> {
-  await tx
-    .delete(table)
-    .where(lt(table.decidedAt, sql`now() - make_interval(days => ${KEEP_DECIDED_DAYS})`));
   const rows = await tx
     .select(columns)
     .from(table)

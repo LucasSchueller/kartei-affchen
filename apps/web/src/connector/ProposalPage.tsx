@@ -6,6 +6,7 @@ import {
   findSibling,
   isUsable,
   ProposalPayloadSchema,
+  type AcceptResult,
   type AcceptTarget,
   type ProposalNote,
   type ProposalPayload,
@@ -34,10 +35,22 @@ const NO_DECKS: readonly Deck[] = [];
 
 /** One proposal of Claude: look through the cards, choose, accept or reject. */
 export function ProposalPage() {
-  const { t } = useTranslation();
   const { proposalId } = useParams({ from: '/vorschlaege/$proposalId' });
-  const { state, api } = useAccountContext();
+  const { state } = useAccountContext();
   const accountId = state.status === 'signedIn' ? state.user.id : null;
+  // Nothing of one account or proposal may stay on screen for the next.
+  return (
+    <ProposalView
+      key={`${accountId ?? ''}/${proposalId}`}
+      accountId={accountId}
+      proposalId={proposalId}
+    />
+  );
+}
+
+function ProposalView({ accountId, proposalId }: { accountId: Id | null; proposalId: string }) {
+  const { t } = useTranslation();
+  const { state, api } = useAccountContext();
   const [proposal, setProposal] = useState<Loaded | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -110,7 +123,7 @@ function Review({ proposal, accountId }: { proposal: Loaded; accountId: Id }) {
   const [excluded, setExcluded] = useState<ReadonlySet<Id>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
   const [status, setStatus] = useState(proposal.status);
-  const [done, setDone] = useState<{ deckId: Id; added: number } | null>(null);
+  const [done, setDone] = useState<AcceptResult | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   // Suggested deck, unless it is gone or a deck of that name exists by now.
@@ -133,46 +146,51 @@ function Review({ proposal, accountId }: { proposal: Loaded; accountId: Id }) {
   // The cards would land in the data of another account on this device.
   const mismatch = view?.status === 'accountMismatch';
 
-  /** The first decision counts; a second one is no error for the person. */
-  const report = (result: ApiResult<null>, decision: 'accepted' | 'rejected'): boolean => {
-    if (result.ok || (result.kind === 'http' && result.status === 409)) {
+  /** Tells the server; if another device was faster, its decision is the one to show. */
+  const decide = async (
+    decision: 'accepted' | 'rejected',
+    acceptedCount: number,
+  ): Promise<Failure | null> => {
+    const result = await api.connector.decide(accountId, proposal.id, {
+      status: decision,
+      acceptedCount,
+    });
+    if (result.ok) {
       setStatus(decision);
-      return true;
+      return null;
     }
-    return failed(result);
-  };
-  const failed = (result: Failure): false => {
-    setNotice(failureText(t, result));
-    return false;
+    if (result.kind !== 'http' || result.error !== 'already_decided') return result;
+    const current = await api.connector.proposal(accountId, proposal.id);
+    if (!current.ok) return current;
+    setStatus(current.data.status);
+    return null;
   };
 
   const accept = () =>
     runOnce(async () => {
       if (target === null) return;
       setNotice(null);
+      // The live status above changes with every sync cycle; the stored owner does not.
+      const owner = (await store.sync.getState())?.accountId;
+      if (owner !== undefined && owner !== accountId) {
+        setNotice(t('connector.proposal.mismatch'));
+        return;
+      }
       const res = await acceptProposal(store, cardTypeRegistry, payload, {
         target,
         noteIds: new Set(chosen.map((n) => n.id)),
       });
       setDone(res);
       void requestPersistenceOnce();
-      const told = await api.connector.decide(accountId, proposal.id, {
-        status: 'accepted',
-        acceptedCount: res.added,
-      });
+      const failure = await decide('accepted', res.added);
       // The cards are safe on this device; telling the server can be repeated without harm.
-      if (!report(told, 'accepted')) setNotice(t('connector.proposal.addedNotTold'));
+      if (failure) setNotice(t('connector.proposal.addedNotTold'));
     });
   const reject = () =>
     runOnce(async () => {
       setNotice(null);
-      report(
-        await api.connector.decide(accountId, proposal.id, {
-          status: 'rejected',
-          acceptedCount: 0,
-        }),
-        'rejected',
-      );
+      const failure = await decide('rejected', 0);
+      if (failure) setNotice(failureText(t, failure));
     });
 
   const toggle = (id: Id, on: boolean) => {
@@ -191,14 +209,19 @@ function Review({ proposal, accountId }: { proposal: Loaded; accountId: Id }) {
       </div>
       {done && (
         <div role="status" className="ka-notice flex flex-wrap items-center justify-between gap-2">
-          <span>{t('connector.proposal.added', { count: done.added })}</span>
-          <Link
-            to="/decks/$deckId"
-            params={{ deckId: done.deckId }}
-            className="ka-btn ka-btn--secondary ka-btn--compact"
-          >
-            {t('connector.proposal.toDeck')}
-          </Link>
+          <span>
+            {t('connector.proposal.added', { count: done.added })}
+            {done.deleted > 0 && ` ${t('connector.proposal.deleted', { count: done.deleted })}`}
+          </span>
+          {done.deckId !== null && (
+            <Link
+              to="/decks/$deckId"
+              params={{ deckId: done.deckId }}
+              className="ka-btn ka-btn--secondary ka-btn--compact"
+            >
+              {t('connector.proposal.toDeck')}
+            </Link>
+          )}
         </div>
       )}
       {!open && !done && (

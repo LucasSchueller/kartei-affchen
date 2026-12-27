@@ -147,13 +147,13 @@ describe('accepting', () => {
     const [first] = payload.notes;
     const noteIds = new Set([first!.id]);
     const res = await acceptProposal(s, registry, payload, { target: 'new', noteIds });
-    expect(res).toEqual({ deckId: payload.deck!.id, added: 1, skipped: 0 });
+    expect(res).toEqual({ deckId: payload.deck!.id, added: 1, skipped: 0, deleted: 0 });
     const again = await acceptProposal(s, registry, payload, {
       target: 'new',
       noteIds: new Set(payload.notes.map((n) => n.id)),
     });
     expect(again.added).toBe(2);
-    const notes = await s.notes.listByDecks([res.deckId]);
+    const notes = await s.notes.listByDecks([res.deckId!]);
     expect(notes).toHaveLength(2);
     const cards = await s.cards.listByNotes(notes.map((n) => n.id));
     expect(cards).toHaveLength(3);
@@ -166,7 +166,7 @@ describe('accepting', () => {
     const payload = payloadOf({ title: 'T', new_deck_name: 'New', cards: [one.basic] });
     const noteIds = new Set(payload.notes.map((n) => n.id));
     const { deckId } = await acceptProposal(s, registry, payload, { target: 'new', noteIds });
-    const [note] = await s.notes.listByDecks([deckId]);
+    const [note] = await s.notes.listByDecks([deckId: deckId!]);
     const [card] = await s.cards.listByNotes([note!.id]);
     const learned = { ...card!.schedule, state: 2, stability: 30, reps: 4 };
     await s.cards.setSchedule(card!.id, learned);
@@ -192,7 +192,7 @@ describe('accepting', () => {
     const ra = await acceptProposal(s, registry, a, all(a));
     const rb = await acceptProposal(s, registry, b, all(b));
     expect(rb.deckId).toBe(ra.deckId);
-    expect((await s.decks.get(ra.deckId))?.parentId).toBeNull();
+    expect((await s.decks.get(ra.deckId!))?.parentId).toBeNull();
   });
 
   it('skips notes of a card type this app version does not know', async () => {
@@ -206,6 +206,37 @@ describe('accepting', () => {
       noteIds: new Set(payload.notes.map((n) => n.id)),
     });
     expect(res).toMatchObject({ added: 0, skipped: 2 });
+  });
+
+  it('leaves notes deleted since an earlier attempt deleted and still adds the rest', async () => {
+    const s = store();
+    const payload = payloadOf({ title: 'T', new_deck_name: 'New', cards: [one.basic, one.cloze] });
+    const [first, second] = payload.notes.map((n) => n.id);
+    await acceptProposal(s, registry, payload, { target: 'new', noteIds: new Set([first!]) });
+    await s.notes.softDelete(first!);
+    const both = { target: 'new' as const, noteIds: new Set([first!, second!]) };
+    expect(await acceptProposal(s, registry, payload, both)).toMatchObject({
+      added: 1,
+      deleted: 1,
+    });
+    expect(await s.notes.get(first!)).toBeUndefined();
+    expect(await s.notes.get(second!)).toBeDefined();
+  });
+
+  it('makes a new deck if the first one was deleted, but none without notes to add', async () => {
+    const s = store();
+    const payload = payloadOf({ title: 'T', new_deck_name: 'New', cards: [one.basic, one.cloze] });
+    const [first, second] = payload.notes.map((n) => n.id);
+    const accept = (id: string) =>
+      acceptProposal(s, registry, payload, { target: 'new', noteIds: new Set([id]) });
+    const { deckId } = await accept(first!);
+    await s.decks.softDelete(deckId!);
+    expect(await accept(first!)).toEqual({ deckId: null, added: 0, skipped: 0, deleted: 1 });
+    expect(await s.decks.list()).toHaveLength(0);
+    const again = await accept(second!);
+    expect(again.added).toBe(1);
+    expect(again.deckId).not.toBe(deckId);
+    expect(await s.decks.get(again.deckId!)).toMatchObject({ name: 'New' });
   });
 });
 

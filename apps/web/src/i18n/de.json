@@ -1144,7 +1144,8 @@
         "state_mismatch": "Die Anmeldung bei Google ist abgelaufen. Bitte starte sie noch einmal.",
         "please_restart_the_process": "Die Anmeldung bei Google ist abgelaufen. Bitte starte sie noch einmal.",
         "unknown": "Die Anmeldung mit Google hat nicht geklappt. Bitte versuche es noch einmal."
-      }
+      },
+      "accountMismatch": "In diesem Browser ist inzwischen ein anderes Konto angemeldet. Lade die Seite neu."
     },
     "manage": "Konto verwalten",
     "manageHint": "Name, Passwort, angemeldete Geräte, Konto löschen",
@@ -2475,7 +2476,9 @@
       "already": {
         "accepted": "Diesen Vorschlag hast du angenommen.",
         "rejected": "Diesen Vorschlag hast du abgelehnt."
-      }
+      },
+      "deleted_one": "{{count}} hattest du schon gelöscht, sie bleibt gelöscht.",
+      "deleted_other": "{{count}} hattest du schon gelöscht, sie bleiben gelöscht."
     }
   }
 }

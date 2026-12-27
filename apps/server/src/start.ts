@@ -11,6 +11,7 @@ import { legalRoutes } from './legal.js';
 import { migrationLogger, silentLogger } from './logging.js';
 import { cleanupUnusedMedia, expireStaleUploads } from './media/cleanup.js';
 import { createMediaRoutes, mediaLimits } from './media/routes.js';
+import { purgeDecidedProposals } from './connector/proposals.js';
 import { startMaintenance } from './maintenance.js';
 import { createSyncService } from './sync/service.js';
 import { syncRoutes } from './sync/routes.js';
@@ -141,6 +142,7 @@ export async function startServer(
         : startMaintenance(auth, log.child({ scope: 'auth' }), {
             tasks: [
               { name: 'sync.purge_deleted', run: () => sync.purgeDeleted(TOMBSTONE_DAYS) },
+              { name: 'connector.purge_decided', run: () => purgeDecidedProposals(db) },
               { name: 'media.expire_uploads', run: () => expireStaleUploads(db, config.mediaDir) },
               {
                 name: 'media.cleanup_unused',

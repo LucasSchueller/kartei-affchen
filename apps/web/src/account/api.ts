@@ -83,6 +83,8 @@ export interface AdminUserView {
 export type LegalPage = 'impressum' | 'datenschutz';
 
 export type AuthErrorCode =
+  | 'accountMismatch'
+  | 'already_decided'
   | 'unauthorized'
   | 'forbidden'
   | 'csrf'

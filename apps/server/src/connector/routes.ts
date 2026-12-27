@@ -128,6 +128,7 @@ export function connectorRoutes(auth: AuthService, o: ConnectorRoutesOptions): H
     return c.json({ error: 'rate_limited', retryAfterSeconds: seconds }, 429);
   };
 
+  app.use('/mcp', jsonBodyLimit(MCP_BODY_LIMIT));
   app.all('/mcp', async (c) => {
     c.header('Cache-Control', 'no-store');
     // Claude calls from its servers, without `Origin`. A foreign web page has no business here
@@ -150,7 +151,15 @@ export function connectorRoutes(auth: AuthService, o: ConnectorRoutesOptions): H
     }
     const hit = await auth.limiter.hit(RULES.connectorUser, identity.userId);
     if (!hit.allowed) return tooMany(c, hit.retryAfterSeconds);
-    const res = await mcp.fetch(c.req.raw, {
+    // Older protocol versions allow a list of calls in one request. Claude does not send them, and
+    // they would pass the limit above as a single request.
+    let request = c.req.raw;
+    if (c.req.method === 'POST') {
+      const body = await c.req.text();
+      if (body.trimStart().startsWith('[')) return c.json({ error: 'batch_not_supported' }, 400);
+      request = new Request(request.url, { method: 'POST', headers: request.headers, body });
+    }
+    const res = await mcp.fetch(request, {
       authInfo: {
         // The tools never need the token, so it stays out of their reach.
         token: '',
@@ -183,6 +192,9 @@ export function connectorRoutes(auth: AuthService, o: ConnectorRoutesOptions): H
     return gone ? noContent(c) : c.json({ error: 'not_found' }, 404);
   });
 
+  // The consent page names an account; the cookie may belong to another one by now.
+  app.use('/api/connector/authorize', requireAccountHeader());
+  app.use('/api/connector/authorize/*', requireAccountHeader());
   app.post('/api/connector/authorize/check', async (c) => {
     const params = await parse(c, paramsSchema);
     if (!params) return invalid(c);

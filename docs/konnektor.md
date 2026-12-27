@@ -43,7 +43,7 @@ Ist der Konnektor aus (`CONNECTOR_ENABLED=false`) oder sind Konten aus, antworte
 | `GET /proposals`, `GET /proposals/:id` | Liste und einzelner Vorschlag mit `payload` |
 | `POST /proposals/:id/decision` | `{ status: 'accepted' \| 'rejected', acceptedCount }`, 204, 409 wenn schon entschieden |
 
-Die Vorschlagsrouten verlangen den Header `X-Sync-Account` mit der Konto-ID, damit Karten nie in den Daten eines anderen Kontos auf demselben Gerät landen.
+Die Zustimmung (`/authorize*`) und die Vorschlagsrouten verlangen den Header `X-Sync-Account` mit der Konto-ID, damit nach einem Kontowechsel in einem anderen Tab weder das falsche Konto verbunden wird noch Karten in fremden Daten landen (sonst 409 `accountMismatch`).
 
 ### Format eines Vorschlags
 

@@ -57,6 +57,7 @@ Aus dem Token folgt genau ein Nutzer. Alle Lese- und Schreibzugriffe laufen übe
 | --- | --- |
 | MCP-Anfragen je Nutzer | 120 in 1 min |
 | Aufrufe der App-Seiten je Nutzer | 120 in 1 min |
+| gleichzeitige Werkzeugaufrufe | 1 je Nutzer, 3 insgesamt, 5 warten je Nutzer |
 | ungültige Tokens je IP | 60 in 1 min |
 | Token-Endpunkt je IP | 300 in 1 min |
 | Vorschläge je Nutzer | 30 in 1 h |
@@ -65,11 +66,13 @@ Aus dem Token folgt genau ein Nutzer. Alle Lese- und Schreibzugriffe laufen übe
 | Anfragegröße | 1 MB |
 | Karten je Leseantwort | 50, lange Felder gekürzt |
 
-Die Grenzen je IP sind weit, weil alle Nutzer von Claude über dieselben Adressen kommen. Entschiedene Vorschläge verschwinden nach 30 Tagen.
+Die Grenzen je IP sind weit, weil alle Nutzer von Claude über dieselben Adressen kommen. Entschiedene Vorschläge löscht der Wartungslauf nach 30 Tagen (`connector_purge_decided`).
+
+Die Grenze für gleichzeitige Aufrufe schützt Speicher und Datenbankverbindungen, weil ein Aufruf bis zu 60.000 Protokolle liest. Gebündelte Aufrufe (JSON-RPC-Batches älterer Fassungen) lehnt `/mcp` mit 400 ab, sonst zählten sie als eine Anfrage.
 
 ### 6 · Protokoll
 
-Offizielles SDK `@modelcontextprotocol/server` (v2) über Streamable HTTP unter `/mcp`, zustandslos. Es bedient die Fassung 2026-07-28 und die älteren mit `initialize`. Jede Anfrage bekommt genau eine Antwort (JSON oder, bei älteren Fassungen, ein einzelnes SSE-Ereignis) und wird danach geschlossen, es gibt keine langen Verbindungen. `/mcp` liest keine Cookies, damit entfällt CSRF. Eine fremde `Origin` wird abgelehnt.
+Offizielles SDK `@modelcontextprotocol/server` (v2) über Streamable HTTP unter `/mcp`, zustandslos. Es bedient die Fassung 2026-07-28 und die älteren mit `initialize`. Jede Anfrage bekommt genau eine Antwort (JSON oder, bei älteren Fassungen, ein einzelnes SSE-Ereignis) und wird danach geschlossen, es gibt keine langen Verbindungen. `/mcp` liest keine Cookies, damit entfällt CSRF. Eine fremde `Origin` wird abgelehnt. Die deutschen Namen der Werkzeuge stehen in `de.ts` auf dem Server, weil Claude sie anzeigt und der Server keinen i18n-Katalog hat.
 
 ### 7 · Schalter
 

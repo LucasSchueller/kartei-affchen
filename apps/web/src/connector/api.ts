@@ -45,8 +45,9 @@ export interface ConnectorApi {
   connections(): Promise<ApiResult<{ url: string; connections: ConnectionView[] }>>;
   disconnect(id: string): Promise<ApiResult<null>>;
   /** Checks the request Claude sent the person with. */
-  check(params: ConnectParams): Promise<ApiResult<ConnectRequestView>>;
+  check(accountId: string, params: ConnectParams): Promise<ApiResult<ConnectRequestView>>;
   approve(
+    accountId: string,
     params: ConnectParams,
     scopes: readonly Right[],
   ): Promise<ApiResult<{ redirectTo: string }>>;
@@ -66,15 +67,24 @@ export interface ConnectorApi {
 const BASE = '/api/connector';
 
 export function createConnectorApi(call: ApiCall): ConnectorApi {
-  // Proposals end up in the local database, so the server checks which account the tab means.
+  // The cookie may switch to another account while a tab is open, so the server compares.
   const account = (id: string) => ({ headers: { [SYNC_ACCOUNT_HEADER]: id } });
   const proposal = (id: string) => `${BASE}/proposals/${encodeURIComponent(id)}`;
   return {
     connections: () => call('GET', `${BASE}/connections`, { expectJson: true }),
     disconnect: (id) => call('DELETE', `${BASE}/connections/${encodeURIComponent(id)}`),
-    check: (params) => call('POST', `${BASE}/authorize/check`, { body: params, expectJson: true }),
-    approve: (params, scopes) =>
-      call('POST', `${BASE}/authorize`, { body: { params, scopes }, expectJson: true }),
+    check: (accountId, params) =>
+      call('POST', `${BASE}/authorize/check`, {
+        body: params,
+        expectJson: true,
+        ...account(accountId),
+      }),
+    approve: (accountId, params, scopes) =>
+      call('POST', `${BASE}/authorize`, {
+        body: { params, scopes },
+        expectJson: true,
+        ...account(accountId),
+      }),
     proposals: (accountId) =>
       call('GET', `${BASE}/proposals`, { expectJson: true, ...account(accountId) }),
     proposal: (accountId, id) =>
