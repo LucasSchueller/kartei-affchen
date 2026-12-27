@@ -19,9 +19,9 @@
     "persisted": "Geschützt",
     "persistedHint": "Der Browser löscht deine Karten nicht von allein.",
     "denied": "Nicht geschützt",
-    "deniedHint": "Der Browser darf Daten bei Platzmangel löschen. Installiere die App und lege ein Backup an.",
+    "deniedHint": "Der Browser darf deine Karten bei Platzmangel löschen. Füge die App zum Startbildschirm hinzu und sichere regelmäßig.",
     "unsupported": "Nicht verfügbar",
-    "unsupportedHint": "Dieser Browser kann den Speicher nicht schützen.",
+    "unsupportedHint": "Dieser Browser kann den Speicher nicht schützen. Sichere deshalb regelmäßig.",
     "ask": "Schutz anfragen"
   },
   "common": {
@@ -137,20 +137,10 @@
     "error": "Die Änderung konnte nicht gespeichert werden.",
     "name": "Name",
     "color": "Farbe",
-    "colorHex": "Eigene Farbe (Hex)",
-    "colorHexPlaceholder": "#rrggbb",
-    "colorInvalid": "Bitte einen Hex-Wert wie #1d4ed8 eingeben.",
     "noColor": "Keine Farbe",
     "icon": "Symbol",
     "level": "Ebene {{level}}",
     "drag": "{{name}} verschieben",
-    "moveUp": "{{name}} nach oben",
-    "moveDown": "{{name}} nach unten",
-    "outdent": "{{name}} ausrücken",
-    "indent": "{{name}} einrücken",
-    "addChild": "Unterstapel zu {{name}} anlegen",
-    "edit": "{{name}} bearbeiten",
-    "delete": "{{name}} löschen",
     "deleteTitle": "„{{name}}“ löschen?",
     "deleteBody": "Der Stapel, seine Unterstapel und alle Karten darin werden gelöscht.",
     "deleteConfirm": "Löschen",
@@ -164,7 +154,7 @@
     },
     "archive": {
       "action": "Stapel archivieren",
-      "hint": "Der Stapel und seine Unterstapel werden ausgeblendet und nicht mehr abgefragt. Nichts wird gelöscht.",
+      "hint": "Ausblenden und nicht mehr abfragen. Nichts geht verloren.",
       "section": "Archiviert ({{count}})",
       "restore": "Hervorholen",
       "restoreNamed": "{{name}} hervorholen"
@@ -178,7 +168,20 @@
     "tabs": "Ansicht des Stapels",
     "tabCards": "Karten",
     "tabSettings": "Lerneinstellungen",
-    "share": "Teilen"
+    "share": "Teilen",
+    "customColor": "Eigene Farbe",
+    "options": {
+      "open": "Optionen für {{name}}",
+      "label": "{{name}} bearbeiten",
+      "edit": "Name, Farbe und Symbol",
+      "addChild": "Unterstapel anlegen",
+      "move": "Verschieben",
+      "up": "Hoch",
+      "down": "Runter",
+      "outdent": "Ausrücken",
+      "indent": "Einrücken",
+      "delete": "Stapel löschen"
+    }
   },
   "iconPicker": {
     "choose": "Symbol auswählen",
@@ -715,15 +718,15 @@
   "presets": {
     "title": "Lernvorlagen",
     "link": "Lernvorlagen",
-    "intro": "Eine Vorlage bündelt Lerneinstellungen, zum Beispiel „Täglich“ oder „Vor der Prüfung“. Du weist sie einem Stapel zu. Unterstapel übernehmen sie, und jeder Stapel kann einzelne Werte trotzdem anders haben.",
+    "intro": "Eine Vorlage bündelt Lerneinstellungen, zum Beispiel „Täglich“ oder „Vor der Prüfung“. Du wählst sie im Stapel unter „Lerneinstellungen“ aus.",
     "listLabel": "Lernvorlagen",
-    "empty": "Noch keine Vorlagen. Ohne Vorlage gelten bewährte Standardwerte.",
+    "empty": "Noch keine Vorlagen. Du brauchst auch keine, die Standardwerte passen für den Anfang.",
     "glossaries": {
       "none": "Es gibt noch kein Glossar."
     },
     "newName": "Name der neuen Vorlage",
     "create": "Vorlage anlegen",
-    "defaultPreset": "Vorlage für alle Stapel ohne eigene Auswahl",
+    "defaultPreset": "Standardvorlage",
     "noDefaultPreset": "Keine (Standardwerte)",
     "isDefault": "Standard",
     "delete": "{{name}} löschen",
@@ -742,30 +745,11 @@
     "inheritParent": "Vom Elternstapel übernehmen",
     "inheritDefault": "Standard übernehmen",
     "group": {
-      "pace": {
-        "title": "Tagespensum",
-        "hint": "Wie viel am Tag drankommt."
-      },
-      "cards": {
-        "title": "Karten und Reihenfolge",
-        "hint": "Welche Karten du siehst und wie sie sortiert sind."
-      },
-      "mistakes": {
-        "title": "Nicht gewusste Karten",
-        "hint": "Was passiert, wenn du eine Karte nicht wusstest."
-      },
-      "session": {
-        "title": "Bewerten und Pausen",
-        "hint": "Wie sich die Lernansicht verhält."
-      },
-      "glossary": {
-        "title": "Glossar",
-        "hint": "Fachbegriffe in Karten antippen und nachlesen."
-      },
-      "expert": {
-        "title": "Für Fortgeschrittene",
-        "hint": "Feineinstellung der Wiederholungsabstände. Die Standardwerte passen für die meisten."
-      }
+      "order": "Reihenfolge und Umfang",
+      "mistakes": "Fehler wiederholen",
+      "session": "Pausen und Fortsetzen",
+      "glossary": "Glossar",
+      "expert": "Für Fortgeschrittene"
     },
     "tier": {
       "kern": "Kern",
@@ -773,7 +757,8 @@
     },
     "filter": {
       "tags": "Tags (mit Komma trennen)",
-      "cardTypes": "Kartentypen (mit Komma trennen)"
+      "cardTypes": "Kartentypen (ohne Auswahl alle)",
+      "tiers": "Kern oder Vertiefung (ohne Auswahl beides)"
     },
     "override": {
       "active": "Nur hier geändert",
@@ -793,9 +778,9 @@
       "required": "Bitte einen Wert eingeben.",
       "int": "Bitte eine ganze Zahl eingeben.",
       "positive": "Bitte eine Zahl größer als 0 eingeben.",
-      "retention": "Die Behaltensquote muss zwischen 70 und 97 Prozent liegen.",
-      "steps": "Lernschritte bestehen aus Zahl und Einheit, zum Beispiel 1m, 10m, 1d (m = Minuten, h = Stunden, d = Tage).",
-      "stepsEmpty": "Mindestens ein Lernschritt ist nötig.",
+      "retention": "Der Wert muss zwischen 70 und 97 Prozent liegen.",
+      "steps": "Bitte Zahl und Einheit eingeben, zum Beispiel 1m, 10m, 1d (m = Minuten, h = Stunden, d = Tage).",
+      "stepsEmpty": "Mindestens ein Abstand ist nötig.",
       "invalid": "Dieser Wert ist nicht erlaubt.",
       "nameRequired": "Der Name darf nicht leer sein.",
       "timerWork": "Die Lernzeit muss eine ganze Zahl zwischen 5 und 120 Minuten sein.",
@@ -803,72 +788,72 @@
     },
     "field": {
       "selection": {
-        "label": "Auswahl der Karten"
+        "label": "Welche Karten kommen dran?"
       },
       "order": {
-        "label": "Reihenfolge bei ganzen Durchgängen",
-        "hint": "Gilt, wenn du den ganzen Stapel, nur Fehler oder einen Filter lernst. Bei fälligen Karten zählt die eigene Einstellung dafür."
+        "label": "Reihenfolge beim Üben ganzer Stapel",
+        "hint": "Gilt, wenn du den ganzen Stapel, nur Fehler oder eine eigene Auswahl lernst."
       },
       "subdeckMode": {
-        "label": "Unterstapel bei ganzen Durchgängen"
+        "label": "Unterstapel beim Üben ganzer Stapel"
       },
       "failedHandling": {
-        "label": "Wann kommt die Karte wieder?"
+        "label": "Nicht gewusste Karten wiederholen"
       },
       "failedAfterN": {
-        "label": "Wiederholen nach so vielen Karten"
+        "label": "Nach wie vielen anderen Karten?"
       },
       "learningSteps": {
-        "label": "Lernschritte",
-        "hint": "Abstände, in denen eine neue Karte am ersten Tag wiederkommt, zum Beispiel 1m, 10m (m Minuten, h Stunden, d Tage). Schritte ab 12 Stunden verschlechtern die Planung."
+        "label": "Abstände am ersten Tag",
+        "hint": "Nach diesen Zeiten kommt eine neue Karte wieder, zum Beispiel 1m, 10m (m Minuten, h Stunden, d Tage). Am besten unter 12 Stunden bleiben."
       },
       "mistakesScope": {
-        "label": "Fehler aus"
+        "label": "Fehler aus welchem Zeitraum?"
       },
       "mistakesDays": {
-        "label": "Fehler aus so vielen Tagen"
+        "label": "Anzahl der Tage"
       },
       "filter": {
-        "label": "Filter",
+        "label": "Eigene Auswahl",
         "hint": "Es kommen nur Karten dran, die zu allen ausgefüllten Angaben passen."
       },
       "maxRetryRounds": {
-        "label": "Höchstens so viele Wiederholungen",
-        "hint": "0 bedeutet keine Wiederholung. Ohne Angabe geht es weiter, bis du alles gewusst hast."
+        "label": "Wie oft höchstens wiederholen?",
+        "hint": "0 heißt gar nicht. Leer heißt so lange, bis du alles gewusst hast."
       },
       "offScheduleRunsAffectFsrs": {
-        "label": "Zusätzliche Durchgänge zählen für die Planung",
-        "hint": "An heißt, auch freiwillige Durchgänge verschieben den nächsten Termin einer Karte. Aus heißt, sie sind reines Üben."
+        "label": "Freiwilliges Üben zählt mit",
+        "hint": "An heißt, auch zusätzliche Durchgänge verschieben den nächsten Termin einer Karte. Aus heißt, sie sind reines Üben."
       },
       "resumeInterrupted": {
-        "label": "Unterbrochene Sitzung fortsetzen",
+        "label": "Unterbrochenes Lernen fortsetzen",
         "hint": "Hörst du mittendrin auf, bietet die App beim nächsten Öffnen an, dort weiterzumachen."
       },
       "ratingScheme": {
         "label": "Bewertungsknöpfe"
       },
       "desiredRetention": {
-        "label": "Gewünschte Behaltensquote in Prozent",
-        "hint": "So viel möchtest du bei der nächsten Wiederholung noch wissen. Mehr Prozent bedeutet deutlich mehr Wiederholungen. Erlaubt sind 70 bis 97."
+        "label": "Wie viel Prozent willst du behalten?",
+        "hint": "So viel sollst du bei der nächsten Wiederholung noch wissen. 90 passt für die meisten. Ein höherer Wert bedeutet deutlich mehr Wiederholungen. Erlaubt sind 70 bis 97."
       },
       "newPerDay": {
         "label": "Neue Karten pro Tag",
-        "hint": "So viele Karten lernst du täglich neu kennen. Jede neue Karte bringt in den nächsten Tagen mehrere Wiederholungen mit sich. 0 bedeutet keine neuen Karten."
+        "hint": "Jede neue Karte bringt in den nächsten Tagen weitere Wiederholungen mit sich."
       },
       "reviewLimitPerDay": {
-        "label": "Wiederholungen pro Tag (Höchstzahl)",
-        "hint": "Obergrenze für bekannte Karten. Was darüber liegt, bleibt fällig und kommt an den nächsten Tagen dran."
+        "label": "Wiederholungen pro Tag",
+        "hint": "Das ist die Obergrenze. Was übrig bleibt, kommt an den nächsten Tagen dran."
       },
       "showTier": {
-        "label": "Ebenen lernen",
-        "hint": "Kern ist das Wichtigste, Vertiefung ist Zusatzwissen. Die Ebene legst du an der Karte fest."
+        "label": "Kern und Vertiefung",
+        "hint": "Kern ist das Wichtigste, Vertiefung ist Zusatzwissen. Du legst es an jeder Karte fest und wählst hier, was drankommt."
       },
       "autoLinkGlossary": {
-        "label": "Glossar automatisch verlinken",
+        "label": "Begriffe automatisch markieren",
         "hint": "Begriffe aus deinem Glossar werden in Karten markiert. Antippen zeigt die Erklärung."
       },
       "glossaryIds": {
-        "label": "Verwendete Glossare",
+        "label": "Welche Glossare?",
         "hint": "Ohne Auswahl gelten alle Glossare."
       },
       "studyLinkedOnFail": {
@@ -876,20 +861,20 @@
         "hint": "Wusstest du eine Karte nicht, kommen bis zu drei damit verknüpfte Karten dazu."
       },
       "buryRelated": {
-        "label": "Verwandte Karten auf einen anderen Tag legen",
+        "label": "Verwandte Karten auf verschiedene Tage legen",
         "hint": "Karten aus derselben Notiz, etwa Vorder- und Rückrichtung, kommen nicht am selben Tag. So verrät keine die andere."
       },
       "sessionSteps": {
-        "label": "Lernschritte in der Sitzung",
-        "hint": "Zeitabstände für die Wiederholung, zum Beispiel 1m, 10m. Leer gelten die Lernschritte unter „Für Fortgeschrittene“."
+        "label": "Abstände in der Sitzung",
+        "hint": "Nach diesen Zeiten kommt die Karte wieder, zum Beispiel 1m, 10m. Leer gelten die Abstände unter „Für Fortgeschrittene“."
       },
       "learnAhead": {
-        "label": "Lernkarten vorziehen bis",
-        "hint": "Ist sonst nichts mehr zu tun, zeigt die App Lernkarten bis zu dieser Zeit früher, zum Beispiel 20m."
+        "label": "Karten vorziehen um höchstens",
+        "hint": "Ist sonst nichts mehr zu tun, musst du nicht warten. Karten kommen dann bis zu dieser Zeit früher, zum Beispiel 20m."
       },
       "orderDue": {
-        "label": "Reihenfolge der fälligen Karten",
-        "hint": "Gemischt hilft beim Behalten, weil ähnliche Karten nicht in Blöcken kommen."
+        "label": "Reihenfolge",
+        "hint": "„Je Unterstapel“ heißt, erst ein Unterstapel ganz, dann der nächste. Gemischt behältst du meist besser."
       },
       "timer": {
         "label": "Pausen-Timer (Pomodoro)",
@@ -902,58 +887,61 @@
       "selection": {
         "due": "Fällige Karten",
         "all": "Alle Karten",
-        "mistakes": "Fehlerkarten",
-        "filter": "Nach Filter"
+        "mistakes": "Nur nicht gewusste Karten",
+        "filter": "Eigene Auswahl"
       },
       "order": {
-        "fixed": "Feste Reihenfolge",
+        "fixed": "Wie im Stapel sortiert",
         "random": "Zufällig",
-        "interleaved": "Abwechselnd gemischt",
-        "due": "Nach Fälligkeit"
+        "interleaved": "Abwechselnd aus jedem Unterstapel",
+        "due": "Dringendste zuerst"
       },
       "subdeckMode": {
         "sequential": "Nacheinander",
         "mixed": "Gemischt"
       },
       "failedHandling": {
-        "endOfRun": "Am Ende des Durchgangs",
+        "endOfRun": "Ganz am Ende",
         "afterNCards": "Nach einigen Karten",
-        "learningSteps": "Mit Lernschritten",
-        "none": "Nicht wiederholen"
+        "learningSteps": "Nach festen Zeiten",
+        "none": "Gar nicht"
       },
       "mistakesScope": {
-        "lastRun": "Letzter Durchgang",
-        "days": "Letzte Tage"
+        "lastRun": "Aus dem letzten Durchgang",
+        "days": "Aus den letzten Tagen"
       },
       "ratingScheme": {
-        "binary": "Gekonnt / nicht gekonnt",
-        "four": "Vier Stufen",
-        "confidence5": "Sicherheit in fünf Stufen"
+        "binary": "Zwei Knöpfe",
+        "four": "Vier Knöpfe",
+        "confidence5": "Fünf Knöpfe"
       },
       "autoLinkGlossary": {
         "off": "Aus",
-        "first": "Erstes Vorkommen",
-        "all": "Alle Vorkommen"
+        "first": "Nur beim ersten Mal",
+        "all": "Jedes Mal"
       },
       "orderDue": {
-        "due-mixed": "Nach Fälligkeit, gemischt",
-        "due-sequential": "Nach Fälligkeit, Unterstapel nacheinander",
-        "fixed-sequential": "Feste Reihenfolge, nacheinander",
-        "fixed-mixed": "Feste Reihenfolge, gemischt",
-        "random-mixed": "Zufällig, gemischt",
-        "random-sequential": "Zufällig, Unterstapel nacheinander",
-        "interleaved-mixed": "Abwechselnd gemischt"
+        "due-mixed": "Dringendste zuerst",
+        "due-sequential": "Dringendste zuerst, je Unterstapel",
+        "fixed-sequential": "Wie im Stapel sortiert, je Unterstapel",
+        "random-mixed": "Zufällig",
+        "random-sequential": "Zufällig, je Unterstapel",
+        "interleaved-mixed": "Abwechselnd aus jedem Unterstapel"
       }
     },
-    "deckPresetHint": "Die Vorlage liefert die Werte unten. Was du hier änderst, gilt nur für diesen Stapel und für Unterstapel ohne eigene Vorlage.",
+    "deckPresetHint": "Eine Vorlage liefert alle Lerneinstellungen auf einmal. Was du im Stapel selbst änderst, hat Vorrang.",
     "manage": "Vorlagen verwalten",
     "changedCount_one": "{{count}} Wert angepasst",
     "changedCount_other": "{{count}} Werte angepasst",
     "summary": {
-      "pace": "{{new}} neue, höchstens {{review}} Wiederholungen",
       "timerOn": "Pause nach {{work}} Min.",
-      "timerOff": "ohne feste Pausen",
-      "expert": "{{retention}} % behalten"
+      "timerOff": "Ohne feste Pausen",
+      "expert": "{{retention}} % behalten",
+      "reviews_one": "höchstens {{count}} Wiederholung am Tag",
+      "reviews_other": "höchstens {{count}} Wiederholungen am Tag",
+      "retry_one": "Höchstens {{count}} Mal",
+      "retry_other": "Höchstens {{count}} Mal",
+      "retryUnlimited": "So lange, bis du alles gewusst hast"
     },
     "optionHint": {
       "selection": {
@@ -987,7 +975,19 @@
         "first": "Jeder Begriff wird einmal pro Kartenseite markiert.",
         "all": "Jede Stelle wird markiert."
       }
-    }
+    },
+    "createTitle": "Neue Vorlage",
+    "createHint": "Startet mit den Standardwerten. Danach passt du an, was du anders haben möchtest.",
+    "nameExample": "z. B. Vor der Prüfung",
+    "defaultPresetHint": "Gilt für alle Stapel, für die du keine eigene Vorlage gewählt hast.",
+    "unlimited": "unbegrenzt",
+    "stepper": {
+      "less": "{{field}} verringern",
+      "more": "{{field}} erhöhen"
+    },
+    "recommended": "{{option}} (empfohlen)",
+    "more": "Weitere Einstellungen",
+    "deckSettingsHint": "Änderungen werden sofort gespeichert und gelten auch für Unterstapel ohne eigene Vorlage."
   },
   "nav": {
     "label": "Hauptnavigation",
@@ -998,26 +998,17 @@
   },
   "settings": {
     "title": "Einstellungen",
-    "appearance": "Darstellung",
-    "storage": "Speicher",
-    "mascot": "Äffchen",
-    "more": "Mehr",
+    "storage": "Schutz vor dem Löschen",
     "presets": "Lernvorlagen",
-    "presetsHint": "Lerneinstellungen für Stapel bündeln",
+    "presetsHint": "Tagespensum, Reihenfolge und Bewertung für deine Stapel",
     "errorReport": "Fehlerbericht",
-    "errorReportHint": "Fehler ansehen, kopieren oder herunterladen",
-    "sources": "Quellen",
-    "sourcesHint": "Bücher und Skripte, auf die Karten verweisen",
-    "glossary": "Glossar",
-    "glossaryHint": "Begriffe erklären und beim Lernen antippen",
-    "legal": "Rechtliches",
+    "errorReportHint": "Technische Angaben, wenn etwas nicht funktioniert",
     "impressum": "Impressum",
     "datenschutz": "Datenschutzerklärung",
-    "data": "Daten",
-    "dataHint": "Importieren, exportieren und sichern",
+    "dataHint": "Anki, CSV-Listen und Lernpakete",
     "reading": {
-      "title": "Lesen",
-      "hint": "Gilt für den Text auf deinen Karten, nur auf diesem Gerät.",
+      "title": "Schrift auf den Karten",
+      "hint": "Menüs und Knöpfe bleiben, wie sie sind.",
       "textSize": "Schriftgröße",
       "lineSpacing": "Zeilenabstand",
       "size": {
@@ -1032,15 +1023,39 @@
         "xwide": "Sehr weit"
       },
       "sampleLabel": "So sieht eine Karte aus",
-      "sample": "Das Herz pumpt das Blut durch den Körper. Die rechte Kammer versorgt den Lungenkreislauf, die linke den Körperkreislauf."
+      "sample": "Das Herz pumpt das Blut durch den Körper. Die rechte Kammer versorgt den Lungenkreislauf, die linke den Körperkreislauf.",
+      "letters": "Aa"
     },
-    "links": "Netz der Verknüpfungen",
-    "linksHint": "Sehen, welche Karten zusammenhängen",
     "motion": "Animationen",
-    "motionHint": "Bewegung und Konfetti beim Lernen"
+    "motionHint": "Bewegung beim Lernen und Konfetti am Ende",
+    "back": "Zurück zu den Einstellungen",
+    "saveError": "Die Einstellung konnte nicht gespeichert werden.",
+    "group": {
+      "study": "Lernen",
+      "app": "App und Daten",
+      "help": "Hilfe und Rechtliches"
+    },
+    "linkKindsHint": "Eigene Bezeichnungen dafür, wie Karten zusammenhängen",
+    "backupHint": "Noch nicht gesichert",
+    "backupLast": "Zuletzt gesichert am {{date}}",
+    "version": "Kartei-Äffchen, Version {{version}}",
+    "appearance": {
+      "title": "Aussehen",
+      "rowHint": "Hell oder dunkel, Schriftgröße, Animationen",
+      "intro": "Gilt nur auf diesem Gerät. So kann das iPad anders aussehen als der Laptop."
+    },
+    "studyDay": {
+      "title": "Lerntag und Lernzeit",
+      "intro": "Wann dein Tag beginnt und wie viel Zeit du hast.",
+      "current": "Dein Tag beginnt um {{time}}",
+      "hour": "{{hour}} Uhr",
+      "start": {
+        "title": "Neuer Lerntag beginnt um",
+        "hint": "Was du vor dieser Uhrzeit lernst, zählt noch zum Vortag. Am besten liegt sie mitten in deiner Schlafenszeit, auch bei Nachtdiensten."
+      }
+    }
   },
   "account": {
-    "backToSettings": "Zurück zu den Einstellungen",
     "email": "E-Mail-Adresse",
     "name": "Name",
     "password": "Passwort",
@@ -1132,7 +1147,7 @@
       }
     },
     "manage": "Konto verwalten",
-    "manageHint": "Name, Passwort, Geräte und Löschen",
+    "manageHint": "Name, Passwort, angemeldete Geräte, Konto löschen",
     "adminLink": "Verwaltung",
     "adminHint": "Einladungen und Nutzer",
     "settings": {
@@ -1238,13 +1253,15 @@
     }
   },
   "mascot": {
-    "show": "Äffchen anzeigen"
+    "show": "Äffchen anzeigen",
+    "hint": "Begleitet dich auf der Startseite und beim Lernen"
   },
   "theme": {
+    "title": "Hell oder dunkel",
+    "hint": "Automatisch richtet sich nach deinem Gerät.",
     "system": "Automatisch",
     "light": "Hell",
-    "dark": "Dunkel",
-    "switchTo": "Darstellung wechseln zu: {{mode}}"
+    "dark": "Dunkel"
   },
   "aeffchen": {
     "joy": "Das Äffchen sitzt auf einer Wolke und strahlt",
@@ -1280,7 +1297,6 @@
   },
   "sources": {
     "title": "Quellen",
-    "back": "Zurück zu den Einstellungen",
     "intro": "Hier legst du Bücher, Skripte und Leitlinien an. In Karten belegst du sie mit Seite und Abschnitt oder schreibst im Text [KÜRZEL 12].",
     "create": "Neue Quelle",
     "empty": "Noch keine Quellen angelegt.",
@@ -1323,11 +1339,13 @@
       "flag": "Zu prüfen",
       "checked": "Geprüft",
       "clearFailed": "Das konnte nicht gespeichert werden. Bitte noch einmal versuchen."
-    }
+    },
+    "more": "Weitere Angaben",
+    "moreSummary": "Seitenversatz und Lizenz",
+    "moreValue": "{{field}} {{value}}"
   },
   "glossary": {
     "title": "Glossar",
-    "backToSettings": "Zurück zu den Einstellungen",
     "back": "Zurück zu den Glossaren",
     "intro": "Hier sammelst du Begriffe mit Erklärung. Beim Lernen tippst du einen Begriff an und siehst die Kurzerklärung.",
     "create": "Neues Glossar",
@@ -1449,7 +1467,6 @@
     }
   },
   "legal": {
-    "back": "Zurück zu den Einstellungen",
     "impressum": "Impressum",
     "datenschutz": "Datenschutzerklärung",
     "loading": "Wird geladen …",
@@ -1457,8 +1474,8 @@
     "offline": "Der Text kann gerade nicht geladen werden. Sobald du wieder online bist, erscheint er hier."
   },
   "backup": {
-    "title": "Sicherung",
-    "hint": "Speichert alle Stapel, Karten, Lernstände, Bilder und Einstellungen in einer Datei. Auf dem iPad „In Dateien sichern“ wählen, zum Beispiel in iCloud Drive.",
+    "title": "Alles sichern",
+    "hint": "Schreibt Karten, Lernstand, Bilder und Einstellungen in eine Datei. Auf dem iPad „In Dateien sichern“ wählen, zum Beispiel in iCloud Drive.",
     "never": "Noch keine Sicherung auf diesem Gerät",
     "last": "Zuletzt am {{date}}",
     "now": "Jetzt sichern",
@@ -1481,10 +1498,13 @@
     "reminder": {
       "text": "Seit der letzten Sicherung hast du gelernt. Sichere deine Daten, damit nichts verloren geht.",
       "action": "Jetzt sichern",
-      "settingLabel": "Erinnern nach (Tagen)",
-      "settingHint": "0 schaltet die Erinnerung aus.",
-      "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
-    }
+      "settingLabel": "Ans Sichern erinnern nach",
+      "settingHint": "Die Erinnerung erscheint auf der Startseite, wenn du seitdem gelernt hast. 0 schaltet sie aus.",
+      "saveFailed": "Die Einstellung konnte nicht gespeichert werden.",
+      "unit": "Tagen"
+    },
+    "pageTitle": "Sicherung",
+    "pageIntro": "Deine Karten liegen auf diesem Gerät. Eine Sicherung schützt dich, falls es verloren geht oder kaputt ist."
   },
   "import": {
     "fallbackGlossary": "Importiert",
@@ -1639,23 +1659,24 @@
     }
   },
   "data": {
-    "title": "Daten",
+    "title": "Import und Export",
     "import": {
-      "title": "Importieren",
-      "hint": "Karten aus Anki (.apkg, .colpkg, CrowdAnki-ZIP) oder aus einem Lernpaket übernehmen.",
+      "title": "Karten importieren",
+      "hint": "Aus Anki (.apkg, .colpkg, CrowdAnki-ZIP) oder aus einem Lernpaket.",
       "open": "Datei importieren",
       "last": "Letzter Import am {{date}}"
     },
     "export": {
-      "title": "Exportieren",
-      "hint": "Stapel als Lernpaket weitergeben, mit oder ohne Lernstand.",
+      "title": "Stapel weitergeben",
+      "hint": "Als Lernpaket für andere, die Kartei-Äffchen nutzen, mit oder ohne Lernstand.",
       "open": "Lernpaket erstellen"
     },
     "restore": {
-      "title": "Wiederherstellen",
-      "hint": "Eine Sicherungsdatei einlesen. Vorhandene Daten bleiben erhalten.",
+      "title": "Sicherung zurückholen",
+      "hint": "Liest eine Sicherungsdatei ein. Was schon da ist, bleibt erhalten.",
       "open": "Sicherung wiederherstellen"
-    }
+    },
+    "intro": "Karten hereinholen oder weitergeben."
   },
   "export": {
     "title": "Lernpaket erstellen",
@@ -1674,10 +1695,10 @@
     "failed": "Das Lernpaket konnte nicht erstellt werden. Bitte noch einmal versuchen.",
     "deckTitle": "„{{name}}“ teilen",
     "deckIntro": "Erstellt eine Datei zum Verschicken, zum Beispiel per AirDrop oder Messenger. Karten, Bilder, Unterstapel, Einstellungen und die passenden Glossar-Einträge kommen mit.",
-    "deckOpen": "Die andere Person öffnet sie in Kartei-Äffchen über Einstellungen, Daten, „Datei importieren“."
+    "deckOpen": "Die andere Person öffnet sie in Kartei-Äffchen über Einstellungen, Import und Export, „Datei importieren“."
   },
   "sync": {
-    "title": "Abgleich",
+    "title": "Abgleich zwischen Geräten",
     "status": {
       "idle": "Bereit.",
       "syncing": "Gleicht gerade ab …",
@@ -1786,22 +1807,22 @@
       "none": "Keine Notiz verweist auf diesen Stapel."
     },
     "kinds": {
-      "title": "Eigene Verknüpfungsarten",
-      "hint": "Zusätzlich zu den eingebauten Arten. Die Rückwärts-Beschriftung erscheint bei der Zielnotiz.",
-      "key": "Schlüssel",
-      "label": "Beschriftung",
-      "inverse": "Rückwärts-Beschriftung",
-      "add": "Art hinzufügen",
-      "remove": "Art {{label}} entfernen",
-      "empty": "Noch keine eigenen Arten.",
-      "invalidKey": "Der Schlüssel darf nur Buchstaben, Ziffern, Bindestrich und Unterstrich enthalten.",
-      "duplicateKey": "Diesen Schlüssel gibt es schon.",
-      "labelRequired": "Bitte eine Beschriftung eingeben.",
-      "saveFailed": "Die Art konnte nicht gespeichert werden."
+      "title": "Verknüpfungsarten",
+      "hint": "Karten lassen sich miteinander verknüpfen, zum Beispiel als „Siehe auch“ oder „Ursache von“. Hier ergänzt du eigene Bezeichnungen.",
+      "label": "Bezeichnung",
+      "inverse": "Andersherum gelesen (freiwillig)",
+      "add": "Hinzufügen",
+      "remove": "{{label}} entfernen",
+      "empty": "Noch keine eigenen Bezeichnungen.",
+      "labelRequired": "Bitte eine Bezeichnung eingeben.",
+      "saveFailed": "Die Bezeichnung konnte nicht gespeichert werden.",
+      "labelExample": "z. B. Merkhilfe für",
+      "inverseExample": "z. B. Merkhilfe von",
+      "inverseShown": "Andersherum: {{label}}",
+      "duplicate": "Diese Bezeichnung gibt es schon."
     },
     "graph": {
-      "title": "Netz der Verknüpfungen",
-      "back": "Zurück zu den Einstellungen",
+      "title": "Kartennetz",
       "intro": "Alle Verknüpfungen zwischen deinen Notizen, Stapeln und Tags.",
       "focusIntro": "Die Nachbarschaft einer Notiz, bis zu zwei Schritte weit.",
       "showAll": "Alle Verknüpfungen zeigen",
@@ -1935,24 +1956,26 @@
     },
     "pick": {
       "title": "Tagesart für {{date}}",
-      "standard": "Standard (kein Eintrag)",
+      "standard": "Keine Tagesart (normale Lernzeit)",
       "hint": "Tipp auf einen Tag, um seine Tagesart zu wählen."
     },
     "kinds": {
       "title": "Tagesarten",
-      "hint": "Jede Tagesart hat eine Zeit in Minuten. Leer heißt ohne Zeitgrenze, 0 heißt kein Lernen. Eigene Arten kannst du frei benennen.",
+      "hint": "Zum Beispiel ein voller oder ein freier Tag. Im Kalender unter „Planung“ gibst du einem Datum eine Tagesart. Leere Minuten heißen ohne Grenze, 0 heißt kein Lernen.",
       "name": "Name",
       "minutes": "Minuten",
       "noLimit": "ohne Grenze",
       "newName": "Neue Tagesart",
       "newMinutes": "Minuten",
       "add": "Hinzufügen",
-      "invalid": "Bitte gib einen Namen und eine ganze Zahl von Minuten ein (oder lass das Feld leer)."
+      "invalid": "Bitte gib einen Namen und eine ganze Zahl von Minuten ein (oder lass das Feld leer).",
+      "remove": "Tagesart {{name}} entfernen",
+      "removed": "Entfernt"
     },
     "default": {
-      "title": "Standardbudget",
-      "label": "Minuten pro Tag ohne Eintrag",
-      "hint": "Gilt für alle Tage, denen du keine Tagesart gegeben hast. Leer heißt ohne Zeitgrenze."
+      "title": "Lernzeit an normalen Tagen",
+      "label": "Minuten pro Tag",
+      "hint": "Gilt für alle Tage ohne eigene Tagesart. Reicht die Zeit nicht, kommen weniger neue Karten. Leer heißt ohne Grenze."
     },
     "today": {
       "minutes_one": "Heute: {{count}} Minute",
@@ -1969,7 +1992,9 @@
       "body": "Stark gemacht. Du kannst jetzt aufhören oder, wenn du magst, einfach weiterlernen.",
       "continue": "Weiterlernen",
       "stop": "Für heute aufhören"
-    }
+    },
+    "toStudyDay": "Tagesarten und Lernzeit anpassen",
+    "toStudyDayHint": "Minuten je Tagesart, Standard und Tagesbeginn"
   },
   "exams": {
     "title": "Prüfungen",
@@ -2007,18 +2032,21 @@
       "name": "Name",
       "date": "Datum",
       "inSevenDays": "Prüfung in 7 Tagen",
-      "shortTerm": "Kurzfrist-Modus (alle Tage bis zur Prüfung auffrischen)",
+      "shortTerm": "Kurzfrist-Modus",
       "decks": "Stapel",
       "decksHint": "Unterstapel gehören dazu.",
-      "tags": "Tags (durch Komma getrennt, optional)",
+      "tags": "Tags (mit Komma trennen)",
       "retention": "Zielquote in Prozent",
       "retentionHint": "Wie viel du am Prüfungstag voraussichtlich noch wissen möchtest, 70 bis 99.",
       "invalid": {
         "name": "Bitte gib einen Namen ein.",
         "date": "Bitte wähle ein Datum.",
-        "scope": "Wähle mindestens einen Stapel oder gib einen Tag an.",
+        "scope": "Wähle mindestens einen Stapel oder gib unter „Weitere Einstellungen“ einen Tag an.",
         "retention": "Die Zielquote muss zwischen 70 und 99 Prozent liegen."
-      }
+      },
+      "more": "Weitere Einstellungen",
+      "moreSummary": "{{percent}} % Zielquote",
+      "shortTermHint": "Frischt an allen Tagen bis zur Prüfung auf."
     }
   },
   "pomodoro": {
@@ -2344,5 +2372,11 @@
     "startTitle": "Die App konnte nicht starten",
     "startBody": "Deine Karten auf diesem Gerät sind nicht betroffen. Lade die Seite neu. Hilft das nicht, schließe alle Tabs der App und öffne sie erneut.",
     "dismiss": "Schließen"
+  },
+  "lookups": {
+    "title": "Nachschlagen",
+    "glossary": "Glossar",
+    "sources": "Quellen",
+    "links": "Kartennetz"
   }
 }

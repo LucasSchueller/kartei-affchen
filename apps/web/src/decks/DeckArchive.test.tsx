@@ -1,4 +1,4 @@
-import { configure, render, screen, waitFor, within } from '@testing-library/react';
+import { configure, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
@@ -45,10 +45,8 @@ describe('archiving decks', () => {
     );
     await screen.findByRole('link', { name: 'Darunter' });
     await user.click(screen.getByRole('button', { name: 'Bearbeiten' }));
-    await user.click(screen.getByRole('button', { name: 'Altes bearbeiten' }));
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Stapel archivieren' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Optionen für Altes' }));
+    await user.click(screen.getByRole('button', { name: /^Stapel archivieren/ }));
     await screen.findByText('Archiviert (1)');
     expect(screen.queryByRole('link', { name: 'Darunter' })).toBeNull();
     expect((await store.decks.get(deck.id))!.archived).toBe(true);

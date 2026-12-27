@@ -34,7 +34,7 @@ test('suspend, bury, undo and archive', async ({ page }) => {
   await expect(page.getByTestId('deck-counts')).toContainText('1 neu');
 
   await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
-  await page.getByRole('button', { name: 'Zustand bearbeiten' }).click();
+  await page.getByRole('button', { name: 'Optionen für Zustand' }).click();
   await page.getByRole('button', { name: 'Stapel archivieren' }).click();
   await expect(page.getByRole('link', { name: 'Zustand', exact: true })).toBeHidden();
   await page.getByText('Archiviert (1)').click();

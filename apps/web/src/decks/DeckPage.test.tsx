@@ -51,9 +51,9 @@ describe('deck page', () => {
       'href',
       `/study/${deck.id}`,
     );
-    expect(screen.queryByTestId('settings-pace')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('settings-main')).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Lerneinstellungen' }));
-    expect(await screen.findByTestId('settings-pace')).toBeInTheDocument();
+    expect(await screen.findByTestId('settings-main')).toBeInTheDocument();
     expect(screen.queryByTestId('note-list')).not.toBeInTheDocument();
   });
 

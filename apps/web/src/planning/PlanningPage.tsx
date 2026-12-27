@@ -7,8 +7,8 @@ import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
+import { NavRow } from '../settings/rows';
 import { formatDate, monthRange, shiftMonth } from './calendar';
-import { DayKindsEditor } from './DayKindsEditor';
 import { clearDayKind, setDayKind } from './dayPlans';
 import { dayKindViews } from './dayKinds';
 import { MonthCalendar } from './MonthCalendar';
@@ -112,11 +112,14 @@ export function PlanningPage() {
         <p className="text-sm text-muted">{t('planning.pick.hint')}</p>
       )}
       <ActionErrorNotice error={error} lead={t('planning.error')} />
-      <DayKindsEditor
-        store={store}
-        kinds={kinds}
-        defaultMinutes={user.value.defaultDailyMinutes ?? null}
-      />
+      <div className="ka-card ka-list">
+        <NavRow
+          to="/einstellungen/lerntag"
+          icon="clock"
+          title={t('planning.toStudyDay')}
+          hint={t('planning.toStudyDayHint')}
+        />
+      </div>
     </section>
   );
 }

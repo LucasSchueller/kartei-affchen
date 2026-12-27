@@ -77,6 +77,272 @@
     }
   }
 
+  /* Icon on a soft tile, in front of a row or a section title */
+  .ka-icon-tile {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--ka-radius-s);
+    background: var(--ka-primary-soft);
+    color: var(--ka-primary);
+  }
+
+  /* Rows that belong together: one card, thin lines between the rows */
+  .ka-list {
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ka-list > * + * {
+    border-top: 1px solid var(--ka-border-subtle);
+  }
+  .ka-row {
+    display: flex;
+    align-items: center;
+    gap: var(--ka-space-3);
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 64px;
+    padding: var(--ka-space-3) var(--ka-space-4);
+    color: var(--ka-text);
+    text-decoration: none;
+  }
+  a.ka-row {
+    transition: background-color var(--ka-motion-duration-fast) var(--ka-motion-ease-standard);
+  }
+  a.ka-row:hover {
+    background: var(--ka-primary-soft);
+  }
+  a.ka-row:focus-visible {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: calc(-1 * var(--ka-focus-width));
+    border-radius: var(--ka-radius-l);
+  }
+
+  /* On/off switch: a native checkbox, so keyboard and screen readers work unchanged */
+  .ka-switch {
+    position: relative;
+    flex: none;
+    width: 48px;
+    height: 28px;
+    margin: 0;
+    appearance: none;
+    border: 2px solid var(--ka-text-muted);
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-surface-solid);
+    cursor: pointer;
+    transition: background-color var(--ka-motion-duration-fast) var(--ka-motion-ease-standard);
+  }
+  .ka-switch::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--ka-text-muted);
+    transition: transform var(--ka-motion-duration-fast) var(--ka-motion-ease-standard);
+  }
+  .ka-switch:checked {
+    border-color: var(--ka-primary);
+    background: var(--ka-primary);
+  }
+  .ka-switch:checked::before {
+    background: var(--ka-on-primary);
+    transform: translateX(20px);
+  }
+  .ka-switch:focus-visible {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: var(--ka-focus-offset);
+  }
+  .ka-switch:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  /* A few choices side by side: native radio buttons, the label is the whole segment */
+  .ka-segments {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--ka-radius-m);
+    background: var(--ka-primary-soft);
+  }
+  .ka-segment {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 64px;
+    padding: var(--ka-space-2) 2px;
+    border-radius: var(--ka-radius-s);
+    color: var(--ka-text-secondary);
+    font-size: 13px;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+  }
+  .ka-segment > input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .ka-segment:has(input:checked) {
+    background: var(--ka-surface-solid);
+    color: var(--ka-primary);
+    font-weight: 600;
+    box-shadow: var(--ka-shadow-1);
+  }
+  .ka-segment:has(input:focus-visible) {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: var(--ka-focus-offset);
+  }
+
+  /* Color choice: equal circles in even rows, the chosen one with a check mark and a ring */
+  .ka-swatches {
+    display: grid;
+    grid-template-columns: repeat(5, 44px);
+    justify-content: space-between;
+    gap: var(--ka-space-3) var(--ka-space-2);
+    max-width: 320px;
+  }
+  .ka-swatch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: #fff;
+    cursor: pointer;
+  }
+  .ka-swatch--none,
+  .ka-swatch--custom {
+    border: 1px solid var(--ka-border);
+    background: var(--ka-surface-solid);
+    color: var(--ka-text-secondary);
+  }
+  .ka-swatch--custom[data-chosen] {
+    border: 0;
+    background: var(--ka-primary);
+    color: var(--ka-on-primary);
+  }
+  .ka-swatch[aria-pressed='true'],
+  .ka-swatch[data-chosen] {
+    box-shadow:
+      0 0 0 3px var(--ka-surface-solid),
+      0 0 0 5px var(--ka-text);
+  }
+  .ka-swatch:focus-visible,
+  .ka-swatch:has(input:focus-visible) {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: 6px;
+  }
+  .ka-swatch > input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  /* Actions of one thing, opened below it: icon and words, one per line */
+  .ka-actions {
+    display: flex;
+    flex-basis: 100%;
+    flex-direction: column;
+    padding-top: var(--ka-space-2);
+    border-top: 1px solid var(--ka-border-subtle);
+  }
+  .ka-action,
+  .ka-action-move {
+    display: flex;
+    align-items: center;
+    border: 0;
+    border-radius: var(--ka-radius-s);
+    background: none;
+    color: var(--ka-text);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .ka-action {
+    gap: var(--ka-space-3);
+    min-height: 48px;
+    padding: var(--ka-space-2);
+    text-align: left;
+  }
+  .ka-action > svg {
+    flex: none;
+    color: var(--ka-primary);
+  }
+  .ka-action--danger,
+  .ka-action--danger > svg {
+    color: var(--ka-danger);
+  }
+  .ka-action-moves {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin: var(--ka-space-2) 0;
+    padding: 4px;
+    border-radius: var(--ka-radius-m);
+    background: var(--ka-primary-soft);
+  }
+  .ka-action-move {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 56px;
+    padding: 4px 0;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .ka-action-move:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .ka-action:hover,
+  .ka-action-move:hover:not(:disabled) {
+    background: var(--ka-primary-soft);
+  }
+  .ka-action-move:hover:not(:disabled) {
+    background: var(--ka-surface-solid);
+  }
+  .ka-action:focus-visible,
+  .ka-action-move:focus-visible {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: calc(-1 * var(--ka-focus-width));
+  }
+
+  /* Number with minus and plus */
+  .ka-stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--ka-space-2);
+  }
+  .ka-stepper .ka-input {
+    width: 128px;
+    text-align: center;
+  }
+
   /* Buttons */
   .ka-btn {
     display: inline-flex;
@@ -396,11 +662,16 @@
   .ka-menu__item {
     display: flex;
     align-items: center;
+    gap: var(--ka-space-3);
     min-height: var(--ka-size-touch-min);
     padding: 0 var(--ka-space-4);
     border-radius: var(--ka-radius-s);
     color: var(--ka-text);
     text-decoration: none;
+  }
+  .ka-menu__item > svg {
+    flex: none;
+    color: var(--ka-primary);
   }
   .ka-menu__item[aria-current='page'] {
     background: var(--ka-primary-soft);

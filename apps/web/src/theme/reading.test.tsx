@@ -21,8 +21,8 @@ describe('reading settings', () => {
         <ReadingSettings />
       </I18nextProvider>,
     );
-    await user.selectOptions(screen.getByLabelText('Schriftgröße'), 'Sehr groß');
-    await user.selectOptions(screen.getByLabelText('Zeilenabstand'), 'Weit');
+    await user.click(screen.getByRole('radio', { name: 'Sehr groß' }));
+    await user.click(screen.getByRole('radio', { name: 'Weit' }));
     expect(document.documentElement).toHaveAttribute('data-text-size', 'xlarge');
     expect(document.documentElement).toHaveAttribute('data-line-spacing', 'wide');
     expect(screen.getByTestId('reading-sample')).toHaveClass('ka-reading');

@@ -28,7 +28,8 @@ export function MonthCalendar({
 }: MonthCalendarProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
-  const labelOf = (key: string) => kinds.find((k) => k.key === key)?.label ?? key;
+  const labelOf = (key: string) =>
+    kinds.find((k) => k.key === key)?.label ?? t('planning.kinds.removed');
   const monthName = formatDate(`${year}-${String(month0 + 1).padStart(2, '0')}-01`, locale, {
     month: 'long',
     year: 'numeric',

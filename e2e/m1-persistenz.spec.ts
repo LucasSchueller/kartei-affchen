@@ -48,7 +48,8 @@ async function setUp(page: Page) {
   await page.goto('/decks');
   await createDeck(page, 'Anatomie');
   await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
-  await page.getByRole('button', { name: 'Unterstapel zu Anatomie anlegen' }).click();
+  await page.getByRole('button', { name: 'Optionen für Anatomie' }).click();
+  await page.getByRole('button', { name: 'Unterstapel anlegen' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Herz');
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByTestId('deck-tree').getByRole('listitem')).toHaveCount(2);

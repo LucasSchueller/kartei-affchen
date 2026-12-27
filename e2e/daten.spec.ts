@@ -184,7 +184,7 @@ test('backup reminder shows after a review once the period passed and goes after
   const reminder = page.getByTestId('backup-reminder');
   await expect(reminder).toBeVisible();
   await reminder.getByRole('link', { name: 'Jetzt sichern' }).click();
-  await expect(page).toHaveURL(/\/daten$/);
+  await expect(page).toHaveURL(/\/einstellungen\/sicherung$/);
 
   const downloading = page.waitForEvent('download');
   await page.getByTestId('backup-section').getByRole('button', { name: 'Jetzt sichern' }).click();

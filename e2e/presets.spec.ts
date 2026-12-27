@@ -21,12 +21,14 @@ test('preset change reaches the sub-deck, override can be reset, all survives a 
   await page.goto('/decks');
   await createDeck(page, 'Anatomie');
   await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
-  await page.getByRole('button', { name: 'Unterstapel zu Anatomie anlegen' }).click();
+  await page.getByRole('button', { name: 'Optionen für Anatomie' }).click();
+  await page.getByRole('button', { name: 'Unterstapel anlegen' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Herz');
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
 
   await page.getByRole('link', { name: 'Anatomie', exact: true }).click();
   await page.getByRole('link', { name: 'Lerneinstellungen' }).click();
+  await page.getByTestId('settings-preset').locator('summary').click();
   await page.getByLabel('Vorlage für diesen Stapel').selectOption({ label: 'Intensiv' });
   await expect(page.getByTestId('source-newPerDay')).toContainText('Aus der Vorlage „Intensiv“');
 

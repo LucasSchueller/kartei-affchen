@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon, deckStyleVars, type IconName } from '@kartei/ui';
+import { Icon, deckStyleVars } from '@kartei/ui';
 import { DeckIcon } from '../icons/DeckIcon';
 import { Link } from '@tanstack/react-router';
 import {
@@ -31,6 +31,7 @@ import {
   type KeyboardMove,
   type MovePlan,
 } from '@kartei/core';
+import { DeckOptions } from './DeckOptions';
 
 export const INDENT_WIDTH = 24;
 
@@ -42,8 +43,9 @@ export interface DeckTreeProps {
   canKeyboardMove: (id: Id, action: KeyboardMove) => boolean;
   onAddChild: (id: Id) => void;
   onEdit: (id: Id) => void;
+  onArchive: (id: Id) => void;
   onDelete: (id: Id) => void;
-  /** Edit mode shows handle, move, add, edit and delete controls; otherwise only learning. */
+  /** Edit mode shows the handle and the options of each deck; otherwise only learning. */
   editMode: boolean;
   /** Due and new cards per deck (subtree); hidden while missing. */
   counts?: ReadonlyMap<Id, { due: number; new: number }>;
@@ -57,6 +59,8 @@ export function DeckTree(props: DeckTreeProps) {
   const [activeId, setActiveId] = useState<Id | null>(null);
   const [overId, setOverId] = useState<Id | null>(null);
   const [offsetX, setOffsetX] = useState(0);
+  // One at a time, so the list stays short.
+  const [openId, setOpenId] = useState<Id | null>(null);
 
   const flat = useMemo(() => flattenTree(roots), [roots]);
   const items = useMemo(
@@ -125,6 +129,8 @@ export function DeckTree(props: DeckTreeProps) {
               key={item.id}
               item={item}
               depth={item.id === activeId && projected ? projected.depth : item.depth}
+              open={item.id === openId}
+              onToggle={() => setOpenId((id) => (id === item.id ? null : item.id))}
               {...props}
             />
           ))}
@@ -137,16 +143,22 @@ export function DeckTree(props: DeckTreeProps) {
 interface DeckRowProps extends DeckTreeProps {
   item: FlatItem;
   depth: number;
+  /** The options of this deck are shown. */
+  open: boolean;
+  onToggle: () => void;
 }
 
 function DeckRow({
   item,
   depth,
+  open,
+  onToggle,
   editMode,
   onKeyboardMove,
   canKeyboardMove,
   onAddChild,
   onEdit,
+  onArchive,
   onDelete,
   counts,
 }: DeckRowProps) {
@@ -163,20 +175,6 @@ function DeckRow({
   const { deck } = item;
   const name = deck.name;
   const count = counts?.get(item.id);
-  function move(action: KeyboardMove, icon: IconName, label: string) {
-    return (
-      <button
-        type="button"
-        className={buttonClass}
-        disabled={!canKeyboardMove(item.id, action)}
-        aria-label={t(label, { name })}
-        onClick={() => onKeyboardMove(item.id, action)}
-      >
-        <Icon name={icon} />
-      </button>
-    );
-  }
-
   return (
     <li
       ref={setNodeRef}
@@ -235,36 +233,27 @@ function DeckRow({
         </Link>
       )}
       {editMode && (
-        <div className="flex basis-full flex-wrap gap-2">
-          {move('up', 'up', 'deck.moveUp')}
-          {move('down', 'down', 'deck.moveDown')}
-          {move('outdent', 'outdent', 'deck.outdent')}
-          {move('indent', 'indent', 'deck.indent')}
-          <button
-            type="button"
-            className={buttonClass}
-            aria-label={t('deck.addChild', { name })}
-            onClick={() => onAddChild(item.id)}
-          >
-            <Icon name="plus" />
-          </button>
-          <button
-            type="button"
-            className={buttonClass}
-            aria-label={t('deck.edit', { name })}
-            onClick={() => onEdit(item.id)}
-          >
-            <Icon name="edit" />
-          </button>
-          <button
-            type="button"
-            className={buttonClass}
-            aria-label={t('deck.delete', { name })}
-            onClick={() => onDelete(item.id)}
-          >
-            <Icon name="trash" />
-          </button>
-        </div>
+        <button
+          type="button"
+          className={buttonClass}
+          aria-expanded={open}
+          aria-label={t('deck.options.open', { name })}
+          onClick={onToggle}
+        >
+          <Icon name="more" />
+        </button>
+      )}
+      {editMode && open && (
+        <DeckOptions
+          deckId={item.id}
+          name={name}
+          canMove={(action) => canKeyboardMove(item.id, action)}
+          onMove={(action) => onKeyboardMove(item.id, action)}
+          onEdit={() => onEdit(item.id)}
+          onAddChild={() => onAddChild(item.id)}
+          onArchive={() => onArchive(item.id)}
+          onDelete={() => onDelete(item.id)}
+        />
       )}
     </li>
   );

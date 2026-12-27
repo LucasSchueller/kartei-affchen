@@ -9,11 +9,6 @@ export function isThemePreference(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
 }
 
-/** Next value when the toggle is pressed: system, light, dark, system, ... */
-export function nextThemePreference(current: ThemePreference): ThemePreference {
-  return current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system';
-}
-
 interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;

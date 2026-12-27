@@ -11,12 +11,12 @@
 
 ## Verknüpfungen
 
-* **Arten:** `relevantFor`, `seeAlso`, `causeOf`, `consequenceOf`, `oppositeOf`, `confusableWith`, dazu eigene Arten in den Einstellungen. Jede hat eine Beschriftung je Richtung.
+* **Arten:** `relevantFor`, `seeAlso`, `causeOf`, `consequenceOf`, `oppositeOf`, `confusableWith`, dazu eigene Arten unter Einstellungen, „Verknüpfungsarten“. Jede hat eine Beschriftung je Richtung.
 * **Rückverweise** werden nicht gespeichert, sondern beim Lesen über den Index auf dem Ziel gefunden. Ziele sind Notiz, Stapel oder Tag. Gelöschte Zielnotizen werden ausgefiltert, ausgehende Verknüpfungen einer gelöschten Notiz werden mitgelöscht.
 * **`[[n:<id>|Text]]`** im Text öffnet die Vorschau der Zielnotiz.
 * **Fehlerrunde:** Ist `studyLinkedOnFail` im Preset an und eine Karte wird mit „nicht gewusst“ bewertet, kommen bis zu 3 Karten verknüpfter Notizen in die nächste Fehlerrunde. Ohne FSRS-Protokoll, nicht doppelt.
 
-* **Netzansicht** (`/verknuepfungen`, Einstieg in den Einstellungen und im Kasten beim Lernen): Notizen (Kreis), Stapel (Quadrat) und Tags (Raute) als SVG mit Stapelfilter, Zoom und Verschieben; dieselben Verbindungen darunter als Liste. Antippen einer Notiz öffnet die Vorschau. Mit `?notiz=<id>` nur die Nachbarschaft bis Tiefe 2. Höchstens 150 Knoten (die nächsten bzw. am besten vernetzten), mit Hinweis. Notizen archivierter Stapel fehlen. Aufbau und Layout (kleine Kräfte-Simulation ohne Zufall, ohne Bibliothek) liegen in `packages/links`.
+* **Netzansicht** (`/verknuepfungen`, Einstieg auf der Stapelseite unter „Nachschlagen“ und im Kasten beim Lernen): Notizen (Kreis), Stapel (Quadrat) und Tags (Raute) als SVG mit Stapelfilter, Zoom und Verschieben; dieselben Verbindungen darunter als Liste. Antippen einer Notiz öffnet die Vorschau. Mit `?notiz=<id>` nur die Nachbarschaft bis Tiefe 2. Höchstens 150 Knoten (die nächsten bzw. am besten vernetzten), mit Hinweis. Notizen archivierter Stapel fehlen. Aufbau und Layout (kleine Kräfte-Simulation ohne Zufall, ohne Bibliothek) liegen in `packages/links`.
 
 ## Freitext und Erklärkarte
 
@@ -68,7 +68,7 @@ Konzept 4.1 und 4.8.
 * Beides nimmt die Karte ohne Bewertungsprotokoll aus der laufenden Sitzung, auch aus Fehlerrunde und Lernschritten. Die Gesamtzahl im Fortschritt sinkt um eins, die Karte steht nicht mehr in der Fehlerliste dieser Sitzung. `Z` nimmt die letzte Aktion zurück (Karte und Sitzung), auch nach dem Fortsetzen.
 * **Verwandte Karten zurückstellen** (`buryRelated`, je Stapel): nur bei der Auswahl „fällig“. Geplant wird höchstens eine Karte je Notiz; mit der ersten gezählten Bewertung werden die übrigen Karten der Notiz bis zum nächsten Lerntag zurückgestellt. Karten in Lernschritten sind ausgenommen. Rückgängig hebt das wieder auf.
 * **Problemkarten:** ab 8 Fehlschlägen (`LEECH_LAPSES`) erscheint nach dem Aufdecken ein Hinweis mit Link zum Bearbeiten. Es wird nichts automatisch ausgesetzt.
-* **Archivieren** (Stapel bearbeiten): Der Stapel samt Unterstapeln fehlt in Übersicht, Zählern, Sitzungen, Planung, Prüfungen und allem Vorausschauenden der Statistik (Prognose, Fortschritt, Schwachstellen). Heatmap und Behaltensquote zeigen die Vergangenheit weiter vollständig. Unten auf der Stapelseite lässt er sich unter „Archiviert“ wieder hervorholen.
+* **Archivieren** („Bearbeiten“, dann „…“ am Stapel): Der Stapel samt Unterstapeln fehlt in Übersicht, Zählern, Sitzungen, Planung, Prüfungen und allem Vorausschauenden der Statistik (Prognose, Fortschritt, Schwachstellen). Heatmap und Behaltensquote zeigen die Vergangenheit weiter vollständig. Unten auf der Stapelseite lässt er sich unter „Archiviert“ wieder hervorholen.
 
 ## Probeklausur
 

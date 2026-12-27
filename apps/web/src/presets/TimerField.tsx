@@ -41,16 +41,19 @@ export function TimerField({
 
   return (
     <div className="flex flex-col gap-1 border-t border-line-subtle py-4 first:border-t-0">
-      <label htmlFor={`${id}-on`} className="flex items-center gap-2 font-medium">
+      <label
+        htmlFor={`${id}-on`}
+        className="flex cursor-pointer items-center justify-between gap-4 font-medium"
+      >
+        {t('presets.field.timer.label')}
         <input
           id={`${id}-on`}
           type="checkbox"
           checked={draft.on}
           disabled={disabled}
           onChange={(e) => change({ ...draft, on: e.target.checked })}
-          className="h-5 w-5"
+          className="ka-switch"
         />
-        {t('presets.field.timer.label')}
       </label>
       {draft.on && (
         <div className="flex flex-wrap gap-4">

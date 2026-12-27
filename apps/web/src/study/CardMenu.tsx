@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@kartei/ui';
+import { Icon, type IconName } from '@kartei/ui';
 import { isLeech } from '@kartei/core';
 import type { SessionController, StudyEntry } from '@kartei/session';
 
@@ -9,11 +9,13 @@ const SUSPEND_KEY = 's';
 const BURY_KEY = 'b';
 
 function MenuItem({
+  icon,
   label,
   shortcut,
   disabled,
   onClick,
 }: {
+  icon: IconName;
   label: string;
   shortcut: string;
   disabled: boolean;
@@ -23,10 +25,11 @@ function MenuItem({
     <button
       type="button"
       disabled={disabled}
-      className="ka-menu__item w-full justify-between gap-4 text-left"
+      className="ka-menu__item w-full text-left"
       onClick={onClick}
     >
-      {label}
+      <Icon name={icon} size={20} />
+      <span className="flex-1">{label}</span>
       <kbd aria-hidden="true" className="hidden text-xs text-muted md:inline">
         {shortcut.toUpperCase()}
       </kbd>
@@ -100,6 +103,7 @@ export function CardMenu({
       {open && (
         <div role="group" aria-label={t('study.cardMenu.label')} className="ka-menu min-w-64">
           <MenuItem
+            icon="eyeOff"
             label={t('study.cardMenu.suspend')}
             shortcut={SUSPEND_KEY}
             disabled={disabled}
@@ -109,6 +113,7 @@ export function CardMenu({
             }}
           />
           <MenuItem
+            icon="clock"
             label={t('study.cardMenu.bury')}
             shortcut={BURY_KEY}
             disabled={disabled}
@@ -118,6 +123,7 @@ export function CardMenu({
             }}
           />
           <Link to="/notes/$noteId" params={{ noteId: entry.note.id }} className="ka-menu__item">
+            <Icon name="edit" size={20} />
             {t('study.cardMenu.edit')}
           </Link>
         </div>

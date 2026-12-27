@@ -168,24 +168,26 @@ export function ExamsPage() {
   const formOpen = dialog?.kind === 'new' || dialog?.kind === 'edit';
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col">
           <Link to="/planung" className="ka-link text-sm">
             {t('exams.toPlanning')}
           </Link>
           <h2 className="text-2xl font-semibold">{t('exams.title')}</h2>
         </div>
-        <Link to="/probeklausur" className="ka-btn ka-btn--glass ka-btn--compact ml-auto">
-          {t('mockExam.entry')}
-        </Link>
-        <button
-          type="button"
-          onClick={() => openDialog({ kind: 'new' })}
-          className="ka-btn ka-btn--primary ka-btn--compact"
-        >
-          <Icon name="plus" size={16} />
-          {t('exams.new')}
-        </button>
+        <div className="flex gap-3 whitespace-nowrap">
+          <Link to="/probeklausur" className="ka-btn ka-btn--glass ka-btn--compact">
+            {t('mockExam.entry')}
+          </Link>
+          <button
+            type="button"
+            onClick={() => openDialog({ kind: 'new' })}
+            className="ka-btn ka-btn--primary ka-btn--compact"
+          >
+            <Icon name="plus" size={16} />
+            {t('exams.new')}
+          </button>
+        </div>
       </div>
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
       {!formOpen && <ActionErrorNotice error={error} lead={t('exams.error')} />}

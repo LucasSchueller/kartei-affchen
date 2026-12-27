@@ -1,6 +1,6 @@
 # Austausch: CSV, Anki und CrowdAnki
 
-Alles auf der Seite „Daten“ (`/daten`), ohne Server. Die Gründe für die Regeln stehen in ADR 0021, der Anki-Import in `anki-import.md`, das Lernpaket in ADR 0016.
+Alles unter Einstellungen, „Import und Export“ (`/daten`), ohne Server. Sicherung und Wiederherstellen haben eine eigene Seite (`/einstellungen/sicherung`). Die Gründe für die Regeln stehen in ADR 0021, der Anki-Import in `anki-import.md`, das Lernpaket in ADR 0016.
 
 ## CSV importieren
 
