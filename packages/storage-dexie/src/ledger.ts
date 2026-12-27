@@ -97,6 +97,8 @@ export interface StampPair {
   contentTime?: IsoDateTime | null | undefined;
 }
 
+const stampedDeleted = (record: object): boolean => typeof (record as Rec).deletedAt === 'string';
+
 interface TxCtx {
   clock: HlcClock;
   deviceId: Id;
@@ -218,7 +220,13 @@ export function createLedger(o: LedgerOptions): {
 
   async function enqueue(
     c: TxCtx,
-    entries: ReadonlyArray<{ t: OutboxTable; id: Id; paths: readonly string[] }>,
+    entries: ReadonlyArray<{
+      t: OutboxTable;
+      id: Id;
+      paths: readonly string[];
+      /** Moves a waiting row to the end of the outbox. */
+      last?: boolean;
+    }>,
     prefetched?: Map<string, OutboxRow | undefined>,
   ): Promise<void> {
     if (entries.length === 0) return;
@@ -232,7 +240,12 @@ export function createLedger(o: LedgerOptions): {
       byKey.set(
         k,
         cur
-          ? { ...cur, paths: [...new Set([...cur.paths, ...e.paths])], rev: cur.rev + 1 }
+          ? {
+              ...cur,
+              paths: [...new Set([...cur.paths, ...e.paths])],
+              rev: cur.rev + 1,
+              seq: e.last ? ++c.seq : cur.seq,
+            }
           : { t: e.t, id: e.id, paths: [...new Set(e.paths)], seq: ++c.seq, rev: 1 },
       );
     });
@@ -274,7 +287,7 @@ export function createLedger(o: LedgerOptions): {
     const written = new Map<Id, FieldClocks>();
     const afters = new Map<Id, object>();
     const touched = new Map<Id, NonNullable<(typeof rows)[number]>>();
-    const entries: Array<{ t: OutboxTable; id: Id; paths: string[] }> = [];
+    const entries: Array<{ t: OutboxTable; id: Id; paths: string[]; last: boolean }> = [];
     pairs.forEach((p, i) => {
       const id = ids[i]!;
       const res = stampRecord(
@@ -307,7 +320,9 @@ export function createLedger(o: LedgerOptions): {
       clocks.set(id, res.clocks);
       written.set(id, res.clocks);
       afters.set(id, p.after);
-      entries.push({ t, id, paths: res.paths });
+      // A deck goes out after the notes deleted with it, also if it was waiting already.
+      const last = t === 'decks' && stampedDeleted(p.after);
+      entries.push({ t, id, paths: res.paths, last });
     });
     if (written.size === 0) {
       if (touched.size > 0) await db.fieldClocks.bulkPut([...touched.values()]);
@@ -696,6 +711,9 @@ export function createLedger(o: LedgerOptions): {
       o.rw(async () => {
         const used = (await db.notes.orderBy('deckId').uniqueKeys()) as Id[];
         const decks = await db.decks.bulkGet(used);
+        // What waits for an app update may be a deletion of the note, or the missing deck itself.
+        const waiting = await db.syncQuarantine.filter((q) => q.t !== 'reviewLogs').toArray();
+        const unreadable = new Set(waiting.map((q) => q.id));
         let n = 0;
         for (const [i, id] of used.entries()) {
           const before = decks[i];
@@ -703,15 +721,10 @@ export function createLedger(o: LedgerOptions): {
           const inUse = await db.notes
             .where('deckId')
             .equals(id)
-            .filter((x) => x.deletedAt === null)
+            .filter((x) => x.deletedAt === null && !unreadable.has(x.id))
             .count();
           if (inUse === 0) continue;
-          // An unreadable deck is waiting for an app update, it is not gone.
-          if (
-            !before &&
-            (await db.syncQuarantine.filter((q) => q.t === 'decks' && q.id === id).count())
-          )
-            continue;
+          if (!before && unreadable.has(id)) continue;
           const live = await db.decks.filter((d) => d.deletedAt === null).toArray();
           const at = new Date(o.nowMs()).toISOString();
           const after = revivedDeck(id, before, live, goneName, at);

@@ -397,6 +397,23 @@ describe('ADR 0017 sections 7, 13: isolation and tombstones', () => {
     expect((await found())?.f['front']?.v).toBe('back');
   });
 
+  it('a record above the size limit can still be deleted and made smaller', async () => {
+    const big = (h: string) => ({ h, v: 'x'.repeat(600_000) });
+    const at = hlc(NOW, 1);
+    await push(alice.cookie, DEV_A, [note(84, { a: big(at) })]);
+    // stored before merged records were measured
+    const stored = JSON.stringify({ a: big(at), b: big(at) });
+    await h.owner.db.execute(sql`
+      UPDATE sync_record SET field_hlc = ${stored}::jsonb WHERE user_id = ${alice.id} AND id = ${id(84)}`);
+    const send = async (f: Parameters<typeof note>[1]) =>
+      (await push(alice.cookie, DEV_A, [note(84, f)])).json['rejected'];
+    expect(await send({ c: { h: hlc(NOW, 2), v: 'more' } })).toHaveLength(1);
+    expect(await send({ deletedAt: { h: hlc(NOW, 3), v: '2026-12-01T00:00:00.000Z' } })).toEqual(
+      [],
+    );
+    expect(await send({ a: { h: hlc(NOW, 4), v: 'short' } })).toEqual([]);
+  });
+
   it('checks the size of the merged record', async () => {
     const part = (n: number) =>
       note(83, { [`fields/f${n}`]: { h: hlc(NOW, n), v: 'x'.repeat(600_000) } });

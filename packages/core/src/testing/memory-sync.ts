@@ -160,6 +160,9 @@ export function createMemorySync(host: MemorySyncHost): {
       clocks.set(key(t, id), res.clocks);
       stamped.set(key(t, id), stampedUpdatedAtOf(after));
       enqueue(t, id, res.paths);
+      const row = outbox.get(key(t, id))!;
+      // a deck goes out after the notes deleted with it
+      if (t === 'decks' && typeof (after as Rec).deletedAt === 'string') row.seq = ++outboxSeq;
     },
     stampLog(log) {
       enqueue('reviewLogs', log.id, []);
@@ -424,18 +427,19 @@ export function createMemorySync(host: MemorySyncHost): {
       return Promise.resolve(n);
     },
     reviveDecksInUse: (goneName) => {
+      const unreadable = new Set(quarantine.filter((q) => q.t !== 'reviewLogs').map((q) => q.id));
       const isLive = (x: Rec | undefined): boolean => x?.deletedAt === null;
       const used = new Set(
         host
           .all('notes')
-          .filter(isLive)
+          .filter((x) => isLive(x) && !unreadable.has(x.id as Id))
           .map((n) => n.deckId as Id),
       );
       let n = 0;
       for (const id of used) {
         const before = host.get('decks', id) as Deck | undefined;
         if (before?.deletedAt === null) continue;
-        if (!before && quarantine.some((q) => q.t === 'decks' && q.id === id)) continue;
+        if (!before && unreadable.has(id)) continue;
         const liveDecks = host.all('decks').filter(isLive) as unknown as Deck[];
         const at = new Date(host.now()).toISOString();
         const after = revivedDeck(id, before, liveDecks, goneName, at);

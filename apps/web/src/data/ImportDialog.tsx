@@ -105,6 +105,9 @@ export function ImportDialog({
     // A newer analysis took over (React runs effects twice in development).
     const outdated = () => abort.current !== ctl;
     try {
+      // Before the analysis: it shows what is there and what was deleted.
+      await syncFirst(engine, ctl.signal);
+      if (outdated()) return;
       const analysis = await client.analyse(file, { signal: ctl.signal });
       if (outdated()) return;
       // A shared .lernpaket is a corrected version by default: the file wins (ADR 0016 section 5,
@@ -137,7 +140,6 @@ export function ImportDialog({
     abort.current = ctl;
     setState({ step: 'running', progress: null, cancelling: false });
     try {
-      await syncFirst(engine, ctl.signal);
       const report = await client.run(
         file,
         { ...options, fallbackGlossaryName: t('import.fallbackGlossary') },

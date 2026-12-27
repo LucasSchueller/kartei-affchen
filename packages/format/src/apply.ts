@@ -969,7 +969,10 @@ function timesOf(
     const note = notes.get(id)?.note;
     if (!note) return undefined;
     const anki = importMeta(note)?.ankiModified;
-    if (anki !== undefined) return new Date(anki * 1000).toISOString();
+    if (anki !== undefined) {
+      const at = new Date(anki * 1000);
+      return Number.isNaN(at.getTime()) ? undefined : at.toISOString();
+    }
     return note.updatedAt ?? note.createdAt ?? bundle.madeAt;
   };
   for (const n of batch.notes ?? []) set(n.id, noteTime(n.id));

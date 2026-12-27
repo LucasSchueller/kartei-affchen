@@ -1,11 +1,12 @@
 import { detectDataLoss } from '../data-loss.js';
 import { MAX_DRIFT_MS, parseHlc } from '../hlc.js';
 import { fromPaths, type SyncedTable } from '../fields.js';
-import { fieldMapValues, mergeFields, revivesPurged, type FieldMap } from '../merge.js';
+import { fieldMapValues, isDeleted, mergeFields, revivesPurged, type FieldMap } from '../merge.js';
 import {
   PULL_MAX_ITEMS,
   PUSH_MAX_ITEMS,
   isRecordTooLarge,
+  outgrowsLimit,
   type ChangeRecord,
   type HelloRequest,
   type HelloResponse,
@@ -99,7 +100,8 @@ export class MemorySyncServer {
       if (cur?.purged && !revivesPurged(cur.fields, ch.f)) continue;
       const { merged, changed } = mergeFields(cur?.fields, ch.f);
       if (cur && changed.length === 0) continue;
-      if (isRecordTooLarge({ t: ch.t, id: ch.id, f: merged })) {
+      const before = cur && { t: ch.t, id: ch.id, f: cur.fields };
+      if (outgrowsLimit(before, { t: ch.t, id: ch.id, f: merged })) {
         rejected.push({ t: ch.t, id: ch.id, reason: 'tooLarge' });
         continue;
       }
@@ -114,9 +116,7 @@ export class MemorySyncServer {
       rec.fields = merged;
       rec.purged = false;
       rec.seq = ++this.seq;
-      const del = merged['deletedAt'];
-      const isDeleted = !!del && !del.del && del.v !== null && del.v !== undefined;
-      rec.deletedSinceMs = isDeleted ? (rec.deletedSinceMs ?? nowMs) : null;
+      rec.deletedSinceMs = isDeleted(merged) ? (rec.deletedSinceMs ?? nowMs) : null;
       this.records.set(key, rec);
     }
     for (const log of req.logs) {

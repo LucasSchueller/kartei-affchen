@@ -105,3 +105,9 @@ export function fieldMapValues(fm: FieldMap): Record<Path, unknown> {
   }
   return out;
 }
+
+/** True if the merged record is soft-deleted. */
+export function isDeleted(fields: FieldMap): boolean {
+  const d = fields['deletedAt'];
+  return !!d && !d.del && d.v !== null && d.v !== undefined;
+}

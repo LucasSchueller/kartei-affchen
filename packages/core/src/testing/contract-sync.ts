@@ -1044,6 +1044,30 @@ function describeLearningSyncContract(getStore: () => KarteiStore): void {
       });
     });
 
+    it('a note whose deletion cannot be read yet does not bring its deck back', async () => {
+      const s = getStore();
+      const deck = await s.decks.create({ parentId: null, name: 'Weg' });
+      const { note: n } = await s.notes.create(note(deck.id), []);
+      const gone = { deletedAt: { h: NEWER(), v: T0 } };
+      await sync().applyRemote(
+        [
+          { t: 'notes', id: n.id, f: { ...gone, tags: { h: NEWER(), v: 5 } } },
+          { t: 'decks', id: deck.id, f: gone },
+        ],
+        [],
+        [],
+      );
+      expect(await sync().reviveDecksInUse('Neu')).toBe(0);
+    });
+
+    it('a deleted deck leaves the outbox after its notes, even if it was waiting before', async () => {
+      const s = getStore();
+      const deck = await s.decks.create({ parentId: null, name: 'Alt' });
+      await s.notes.create(note(deck.id), [{ ordinal: 1, key: 'a' }]);
+      await s.decks.softDelete(deck.id);
+      expect((await sync().outboxMarks()).at(-1)).toMatchObject({ t: 'decks', id: deck.id });
+    });
+
     describe('importWriter.commit with contentTimes', () => {
       it('new content is as old as the file says, existing records count as changed now', async () => {
         const s = getStore();

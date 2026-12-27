@@ -7,7 +7,9 @@ import {
   detectDataLoss,
   fieldMapValues,
   fromPaths,
+  isDeleted,
   isRecordTooLarge,
+  outgrowsLimit,
   mergeFields,
   parseHlc,
   revivesPurged,
@@ -92,11 +94,6 @@ function stripLocalOnly(ch: ChangeRecord): ChangeRecord {
   }
   return { ...ch, f };
 }
-
-const isDeleted = (fm: FieldMap): boolean => {
-  const del = fm['deletedAt'];
-  return !!del && !del.del && del.v !== null && del.v !== undefined;
-};
 
 export function createSyncService(db: Db, now: () => number = Date.now): SyncService {
   return {
@@ -210,7 +207,8 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
     const { merged, changed } = mergeFields(cur?.field_hlc, ch.f);
     if (cur && changed.length === 0) return undefined;
     // The limit holds for the record as it is stored.
-    if (isRecordTooLarge({ t: ch.t, id: ch.id, f: merged })) return 'tooLarge';
+    const before = cur && { t: ch.t, id: ch.id, f: cur.field_hlc };
+    if (outgrowsLimit(before, { t: ch.t, id: ch.id, f: merged })) return 'tooLarge';
     const data = { ...fromPaths(ch.t, fieldMapValues(merged)) };
     const deleted = isDeleted(merged);
     const since = deleted ? (cur?.deleted_since ?? new Date(now())) : null;
