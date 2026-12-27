@@ -916,6 +916,8 @@ export function describeKarteiStoreContract(
         expect(await store.cards.listByNotes([gone.note.id])).toEqual([]);
         expect(await store.cards.listByNotes([stays.note.id])).toHaveLength(1);
         expect(await store.links.get(out.id)).toBeUndefined();
+        expect((await w.listLinksByNotes([gone.note.id])).map((l) => l.id)).toEqual([out.id]);
+        expect(await w.listLinksByNotes([stays.note.id])).toEqual([]);
       });
 
       it('exportReader pages notes and logs completely, each exactly once, in stable order', async () => {

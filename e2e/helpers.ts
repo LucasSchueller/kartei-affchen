@@ -30,6 +30,17 @@ export async function openNewNote(page: Page, deckId: string, typeLabel: string)
   await page.getByRole('radio', { name: typeLabel }).click();
 }
 
+/** Opens one of the closed rows ("Belege", "Verknüpfungen", …) in the editor of a note. */
+export async function openDetails(page: Page, title: string): Promise<void> {
+  await page.locator('summary').filter({ hasText: title }).click();
+}
+
+/** Opens the editor of a note from the card list of its deck. */
+export async function editFromList(page: Page, title: string | RegExp): Promise<void> {
+  await page.getByTestId('note-list').getByRole('link', { name: title }).first().click();
+  await page.getByRole('link', { name: 'Bearbeiten' }).click();
+}
+
 /** A plain picture made in the browser with a canvas (no files, no real data). */
 export async function makeImage(page: Page, width = 800, height = 600): Promise<Buffer> {
   const dataUrl = await page.evaluate(

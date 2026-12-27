@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Deck } from '@kartei/core';
 import { logger } from '../errors/logger';
@@ -11,11 +11,14 @@ import {
   type ImportOptions,
   type ImportProgressMessage,
   type ImportRunReport,
+  type RestoreChoice,
 } from '../import/protocol';
+import { IS_APP } from '../platform/shell';
 import { useStore } from '../store/StoreProvider';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
 import { createBackup } from './createBackup';
+import { ImportDeleted } from './ImportDeleted';
 import { ImportTarget, type ReplaceTarget } from './ImportTarget';
 import { ImportReportView, type CopyText } from './ImportReportView';
 
@@ -37,7 +40,7 @@ export interface ImportDialogProps {
   hasData: boolean;
   /** Live decks: one of them can be replaced by the file. Without it only adding is offered. */
   decks?: readonly Deck[];
-  /** Already chosen file (example deck): the dialog starts with its analysis. */
+  /** Already chosen file (example deck, or handed over by another app): the dialog starts with its analysis. */
   initialFile?: File;
   runExport: ExportRunner;
   shareEnv?: ShareEnv;
@@ -81,6 +84,10 @@ export function ImportDialog({
   const [state, setState] = useState<Step>({ step: initialFile ? 'analysing' : 'pick' });
   const [options, setOptions] = useState<ImportOptions>(DEFAULT_IMPORT_OPTIONS);
   const abort = useRef<AbortController | null>(null);
+  // An aborted run already brought part of the decks back: the next one goes on the same way.
+  const [stopped, setStopped] = useState<{ file: string; choice: RestoreChoice | 'leave' } | null>(
+    null,
+  );
   // closing the dialog any other way stops a running analysis or import after its block
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -136,6 +143,11 @@ export function ImportDialog({
             setState((s) => (s.step === 'running' ? { ...s, progress } : s)),
           ...(onWritten ? { onWritten } : {}),
         },
+      );
+      setStopped(
+        report.report.aborted
+          ? { file: file.name, choice: options.restoreDeleted ?? 'leave' }
+          : null,
       );
       setState({ step: 'report', report });
     } catch (e) {
@@ -200,7 +212,10 @@ export function ImportDialog({
             <input
               type="file"
               data-testid="import-file"
-              accept={mode === 'restore' ? '.lernpaket' : '.apkg,.colpkg,.zip,.lernpaket'}
+              // Android knows no type for these endings and would grey the files out.
+              {...(IS_APP
+                ? {}
+                : { accept: mode === 'restore' ? '.lernpaket' : '.apkg,.colpkg,.zip,.lernpaket' })}
               className="ka-input"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -237,6 +252,7 @@ export function ImportDialog({
           mode={mode}
           decks={decks}
           options={options}
+          resume={stopped?.file === state.file.name ? stopped.choice : null}
           onOptions={setOptions}
           onStart={() => start(state.file, state.analysis)}
           onCancel={onClose}
@@ -393,6 +409,7 @@ function AnalysisView({
   mode,
   decks,
   options,
+  resume,
   onOptions,
   onStart,
   onCancel,
@@ -401,7 +418,8 @@ function AnalysisView({
   mode: 'import' | 'restore';
   decks: readonly Deck[];
   options: ImportOptions;
-  onOptions: (o: ImportOptions) => void;
+  resume: RestoreChoice | 'leave' | null;
+  onOptions: Dispatch<SetStateAction<ImportOptions>>;
   onStart: () => void;
   onCancel: () => void;
 }) {
@@ -412,6 +430,8 @@ function AnalysisView({
   const [target, setTarget] = useState<ReplaceTarget | null>(null);
   const canReplace = mode === 'import' && !backup && !!analysis.contents && decks.length > 0;
   const replacing = canReplace && target !== null;
+  // false until it is on screen what was deleted here before
+  const [deletedReady, setDeletedReady] = useState(!analysis.contents);
   const tight = space.availableBytes !== null && space.availableBytes < space.neededBytes;
   return (
     <>
@@ -454,14 +474,35 @@ function AnalysisView({
           decks={decks}
           onChange={(next) => {
             setTarget(next);
-            const { replaceDeckId: _deck, replaceSettings: _settings, ...rest } = options;
+            const {
+              replaceDeckId: _deck,
+              replaceSettings: _settings,
+              restoreDeleted: _restore,
+              ...rest
+            } = options;
             void _deck;
             void _settings;
+            void _restore;
             onOptions(
               next && next.deckId !== ''
                 ? { ...rest, replaceDeckId: next.deckId, replaceSettings: next.settings }
                 : rest,
             );
+          }}
+        />
+      )}
+      {!replacing && analysis.contents && (
+        <ImportDeleted
+          contents={analysis.contents}
+          decks={decks}
+          initial={resume}
+          onChange={(choice, ready) => {
+            setDeletedReady(ready);
+            // the counting takes a moment, other options may have changed meanwhile
+            onOptions(({ restoreDeleted: _restore, ...rest }) => {
+              void _restore;
+              return choice ? { ...rest, restoreDeleted: choice } : rest;
+            });
           }}
         />
       )}
@@ -498,7 +539,7 @@ function AnalysisView({
           type="button"
           data-testid="import-start"
           className="ka-btn ka-btn--primary"
-          disabled={replacing && !target.ready}
+          disabled={replacing ? !target.ready : !deletedReady}
           onClick={onStart}
         >
           {backup

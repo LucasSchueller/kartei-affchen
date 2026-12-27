@@ -51,7 +51,7 @@ export const matchType: CardTypeDefinition<MatchFields> = {
     ],
   }),
   generateCards: () => [{ ordinal: 1, key: 'q' }],
-  summary: (fields) => firstLine(fields.prompt),
+  summary: (fields, repeated) => firstLine(fields.prompt, repeated),
   faces: (fields) => {
     // Sorted right side: the front must not give the assignment away.
     const rights = fields.pairs.map(rightOf).sort((a, b) => a.localeCompare(b, 'de'));

@@ -1,6 +1,7 @@
 import { stripHighlights } from '@kartei/content';
 import {
   isLeech,
+  isMarked,
   REVIEW_NEEDED_FLAG,
   type Card,
   type Id,
@@ -73,6 +74,8 @@ export function hasState(card: Card, state: CardStateFilter, now: IsoDateTime): 
       return isLeech(card);
     case 'flagged':
       return card.flags?.includes(REVIEW_NEEDED_FLAG) ?? false;
+    case 'marked':
+      return isMarked(card);
   }
 }
 

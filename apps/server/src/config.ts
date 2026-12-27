@@ -17,6 +17,7 @@ export const CONFIG_VARIABLES = [
   'BASE_URL',
   'AUTH_SECRET',
   'ACCOUNTS_ENABLED',
+  'CONNECTOR_ENABLED',
   'REGISTRATION_MODE',
   'ADMIN_EMAILS',
   'SMTP_URL',
@@ -71,6 +72,8 @@ export interface Config {
    * null, so a server that already has the account variables stays off until released.
    */
   accountsEnabled: boolean;
+  /** Connector for Claude (ADR 0029); has no effect while accounts are off. */
+  connectorEnabled: boolean;
   /** Names of the account variables that are missing (empty if `auth` is set). */
   authMissing: string[];
   registrationMode: 'invite' | 'open';
@@ -270,6 +273,17 @@ const schema = z
         ctx.addIssue({ code: 'custom', message: 'must be "true" or "false"' });
         return z.NEVER;
       }),
+    CONNECTOR_ENABLED: z
+      .string()
+      .optional()
+      .transform((s, ctx) => {
+        if (s === undefined) return true;
+        const v = s.trim().toLowerCase();
+        if (v === 'true') return true;
+        if (v === 'false') return false;
+        ctx.addIssue({ code: 'custom', message: 'must be "true" or "false"' });
+        return z.NEVER;
+      }),
     REGISTRATION_MODE: z
       .enum(['invite', 'open'], { error: 'must be "invite" or "open"' })
       .default('invite'),
@@ -360,6 +374,7 @@ export function loadConfig(
     baseUrl: v.BASE_URL,
     auth,
     accountsEnabled: v.ACCOUNTS_ENABLED,
+    connectorEnabled: v.CONNECTOR_ENABLED,
     authMissing,
     registrationMode: v.REGISTRATION_MODE,
     smtpUrl: v.SMTP_URL,

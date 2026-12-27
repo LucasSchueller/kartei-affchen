@@ -35,6 +35,10 @@ export function DeckOptions({
   const { t } = useTranslation();
   return (
     <div role="group" aria-label={t('deck.options.label', { name })} className="ka-actions">
+      <Link to="/study/$deckId" params={{ deckId }} className="ka-action">
+        <Icon name="play" size={20} />
+        {t('study.start')}
+      </Link>
       <button type="button" className="ka-action" onClick={onEdit}>
         <Icon name="edit" size={20} />
         {t('deck.options.edit')}

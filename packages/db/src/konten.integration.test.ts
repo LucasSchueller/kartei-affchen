@@ -16,6 +16,9 @@ const authTables = {
   auth_lockout: schema.authLockout,
   auth_deleted_user: schema.authDeletedUser,
   auth_passkey: schema.authPasskey,
+  auth_connector_grant: schema.authConnectorGrant,
+  auth_connector_code: schema.authConnectorCode,
+  auth_connector_token: schema.authConnectorToken,
 };
 
 describe('account tables (ADR 0012)', () => {

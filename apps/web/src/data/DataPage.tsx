@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { incomingFile } from '../platform/incomingFile';
 import { importClient, type ImportClient } from '../import/client';
 import { SettingsCard } from '../settings/rows';
 import { ClaudeSkillCard } from '../skill/ClaudeSkillCard';
@@ -37,6 +38,16 @@ export function DataPage({
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [example, setExample] = useState<File | null>(null);
+  // A file another app handed over; each one opens a dialog of its own.
+  const received = useSyncExternalStore(incomingFile.subscribe, incomingFile.get);
+  const [receivedCount, setReceivedCount] = useState(0);
+  useEffect(() => {
+    if (!received) return;
+    setExample(received);
+    setReceivedCount((n) => n + 1);
+    setDialog('import');
+    incomingFile.clear();
+  }, [received]);
   // The import runs in a worker with its own connection. `onWritten` bumps `written`, so the
   // queries of this page re-run even if the change notice of Dexie does not cross contexts.
   const [written, setWritten] = useState(0);
@@ -68,6 +79,7 @@ export function DataPage({
       <SettingsCard icon="download" title={t('data.import.title')} hint={t('data.import.hint')}>
         {dialog === 'import' ? (
           <ImportDialog
+            key={receivedCount}
             mode="import"
             decks={deckList}
             {...dialogProps}

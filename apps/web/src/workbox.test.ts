@@ -14,6 +14,10 @@ describe('service worker config', () => {
     expect(matches('/assets/app.js')).toBe(false);
   });
 
+  it('leaves the link preview out of the offline copy', () => {
+    expect(workboxOptions.globIgnores).toContain('vorschau.png');
+  });
+
   it('does not answer API navigations with the app shell and precaches no API path', () => {
     const deny = workboxOptions.navigateFallbackDenylist;
     expect(deny.some((r) => r.test('/api/media/abc'))).toBe(true);

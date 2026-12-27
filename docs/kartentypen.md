@@ -4,7 +4,11 @@ Grundlage: ADR 0010 (Kartentyp-Plugins, Kartenmodell, Rendering, Editor, Medien)
 
 ## Schnittstelle
 
-Eine Definition liefert `id`, `version`, `labelKey`, `icon` (Name aus `@kartei/ui`), `fieldsSchema` (Zod, `looseObject`, neue Felder optional), `emptyFields`, `generateCards`, `summary`, `faces`, `validate` und optional `mediaIds`, `subItems`, `grade`, `migrate`. Hilfen: `builtinCardTypes()`, `canEdit`, `collectMediaIds`, `cardRefFor`, `createRegistry`, `parseFields`, `generateCardsChecked`. Jedes `fieldsSchema` muss sich mit `z.toJSONSchema` umwandeln lassen, weil `.lernpaket` die Feldschemas veröffentlicht.
+Eine Definition liefert `id`, `version`, `labelKey`, `icon` (Name aus `@kartei/ui`), `fieldsSchema` (Zod, `looseObject`, neue Felder optional), `emptyFields`, `generateCards`, `summary`, `faces`, `validate` und optional `mediaIds`, `subItems`, `grade`, `migrate`. `summary(fields, repeated?)` ist der Titel in Listen: eine Zeile Klartext, ohne vorangestellte Überschrift und ohne die Titel in `repeated`, solange danach noch etwas kommt (`firstLine` in `shared.ts`). Hilfen: `builtinCardTypes()`, `canEdit`, `collectMediaIds`, `cardRefFor`, `createRegistry`, `parseFields`, `generateCardsChecked`. Jedes `fieldsSchema` muss sich mit `z.toJSONSchema` umwandeln lassen, weil `.lernpaket` die Feldschemas veröffentlicht.
+
+## Erklärung und Beispiel
+
+Jeder Kartentyp braucht Texte unter `demo.types.<id>` (`short`, `what`, `goodFor`, `tip`) in `apps/web/src/i18n/de.json` und mindestens ein Beispiel in `apps/web/src/i18n/demoCards.de.json`. `demo.test.tsx` schlägt fehl, wenn etwas davon fehlt. Die Beispiele stehen in einer eigenen Datei, weil die Lückensyntax `{{c1::…}}` mit den Platzhaltern von i18next kollidiert. Sie sind selbst geschrieben und allgemein verständlich, nie aus Büchern oder Nutzerdaten.
 
 ## Schlüsselregel
 

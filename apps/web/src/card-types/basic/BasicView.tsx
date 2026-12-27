@@ -2,7 +2,7 @@ import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BasicFields } from '@kartei/card-types';
 import { MarkdownImageInput } from '../../media/MarkdownImageInput';
-import { MarkdownPreview } from '../MarkdownPreview';
+import { FieldPreview } from '../FieldPreview';
 import type { CardTypeView, EditorProps } from '../types';
 
 function BasicEditor({ fields, onChange, issues }: EditorProps<BasicFields>) {
@@ -39,16 +39,11 @@ function BasicEditor({ fields, onChange, issues }: EditorProps<BasicFields>) {
             value={fields[name]}
             onValue={(value) => onChange({ ...fields, [name]: value })}
           />
-          {fields[name].trim() !== '' && (
-            <div
-              data-testid={`preview-${name}`}
-              role="group"
-              aria-label={t('cardTypes.basic.preview', { field: t(`cardTypes.basic.${name}`) })}
-              className="ka-notice p-2"
-            >
-              <MarkdownPreview source={fields[name]} />
-            </div>
-          )}
+          <FieldPreview
+            source={fields[name]}
+            label={t('cardTypes.basic.preview', { field: t(`cardTypes.basic.${name}`) })}
+            testId={`preview-${name}`}
+          />
         </div>
       ))}
       <label className="flex items-center gap-2">

@@ -4,6 +4,7 @@ import type { SyncRepository } from '../sync-ledger.js';
 import { KarteiError, toKarteiError } from '../errors.js';
 import { cardIdFor, newId, nowIso } from '../ids.js';
 import { parseImportBatch, parseImportReportRecord } from '../importBatch.js';
+import { deletedNote } from '../schema/entities.js';
 import { canMoveDeck, descendantIds, buildDeckTree } from '../tree.js';
 import { positionBetween } from '../positions.js';
 import {
@@ -271,7 +272,7 @@ export function createMemoryStore(
           if (ids.has(d.id)) put('decks', decks, d.id, { ...d, deletedAt: t, updatedAt: t });
         for (const n of live(notes)) {
           if (!ids.has(n.deckId)) continue;
-          put('notes', notes, n.id, { ...n, deletedAt: t, updatedAt: t });
+          put('notes', notes, n.id, deletedNote(n, t));
           for (const c of live(cards)) {
             if (c.noteId === n.id) put('cards', cards, c.id, { ...c, deletedAt: t, updatedAt: t });
           }
@@ -340,7 +341,7 @@ export function createMemoryStore(
       },
       softDelete: (id) => {
         const t = now();
-        put('notes', notes, id, { ...need(notes, id), deletedAt: t, updatedAt: t });
+        put('notes', notes, id, deletedNote(need(notes, id), t));
         for (const c of live(cards)) {
           if (c.noteId === id) put('cards', cards, c.id, { ...c, deletedAt: t, updatedAt: t });
         }
@@ -671,6 +672,10 @@ export function createMemoryStore(
       findGlossaryEntries: (ids) =>
         Promise.resolve(ids.flatMap((id) => glossaryEntries.get(id) ?? [])),
       findLinks: (ids) => Promise.resolve(ids.flatMap((id) => links.get(id) ?? [])),
+      listLinksByNotes: (noteIds) => {
+        const want = new Set(noteIds);
+        return Promise.resolve([...links.values()].filter((l) => want.has(l.fromNoteId)));
+      },
       findExams: (ids) => Promise.resolve(ids.flatMap((id) => exams.get(id) ?? [])),
       findDayPlans: (dates) => {
         const want = new Set(dates);
@@ -698,7 +703,7 @@ export function createMemoryStore(
         const want = new Set(noteIds);
         const t = now();
         for (const n of live(notes))
-          if (want.has(n.id)) put('notes', notes, n.id, { ...n, deletedAt: t, updatedAt: t });
+          if (want.has(n.id)) put('notes', notes, n.id, deletedNote(n, t));
         for (const c of live(cards))
           if (want.has(c.noteId)) put('cards', cards, c.id, { ...c, deletedAt: t, updatedAt: t });
         for (const l of live(links))

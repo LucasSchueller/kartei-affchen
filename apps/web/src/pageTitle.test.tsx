@@ -66,6 +66,7 @@ const TITLES: Record<string, string> = {
   '/': 'Stapel',
   '/decks': 'Stapel',
   '/decks/$deckId': 'Anatomie',
+  '/decks/$deckId/ansehen': 'Karten ansehen: Anatomie',
   '/decks/$deckId/notes/new': 'Neue Karte',
   '/notes/$noteId': 'Karte bearbeiten',
   '/study/$deckId': 'Lernen: Anatomie',
@@ -83,14 +84,22 @@ const TITLES: Record<string, string> = {
   '/einstellungen': 'Einstellungen',
   '/einstellungen/aussehen': 'Aussehen',
   '/einstellungen/lerntag': 'Lerntag und Lernzeit',
+  '/einstellungen/erinnerung': 'Lernerinnerung',
   '/einstellungen/sicherung': 'Sicherung',
   '/einstellungen/verknuepfungsarten': 'Verknüpfungsarten',
+  '/einstellungen/claude': 'Claude',
+  '/verbinden': 'Mit Claude verbinden',
+  '/vorschlaege': 'Vorschläge von Claude',
+  '/vorschlaege/$proposalId': 'Vorschläge von Claude',
+  '/einstellungen/kartentypen': 'Kartentypen mit Beispielen',
+  '/einstellungen/kartentypen/$typeId': 'Lückentext',
   '/presets': 'Lernvorlagen',
   '/presets/$presetId': 'Intensiv',
   '/daten': 'Import und Export',
   '/konto': 'Konto',
   '/admin': 'Verwaltung',
   '/anmelden': 'Anmelden',
+  '/app-anmeldung': 'In der App anmelden',
   '/einladung': 'Einladung annehmen',
   '/passwort-vergessen': 'Passwort vergessen',
   '/passwort-neu': 'Neues Passwort festlegen',
@@ -113,7 +122,8 @@ describe('page title', () => {
       .replace('$deckId', deck.id)
       .replace('$noteId', note.id)
       .replace('$glossaryId', glossary.id)
-      .replace('$presetId', preset.id);
+      .replace('$presetId', preset.id)
+      .replace('$typeId', 'cloze');
     await renderAt(path, SIGNED_IN.includes(route) ? admin : null);
     await titled(title);
   });

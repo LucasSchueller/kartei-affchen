@@ -70,6 +70,12 @@ Konzept 4.1 und 4.8.
 * **Problemkarten:** ab 8 Fehlschlägen (`LEECH_LAPSES`) erscheint nach dem Aufdecken ein Hinweis mit Link zum Bearbeiten. Es wird nichts automatisch ausgesetzt.
 * **Archivieren** („Bearbeiten“, dann „…“ am Stapel): Der Stapel samt Unterstapeln fehlt in Übersicht, Zählern, Sitzungen, Planung, Prüfungen und allem Vorausschauenden der Statistik (Prognose, Fortschritt, Schwachstellen). Heatmap und Behaltensquote zeigen die Vergangenheit weiter vollständig. Unten auf der Stapelseite lässt er sich unter „Archiviert“ wieder hervorholen.
 
+## Karten ansehen und einzeln lernen
+
+* Ein Klick in der Kartenliste öffnet `/decks/<id>/ansehen?karte=<ID>`: aufdecken und durchblättern, ohne dass sich der Lernstand ändert.
+* **Lernen** an einer Zeile startet eine Sitzung nur mit den Karten dieser Notiz (`?list=note:<ID>`). Sie zählt normal.
+* Regeln und Zahlen im Stapel: ADR 0031.
+
 ## Probeklausur
 
 Unter `/probeklausur` (Einstieg auf der Prüfungsseite, mit `?pruefung=<id>` vorbelegt). Logik in `packages/session/src/mockExam.ts`, Oberfläche in `apps/web/src/exams/`.
@@ -89,6 +95,10 @@ Zeichenfläche unter der Karte (`apps/web/src/study/ScratchPad.tsx`), per Stift-
 
 Unter `/zu-zweit/<deckId>`, Einstieg im Auswahlmenü der Lernansicht. Eine Person hält das Gerät und sieht Frage und Lösung zugleich, die andere antwortet mündlich. Alle Karten des Stapels mit Unterstapeln in zufälliger Reihenfolge (`selection: 'all'`, ohne ausgesetzte Karten und archivierte Stapel). „Gewusst“, „Nicht gewusst“, „Weiter“ (Tasten 2, 1, Pfeil rechts), Hinweis auf Rollentausch alle 3, 5 oder 10 Karten, Ergebnis am Ende. Es wird **nichts** geschrieben, weder Protokolle noch Lernstand. Gezeigt werden die Textseiten des Typs; Bildverdeckung nutzt ihre eigene Ansicht (`solutionNeedsReview`), damit die gefragte Stelle erkennbar ist.
 
+## Karten markieren
+
+Das Fähnchen oben in der Lernansicht (Taste M) und an jeder Zeile im Kartenbrowser markiert eine einzelne Karte (`card.flags`, Wert `marked`, ADR 0030). Fähnchen aus Anki gelten ebenfalls als Markierung. Wiederfinden: Kartenbrowser mit Status „Markiert“ oder `ist:markiert`. Lernen: auf der Stapelseite „… markierte Karten lernen“ oder im Auswahlmenü der Lernansicht „Nur markierte“, jeweils mit Unterstapeln und auch, wenn nichts fällig ist. An einer markierten Karte lässt sich eine Frage oder ein gefundener Fehler notieren („Notiz ergänzen“, `card.markNote`). Beim Teilen eines Lernpakets gehen diese Notizen auf Wunsch mit, damit sie in den Stapel eingearbeitet werden können. Markieren ändert den Lernstand nicht und hat mit „zu prüfen“ nichts zu tun.
+
 ## Neue Version einer Quelle
 
 Konzept 4.7. Wird beim Bearbeiten einer Quelle eine neue, nicht leere Version gespeichert, fragt die App, ob alle Karten der belegenden Notizen als „zu prüfen“ markiert werden sollen (`card.flags`, Wert `review-needed`; andere Flags bleiben). Gezählt werden die Belege der Notiz, nicht Zitate `[KÜRZEL 12]` im Text. Je Quelle führt ein Link in den Kartenbrowser (`quelle:KÜRZEL ist:prüfen`). In der Lernansicht steht nach dem Aufdecken „Zu prüfen“ mit dem Knopf „Geprüft“, der die Markierung entfernt. Der Lernstand bleibt unberührt.
@@ -105,4 +115,4 @@ Konzept 4.8. „So viel kommt auf dich zu“ (Statistik) zeigt die geschätzten 
 
 ## Belohnungen
 
-Bananen, Level und Abzeichen unter `/sammlung`, berechnet aus den Lernprotokollen (`packages/stats/src/rewards.ts`, ADR 0024). Nichts verfällt, importierte Anki-Antworten zählen nicht, abschaltbar unter „Aussehen“.
+Bananen, Level und Abzeichen unter `/sammlung`, berechnet aus den Lernprotokollen (`packages/stats/src/rewards.ts`, ADR 0024). Nichts verfällt, importierte Anki-Antworten zählen nicht, abschaltbar unter „Aussehen“. Dazu gehören eigene Rekorde (`records`) und ein Kleiderschrank für das Äffchen, der mit den Leveln wächst.

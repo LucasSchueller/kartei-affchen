@@ -26,6 +26,7 @@ import { motionAllowed } from '../theme/motionAllowed';
 import { moveInCard, moveInRatings } from './cardKeys';
 import { ErrorPanel } from '../errors/ErrorPanel';
 import { Mascot } from '../theme/mascot';
+import { MonkeySaying } from '../theme/Saying';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { linkedCardsFor } from '../links/data';
@@ -33,6 +34,9 @@ import { useLive } from '../store/useLive';
 import type { RevealDetail } from '../card-types/types';
 import { CardStage } from './CardStage';
 import { ScratchPad } from './ScratchPad';
+import { MarkToggle } from './MarkToggle';
+import { RunningMarkNote } from './RunningMarkNote';
+import { MARKED_LIST } from './marked';
 import { CardMenu, LeechHint } from './CardMenu';
 import { SessionDone } from './SessionDone';
 import { STREAK_FROM, useStreak, type LastStep } from './streak';
@@ -47,6 +51,7 @@ import { PomodoroBreak } from '../planning/PomodoroBreak';
 import { PomodoroClock } from '../planning/PomodoroClock';
 import { useStudyOptions } from '../planning/useStudyOptions';
 import { usePageTitle } from '../pageTitle';
+import { noteOfList } from './noteList';
 
 const UNDO_KEY = 'Z';
 
@@ -234,6 +239,7 @@ function StudyHeader({
         </span>
       )}
       {state.round > 0 && <Mascot mood="focus" size={32} />}
+      <MarkToggle key={`mark:${state.entry.card.id}`} cardId={state.entry.card.id} />
       <CardMenu
         key={entryKey(state.entry)}
         controller={controller}
@@ -275,6 +281,7 @@ function Waiting({
   return (
     <div className="ka-glass ka-pop-in flex flex-col items-center gap-3 px-5 py-6 text-center">
       <Mascot mood="rest" size={140} label={t('aeffchen.rest')} className="ka-aeffchen--breathe" />
+      <MonkeySaying pool="wait" />
       <p role="status">
         {t('study.nextCard', {
           interval: t(`study.interval.${interval.unit}`, { count: interval.count }),
@@ -340,6 +347,7 @@ function RoundBreak({
         label={t('aeffchen.encourage')}
         className="ka-aeffchen--breathe"
       />
+      <MonkeySaying pool="round" />
       <h3 id="study-round-title" className="text-lg font-semibold">
         {t('study.roundBreak.title', { round: state.round, count: state.count })}
       </h3>
@@ -665,13 +673,15 @@ function SessionView({
   controller,
   deckId,
   selection,
-  cardList,
+  list,
+  singleNote,
   color,
 }: {
   controller: SessionController;
   deckId: Id;
   selection: Selection;
-  cardList: boolean;
+  list: string | undefined;
+  singleNote: boolean;
   color: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -815,7 +825,9 @@ function SessionView({
           bestStreak={streak.best}
           since={since}
           selection={selection}
-          cardList={cardList}
+          cardList={list !== undefined}
+          markedOnly={list === MARKED_LIST}
+          singleNote={singleNote}
           undo={
             <UndoButton
               controller={controller}
@@ -866,6 +878,7 @@ function SessionView({
             streak={streak.current}
             onSetAside={setAside}
           />
+          <RunningMarkNote key={`note:${entryKey(state.entry)}`} cardId={state.entry.card.id} />
           <div className="relative">
             <ActiveSession
               key={entryKey(state.entry)}
@@ -914,6 +927,7 @@ export function StudyPage() {
       linkedCards: linkedCardsFor(options.store),
       pomodoro: options.pomodoro,
       ...(options.cardList ? { cardList: options.cardList } : {}),
+      ...(options.cardListKind ? { cardListKind: options.cardListKind } : {}),
       ...(selection ? { selection } : {}),
     });
     setController(created);
@@ -935,13 +949,15 @@ export function StudyPage() {
   }, []);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  // A single card is started from the card list, so that is the way back.
+  const singleNote = noteOfList(list) !== undefined;
 
   return (
     <section className="flex flex-col gap-6">
       <div className="flex items-center gap-3">
         <Link
-          to="/decks"
-          aria-label={t('common.back')}
+          {...(singleNote ? { to: '/decks/$deckId', params: { deckId } } : { to: '/decks' })}
+          aria-label={t(singleNote ? 'note.backToDeck' : 'common.back')}
           className="ka-btn ka-btn--glass ka-btn--icon"
         >
           <Icon name="left" />
@@ -984,6 +1000,17 @@ export function StudyPage() {
                   {t(choice.label)}
                 </Link>
               ))}
+              <Link
+                to="/study/$deckId"
+                params={{ deckId }}
+                search={{ list: MARKED_LIST }}
+                activeOptions={{ includeSearch: true }}
+                className="ka-menu__item"
+                onClick={() => setMenuOpen(false)}
+              >
+                <Icon name="flag" size={20} />
+                {t('study.quick.marked')}
+              </Link>
               <Link to="/zu-zweit/$deckId" params={{ deckId }} className="ka-menu__item">
                 <Icon name="arrowLeftRight" size={20} />
                 {t('pair.menu')}
@@ -1000,7 +1027,8 @@ export function StudyPage() {
           controller={controller}
           deckId={deckId}
           selection={selection}
-          cardList={list !== undefined}
+          list={list}
+          singleNote={singleNote}
           color={deckValue?.color}
         />
       )}

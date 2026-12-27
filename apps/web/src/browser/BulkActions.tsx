@@ -9,6 +9,7 @@ import {
   moveNotes,
   removeTags,
   resetCards,
+  setMarked,
   setReviewNeeded,
   setSuspended,
   type ActionResult,
@@ -115,6 +116,8 @@ export function BulkActions({ store, selected, noteCardCount, decks, day, busy, 
         {cardAction('suspend', () => setSuspended(store, cardIds, true))}
         {cardAction('resume', () => setSuspended(store, cardIds, false))}
         {cardAction('bury', () => buryUntilTomorrow(store, cardIds, new Date(), day))}
+        {cardAction('mark', () => setMarked(store, cardIds, true))}
+        {cardAction('unmark', () => setMarked(store, cardIds, false))}
         {cardAction('flag', () => setReviewNeeded(store, cardIds, true))}
         {cardAction('unflag', () => setReviewNeeded(store, cardIds, false))}
         <button

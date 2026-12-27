@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import type { AppClientVariables } from './app-client.js';
 import { bodyLimit } from 'hono/body-limit';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -44,11 +45,14 @@ const DEFAULT_TYPES: readonly string[] = ['application/json'];
  * Bearer requests without a cookie are exempt (browsers never add `Authorization` on their
  * own, so it is no CSRF vector). `Authorization` is never treated as a session: sessions
  * only come from the cookie, and a request with a cookie is always checked.
+ *
+ * The packaged app (`appClient`, ADR 0028) is exempt from the origin check: its cookies are
+ * ignored, so there is no session a foreign page could ride on. The body checks stay.
  */
 export function csrfGuard(
   baseUrl: string | undefined,
   options: CsrfOptions = {},
-): MiddlewareHandler {
+): MiddlewareHandler<{ Variables: AppClientVariables }> {
   const expected = baseUrl === undefined ? null : new URL(baseUrl).origin;
   const prefixes = Object.entries(options.contentTypes ?? {}).sort(
     (a, b) => b[0].length - a[0].length,
@@ -66,9 +70,10 @@ export function csrfGuard(
 
     const origin = c.req.header('origin');
     const allowed =
-      origin !== undefined
+      c.get('appClient') !== undefined ||
+      (origin !== undefined
         ? expected !== null && origin === expected
-        : c.req.header('sec-fetch-site') === 'same-origin';
+        : c.req.header('sec-fetch-site') === 'same-origin');
     if (!allowed) return c.json({ error: 'csrf' }, 403);
 
     const length = c.req.header('content-length');

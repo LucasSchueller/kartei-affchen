@@ -74,6 +74,31 @@ describe('startServer against a real Postgres', () => {
     });
   });
 
+  it('offers the connector with accounts unless CONNECTOR_ENABLED is false', async () => {
+    const accounts = {
+      BASE_URL: 'http://localhost:3000',
+      AUTH_SECRET: 'z'.repeat(32),
+      ADMIN_EMAILS: 'admin@example.org',
+      ACCOUNTS_ENABLED: 'true',
+    };
+    const probe = async (r: RunningServer) => {
+      const base = `http://127.0.0.1:${String(r.port)}`;
+      const me = (await (await fetch(`${base}/api/auth/me`)).json()) as {
+        server: { connector: boolean };
+      };
+      return {
+        offered: me.server.connector,
+        mcp: (await fetch(`${base}/mcp`, { method: 'POST' })).status,
+        metadata: (await fetch(`${base}/.well-known/oauth-authorization-server`)).status,
+      };
+    };
+    running = await startServer(config(accounts), { port: 0 });
+    expect(await probe(running)).toEqual({ offered: true, mcp: 401, metadata: 200 });
+    await running.close();
+    running = await startServer(config({ ...accounts, CONNECTOR_ENABLED: 'false' }), { port: 0 });
+    expect(await probe(running)).toEqual({ offered: false, mcp: 404, metadata: 404 });
+  });
+
   it('migrates before listening, reports the database as ok, and 503 once it is gone', async () => {
     running = await startServer(config(), { port: 0, databaseTimeoutMs: 3000 });
 
