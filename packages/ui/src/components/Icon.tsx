@@ -80,6 +80,12 @@ import {
   Wrench,
   BookA,
   Lock,
+  Star,
+  Flame,
+  Medal,
+  Sprout,
+  PartyPopper,
+  Award,
   type LucideProps,
 } from 'lucide-react';
 
@@ -166,6 +172,12 @@ const ICONS = {
   timer: Timer,
   wrench: Wrench,
   glossary: BookA,
+  star: Star,
+  flame: Flame,
+  medal: Medal,
+  sprout: Sprout,
+  party: PartyPopper,
+  award: Award,
 } as const satisfies Record<string, ComponentType<LucideProps>>;
 
 export type IconName = keyof typeof ICONS;

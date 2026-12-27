@@ -47,6 +47,8 @@ import { AccountSettings } from './account/AccountSettings';
 import { AdminPage } from './admin/AdminPage';
 import { LegalPage } from './legal/LegalPage';
 import { StatsPage } from './stats/StatsPage';
+import { RewardsPage } from './rewards/RewardsPage';
+import { viewTransitionTypes } from './theme/transitions';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -64,7 +66,7 @@ const bounded = {
 };
 
 /** Pages that belong to an area but do not live below its path; the tab bar marks the area. */
-const DECK_PAGES = /^\/(karten|notes|glossar|quellen|verknuepfungen)(\/|$)/;
+const DECK_PAGES = /^\/(karten|notes|glossar|quellen|verknuepfungen|sammlung)(\/|$)/;
 const PLANNING_PAGES = /^\/(pruefungen|probeklausur)(\/|$)/;
 const SETTINGS_PAGES = /^\/(presets|daten|konto|admin|fehlerbericht|impressum|datenschutz)(\/|$)/;
 
@@ -204,6 +206,12 @@ const statsRoute = createRoute({
   component: withBoundary('stats', StatsPage),
 });
 
+const rewardsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sammlung',
+  component: withBoundary('stats', RewardsPage),
+});
+
 const dataRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/daten',
@@ -331,6 +339,7 @@ const routeTree = rootRoute.addChildren([
   settingsRoute,
   ...settingsPages,
   statsRoute,
+  rewardsRoute,
   dataRoute,
   sourcesRoute,
   glossariesRoute,
@@ -348,6 +357,8 @@ const routeTree = rootRoute.addChildren([
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({
     routeTree,
+    // Pages slide in the direction the user goes (docs/design.md, "Bewegung").
+    defaultViewTransition: { types: viewTransitionTypes },
     // Whatever escapes the boundaries of the areas (the layout, a guard, a route parameter).
     defaultErrorComponent: ({ error, reset }) => <ErrorPanel error={error} onRetry={reset} />,
     defaultOnCatch: (err) => {

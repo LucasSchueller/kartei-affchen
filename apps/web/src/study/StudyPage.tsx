@@ -31,7 +31,10 @@ import { CardStage } from './CardStage';
 import { ScratchPad } from './ScratchPad';
 import { CardMenu, LeechHint } from './CardMenu';
 import { SessionDone } from './SessionDone';
-import { STREAK_FROM, useStreak } from './streak';
+import { STREAK_FROM, useStreak, type LastStep } from './streak';
+import { CardExit } from './CardExit';
+import { Runner } from './Runner';
+import { StreakCheer } from './StreakCheer';
 import { recommendedValue, resolveCard } from './resolveCard';
 import { formatInterval } from './interval';
 import { useReportStudyRunning } from '../offline/studyGate';
@@ -179,10 +182,56 @@ function Progress({ state }: { state: Extract<ControllerState, { status: 'active
           total: state.progress.total,
         })}
       </p>
-      <ProgressBar
-        label={t('study.progressLabel')}
-        done={state.progress.done}
-        total={state.progress.total}
+      <Runner done={state.progress.done} total={state.progress.total}>
+        <ProgressBar
+          label={t('study.progressLabel')}
+          done={state.progress.done}
+          total={state.progress.total}
+        />
+      </Runner>
+    </div>
+  );
+}
+
+/** Progress, streak and card menu. Stays mounted from card to card, so its changes can move. */
+function StudyHeader({
+  controller,
+  state,
+  streak,
+  onSetAside,
+}: {
+  controller: SessionController;
+  state: ActiveState;
+  /** Cards known in a row; shown from `STREAK_FROM` on. */
+  streak: number;
+  onSetAside: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <Progress state={state} />
+      {streak >= STREAK_FROM && (
+        <span
+          key={streak}
+          className="ka-pill ka-streak"
+          data-heat={streak >= 10 ? 2 : streak >= 5 ? 1 : 0}
+          data-testid="study-streak"
+        >
+          <Icon name="flame" size={16} />
+          {/* On a phone the progress needs the room: only the number is visible there. */}
+          <span aria-hidden="true" className="sm:hidden">
+            {streak}
+          </span>
+          <span className="sr-only sm:not-sr-only">{t('study.streak', { count: streak })}</span>
+        </span>
+      )}
+      {state.round > 0 && <Mascot mood="focus" size={32} />}
+      <CardMenu
+        key={entryKey(state.entry)}
+        controller={controller}
+        entry={state.entry}
+        disabled={state.saveError !== null}
+        onSetAside={onSetAside}
       />
     </div>
   );
@@ -366,27 +415,27 @@ function ActiveSession({
   controller,
   state,
   color,
-  streak,
+  last,
   saveErrorObject,
   onAction,
   onRated,
-  onSetAside,
   onUndone,
 }: {
   controller: SessionController;
   state: ActiveState;
   color: string | undefined;
-  /** Cards known in a row; shown from `STREAK_FROM` on. */
-  streak: number;
+  last: LastStep;
   saveErrorObject: KarteiError | null;
   onAction: () => void;
   onRated: (known: boolean) => void;
-  onSetAside: () => void;
   onUndone: (done: boolean) => void;
 }) {
   const { t } = useTranslation();
   const { entry } = state;
   const resolved = useMemo(() => resolveCard(entry), [entry]);
+  // Fixed for this showing: rating this card must not start its entrance again.
+  // An undo shows its card before it reports back, so the running undo is asked directly.
+  const [entrance] = useState<LastStep>(() => (undoing.has(controller) ? 'undo' : last));
   const [revealSignal, setRevealSignal] = useState(0);
   const [suggested, setSuggested] = useState<SuggestedRating | undefined>(undefined);
   // Refs are written before the controller call, so a fast key press already sees them.
@@ -471,34 +520,23 @@ function ActiveSession({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <Progress state={state} />
-        {streak >= STREAK_FROM && (
-          <span className="ka-pill ka-streak" data-testid="study-streak">
-            {t('study.streak', { count: streak })}
-          </span>
-        )}
-        <Mascot mood="focus" size={32} />
-        <CardMenu
-          controller={controller}
-          entry={entry}
-          disabled={saveError !== null}
-          onSetAside={onSetAside}
-        />
-      </div>
-      <div
-        className="ka-glass ka-study-card ka-card-in flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
-        style={{ borderLeftColor: entry.deck.color ?? color }}
-      >
-        <CardStage
-          entry={entry}
-          resolved={resolved}
-          mode={state.mode}
-          revealed={state.revealed}
-          revealSignal={revealSignal}
-          onReveal={onReveal}
-          onFailedSubItemsChange={onFailedSubItemsChange}
-        />
+      <div className="relative">
+        <div
+          data-entrance={entrance ?? undefined}
+          className="ka-glass ka-study-card ka-card-in flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
+          style={{ borderLeftColor: entry.deck.color ?? color }}
+        >
+          <CardStage
+            entry={entry}
+            resolved={resolved}
+            mode={state.mode}
+            revealed={state.revealed}
+            revealSignal={revealSignal}
+            onReveal={onReveal}
+            onFailedSubItemsChange={onFailedSubItemsChange}
+          />
+        </div>
+        <CardExit entrance={entrance} />
       </div>
       <ScratchPad />
       {state.revealed && <LeechHint entry={entry} />}
@@ -565,7 +603,9 @@ function SessionView({
   color: string | undefined;
 }) {
   const { t } = useTranslation();
-  const { streak, add: addToStreak, undo: undoStreak } = useStreak();
+  const { streak, last, add: addToStreak, undo: undoStreak } = useStreak();
+  // Answers from here on belong to this session (rewards at the end).
+  const [since] = useState(() => new Date().toISOString());
   const state = useSyncExternalStore(
     (listener) => controller.subscribe(listener),
     () => controller.getState(),
@@ -695,6 +735,7 @@ function SessionView({
           failed={state.failed}
           stopped={hadCards && state.rated === 0}
           bestStreak={streak.best}
+          since={since}
           selection={selection}
           cardList={cardList}
           undo={
@@ -740,18 +781,28 @@ function SessionView({
         </>
       )}
       {state.status === 'active' && (
-        <ActiveSession
-          key={entryKey(state.entry)}
-          controller={controller}
-          state={state}
-          color={color}
-          streak={streak.current}
-          saveErrorObject={saveErrorObject}
-          onAction={() => setUndone(false)}
-          onRated={addToStreak}
-          onSetAside={setAside}
-          onUndone={markUndone}
-        />
+        <div className="flex flex-col gap-6">
+          <StudyHeader
+            controller={controller}
+            state={state}
+            streak={streak.current}
+            onSetAside={setAside}
+          />
+          <div className="relative">
+            <ActiveSession
+              key={entryKey(state.entry)}
+              controller={controller}
+              state={state}
+              color={color}
+              last={last}
+              saveErrorObject={saveErrorObject}
+              onAction={() => setUndone(false)}
+              onRated={addToStreak}
+              onUndone={markUndone}
+            />
+            {last === 'known' && <StreakCheer streak={streak.current} />}
+          </div>
+        </div>
       )}
     </>
   );

@@ -36,19 +36,37 @@ Die fünfstufige Skala heißt: Nochmal, Schwer, Unsicher, Gut, Leicht (Texte in 
 
 ## Das Äffchen
 
-* Von Haus aus statische Grafik (`Aeffchen`, Stimmungen joy, encourage, focus, rest, celebrate, curious). Bewegung gibt es nur über die Klassen `ka-aeffchen--jump` (Abschluss) und `ka-aeffchen--breathe` (Warten, Rundenpause). Beide laufen wenige Male und enden dann.
-* Es erscheint auf der Stapelseite im leeren Zustand, in der Lernansicht beim Warten auf die nächste Karte (rest), am Ende einer Sitzung (celebrate) und klein (24 px, focus) neben dem Stapelnamen während einer Karte. Entscheidung Lucas: auch klein in der Lernansicht, aber nie animiert, solange eine Karte offen ist.
+* Grafik `Aeffchen` mit den Stimmungen joy, encourage, focus, rest, celebrate, curious. Bewegung kommt nur über Klassen: `ka-aeffchen--jump` (Abschluss), `--breathe` (Warten, Rundenpause), `--hop` (Startseite, Sammlung) und `--step` (Fortschritt). Jede endet von selbst.
+* Startseite: Das Äffchen ist antippbar, hüpft und sagt reihum einen kurzen Satz (`decks/Greeting.tsx`).
+* Lernansicht: Es läuft über dem Fortschrittsbalken von Karte zu Karte auf eine Banane zu (`study/Runner.tsx`). Es bewegt sich nur beim Kartenwechsel und steht still, während eine Karte gelesen wird. In Fehlerrunden ohne Balken steht es klein daneben.
+* Bei 5, 10 und dann jeder zehnten gewussten Karte in Folge schaut es 1,6 Sekunden über den Kartenrand (`study/StreakCheer.tsx`). Es nimmt keine Eingaben an.
+* Dazu am Ende einer Sitzung (celebrate) und in leeren Zuständen.
 * Einstellung „Äffchen anzeigen“ (Einstellungen, „Aussehen“), Standard an, lokal gespeichert (`kartei.mascot`, `packages/ui/src/mascot.ts`). Im Web immer `Mascot` aus `apps/web/src/theme/mascot.tsx` verwenden, nicht `Aeffchen` direkt, damit die Einstellung überall gilt.
 
 ## Bewegung
 
 Alle Animationen stehen in `packages/ui/src/components.css` und nutzen die Zeiten aus `tokens.ts` (`motion`). Regeln:
 
-* Jede Animation läuft einmal, dauert höchstens 360 ms und blockiert keine Eingabe. Ausnahmen sind Konfetti und Äffchen am Ende einer Sitzung.
-* Karte kommt herein (`ka-card-in`), Antwort steigt auf (`ka-reveal`), richtige Auswahl und aufgedeckte Lücke federn kurz, der Fortschritt füllt sich weich.
+* Die App darf verspielt sein (Lucas, 27.12.2026), bleibt aber schnell: Jede Animation läuft höchstens wenige Male, endet von selbst und blockiert keine Eingabe. Bedienung und Kartenwechsel dauern höchstens 360 ms, Wege wie der des Äffchens 560 ms. Länger dürfen nur Belohnungen sein (Jubel, Level, Konfetti).
+* **Seitenwechsel** nutzen die View Transitions API über den Router (`theme/transitions.ts`). Tabs gleiten in ihrer Reihenfolge zur Seite, tiefere Seiten kommen von rechts, zurück geht es nach links, die Lernansicht öffnet und schließt sich wie eine Karte. Tab-Leiste und Kopf bleiben stehen, die Markierung wandert zum neuen Tab. Browser ohne die API wechseln ohne Animation. Eine neue Seite gehört in `AREAS`, sonst kommt sie immer von rechts.
+* **Kartenwechsel:** Eine gewusste Karte fliegt mit Banane davon, eine nicht gewusste rutscht zurück unter den Stapel, „Rückgängig“ holt die Karte von links zurück (`study/CardExit.tsx`). Die wegfliegende Karte zeigt nie Kartentext.
+* Antwort steigt auf (`ka-reveal`), richtige Auswahl und aufgedeckte Lücke federn kurz.
+* Listen bauen sich gestaffelt auf (`ka-list-in` mit `--ka-i`), Balken wachsen (`ka-bar-in`), Zahlen zählen hoch (`rewards/CountUp.tsx`, Vorleser bekommen sofort den Endwert).
 * Ab drei gewussten Karten in Folge steht die Serie neben dem Fortschritt (`apps/web/src/study/streak.ts`). Sie lebt nur in der laufenden Sitzung und wird nicht gespeichert. Ein Fehler beendet sie ohne Kommentar, „Rückgängig“ nimmt den letzten Schritt zurück.
 * Konfetti gibt es nur, wenn wirklich gelernt wurde. War nichts fällig, heißt es „Alles erledigt“ mit dem Angebot, den ganzen Stapel zu üben.
+* In JavaScript entscheidet `motionAllowed()` (`theme/motionAllowed.ts`).
 * Aus bei `prefers-reduced-motion` und über Einstellungen, „Aussehen“, „Animationen“ (`kartei.motion`, `data-motion="off"` am Wurzelelement). Die Systemeinstellung gewinnt immer.
+
+## Belohnungen
+
+Grundlage ist ADR 0024. Bananen, Level und Abzeichen werden aus den Lernprotokollen berechnet (`packages/stats/src/rewards.ts`) und gehen nie verloren.
+
+* Startseite: eine Pille mit den Bananen von heute, sie führt zur Sammlung (`/sammlung`). Mehr steht dort nicht, damit die Seite ruhig bleibt.
+* Sitzungsende: gesammelte Bananen, Weg zum nächsten Level und neue Sterne.
+* Sammlung: Level, die letzten sieben Tage und sechs Abzeichen mit Sternen.
+* Farbe ist Gelb (`banana`, `banana.soft`, `banana.ink`, `banana.dark`) und nur für Belohnungen und lange Serien da.
+* Texte loben und erinnern nie an Versäumtes. Pausen werden ausdrücklich gutgeheißen.
+* Abschaltbar unter Einstellungen, „Aussehen“, „Belohnungen anzeigen“ (`kartei.rewards`, nur auf diesem Gerät).
 
 ## Einstellungen
 
@@ -103,7 +121,7 @@ Regeln, damit keine Ansicht überladen wirkt:
 * Pro Ansicht genau eine gefüllte Hauptaktion (Stapelseite: „Neuer Stapel“; Lernansicht: Aufdecken bzw. die Bewertung). Sekundäres ist gedämpft: Text-Knopf („Bearbeiten“), Glas-Icon-Knopf („Lernen“ in der Stapelzeile, Zurück, Auswahl).
 * Keine doppelten Texte: Der App-Name steht einmal im Kopf; der Untertitel erscheint nur im leeren Startzustand.
 * Höchstens zwei Schriftgrößen-Ebenen pro Bereich, Sekundärtext in `text-secondary` bzw. `text-muted`.
-* Lernansicht: nur Zurück, Stapelname, Auswahlmenü (Icon `sliders`), Fortschritt, Karte und Bewertungsleiste. Das Äffchen ist klein (32 px). Der Tastaturhinweis erscheint erst ab Desktop-Breite. Unter der Karte steht ein Platzhalter in Höhe der Leiste, damit nichts verdeckt wird.
+* Lernansicht: nur Zurück, Stapelname, Auswahlmenü (Icon `sliders`), Fortschritt, Karte und Bewertungsleiste. Das Äffchen ist klein (32 px) und läuft über dem Fortschritt. Der Tastaturhinweis erscheint erst ab Desktop-Breite. Unter der Karte steht ein Platzhalter in Höhe der Leiste, damit nichts verdeckt wird.
 * Inhaltsbreite höchstens 640 px, zentriert.
 
 PWA: Das Manifest hat `id`, Symbole 192 und 512 (auch maskable) und `display: standalone`. Im normalen iOS-Browser-Tab erscheint oben ein dezenter, schließbarer Hinweis „Zum Home-Bildschirm hinzufügen“ (Icon `close`). Einstellungen, „Sicherung“ zeigt den Speicherstatus (`navigator.storage.persist()`, wird nach dem ersten Stapel angefragt). Ein wartendes Update wird erst angeboten, wenn keine Lernsitzung läuft.
