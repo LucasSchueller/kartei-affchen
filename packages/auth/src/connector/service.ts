@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { and, desc, eq, inArray, isNull, lt, notInArray, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, ne, notInArray, or } from 'drizzle-orm';
 import { newId } from '@kartei/core';
 import { schema, type Db, type Tx } from '@kartei/db';
 import type { Logger } from '@kartei/log';
@@ -135,6 +135,8 @@ export function createConnectorService(o: {
   baseUrl: string;
   now: () => Date;
   log: Logger;
+  /** Called once a new connection is stored. */
+  onConnected?: (userId: string) => void;
 }): ConnectorService {
   const { db, now, log } = o;
   const issuer = new URL(o.baseUrl).origin;
@@ -214,7 +216,8 @@ export function createConnectorService(o: {
       return { ok: false, error: 'invalid_request' };
     }
     if (!plausible(code)) return { ok: false, error: 'invalid_grant' };
-    return db.transaction(async (tx): Promise<TokenResult> => {
+    let connected: string | null = null;
+    const result = await db.transaction(async (tx): Promise<TokenResult> => {
       const codes = schema.authConnectorCode;
       // The row lock makes the code single use even for simultaneous requests.
       const [row] = await tx
@@ -248,8 +251,12 @@ export function createConnectorService(o: {
       });
       await tx.update(codes).set({ grantId }).where(eq(codes.codeHash, row.codeHash));
       log.info('connector.connected', { userId: row.userId, grantId });
+      connected = row.userId;
       return { ok: true, tokens: await issue(tx, grantId, row.scope) };
     });
+    // After the commit, so nobody is told about a connection that does not exist.
+    if (connected !== null) o.onConnected?.(connected);
+    return result;
   }
 
   async function refresh(client: ConnectorClient, token: string | undefined): Promise<TokenResult> {
@@ -258,12 +265,18 @@ export function createConnectorService(o: {
     return db.transaction(async (tx): Promise<TokenResult> => {
       const tokens = schema.authConnectorToken;
       const grants = schema.authConnectorGrant;
-      const [row] = await tx
-        .select({ token: tokens, grant: grants })
-        .from(tokens)
-        .innerJoin(grants, eq(grants.id, tokens.grantId))
-        .where(and(eq(tokens.tokenHash, sha256(token)), eq(tokens.kind, 'refresh')))
+      const presented = and(eq(tokens.tokenHash, sha256(token)), eq(tokens.kind, 'refresh'));
+      const [found] = await tx.select({ grantId: tokens.grantId }).from(tokens).where(presented);
+      if (!found) return { ok: false, error: 'invalid_grant' };
+      // Always the connection first: requests with different tokens of it queue up here instead
+      // of blocking each other. The token is read afterwards, its state may have changed.
+      const [grant] = await tx
+        .select()
+        .from(grants)
+        .where(eq(grants.id, found.grantId))
         .for('update');
+      const [current] = await tx.select().from(tokens).where(presented);
+      const row = grant && current ? { grant, token: current } : undefined;
       const t = now().getTime();
       if (!row || row.grant.clientId !== client.id || row.token.expiresAt.getTime() <= t) {
         return { ok: false, error: 'invalid_grant' };
@@ -280,6 +293,19 @@ export function createConnectorService(o: {
           .update(tokens)
           .set({ replacedAt: now() })
           .where(eq(tokens.tokenHash, row.token.tokenHash));
+      } else {
+        // The first answer got lost, or someone else has it: only the newest pair stays valid.
+        // Displaced refresh tokens are kept as replaced long ago. If one still turns up, two
+        // parties hold tokens, and its use ends the connection for both.
+        const others = and(
+          eq(tokens.grantId, row.grant.id),
+          ne(tokens.tokenHash, row.token.tokenHash),
+        );
+        await tx.delete(tokens).where(and(others, eq(tokens.kind, 'access')));
+        await tx
+          .update(tokens)
+          .set({ replacedAt: new Date(0) })
+          .where(and(others, eq(tokens.kind, 'refresh')));
       }
       await tx
         .delete(tokens)
