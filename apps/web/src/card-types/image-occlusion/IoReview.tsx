@@ -158,6 +158,20 @@ export function IoReview({
     );
   }
 
+  // Opened boxes show their own writing. It may differ from the entered answers, so those follow
+  // in words once everything is open.
+  const words = views.every((v) => explore && v.state === 'open')
+    ? [
+        ...new Set(
+          views
+            .flatMap((v) => v.item.maskIds)
+            .filter((id) => looks.get(id)?.writing === true)
+            .map((id) => fields.masks.find((m) => m.id === id)?.answer?.trim() ?? '')
+            .filter((answer) => answer !== ''),
+        ),
+      ]
+    : [];
+
   const picture = (large: boolean) => {
     return (
       <IoPicture
@@ -195,6 +209,17 @@ export function IoReview({
             {picture(true)}
           </div>
         </ModalScrim>
+      )}
+      {words.length > 0 && (
+        <ul
+          className="io-words"
+          aria-label={t('cardTypes.image-occlusion.review.words')}
+          data-testid="io-words"
+        >
+          {words.map((answer) => (
+            <li key={answer}>{answer}</li>
+          ))}
+        </ul>
       )}
       {asked && <AnswerPanel>{asked.item.label}</AnswerPanel>}
     </div>

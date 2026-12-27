@@ -110,7 +110,8 @@ function insidePolygon(
   return inside;
 }
 
-function maskContains(mask: Mask, x: number, y: number): boolean {
+/** Whether a point lies on the mask itself, not only in its bounding box. */
+export function maskContains(mask: Mask, x: number, y: number): boolean {
   if (mask.shape === 'polygon') return insidePolygon(mask.points ?? [], x, y);
   if (mask.shape === 'ellipse') {
     if (mask.w <= 0 || mask.h <= 0) return false;

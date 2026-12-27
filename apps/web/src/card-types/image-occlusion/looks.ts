@@ -12,6 +12,8 @@ import { logger } from '../../errors/logger';
 /** Long side of the copy the picture is examined in: enough for letters, quick on a phone. */
 const EXAMINE_MAX = 1200;
 const KEEP = 6;
+/** After this long the picture is shown without its boxes rather than kept waiting. */
+export const SEARCH_LIMIT_MS = 5000;
 /** A box narrower than this (width by height) may be a numbered dot instead of a line of text. */
 const LINE_RATIO = 1.3;
 
@@ -44,11 +46,16 @@ async function examine(url: string): Promise<Picture | null> {
 }
 
 /** Looks for the boxes in a worker, so the app stays smooth on a slow phone. */
-function boxesOf(pixels: Pixels): Promise<FoundBox[]> {
+export function boxesOf(pixels: Pixels): Promise<FoundBox[]> {
   if (typeof Worker === 'undefined') return Promise.resolve(findBoxes(pixels));
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./boxes.worker.ts', import.meta.url), { type: 'module' });
+    const limit = setTimeout(() => {
+      logger.warn('search for boxes took too long');
+      finish([]);
+    }, SEARCH_LIMIT_MS);
     const finish = (boxes: FoundBox[]) => {
+      clearTimeout(limit);
       worker.terminate();
       resolve(boxes);
     };
@@ -58,6 +65,7 @@ function boxesOf(pixels: Pixels): Promise<FoundBox[]> {
       try {
         finish(findBoxes(pixels));
       } catch (error) {
+        clearTimeout(limit);
         worker.terminate();
         reject(error instanceof Error ? error : new Error('findBoxes failed'));
       }
