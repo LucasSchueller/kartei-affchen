@@ -202,12 +202,22 @@ export interface ReviewInput {
   snapshot: SchedulerSnapshot;
 }
 
+/**
+ * A last review after `at` comes from a clock that ran ahead. It counts as done right now:
+ * negative elapsed time makes the scheduler throw, and the card could not be rated any more.
+ */
+function notAfter(before: CardSchedule, at: IsoDateTime): CardSchedule {
+  return before.lastReview !== null && Date.parse(before.lastReview) > Date.parse(at)
+    ? { ...before, lastReview: at }
+    : before;
+}
+
 /** Applies one rating to a stored schedule. Pure and deterministic. */
 export async function applyReview(i: ReviewInput): Promise<CardSchedule> {
   const sch = await schedulerFor(i.snapshot);
   const sh = shifterFor(i.snapshot, i.at);
   const { card } = sch.review({
-    card: toTs(i.cardId, i.before, sh),
+    card: toTs(i.cardId, notAfter(i.before, i.at), sh),
     grade: i.grade,
     now: new Date(Date.parse(i.at) + sh.now),
   });
@@ -222,7 +232,7 @@ export async function previewReview(
   const out = {} as Record<Grade, CardSchedule>;
   const sh = shifterFor(i.snapshot, i.at);
   const items = sch.preview({
-    card: toTs(i.cardId, i.before, sh),
+    card: toTs(i.cardId, notAfter(i.before, i.at), sh),
     now: new Date(Date.parse(i.at) + sh.now),
   });
   for (const item of items) {
