@@ -102,6 +102,10 @@ export interface ImportBundle {
    */
   lostNotes?: Pick<Note, 'id' | 'externalId'>[];
   settings?: Partial<UserSettings>;
+  /** When the file was made, if it says so. */
+  madeAt?: IsoDateTime;
+  /** `updatedAt` given to records the file does not date: it says nothing about their age. */
+  undatedStamp?: IsoDateTime;
   /**
    * Glossary, links, exams and day plans (ADR 0019 section 9). Records of the file, ids already
    * local; they follow `structureUpdate` like decks. Day plans and exams only come from backups.

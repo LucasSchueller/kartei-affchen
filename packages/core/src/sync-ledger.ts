@@ -4,6 +4,7 @@ import {
   changedPaths,
   fieldMapValues,
   fromPaths,
+  formatHlc,
   hlcFromIso,
   MAX_DRIFT_MS,
   parseHlc,
@@ -16,7 +17,8 @@ import {
   type SyncedTable,
 } from '@kartei/sync-protocol';
 import type { Id, IsoDateTime } from './schema/common.js';
-import type { ReviewLog } from './schema/entities.js';
+import { positionBetween } from './positions.js';
+import type { Deck, ReviewLog } from './schema/entities.js';
 
 /** Table name used in the outbox; review logs travel on their own channel (ADR 0017 section 2). */
 export type OutboxTable = SyncedTable | 'reviewLogs';
@@ -70,7 +72,12 @@ export interface SyncLedgerTx {
    * Field clocks and outbox for a written record. `before` is the stored record (undefined if
    * new). Nothing happens if no synced path changed (for example `cards.setSchedule`).
    */
-  stamp(t: SyncedTable, before: object | undefined, after: object): void;
+  stamp(
+    t: SyncedTable,
+    before: object | undefined,
+    after: object,
+    contentTime?: IsoDateTime | null,
+  ): void;
   /** Outbox entry for a newly stored review log (no field clocks). */
   stampLog(log: ReviewLog): void;
 }
@@ -135,6 +142,13 @@ export interface SyncRepository {
    * full uploads). Returns the number of repaired records.
    */
   repairStaleClocks(): Promise<number>;
+  /**
+   * Brings back decks that are deleted (or gone for good) although live notes still belong to
+   * them: another device deleted the deck without knowing these notes. The deck returns under its
+   * own id with just those notes, so every device ends up with the same one; `goneName` names a
+   * deck whose record no longer exists. Call it only after a complete pull. Returns their number.
+   */
+  reviveDecksInUse(goneName: string): Promise<number>;
   /** Remembers cards whose schedule recompute failed, so a later cycle retries them. */
   queueRecompute(ids: readonly Id[]): Promise<void>;
   /** Cards still waiting for a recompute (failed earlier); cards that vanished are dropped. */
@@ -169,9 +183,20 @@ export function deriveClocks(
   return out;
 }
 
+/** Clock for content that dates from `time` (null: unknown, older than everything), at most `now`. */
+function contentClock(time: IsoDateTime | null, now: Hlc): Hlc {
+  const { ms: nowMs, node } = parseHlc(now);
+  const ms = time === null ? 0 : Date.parse(time);
+  if (ms >= nowMs) return now;
+  return formatHlc({ ms: Number.isNaN(ms) ? 0 : Math.max(0, ms), counter: 0, node });
+}
+
 /**
  * New clocks for a written record, or null if no synced path changed. `existing` are the stored
- * clocks (undefined: derived from `before`). Changed paths get one new HLC from `tick` (called only if something changed), others keep theirs.
+ * clocks (undefined: derived from `before`). Changed paths get one new HLC from `tick` (called only
+ * if something changed), others keep theirs.
+ * With `contentTime` (imports) the content of a record new to this device is only as recent as the
+ * file says, so it never beats changes other devices made since (ADR 0017, Nachtrag).
  */
 export function stampRecord(
   t: SyncedTable,
@@ -180,6 +205,7 @@ export function stampRecord(
   existing: FieldClocks | undefined,
   tick: () => Hlc,
   deviceId: Id,
+  contentTime?: IsoDateTime | null,
 ): { clocks: FieldClocks; paths: Path[] } | null {
   const b = before as Record<string, unknown> | undefined;
   const a = after as Record<string, unknown>;
@@ -187,8 +213,12 @@ export function stampRecord(
   if (paths.length === 0) return null;
   const clocks: FieldClocks = { ...(existing ?? (b ? deriveClocks(t, b, deviceId) : {})) };
   const hlc = tick();
-  for (const p of paths) clocks[p] = hlc;
-  if (a.updatedAt !== undefined) clocks.updatedAt = hlc;
+  const isNew = !existing && (!b || isUnsavedSettings(t, b));
+  const content = contentTime !== undefined && isNew ? contentClock(contentTime, hlc) : hlc;
+  for (const p of paths) clocks[p] = content;
+  if (a.updatedAt !== undefined) clocks.updatedAt = content;
+  // Bringing the record in is what the user does now: it also undoes an older deletion.
+  if (isNew && a.deletedAt === null) clocks.deletedAt = hlc;
   return { clocks, paths };
 }
 
@@ -304,6 +334,32 @@ export function effectiveClocks(
   const out: FieldClocks = { ...stored };
   for (const p of Object.keys(toPaths(t, record as Record<string, unknown>))) out[p] = h;
   return out;
+}
+
+/** The record that brings a deck back for its remaining notes (`reviveDecksInUse`). */
+export function revivedDeck(
+  id: Id,
+  gone: Deck | undefined,
+  liveDecks: readonly Deck[],
+  goneName: string,
+  at: IsoDateTime,
+): Deck {
+  if (gone) return { ...gone, deletedAt: null, updatedAt: at };
+  const last = liveDecks
+    .map((d) => d.position)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .at(-1);
+  return {
+    id,
+    parentId: null,
+    name: goneName,
+    archived: false,
+    position: positionBetween(last ?? null, null),
+    presetId: null,
+    createdAt: at,
+    updatedAt: at,
+    deletedAt: null,
+  };
 }
 
 /** True if the local record was restored (or created again) after the purged deletion `h`. */

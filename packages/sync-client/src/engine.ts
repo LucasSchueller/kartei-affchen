@@ -74,6 +74,8 @@ export interface SyncEngineDeps {
   /** Bound account of the signed-in user; null when signed out. Change via `setAccount`. */
   accountId: string | null;
   lock?: SyncLock;
+  /** Name for a deck that is gone for good although notes still belong to it. */
+  goneDeckName?: string;
   random?: () => number;
   timers?: Timers;
   /** Items per push (at most 500). */
@@ -574,6 +576,11 @@ export class SyncEngine {
     const pull = await this.pullAll(deviceId, hello, () => state, save);
     // items quarantined by an older app version may be readable now; failed recomputes retry
     pull.failures += await this.afterPull();
+    // Everything is here now: a deck deleted elsewhere returns if notes added here still need it.
+    if (failure === undefined) {
+      const revived = await this.sync.reviveDecksInUse(this.deps.goneDeckName ?? 'Deck');
+      if (revived > 0) pushed += (await this.pushOutbox(deviceId, hello, state, save)).pushed;
+    }
     await this.mediaHook('afterPull');
     if (failure !== undefined) {
       // Nothing at all was accepted: probably the server's fault. The pull was still worth it.

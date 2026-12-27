@@ -1001,6 +1001,68 @@ function describeLearningSyncContract(getStore: () => KarteiStore): void {
       });
     });
 
+    describe('reviveDecksInUse', () => {
+      it('brings back a deck another device deleted, if live notes still need it', async () => {
+        const s = getStore();
+        const deck = await s.decks.create({ parentId: null, name: 'Weg' });
+        await s.notes.create(note(deck.id), []);
+        const empty = await s.decks.create({ parentId: null, name: 'Leer' });
+        await sync().applyRemote(
+          [deck.id, empty.id].map((id) => ({
+            t: 'decks' as const,
+            id,
+            f: { deletedAt: { h: NEWER(), v: T0 }, updatedAt: { h: NEWER(), v: T0 } },
+          })),
+          [],
+          [],
+        );
+        await sync().ack((await sync().pending(100)).marks);
+        expect(await s.decks.get(deck.id)).toBeUndefined();
+
+        expect(await sync().reviveDecksInUse('Neu')).toBe(1);
+        expect((await s.decks.get(deck.id))?.name).toBe('Weg');
+        expect(await s.decks.get(empty.id)).toBeUndefined();
+        const { changes } = await sync().pending(100);
+        expect(changes.map((c) => c.id)).toEqual([deck.id]);
+        expect(changes[0]!.f['deletedAt']).toMatchObject({ v: null });
+        expect(await sync().reviveDecksInUse('Neu')).toBe(0);
+      });
+
+      it('creates a deck whose record is gone, but not one waiting in quarantine', async () => {
+        const s = getStore();
+        const gone = newId();
+        const unreadable = newId();
+        await s.notes.create(note(gone), []);
+        await s.notes.create(note(unreadable), []);
+        await sync().applyRemote([remoteDeck(unreadable, OLD(), { name: 5 })], [], []);
+        expect(await sync().reviveDecksInUse('Neu')).toBe(1);
+        expect((await s.decks.get(gone))?.name).toBe('Neu');
+        expect(await s.decks.get(unreadable)).toBeUndefined();
+      });
+    });
+
+    describe('importWriter.commit with contentTimes', () => {
+      it('new content is as old as the file says, existing records count as changed now', async () => {
+        const s = getStore();
+        const known = await s.decks.create({ parentId: null, name: 'Alt' });
+        const [dated, undated] = [newId(), newId()];
+        const rec = (id: string) => ({ ...known, id });
+        const before = Date.now();
+        await s.importWriter.commit({
+          decks: [rec(dated), rec(undated), { ...known, name: 'Neu' }],
+          contentTimes: { [dated]: T0 },
+        });
+        const { changes } = await sync().pending(100);
+        const ms = (id: string, path: string) =>
+          parseHlc(changes.find((c) => c.id === id)!.f[path]!.h).ms;
+        expect(ms(dated, 'name')).toBe(Date.parse(T0));
+        expect(ms(undated, 'name')).toBe(0);
+        // bringing it in happens now, so an older deletion elsewhere does not win
+        expect(ms(dated, 'deletedAt')).toBeGreaterThanOrEqual(before);
+        expect(ms(known.id, 'name')).toBeGreaterThanOrEqual(before);
+      });
+    });
+
     it('applyRemote creates learning records without outbox entries (ADR 0017 section 4)', async () => {
       const gid = newId();
       const lid = newId();

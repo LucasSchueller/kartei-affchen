@@ -13,6 +13,8 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Sync: Beim Anmelden auf einem weiteren Gerät bleiben Tagesbeginn, Zeitzone und die übrigen Einstellungen des Kontos erhalten.
 - Sync: Wird die App während des Abgleichs geschlossen, holt sie die Termine der Karten beim nächsten Mal nach. Betroffene Karten werden einmalig neu berechnet.
 - Sync: Ein vor mehr als 90 Tagen gelöschter Stapel kommt nach einem neuen Import wieder auf allen Geräten an.
+- Import: Auf einem noch nicht abgeglichenen Gerät überschreibt ein Import keine neueren Änderungen aus dem Konto mehr.
+- Sync: Karten in einem Stapel, den ein anderes Gerät inzwischen gelöscht hat, bleiben erreichbar. Der Stapel kommt mit ihnen zurück.
 - Lernen: Eine Bewertung mit vorgehender Geräteuhr blockiert die Karte nicht mehr.
 - Handy: Lange Wörter und breite Tabellen schieben keine Knöpfe mehr aus dem Bild, im Querformat bleibt mehr Platz für die Karte.
 - Glossar: Vor dem Löschen eines Eintrags fragt die App nach.

@@ -29,11 +29,13 @@ import {
   stampedUpdatedAtOf,
   mergeRemote,
   newId,
+  revivedDeck,
   stampRecord,
   syncRecordId,
   valuePaths,
   type FieldClocks,
   type Id,
+  type IsoDateTime,
   type OutboxMark,
   type OutboxTable,
   type ReviewLog,
@@ -88,6 +90,13 @@ export const RESETS_APPLIED_KEY = 'sync.resetsApplied';
 export const MISSED_RECOMPUTE_KEY = 'sync.missedRecompute';
 const DEVICE_KEY = 'deviceId';
 
+/** One written record; `contentTime` as in `stampRecord`. */
+export interface StampPair {
+  before: object | undefined;
+  after: object;
+  contentTime?: IsoDateTime | null | undefined;
+}
+
 interface TxCtx {
   clock: HlcClock;
   deviceId: Id;
@@ -116,10 +125,7 @@ export interface LedgerOptions {
  */
 export function createLedger(o: LedgerOptions): {
   stamp(t: SyncedTable, before: object | undefined, after: object): Promise<void>;
-  stampMany(
-    t: SyncedTable,
-    pairs: ReadonlyArray<{ before: object | undefined; after: object }>,
-  ): Promise<void>;
+  stampMany(t: SyncedTable, pairs: ReadonlyArray<StampPair>): Promise<void>;
   stampLogs(logs: readonly ReviewLog[]): Promise<void>;
   flush(): Promise<void>;
   /** Starts the reads `stamp` will need for one record, so they overlap with the caller's own reads. */
@@ -243,10 +249,7 @@ export function createLedger(o: LedgerOptions): {
     return new Map(ids.map((id, i) => [`${t}/${id}`, rows[i]]));
   }
 
-  async function stampMany(
-    t: SyncedTable,
-    pairs: ReadonlyArray<{ before: object | undefined; after: object }>,
-  ): Promise<void> {
+  async function stampMany(t: SyncedTable, pairs: ReadonlyArray<StampPair>): Promise<void> {
     if (pairs.length === 0) return;
     const ids = pairs.map((p) => syncRecordId(t, p.after));
     // One round trip: the write transaction of a user edit must stay short (a page unload aborts
@@ -284,6 +287,7 @@ export function createLedger(o: LedgerOptions): {
           return c.clock.tick();
         },
         c.deviceId,
+        p.contentTime,
       );
       if (!res) {
         // updatedAt moved without a synced path changing: keep the clock row in step, but only
@@ -685,6 +689,35 @@ export function createLedger(o: LedgerOptions): {
             await db.fieldClocks.bulkPut(written);
             await enqueue(c, entries);
           }
+        }
+        return n;
+      }),
+    reviveDecksInUse: (goneName) =>
+      o.rw(async () => {
+        const used = (await db.notes.orderBy('deckId').uniqueKeys()) as Id[];
+        const decks = await db.decks.bulkGet(used);
+        let n = 0;
+        for (const [i, id] of used.entries()) {
+          const before = decks[i];
+          if (before?.deletedAt === null) continue;
+          const inUse = await db.notes
+            .where('deckId')
+            .equals(id)
+            .filter((x) => x.deletedAt === null)
+            .count();
+          if (inUse === 0) continue;
+          // An unreadable deck is waiting for an app update, it is not gone.
+          if (
+            !before &&
+            (await db.syncQuarantine.filter((q) => q.t === 'decks' && q.id === id).count())
+          )
+            continue;
+          const live = await db.decks.filter((d) => d.deletedAt === null).toArray();
+          const at = new Date(o.nowMs()).toISOString();
+          const after = revivedDeck(id, before, live, goneName, at);
+          await db.decks.put(after);
+          await stampMany('decks', [{ before, after }]);
+          n++;
         }
         return n;
       }),

@@ -14,6 +14,7 @@ import {
   ReviewLogSchema,
   SourceSchema,
   UserSettingsSchema,
+  type Deck,
   type ReviewLog,
 } from '../schema/entities.js';
 import {
@@ -26,6 +27,7 @@ import {
   stampedUpdatedAtOf,
   mergeRemote,
   resetLastIfAhead,
+  revivedDeck,
   stampRecord,
   syncRecordId,
   valuePaths,
@@ -135,7 +137,7 @@ export function createMemorySync(host: MemorySyncHost): {
   }
 
   const ledger: SyncLedgerTx = {
-    stamp(t, before, after) {
+    stamp(t, before, after, contentTime) {
       const id = syncRecordId(t, after);
       const res = stampRecord(
         t,
@@ -144,6 +146,7 @@ export function createMemorySync(host: MemorySyncHost): {
         clocks.get(key(t, id)),
         () => hlc().tick(),
         host.deviceId(),
+        contentTime,
       );
       if (!res) {
         // updatedAt moved without a synced path changing: keep the clock row in step, but only
@@ -418,6 +421,29 @@ export function createMemorySync(host: MemorySyncHost): {
           enqueue(t, id, paths);
           n++;
         }
+      return Promise.resolve(n);
+    },
+    reviveDecksInUse: (goneName) => {
+      const isLive = (x: Rec | undefined): boolean => x?.deletedAt === null;
+      const used = new Set(
+        host
+          .all('notes')
+          .filter(isLive)
+          .map((n) => n.deckId as Id),
+      );
+      let n = 0;
+      for (const id of used) {
+        const before = host.get('decks', id) as Deck | undefined;
+        if (before?.deletedAt === null) continue;
+        if (!before && quarantine.some((q) => q.t === 'decks' && q.id === id)) continue;
+        const liveDecks = host.all('decks').filter(isLive) as unknown as Deck[];
+        const at = new Date(host.now()).toISOString();
+        const after = revivedDeck(id, before, liveDecks, goneName, at);
+        ledger.stamp('decks', before, after);
+        host.put('decks', after);
+        n++;
+      }
+      if (n > 0) host.changed();
       return Promise.resolve(n);
     },
     queueRecompute: (ids) => {

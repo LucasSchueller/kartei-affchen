@@ -13,6 +13,8 @@ import {
   type ImportRunReport,
 } from '../import/protocol';
 import { useStore } from '../store/StoreProvider';
+import { syncFirst } from '../sync/syncFirst';
+import { useSync } from '../sync/useSync';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
 import { createBackup } from './createBackup';
@@ -78,6 +80,7 @@ export function ImportDialog({
 }: ImportDialogProps) {
   const { t } = useTranslation();
   const store = useStore();
+  const { engine } = useSync();
   const [state, setState] = useState<Step>({ step: initialFile ? 'analysing' : 'pick' });
   const [options, setOptions] = useState<ImportOptions>(DEFAULT_IMPORT_OPTIONS);
   const abort = useRef<AbortController | null>(null);
@@ -127,6 +130,7 @@ export function ImportDialog({
     abort.current = ctl;
     setState({ step: 'running', progress: null, cancelling: false });
     try {
+      await syncFirst(engine, ctl.signal);
       const report = await client.run(
         file,
         { ...options, fallbackGlossaryName: t('import.fallbackGlossary') },

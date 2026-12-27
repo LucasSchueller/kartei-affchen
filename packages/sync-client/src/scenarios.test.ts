@@ -33,6 +33,15 @@ import {
 const specs = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ ordinal: i + 1, key: `c${i + 1}` }));
 
+const NOTE_INPUT = {
+  type: 'basic',
+  typeVersion: 1,
+  fields: { Vorderseite: 'v', Rückseite: 'r' },
+  tags: [],
+  tier: 'kern' as const,
+  sources: [],
+};
+
 async function ok(d: Device) {
   const o = await d.engine.syncNow();
   expect(o.kind).toBe('ok');
@@ -513,6 +522,53 @@ describe('losses found in the audit of December 2026', () => {
     await ok(b);
     expect((await b.store.cards.get(card))!.schedule).toEqual(await expectedSchedule(b, card));
     expect(await b.store.reviews.listByCard(card)).toHaveLength(2);
+  });
+
+  it.each([
+    ['still known as deleted', 0],
+    ['removed for good', 91],
+  ])('cards added to a deck another device deleted stay reachable (deck %s)', async (_n, days) => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server, { engine: { goneDeckName: 'Wiederhergestellt' } });
+    const { deck, note } = await seedDeck(a, 1);
+    await ok(a);
+    await ok(b);
+    // b is offline and adds a note while a deletes the deck
+    const added = await b.store.notes.create({ ...NOTE_INPUT, deckId: deck.id }, specs(1));
+    world.t += MIN;
+    await a.store.decks.softDelete(deck.id);
+    await ok(a);
+    world.t += days * DAY + MIN;
+    if (days > 0) expect(server.purgeDeleted(90)).toBeGreaterThan(0);
+    await ok(b);
+    await ok(a);
+    for (const d of [a, b]) {
+      expect((await d.store.decks.get(deck.id))?.name).toBe(days ? 'Wiederhergestellt' : 'Deck');
+      expect(await d.store.notes.get(added.note.id)).toBeDefined();
+      // what the other device deleted knowingly stays deleted
+      expect(await d.store.notes.get(note.id)).toBeUndefined();
+    }
+  });
+
+  it('a deleted deck stays deleted while its notes arrive in several packets', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server, { engine: { batchSize: 2 } });
+    const b = makeDevice(world, server);
+    const { deck } = await seedDeck(a, 1);
+    for (let i = 0; i < 4; i++)
+      await a.store.notes.create({ ...NOTE_INPUT, deckId: deck.id }, specs(1));
+    await ok(a);
+    await ok(b);
+    await a.store.decks.softDelete(deck.id);
+    const marks = await a.store.sync.outboxMarks();
+    expect(marks.at(-1)).toMatchObject({ t: 'decks', id: deck.id });
+    await ok(a);
+    await ok(b);
+    expect(await b.store.decks.get(deck.id)).toBeUndefined();
+    expect(await b.store.sync.outboxSize()).toBe(0);
   });
 
   it('a deck restored on one device after the final removal comes back everywhere', async () => {

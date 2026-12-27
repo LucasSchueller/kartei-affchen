@@ -1798,6 +1798,7 @@
   },
   "sync": {
     "title": "Abgleich zwischen Geräten",
+    "goneDeckName": "Wiederhergestellt",
     "status": {
       "idle": "Bereit.",
       "syncing": "Gleicht gerade ab …",
