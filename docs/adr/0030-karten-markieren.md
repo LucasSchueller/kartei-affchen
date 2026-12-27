@@ -12,7 +12,7 @@ Lucas möchte Karten markieren können, um sie wiederzufinden und gezielt zu ler
 - **Eine Markierung, an oder aus.** Sie steht als `marked` in `card.flags` und gilt für die einzelne Karte, nicht für die Notiz. Nur der Mensch setzt und entfernt sie.
 - **Anki-Fähnchen gelten als Markierung.** `isMarked` erkennt `marked` und jeden Wert `anki:…`. Auch früher importierte Karten sind damit sofort markiert, ohne neuen Import und ohne Migration. Die Farbe bleibt gespeichert, wird aber nicht gezeigt. Entfernen nimmt auch das Anki-Fähnchen weg.
 - **„Zu prüfen“ bleibt getrennt.** Eigener Wert, eigener Filter, eigene Knöpfe. Keine der beiden Aktionen ändert die andere.
-- **Markierte lernen** ist eine Kartenliste (`/study/<Stapel>?list=marked`) über Stapel und Unterstapel, auch wenn die Karten nicht fällig sind. Ausgesetzte Karten fehlen. Ob die Bewertungen für die Planung zählen, regelt wie bei jedem Lernen außer der Reihe `offScheduleRunsAffectFsrs`. Die unterbrochene Sitzung hat einen eigenen Speicherplatz (`cardListKind`), damit sie nicht bei einer Prüfung angeboten wird.
+- **Markierte lernen** ist eine Kartenliste (`/study/<Stapel>?list=marked`) über Stapel und Unterstapel, auch wenn die Karten nicht fällig sind. Ausgesetzte Karten fehlen, ebenso Karten einer Ebene, die der Stapel ausblendet (`showTier`). Ob die Bewertungen für die Planung zählen, regelt wie bei jedem Lernen außer der Reihe `offScheduleRunsAffectFsrs`. Die unterbrochene Sitzung hat einen eigenen Speicherplatz (`cardListKind`), damit sie nicht bei einer Prüfung angeboten wird.
 - **Der Lernstand bleibt unberührt.** Markieren schreibt nur `flags`, kein Protokoll.
 
 ## Alternativen
@@ -23,6 +23,7 @@ Lucas möchte Karten markieren können, um sie wiederzufinden und gezielt zu ler
 
 ## Folgen
 
+- Eine unterbrochene Sitzung mit markierten Karten wird mit ihrem alten Umfang angeboten. „Neu beginnen“ nimmt die aktuellen Markierungen.
 - `flags` wird beim Abgleich als ganzes Feld zusammengeführt. Setzen zwei Geräte offline an derselben Karte verschiedene Kennzeichen, gewinnt die spätere Änderung.
 - Ankis eigenes „Markieren“ ist dort das Tag `marked` an der Notiz. Es bleibt ein Tag (`tag:marked`).
 - Der Anki-Export schreibt weiterhin keine Fähnchen.
