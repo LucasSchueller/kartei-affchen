@@ -15,15 +15,14 @@ Stand: 2026-12-27 · Live ist `v0.3.0` (Kartentypen, Kartenbrowser, Anki-Austaus
 * M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind vorgezogen und mit `v0.3.0` released. Offen bleiben iOS-App, Abo-Stapel, Lernplan-Ansicht und KI.
 
 ## Als Nächstes
-1. Lucas: Tag `v0.3.0` auf `0a46eca` setzen.
-   Außerdem einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).
+1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).
 2. Lucas: Nachrichten 012, 013 und 014 an den Server-Koordinator weitergeben (Proxy für tus/Medien, Google-Secrets, Migration).
 3. Manuelle Tests M7 (zwei Geräte, Flugmodus) und M8 (Passkeys, Google, Planung, Prüfungen).
 4. Offene M8-Fragen in `offene-fragen.md` beantworten lassen.
 5. Kleinere Reste: Fokus im GentleEnd-Dialog, `exams.discarded` im Web-Bericht anzeigen.
 
 ## Release
-* `v0.3.0`: `main` auf `0a46eca`, PR 25, ein Workflow-Lauf, grün (52109253279) inkl. Previous-Image-Schritt. Keine Migration, darum keine Ankündigung beim Server.
+* `v0.3.0`: `main` auf `0a46eca`, PR 25, ein Workflow-Lauf, grün (52109253279) inkl. Previous-Image-Schritt. Keine Migration, darum keine Ankündigung beim Server. Tag von Lucas gesetzt.
 * `v0.2.0`: `main` auf `9fd56c5`. Dritter Workflow-Lauf grün (50687996482) inkl. Previous-Image-Schritt. Lauf 1 scheiterte an einem Offset-Wettlauf im Medien-Integrationstest (Fix PR 14/15), Lauf 2 am Rate-Limit für `/auth/me` im Smoke-Test und einem mehrdeutigen Anmelde-Knopf (Fix PR 16/17, neue Regel `auth_read_ip` 600/min). Keine eigene Sicherung vor der Migration angekündigt.
 * `v0.0.5`: Merge `966463c`, PR LucasSchueller/kartei-affchen#6, Tag von Lucas gesetzt.
 
