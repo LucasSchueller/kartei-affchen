@@ -29,6 +29,8 @@ const READABLE_WIDTH = 150;
 const NEAR_PX = 12;
 const BUBBLE_WIDTH = 300;
 const BUBBLE_HEIGHT = 200;
+/** Padding and border of the bubble around a magnified crop, both sides together. */
+const BUBBLE_FRAME = 8;
 const BUBBLE_ZOOM = 4;
 
 function bounds(mask: Mask) {
@@ -218,10 +220,13 @@ export function IoPicture({
     if (x < 0 || bottom < 0 || x > frameWidth || top > frameHeight) return null;
     const right = x > frameWidth / 2;
     const below = frameHeight - bottom >= top;
-    const edge = Math.max(8, (right ? frameWidth - x : x) - 48);
+    // Close to its field, but never past the other side of a narrow screen.
+    const wide = answer === '' ? width * k + BUBBLE_FRAME : 0;
+    const edge = Math.max(8, Math.min((right ? frameWidth - x : x) - 48, frameWidth - wide - 8));
     const style: Record<string, string | number> = {
       [right ? 'right' : 'left']: edge,
       ...(below ? { top: bottom + 10 } : { bottom: frameHeight - top + 10 }),
+      ...(answer === '' ? {} : { maxWidth: Math.min(BUBBLE_WIDTH + 32, frameWidth - edge - 8) }),
       '--io-tip': `${(right ? frameWidth - x : x) - edge - 6}px`,
     };
     return (
