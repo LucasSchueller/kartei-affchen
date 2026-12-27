@@ -42,18 +42,23 @@ export function TodayPlan() {
   if (live.status !== 'ready') return null;
   const { budget, kinds, prework } = live.value;
   const kind = kinds.find((k) => k.key === budget.kindKey);
+  // Without a limit there is nothing to say; the planning is one tap away in the tab bar.
+  const plain = budget.minutes === null && !kind;
+  if (plain && !prework) return null;
   return (
     <div className="flex flex-col gap-2">
-      <Link
-        to="/planung"
-        data-testid="today-budget"
-        className="ka-link text-secondary no-underline"
-      >
-        {budget.minutes === null
-          ? t('planning.today.noLimit')
-          : t('planning.today.minutes', { count: budget.minutes })}
-        {kind ? ` · ${kind.label}` : ''}
-      </Link>
+      {!plain && (
+        <Link
+          to="/planung"
+          data-testid="today-budget"
+          className="ka-link text-secondary no-underline"
+        >
+          {budget.minutes === null
+            ? t('planning.today.noLimit')
+            : t('planning.today.minutes', { count: budget.minutes })}
+          {kind ? ` · ${kind.label}` : ''}
+        </Link>
+      )}
       {prework && (
         <div className="ka-glass flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <p className="min-w-0 flex-1">

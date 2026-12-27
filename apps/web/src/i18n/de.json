@@ -392,7 +392,11 @@
     "streak": "{{count}} in Folge gewusst",
     "bestStreak": "Deine beste Serie: {{count}} in Folge",
     "stoppedTitle": "Bis zum nächsten Mal",
-    "stoppedBody": "Deine Karten warten hier auf dich."
+    "stoppedBody": "Deine Karten warten hier auf dich.",
+    "countDue": "{{count}} fällig",
+    "countNew": "{{count}} neu",
+    "countDone": "Nichts offen",
+    "countEmpty": "Noch leer"
   },
   "cardTypes": {
     "basic": {
@@ -1705,6 +1709,12 @@
       "search": "Begriff suchen",
       "none": "Dazu gibt es keinen Eintrag.",
       "short": "Glossar"
+    },
+    "more": {
+      "names": "Latein und Synonyme",
+      "hasImage": "Vorhanden",
+      "noImage": "Keins",
+      "delete": "Eintrag löschen"
     }
   },
   "highlight": {

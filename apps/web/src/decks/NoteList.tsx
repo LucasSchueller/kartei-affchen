@@ -19,7 +19,6 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import type { Id, Note } from '@kartei/core';
 import { Icon } from '@kartei/ui';
-import { noteList } from '../study/noteList';
 import { CardTypeLabel } from '../card-types/CardTypeLabel';
 import { NoteOptions } from './NoteOptions';
 
@@ -54,7 +53,7 @@ export interface NoteListProps {
   onDelete: (note: Note) => void;
 }
 
-const buttonClass = 'ka-btn ka-btn--secondary ka-btn--icon';
+const buttonClass = 'ka-btn ka-btn--quiet ka-btn--icon';
 
 export function NoteList(props: NoteListProps) {
   const { t } = useTranslation();
@@ -99,7 +98,7 @@ export function NoteList(props: NoteListProps) {
       }}
     >
       <SortableContext items={items.map((i) => i.note.id)} strategy={verticalListSortingStrategy}>
-        <ul data-testid="note-list" className="flex flex-col gap-2">
+        <ul data-testid="note-list" className="ka-card ka-list">
           {items.map((item, index) => (
             <NoteRow
               key={item.note.id}
@@ -152,7 +151,7 @@ function NoteRow({
       ref={setNodeRef}
       data-note-id={note.id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className="ka-card ka-open-row flex flex-wrap items-center gap-2 px-4 py-3"
+      className="ka-open-row ka-line px-4"
     >
       {sorting && (
         <button
@@ -166,8 +165,8 @@ function NoteRow({
           <Icon name="grip" />
         </button>
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <CardTypeLabel typeId={note.type} />
+      <CardTypeLabel typeId={note.type} iconOnly />
+      <div className="flex min-w-0 flex-1 flex-col">
         <Link
           to="/decks/$deckId/ansehen"
           params={{ deckId }}
@@ -177,7 +176,7 @@ function NoteRow({
         >
           {label}
         </Link>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted empty:hidden">
           {note.deckId !== deckId && <span>{names.get(note.deckId) ?? ''}</span>}
           {/* Core is the normal case, so only the other tier is named. */}
           {note.tier === 'vertiefung' && <span>{t('note.tierVertiefung')}</span>}
@@ -188,7 +187,6 @@ function NoteRow({
               {t('mark.marked')}
             </span>
           )}
-          {note.tags.length !== 0 && <span>{note.tags.join(', ')}</span>}
         </div>
       </div>
       {sorting ? (
@@ -214,17 +212,6 @@ function NoteRow({
         </>
       ) : (
         <>
-          {canStudy && item.canStudy && (
-            <Link
-              to="/study/$deckId"
-              params={{ deckId }}
-              search={{ list: noteList(note.id) }}
-              aria-label={t('study.startDeck', { name: label })}
-              className={buttonClass}
-            >
-              <Icon name="play" />
-            </Link>
-          )}
           <button
             type="button"
             aria-expanded={open}
@@ -242,6 +229,8 @@ function NoteRow({
               first={index === 0}
               last={last}
               canChangeDeck={canChangeDeck}
+              canStudy={canStudy && item.canStudy}
+              tags={note.tags}
               onMove={(by) => onMove(note.id, index + by)}
               onChangeDeck={() => onChangeDeck(note)}
               onDelete={() => onDelete(note)}

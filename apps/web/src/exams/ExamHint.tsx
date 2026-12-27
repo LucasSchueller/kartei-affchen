@@ -34,7 +34,7 @@ export function ExamHint({ deckId }: { deckId: Id }) {
   return (
     <ul className="flex flex-col gap-1" data-testid="exam-hint">
       {live.value.map((exam) => (
-        <li key={exam.id} className="ka-glass px-4 py-2 text-sm">
+        <li key={exam.id} className="px-1 text-sm text-muted">
           {t('exams.hint', {
             name: exam.name,
             date: formatDate(exam.date, i18n.language, { day: 'numeric', month: 'long' }),

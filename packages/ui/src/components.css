@@ -367,6 +367,38 @@
     cursor: pointer;
   }
 
+  .ka-row--short {
+    min-height: 52px;
+  }
+  /* The one row for things of the user: decks, cards, entries. At most one line below the title. */
+  .ka-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ka-space-3);
+    min-height: 64px;
+    padding-top: var(--ka-space-2);
+    padding-right: var(--ka-space-2);
+    padding-bottom: var(--ka-space-2);
+    background: var(--ka-surface-solid);
+  }
+  .ka-line > .ka-btn + .ka-btn {
+    margin-left: calc(-1 * var(--ka-space-2));
+  }
+  .ka-section-title {
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+  .ka-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ka-field__name {
+    font-size: 0.875rem;
+    color: var(--ka-text-muted);
+  }
+
   /* Row of a list that opens as a whole: its link covers it, other controls lie above that */
   .ka-open-row {
     position: relative;
@@ -540,6 +572,17 @@
     border-color: var(--ka-border-glass);
     color: var(--ka-text);
     backdrop-filter: blur(var(--ka-glass-blur-card));
+  }
+  /* Next to a title or in a row: no frame, no surface, the full touch size stays. */
+  .ka-btn--quiet {
+    background: none;
+    color: var(--ka-text-secondary);
+  }
+  .ka-btn--quiet:hover:not(:disabled) {
+    background: var(--ka-primary-soft);
+  }
+  .ka-btn--quiet:disabled {
+    background: none;
   }
   /* Mark of a card: outlined flag, filled while marked. */
   .ka-flag[aria-pressed='true'] {
@@ -715,10 +758,11 @@
     align-items: center;
     justify-content: center;
     min-height: var(--ka-size-touch-min);
-    padding: 0 var(--ka-space-4);
+    padding: 0 var(--ka-space-2);
     border: 0;
     border-radius: var(--ka-radius-pill);
     background: transparent;
+    white-space: nowrap;
     color: var(--ka-text-secondary);
     font: inherit;
     font-size: 0.9375rem;
@@ -2352,6 +2396,19 @@
   .ka-scrim > .ka-sheet {
     max-width: 560px;
     padding: var(--ka-space-5);
+  }
+  .ka-edit-sheet {
+    gap: var(--ka-space-4);
+  }
+  .ka-edit-sheet__bar {
+    position: sticky;
+    top: calc(-1 * var(--ka-space-5));
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--ka-space-2);
+    margin: calc(-1 * var(--ka-space-2)) calc(-1 * var(--ka-space-2)) 0;
+    background: var(--ka-surface-solid);
   }
   .ka-type-options:empty {
     display: none;

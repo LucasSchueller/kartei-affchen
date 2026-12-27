@@ -156,22 +156,19 @@ export function DecksPage() {
       <ExampleUpdates examples={examples} decks={decks} />
       <ProposalsHint />
       <TodayPlan />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xl font-semibold">{t('deck.title')}</h3>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 whitespace-nowrap">
-          {roots.length > 0 && (
-            <Link to="/karten" className="ka-link ka-btn-text inline-flex items-center">
-              {t('browser.open')}
-            </Link>
-          )}
+      <div className="-mb-5 flex items-center justify-between gap-2">
+        <h3 className="ka-section-title">{t('deck.title')}</h3>
+        <div className="flex items-center gap-1">
           {roots.length > 0 && (
             <button
               type="button"
               aria-pressed={editMode}
               onClick={() => setEditMode((v) => !v)}
-              className="ka-link ka-btn-text"
+              aria-label={t(editMode ? 'deck.editDone' : 'deck.editMode')}
+              title={t(editMode ? 'deck.editDone' : 'deck.editMode')}
+              className="ka-btn ka-btn--quiet ka-btn--icon"
             >
-              {editMode ? t('deck.editDone') : t('deck.editMode')}
+              <Icon name={editMode ? 'check' : 'edit'} size={20} />
             </button>
           )}
           <button
@@ -179,10 +176,11 @@ export function DecksPage() {
             onClick={() => openDialog({ kind: 'create', parentId: null })}
             data-shortcut="n"
             aria-keyshortcuts="N"
-            className={`ka-btn ka-btn--compact ${roots.length > 0 ? 'ka-btn--primary' : 'ka-btn--secondary'}`}
+            aria-label={t('deck.new')}
+            title={t('deck.new')}
+            className="ka-btn ka-btn--quiet ka-btn--icon"
           >
-            <Icon name="plus" size={16} />
-            {t('deck.new')}
+            <Icon name="plus" />
           </button>
         </div>
       </div>

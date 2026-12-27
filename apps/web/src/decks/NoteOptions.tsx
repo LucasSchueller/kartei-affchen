@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import type { Id } from '@kartei/core';
+import { noteList } from '../study/noteList';
 
 export interface NoteOptionsProps {
   noteId: Id;
@@ -13,6 +14,8 @@ export interface NoteOptionsProps {
   last: boolean;
   /** There is another deck to move to. */
   canChangeDeck: boolean;
+  canStudy: boolean;
+  tags: readonly string[];
   onMove: (by: -1 | 1) => void;
   onChangeDeck: () => void;
   onDelete: () => void;
@@ -26,6 +29,8 @@ export function NoteOptions({
   first,
   last,
   canChangeDeck,
+  canStudy,
+  tags,
   onMove,
   onChangeDeck,
   onDelete,
@@ -44,6 +49,19 @@ export function NoteOptions({
       aria-label={t('note.options.label', { name })}
       className="ka-actions scroll-mb-28"
     >
+      {tags.length !== 0 && <p className="px-2 pt-1 text-sm text-muted">{tags.join(', ')}</p>}
+      {canStudy && (
+        <Link
+          to="/study/$deckId"
+          params={{ deckId }}
+          search={{ list: noteList(noteId) }}
+          aria-label={t('study.startDeck', { name })}
+          className="ka-action"
+        >
+          <Icon name="play" size={20} />
+          {t('study.start')}
+        </Link>
+      )}
       <Link
         to="/notes/$noteId"
         params={{ noteId }}
