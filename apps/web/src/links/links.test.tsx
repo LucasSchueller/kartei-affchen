@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import type { ReactNode } from 'react';
@@ -11,6 +11,7 @@ import { App } from '../App';
 import { initI18n } from '../i18n';
 import { AppRouter, createAppRouter } from '../router';
 import { StoreProvider } from '../store/StoreProvider';
+import { closeMore, openMore } from '../notes/testHarness';
 import { addBasicNote } from '../study/testUtils';
 import { linkedCardsFor } from './data';
 import { LinksBox } from './LinksBox';
@@ -263,6 +264,7 @@ describe('note editor links section', () => {
     const b = await addBasicNote(store, deck, 'Organversagen', 'y');
     const user = userEvent.setup();
     await renderApp(`/notes/${a.note.id}`);
+    await openMore(user, 'Verknüpfungen');
     const editor = await screen.findByTestId('links-editor');
     await user.type(within(editor).getByLabelText('Notiz suchen'), 'organ');
     await user.click(
@@ -271,13 +273,16 @@ describe('note editor links section', () => {
     await user.selectOptions(within(editor).getByLabelText('Art'), 'Ursache von');
     await user.type(within(editor).getByLabelText('Notiz zur Verknüpfung'), 'häufig');
     await user.click(within(editor).getByRole('button', { name: 'Verknüpfung hinzufügen' }));
+    await closeMore(user);
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(async () => expect(await store.links.listFrom(a.note.id)).toHaveLength(1));
     const [link] = await store.links.listFrom(a.note.id);
     expect(link).toMatchObject({ to: { noteId: b.note.id }, kind: 'causeOf', note: 'häufig' });
 
     // Back in the editor the stored link is listed and can be removed.
+    cleanup();
     await renderApp(`/notes/${a.note.id}`);
+    await openMore(user, 'Verknüpfungen');
     const again = (await screen.findAllByTestId('links-editor')).at(-1);
     expect(again).toBeDefined();
     await user.click(
@@ -285,7 +290,8 @@ describe('note editor links section', () => {
         name: 'Verknüpfung zu Organversagen entfernen',
       }),
     );
-    await user.click(screen.getAllByRole('button', { name: 'Speichern' }).at(-1) as HTMLElement);
+    await closeMore(user);
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(async () => expect(await store.links.listFrom(a.note.id)).toHaveLength(0));
   });
 
@@ -294,6 +300,7 @@ describe('note editor links section', () => {
     await renderApp(`/decks/${deck.id}/notes/new`);
     await user.type(await screen.findByLabelText('Vorderseite'), 'Neu');
     await user.type(screen.getByLabelText('Rückseite'), 'Alt');
+    await openMore(user, 'Verknüpfungen');
     const editor = await screen.findByTestId('links-editor');
     await user.selectOptions(within(editor).getByLabelText('Ziel'), 'Stapel');
     await user.selectOptions(within(editor).getByLabelText('Stapel'), 'Anatomie');
@@ -301,6 +308,7 @@ describe('note editor links section', () => {
     await user.selectOptions(within(editor).getByLabelText('Ziel'), 'Tag');
     await user.type(within(editor).getByLabelText('Tag'), 'sepsis');
     await user.click(within(editor).getByRole('button', { name: 'Verknüpfung hinzufügen' }));
+    await closeMore(user);
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(async () => expect(await store.links.listToDeck(deck.id)).toHaveLength(1));
     expect(await store.links.listToTag('sepsis')).toHaveLength(1);
@@ -329,6 +337,7 @@ describe('note editor link drafts', () => {
       calls += 1;
       return calls === 2 ? Promise.reject(new Error('disk full')) : original(input);
     });
+    await closeMore(user);
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
     await screen.findAllByRole('alert');
@@ -342,7 +351,7 @@ describe('note editor link drafts', () => {
     const a = await addBasicNote(store, deck, 'Sepsis', 'x');
     const user = userEvent.setup();
     await renderApp(`/notes/${a.note.id}`);
-    await user.click(await screen.findByText('Verknüpfungen', { selector: 'summary *' }));
+    await openMore(user, 'Verknüpfungen');
     await addTagLink(user, 'entwurf');
     const editor = screen.getByTestId('links-editor');
     expect(within(editor).getByText('entwurf', { exact: false })).toBeVisible();

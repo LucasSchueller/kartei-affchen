@@ -9,7 +9,16 @@ import { useResolveSource } from '../sources/inline';
  * Renders Markdown as sanitized HTML (`renderMarkdown` strips unsafe markup). Images
  * (`media:<id>`) are loaded from local storage; a missing blob shows "Bild fehlt".
  */
-export function MarkdownPreview({ source, className }: { source: string; className?: string }) {
+export function MarkdownPreview({
+  source,
+  className,
+  clozeShown = false,
+}: {
+  source: string;
+  className?: string;
+  /** Gaps (`{{c1::…}}`) appear as filled and highlighted text. */
+  clozeShown?: boolean;
+}) {
   const { t } = useTranslation();
   const ids = useMemo(() => mediaRefs(source), [source]);
   const { resolve, missing, fetching, canFetch } = useMediaUrls(ids);
@@ -27,9 +36,10 @@ export function MarkdownPreview({ source, className }: { source: string; classNa
         {
           resolveMedia: resolve,
           resolveSource,
+          ...(clozeShown ? { cloze: { active: 'all' as const, reveal: true } } : {}),
         },
       ),
-    [source, missing, fetching, label, loadingLabel, resolve, resolveSource],
+    [source, missing, fetching, label, loadingLabel, resolve, resolveSource, clozeShown],
   );
   return (
     <div className="ka-reading">

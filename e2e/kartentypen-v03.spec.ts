@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, createDeck, openNewNote, readLogs } from './helpers.js';
+import {
+  collectErrors,
+  createDeck,
+  openNewNote,
+  readLogs,
+  openMore,
+  closeMore,
+} from './helpers.js';
 
 /** Saves the open note and waits for the deck page. */
 async function saveNote(page: Page): Promise<void> {
@@ -77,10 +84,12 @@ test('table: explore rows and mark one; per row makes one card per row', async (
     await page.getByRole('button', { name: 'Zeile hinzufügen' }).click();
     await page.getByLabel('Merkmal in Zeile 2').fill('Monde');
     await page.getByLabel('Wert in Zeile 2').fill('zwei');
+    await openMore(page);
     if (perRow) await page.getByLabel('Eine Karte je Zeile').check();
     await expect(page.getByTestId('card-count')).toHaveText(
       perRow ? 'Erzeugt 2 Karten' : 'Erzeugt 1 Karte',
     );
+    await closeMore(page);
     await saveNote(page);
   }
 

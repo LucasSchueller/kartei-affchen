@@ -1,48 +1,31 @@
 import { HeaderBack } from '../HeaderBack';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { canEdit, generateCardsChecked, parseFields, type FieldIssue } from '@kartei/card-types';
 import { Icon } from '@kartei/ui';
-import {
-  cardIdFor,
-  newId,
-  toKarteiError,
-  type KarteiError,
-  type Note,
-  type SourceRef,
-  type Tier,
-} from '@kartei/core';
-import { SourceRefsEditor } from '../sources/SourceRefsEditor';
+import { cardIdFor, newId, toKarteiError, type KarteiError, type Note } from '@kartei/core';
 import type { StudyEntry } from '@kartei/session';
 import { ModalScrim } from '../a11y/ModalScrim';
-import { Disclosure } from '../settings/Disclosure';
 import type { FromBrowser } from '../browser/search';
-import { IconTile } from '../settings/rows';
 import { draftCards } from '../study/viewCards';
+import { DeskContext } from '../card-types/writing/desk';
 import { DraftPreview } from './DraftPreview';
+import { LeaveQuestion } from './LeaveQuestion';
+import { MoreSheet, type NoteDetails } from './MoreSheet';
+import { parseTags } from './tags';
+import { TypeChoice } from './TypeChoice';
+import { useAboveKeyboard, useWriting } from './useWriting';
 import { cardTypeIcon, cardTypeRegistry, viewFor } from '../card-types/registry';
 import { useStore } from '../store/StoreProvider';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
 import { droppedCardsWithLogs } from './reconcile';
-import { LinksEditor } from '../links/LinksEditor';
 import { applyLinkChanges, loadDrafts, type LinkDraft } from '../links/draft';
 import { usePageTitle } from '../pageTitle';
 
 const NO_ISSUES: readonly FieldIssue[] = [];
-
-function parseTags(text: string): string[] {
-  return [
-    ...new Set(
-      text
-        .split(',')
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-    ),
-  ];
-}
 
 /** Where the editor was opened: a card list or, with `karte`, the view of a card. */
 interface Origin extends FromBrowser {
@@ -71,55 +54,56 @@ function originTarget(origin: Origin) {
     : { to: '/decks/$deckId' as const, params: { deckId: origin.stapel } };
 }
 
-function OriginLink({
-  origin,
-  className,
-  children,
-}: {
-  origin: Origin;
-  className: string;
-  children: ReactNode;
-}) {
-  return (
-    <Link {...originTarget(origin)} className={className}>
-      {children}
-    </Link>
-  );
-}
-
 interface FormProps {
   deckId: string;
   origin: Origin;
   /** Existing note (edit) or undefined (create). */
   note: Note | undefined;
-  /** Card type of the note; for new notes the chosen one. */
-  typeId: string;
+  /** Card type of the note; new notes start with it and can change it. */
+  firstType: string;
 }
 
-function NoteForm({ deckId, origin, note, typeId }: FormProps) {
+interface Content {
+  fields: unknown;
+  failed: boolean;
+}
+
+/** Fields the editor starts with. Stored fields that do not parse are never replaced. */
+function startContent(typeId: string, note: Note | undefined): Content {
+  const def = cardTypeRegistry.get(typeId);
+  if (!def) return { fields: undefined, failed: false };
+  if (!note) return { fields: def.emptyFields(), failed: false };
+  try {
+    return { fields: parseFields(def, note.fields, note.typeVersion), failed: false };
+  } catch (err) {
+    logActionError('notes', err);
+    return { fields: undefined, failed: true };
+  }
+}
+
+function NoteForm({ deckId, origin, note, firstType }: FormProps) {
   const { t } = useTranslation();
   const store = useStore();
   const navigate = useNavigate();
+  const [typeId, setTypeId] = useState(firstType);
   const def = cardTypeRegistry.get(typeId);
   const view = viewFor(typeId);
-  // Stored fields that do not parse are never replaced by empty ones: saving is blocked instead.
-  const [initial] = useState<{ fields: unknown; failed: boolean }>(() => {
-    if (!def) return { fields: undefined, failed: false };
-    if (!note) return { fields: def.emptyFields(), failed: false };
-    try {
-      return { fields: parseFields(def, note.fields, note.typeVersion), failed: false };
-    } catch (err) {
-      logActionError('notes', err);
-      return { fields: undefined, failed: true };
-    }
-  });
+  const [initial] = useState(() => startContent(firstType, note));
   const [fields, setFields] = useState<unknown>(initial.fields);
-  const [tags, setTags] = useState(note?.tags.join(', ') ?? '');
-  const [tier, setTier] = useState<Tier>(note?.tier ?? 'kern');
-  const [extra, setExtra] = useState(note?.extra ?? '');
-  const [annotation, setAnnotation] = useState(note?.annotation ?? '');
-  const [refs, setRefs] = useState<SourceRef[]>(() => [...(note?.sources ?? [])]);
+  // Texts of the other card types that were tried, so that switching never loses anything.
+  const others = useRef(new Map<string, { fields: unknown; start: unknown }>());
+  const start = useRef<unknown>(initial.fields);
+  const [details, setDetails] = useState<NoteDetails>(() => ({
+    tags: note?.tags.join(', ') ?? '',
+    tier: note?.tier ?? 'kern',
+    extra: note?.extra ?? '',
+    annotation: note?.annotation ?? '',
+    refs: [...(note?.sources ?? [])],
+  }));
+  const [startDetails] = useState(details);
+  const { tags, tier, extra, annotation, refs } = details;
   const [links, setLinks] = useState<LinkDraft[]>([]);
+  const startLinks = useRef<LinkDraft[]>([]);
   const [storedLinkIds, setStoredLinkIds] = useState<string[]>([]);
   const [linksReady, setLinksReady] = useState(!note);
   const [linksFailed, setLinksFailed] = useState(false);
@@ -135,7 +119,20 @@ function NoteForm({ deckId, origin, note, typeId }: FormProps) {
   const [savedId, setSavedId] = useState<string | undefined>(undefined);
   const noteId = note?.id;
   const saving = useRef(false);
+  // Set right before the way out after saving: nothing is lost then.
+  const saved = useRef(false);
   const form = useRef<HTMLFormElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  const formId = useId();
+  const { active, setActive } = useWriting(dock);
+  useAboveKeyboard(dock);
+  const [tools, setTools] = useState<HTMLElement | null>(null);
+  const [options, setOptions] = useState<HTMLElement | null>(null);
+  const [more, setMore] = useState(false);
+  const desk = useMemo(
+    () => ({ active, setActive, tools, options }),
+    [active, setActive, tools, options],
+  );
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -148,6 +145,7 @@ function NoteForm({ deckId, origin, note, typeId }: FormProps) {
       (drafts) => {
         if (!live) return;
         setLinks(drafts);
+        startLinks.current = drafts;
         setStoredLinkIds(drafts.flatMap((d) => (d.id ? [d.id] : [])));
         setLinksReady(true);
       },
@@ -181,31 +179,37 @@ function NoteForm({ deckId, origin, note, typeId }: FormProps) {
     form.current?.querySelector('[role="alert"]')?.scrollIntoView?.({ block: 'center' });
   }, [blocked, error, linkError]);
 
+  const closed = (reason: ReactNode) => (
+    <div className="flex flex-col gap-4">
+      <EditorBar origin={origin} />
+      {reason}
+    </div>
+  );
   if (!def) {
-    return <p role="status">{t('note.unknownType', { type: typeId })}</p>;
+    return closed(<p role="status">{t('note.unknownType', { type: typeId })}</p>);
   }
   if (initial.failed) {
-    return (
+    return closed(
       <p role="alert" className="ka-notice ka-notice--error text-danger">
         {t('note.loadFailed')}
-      </p>
+      </p>,
     );
   }
   if (note && !canEdit(def, note)) {
-    return (
+    return closed(
       <div className="flex flex-col gap-3">
         <p role="status" className="ka-notice">
           {t('note.newerVersion')}
         </p>
         <p>{def.summary(initial.fields)}</p>
-      </div>
+      </div>,
     );
   }
   if (!view) {
-    return (
+    return closed(
       <p role="status" className="ka-notice">
         {t('note.noEditor', { type: t(def.labelKey) })}
-      </p>
+      </p>,
     );
   }
   const { Editor } = view;
@@ -288,6 +292,7 @@ function NoteForm({ deckId, origin, note, typeId }: FormProps) {
         setLinkError(toKarteiError(err));
         return;
       }
+      saved.current = true;
       if (origin.karte === undefined && origin.liste) {
         await navigate({ to: '/karten', search: origin.liste });
       } else if (origin.karte === undefined) {
@@ -302,10 +307,37 @@ function NoteForm({ deckId, origin, note, typeId }: FormProps) {
     }
   }
 
+  function hasUnsaved(): boolean {
+    if (saved.current) return false;
+    const now = [fields, details, links, ...[...others.current.values()].map((o) => o.fields)];
+    const then = [
+      start.current,
+      startDetails,
+      startLinks.current,
+      ...[...others.current.values()].map((o) => o.start),
+    ];
+    return JSON.stringify(now) !== JSON.stringify(then);
+  }
+
+  function changeType(next: string) {
+    if (next === typeId) return;
+    others.current.set(typeId, { fields, start: start.current });
+    const known = others.current.get(next);
+    others.current.delete(next);
+    const content = known?.fields ?? startContent(next, undefined).fields;
+    start.current = known ? known.start : content;
+    setActive(null);
+    setAttempted(false);
+    setFields(content);
+    setTypeId(next);
+  }
+
   /** Shows what is missing; answers whether the input cannot be used yet. */
   function isBlocked(): boolean {
     setAttempted(true);
     if (!checked || checked.issues.length === 0) return false;
+    // The messages stand on the card.
+    setMore(false);
     setBlocked((n) => n + 1);
     return true;
   }
@@ -326,6 +358,7 @@ function NoteForm({ deckId, origin, note, typeId }: FormProps) {
         annotation,
       };
       const specs = generateCardsChecked(def, parsed);
+      setMore(false);
       setPreview(await draftCards(store, deckId, note?.id ?? savedId ?? newId(), draft, specs));
     } catch (err) {
       logActionError('notes', err);
@@ -353,117 +386,45 @@ function NoteForm({ deckId, origin, note, typeId }: FormProps) {
     await save();
   }
 
-  const input = 'ka-input';
-  const parsedTags = parseTags(tags);
-  const none = t('note.detail.none');
+  const tagCount = parseTags(tags).length;
+  const summary = [
+    tagCount !== 0 && t('note.detail.tagCount', { count: tagCount }),
+    extra.trim() && t('note.detail.extraShort'),
+    annotation.trim() && t('note.detail.annotationShort'),
+    refs.length !== 0 && t('note.detail.sources', { count: refs.length }),
+    links.length !== 0 && t('note.detail.links', { count: links.length }),
+  ].filter(Boolean);
   return (
-    <form ref={form} onSubmit={(e) => void submit(e)} className="flex flex-col gap-6">
-      <section aria-label={t('note.content')} className="ka-card flex flex-col gap-4 p-4">
-        {note && (
-          <p className="flex items-center gap-3 font-medium">
-            <IconTile name={cardTypeIcon(def.icon)} />
-            {t(def.labelKey)}
+    <form
+      ref={form}
+      id={formId}
+      onSubmit={(e) => void submit(e)}
+      className="flex flex-col gap-4"
+      data-writing={active !== null || undefined}
+    >
+      <EditorBar origin={origin}>
+        {note || savedId ? (
+          <p className="ka-type-choice">
+            <Icon name={cardTypeIcon(def.icon)} size={18} className="flex-none" />
+            <span className="truncate">{t(def.labelKey)}</span>
           </p>
+        ) : (
+          <TypeChoice typeId={typeId} onType={changeType} />
         )}
-        <Editor fields={fields} onChange={setFields} issues={issues} />
-        {checked?.cards !== undefined && (
-          <p
-            className="flex items-center gap-2 border-t border-line-subtle pt-3 text-sm text-muted"
-            data-testid="card-count"
-          >
-            <Icon name="stacks" size={16} className="flex-none" />
-            {t('note.generates', { count: checked.cards })}
-          </p>
-        )}
-      </section>
-      {issues.length > 0 && <p className="text-danger">{t('note.validation.blocked')}</p>}
-      <section className="flex flex-col gap-2">
-        <h3 className="px-1 font-semibold text-secondary">{t('note.details')}</h3>
-        <div className="ka-card ka-list">
-          <Disclosure
-            icon="sliders"
-            title={t('note.detail.tags')}
-            summary={[
-              parsedTags.join(', ') || t('note.detail.noTags'),
-              t(`note.tier_${tier}`),
-            ].join(' · ')}
-          >
-            <div className="flex flex-col gap-3 pb-2">
-              <label className="flex flex-col gap-1">
-                {t('note.tags')}
-                <input
-                  value={tags}
-                  onChange={(e) => setTags(e.target.value)}
-                  placeholder={t('note.tagsHint')}
-                  className={input}
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                {t('note.tier')}
-                <select
-                  value={tier}
-                  onChange={(e) => setTier(e.target.value as Tier)}
-                  className={input}
-                >
-                  <option value="kern">{t('note.tierKern')}</option>
-                  <option value="vertiefung">{t('note.tierVertiefung')}</option>
-                </select>
-              </label>
-            </div>
-          </Disclosure>
-          <Disclosure
-            icon="info"
-            title={t('note.detail.extra')}
-            summary={
-              [extra, annotation]
-                .map((text) => text.trim().split('\n')[0])
-                .filter(Boolean)
-                .join(' · ') || none
-            }
-          >
-            <div className="flex flex-col gap-3 pb-2">
-              <label className="flex flex-col gap-1">
-                {t('note.extra')}
-                <textarea
-                  rows={2}
-                  value={extra}
-                  onChange={(e) => setExtra(e.target.value)}
-                  className={input}
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                {t('note.annotation')}
-                <textarea
-                  rows={2}
-                  value={annotation}
-                  onChange={(e) => setAnnotation(e.target.value)}
-                  className={input}
-                />
-              </label>
-            </div>
-          </Disclosure>
-          <Disclosure
-            icon="bookOpen"
-            title={t('note.sources.title')}
-            summary={refs.length > 0 ? t('note.detail.sources', { count: refs.length }) : none}
-          >
-            <div className="pb-2">
-              <SourceRefsEditor value={refs} onChange={setRefs} />
-            </div>
-          </Disclosure>
-          {!linksFailed && (
-            <Disclosure
-              icon="link"
-              title={t('links.title')}
-              summary={links.length > 0 ? t('note.detail.links', { count: links.length }) : none}
-            >
-              <div className="pb-2">
-                <LinksEditor noteId={note?.id} value={links} onChange={setLinks} />
-              </div>
-            </Disclosure>
-          )}
-        </div>
-      </section>
+        <button
+          type="submit"
+          disabled={!linksReady && !linksFailed}
+          className="ka-btn ka-btn--primary"
+        >
+          {t('common.save')}
+        </button>
+      </EditorBar>
+      <DeskContext.Provider value={desk}>
+        <section aria-label={t('note.content')} className="ka-card ka-write-card">
+          <Editor key={typeId} fields={fields} onChange={setFields} issues={issues} />
+        </section>
+      </DeskContext.Provider>
+      {issues.length > 0 && <p className="px-1 text-danger">{t('note.validation.blocked')}</p>}
       {linksFailed && (
         <p role="alert" className="ka-notice ka-notice--error text-danger">
           {t('links.editor.loadFailed')}
@@ -500,33 +461,90 @@ function NoteForm({ deckId, origin, note, typeId }: FormProps) {
         </ModalScrim>
       )}
       {preview && <DraftPreview entries={preview} onClose={() => setPreview(null)} />}
-      <div aria-hidden="true" className="h-16" />
-      <div className="ka-dock">
-        <div className="flex items-center gap-2">
-          <OriginLink origin={origin} className="ka-btn ka-btn--secondary px-3 sm:px-5">
-            <Icon name="close" size={20} className="sm:hidden" />
-            {/* Icon only on phones, so all three fit in one row. */}
-            <span className="sr-only sm:not-sr-only">{t('common.cancel')}</span>
-          </OriginLink>
-          <button
-            type="button"
-            onClick={() => void openPreview()}
-            className="ka-btn ka-btn--secondary px-4"
-          >
-            <Icon name="eye" size={16} />
-            {t('note.preview.open')}
+      {more && (
+        <DeskContext.Provider value={null}>
+          <MoreSheet
+            details={details}
+            onDetails={(change) => setDetails((now) => ({ ...now, ...change }))}
+            noteId={note?.id}
+            links={linksFailed ? undefined : links}
+            onLinks={setLinks}
+            cards={checked?.cards}
+            optionsRef={setOptions}
+            onPreview={() => void openPreview()}
+            onClose={() => setMore(false)}
+          />
+        </DeskContext.Provider>
+      )}
+      <LeaveQuestion hasUnsaved={hasUnsaved} />
+      <div
+        ref={dock}
+        className="ka-write-dock"
+        // Keeps the cursor in the text (and the keyboard on the screen) while a tool is tapped.
+        onMouseDown={(e) => {
+          if (active !== null && (e.target as Element).closest('button')) e.preventDefault();
+        }}
+      >
+        {active === null ? (
+          <button type="button" onClick={() => setMore(true)} className="ka-more-row">
+            <Icon name="sliders" size={20} className="flex-none" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium">{t('note.more.open')}</span>{' '}
+              <span className="truncate text-sm text-muted">
+                {summary.length > 0 ? summary.join(' · ') : t('note.more.none')}
+              </span>
+            </span>
+            <Icon name="up" size={20} className="flex-none" />
           </button>
-          <button
-            type="submit"
-            disabled={!linksReady && !linksFailed}
-            className="ka-btn ka-btn--primary flex-1 px-4"
-          >
-            {t('common.save')}
-          </button>
-        </div>
+        ) : (
+          <div role="toolbar" aria-label={t('note.writing')} className="ka-writing">
+            <div ref={setTools} className="min-w-0 flex-1" />
+            <button
+              type="button"
+              aria-label={t('note.more.done')}
+              title={t('note.more.done')}
+              onClick={() => {
+                if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+                setActive(null);
+              }}
+              className="ka-tool ka-tool--done"
+            >
+              <Icon name="check" size={20} />
+            </button>
+          </div>
+        )}
       </div>
     </form>
   );
+}
+
+/** Line at the top of the editor: way back, card type and saving. */
+function EditorBar({ origin, children }: { origin: Origin; children?: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <div className="ka-editor-bar">
+      <Link
+        {...originTarget(origin)}
+        aria-label={t(backLabel(origin))}
+        title={t(backLabel(origin))}
+        className="ka-btn ka-btn--glass ka-btn--icon"
+      >
+        <Icon name="close" />
+      </Link>
+      {children}
+    </div>
+  );
+}
+
+/** The card has the screen to itself, as while studying. */
+function useFocusMode(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    document.documentElement.dataset['focus'] = 'study';
+    return () => {
+      delete document.documentElement.dataset['focus'];
+    };
+  }, [on]);
 }
 
 export function NewNotePage() {
@@ -535,48 +553,23 @@ export function NewNotePage() {
   const { deckId } = useParams({ from: '/decks/$deckId/notes/new' });
   const { typ } = useSearch({ from: '/decks/$deckId/notes/new' });
   const live = useLive((s) => s.decks.get(deckId), [deckId], { critical: true });
+  const ready = live.status === 'ready' && live.value !== undefined;
+  useFocusMode(ready);
   const types = cardTypeRegistry.list();
-  const [typeId, setTypeId] = useState(
-    () => (types.find((def) => def.id === typ) ?? types[0])?.id ?? '',
-  );
   return (
-    <section className="flex flex-col gap-3">
-      <HeaderBack to="/decks/$deckId" params={{ deckId }} label={t('note.backToDeck')} />
-      <h2 className="text-2xl font-semibold">{t('note.newTitle')}</h2>
-      {live.status === 'ready' && !live.value && <p>{t('deck.notFound')}</p>}
-      <div
-        role="radiogroup"
-        aria-label={t('note.type')}
-        className="ka-tabs"
-        style={{
-          borderRadius: 'var(--ka-radius-l)',
-          gridAutoFlow: 'row',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(9rem, 1fr))',
-        }}
-      >
-        {types.map((def) => (
-          <button
-            key={def.id}
-            type="button"
-            role="radio"
-            aria-checked={def.id === typeId}
-            onClick={() => setTypeId(def.id)}
-            className={`ka-tab gap-2${def.id === typeId ? ' active' : ''}`}
-          >
-            <Icon name={cardTypeIcon(def.icon)} size={18} className="shrink-0" />
-            {t(def.labelKey)}
-          </button>
-        ))}
-      </div>
-      {live.status === 'ready' && live.value && (
+    <section>
+      <h2 className="sr-only">{t('note.newTitle')}</h2>
+      {ready ? (
         <NoteForm
-          key={typeId}
           deckId={deckId}
           origin={{ stapel: deckId }}
           note={undefined}
-          typeId={typeId}
+          firstType={(types.find((def) => def.id === typ) ?? types[0])?.id ?? ''}
         />
+      ) : (
+        <HeaderBack to="/decks/$deckId" params={{ deckId }} label={t('note.backToDeck')} />
       )}
+      {live.status === 'ready' && !live.value && <p>{t('deck.notFound')}</p>}
     </section>
   );
 }
@@ -589,6 +582,7 @@ export function EditNotePage() {
   // Loaded once: later live updates must not overwrite what the user is typing.
   const live = useLive((s) => s.notes.get(noteId), [noteId], { critical: true });
   const note = live.status === 'ready' ? live.value : undefined;
+  useFocusMode(note !== undefined);
   const origin: Origin | undefined = note && {
     stapel: stapel ?? note.deckId,
     ...(stapel && karte ? { karte } : {}),
@@ -596,13 +590,9 @@ export function EditNotePage() {
     ...(liste ? { liste } : {}),
   };
   return (
-    <section className="flex flex-col gap-3">
-      {origin ? (
-        <HeaderBack {...originTarget(origin)} label={t(backLabel(origin))} />
-      ) : (
-        <HeaderBack to="/decks" label={t('common.back')} />
-      )}
-      <h2 className="text-2xl font-semibold">{t('note.editTitle')}</h2>
+    <section>
+      <h2 className="sr-only">{t('note.editTitle')}</h2>
+      {!origin && <HeaderBack to="/decks" label={t('common.back')} />}
       {live.status === 'ready' && !note && <p>{t('note.notFound')}</p>}
       {note && origin && (
         <NoteForm
@@ -610,7 +600,7 @@ export function EditNotePage() {
           deckId={note.deckId}
           origin={origin}
           note={note}
-          typeId={note.type}
+          firstType={note.type}
         />
       )}
     </section>

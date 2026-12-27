@@ -10,6 +10,7 @@ import { App } from '../App';
 import { initI18n } from '../i18n';
 import { AppRouter, createAppRouter } from '../router';
 import { StoreProvider } from '../store/StoreProvider';
+import { openMore } from '../notes/testHarness';
 import { addBasicNote } from './testUtils';
 
 configure({ asyncUtilTimeout: 5000 });
@@ -89,9 +90,11 @@ describe('looking at the cards of a deck', () => {
     const user = userEvent.setup();
     await renderAt(`/decks/${deck.id}/notes/new`);
     // Incomplete input is explained instead of showing an empty card.
-    await user.click(await screen.findByRole('button', { name: 'Vorschau' }));
+    await openMore(user);
+    await user.click(screen.getByRole('button', { name: 'Vorschau' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Vorderseite');
     await user.type(screen.getByLabelText('Vorderseite'), 'Neue Frage');
+    await openMore(user);
     await user.click(screen.getByLabelText(/Umkehrkarte/));
     await user.click(screen.getByRole('button', { name: 'Vorschau' }));
     const dialog = await screen.findByTestId('draft-preview');
@@ -133,7 +136,8 @@ it('keeps the links of a card out of the preview, they would leave the open edit
   // The view shows them like a session does.
   expect(await screen.findByTestId('links-box')).toBeVisible();
   await user.click(screen.getByRole('link', { name: 'Bearbeiten' }));
-  await user.click(await screen.findByRole('button', { name: 'Vorschau' }));
+  await openMore(user);
+  await user.click(screen.getByRole('button', { name: 'Vorschau' }));
   const dialog = await screen.findByTestId('draft-preview');
   await user.click(within(dialog).getByRole('button', { name: 'Aufdecken' }));
   expect(dialog).toHaveTextContent('Antwort A');

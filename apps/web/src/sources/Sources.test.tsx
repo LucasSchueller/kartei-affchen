@@ -10,6 +10,7 @@ import { App } from '../App';
 import { initI18n } from '../i18n';
 import { AppRouter, createAppRouter } from '../router';
 import { StoreProvider } from '../store/StoreProvider';
+import { closeMore, openMore } from '../notes/testHarness';
 import { addBasicNote } from '../study/testUtils';
 
 configure({ asyncUtilTimeout: 5000 });
@@ -104,13 +105,14 @@ describe('evidence on notes', () => {
     await store.sources.create({ short: 'NS', title: 'Lehrbuch' });
     const { note } = await addBasicNote(store, deck, 'Vorne', 'Hinten');
     await renderApp(`/notes/${note.id}`);
-    await user.click(await screen.findByText('Belege', { selector: 'summary *' }));
+    await openMore(user, 'Belege');
     await user.type(screen.getByLabelText('Seite'), '529');
     await user.type(screen.getByLabelText('Abschnitt'), 'Atemwege');
     await user.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }));
     expect(screen.getByRole('list', { name: 'Belege dieser Karte' })).toHaveTextContent(
       'NS · S. 529 · Atemwege',
     );
+    await closeMore(user);
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(async () =>
       expect((await store.notes.get(note.id))?.sources).toEqual([
