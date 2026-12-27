@@ -14,7 +14,7 @@ export type CeremonyResult<T> =
 
 /** Whether this browser can do passkeys at all (checked without loading the library). */
 export function passkeysSupported(): boolean {
-  // The packaged app's WebView is not on the server's domain (ADR 0033).
+  // The packaged app's WebView is not on the server's domain (ADR 0032).
   if (IS_APP) return false;
   return typeof window !== 'undefined' && typeof window.PublicKeyCredential === 'function';
 }

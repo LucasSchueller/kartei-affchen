@@ -1,7 +1,7 @@
 import { SERVER_URL } from './shell';
 
 /*
- * Sign-in of the packaged app through the system's browser (ADR 0033). Google refuses WebViews and
+ * Sign-in of the packaged app through the system's browser (ADR 0032). Google refuses WebViews and
  * passkeys belong to the server's domain, the browser can do both. It sends a one-time code back
  * that is worthless without the verifier kept here (PKCE).
  */

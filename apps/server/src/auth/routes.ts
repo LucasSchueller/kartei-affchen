@@ -279,7 +279,7 @@ export function createAuthRoutes(auth: AuthService, options: AuthRoutesOptions):
     return answer(c, await auth.reauth(b.password, requestMeta(c)), (user) => c.json({ user }));
   });
 
-  // Sign-in of the packaged app through the browser (ADR 0033): the browser makes a code for its
+  // Sign-in of the packaged app through the browser (ADR 0032): the browser makes a code for its
   // session, the app redeems it. Each side only gets its own half.
   app.post('/app/code', async (c) => {
     if (c.get('appClient')) return c.json({ error: 'not_found' }, 404);

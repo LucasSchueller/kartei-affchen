@@ -22,7 +22,7 @@ Lucas nutzt Android, Melli ein iPhone, einen Mac gibt es nicht. Die Android-App 
 - Am Rand des Servers übersetzt `appClientMiddleware`: Nur für die Origins `https://localhost` (Android) und `capacitor://localhost` (iOS) beantwortet sie CORS, **verwirft Cookies**, liest `Authorization: Bearer` und gibt eine neue Sitzung im Header `X-Kartei-Session` statt als `Set-Cookie` zurück (`none` heißt beendet). Routen, `packages/auth` und Better Auth bleiben unverändert.
 - **Kein `Access-Control-Allow-Credentials`.** Eine fremde Seite unter `https://localhost` kommt damit nie an die Sitzung eines angemeldeten Browsers. Für App-Anfragen entfällt deshalb die Origin-Prüfung gegen CSRF, die Prüfung des `Content-Type` bleibt.
 - Das Token liegt im Android Keystore bzw. in der iOS Keychain (`@aparajita/capacitor-secure-storage`). Es geht nur an Pfade des eigenen Servers.
-- Google und Passkeys sind in der App vorerst ausgeblendet. Google sperrt Anmeldungen in WebViews, Passkeys brauchen die Verknüpfung von App und Domain. Wer nur Google nutzt, legt im Browser ein Passwort an.
+- Google und Passkeys laufen über den Browser des Systems (ADR 0032). Google sperrt Anmeldungen in WebViews, Passkeys gehören zur Domain des Servers.
 
 ### 3 · Speicher
 
@@ -50,4 +50,4 @@ Die erste Fassung nutzt dieselbe IndexedDB (Dexie) wie die Web-App. In der App-H
 
 - Anmelden und Sync in der App gehen erst, wenn der Server diese Änderung ausliefert. Lernen und Import gehen ohne.
 - Server und App werden unabhängig voneinander aktualisiert. Eine ältere App muss mit einem neueren Server laufen, dafür gilt die Protokollversion aus ADR 0017.
-- Für iOS offen: Xcode-Projekt, `KarteiFiles` in Swift, Dateityp für `.lernpaket`, Bau auf einem Mac in der Cloud.
+- iOS folgt in ADR 0032.

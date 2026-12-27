@@ -11,7 +11,7 @@ import { useAccountContext } from './useAccount';
 
 /**
  * `/app-anmeldung?c=<challenge>`: the packaged app opens this page in the browser to get a session
- * (ADR 0033). Always asks before it hands the account over: any app could open this address.
+ * (ADR 0032). Always asks before it hands the account over: any app could open this address.
  */
 export function AppSignInPage() {
   const { t } = useTranslation();

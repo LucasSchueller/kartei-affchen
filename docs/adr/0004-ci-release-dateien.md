@@ -6,7 +6,7 @@ Betrifft: `.github/workflows/`, `docker/`, `scripts/`, `e2e/`, Konzept 9.8, `doc
 
 ## Kontext
 
-Ein einziger Workflow, nur bei Push auf `main` und manuell, ein Job, Caches, Push des Images nur bei Grün auf `main`. Lokal muss dieselbe Prüfung mit einem Befehl laufen. In M0 gibt es noch keine Login-Seite.
+Ein einziger Workflow (für die iPhone-App kommt mit ADR 0032 ein zweiter dazu, der nur von Hand startet), nur bei Push auf `main` und manuell, ein Job, Caches, Push des Images nur bei Grün auf `main`. Lokal muss dieselbe Prüfung mit einem Befehl laufen. In M0 gibt es noch keine Login-Seite.
 
 ## Entscheidung
 

@@ -228,7 +228,7 @@ export interface AuthService {
   /** For accounts without a password; needs a fresh session. */
   setPassword(newPassword: string, meta: RequestMeta): Promise<AuthResult<null>>;
   /**
-   * Hands the session of this browser over to the packaged app (ADR 0033): a one-time code that
+   * Hands the session of this browser over to the packaged app (ADR 0032): a one-time code that
    * only the app that made `challenge` can redeem. With `fresh` the session must be fresh.
    */
   appLoginCode(

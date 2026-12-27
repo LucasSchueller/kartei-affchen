@@ -68,7 +68,7 @@ describe('account sessions of the packaged app (ADR 0028)', () => {
     expect((await call('GET', '/api/auth/me', first)).json['user']).toBeNull();
   });
 
-  describe('sign-in through the browser (ADR 0033)', () => {
+  describe('sign-in through the browser (ADR 0032)', () => {
     const pkce = () => {
       const verifier = randomBytes(32).toString('base64url');
       return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') };

@@ -1,4 +1,4 @@
-# iPhone- und iPad-App (ADR 0033, docs/ios-app.md). Startet nur von Hand, nie durch einen Push.
+# iPhone- und iPad-App (ADR 0032, docs/ios-app.md). Startet nur von Hand, nie durch einen Push.
 name: ios
 
 on:

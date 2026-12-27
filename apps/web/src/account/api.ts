@@ -17,7 +17,7 @@ export interface ServerInfo {
   google?: boolean;
   /** The server accepts passkeys. Absent on older servers. */
   passkeys?: boolean;
-  /** The packaged app can sign in through the browser (ADR 0033). Absent on older servers. */
+  /** The packaged app can sign in through the browser (ADR 0032). Absent on older servers. */
   appLogin?: boolean;
 }
 
@@ -216,7 +216,7 @@ export interface AuthApi {
   setPassword(newPassword: string): Promise<ApiResult<null>>;
   /** Confirms the password and gets a fresh session (answer to `403 REAUTH_REQUIRED`). */
   reauth(password: string): Promise<ApiResult<{ user: AuthUser }>>;
-  /** Browser side of the app sign-in: one-time code for the app that made `challenge` (ADR 0033). */
+  /** Browser side of the app sign-in: one-time code for the app that made `challenge` (ADR 0032). */
   appCode(challenge: string, fresh: boolean): Promise<ApiResult<{ code: string }>>;
   /** App side: redeems the code for a session of its own. */
   appSession(code: string, verifier: string): Promise<ApiResult<{ user: AuthUser }>>;
@@ -239,7 +239,7 @@ export interface AuthApi {
   legal(page: LegalPage): Promise<ApiResult<{ markdown: string | null }>>;
 }
 
-/** The packaged app reaches Google and passkeys only through the browser (`appLogin`, ADR 0033). */
+/** The packaged app reaches Google and passkeys only through the browser (`appLogin`, ADR 0032). */
 const offered = (server: ServerInfo): ServerInfo =>
   IS_APP ? { ...server, google: false, passkeys: false } : server;
 

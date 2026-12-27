@@ -51,7 +51,7 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
-	<!-- Back from signing in with the browser (ADR 0033). -->
+	<!-- Back from signing in with the browser (ADR 0032). -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
