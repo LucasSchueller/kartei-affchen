@@ -578,6 +578,106 @@
     animation: ka-pop-in var(--ka-motion-duration-base) var(--ka-motion-ease-enter);
   }
 
+  /* Icon picker: the frame keeps its size while the results change, only they scroll. */
+  .ka-scrim > .ka-icon-picker {
+    max-width: 760px;
+    height: min(780px, calc(100dvh - 2 * var(--ka-space-6)));
+  }
+  .ka-icon-picker > * {
+    flex: none;
+  }
+  .ka-icon-picker__chips {
+    display: flex;
+    gap: 6px;
+    margin: 0 calc(-1 * var(--ka-space-6));
+    padding: 4px var(--ka-space-6);
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .ka-icon-picker__chip {
+    flex: none;
+    min-height: var(--ka-size-touch-min);
+    padding: 0 14px;
+    border: 1px solid var(--ka-border);
+    border-radius: var(--ka-radius-pill);
+    background: transparent;
+    color: var(--ka-text-secondary);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .ka-icon-picker__chip[aria-pressed='true'] {
+    border-color: var(--ka-primary);
+    background: var(--ka-primary-soft);
+    color: var(--ka-primary);
+    font-weight: 500;
+  }
+  @media (min-width: 640px) {
+    .ka-icon-picker__chips {
+      flex-wrap: wrap;
+    }
+    .ka-icon-picker__chip {
+      padding: 0 10px;
+      font-size: 13px;
+    }
+  }
+  @media (min-width: 640px) and (pointer: fine) {
+    .ka-icon-picker__chip {
+      min-height: 34px;
+    }
+  }
+  .ka-icon-picker > .ka-icon-picker__results {
+    flex: 1 1 0;
+    min-height: 0;
+    margin: 0 -8px;
+    padding: 4px 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ka-icon-picker__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: 4px;
+    margin-bottom: var(--ka-space-4);
+  }
+  .ka-icon-picker__tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 52px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ka-radius-m);
+    background: transparent;
+    color: var(--ka-text);
+    cursor: pointer;
+  }
+  .ka-icon-picker__tile:hover {
+    background: var(--ka-primary-soft);
+  }
+  .ka-icon-picker__tile[aria-pressed='true'] {
+    background: var(--ka-primary-soft);
+    box-shadow: inset 0 0 0 2px var(--ka-primary);
+  }
+  .ka-icon-picker__chip:focus-visible,
+  .ka-icon-picker__tile:focus-visible {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: -2px;
+  }
+  @media (max-width: 480px) {
+    .ka-scrim:has(> .ka-icon-picker) {
+      padding: 8px;
+    }
+    .ka-scrim > .ka-icon-picker {
+      height: calc(100dvh - 16px);
+      padding: var(--ka-space-4);
+    }
+    .ka-icon-picker__chips {
+      margin: 0 calc(-1 * var(--ka-space-4));
+      padding: 4px var(--ka-space-4);
+    }
+  }
+
   /* Deck colours: tint and ink are derived by deckStyleVars(); the full colour carries no text. */
   .ka-deck-dot {
     display: inline-block;

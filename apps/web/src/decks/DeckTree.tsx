@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon, deckStyleVars, type IconName } from '@kartei/ui';
+import { DeckIcon } from '../icons/DeckIcon';
 import { Link } from '@tanstack/react-router';
 import {
   DndContext,
@@ -206,7 +207,7 @@ function DeckRow({
         className={`ka-deck-dot flex size-10 items-center justify-center ${deck.color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
         style={deck.color ? deckStyleVars(deck.color) : undefined}
       >
-        {deck.icon ?? <Icon name="stacks" />}
+        <DeckIcon value={deck.icon} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
         <Link

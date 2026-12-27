@@ -5,6 +5,7 @@ import { buildDeckTree, compareByPosition, descendantIds, reorder, type Note } f
 import { parseFields } from '@kartei/card-types';
 import { deckCounts, loadStudyContext } from '@kartei/session';
 import { Icon, deckStyleVars } from '@kartei/ui';
+import { DeckIcon } from '../icons/DeckIcon';
 import { ModalScrim } from '../a11y/ModalScrim';
 import { ExportDialog } from '../data/ExportDialog';
 import { cardTypeRegistry } from '../card-types/registry';
@@ -131,7 +132,7 @@ export function DeckPage() {
               className={`ka-deck-dot flex size-12 items-center justify-center ${data.deck.color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
               style={data.deck.color ? deckStyleVars(data.deck.color) : undefined}
             >
-              {data.deck.icon ?? <Icon name="stacks" />}
+              <DeckIcon value={data.deck.icon} />
             </span>
             <div className="flex min-w-0 flex-1 flex-col">
               <h2 className="text-2xl font-semibold break-words">{data.deck.name}</h2>
