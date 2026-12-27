@@ -34,6 +34,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Back from signing in with the browser (ADR 0033). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="@string/custom_url_scheme" android:host="anmeldung" />
+            </intent-filter>
+
             <!-- Decks from other apps. Android knows no type for .lernpaket, .apkg and .colpkg:
                  senders call them a ZIP or just bytes. -->
             <intent-filter android:label="@string/import_deck">

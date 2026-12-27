@@ -4,5 +4,6 @@
   "webDir": "../web/dist-app",
   "loggingBehavior": "debug",
   "server": { "androidScheme": "https", "hostname": "localhost" },
-  "android": { "allowMixedContent": false }
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "always" }
 }

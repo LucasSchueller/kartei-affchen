@@ -37,14 +37,15 @@ const appBuild = (serverUrl: string): Plugin => ({
       injectTo: 'head-prepend',
       attrs: {
         'http-equiv': 'Content-Security-Policy',
+        // iOS serves the app from its own scheme, which not every WebKit counts as 'self'.
         content: [
-          "default-src 'self'",
-          "script-src 'self' 'wasm-unsafe-eval'",
-          "style-src 'self' 'unsafe-inline'",
-          "img-src 'self' data: blob:",
-          "media-src 'self' blob:",
-          `connect-src 'self' ${serverUrl}`,
-          "worker-src 'self' blob:",
+          "default-src 'self' capacitor://localhost",
+          "script-src 'self' capacitor://localhost 'wasm-unsafe-eval'",
+          "style-src 'self' capacitor://localhost 'unsafe-inline'",
+          "img-src 'self' capacitor://localhost data: blob:",
+          "media-src 'self' capacitor://localhost blob:",
+          `connect-src 'self' capacitor://localhost ${serverUrl}`,
+          "worker-src 'self' capacitor://localhost blob:",
           "object-src 'none'",
           "base-uri 'self'",
           "form-action 'self'",

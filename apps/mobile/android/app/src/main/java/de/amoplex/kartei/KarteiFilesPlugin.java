@@ -64,6 +64,8 @@ public class KarteiFilesPlugin extends Plugin {
             uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri.class);
         } else if (Intent.ACTION_VIEW.equals(intent.getAction())) {
             uri = intent.getData();
+            // The way back from signing in with the browser, handled by the web app.
+            if (uri != null && getContext().getPackageName().equals(uri.getScheme())) return;
         } else {
             return;
         }
