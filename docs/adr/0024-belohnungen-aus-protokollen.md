@@ -26,5 +26,6 @@ Die App soll mehr Spaß machen. Das Konzept verlangt zugleich wenig Druck, keine
 
 ## Folgen
 
+- Bananen nur für gewusste Karten könnten zu geschönten Bewertungen verleiten. Dagegen stehen das Abzeichen „Drangeblieben“ für erst nicht gewusste Karten, die Zählung aller Antworten bei „Fleißige Pfoten“ und der Verzicht auf Ranglisten und Tagesziele. Nach dem Pilot mit Melli prüfen.
 - Sitzungsende und Sammlung lesen alle Protokolle einmal. Die Startseite liest nur die von heute.
 - Neue Ziele oder Stufen gelten rückwirkend. Bestehende Ziele deshalb nur ergänzen und nicht anheben.

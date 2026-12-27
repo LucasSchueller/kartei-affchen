@@ -419,6 +419,7 @@ function ActiveSession({
   saveErrorObject,
   onAction,
   onRated,
+  onDismiss,
   onUndone,
 }: {
   controller: SessionController;
@@ -428,6 +429,7 @@ function ActiveSession({
   saveErrorObject: KarteiError | null;
   onAction: () => void;
   onRated: (known: boolean) => void;
+  onDismiss: () => void;
   onUndone: (done: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -555,7 +557,10 @@ function ActiveSession({
           <button
             type="button"
             disabled={saveError !== null}
-            onClick={() => void controller.dismiss()}
+            onClick={() => {
+              onDismiss();
+              void controller.dismiss();
+            }}
             className="ka-btn ka-btn--glass ka-btn--compact"
           >
             {t('study.dismiss.action')}
@@ -603,7 +608,7 @@ function SessionView({
   color: string | undefined;
 }) {
   const { t } = useTranslation();
-  const { streak, last, add: addToStreak, undo: undoStreak } = useStreak();
+  const { streak, last, add: addToStreak, undo: undoStreak, settle } = useStreak();
   // Answers from here on belong to this session (rewards at the end).
   const [since] = useState(() => new Date().toISOString());
   const state = useSyncExternalStore(
@@ -611,6 +616,11 @@ function SessionView({
     () => controller.getState(),
   );
   const [undone, setUndone] = useState(false);
+  const paused =
+    state.status === 'waiting' || state.status === 'roundBreak' || state.status === 'break';
+  useEffect(() => {
+    if (paused) settle();
+  }, [paused, settle]);
   // Tells "stopped before the first rating" from "there was nothing to study".
   const [hadCards, setHadCards] = useState(false);
   if (state.status === 'active' && !hadCards) setHadCards(true);
@@ -798,6 +808,7 @@ function SessionView({
               saveErrorObject={saveErrorObject}
               onAction={() => setUndone(false)}
               onRated={addToStreak}
+              onDismiss={settle}
               onUndone={markUndone}
             />
             {last === 'known' && <StreakCheer streak={streak.current} />}

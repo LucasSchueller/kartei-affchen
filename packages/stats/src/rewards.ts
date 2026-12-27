@@ -88,7 +88,10 @@ function badge(id: BadgeId, count: number): Badge {
  */
 export function rewards(logs: readonly ReviewLog[], ctx: StatsContext): Rewards {
   const { today, from } = windowOf(ctx, 7);
-  const { logs: effective, days } = prepareLogs(logs, ctx);
+  const { logs: effective, days } = prepareLogs(
+    logs.filter((l) => l.deviceId !== ANKI_IMPORT_DEVICE_ID),
+    ctx,
+  );
   const activeDays = new Set<string>();
   const missed = new Set<Id>();
   const recovered = new Set<Id>();
@@ -104,7 +107,6 @@ export function rewards(logs: readonly ReviewLog[], ctx: StatsContext): Rewards 
   for (let i = 0; i < effective.length; i += 1) {
     const log = effective[i]!;
     const day = days[i]!;
-    if (log.deviceId === ANKI_IMPORT_DEVICE_ID) continue;
     answers += 1;
     activeDays.add(day);
     if (day !== previousDay) {

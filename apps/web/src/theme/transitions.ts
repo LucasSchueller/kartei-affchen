@@ -29,6 +29,14 @@ export function pageTransition(from: string, to: string): PageTransition {
   return depthOf(to) >= depthOf(from) ? 'ka-forward' : 'ka-back';
 }
 
+/**
+ * Browsers that animate page changes but do not know types never ask `viewTransitionTypes`, so
+ * every filter input and even switched off animations would fade. They change pages directly.
+ */
+export function supportsTransitionTypes(): boolean {
+  return window.CSS?.supports?.('selector(:active-view-transition-type(a))') ?? false;
+}
+
 interface LocationChange {
   fromLocation?: { pathname: string };
   toLocation: { pathname: string };

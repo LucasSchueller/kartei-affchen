@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors } from './helpers';
+import { collectErrors } from './helpers.js';
 
 test('page changes move, stay quick to use and can be switched off', async ({ page }) => {
   const errors: string[] = [];

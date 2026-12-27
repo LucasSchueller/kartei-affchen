@@ -41,16 +41,11 @@ export function Greeting({ due, minute }: { due: string | null; minute: number }
         <button
           type="button"
           className="ka-mascot-button ka-focusable"
+          aria-label={t('mascot.poke')}
           onClick={() => setTaps((n) => n + 1)}
         >
           {/* The key restarts the hop with every tap. */}
-          <Mascot
-            key={taps}
-            mood={mood}
-            size={88}
-            label={t(`aeffchen.${mood}`)}
-            className="ka-aeffchen--hop"
-          />
+          <Mascot key={taps} mood={mood} size={88} className="ka-aeffchen--hop" />
         </button>
       )}
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">

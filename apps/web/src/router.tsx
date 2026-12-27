@@ -48,7 +48,7 @@ import { AdminPage } from './admin/AdminPage';
 import { LegalPage } from './legal/LegalPage';
 import { StatsPage } from './stats/StatsPage';
 import { RewardsPage } from './rewards/RewardsPage';
-import { viewTransitionTypes } from './theme/transitions';
+import { supportsTransitionTypes, viewTransitionTypes } from './theme/transitions';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -358,7 +358,7 @@ export function createAppRouter(history?: RouterHistory) {
   return createRouter({
     routeTree,
     // Pages slide in the direction the user goes (docs/design.md, "Bewegung").
-    defaultViewTransition: { types: viewTransitionTypes },
+    defaultViewTransition: supportsTransitionTypes() && { types: viewTransitionTypes },
     // Whatever escapes the boundaries of the areas (the layout, a guard, a route parameter).
     defaultErrorComponent: ({ error, reset }) => <ErrorPanel error={error} onRetry={reset} />,
     defaultOnCatch: (err) => {

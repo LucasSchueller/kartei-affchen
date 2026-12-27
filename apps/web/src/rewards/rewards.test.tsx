@@ -78,6 +78,6 @@ it('can be switched off', async () => {
 
 it('lets the monkey answer a tap', async () => {
   await renderAt('/decks');
-  await userEvent.click(await screen.findByRole('button', { name: /^Das Äffchen/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Äffchen anstupsen' }));
   expect(screen.getByRole('heading', { name: 'Huiii!' })).toBeInTheDocument();
 });

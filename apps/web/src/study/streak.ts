@@ -37,5 +37,7 @@ export function useStreak() {
     setLast('undo');
   }, []);
   const streak = useMemo(() => streakOf(history), [history]);
-  return { streak, last, add, undo };
+  /** After a pause or a removed card the next one simply comes in, without a repeated cheer. */
+  const settle = useCallback(() => setLast(null), []);
+  return { streak, last, add, undo, settle };
 }
