@@ -8,6 +8,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 - Sync: Eine Notiz, die schon früher über 1 MB groß war, kommt nach dem Kürzen vollständig auf den anderen Geräten an.
 - Karten-Editor: Direkt nach „Markieren“, „Fett“, „Liste“ oder „Lücke“ springt die Eingabe nicht mehr zurück und ersetzt dort keinen Text.
+- Stapelsymbole: In der Auswahl bleibt kein Symbol mehr leer, wenn seine Datei in einem ungünstigen Moment fertig lädt.
 
 ## 0.5.0 · 2026-12-27
 
