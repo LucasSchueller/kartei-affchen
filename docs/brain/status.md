@@ -12,17 +12,15 @@ Stand: 2026-12-27 · Live ist `v0.4.0` (farbige Markierungen, verspielte Oberfl�
 * M7 · Sync: **released mit `v0.2.0`**. Manueller Test mit zwei Geräten steht aus (`docs/plan/m7.md` Abschnitt 8).
 * M8 · Lernfunktionen: **released mit `v0.2.0`**. Manueller Test nach `docs/plan/m8.md`, Doku `docs/lernfunktionen.md`.
 
-* M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind vorgezogen und mit `v0.3.0` released. Android-App und iOS-Projekt sind vorbereitet (ADR 0028, 0033), für iOS fehlt das Apple-Konto. Offen bleiben „Mit Apple anmelden“, Abo-Stapel und KI. Die Lernplan-Ansicht liegt in `dev` (ADR 0034).
+* M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind vorgezogen und mit `v0.3.0` released. Android-App und iOS-Projekt sind vorbereitet (ADR 0028, 0033), für iOS fehlt das Apple-Konto. Offen bleiben „Mit Apple anmelden“, Abo-Stapel und KI. Die Lernplan-Ansicht kommt mit `v0.5.0` (ADR 0034).
 
-## In `dev`, noch nicht live
-Stand für `0.5.0` ist zusammengeführt: PR 35 und 40 bis 49, Liste im `CHANGELOG.md` unter „Unveröffentlicht“. Vor dem Release fehlen:
-* Ein ausdrückliches Ja von Lucas zu Version und Inhalt.
-* Version auf `0.5.0` anheben. Die Anleitung für Agenten (ab Fassung 1.3) nennt sie schon.
-* Nachricht 017 an den Server-Koordinator: Proxy-Pfade für `/mcp`, eigene Sicherung vor Migration `0005_konnektor`, Zeitpunkt.
-* Absatz zu Claude in den Datenschutztext, bevor der Konnektor für andere offen ist.
-* Test der Android-App auf einem echten Gerät, auch die Anmeldung über den Browser.
-
-Neue Fassungen von Lernpaketen abgleichen (ADR 0037) kommt mit PR 58.
+## Release 0.5.0
+PR 35 und 40 bis 60, Freigabe von Lucas am 27.12.2026. Nach dem Update:
+* Server tauscht `legal_privacy.md`, erstellt den Container neu und prüft `/datenschutz` und die Aufrufe aus 017.
+* Tag `v0.5.0` setzt Lucas.
+* Skill `lernpaket-erstellen` in Lucas' Konto auf Fassung 1.4 der Anleitung bringen.
+* Android-App auf einem echten Gerät testen, auch die Anmeldung über den Browser.
+* Konnektor mit dem echten Claude verbinden, das ging vorher nicht.
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).
@@ -47,7 +45,7 @@ Neue Fassungen von Lernpaketen abgleichen (ADR 0037) kommt mit PR 58.
 
 ## Wartet auf Server
 * 012, 014 und 015 sind erledigt (016). Von 013 fehlt der OAuth-Client für Google.
-* Nachricht 017 (Konnektor für Claude, Proxy-Pfade und Migration `0005_konnektor`): von Lucas weiterzugeben. Vor dem nächsten Release braucht es die Rückmeldung und den Absatz zu Claude in der Datenschutzerklärung.
+* 017 und 019 (Konnektor, Datenschutztext) sind bestätigt. Der Server tauscht den Text direkt nach dem Update auf `0.5.0`.
 * Nachricht 020 (Probe der echten Sicherung, monatlicher Zeitplan, Ablage außer Haus): von Lucas weiterzugeben. Mit erfundenen Daten ist das Zurückspielen geübt (`docs/wiederherstellung.md`), mit einer echten Sicherung noch nicht.
 * Sicherung außer Haus: Skripte fertig, wartet auf Speicherort und Zugang von Lucas.
 * Noch keine echten Lerndaten (Lucas, 2026-12-27), deshalb vor dem nächsten Update keine eigene Sicherung, nur die nächtliche. Bevor Melli richtig zu lernen beginnt, müssen eine Sicherung vor jedem Update und die Ablage außer Haus stehen.
