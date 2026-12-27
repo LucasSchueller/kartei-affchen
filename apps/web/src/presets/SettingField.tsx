@@ -1,11 +1,14 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@kartei/ui';
+import { cardTypeRegistry } from '../card-types/registry';
 import { useLive } from '../store/useLive';
 import { TimerField } from './TimerField';
 import {
   TIERS,
   draftText,
   parseDraft,
+  stepped,
   toDraft,
   type Draft,
   type FieldDef,
@@ -59,6 +62,47 @@ function GlossaryChoice({
         </label>
       ))}
     </div>
+  );
+}
+
+/** Card types to pick from; a stored type this app does not know stays in the list. */
+function CardTypeChoice({
+  selected,
+  disabled,
+  onChange,
+}: {
+  selected: readonly string[];
+  disabled: boolean;
+  onChange: (next: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const known = cardTypeRegistry.list().map((d) => ({ id: d.id, label: t(d.labelKey) }));
+  const unknown = selected
+    .filter((id) => !known.some((k) => k.id === id))
+    .map((id) => ({ id, label: id }));
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend>{t('presets.filter.cardTypes')}</legend>
+      <div className="grid gap-x-4 sm:grid-cols-2">
+        {[...known, ...unknown].map((type) => (
+          <label key={type.id} className="flex min-h-9 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={selected.includes(type.id)}
+              disabled={disabled}
+              onChange={(e) =>
+                onChange(
+                  e.target.checked
+                    ? [...selected, type.id]
+                    : selected.filter((id) => id !== type.id),
+                )
+              }
+            />
+            {type.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -139,7 +183,9 @@ function PlainSettingField({
         >
           {(def.options ?? []).map((o) => (
             <option key={o} value={o}>
-              {t(`presets.option.${def.key}.${o}`)}
+              {o === def.recommended
+                ? t('presets.recommended', { option: t(`presets.option.${def.key}.${o}`) })
+                : t(`presets.option.${def.key}.${o}`)}
             </option>
           ))}
         </select>
@@ -153,7 +199,7 @@ function PlainSettingField({
           checked={draft === true}
           disabled={disabled}
           onChange={(e) => change(e.target.checked)}
-          className="h-5 w-5"
+          className="ka-switch"
           {...aria}
         />
       );
@@ -204,17 +250,13 @@ function PlainSettingField({
               className={inputClass}
             />
           </label>
-          <label className="flex flex-col gap-1">
-            <span>{t('presets.filter.cardTypes')}</span>
-            <input
-              value={f.cardTypes}
-              disabled={disabled}
-              onChange={(e) => change({ ...f, cardTypes: e.target.value })}
-              {...aria}
-              className={inputClass}
-            />
-          </label>
-          <div className="flex gap-4">
+          <CardTypeChoice
+            selected={f.cardTypes}
+            disabled={disabled}
+            onChange={(cardTypes) => change({ ...f, cardTypes })}
+          />
+          <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+            <legend>{t('presets.filter.tiers')}</legend>
             {TIERS.map((tier) => (
               <label key={tier} className="flex items-center gap-1">
                 <input
@@ -233,18 +275,53 @@ function PlainSettingField({
                 {t(`presets.tier.${tier}`)}
               </label>
             ))}
-          </div>
+          </fieldset>
         </div>
       );
       break;
     }
+    case 'int':
+    case 'optInt':
+      control = (
+        <div className="ka-stepper">
+          <button
+            type="button"
+            aria-label={t('presets.stepper.less', { field: label })}
+            disabled={disabled}
+            onClick={() => change(stepped(def, draft, -1))}
+            className="ka-btn ka-btn--secondary ka-btn--icon"
+          >
+            <Icon name="minus" size={20} />
+          </button>
+          <input
+            id={id}
+            value={draftText(draft)}
+            disabled={disabled}
+            inputMode="numeric"
+            placeholder={def.kind === 'optInt' ? t('presets.unlimited') : undefined}
+            onChange={(e) => change(e.target.value)}
+            className={inputClass}
+            {...aria}
+          />
+          <button
+            type="button"
+            aria-label={t('presets.stepper.more', { field: label })}
+            disabled={disabled}
+            onClick={() => change(stepped(def, draft, 1))}
+            className="ka-btn ka-btn--secondary ka-btn--icon"
+          >
+            <Icon name="plus" size={20} />
+          </button>
+        </div>
+      );
+      break;
     default:
       control = (
         <input
           id={id}
           value={draftText(draft)}
           disabled={disabled}
-          inputMode={def.kind === 'steps' ? 'text' : 'decimal'}
+          inputMode={def.kind === 'percent' ? 'decimal' : 'text'}
           onChange={(e) => change(e.target.value)}
           className={`${inputClass} w-full max-w-48`}
           {...aria}
@@ -263,10 +340,14 @@ function PlainSettingField({
         <label
           htmlFor={id}
           id={`${id}-label`}
-          className={def.kind === 'bool' ? 'flex items-center gap-2 font-medium' : 'font-medium'}
+          className={
+            def.kind === 'bool'
+              ? 'flex cursor-pointer items-center justify-between gap-4 font-medium'
+              : 'font-medium'
+          }
         >
-          {def.kind === 'bool' && control}
           {label}
+          {def.kind === 'bool' && control}
         </label>
       )}
       {!grouped && def.kind !== 'bool' && control}

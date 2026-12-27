@@ -4,6 +4,7 @@ import { explainSettings, type Deck, type Id, type Preset, type SettingSource } 
 import { useStore } from '../store/StoreProvider';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
+import { SettingsCard } from '../settings/rows';
 import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
 import { SettingGroups } from './SettingGroups';
@@ -52,10 +53,14 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
         {t('presets.deckSettings')}
       </h3>
       <ActionErrorNotice error={error} lead={t('presets.saveError')} />
-      <div className="ka-card flex flex-col gap-2 p-4">
-        <label className="flex flex-col gap-1">
-          <span className="font-medium">{t('presets.deckPreset')}</span>
+      <SettingsCard
+        icon="sliders"
+        title={t('presets.deckPreset')}
+        hint={t('presets.deckPresetHint')}
+      >
+        <div className="flex flex-col gap-1">
           <select
+            aria-label={t('presets.deckPreset')}
             value={deck.presetId ?? ''}
             onChange={(e) =>
               void run(() => store.decks.update(deckId, { presetId: e.target.value || null }))
@@ -74,12 +79,11 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
               </option>
             ))}
           </select>
-        </label>
-        <p className="text-sm text-muted">{t('presets.deckPresetHint')}</p>
-        <Link to="/presets" className="ka-link self-start text-sm">
-          {t('presets.manage')}
-        </Link>
-      </div>
+          <Link to="/presets" className="ka-link inline-flex min-h-11 items-center self-start">
+            {t('presets.manage')}
+          </Link>
+        </div>
+      </SettingsCard>
       <SettingGroups
         values={effective}
         changed={(key) => overrides[key] !== undefined}

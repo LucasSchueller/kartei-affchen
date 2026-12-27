@@ -1,0 +1,24 @@
+import type { ReactNode } from 'react';
+import { BackLink } from './BackLink';
+
+/** Frame of a page below the settings: way back, title, one sentence what the page is for. */
+export function SettingsShell({
+  title,
+  intro,
+  children,
+}: {
+  title: string;
+  intro?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-5">
+      <BackLink />
+      <div className="flex flex-col gap-2">
+        <h2 className="text-2xl font-semibold">{title}</h2>
+        {intro && <p className="text-secondary">{intro}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}

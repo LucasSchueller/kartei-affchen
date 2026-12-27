@@ -78,7 +78,8 @@ test('settings show the storage status and creating a deck asks for persistence'
     });
   });
   await page.goto('/decks');
-  await page.getByRole('link', { name: 'Einstellungen' }).click();
+  await page.getByRole('link', { name: 'Einstellungen', exact: true }).click();
+  await page.getByRole('link', { name: /^Sicherung/ }).click();
   await expect(page.getByTestId('persist-status')).toHaveText('Nicht geschützt');
 
   await page.getByRole('navigation').getByRole('link', { name: 'Stapel' }).click();
@@ -87,7 +88,8 @@ test('settings show the storage status and creating a deck asks for persistence'
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('link', { name: 'Anatomie', exact: true })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Einstellungen' }).click();
+  await page.getByRole('link', { name: 'Einstellungen', exact: true }).click();
+  await page.getByRole('link', { name: /^Sicherung/ }).click();
   await expect(page.getByTestId('persist-status')).toHaveText('Geschützt');
   expect(
     await page.evaluate(() => (window as unknown as { __persistCalls: boolean[] }).__persistCalls),

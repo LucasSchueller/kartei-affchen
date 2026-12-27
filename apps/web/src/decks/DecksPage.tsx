@@ -21,6 +21,7 @@ import { loadStudyContext, deckCounts } from '@kartei/session';
 import { BackupReminder } from '../data/BackupReminder';
 import { TodayPlan } from '../planning/TodayPlan';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
+import { Lookups } from './Lookups';
 import { DeckTree } from './DeckTree';
 import {
   isNoopMove,
@@ -162,7 +163,7 @@ export function DecksPage() {
         <h3 className="text-xl font-semibold">{t('deck.title')}</h3>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 whitespace-nowrap">
           {roots.length > 0 && (
-            <Link to="/karten" className="ka-link ka-btn-text">
+            <Link to="/karten" className="ka-link ka-btn-text inline-flex items-center">
               {t('browser.open')}
             </Link>
           )}
@@ -246,6 +247,7 @@ export function DecksPage() {
           </ul>
         </details>
       )}
+      {live.status === 'ready' && <Lookups />}
       {dialog?.kind === 'create' && (
         <ModalScrim onClose={() => openDialog(null)}>
           <DeckEditor

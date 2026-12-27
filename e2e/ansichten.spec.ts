@@ -43,14 +43,14 @@ test('keeps the reading settings and applies them to the card only', async ({ pa
   await page.goto(`/study/${deck}`);
   const before = await fontSize(page);
 
-  await page.goto('/einstellungen');
-  const heading = page.getByRole('heading', { name: 'Einstellungen' });
+  await page.goto('/einstellungen/aussehen');
+  const heading = page.getByRole('heading', { name: 'Aussehen' });
   const headingSize = await heading.evaluate((el) => getComputedStyle(el).fontSize);
-  await page.getByLabel('Schriftgröße').selectOption({ label: 'Sehr groß' });
-  await page.getByLabel('Zeilenabstand').selectOption({ label: 'Sehr weit' });
+  await page.getByRole('radio', { name: 'Sehr groß' }).check();
+  await page.getByRole('radio', { name: 'Sehr weit' }).check();
   expect(await heading.evaluate((el) => getComputedStyle(el).fontSize)).toBe(headingSize);
   await page.reload();
-  await expect(page.getByLabel('Schriftgröße')).toHaveValue('xlarge');
+  await expect(page.getByRole('radio', { name: 'Sehr groß' })).toBeChecked();
 
   await page.goto(`/study/${deck}`);
   expect(await fontSize(page)).toBeCloseTo(before * 1.3, 1);
@@ -102,8 +102,8 @@ test('warns about the coming load and shows the network of links', async ({ page
   await expect(page.getByRole('heading', { name: 'So viel kommt auf dich zu' })).toBeVisible();
   await expect(page.getByTestId('load-mean')).toContainText('Minuten am Tag');
 
-  await page.goto('/einstellungen');
-  await page.getByRole('link', { name: /Netz der Verknüpfungen/ }).click();
+  await page.goto('/decks');
+  await page.getByRole('link', { name: 'Kartennetz' }).click();
   const graph = page.getByTestId('link-graph');
   await expect(graph.locator('[data-node="note"]')).toHaveCount(2);
   await graph.getByRole('button', { name: 'Vorschau: Sepsis' }).click();

@@ -75,9 +75,9 @@ Die Stapelstruktur bleibt erhalten. In den Optionen kannst du alles unter einem 
 
 Wie viele Notizen betroffen sind, steht vorher in der Analyse und nachher im Bericht.
 
-## Ablauf auf der Seite „Daten“
+## Ablauf auf der Seite „Import und Export“
 
-Öffne in der App den Eintrag „Daten“ (Adresse `/daten`). Dort beginnst du mit „Datei importieren“.
+Öffne in der App unter Einstellungen „Import und Export“ (Adresse `/daten`). Dort beginnst du mit „Datei importieren“.
 
 1. **Datei wählen.** Wähle eine `.apkg`- oder `.colpkg`-Datei. Es wird noch nichts gespeichert.
 2. **Analyse.** Die App liest die Datei und zeigt Zahlen: Stapel, Notizen, Karten, Bewertungen, Medien und den Platzbedarf. Darunter stehen Hinweise, zum Beispiel wie viele Notizen den Ersatzweg nehmen. Reicht der freie Speicher nicht, warnt dich die App.

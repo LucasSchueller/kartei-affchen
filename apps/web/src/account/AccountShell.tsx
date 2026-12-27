@@ -1,17 +1,11 @@
 import type { ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
-import { Icon } from '@kartei/ui';
+import { BackLink } from '../settings/BackLink';
 
 /** Common frame of the account pages: a way back to the settings, a title, calm white space. */
 export function AccountShell({ title, children }: { title: string; children: ReactNode }) {
-  const { t } = useTranslation();
   return (
     <section className="flex flex-col gap-5">
-      <Link to="/einstellungen" className="ka-link inline-flex items-center gap-1 no-underline">
-        <Icon name="left" size={18} />
-        {t('account.backToSettings')}
-      </Link>
+      <BackLink />
       <h2 className="text-2xl font-semibold">{title}</h2>
       {children}
     </section>

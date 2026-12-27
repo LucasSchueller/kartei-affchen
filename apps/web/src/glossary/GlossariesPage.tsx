@@ -120,8 +120,8 @@ export function GlossariesPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/einstellungen" className="ka-link">
-        {t('glossary.backToSettings')}
+      <Link to="/decks" className="ka-link">
+        {t('common.back')}
       </Link>
       <h2 className="text-2xl font-semibold">{t('glossary.title')}</h2>
       <p className="text-secondary">{t('glossary.intro')}</p>

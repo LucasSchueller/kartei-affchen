@@ -15,7 +15,7 @@ import { AppRouter, createAppRouter } from './router';
 import { StoreProvider } from './store/StoreProvider';
 import { SyncProvider } from './sync/SyncProvider';
 import { initReading } from './theme/reading';
-import { initTheme } from './theme/ThemeToggle';
+import { initTheme } from './theme/ThemeChoice';
 import { initMotion } from './theme/motion';
 import './styles.css';
 

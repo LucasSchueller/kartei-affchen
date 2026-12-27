@@ -2,8 +2,16 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { PresetSettings } from '@kartei/core';
-import { Icon, Pill } from '@kartei/ui';
-import { FIELDS, GROUPS, type FieldDef, type FieldKey, type GroupKey } from './settingsMeta';
+import { Icon, Pill, type IconName } from '@kartei/ui';
+import { IconTile } from '../settings/rows';
+import {
+  FIELDS,
+  GROUPS,
+  groupOf,
+  type FieldDef,
+  type FieldKey,
+  type GroupKey,
+} from './settingsMeta';
 
 /** One line per group with its current values, so most questions are answered without opening it. */
 function summaryOf(t: TFunction, group: GroupKey, s: Partial<PresetSettings>): string {
@@ -36,6 +44,15 @@ function summaryOf(t: TFunction, group: GroupKey, s: Partial<PresetSettings>): s
   }
 }
 
+const GROUP_ICONS = {
+  pace: 'target',
+  cards: 'stacks',
+  mistakes: 'repeat',
+  session: 'timer',
+  glossary: 'glossary',
+  expert: 'wrench',
+} as const satisfies Record<GroupKey, IconName>;
+
 export interface SettingGroupsProps {
   /** Effective values; they decide which dependent fields show. */
   values: Partial<PresetSettings>;
@@ -50,7 +67,9 @@ export function SettingGroups({ values, changed, renderField }: SettingGroupsPro
   return (
     <div className="flex flex-col gap-3">
       {GROUPS.map((group) => {
-        const fields = FIELDS.filter((f) => f.group === group && (!f.visible || f.visible(values)));
+        const fields = FIELDS.filter(
+          (f) => groupOf(f, values) === group && (!f.visible || f.visible(values)),
+        );
         const count = fields.filter((f) => changed(f.key)).length;
         return (
           <details
@@ -60,6 +79,7 @@ export function SettingGroups({ values, changed, renderField }: SettingGroupsPro
             open={group === 'pace'}
           >
             <summary className="flex cursor-pointer items-center gap-3 p-4">
+              <IconTile name={GROUP_ICONS[group]} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-2 font-semibold">
                   {t(`presets.group.${group}.title`)}

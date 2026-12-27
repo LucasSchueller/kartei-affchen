@@ -51,11 +51,16 @@ export type GroupKey = 'pace' | 'cards' | 'mistakes' | 'session' | 'glossary' | 
 
 export interface FieldDef {
   key: FieldKey;
-  group: GroupKey;
+  /** A function when the place depends on other choices. */
+  group: GroupKey | ((s: Partial<PresetSettings>) => GroupKey);
   kind: FieldKind;
   options?: readonly string[];
+  /** Option marked as recommended in the list of choices. */
+  recommended?: string;
   /** Integer fields: 0 is a valid value. */
   allowZero?: boolean;
+  /** Integer fields: how much the minus and plus buttons change. */
+  step?: number;
   /** Hidden when the dependent choice does not apply (Konzept 4.2). */
   visible?: (s: Partial<PresetSettings>) => boolean;
 }
@@ -71,14 +76,25 @@ export const ORDER_DUE_OPTIONS = [
   'interleaved-mixed',
 ] as const;
 
+/**
+ * Settings for whole runs. With "due cards" chosen they only matter for the occasional extra run,
+ * so they move out of the way and the group shows a single order.
+ */
+const wholeRunGroup = (s: Partial<PresetSettings>): GroupKey =>
+  s.selection === 'due' ? 'expert' : 'cards';
+
+export const groupOf = (def: FieldDef, s: Partial<PresetSettings>): GroupKey =>
+  typeof def.group === 'function' ? def.group(s) : def.group;
+
 export const FIELDS: readonly FieldDef[] = [
-  { key: 'newPerDay', group: 'pace', kind: 'int', allowZero: true },
-  { key: 'reviewLimitPerDay', group: 'pace', kind: 'int', allowZero: true },
+  { key: 'newPerDay', group: 'pace', kind: 'int', allowZero: true, step: 5 },
+  { key: 'reviewLimitPerDay', group: 'pace', kind: 'int', allowZero: true, step: 10 },
   {
     key: 'selection',
     group: 'cards',
     kind: 'enum',
     options: ['due', 'all', 'mistakes', 'filter'],
+    recommended: 'due',
   },
   {
     key: 'mistakesScope',
@@ -99,21 +115,23 @@ export const FIELDS: readonly FieldDef[] = [
     group: 'cards',
     kind: 'orderDue',
     options: ORDER_DUE_OPTIONS,
+    recommended: 'due-mixed',
     visible: (s) => s.selection === 'due',
   },
   {
     key: 'order',
-    group: 'cards',
+    group: wholeRunGroup,
     kind: 'enum',
     options: ['fixed', 'random', 'interleaved', 'due'],
   },
-  { key: 'subdeckMode', group: 'cards', kind: 'enum', options: ['sequential', 'mixed'] },
+  { key: 'subdeckMode', group: wholeRunGroup, kind: 'enum', options: ['sequential', 'mixed'] },
   { key: 'showTier', group: 'cards', kind: 'tiers' },
   {
     key: 'failedHandling',
     group: 'mistakes',
     kind: 'enum',
     options: ['endOfRun', 'afterNCards', 'learningSteps', 'none'],
+    recommended: 'endOfRun',
   },
   {
     key: 'failedAfterN',
@@ -183,7 +201,7 @@ export const TIMER_LIMITS = { work: [5, 120], rest: [1, 60] } as const;
 export interface FilterDraft {
   tags: string;
   tiers: string[];
-  cardTypes: string;
+  cardTypes: string[];
 }
 
 /** Editable form of a value: strings for text inputs, booleans, tier lists, filter parts. */
@@ -234,7 +252,7 @@ export function toDraft(def: FieldDef, value: unknown): Draft {
       return {
         tags: (f.tags ?? []).join(', '),
         tiers: f.tiers ?? [],
-        cardTypes: (f.cardTypes ?? []).join(', '),
+        cardTypes: f.cardTypes ?? [],
       };
     }
   }
@@ -320,7 +338,7 @@ export function parseDraft(def: FieldDef, draft: Draft, allowEmpty = true): Pars
       const f: Record<string, string[]> = {};
       if (splitList(d.tags).length > 0) f['tags'] = splitList(d.tags);
       if (d.tiers.length > 0) f['tiers'] = d.tiers;
-      if (splitList(d.cardTypes).length > 0) f['cardTypes'] = splitList(d.cardTypes);
+      if (d.cardTypes.length > 0) f['cardTypes'] = d.cardTypes;
       value = f;
       break;
     }
@@ -328,6 +346,14 @@ export function parseDraft(def: FieldDef, draft: Draft, allowEmpty = true): Pars
   const checked = PartialPresetSettingsSchema.safeParse({ [def.key]: value });
   if (!checked.success) return fail('invalid');
   return { ok: true, value };
+}
+
+/** Next value of the minus and plus buttons; an empty field starts at the smallest value. */
+export function stepped(def: FieldDef, draft: Draft, direction: 1 | -1): string {
+  const min = def.allowZero === true ? 0 : 1;
+  const text = draftText(draft).trim();
+  if (!/^\d+$/.test(text)) return String(min);
+  return String(Math.max(min, Number(text) + direction * (def.step ?? 1)));
 }
 
 export interface SourceLabel {
