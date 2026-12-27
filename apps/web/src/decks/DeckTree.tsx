@@ -216,6 +216,7 @@ function DeckRow({
         <Link
           to="/decks/$deckId"
           params={{ deckId: item.id }}
+          data-nav-item=""
           className="truncate font-medium hover:underline"
         >
           {name}
@@ -231,6 +232,8 @@ function DeckRow({
         <Link
           to="/study/$deckId"
           params={{ deckId: item.id }}
+          data-shortcut="l"
+          aria-keyshortcuts="L"
           className="ka-btn ka-btn--glass ka-btn--icon"
           aria-label={t('study.startDeck', { name })}
         >

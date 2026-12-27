@@ -43,6 +43,25 @@ Die fünfstufige Skala heißt: Nochmal, Schwer, Unsicher, Gut, Leicht (Texte in 
 * Dazu am Ende einer Sitzung (celebrate) und in leeren Zuständen.
 * Einstellung „Äffchen anzeigen“ (Einstellungen, „Aussehen“), Standard an, lokal gespeichert (`kartei.mascot`, `packages/ui/src/mascot.ts`). Im Web immer `Mascot` aus `apps/web/src/theme/mascot.tsx` verwenden, nicht `Aeffchen` direkt, damit die Einstellung überall gilt.
 
+## Frage und Antwort
+
+Die Lösung sieht bei jedem Kartentyp gleich aus: Grün, immer mit Wort oder Häkchen, nie nur über Farbe oder Schriftgröße.
+
+* Ein eigener Lösungstext steht in `AnswerPanel` (`card-types/shared/AnswerPanel.tsx`, Stil `ka-answer`): grüner Rahmen, Kopfzeile mit Häkchen und „Antwort“, „Musterlösung“ oder „Richtige Reihenfolge“. Der Text steht auf der festen Fläche, damit farbige Markierungen lesbar bleiben. Die Vorschau einer verknüpften Karte benutzt dasselbe Feld.
+* Einzelne Lösungen in einer Zeile (Tabelle, Merkwort, Zuordnen) tragen `ka-solution`, aufgedeckte Lücken `cloze-revealed`, aufgedeckte Bildfelder `io-field--answer`. Bei „Eins raten“ steht die Antwort zusätzlich unter dem Bild.
+* Ein Lückentext wird nach dem Aufdecken nicht noch einmal darunter wiederholt, die Antwort steht in der Lücke.
+* Was die lernende Person selbst geschrieben oder gesagt hat, steht ruhig davor (`ka-own-answer`). Nicht gewählte falsche Optionen treten zurück.
+* Neue Kartentypen setzen `data-answer` an die Lösung (`AnswerPanel` tut das schon). Liegt sie unterhalb des sichtbaren Bereichs, rollt die Lernansicht dorthin.
+
+## Tastatur
+
+Alles ist ohne Maus erreichbar. `?` öffnet überall die Übersicht (`a11y/ShortcutsDialog.tsx`), sie steht auch in den Einstellungen. Ein neues Kürzel gehört dort hinein.
+
+* **Beim Lernen** (`study/StudyPage.tsx`, `study/cardKeys.ts`): Leertaste oder Enter deckt auf, Ziffern bewerten, Pfeil links und rechts wählen eine Bewertung und Enter bestätigt, Pfeil hoch und runter gehen durch die Teile der Karte (Optionen, Zeilen, Lücken, Bildfelder, Textfeld). `Z` nimmt zurück, `E` bearbeitet, `S` setzt aus, `B` stellt zurück. Strg+Enter deckt auch aus dem Textfeld auf, Esc verlässt es. Eine gehaltene Taste läuft nie zur nächsten Karte weiter.
+* **Überall sonst** (`a11y/AppKeys.tsx`): `G` und dann `S`, `P`, `T` oder `E` wechselt den Bereich, `/` öffnet die Kartensuche. Seiten machen über Attribute mit, nicht über eigene Listener: `data-nav-item` (Eintrag einer Liste, Pfeil hoch und runter), `data-shortcut="l"` (Element für eine Taste, zuerst in der fokussierten Zeile, sonst nur wenn es genau eines gibt) und `data-enter` (Hauptaktion, wenn nichts fokussiert ist).
+* Einzeltasten hören am `window`, prüfen `isTyping` (`a11y/keys.ts`) und ruhen, solange ein `ModalScrim` offen ist.
+* Der Fokusring gilt für alles Fokussierbare (`styles.css`). Tastenkappen (`ka-key`) und Hinweise (`ka-keyboard-only`) erscheinen nur mit Maus oder Trackpad und ab 640 px Breite.
+
 ## Bewegung
 
 Alle Animationen stehen in `packages/ui/src/components.css` und nutzen die Zeiten aus `tokens.ts` (`motion`). Regeln:
@@ -124,7 +143,7 @@ Regeln, damit keine Ansicht überladen wirkt:
 * Keine doppelten Texte: Der App-Name steht einmal im Kopf; der Untertitel erscheint nur im leeren Startzustand.
 * Titel im Browser-Tab: „Seite | Kartei-Äffchen“, in der Regel mit der Überschrift der Seite, bei Stapel, Glossar und Lernvorlage mit deren Namen. Jede Seite setzt ihn mit `usePageTitle` (`apps/web/src/pageTitle.ts`), `SettingsShell` und `AccountShell` erledigen das für ihre Seiten. Eine neue Route braucht einen Eintrag in `pageTitle.test.tsx`.
 * Höchstens zwei Schriftgrößen-Ebenen pro Bereich, Sekundärtext in `text-secondary` bzw. `text-muted`.
-* Lernansicht: nur Zurück, Stapelname, Auswahlmenü (Icon `sliders`), Fortschritt, Karte und Bewertungsleiste. Das Äffchen ist klein (32 px) und läuft über dem Fortschritt. Der Tastaturhinweis erscheint erst ab Desktop-Breite. Unter der Karte steht ein Platzhalter in Höhe der Leiste, damit nichts verdeckt wird.
+* Lernansicht: nur Zurück, Stapelname, Auswahlmenü (Icon `sliders`), Fortschritt, Karte und Bewertungsleiste. Das Äffchen ist klein (32 px) und läuft über dem Fortschritt. Tastenkappen und der Verweis auf die Tastenkürzel erscheinen erst ab Desktop-Breite. Unter der Karte steht ein Platzhalter in Höhe der Leiste, damit nichts verdeckt wird.
 * Inhaltsbreite höchstens 640 px, zentriert.
 
 PWA: Das Manifest hat `id`, Symbole 192 und 512 (auch maskable) und `display: standalone`. Im normalen iOS-Browser-Tab erscheint oben ein dezenter, schließbarer Hinweis „Zum Home-Bildschirm hinzufügen“ (Icon `close`). Einstellungen, „Sicherung“ zeigt den Speicherstatus (`navigator.storage.persist()`, wird nach dem ersten Stapel angefragt). Ein wartendes Update wird erst angeboten, wenn keine Lernsitzung läuft.

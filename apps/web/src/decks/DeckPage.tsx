@@ -147,7 +147,13 @@ export function DeckPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             {canStudy && (
-              <Link to="/study/$deckId" params={{ deckId }} className="ka-btn ka-btn--primary">
+              <Link
+                to="/study/$deckId"
+                params={{ deckId }}
+                data-shortcut="l"
+                aria-keyshortcuts="L"
+                className="ka-btn ka-btn--primary"
+              >
                 <Icon name="play" size={16} />
                 {t('study.start')}
               </Link>
@@ -155,6 +161,8 @@ export function DeckPage() {
             <Link
               to="/decks/$deckId/notes/new"
               params={{ deckId }}
+              data-shortcut="n"
+              aria-keyshortcuts="N"
               className={`ka-btn ${items.length > 0 ? 'ka-btn--secondary' : 'ka-btn--primary'}`}
             >
               <Icon name="plus" size={16} />

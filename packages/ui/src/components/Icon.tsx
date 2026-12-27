@@ -68,6 +68,7 @@ import {
   Archive,
   ArchiveRestore,
   Bug,
+  Keyboard,
   Scale,
   Sun,
   Moon,
@@ -93,6 +94,7 @@ import {
 /** Lucide icons (ISC licence) by the names the app uses; callers never import lucide directly. */
 const ICONS = {
   grip: GripVertical,
+  keyboard: Keyboard,
   up: ChevronUp,
   down: ChevronDown,
   left: ChevronLeft,

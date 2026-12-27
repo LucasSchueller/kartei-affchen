@@ -175,6 +175,8 @@ export function DecksPage() {
           <button
             type="button"
             onClick={() => openDialog({ kind: 'create', parentId: null })}
+            data-shortcut="n"
+            aria-keyshortcuts="N"
             className={`ka-btn ka-btn--compact ${roots.length > 0 ? 'ka-btn--primary' : 'ka-btn--secondary'}`}
           >
             <Icon name="plus" size={16} />

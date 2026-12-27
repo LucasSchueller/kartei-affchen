@@ -1,7 +1,8 @@
 import type { HTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 
 export type TappableProps = Omit<HTMLAttributes<HTMLDivElement>, 'onClick' | 'onKeyDown'> & {
-  onTap: () => void;
+  /** `byKeyboard` lets a view move the focus on to the next step. */
+  onTap: (byKeyboard: boolean) => void;
   disabled?: boolean;
   children: ReactNode;
 };
@@ -22,13 +23,13 @@ export function Tappable({ onTap, disabled, children, ...rest }: TappableProps) 
       tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled || undefined}
       onClick={(e) => {
-        if (!disabled && own(e)) onTap();
+        if (!disabled && own(e)) onTap(false);
       }}
       onKeyDown={(e) => {
         if (disabled || !own(e) || (e.key !== 'Enter' && e.key !== ' ')) return;
         e.preventDefault();
         e.stopPropagation();
-        onTap();
+        onTap(true);
       }}
     >
       {children}

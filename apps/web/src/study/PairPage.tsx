@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { isTyping } from '../a11y/keys';
 import { renderMarkdown } from '@kartei/content';
 import { collectMediaIds } from '@kartei/card-types';
 import type { StudyEntry } from '@kartei/session';
@@ -81,7 +82,7 @@ function Quiz({ entries, onAgain }: { entries: readonly StudyEntry[]; onAgain: (
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target;
-      if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (isTyping(target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       if (e.key === '1') step(false);
       else if (e.key === '2') step(true);
@@ -149,6 +150,9 @@ function Quiz({ entries, onAgain }: { entries: readonly StudyEntry[]; onAgain: (
           className="ka-btn ka-btn--secondary ka-btn--l"
         >
           {t('pair.unknown')}
+          <kbd aria-hidden="true" className="ka-key">
+            {'1'}
+          </kbd>
         </button>
         <button
           type="button"
@@ -156,10 +160,16 @@ function Quiz({ entries, onAgain }: { entries: readonly StudyEntry[]; onAgain: (
           className="ka-btn ka-btn--primary ka-btn--l"
         >
           {t('pair.known')}
+          <kbd aria-hidden="true" className="ka-key">
+            {'2'}
+          </kbd>
         </button>
       </div>
       <button type="button" onClick={() => step(null)} className="ka-btn ka-btn--glass">
         {t('pair.next')}
+        <kbd aria-hidden="true" className="ka-key">
+          {'→'}
+        </kbd>
       </button>
     </div>
   );

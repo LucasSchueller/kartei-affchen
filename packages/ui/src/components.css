@@ -49,6 +49,47 @@
     box-shadow: 0 0 0 4px var(--ka-focus-halo);
   }
 
+  .ka-option:has(input:focus-visible) {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: var(--ka-focus-offset);
+  }
+  .ka-option input:focus-visible {
+    outline: none;
+  }
+
+  /* Key cap next to an action; only where a keyboard is likely. */
+  .ka-key {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border: 1px solid currentcolor;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .ka-key--always {
+    display: inline-flex;
+  }
+  .ka-keyboard-only {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) and (min-width: 640px) {
+    .ka-key,
+    .ka-keyboard-only {
+      display: inline-flex;
+    }
+    .ka-row.ka-keyboard-only {
+      display: flex;
+    }
+  }
+
   /* Surfaces */
   .ka-glass {
     background: var(--ka-glass-fill);
@@ -702,6 +743,7 @@
     gap: 8px;
   }
   .ka-rate {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -740,6 +782,17 @@
     padding: 6px 10px;
     border-radius: 24px;
     line-height: 1.25;
+  }
+  .ka-rates[data-count='2'] .ka-key {
+    position: absolute;
+    left: 14px;
+  }
+  .ka-rates[data-count='4'] .ka-key {
+    order: -1;
+  }
+  .ka-rates[data-count='4'] .ka-rate > span:first-child {
+    flex: 1;
+    text-align: left;
   }
   .ka-rate__interval {
     white-space: nowrap;
@@ -817,6 +870,9 @@
   }
 
   /* Dialog */
+  .ka-shortcuts.ka-shortcuts {
+    max-width: 480px;
+  }
   .ka-dialog {
     display: flex;
     flex-direction: column;
@@ -977,6 +1033,49 @@
     box-shadow: var(--ka-shadow-3);
   }
 
+  /*
+   * The solution of a card, the same for every card type (docs/design.md, "Frage und Antwort").
+   * The text stands on the plain surface, so coloured highlights in it stay readable.
+   */
+  .ka-answer {
+    overflow: hidden;
+    border: 2px solid var(--ka-success);
+    border-radius: var(--ka-radius-m);
+    background: var(--ka-surface-solid);
+    color: var(--ka-text);
+  }
+  .ka-answer__label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px var(--ka-space-4);
+    background: var(--ka-success-soft);
+    color: var(--ka-success);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .ka-answer__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ka-space-2);
+    padding: var(--ka-space-3) var(--ka-space-4) var(--ka-space-4);
+    font-size: 18px;
+  }
+  /* A single solution inside a row (table, mnemonic, match). */
+  .ka-solution {
+    padding: 4px var(--ka-space-3);
+    border-radius: var(--ka-radius-s);
+    background: var(--ka-success-soft);
+  }
+  /* What the learner wrote or said: quiet, next to the solution. */
+  .ka-own-answer {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0 var(--ka-space-4);
+    border-left: 3px solid var(--ka-border);
+  }
+
   /* Cloze deletions (rendered by @kartei/content): dash placeholder, tinted answer */
   .cloze-hidden {
     color: var(--ka-primary);
@@ -1027,10 +1126,13 @@
     color: var(--ka-text);
   }
   .cloze-revealed {
-    background: var(--ka-primary-soft);
+    background: var(--ka-success-soft);
+    border-bottom: 2px solid var(--ka-success);
     color: var(--ka-text);
     font-weight: 600;
-    border-radius: var(--ka-radius-s);
+    border-radius: 6px 6px 0 0;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
     padding: 0 var(--ka-space-2);
   }
   /* An opened gap inside a highlight keeps the colour of the highlight. */
@@ -1038,6 +1140,7 @@
     padding: 0;
     border-radius: 0;
     background: transparent;
+    border-bottom: 0;
     text-decoration: underline 2px;
     text-underline-offset: 0.2em;
   }
