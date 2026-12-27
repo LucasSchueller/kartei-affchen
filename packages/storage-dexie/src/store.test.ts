@@ -54,6 +54,25 @@ const baseNote = (deckId: string) => ({
 });
 
 describe('openDexieStore', () => {
+  it('recomputes cards once that have logs but still count as new (app closed during a pull)', async () => {
+    const idb = new IDBFactory();
+    const a = await open(idb);
+    const deck = await a.decks.create({ parentId: null, name: 'A' });
+    const specs = [1, 2].map((n) => ({ ordinal: n, key: `c${n}` }));
+    const { cards } = await a.notes.create(baseNote(deck.id), specs);
+    a.close();
+    const raw = new Dexie(DB_NAME, { indexedDB: idb, IDBKeyRange: FakeKeyRange });
+    await raw.open();
+    await raw.table('reviewLogs').put({ id: newId(), cardId: cards[0]!.id, kind: 'review' });
+    raw.close();
+
+    const b = await open(idb);
+    expect(await b.sync.recomputeQueue()).toEqual([cards[0]!.id]);
+    await b.sync.clearRecompute([cards[0]!.id]);
+    expect(await b.sync.recomputeQueue()).toEqual([]);
+    b.close();
+  });
+
   it('recomputes cards once whose reset an older app version stored without applying it', async () => {
     const idb = new IDBFactory();
     const a = await open(idb);

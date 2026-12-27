@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, TabBar } from '@kartei/ui';
+import { useRouteFocus } from './a11y/useRouteFocus';
 import { GraphPage } from './links/GraphPage';
 import { BrowserPage } from './browser/BrowserPage';
 import { validateBrowserSearch, validateFromBrowser, type FromBrowser } from './browser/search';
@@ -92,6 +93,8 @@ function RootLayout() {
   // Looking at cards and editing one have their own buttons at the bottom of the screen.
   const studying =
     path.startsWith('/study/') || /^\/(notes\/|decks\/[^/]+\/(ansehen|notes\/))/.test(path);
+  // The resolved location changes once the new page is there, the other one right on the tap.
+  useRouteFocus(useRouterState({ select: (r) => r.resolvedLocation?.pathname }));
   const mark = (pages: RegExp) => (pages.test(path) ? { 'aria-current': 'page' as const } : {});
   return (
     <>

@@ -15,11 +15,32 @@ import {
   type Device,
 } from './harness.test-util.js';
 import { newId } from '@kartei/core';
-import { createFakeTusServer, createGeneratedBlob, sha256Hex } from './testing.js';
-import { createMediaDownloader, createMediaUploader, mediaUploadQueueFromRepo } from './index.js';
+import {
+  ManualTimers,
+  createFakeTusServer,
+  createGeneratedBlob,
+  createMemoryTransport,
+  sha256Hex,
+} from './testing.js';
+import {
+  createMediaDownloader,
+  createMediaUploader,
+  createSyncEngine,
+  mediaUploadQueueFromRepo,
+  type SyncEngineDeps,
+} from './index.js';
 
 const specs = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ ordinal: i + 1, key: `c${i + 1}` }));
+
+const NOTE_INPUT = {
+  type: 'basic',
+  typeVersion: 1,
+  fields: { Vorderseite: 'v', Rückseite: 'r' },
+  tags: [],
+  tier: 'kern' as const,
+  sources: [],
+};
 
 async function ok(d: Device) {
   const o = await d.engine.syncNow();
@@ -435,5 +456,165 @@ describe('scenario 11 (ADR 0017 sections 9, 13): backup restored on the server',
     expect((await a2.engine.restoreServerFromDevice()).kind).toBe('ok');
     expect(fresh.getLogs()).toHaveLength(1);
     expect(fresh.getRecord('cards', cards[0]!.id)).toBeDefined();
+  });
+});
+
+describe('losses found in the audit of December 2026', () => {
+  it('signing in on a second device keeps the settings of the account', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    await a.store.settings.updateUser({ dayStartHour: 6, timezone: 'Europe/Berlin' });
+    await ok(a);
+    world.t += DAY;
+    const b = makeDevice(world, server);
+    // an unrelated setting changed before the sign-in must not drag the defaults along
+    await b.store.settings.updateUser({ backupReminderDays: 14 });
+    await ok(b);
+    world.t += MIN;
+    await ok(a);
+    for (const d of [a, b])
+      expect(await d.store.settings.getUser()).toMatchObject({
+        dayStartHour: 6,
+        timezone: 'Europe/Berlin',
+        backupReminderDays: 14,
+      });
+  });
+
+  it('an app closed between a pull and the recompute catches up with the next sync', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const { cards } = await seedDeck(a, 1);
+    const card = cards[0]!.id;
+    await review(a, card, 3, world.t);
+    await ok(a);
+    const b = makeDevice(world, server);
+    const engine = (recompute: SyncEngineDeps['recompute']) =>
+      createSyncEngine({
+        store: b.store,
+        transport: createMemoryTransport(server),
+        clock: b.clock,
+        recompute,
+        accountId: 'account-1',
+        timers: new ManualTimers(),
+        random: () => 0.5,
+      });
+    let reached!: () => void;
+    const started = new Promise<void>((r) => (reached = r));
+    void engine(() => {
+      reached();
+      return new Promise(() => undefined); // the app is gone
+    }).syncNow();
+    await started;
+    expect((await engine(recomputeSchedule).syncNow()).kind).toBe('ok');
+    expect((await b.store.cards.get(card))!.schedule).toEqual(await expectedSchedule(b, card));
+    expect((await b.store.cards.get(card))!.schedule.reps).toBe(1);
+  });
+
+  it('a rating given while the same card is recomputed counts', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const { cards } = await seedDeck(a, 1);
+    const card = cards[0]!.id;
+    await ok(a);
+    let during: (() => Promise<unknown>) | null = null;
+    const b = makeDevice(world, server, {
+      engine: {
+        recompute: async (id, logs) => {
+          const result = await recomputeSchedule(id, logs);
+          const act = during;
+          during = null;
+          await act?.();
+          return result;
+        },
+      },
+    });
+    await ok(b);
+    await review(a, card, 3, world.t);
+    await ok(a);
+    world.t += MIN;
+    during = () => review(b, card, 1, world.t);
+    await ok(b);
+    expect((await b.store.cards.get(card))!.schedule).toEqual(await expectedSchedule(b, card));
+    expect(await b.store.reviews.listByCard(card)).toHaveLength(2);
+  });
+
+  it.each([
+    ['still known as deleted', 0],
+    ['removed for good', 91],
+  ])('cards added to a deck another device deleted stay reachable (deck %s)', async (_n, days) => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server, { engine: { goneDeckName: 'Wiederhergestellt' } });
+    const { deck, note } = await seedDeck(a, 1);
+    await ok(a);
+    await ok(b);
+    // b is offline and adds a note while a deletes the deck
+    const added = await b.store.notes.create({ ...NOTE_INPUT, deckId: deck.id }, specs(1));
+    world.t += MIN;
+    await a.store.decks.softDelete(deck.id);
+    await ok(a);
+    world.t += days * DAY + MIN;
+    if (days > 0) expect(server.purgeDeleted(90)).toBeGreaterThan(0);
+    await ok(b);
+    await ok(a);
+    for (const d of [a, b]) {
+      expect((await d.store.decks.get(deck.id))?.name).toBe(days ? 'Wiederhergestellt' : 'Deck');
+      expect(await d.store.notes.get(added.note.id)).toBeDefined();
+      // what the other device deleted knowingly stays deleted
+      expect(await d.store.notes.get(note.id)).toBeUndefined();
+    }
+  });
+
+  it('a deleted deck stays deleted while its notes arrive in several packets', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server, { engine: { batchSize: 2 } });
+    const b = makeDevice(world, server);
+    const { deck } = await seedDeck(a, 1);
+    for (let i = 0; i < 4; i++)
+      await a.store.notes.create({ ...NOTE_INPUT, deckId: deck.id }, specs(1));
+    await ok(a);
+    await ok(b);
+    await a.store.decks.softDelete(deck.id);
+    const marks = await a.store.sync.outboxMarks();
+    expect(marks.at(-1)).toMatchObject({ t: 'decks', id: deck.id });
+    await ok(a);
+    await ok(b);
+    expect(await b.store.decks.get(deck.id)).toBeUndefined();
+    expect(await b.store.sync.outboxSize()).toBe(0);
+  });
+
+  it('a deck restored on one device after the final removal comes back everywhere', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server);
+    const { deck, note } = await seedDeck(a, 1);
+    const [kept] = await a.store.importWriter.findNotes({ externalIds: [], ids: [note.id] });
+    await ok(a);
+    await ok(b);
+    await a.store.decks.softDelete(deck.id);
+    await ok(a);
+    await ok(b);
+    world.t += 91 * DAY;
+    expect(server.purgeDeleted(90)).toBeGreaterThan(0);
+    // `a` has not heard of the removal yet and brings deck and note back, like an import does
+    const at = new Date(world.t).toISOString();
+    await a.store.importWriter.commit({
+      decks: [{ ...deck, deletedAt: null, updatedAt: at }],
+      notes: [{ ...kept!, deletedAt: null, updatedAt: at }],
+    });
+    await ok(a);
+    world.t += MIN;
+    await ok(a);
+    await ok(b);
+    for (const d of [a, b]) {
+      expect(await d.store.decks.get(deck.id)).toMatchObject({ name: 'Deck' });
+      expect((await d.store.notes.get(note.id))?.fields).toEqual(note.fields);
+    }
   });
 });

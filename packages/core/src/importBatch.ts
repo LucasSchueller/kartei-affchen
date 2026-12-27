@@ -1,5 +1,6 @@
 import { KarteiError } from './errors.js';
 import type { ImportBatch } from './repository.js';
+import type { Id, IsoDateTime } from './schema/common.js';
 import {
   CardSchema,
   DayPlanSchema,
@@ -52,7 +53,14 @@ export function parseImportBatch(batch: ImportBatch): ImportBatch {
   if (batch.exams) out.exams = parseAll(ExamSchema, batch.exams, 'exam');
   if (batch.dayPlans) out.dayPlans = parseAll(DayPlanSchema, batch.dayPlans, 'dayPlan');
   if (batch.settings) out.settings = parseAll(UserSettingsSchema, [batch.settings], 'settings')[0]!;
+  if (batch.contentTimes) out.contentTimes = batch.contentTimes;
   return out;
+}
+
+/** The `contentTime` argument of `stampRecord` for one record of an import batch. */
+export function contentTimeOf(batch: ImportBatch, id: Id): IsoDateTime | null | undefined {
+  if (!batch.contentTimes) return undefined;
+  return Object.hasOwn(batch.contentTimes, id) ? batch.contentTimes[id] : null;
 }
 
 /**

@@ -1,4 +1,4 @@
-# 0035 · Kästen im Bild auf dem Gerät erkennen
+# 0038 · Kästen im Bild auf dem Gerät erkennen
 
 Status: angenommen
 Datum: 2026-12-27

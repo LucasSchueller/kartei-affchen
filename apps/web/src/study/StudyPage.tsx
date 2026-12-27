@@ -641,7 +641,10 @@ function ActiveSession({
         </kbd>
       </button>
       <div aria-hidden="true" className="h-56" />
-      <div ref={dockRef} className="ka-dock" data-testid="study-dock">
+      <p role="status" className="sr-only">
+        {state.revealed ? t('study.revealed') : ''}
+      </p>
+      <div ref={dockRef} className="ka-dock ka-dock--study" data-testid="study-dock">
         {!state.revealed ? (
           <button type="button" onClick={primary} className="ka-btn ka-btn--primary ka-btn--l">
             {t(view?.revealLabelKey ?? 'study.reveal')}

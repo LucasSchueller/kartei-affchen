@@ -74,6 +74,8 @@ export interface SyncEngineDeps {
   /** Bound account of the signed-in user; null when signed out. Change via `setAccount`. */
   accountId: string | null;
   lock?: SyncLock;
+  /** Name for a deck that is gone for good although notes still belong to it. */
+  goneDeckName?: string;
   random?: () => number;
   timers?: Timers;
   /** Items per push (at most 500). */
@@ -574,6 +576,11 @@ export class SyncEngine {
     const pull = await this.pullAll(deviceId, hello, () => state, save);
     // items quarantined by an older app version may be readable now; failed recomputes retry
     pull.failures += await this.afterPull();
+    // Everything is here now: a deck deleted elsewhere returns if notes added here still need it.
+    if (failure === undefined) {
+      const revived = await this.sync.reviveDecksInUse(this.deps.goneDeckName ?? 'Deck');
+      if (revived > 0) pushed += (await this.pushOutbox(deviceId, hello, state, save)).pushed;
+    }
     await this.mediaHook('afterPull');
     if (failure !== undefined) {
       // Nothing at all was accepted: probably the server's fault. The pull was still worth it.
@@ -825,8 +832,14 @@ export class SyncEngine {
     let firstError: unknown;
     for (const id of ids) {
       try {
-        const logs = await this.deps.store.reviews.listByCard(id);
-        await this.deps.store.cards.setSchedule(id, await this.deps.recompute(id, logs));
+        let logs = await this.deps.store.reviews.listByCard(id);
+        // A rating given meanwhile adds a log; the schedule must not fall back behind it.
+        for (;;) {
+          await this.deps.store.cards.setSchedule(id, await this.deps.recompute(id, logs));
+          const now = await this.deps.store.reviews.listByCard(id);
+          if (now.length === logs.length) break;
+          logs = now;
+        }
         ok.push(id);
       } catch (e) {
         firstError ??= e;

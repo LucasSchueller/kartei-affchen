@@ -15,6 +15,8 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Karten im Stapel und in „Alle Karten“ ansehen: Ein Klick zeigt die Karte wie beim Lernen, mit Aufdecken und Durchblättern, ohne den Lernstand zu ändern. Einzelne Karten lassen sich direkt lernen, bearbeiten und in einen anderen Stapel verschieben (ADR 0031).
 - Ruhigere Stapelansicht: Der Rückweg ist auf allen Unterseiten ein Pfeil neben dem App-Namen, ein Tipp auf das Stapelsymbol ändert Name, Farbe und Symbol, Sortieren ist ein Symbol neben den Reitern.
 - Neuer Karten-Editor für alle Kartentypen: Du schreibst direkt auf der Karte. Werkzeuge erscheinen nur beim Schreiben, alles Weitere liegt hinter „Mehr“. Vor dem Verlassen fragt er nach, wenn etwas ungespeichert ist (ADR 0036).
+- Bildverdeckung für Behandlungspfade: Felder liegen als Sticker in Form und Farbe des Kastens auf dem Bild, kleine Schrift erscheint vergrößert, dazu „Nächstes Feld“ und eine große Ansicht. Im Editor macht ein Tipp einen Kasten zum Feld, ein Knopf nimmt alle, Sammelkästen lassen sich in Zeilen teilen (ADR 0038). Vorhandene Karten sehen ohne neuen Import neu aus.
+- Kartensuche zeigt die Fundstelle, wenn der Titel das gesuchte Wort nicht enthält.
 - Suche: Eine Lupe oben rechts öffnet die Kartensuche. In einem Stapel sucht sie zuerst dort und mit einem Tipp überall.
 - Die Kartenliste zeigt die eigentliche Frage statt der wiederholten Überschrift. Der Kartentyp steht mit eigenem Symbol darüber, auch in „Alle Karten“, in der Ansicht und in der Vorschau.
 - Stapel zeigen die Gesamtzahl der Karten, was heute dran ist und was wegen des Tageslimits noch wartet.
@@ -33,6 +35,16 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - „Server aus diesem Gerät wiederherstellen“ lädt auch Bilder sofort wieder hoch. Bisher fehlten sie dem Server und anderen Geräten bis zu einem Tag oder bis zum Neustart der App.
 - Import: „Sicherung wiederherstellen“ hing auf dem Entwicklungsstand vor dem Start fest, weil der Dialog endlos nach Gelöschtem suchte.
 - Import: Ein neuer Stapel landet nicht mehr auf oberster Ebene, wenn sein Elternstapel früher gelöscht wurde.
+- Sync: Beim Anmelden auf einem weiteren Gerät bleiben Tagesbeginn, Zeitzone und die übrigen Einstellungen des Kontos erhalten.
+- Sync: Wird die App während des Abgleichs geschlossen, holt sie die Termine der Karten beim nächsten Mal nach. Betroffene Karten werden einmalig neu berechnet.
+- Sync: Ein vor mehr als 90 Tagen gelöschter Stapel kommt nach einem neuen Import wieder auf allen Geräten an.
+- Import: Auf einem noch nicht abgeglichenen Gerät überschreibt ein Import keine neueren Änderungen aus dem Konto mehr.
+- Sync: Karten in einem Stapel, den ein anderes Gerät inzwischen gelöscht hat, bleiben erreichbar. Der Stapel kommt mit ihnen zurück.
+- Lernen: Eine Bewertung mit vorgehender Geräteuhr blockiert die Karte nicht mehr.
+- Handy: Lange Wörter und breite Tabellen schieben keine Knöpfe mehr aus dem Bild, im Querformat bleibt mehr Platz für die Karte.
+- Glossar: Vor dem Löschen eines Eintrags fragt die App nach.
+- Barrierefreiheit: Nach einem Seitenwechsel steht der Fokus auf der Überschrift, das Aufdecken wird angesagt.
+- Konto: Ein abgelaufener Link zum Zurücksetzen führt direkt zu einem neuen.
 
 ## 0.4.0 · 2026-12-27
 

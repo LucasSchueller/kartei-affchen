@@ -15,6 +15,8 @@ import {
 } from '../import/protocol';
 import { IS_APP } from '../platform/shell';
 import { useStore } from '../store/StoreProvider';
+import { syncFirst } from '../sync/syncFirst';
+import { useSync } from '../sync/useSync';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
 import { createBackup } from './createBackup';
@@ -84,6 +86,7 @@ export function ImportDialog({
 }: ImportDialogProps) {
   const { t } = useTranslation();
   const store = useStore();
+  const { engine } = useSync();
   const [state, setState] = useState<Step>({ step: initialFile ? 'analysing' : 'pick' });
   const [options, setOptions] = useState<ImportOptions>(DEFAULT_IMPORT_OPTIONS);
   const abort = useRef<AbortController | null>(null);
@@ -105,6 +108,9 @@ export function ImportDialog({
     // A newer analysis took over (React runs effects twice in development).
     const outdated = () => abort.current !== ctl;
     try {
+      // Before the analysis: it shows what is there and what was deleted.
+      await syncFirst(engine, ctl.signal);
+      if (outdated()) return;
       const analysis = await client.analyse(file, { signal: ctl.signal });
       if (outdated()) return;
       // A shared .lernpaket is a corrected version by default: the file wins (ADR 0016 section 5,

@@ -14,6 +14,7 @@ import {
   MediaSchema,
   SourceSchema,
   KarteiError,
+  contentTimeOf,
   parseImportBatch,
   parseImportReportRecord,
   ReviewLogSchema,
@@ -50,7 +51,7 @@ import {
 import { DB_NAME, applyMigrations } from './schema.js';
 import { KarteiDb, type MediaBlobRow } from './db.js';
 import { createLedger } from './ledger.js';
-import type { SyncedTable } from '@kartei/sync-protocol';
+import { SETTINGS_RECORD_ID, type SyncedTable } from '@kartei/sync-protocol';
 
 export interface OpenDexieStoreOptions {
   name?: string;
@@ -574,14 +575,16 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
           const t = now();
           const set = new Set(ids);
           const hit = decks.filter((d) => set.has(d.id));
+          // Notes first, also in the outbox: a device that pulls between two packets must not take
+          // the notes still to come for new ones (`reviveDecksInUse`).
+          const noteIds = (await byIndex(db.notes, 'deckId', ids)).map((n) => n.id);
+          await softDeleteNotes(noteIds, t);
           const nextDecks = hit.map((d) => ({ ...d, deletedAt: t, updatedAt: t }));
           await db.decks.bulkPut(nextDecks);
           await ledger.stampMany(
             'decks',
             hit.map((before, i) => ({ before, after: nextDecks[i]! })),
           );
-          const noteIds = (await byIndex(db.notes, 'deckId', ids)).map((n) => n.id);
-          await softDeleteNotes(noteIds, t);
         }),
     },
     presets: {
@@ -1004,7 +1007,11 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
           await table.bulkPut([...rows]);
           await ledger.stampMany(
             t,
-            rows.map((after, i) => ({ before: before[i], after })),
+            rows.map((after, i) => ({
+              before: before[i],
+              after,
+              contentTime: contentTimeOf(b, after.id),
+            })),
           );
         };
         await upsert('presets', db.presets, b.presets);
@@ -1033,7 +1040,9 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
         if (b.settings) {
           const before = await readUser();
           await db.meta.put({ key: USER_KEY, value: b.settings });
-          await ledger.stamp('settings', before, b.settings);
+          await ledger.stampMany('settings', [
+            { before, after: b.settings, contentTime: contentTimeOf(b, SETTINGS_RECORD_ID) },
+          ]);
         }
         return { logsAdded, logsSkipped };
       });

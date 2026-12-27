@@ -14,6 +14,7 @@ import {
   ReviewLogSchema,
   SourceSchema,
   UserSettingsSchema,
+  type Deck,
   type ReviewLog,
 } from '../schema/entities.js';
 import {
@@ -21,9 +22,12 @@ import {
   deriveClocks,
   effectiveClocks,
   hasStaleClocks,
+  isUnsavedSettings,
+  keepsPurged,
   stampedUpdatedAtOf,
   mergeRemote,
   resetLastIfAhead,
+  revivedDeck,
   stampRecord,
   syncRecordId,
   valuePaths,
@@ -133,7 +137,7 @@ export function createMemorySync(host: MemorySyncHost): {
   }
 
   const ledger: SyncLedgerTx = {
-    stamp(t, before, after) {
+    stamp(t, before, after, contentTime) {
       const id = syncRecordId(t, after);
       const res = stampRecord(
         t,
@@ -142,6 +146,7 @@ export function createMemorySync(host: MemorySyncHost): {
         clocks.get(key(t, id)),
         () => hlc().tick(),
         host.deviceId(),
+        contentTime,
       );
       if (!res) {
         // updatedAt moved without a synced path changing: keep the clock row in step, but only
@@ -155,6 +160,9 @@ export function createMemorySync(host: MemorySyncHost): {
       clocks.set(key(t, id), res.clocks);
       stamped.set(key(t, id), stampedUpdatedAtOf(after));
       enqueue(t, id, res.paths);
+      const row = outbox.get(key(t, id))!;
+      // a deck goes out after the notes deleted with it
+      if (t === 'decks' && typeof (after as Rec).deletedAt === 'string') row.seq = ++outboxSeq;
     },
     stampLog(log) {
       enqueue('reviewLogs', log.id, []);
@@ -260,21 +268,27 @@ export function createMemorySync(host: MemorySyncHost): {
         else if (r === 'added') recompute.add((raw as ReviewLog).cardId);
       }
       for (const p of purged) {
+        const rec = host.get(p.t, p.id);
+        const cl = rec && recordClocks(p.t, rec);
+        if (rec && cl && keepsPurged(rec, cl, p.h)) {
+          enqueue(p.t, p.id, Object.keys(cl));
+          continue;
+        }
         host.remove(p.t, p.id);
         clocks.delete(key(p.t, p.id));
         stamped.delete(key(p.t, p.id));
         outbox.delete(key(p.t, p.id));
       }
       host.changed();
-      return Promise.resolve({
-        cardsToRecompute: [...recompute].filter((id) => host.get('cards', id)),
-        quarantined,
-      });
+      const present = [...recompute].filter((id) => host.get('cards', id));
+      for (const id of present) recomputeQueue.add(id);
+      return Promise.resolve({ cardsToRecompute: present, quarantined });
     },
     scanAll: (after, limit) => {
       const items: ScanCursor[] = [];
       for (const t of TABLE_ORDER)
-        for (const r of host.all(t)) items.push({ t, id: syncRecordId(t, r) });
+        for (const r of host.all(t))
+          if (!isUnsavedSettings(t, r)) items.push({ t, id: syncRecordId(t, r) });
       items.sort((a, b) => {
         const ta = TABLE_ORDER.indexOf(a.t as SyncedTable);
         const tb = TABLE_ORDER.indexOf(b.t as SyncedTable);
@@ -397,6 +411,7 @@ export function createMemorySync(host: MemorySyncHost): {
       let n = 0;
       for (const t of TABLE_ORDER)
         for (const rec of host.all(t)) {
+          if (isUnsavedSettings(t, rec)) continue;
           const id = syncRecordId(t, rec);
           const stored = clocks.get(key(t, id));
           if (stored && !hasStaleClocks(rec, stamped.get(key(t, id)))) continue;
@@ -409,6 +424,30 @@ export function createMemorySync(host: MemorySyncHost): {
           enqueue(t, id, paths);
           n++;
         }
+      return Promise.resolve(n);
+    },
+    reviveDecksInUse: (goneName) => {
+      const unreadable = new Set(quarantine.filter((q) => q.t !== 'reviewLogs').map((q) => q.id));
+      const isLive = (x: Rec | undefined): boolean => x?.deletedAt === null;
+      const used = new Set(
+        host
+          .all('notes')
+          .filter((x) => isLive(x) && !unreadable.has(x.id as Id))
+          .map((n) => n.deckId as Id),
+      );
+      let n = 0;
+      for (const id of used) {
+        const before = host.get('decks', id) as Deck | undefined;
+        if (before?.deletedAt === null) continue;
+        if (!before && unreadable.has(id)) continue;
+        const liveDecks = host.all('decks').filter(isLive) as unknown as Deck[];
+        const at = new Date(host.now()).toISOString();
+        const after = revivedDeck(id, before, liveDecks, goneName, at);
+        ledger.stamp('decks', before, after);
+        host.put('decks', after);
+        n++;
+      }
+      if (n > 0) host.changed();
       return Promise.resolve(n);
     },
     queueRecompute: (ids) => {

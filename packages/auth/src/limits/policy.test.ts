@@ -30,9 +30,13 @@ describe('applyFailure', () => {
     expect(minutes).toEqual([10, 20, 40, 60, 60]);
   });
 
+  it('keeps the level while a lock is running', () => {
+    expect(failTimes(16)).toEqual({ ...failTimes(10), failures: 16 });
+  });
+
   it('starts over after 24 hours without a failure', () => {
-    const locked = failTimes(12);
-    expect(locked.level).toBe(3);
+    const locked = failTimes(10);
+    expect(locked.level).toBe(1);
     const s = applyFailure(locked, at(24 * 3600));
     expect(s.failures).toBe(1);
     expect(s.level).toBe(0);
