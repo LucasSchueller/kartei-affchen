@@ -36,6 +36,9 @@ const MIN_DRAW = 0.01;
 const ZOOM_STEP = 1.5;
 /** Radius of the polygon point handles in screen px. */
 const HANDLE_RADIUS = 9;
+/** Fields smaller than this (screen px) get only small corner handles. */
+const SMALL_FIELD = 56;
+const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 /** Radius of the numbers of the tool `order` in screen px. */
 const NUMBER_RADIUS = 13;
 
@@ -352,6 +355,11 @@ export function IoCanvas(props: IoCanvasProps) {
     onTransformEnd: (e: KonvaEventObject<Event>) => commit(m, e.target),
   });
 
+  // Around a small box eight large handles would hide what is being edited.
+  const smallSelection = masks.some(
+    (m) =>
+      selected.includes(m.id) && Math.min(m.w * width, m.h * height) * view.scale < SMALL_FIELD,
+  );
   const handleRadius = HANDLE_RADIUS / view.scale;
   const stageDraft = draftPoints.map(([px, py]) => [px * width, py * height] as const);
   const cursor = tool === 'pan' ? 'grab' : tool === 'select' ? 'pointer' : 'crosshair';
@@ -367,7 +375,7 @@ export function IoCanvas(props: IoCanvasProps) {
       aria-label={t(`cardTypes.image-occlusion.zoom.${key}`)}
       title={t(`cardTypes.image-occlusion.zoom.${key}`)}
       disabled={disabled}
-      className="ka-btn ka-btn--icon ka-btn--secondary"
+      className="ka-row-tool"
       onClick={onClick}
     >
       <Icon name={icon} size={24} />
@@ -376,7 +384,7 @@ export function IoCanvas(props: IoCanvasProps) {
   const centre = { x: width / 2, y: height / 2 };
 
   return (
-    <div className="relative w-full">
+    <div className="w-full">
       <div
         ref={wrapper}
         role="img"
@@ -525,7 +533,10 @@ export function IoCanvas(props: IoCanvasProps) {
                     const n = props.order?.numbers.get(id);
                     if (n === undefined) return null;
                     const done = props.order?.placed.includes(id) ?? false;
-                    const radius = NUMBER_RADIUS / view.scale;
+                    // thin fields (lines of a box) get smaller numbers, so they stay apart
+                    const radius =
+                      Math.min(NUMBER_RADIUS, Math.max(5, (m.h * height * view.scale) / 2)) /
+                      view.scale;
                     const x = (m.x + m.w / 2) * width;
                     const y = (m.y + m.h / 2) * height;
                     return (
@@ -562,7 +573,8 @@ export function IoCanvas(props: IoCanvasProps) {
                 rotateEnabled={false}
                 flipEnabled={false}
                 keepRatio={false}
-                anchorSize={16}
+                anchorSize={smallSelection ? 10 : 16}
+                {...(smallSelection ? { enabledAnchors: CORNERS, padding: 4 } : {})}
                 ignoreStroke
                 boundBoxFunc={(oldBox, newBox) =>
                   newBox.width < 8 || newBox.height < 8 ? oldBox : newBox
@@ -575,7 +587,7 @@ export function IoCanvas(props: IoCanvasProps) {
       <div
         role="group"
         aria-label={t('cardTypes.image-occlusion.zoom.label')}
-        className="absolute right-2 top-2 flex gap-1"
+        className="mt-1 flex justify-end gap-1"
       >
         {zoomButton(
           'in',

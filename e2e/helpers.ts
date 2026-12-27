@@ -85,9 +85,72 @@ export async function makeImage(page: Page, width = 800, height = 600): Promise<
   return Buffer.from(dataUrl.split(',')[1]!, 'base64');
 }
 
+/** A small made-up flow chart: a pill, two hexagons, a box and a list, joined by lines. */
+export async function makePath(page: Page): Promise<Buffer> {
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 600;
+    canvas.height = 800;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 600, 800);
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 2;
+    ctx.font = '20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const line = (...p: [number, number][]) => {
+      ctx.beginPath();
+      p.forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.stroke();
+    };
+    const box = (color: string, text: string, y: number, outline: () => void) => {
+      ctx.beginPath();
+      outline();
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#111111';
+      ctx.fillText(text, 180, y);
+    };
+    const hexagon = (y: number) => () => {
+      for (const [dx, dy] of [
+        [-110, 0],
+        [-80, -35],
+        [80, -35],
+        [110, 0],
+        [80, 35],
+        [-80, 35],
+      ] as const) {
+        ctx.lineTo(180 + dx, y + dy);
+      }
+    };
+    line([180, 135], [180, 185]);
+    line([180, 255], [180, 325]);
+    line([180, 395], [180, 465]);
+    box('#ffe04a', 'Welke Blätter', 100, () => ctx.roundRect(80, 65, 200, 70, 35));
+    box('#ffe04a', 'Erde trocken?', 220, hexagon(220));
+    box('#ffe04a', 'Topf zu klein?', 360, hexagon(360));
+    box('#4aa8e8', 'Umtopfen', 500, () => ctx.rect(80, 465, 200, 70));
+    ctx.beginPath();
+    ctx.rect(350, 560, 200, 150);
+    ctx.fillStyle = '#d0d0d0';
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#111111';
+    ctx.textAlign = 'left';
+    ['Zeichen', 'gelbe Ränder', 'weiche Stiele', 'Geruch'].forEach((text, i) =>
+      ctx.fillText(text, 365, 585 + i * 33),
+    );
+    return canvas.toDataURL('image/png');
+  });
+  return Buffer.from(dataUrl.split(',')[1]!, 'base64');
+}
+
 /** Uploads a canvas-made picture into the image input of the open editor. */
-export async function uploadImage(page: Page): Promise<void> {
-  const buffer = await makeImage(page);
+export async function uploadImage(page: Page, picture?: Buffer): Promise<void> {
+  const buffer = picture ?? (await makeImage(page));
   await page
     .getByTestId('image-file-input')
     .first()

@@ -153,7 +153,7 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
     if (field) dispatch({ type: 'addFields', fields: [field] });
     else {
       const ids = state.fields.masks.filter((m) => subItemIdOf(m) === hit).map((m) => m.id);
-      dispatch({ type: 'select', ids: ids.slice(0, 1), additive: multi });
+      dispatch({ type: 'select', ids: ids.slice(0, 1), additive: multi && ids.length > 0 });
     }
   };
   const previewCard = imageOcclusionType.generateCards(state.fields)[0];
@@ -199,9 +199,9 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
                   </button>
                 ))}
             {preview ? null : (
-              // Only of use once there are fields; in a row of their own.
+              // Only of use once there are fields; the row is kept free, so the picture stays put.
               <span
-                className={state.fields.masks.length === 0 ? 'hidden' : 'order-1 flex basis-full'}
+                className={`order-1 flex basis-full${state.fields.masks.length === 0 ? ' invisible' : ''}`}
               >
                 {iconButton('multi', 'check', () => setMulti((v) => !v), { pressed: multi })}
                 {iconButton('group', 'group', () => dispatch({ type: 'group' }), {

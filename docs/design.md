@@ -60,6 +60,7 @@ Die Lösung sieht bei jedem Kartentyp gleich aus: Grün, immer mit Wort oder Hä
 
 * Ein eigener Lösungstext steht in `AnswerPanel` (`card-types/shared/AnswerPanel.tsx`, Stil `ka-answer`): grüner Rahmen, Kopfzeile mit Häkchen und „Antwort“, „Musterlösung“ oder „Richtige Reihenfolge“. Der Text steht auf der festen Fläche, damit farbige Markierungen lesbar bleiben. Die Vorschau einer verknüpften Karte benutzt dasselbe Feld.
 * Einzelne Lösungen in einer Zeile (Tabelle, Merkwort) tragen `ka-solution`, aufgedeckte Lücken `cloze-revealed`, aufgedeckte Bildfelder `io-field--answer`. Bei „Eins raten“ steht die Antwort zusätzlich unter dem Bild.
+* Bildverdeckung: Verdeckte Felder sind Sticker ohne Rand, die einen Kasten des Bildes in Form und Farbe genau ausfüllen, denn die Farbe hat dort oft eine Bedeutung. Zustände stehen deshalb nie nur in der Farbe: gefragt ist ein Ring mit „?“, nicht gewusst ein Kreuz, beim letzten Mal nicht gewusst ein Punkt.
 * Zuordnen verbindet zwei feste Spalten mit Linien in den Farben `pair.1` bis `pair.6` (Kontrast mindestens 4,5:1 zur Fläche). Beim Zuordnen und beim Prüfen ändert nichts seinen Platz, darum steht die Lösung unter den Linien.
 * Ein Lückentext wird nach dem Aufdecken nicht noch einmal darunter wiederholt, die Antwort steht in der Lücke.
 * Was die lernende Person selbst geschrieben oder gesagt hat, steht ruhig davor (`ka-own-answer`). Nicht gewählte falsche Optionen treten zurück.

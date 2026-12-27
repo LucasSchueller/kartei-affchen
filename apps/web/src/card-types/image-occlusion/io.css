@@ -334,14 +334,21 @@
 }
 .io-desk__text {
   /* Room for the label and one line, so the picture stays put when a field is tapped. */
-  min-height: 128px;
+  min-height: 136px;
 }
 .io-desk__answer {
   field-sizing: content;
   max-height: 7.5em;
   resize: none;
 }
-@media (min-width: 768px) {
+@media (min-width: 1000px) {
+  /* On a large screen the text stands beside the picture, and the page makes room for both. */
+  form:has(.io-desk) {
+    margin-inline: calc((100% - min(960px, 100vw - 2 * var(--ka-space-10))) / 2);
+  }
+  form:has(.io-desk) .ka-write-dock {
+    max-width: min(960px, 100vw - 2 * var(--ka-space-10));
+  }
   .io-desk {
     grid-template: auto 1fr / minmax(0, 1fr) 18rem;
   }
