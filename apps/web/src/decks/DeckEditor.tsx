@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { IconField } from '../icons/IconField';
 
 /** Suggestions only: colors are user data, any #rrggbb value is allowed. */
 export const COLOR_SUGGESTIONS = [
@@ -125,15 +126,12 @@ export function DeckEditor({
           </p>
         )}
       </fieldset>
-      <label className="flex flex-col gap-1">
-        <span>{t('deck.icon')}</span>
-        <input
-          value={icon}
-          maxLength={8}
-          onChange={(e) => setIcon(e.target.value)}
-          className="ka-input w-24"
-        />
-      </label>
+      <IconField
+        value={icon}
+        onChange={setIcon}
+        deckName={name.trim()}
+        color={colorValid && color !== '' ? color : undefined}
+      />
       {onArchive && (
         <div className="flex flex-col items-start gap-1">
           <button type="button" onClick={onArchive} className="ka-btn ka-btn--secondary">

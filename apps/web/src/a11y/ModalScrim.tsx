@@ -8,6 +8,9 @@ export interface ModalScrimProps {
   children: ReactNode;
 }
 
+/** Open scrims, the topmost last: only that one reacts to Escape and Tab. */
+const open: symbol[] = [];
+
 /**
  * Puts a dialog above the page: dims the rest, keeps focus inside and stops the page from
  * scrolling. The child brings its own `role="dialog"`. A click on the scrim does nothing on
@@ -34,9 +37,16 @@ export function ModalScrim({ onClose, children }: ModalScrimProps) {
     latest.current = onKey;
   });
   useEffect(() => {
-    const listener = (event: KeyboardEvent) => latest.current(event);
+    const id = Symbol('scrim');
+    open.push(id);
+    const listener = (event: KeyboardEvent) => {
+      if (open[open.length - 1] === id) latest.current(event);
+    };
     document.addEventListener('keydown', listener);
-    return () => document.removeEventListener('keydown', listener);
+    return () => {
+      document.removeEventListener('keydown', listener);
+      open.splice(open.indexOf(id), 1);
+    };
   }, []);
   // In a portal, because a parent with `backdrop-filter` would become the containing block.
   return createPortal(

@@ -114,6 +114,9 @@ importers:
       '@kartei/glossary':
         specifier: workspace:*
         version: link:../../packages/glossary
+      '@kartei/icons':
+        specifier: workspace:*
+        version: link:../../packages/icons
       '@kartei/links':
         specifier: workspace:*
         version: link:../../packages/links
@@ -437,6 +440,8 @@ importers:
       '@kartei/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/icons: {}
 
   packages/links: {}
 

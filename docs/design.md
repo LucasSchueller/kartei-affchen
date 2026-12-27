@@ -94,3 +94,7 @@ Konzept 4.10. Einstellungsseite, Kasten „Lesen“: Schriftgröße (Klein, Norm
 
 * Netz (`/verknuepfungen`): Notiz als Kreis, Stapel als abgerundetes Quadrat, Tag als Raute (Form statt Farbe). Antippbare Knoten sind `.ka-graph-node` mit Fokusring; unter dem Bild stehen dieselben Verbindungen als Liste.
 * „So viel kommt auf dich zu“ nutzt `StackedBars`. Der Hinweis auf der Planungsseite ist ein ruhiger `.ka-notice` mit `role="status"`, keine Warnfarbe.
+
+## Stapelsymbole
+
+Ein Stapel trägt ein Symbol aus drei mitgelieferten Paketen (Health Icons, Phosphor Duotone, Fluent Emoji Flat), ein eigenes Emoji bzw. einen kurzen Text oder das Standardsymbol. Gewählt wird im Dialog `IconPicker` (`apps/web/src/icons/`), angezeigt überall über `DeckIcon`. Format, Suche und Aktualisierung stehen in ADR 0023. Für Bedienelemente der App bleibt es bei Lucide über `Icon`.
