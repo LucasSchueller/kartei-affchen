@@ -1569,7 +1569,9 @@
       "notes": "Notizen",
       "cards": "Karten",
       "logs": "Bewertungen",
-      "media": "Medien"
+      "media": "Medien",
+      "sources": "Quellen",
+      "glossaryEntries": "Glossareinträge"
     },
     "space": "Platzbedarf: etwa {{size}} MB",
     "options": "Optionen",

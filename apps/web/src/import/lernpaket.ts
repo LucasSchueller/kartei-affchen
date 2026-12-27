@@ -2,7 +2,7 @@ import type { CardTypeRegistry } from '@kartei/card-types';
 import type { KarteiStore } from '@kartei/core';
 import { FormatError, readLernpaket, type ImportBundle, type UpdateRule } from '@kartei/format';
 import { ImportFlowError } from './errors';
-import { browserIngestDeps, ingestImage, type IngestDeps } from '../media/ingest';
+import { browserIngestDeps, checkImage, ingestImage, type IngestDeps } from '../media/ingest';
 import type { ImportErrorCode } from './protocol';
 
 /*
@@ -43,6 +43,9 @@ function rethrow(e: unknown): never {
   throw e;
 }
 
+/** Placeholder edge length of path images during the analysis. */
+const ANALYSIS_IMAGE_EDGE = 1000;
+
 const mimeOfPath = (path: string): string => {
   const ext = /\.([^.]+)$/.exec(path.toLowerCase())?.[1] ?? '';
   return (
@@ -79,27 +82,27 @@ export async function readLernpaketBundle(
     throw new ImportFlowError('unreadable');
   }
   const store = o.store;
-  const deps = store ? (o.ingestDeps ?? browserIngestDeps()) : null;
   const read = await readLernpaket(bytes, {
     registry: o.registry,
     ...(o.update ? { update: o.update } : {}),
     ...(o.fallbackGlossaryName ? { fallbackGlossaryName: o.fallbackGlossaryName } : {}),
     ...(o.signal ? { signal: o.signal } : {}),
-    ...(store && deps
-      ? {
-          ingestPath: async (path: string, data: Uint8Array) => {
-            const blob = new Blob([data as BlobPart], { type: mimeOfPath(path) });
-            try {
-              const m = await ingestImage(store, blob, deps);
-              return { id: m.id, width: m.width ?? 0, height: m.height ?? 0 };
-            } catch (e) {
-              // a rejected image (type, size, decode) is counted by the reader, storage errors end the run
-              if (e instanceof Error && 'code' in e && e.code === 'validation') return null;
-              throw e;
-            }
-          },
+    ingestPath: async (path: string, data: Uint8Array) => {
+      const blob = new Blob([data as BlobPart], { type: mimeOfPath(path) });
+      try {
+        if (!store) {
+          // The analysis stores and decodes nothing, so the size is a placeholder.
+          const id = await checkImage(blob, o.ingestDeps?.digest);
+          return { id, width: ANALYSIS_IMAGE_EDGE, height: ANALYSIS_IMAGE_EDGE };
         }
-      : {}),
+        const m = await ingestImage(store, blob, o.ingestDeps ?? browserIngestDeps());
+        return { id: m.id, width: m.width ?? 0, height: m.height ?? 0 };
+      } catch (e) {
+        // a rejected image (type, size, decode) is counted by the reader, storage errors end the run
+        if (e instanceof Error && 'code' in e && e.code === 'validation') return null;
+        throw e;
+      }
+    },
   }).catch(rethrow);
 
   const { media, manifest: _manifest, ...bundle } = read;

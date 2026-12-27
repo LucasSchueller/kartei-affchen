@@ -8,6 +8,10 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 - Import: Auf Wunsch überschreibt eine Datei einen vorhandenen Stapel. Wiedererkannte Karten behalten ihren Lernstand, der Dialog zeigt vorher, was entfernt wird (ADR 0024).
 
+### Fixes
+
+- Import-Vorschau eines `.lernpaket`: Bilder, auf die Karten über den Pfad verweisen, gelten nicht mehr als verworfen, und Bildkarten werden mitgezählt. Die Kartenzahl stimmt jetzt mit dem Import überein. Dazu zeigt die Vorschau Quellen und Glossareinträge.
+
 ## 0.3.0 · 2026-12-27
 
 Neue Kartentypen, Kartenbrowser, Austausch mit Anki und neu geordnete Einstellungen in einem Release. Keine Datenbank-Migration, keine neuen Umgebungsvariablen.

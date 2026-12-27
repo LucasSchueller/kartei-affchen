@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildFixtures } from '../packages/anki/src/testing/fixtures.js';
-import { collectErrors } from './helpers.js';
-import { sharePackage } from './fixtures/lernpaket.js';
+import { collectErrors, makeImage } from './helpers.js';
+import { pathImagePackage, sharePackage } from './fixtures/lernpaket.js';
 
 // Plan M4 F12: the data page through the real UI and the real import worker. Concept 12, scenario
 // 7 (idempotent re-import), the Anki import without a reload, and the backup reminder.
@@ -110,6 +110,40 @@ test('scenario 7: a corrected package updates the text and keeps the learning st
   await page.goto(`/decks/${notes[0]!.deckId!}`);
   await expect(page.getByText('Wie heißt Frage eins, korrigiert?')).toBeVisible();
   await expect(page.getByText('Wie heißt Frage 1?')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a shared package with images by path: the preview matches what the import writes', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  await page.goto('/daten');
+  const buffer = pathImagePackage(await makeImage(page));
+
+  await page.getByTestId('import-open').click();
+  await page
+    .getByTestId('import-file')
+    .setInputFiles({ name: 'bild.lernpaket', mimeType: 'application/zip', buffer });
+  await expect(page.getByTestId('import-count-notes')).toHaveText('2');
+  await expect(page.getByTestId('import-count-media')).toHaveText('1');
+  await expect(page.getByTestId('import-hints')).toHaveCount(0);
+  const cards = Number(await page.getByTestId('import-count-cards').textContent());
+  expect(cards).toBeGreaterThan(0);
+
+  await page.getByTestId('import-start').click();
+  await expect(page.getByTestId('import-report')).toBeVisible();
+  await closeImport(page);
+  expect(await readTable(page, 'notes')).toHaveLength(2);
+  expect(await readTable(page, 'cards')).toHaveLength(cards);
+
+  await page.goto('/decks');
+  await page.getByRole('link', { name: 'Bildstapel lernen' }).click();
+  const image = page.locator('main img').first();
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() => image.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
 
