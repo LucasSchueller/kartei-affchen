@@ -150,6 +150,26 @@ it('shows the cards of an archived deck without offering to study them', async (
   expect(screen.queryByTestId('deck-today')).toBeNull();
 });
 
+describe('head of a deck', () => {
+  it('edits the deck through its icon and keeps the way back in the header', async () => {
+    const user = userEvent.setup();
+    await addBasicNote(store, deck, 'Frage A', 'Antwort A');
+    await renderAt(`/decks/${deck.id}`);
+    const header = screen.getByRole('banner');
+    expect(
+      await within(header).findByRole('link', { name: 'Zurück zu den Stapeln' }),
+    ).toBeVisible();
+    await user.click(await screen.findByRole('button', { name: /^Pflanzen: Name, Farbe/ }));
+    const dialog = screen.getByRole('dialog');
+    const name = within(dialog).getByLabelText('Name');
+    await user.clear(name);
+    await user.type(name, 'Botanik');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByRole('heading', { name: 'Botanik' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
 describe('card list', () => {
   it('moves a card to another deck and keeps its learning state', async () => {
     const user = userEvent.setup();

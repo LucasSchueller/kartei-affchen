@@ -37,7 +37,7 @@ test('create a card, edit it and see it in the list (offline-first, survives rel
   await expect(page.getByTestId('card-view')).toContainText('Wo sitzt der Sinusknoten?');
   await page.getByRole('link', { name: 'Zurück zum Stapel' }).click();
   await expect(list).toContainText('Wo sitzt der Sinusknoten?');
-  await expect(list).toContainText('1 Karte');
+  await expect(list).not.toContainText('2 Karten');
 
   // A second card, then reorder it above the first by keyboard; the order survives a reload.
   await page.getByRole('link', { name: 'Neue Karte' }).click();

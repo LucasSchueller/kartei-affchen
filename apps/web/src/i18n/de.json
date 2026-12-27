@@ -154,6 +154,7 @@
     "newTitle": "Neuer Stapel",
     "newChildTitle": "Neuer Unterstapel",
     "editTitle": "Stapel bearbeiten",
+    "editNamed": "{{name}}: Name, Farbe und Symbol ändern",
     "empty": "Noch keine Stapel. Lege den ersten an.",
     "error": "Die Änderung konnte nicht gespeichert werden.",
     "name": "Name",

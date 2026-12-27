@@ -1,3 +1,4 @@
+import { HeaderBack } from '../HeaderBack';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@kartei/ui';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -255,9 +256,7 @@ export function BrowserPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <Link to="/decks" className="ka-link">
-        {t('common.back')}
-      </Link>
+      <HeaderBack to="/decks" label={t('common.back')} />
       <h2 className="text-2xl font-semibold">{t('browser.title')}</h2>
       <div className="flex flex-col gap-3">
         <SearchField q={params.q ?? ''} onChange={(q) => setParams({ q })} />

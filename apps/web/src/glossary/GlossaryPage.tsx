@@ -1,5 +1,6 @@
+import { HeaderBack } from '../HeaderBack';
 import { useMemo, useState } from 'react';
-import { Link, useParams } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import type { GlossaryEntry } from '@kartei/core';
@@ -121,9 +122,7 @@ export function GlossaryPage() {
   if (glossary.status === 'ready' && !glossary.value) {
     return (
       <section className="flex flex-col gap-3">
-        <Link to="/glossar" className="ka-link">
-          {t('glossary.back')}
-        </Link>
+        <HeaderBack to="/glossar" label={t('glossary.back')} />
         <p>{t('glossary.notFound')}</p>
       </section>
     );
@@ -142,9 +141,7 @@ export function GlossaryPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/glossar" className="ka-link">
-        {t('glossary.back')}
-      </Link>
+      <HeaderBack to="/glossar" label={t('glossary.back')} />
       <h2 className="text-2xl font-semibold">
         {glossary.status === 'ready' ? glossary.value?.name : ''}
       </h2>

@@ -181,18 +181,14 @@ function NoteRow({
           {note.deckId !== deckId && <span>{names.get(note.deckId) ?? ''}</span>}
           {/* Core is the normal case, so only the other tier is named. */}
           {note.tier === 'vertiefung' && <span>{t('note.tierVertiefung')}</span>}
-          <span>{t('note.cardCount', { count: item.cardCount })}</span>
+          {item.cardCount !== 1 && <span>{t('note.cardCount', { count: item.cardCount })}</span>}
           {item.marked && (
             <span className="ka-pill gap-1">
               <Icon name="flag" size={16} />
               {t('mark.marked')}
             </span>
           )}
-          {note.tags.map((tag) => (
-            <span key={tag} className="ka-pill">
-              {tag}
-            </span>
-          ))}
+          {note.tags.length !== 0 && <span>{note.tags.join(', ')}</span>}
         </div>
       </div>
       {sorting ? (

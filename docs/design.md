@@ -129,6 +129,12 @@ Die Liste zeigt jeden registrierten Kartentyp, die Unterseite (`/einstellungen/k
 * Neue Felder brauchen `presets.field.<key>.hint` oder je Option `presets.optionHint.<key>.<option>`. Der Text sagt, was beim Lernen passiert, ohne Fachwörter wie FSRS.
 * In der Oberfläche heißt ein Preset „Vorlage“ oder „Lernvorlage“. Code und Datenmodell bleiben bei `preset`.
 
+## Kopf einer Seite
+
+* Der Rückweg ist auf jeder Unterseite ein Pfeil in einer Zeile mit „Kartei-Äffchen“. Seiten setzen ihn mit `HeaderBack`, der Name des Ziels steht im `aria-label` und als Hinweis beim Darüberfahren.
+* Auf der Stapelseite öffnet das Stapelsymbol den Dialog für Name, Farbe und Symbol, ein kleiner Stift zeigt das an. Sortieren ist ein Symbol neben den Reitern.
+* Symbole ohne Text haben immer `aria-label` und `title`.
+
 ## Kartenliste eines Stapels
 
 * Die ganze Zeile öffnet die Ansicht der Karte (`ka-open-row`), nichts wird beim Darüberfahren unterstrichen. Rechts stehen Lernen und „…“, dahinter klappen Bearbeiten, Verschieben und Löschen auf (`decks/NoteOptions.tsx`).

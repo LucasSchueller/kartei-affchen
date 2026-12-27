@@ -1,3 +1,4 @@
+import { HeaderBack } from '../HeaderBack';
 import { useMemo, useState } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -42,9 +43,7 @@ export function GraphPage() {
   const rows = useMemo(() => (view && data ? connectionRows(view, data, t) : []), [view, data, t]);
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/decks" className="ka-link">
-        {t('common.back')}
-      </Link>
+      <HeaderBack to="/decks" label={t('common.back')} />
       <h2 className="text-2xl font-semibold">{t('links.graph.title')}</h2>
       <p className="text-secondary">
         {notiz ? t('links.graph.focusIntro') : t('links.graph.intro')}

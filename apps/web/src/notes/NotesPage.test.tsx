@@ -69,7 +69,7 @@ describe('notes', () => {
     const item = within(list).getByRole('listitem');
     expect(within(item).getByRole('link', { name: 'Herzminutenvolumen' })).toBeVisible();
     expect(within(item).getByTestId('card-type')).toHaveTextContent('Basis');
-    expect(item).toHaveTextContent('1 Karte');
+    expect(item).not.toHaveTextContent('Karten');
     expect(item).toHaveTextContent('kreislauf');
     expect(item).toHaveTextContent('physiologie');
 

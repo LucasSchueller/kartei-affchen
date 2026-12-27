@@ -691,6 +691,32 @@
     box-shadow: var(--ka-shadow-1);
   }
 
+  /* Icon of a deck as a button; the small pencil shows that it can be changed */
+  .ka-deck-edit {
+    position: relative;
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ka-radius-m, 16px);
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .ka-deck-edit__pen {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--ka-surface-solid);
+    color: var(--ka-primary);
+    box-shadow: var(--ka-shadow-1);
+  }
+
   /* Floating tab bar */
   .ka-tabbar {
     position: fixed;
@@ -749,6 +775,12 @@
     padding: var(--ka-space-3) var(--ka-space-6)
       calc(var(--ka-space-3) + env(safe-area-inset-bottom, 0px));
     background: linear-gradient(180deg, transparent, var(--ka-bg-bottom) 28%);
+  }
+  .ka-app-header {
+    display: flex;
+    align-items: center;
+    gap: var(--ka-space-3);
+    min-height: var(--ka-size-touch-min);
   }
   :root[data-focus='study'] .ka-app-header {
     display: none;

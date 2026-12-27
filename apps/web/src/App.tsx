@@ -1,7 +1,8 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KarteiError } from '@kartei/core';
 import { backgroundError } from './errors/backgroundError';
+import { HeaderBackSlot } from './HeaderBack';
 import { InstallHint } from './offline/InstallHint';
 import { canOfferUpdate, useStudyRunning } from './offline/studyGate';
 
@@ -25,6 +26,7 @@ export function App({
   children,
 }: AppProps) {
   const { t } = useTranslation();
+  const [backSlot, setBackSlot] = useState<HTMLElement | null>(null);
   const studyRunning = useStudyRunning();
   const failedInBackground = useSyncExternalStore(backgroundError.subscribe, backgroundError.get);
   const reload = onReload ?? (() => window.location.reload());
@@ -36,6 +38,7 @@ export function App({
   return (
     <div className="mx-auto flex min-h-screen max-w-[640px] flex-col gap-6 px-6 pt-8 pb-32">
       <header className="ka-app-header">
+        <span ref={setBackSlot} className="contents" />
         <h1 className="text-base font-semibold text-secondary">{t('app.title')}</h1>
       </header>
       {fatal && (
@@ -81,7 +84,9 @@ export function App({
         </div>
       )}
       {!studyRunning && !fatal && !notice && <InstallHint />}
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">
+        <HeaderBackSlot element={backSlot}>{children}</HeaderBackSlot>
+      </main>
     </div>
   );
 }

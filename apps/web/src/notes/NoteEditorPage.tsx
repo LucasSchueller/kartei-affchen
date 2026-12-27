@@ -1,3 +1,4 @@
+import { HeaderBack } from '../HeaderBack';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
@@ -63,6 +64,13 @@ function backLabel(origin: Origin) {
   return origin.liste ? 'note.backToBrowser' : 'note.backToDeck';
 }
 
+function originTarget(origin: Origin) {
+  if (origin.karte !== undefined) return cardViewOf(origin, origin.karte);
+  return origin.liste
+    ? { to: '/karten' as const, search: origin.liste }
+    : { to: '/decks/$deckId' as const, params: { deckId: origin.stapel } };
+}
+
 function OriginLink({
   origin,
   className,
@@ -72,19 +80,8 @@ function OriginLink({
   className: string;
   children: ReactNode;
 }) {
-  if (origin.karte === undefined && origin.liste) {
-    return (
-      <Link to="/karten" search={origin.liste} className={className}>
-        {children}
-      </Link>
-    );
-  }
-  return origin.karte === undefined ? (
-    <Link to="/decks/$deckId" params={{ deckId: origin.stapel }} className={className}>
-      {children}
-    </Link>
-  ) : (
-    <Link {...cardViewOf(origin, origin.karte)} className={className}>
+  return (
+    <Link {...originTarget(origin)} className={className}>
       {children}
     </Link>
   );
@@ -544,9 +541,7 @@ export function NewNotePage() {
   );
   return (
     <section className="flex flex-col gap-3">
-      <Link to="/decks/$deckId" params={{ deckId }} className="ka-link">
-        {t('note.backToDeck')}
-      </Link>
+      <HeaderBack to="/decks/$deckId" params={{ deckId }} label={t('note.backToDeck')} />
       <h2 className="text-2xl font-semibold">{t('note.newTitle')}</h2>
       {live.status === 'ready' && !live.value && <p>{t('deck.notFound')}</p>}
       <div
@@ -603,13 +598,9 @@ export function EditNotePage() {
   return (
     <section className="flex flex-col gap-3">
       {origin ? (
-        <OriginLink origin={origin} className="ka-link">
-          {t(backLabel(origin))}
-        </OriginLink>
+        <HeaderBack {...originTarget(origin)} label={t(backLabel(origin))} />
       ) : (
-        <Link to="/decks" className="ka-link">
-          {t('common.back')}
-        </Link>
+        <HeaderBack to="/decks" label={t('common.back')} />
       )}
       <h2 className="text-2xl font-semibold">{t('note.editTitle')}</h2>
       {live.status === 'ready' && !note && <p>{t('note.notFound')}</p>}
