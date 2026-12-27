@@ -61,6 +61,8 @@ Healthcheck im Container: `dist/healthcheck.js` ruft `http://127.0.0.1:${PORT}/g
 3. `GET`/`HEAD` ohne Dateiendung im letzten Segment, außerhalb von `/api/`, `/assets/` und `/.well-known/` → `index.html`.
 4. Alles andere → 404 (eine fehlende `.js`-Datei darf nie HTML liefern).
 
+Nachtrag 2026-12-27: In `index.html` setzt der Server `BASE_URL` vor die Adresse des Vorschaubilds (`og:image`). Sonst wird die Datei unverändert ausgeliefert, für jede Adresse gleich.
+
 Cache-Header:
 
 | Pfad                                                                                         | `Cache-Control`                       |

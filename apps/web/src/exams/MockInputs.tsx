@@ -6,12 +6,14 @@ import {
   orderRights,
   orderSteps,
   type ChoiceFields,
+  type MatchAssignment,
   type MatchFields,
   type SequenceFields,
 } from '@kartei/card-types';
 import { createRng } from '@kartei/session';
 import { Icon, Pill } from '@kartei/ui';
 import { Markdown } from '../card-types/free-text/shared';
+import { MatchPicker } from '../card-types/match/MatchPicker';
 import { useMediaUrls } from '../media/urls';
 import type { MockResponse } from './mockKinds';
 import type { MockQuestion } from './useMockExam';
@@ -165,36 +167,15 @@ function AssignInput({ question, response, onAnswer, resolveMedia }: InputProps)
     () => orderRights(fields, createRng(question.seed)),
     [fields, question.seed],
   );
-  const pairs = (response?.['pairs'] as Readonly<Record<string, string>> | undefined) ?? {};
-  const choose = (left: string, right: string) => {
-    // A right side belongs to one left side at a time.
-    const rest = Object.entries(pairs).filter(([l, r]) => l !== left && r !== right);
-    onAnswer({ pairs: Object.fromEntries(right === '' ? rest : [...rest, [left, right]]) });
-  };
   return (
-    <ul className="flex flex-col gap-3">
-      {fields.pairs.map((pair) => (
-        <li key={pair.id} className="flex flex-col gap-1">
-          <label className="flex flex-col gap-1">
-            <span className="text-lg">
-              <Markdown source={pair.left} resolveMedia={resolveMedia} />
-            </span>
-            <select
-              value={pairs[pair.id] ?? ''}
-              onChange={(e) => choose(pair.id, e.target.value)}
-              className="ka-input"
-            >
-              <option value="">{t('mockExam.run.choose')}</option>
-              {rights.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.right}
-                </option>
-              ))}
-            </select>
-          </label>
-        </li>
-      ))}
-    </ul>
+    <MatchPicker
+      fields={fields}
+      rights={rights}
+      assigned={(response?.['pairs'] as MatchAssignment | undefined) ?? {}}
+      onAssigned={(pairs) => onAnswer({ pairs })}
+      completeText={t('mockExam.run.matchComplete')}
+      resolveMedia={resolveMedia}
+    />
   );
 }
 

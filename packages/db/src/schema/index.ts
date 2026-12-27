@@ -3,3 +3,4 @@
 export * from './auth.js';
 export * from './sync.js';
 export * from './media.js';
+export * from './connector.js';

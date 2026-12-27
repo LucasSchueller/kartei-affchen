@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -219,6 +219,33 @@ describe('SPA fallback', () => {
   it('returns 404 if the web app is not built', async () => {
     const res = await make({ webRoot: join(root, 'empty') }).request('/lernen');
     expect(res.status).toBe(404);
+  });
+});
+
+describe('link preview', () => {
+  const image = async (path: string, baseUrl?: string) => {
+    const web = mkdtempSync(join(root, 'preview-'));
+    // The real head of the web app, so a changed tag there cannot silently stay relative.
+    writeFileSync(
+      join(web, 'index.html'),
+      readFileSync(new URL('../../web/index.html', import.meta.url)),
+    );
+    const res = await make({ webRoot: web, ...(baseUrl ? { baseUrl } : {}) }).request(path);
+    const html = await res.text();
+    expect(res.headers.get('content-length')).toBe(String(Buffer.byteLength(html)));
+    return { html, src: /property="og:image" content="([^"]*)"/.exec(html)?.[1] };
+  };
+
+  it('names the image with the address of the server', async () => {
+    const base = 'https://kartei.example.org';
+    expect((await image('/', base)).src).toBe(`${base}/vorschau.png`);
+    expect((await image('/index.html', base)).src).toBe(`${base}/vorschau.png`);
+    expect((await image('/')).src).toBe('/vorschau.png');
+  });
+
+  it('is the same for every address, so a shared deck link reveals nothing', async () => {
+    const base = 'https://kartei.example.org';
+    expect((await image('/decks/geheim', base)).html).toBe((await image('/', base)).html);
   });
 });
 

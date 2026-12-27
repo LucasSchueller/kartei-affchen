@@ -6,11 +6,11 @@ export const explainType: CardTypeDefinition<ExplainFields> = {
   id: 'explain',
   version: 1,
   labelKey: 'cardTypes.explain.label',
-  icon: 'fileText',
+  icon: 'speech',
   fieldsSchema: explainFieldsSchema,
   emptyFields: () => ({ prompt: '', answer: '', extra: '' }),
   generateCards: () => [{ ordinal: 1, key: 'q' }],
-  summary: (fields) => firstLine(fields.prompt),
+  summary: (fields, repeated) => firstLine(fields.prompt, repeated),
   faces: (fields) => {
     const extra = fields.extra.trim();
     return {

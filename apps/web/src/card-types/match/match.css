@@ -1,0 +1,104 @@
+/* Match card: every term is one block, its answer docks onto the lower edge (docs/design.md). */
+.ka-match-pair {
+  scroll-margin: 16px 0 200px;
+  border: 2px solid var(--ka-border);
+  border-radius: var(--ka-radius-m);
+  background: var(--ka-surface-solid);
+}
+.ka-match-pair[data-state='idle'] {
+  border-style: dashed;
+}
+.ka-match-pair[data-state='open'] {
+  border-color: var(--ka-primary);
+}
+.ka-match-pair[data-state='joined'] {
+  border-color: var(--ka-track-current);
+}
+.ka-match-pair[data-state='right'] {
+  border-color: var(--ka-success);
+  animation-delay: calc(min(var(--ka-i, 0), 8) * 60ms);
+}
+.ka-match-pair[data-state='wrong'] {
+  border-color: var(--ka-danger);
+}
+
+/* Inside the block, so the ring does not cover its border. */
+.ka-match-pair [role='button']:focus-visible {
+  outline-offset: -4px;
+}
+.ka-match-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ka-space-3);
+  min-height: 52px;
+  padding: var(--ka-space-2) var(--ka-space-4);
+  border-radius: calc(var(--ka-radius-m) - 2px) calc(var(--ka-radius-m) - 2px) 0 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+[data-state='open'] > .ka-match-head {
+  background: var(--ka-primary-soft);
+}
+[data-state='right'] > .ka-match-head {
+  background: var(--ka-success-soft);
+}
+[data-state='wrong'] > .ka-match-head {
+  background: var(--ka-danger-soft);
+}
+
+.ka-match-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ka-space-2);
+  padding: var(--ka-space-3);
+  animation: ka-rise-in var(--ka-motion-duration-base) var(--ka-motion-ease-enter);
+}
+.ka-match-option {
+  display: flex;
+  align-items: center;
+  gap: var(--ka-space-2);
+  max-width: 100%;
+  min-height: 48px;
+  padding: var(--ka-space-2) var(--ka-space-4);
+  border: 2px solid var(--ka-border);
+  border-radius: var(--ka-radius-m);
+  background: var(--ka-surface-solid);
+  box-shadow: var(--ka-shadow-1);
+  cursor: pointer;
+}
+.ka-match-option:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) {
+  .ka-match-option:hover {
+    border-color: var(--ka-primary);
+    background: var(--ka-primary-soft);
+  }
+}
+
+.ka-match-joined {
+  display: flex;
+  align-items: center;
+  gap: var(--ka-space-2);
+  cursor: pointer;
+}
+.ka-match-joined .ka-match-head {
+  min-height: 0;
+  padding-bottom: 0;
+}
+.ka-match-joined .ka-match-answer {
+  padding-top: 2px;
+}
+.ka-match-answer {
+  position: relative;
+  /* Above the other blocks while it travels to its term. */
+  z-index: 1;
+  padding: var(--ka-space-2) var(--ka-space-4) var(--ka-space-3);
+}
+
+/* Editor: the field grows with its text, so long answers stay readable while typing. */
+.ka-match-input {
+  min-height: 44px;
+  resize: vertical;
+  field-sizing: content;
+}

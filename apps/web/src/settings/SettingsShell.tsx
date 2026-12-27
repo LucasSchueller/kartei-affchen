@@ -6,16 +6,19 @@ import { usePageTitle } from '../pageTitle';
 export function SettingsShell({
   title,
   intro,
+  back,
   children,
 }: {
   title: string;
   intro?: string;
+  /** Way back if the page lies deeper than one level below the settings. */
+  back?: ReactNode;
   children: ReactNode;
 }) {
   usePageTitle(title);
   return (
     <section className="flex flex-col gap-5">
-      <BackLink />
+      {back ?? <BackLink />}
       <div className="flex flex-col gap-2">
         <h2 className="text-2xl font-semibold">{title}</h2>
         {intro && <p className="text-secondary">{intro}</p>}

@@ -62,3 +62,22 @@ export {
 } from './oauth-cookie.js';
 export { createSmtpMailer, type MailMessage, type Mailer } from './mail/mailer.js';
 export type { InvitationStatus, InvitationView } from './invitations.js';
+export {
+  CONNECTOR_CLIENTS,
+  CONNECTOR_SCOPES,
+  type ConnectorClient,
+  type ConnectorScope,
+} from './connector/clients.js';
+export {
+  ACCESS_SECONDS,
+  CODE_SECONDS,
+  MAX_GRANTS,
+  REFRESH_GRACE_SECONDS,
+  REFRESH_SECONDS,
+  type AuthorizeParams,
+  type AuthorizeProblem,
+  type ConnectionView,
+  type ConnectorIdentity,
+  type ConnectorService,
+  type TokenResponse,
+} from './connector/service.js';
