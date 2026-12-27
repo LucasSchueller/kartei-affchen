@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   matchType,
@@ -148,27 +156,28 @@ function MatchReviewInner({
     onReveal({ suggested: result?.suggested ?? 'fail', response });
   });
 
+  const termId = useId();
   const box = useRef<HTMLUListElement>(null);
   const free = rights.filter((pair) => !assigned.some(([, r]) => r === pair.id));
 
   /** What the next layout has to do: move the answer, the focus and the view along. */
-  const follow = useRef<{ byKeyboard: boolean; landed?: string; from?: DOMRect } | undefined>(
+  const follow = useRef<{ moveFocus: boolean; landed?: string; from?: DOMRect } | undefined>(
     undefined,
   );
 
-  function choose(rightId: string, byKeyboard: boolean) {
+  function choose(rightId: string, moveFocus: boolean) {
     if (active === undefined) return;
     const from = box.current
       ?.querySelector(`[data-option="${CSS.escape(rightId)}"]`)
       ?.getBoundingClientRect();
-    follow.current = { byKeyboard, landed: active, ...(from ? { from } : {}) };
+    follow.current = { moveFocus, landed: active, ...(from ? { from } : {}) };
     const next = [...assigned, [active, rightId] as const];
     setAssigned(next);
     setActive(nextOpen(fields.pairs, Object.fromEntries(next), active));
   }
   /** Opens a term; an answer it already has goes back to the others. */
-  function open(leftId: string, byKeyboard: boolean) {
-    follow.current = { byKeyboard };
+  function open(leftId: string, moveFocus: boolean) {
+    follow.current = { moveFocus };
     setAssigned(assigned.filter(([l]) => l !== leftId));
     setActive(leftId);
   }
@@ -181,7 +190,7 @@ function MatchReviewInner({
       step.landed &&
       box.current.querySelector<HTMLElement>(`[data-joined="${CSS.escape(step.landed)}"]`);
     if (landed && step.from) flyIn(landed, step.from);
-    if (step.byKeyboard) {
+    if (step.moveFocus) {
       // Once all are assigned the focus rests, so Enter checks the card.
       const option = box.current.querySelector<HTMLElement>('[data-option]');
       if (option) option.focus({ preventScroll: true });
@@ -238,9 +247,9 @@ function MatchReviewInner({
           </p>
           <ul ref={box} aria-label={t(`${base}.left`)} className="flex flex-col gap-3">
             {fields.pairs.map((pair) => {
+              const term = <Markdown source={pair.left} resolveMedia={resolveMedia} />;
               const chosen = fields.pairs.find((p) => p.id === byLeft[pair.id]);
               const isOpen = active === pair.id;
-              const term = <Markdown source={pair.left} resolveMedia={resolveMedia} />;
               return (
                 <li
                   key={pair.id}
@@ -250,14 +259,10 @@ function MatchReviewInner({
                 >
                   {isOpen ? (
                     <>
-                      <div className="ka-match-head">
+                      <div className="ka-match-head" id={termId}>
                         <div className="min-w-0 flex-1">{term}</div>
                       </div>
-                      <div
-                        role="group"
-                        aria-label={t(`${base}.options`, { term: pair.left })}
-                        className="ka-match-options"
-                      >
+                      <div role="group" aria-labelledby={termId} className="ka-match-options">
                         {free.map((option, i) => (
                           <Tappable
                             key={option.id}

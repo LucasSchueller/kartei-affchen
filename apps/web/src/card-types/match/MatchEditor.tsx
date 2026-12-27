@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { MatchFields, MatchPair } from '@kartei/card-types';
@@ -19,6 +19,15 @@ export function MatchEditor({ fields, onChange, issues }: EditorProps<MatchField
   const inputs = () => [
     ...(box.current?.querySelectorAll<HTMLTextAreaElement>('[data-pair-field]') ?? []),
   ];
+
+  // Browsers without `field-sizing` need the height set by hand.
+  useLayoutEffect(() => {
+    if (window.CSS?.supports?.('field-sizing', 'content')) return;
+    for (const input of inputs()) {
+      input.style.height = 'auto';
+      input.style.height = `${input.scrollHeight + 2}px`;
+    }
+  }, [fields.pairs]);
 
   // Enter goes on to the next field, so a list of pairs can be typed in one go. Shift and Enter
   // still breaks the line.

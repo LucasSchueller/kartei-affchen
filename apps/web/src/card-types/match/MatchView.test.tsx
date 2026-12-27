@@ -59,7 +59,7 @@ describe('match review', () => {
     const { user } = await renderReview(matchView, fields);
     const first = screen.getAllByTestId('match-right')[0]!.textContent;
     await user.keyboard('1');
-    expect(screen.getByTestId('match-assigned').textContent).toBe(first!.replace(/^1/, ''));
+    expect(screen.getByTestId('match-assigned').textContent).toBe(first.replace(/^1/, ''));
     expect(answer('')).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(states()).toEqual(['joined', 'joined']);
