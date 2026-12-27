@@ -18,6 +18,7 @@ let alice: { id: string; cookie: string };
 let bob: { id: string; cookie: string };
 
 const mails: Array<{ to: string; subject: string }> = [];
+let mailFails = false;
 
 beforeAll(async () => {
   h = await createHarness({
@@ -25,7 +26,7 @@ beforeAll(async () => {
       enabled: true,
       send: (m) => {
         mails.push({ to: m.to, subject: m.subject });
-        return Promise.resolve();
+        return mailFails ? Promise.reject(new Error('smtp down')) : Promise.resolve();
       },
     },
     configure: (a, { auth, db }) => {
@@ -374,6 +375,20 @@ describe('tokens', () => {
       expect(mails).toHaveLength(1);
     });
     expect(mails[0]).toEqual({ to: 'alice@example.org', subject: 'Claude verbunden' });
+  });
+
+  it('connects even if the notice mail fails', async () => {
+    mails.length = 0;
+    mailFails = true;
+    try {
+      const t = await connect(alice.cookie);
+      await vi.waitFor(() => {
+        expect(mails).toHaveLength(1);
+      });
+      expect((await rawMcp(t.access)).status).toBe(200);
+    } finally {
+      mailFails = false;
+    }
   });
 
   it('ends the connection when a displaced token turns up, so a copy cannot take over', async () => {
