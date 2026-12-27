@@ -470,6 +470,37 @@ describe('export dialog', () => {
     );
   });
 
+  it('says how many notes on marked cards go along and can leave them out', async () => {
+    const store = createMemoryStore();
+    const deck = await store.decks.create({ name: 'Anatomie', parentId: null });
+    const { cards } = await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'Frage', back: 'Antwort', reverse: false },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      [{ ordinal: 1, key: 'fwd' }],
+    );
+    await store.cards.update(cards[0]!.id, { flags: ['marked'], markNote: 'Stimmt das?' });
+    const runExport = vi.fn<ExportRunner>(() =>
+      Promise.resolve({ blob: new Blob(['PK']), counts: COUNTS }),
+    );
+    await openExport(store, runExport);
+    const option = await screen.findByLabelText('1 Notiz zu einer markierten Karte mitgeben');
+    expect(option).toBeChecked();
+    await userEvent.click(screen.getByTestId('export-start'));
+    await waitFor(() => expect(runExport).toHaveBeenCalledTimes(1));
+    expect(runExport.mock.calls[0]?.[0]).toMatchObject({ includeMarkNotes: true });
+    await userEvent.click(option);
+    await userEvent.click(await screen.findByTestId('export-start'));
+    await waitFor(() => expect(runExport).toHaveBeenCalledTimes(2));
+    expect(runExport.mock.calls[1]?.[0]).toMatchObject({ includeMarkNotes: false });
+  });
+
   it('passes the chosen deck and the progress option to the export', async () => {
     const store = createMemoryStore();
     await store.decks.create({ name: 'Anatomie', parentId: null });

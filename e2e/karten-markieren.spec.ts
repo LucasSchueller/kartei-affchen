@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
 import { collectErrors, createDeck, openNewNote } from './helpers.js';
 
 test('mark a card while studying, find it again and study only marked cards', async ({ page }) => {
@@ -19,11 +21,28 @@ test('mark a card while studying, find it again and study only marked cards', as
   await mark.click();
   await expect(mark).toHaveAttribute('aria-pressed', 'true');
 
+  await page.getByRole('button', { name: 'Notiz ergänzen' }).click();
+  await page.getByLabel('Frage oder Fehler zu dieser Karte').fill('Stimmt das noch?');
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await expect(page.getByRole('button', { name: 'Notiz ansehen' })).toBeVisible();
+
   await page.goto('/karten?q=ist:markiert');
   await expect(page.getByTestId('browser-count')).toHaveText('1 Karte');
   await expect(page.getByTestId('browser-list')).toContainText('Frage A');
+  await expect(page.getByTestId('mark-note')).toHaveText('Stimmt das noch?');
 
   await page.goto(`/decks/${deckId}`);
+  await page.getByRole('button', { name: 'Teilen' }).click();
+  await expect(page.getByLabel('1 Notiz zu einer markierten Karte mitgeben')).toBeChecked();
+  const download = page.waitForEvent('download');
+  await page.getByTestId('export-start').click();
+  const files = unzipSync(new Uint8Array(readFileSync(await (await download).path())));
+  const content = JSON.parse(strFromU8(files['content.json']!)) as { feedback: unknown[] };
+  expect(content.feedback).toEqual([
+    expect.objectContaining({ cardKey: 'fwd', text: 'Stimmt das noch?' }),
+  ]);
+  await page.getByRole('button', { name: 'Schließen' }).click();
+
   await page.getByRole('link', { name: '1 markierte Karte lernen' }).click();
   await expect(page.getByTestId('study-card')).toContainText('Frage A');
   await expect(page.getByTestId('study-progress')).toContainText('Karte 1 von 1');

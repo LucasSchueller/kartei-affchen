@@ -5,6 +5,7 @@ import {
   buildDeckTree,
   descendantIds,
   isMarked,
+  markNoteOf,
   type Card,
   type Deck,
   type Id,
@@ -30,6 +31,7 @@ import { useLive } from '../store/useLive';
 import { BulkActions, type Unit } from './BulkActions';
 import { setMarked, type ActionResult } from './actions';
 import { MarkButton } from './MarkButton';
+import { MarkNote } from './MarkNote';
 import { cached, deckPaths, summaries, texts } from './rows';
 import type { BrowserSearch } from './search';
 import { usePageTitle } from '../pageTitle';
@@ -445,6 +447,9 @@ export function BrowserPage() {
                         ),
                       )}
                     </span>
+                    {isMarked(card) && (
+                      <MarkNote cardId={card.id} note={markNoteOf(card)} showText />
+                    )}
                   </div>
                   <MarkButton
                     marked={isMarked(card)}

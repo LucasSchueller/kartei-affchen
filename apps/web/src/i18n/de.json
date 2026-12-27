@@ -1781,6 +1781,10 @@
     "scopeDeck": "Ein Stapel",
     "deck": "Stapel",
     "deckHint": "Unterstapel, Einstellungen und die passenden Glossar-Einträge kommen mit.",
+    "withMarkNotes_one": "{{count}} Notiz zu einer markierten Karte mitgeben",
+    "withMarkNotes_other": "{{count}} Notizen zu markierten Karten mitgeben",
+    "withMarkNotesHint": "Wer die Datei bekommt, kann deine Fragen und gefundenen Fehler lesen.",
+    "withoutMarkNotesHint": "Deine Notizen bleiben bei dir.",
     "withProgress": "Mit Lernstand",
     "withProgressHint": "Der Lernstand der Karten wird mitgegeben. Gut für ein eigenes zweites Gerät.",
     "withoutProgressHint": "Nur Inhalte. Die Person, die das Paket bekommt, fängt neu an.",
@@ -2168,7 +2172,15 @@
     "marked": "Markiert",
     "study_one": "{{count}} markierte Karte lernen",
     "study_other": "{{count}} markierte Karten lernen",
-    "failed": "Die Markierung konnte nicht gespeichert werden. Bitte noch einmal versuchen."
+    "failed": "Die Markierung konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+    "note": {
+      "add": "Notiz ergänzen",
+      "show": "Notiz ansehen",
+      "edit": "Notiz bearbeiten",
+      "label": "Frage oder Fehler zu dieser Karte",
+      "done": "Fertig",
+      "failed": "Die Notiz konnte nicht gespeichert werden. Bitte noch einmal versuchen."
+    }
   },
   "browser": {
     "open": "Alle Karten",

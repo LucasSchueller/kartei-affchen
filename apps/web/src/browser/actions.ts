@@ -162,6 +162,18 @@ export const setMarked = (store: KarteiStore, cardIds: readonly Id[], marked: bo
     return 'done';
   });
 
+/** Saves the note on the mark of a card; an empty text removes it. */
+export const setMarkNote = (store: KarteiStore, cardId: Id, text: string) =>
+  each([cardId], async (id) => {
+    const card = await store.cards.get(id);
+    if (!card) return 'skipped';
+    const markNote = text.trim();
+    if ((card.markNote ?? '') === markNote) return 'unchanged';
+    // Empty instead of removed: sync merges the field like any other value.
+    await store.cards.update(id, { markNote });
+    return 'done';
+  });
+
 /**
  * Puts cards back to new. Writes a 'reset' log (not only the schedule), because sync recomputes
  * the schedule from the logs.

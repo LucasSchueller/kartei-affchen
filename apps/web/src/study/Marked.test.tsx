@@ -69,6 +69,34 @@ describe('marking cards while studying', () => {
     expect(await flagsOf(a.id)).toEqual([]);
   });
 
+  it('keeps a note on the mark, also when the next card comes before "Fertig"', async () => {
+    const user = userEvent.setup();
+    const { deck, a } = await setup();
+    await renderAt(`/study/${deck.id}`);
+    await screen.findByText('Frage A');
+    expect(screen.queryByRole('button', { name: 'Notiz ergänzen' })).toBeNull();
+    await user.keyboard('m');
+    await user.click(await screen.findByRole('button', { name: 'Notiz ergänzen' }));
+    // letters are text here, not shortcuts
+    await user.type(screen.getByLabelText('Frage oder Fehler zu dieser Karte'), 'Bzms 1');
+    await user.click(screen.getByRole('button', { name: 'Aufdecken' }));
+    await user.click(await screen.findByRole('button', { name: /^Gewusst/ }));
+    await screen.findByText('Frage B');
+    await waitFor(async () => expect((await store.cards.get(a.id))!.markNote).toBe('Bzms 1'));
+    expect(await flagsOf(a.id)).toEqual(['marked']);
+  });
+
+  it('does not give away the note before it is opened', async () => {
+    const user = userEvent.setup();
+    const { deck, a } = await setup();
+    await store.cards.update(a.id, { flags: ['marked'], markNote: 'Antwort A stimmt nicht' });
+    await renderAt(`/study/${deck.id}`);
+    await user.click(await screen.findByRole('button', { name: 'Notiz ansehen' }));
+    expect(screen.getByLabelText('Frage oder Fehler zu dieser Karte')).toHaveValue(
+      'Antwort A stimmt nicht',
+    );
+  });
+
   it('studies only the marked cards of the deck, started from the deck page', async () => {
     const user = userEvent.setup();
     const { deck, b } = await setup();

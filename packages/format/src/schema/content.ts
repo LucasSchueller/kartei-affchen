@@ -140,6 +140,16 @@ export const PackageDayPlanSchema = z.looseObject({
   ...stamps,
 });
 
+/** Question or finding of a learner on one card, written by the app's export (ADR 0030). */
+export const PackageFeedbackSchema = z.looseObject({
+  noteId: PackageIdSchema,
+  cardId: z.uuid(),
+  /** Which card of the note, e.g. `fwd` or `c2`. */
+  cardKey: z.string().optional(),
+  text: z.string().min(1),
+});
+export type PackageFeedback = z.infer<typeof PackageFeedbackSchema>;
+
 /** `content.json`. */
 export const ContentSchema = z.looseObject({
   sources: z.array(PackageSourceSchema).default([]),
@@ -152,6 +162,8 @@ export const ContentSchema = z.looseObject({
   links: z.array(PackageLinkRecordSchema).default([]),
   exams: z.array(PackageExamSchema).default([]),
   dayPlans: z.array(PackageDayPlanSchema).default([]),
+  /** For whoever maintains the deck. The import ignores it. */
+  feedback: z.array(PackageFeedbackSchema).optional(),
   /** Backups only: `UserSettings` without `updatedAt`. */
   settings: UserSettingsSchema.omit({ updatedAt: true }).partial().optional(),
 });

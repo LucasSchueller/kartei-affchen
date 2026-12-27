@@ -54,6 +54,7 @@ export interface BundleCard {
   suspended?: boolean;
   buriedUntil?: IsoDateTime;
   flags?: string[];
+  markNote?: string;
   createdAt?: IsoDateTime;
   updatedAt?: IsoDateTime;
   /**

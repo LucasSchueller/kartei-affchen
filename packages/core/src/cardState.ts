@@ -28,3 +28,8 @@ export function withMark(flags: readonly string[] | undefined, marked: boolean):
   if (!marked) return now.filter((flag) => !isMark(flag));
   return now.some(isMark) ? [...now] : [...now, MARKED_FLAG];
 }
+
+/** Note on the mark, `undefined` without one. A removed mark hides its note but keeps it. */
+export function markNoteOf(card: Pick<Card, 'flags' | 'markNote'>): string | undefined {
+  return (isMarked(card) && card.markNote?.trim()) || undefined;
+}

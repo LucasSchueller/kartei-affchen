@@ -91,7 +91,7 @@ Unter `/zu-zweit/<deckId>`, Einstieg im Auswahlmenü der Lernansicht. Eine Perso
 
 ## Karten markieren
 
-Das Fähnchen oben in der Lernansicht (Taste M) und an jeder Zeile im Kartenbrowser markiert eine einzelne Karte (`card.flags`, Wert `marked`, ADR 0030). Fähnchen aus Anki gelten ebenfalls als Markierung. Wiederfinden: Kartenbrowser mit Status „Markiert“ oder `ist:markiert`. Lernen: auf der Stapelseite „… markierte Karten lernen“ oder im Auswahlmenü der Lernansicht „Nur markierte“, jeweils mit Unterstapeln und auch, wenn nichts fällig ist. Markieren ändert den Lernstand nicht und hat mit „zu prüfen“ nichts zu tun.
+Das Fähnchen oben in der Lernansicht (Taste M) und an jeder Zeile im Kartenbrowser markiert eine einzelne Karte (`card.flags`, Wert `marked`, ADR 0030). Fähnchen aus Anki gelten ebenfalls als Markierung. Wiederfinden: Kartenbrowser mit Status „Markiert“ oder `ist:markiert`. Lernen: auf der Stapelseite „… markierte Karten lernen“ oder im Auswahlmenü der Lernansicht „Nur markierte“, jeweils mit Unterstapeln und auch, wenn nichts fällig ist. An einer markierten Karte lässt sich eine Frage oder ein gefundener Fehler notieren („Notiz ergänzen“, `card.markNote`). Beim Teilen eines Lernpakets gehen diese Notizen auf Wunsch mit, damit sie in den Stapel eingearbeitet werden können. Markieren ändert den Lernstand nicht und hat mit „zu prüfen“ nichts zu tun.
 
 ## Neue Version einer Quelle
 

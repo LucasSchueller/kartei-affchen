@@ -30,6 +30,7 @@ import type { RevealDetail } from '../card-types/types';
 import { CardStage } from './CardStage';
 import { ScratchPad } from './ScratchPad';
 import { MarkToggle } from './MarkToggle';
+import { RunningMarkNote } from './RunningMarkNote';
 import { MARKED_LIST } from './marked';
 import { CardMenu, LeechHint } from './CardMenu';
 import { SessionDone } from './SessionDone';
@@ -803,6 +804,7 @@ function SessionView({
             streak={streak.current}
             onSetAside={setAside}
           />
+          <RunningMarkNote key={`note:${entryKey(state.entry)}`} cardId={state.entry.card.id} />
           <div className="relative">
             <ActiveSession
               key={entryKey(state.entry)}
