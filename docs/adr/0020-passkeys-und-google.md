@@ -14,7 +14,7 @@ Offen sind: Wie trägt eine Registrierung mit Google die Einladung über die Uml
 
 ### 1 · Abhängigkeiten und Konfiguration
 
-- `@better-auth/passkey` in genau der Version von `better-auth` (`1.7.29`) in `packages/auth`, `@simplewebauthn/browser` (kommt mit) nur im Web-Chunk der Kontoseiten.
+- `@better-auth/passkey` in genau der Version von `better-auth` (bei Einführung `1.7.29`) in `packages/auth`, `@simplewebauthn/browser` (kommt mit) nur im Web-Chunk der Kontoseiten.
 - Passkey-Optionen: `rpID` = Host von `BASE_URL` (live `kartei.amoplex.de`), `rpName` = „Kartei-Äffchen“, `origin` = `BASE_URL`. `authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }`, damit Anmelden ohne Adresse (auffindbare Zugangsdaten) geht.
 - Google nur, wenn `GOOGLE_CLIENT_ID` und `GOOGLE_CLIENT_SECRET` (auch `_FILE`) beide gesetzt sind. Fehlt eins, startet der Server ohne Google und schreibt eine Info ins Log, kein Fehler. `prompt: 'select_account'`, Bereiche nur `openid email profile`.
 - `GET /api/auth/meta` meldet zusätzlich `{ google: boolean, passkeys: true }`. Die Oberfläche zeigt den Google-Knopf nur bei `google: true`.

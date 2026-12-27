@@ -3,7 +3,12 @@ import { and, eq, lt, ne, or, sql } from 'drizzle-orm';
 import { dbErrorCode, isDbUnavailable, schema, type Db, type Tx } from '@kartei/db';
 import type { Logger } from '@kartei/log';
 import { CLIENT_IP_HEADER, FRESH_SECONDS, createBetterAuth } from './better-auth.js';
-import { createAppLoginStore, isChallenge, signedSessionCookie } from './app-login.js';
+import {
+  APP_LOGIN_PAGE,
+  createAppLoginStore,
+  isChallenge,
+  signedSessionCookie,
+} from './app-login.js';
 import { createBaHandler } from './ba-handler.js';
 import { deriveKey } from './crypto.js';
 import {
@@ -240,9 +245,13 @@ export interface AuthService {
     input: { challenge: string; fresh: boolean },
     meta: RequestMeta,
   ): Promise<AuthResult<{ code: string }>>;
-  /** Redeems the code; replaces the session the app already has (same account only). */
+  /**
+   * Redeems the code; replaces the session the app already has. `account` is the id of the account
+   * the app expects (confirming a change): another one is refused, also when the app's own session
+   * ended in the meantime.
+   */
   appLogin(
-    input: { code: string; verifier: string },
+    input: { code: string; verifier: string; account?: string | undefined },
     meta: RequestMeta,
   ): Promise<AuthResult<AuthUser>>;
   /** Confirms the password again: ends the current session and starts a fresh one (new cookie). */
@@ -822,6 +831,9 @@ export function createAuth(o: AuthOptions): AuthService {
           if (!(await isFresh(me.sessionId))) return fail(403, 'REAUTH_REQUIRED');
           intent = { mode: 'link', userId: me.user.id, exp };
           setCookie = me.setCookie;
+        } else if (returnTo.startsWith(`${APP_LOGIN_PAGE}?`)) {
+          // The challenge of the waiting app is in the address: a second try needs it.
+          errorPath = returnTo;
         }
         // The flow cookie travels with the state cookie Better Auth sets.
         const headers = toHeaders(input.mode === 'link' ? meta : { ...meta, cookie: null });
@@ -990,7 +1002,10 @@ export function createAuth(o: AuthOptions): AuthService {
         const source = await appLogins.redeem(input.code, input.verifier);
         if (!source) return fail(410, 'token_invalid');
         const current = await currentSession(meta);
-        if (current && current.user.id !== source.userId) return fail(409, 'account_mismatch');
+        const expected = input.account ?? current?.user.id ?? source.userId;
+        if (expected !== source.userId || (current && current.user.id !== source.userId)) {
+          return fail(409, 'account_mismatch');
+        }
         const ctx = await auth.$context;
         const session = await ctx.internalAdapter.createSession(source.userId, false, {
           ipAddress: meta.clientIp,
@@ -1006,7 +1021,11 @@ export function createAuth(o: AuthOptions): AuthService {
           })
           .from(schema.authUser)
           .where(eq(schema.authUser.id, source.userId));
-        if (!row) return fail(410, 'token_invalid');
+        // Signed out everywhere while this ran: the new session must not outlive that.
+        if (!row || !(await appLogins.stillOpen(source.sessionId))) {
+          await db.delete(schema.authSession).where(eq(schema.authSession.id, session.id));
+          return fail(410, 'token_invalid');
+        }
         if (current) {
           await db.delete(schema.authSession).where(eq(schema.authSession.id, current.sessionId));
         }

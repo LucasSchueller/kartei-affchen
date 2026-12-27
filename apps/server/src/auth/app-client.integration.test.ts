@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHarness, PASSWORD, type Harness } from './harness.testing.js';
 
 const APP = 'https://localhost';
@@ -193,6 +193,45 @@ describe('account sessions of the packaged app (ADR 0028)', () => {
         renewed.session,
       );
       expect([mixed.status, mixed.json['error']]).toEqual([409, 'account_mismatch']);
+
+      // Same without a session of the app: it ended while the browser was in front.
+      const fourth = pkce();
+      const swapped = await call('POST', '/api/auth/app/session', null, {
+        code: await codeFor(other.cookie, fourth.challenge),
+        verifier: fourth.verifier,
+        account: id,
+      });
+      expect([swapped.status, swapped.json['error']]).toEqual([409, 'account_mismatch']);
+      expect(swapped.session).toBeNull();
+    });
+
+    it('leaves no session behind when everything is signed out while the code is redeemed', async () => {
+      const { id, cookie } = await h.newAccount('race@example.org');
+      const { verifier, challenge } = pkce();
+      const code = await codeFor(cookie, challenge);
+      const signOut = await h.owner.pool.connect();
+      try {
+        await signOut.query('BEGIN');
+        await signOut.query('DELETE FROM auth_session WHERE user_id = $1', [id]);
+        const pending = redeem(code, verifier);
+        // The app's session is there and the request waits for the sign-out.
+        await vi.waitFor(async () => {
+          const { rows } = await h.owner.pool.query(
+            "SELECT 1 FROM auth_session WHERE user_id = $1 AND user_agent LIKE '%Android%'",
+            [id],
+          );
+          expect(rows).toHaveLength(1);
+        });
+        await signOut.query('COMMIT');
+        expect((await pending).status).toBe(410);
+      } finally {
+        await signOut.query('ROLLBACK'); // no effect after the commit, frees the rows otherwise
+        signOut.release();
+      }
+      const { rows } = await h.owner.pool.query('SELECT 1 FROM auth_session WHERE user_id = $1', [
+        id,
+      ]);
+      expect(rows).toHaveLength(0);
     });
   });
 });
