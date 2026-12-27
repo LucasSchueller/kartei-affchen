@@ -123,11 +123,21 @@ describe('personal bests', () => {
     const r = rewards(
       [
         before(log({ at: '2026-03-09T10:00:00.000Z', rating: 1 }), '2025-03-09T10:00:00.000Z'),
-        before(log({ at: '2026-03-10T09:00:00.000Z' }), '2026-02-08T10:00:00.000Z'),
+        before(log({ cardId: 2, at: '2026-03-10T09:00:00.000Z' }), '2026-02-08T10:00:00.000Z'),
       ],
       CTX,
     );
     expect(best(r, 'memory').value).toBe(29);
+  });
+
+  it('starts again with practice that did not count for FSRS', () => {
+    const last = '2026-01-01T10:00:00.000Z';
+    const practice = log({ at: '2026-03-07T10:00:00.000Z', rating: 1, counted: false });
+    const r = rewards(
+      [before(practice, last), before(log({ at: '2026-03-10T10:00:00.000Z' }), last)],
+      CTX,
+    );
+    expect(best(r, 'memory').value).toBe(3);
   });
 
   it('cheers beaten bests, but neither first values nor the best day', () => {

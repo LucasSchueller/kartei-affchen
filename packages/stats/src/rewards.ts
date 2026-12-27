@@ -52,7 +52,8 @@ export interface Badge {
 
 /**
  * Personal bests. `memory` is the longest time after which a card was still known, `nut` the most
- * misses in a row before a card was known after all. None of them can get smaller.
+ * misses in a row before a card was known after all. Later answers never
+ * lower them; only answers synced in from another device can.
  */
 export const RECORD_IDS = ['run', 'memory', 'nut', 'day'] as const;
 export type RecordId = (typeof RECORD_IDS)[number];
@@ -132,6 +133,7 @@ export function rewards(logs: readonly ReviewLog[], ctx: StatsContext): Rewards 
   let previousDay: string | undefined;
   let knownToday = 0;
   const missesInRow = new Map<Id, number>();
+  const lastSeen = new Map<Id, number>();
   const best: Record<RecordId, PersonalBest> = {
     run: { id: 'run', value: 0, day: null },
     memory: { id: 'memory', value: 0, day: null },
@@ -154,6 +156,13 @@ export function rewards(logs: readonly ReviewLog[], ctx: StatsContext): Rewards 
       previousDay = day;
     }
     const cardId = log.cardId.toLowerCase();
+    const at = Date.parse(log.at);
+    // Answers that do not count for FSRS leave `lastReview` alone, but the card was seen.
+    const seen = Math.max(
+      lastSeen.get(cardId) ?? 0,
+      Date.parse(log.fsrsBefore.lastReview ?? '') || 0,
+    );
+    lastSeen.set(cardId, at);
     if (log.rating > 1) {
       bananas += 1;
       if (day === today) bananasToday += 1;
@@ -163,8 +172,7 @@ export function rewards(logs: readonly ReviewLog[], ctx: StatsContext): Rewards 
       raise('day', knownToday, day);
       raise('nut', missesInRow.get(cardId) ?? 0, day);
       missesInRow.delete(cardId);
-      const last = log.fsrsBefore.lastReview;
-      if (last) raise('memory', Math.floor((Date.parse(log.at) - Date.parse(last)) / DAY_MS), day);
+      if (seen > 0) raise('memory', Math.floor((at - seen) / DAY_MS), day);
       if (missed.has(cardId)) recovered.add(cardId);
     } else {
       run = 0;

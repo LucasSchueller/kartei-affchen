@@ -2577,7 +2577,7 @@
     },
     "records": {
       "title": "Deine Rekorde",
-      "hint": "Nur für dich. Sie bleiben stehen, egal was kommt.",
+      "hint": "Nur für dich, ganz ohne Vergleich.",
       "empty": "Kommt mit der Zeit von allein",
       "new": "Neuer Rekord",
       "reached": "am {{date}}",

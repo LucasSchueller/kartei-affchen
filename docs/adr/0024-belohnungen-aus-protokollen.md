@@ -36,5 +36,7 @@ Auftrag Lucas: weitere Sprüche und Animationen, Highscores und Kleinigkeiten be
 
 - **Rekorde sind nur eigene Bestwerte**, ohne Vergleich mit anderen und ohne Anzeige, wie viel noch fehlt: längste Serie an einem Tag, längste Zeit, nach der eine Karte noch gewusst wurde, meiste Fehlversuche vor dem Knacken einer Karte und meiste Bananen an einem Tag.
 - **Gemeldet wird ein Rekord erst am Sitzungsende**, ab einem Mindestwert (`RECORD_CHEER_FROM`) und nur, wenn ein früherer Wert übertroffen wurde. Der beste Tag wird nie gemeldet, damit niemand für die Zahl zu lange lernt. Er steht nur in der Sammlung.
+- **Die längste Erinnerung** zählt ab der letzten Antwort auf die Karte, auch wenn diese nur zum Üben war und nicht für FSRS zählte. Bei Karten aus Anki beginnt sie mit der letzten Wiederholung dort. Die Antwort selbst ist hier gegeben, der Bestwert also echt.
+- Treffen später Antworten eines zweiten Geräts ein, können sie eine Serie teilen. Ein Rekord kann dadurch kleiner werden.
 - „Härteste Nuss“ würdigt Karten, die lange nicht saßen. Ehrliches „Nochmal“ ist damit auch ein Weg zu einem Rekord.
 - **Kleidungsstücke hängen allein am Level** und brauchen keine eigene Speicherung. Nur die Auswahl liegt auf dem Gerät.
