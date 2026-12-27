@@ -135,6 +135,16 @@ export function replay(s: Session): SessionState {
     }
   };
 
+  /** Takes cards out of the session for good. */
+  const drop = (ids: readonly Id[]): void => {
+    const gone = new Set(ids);
+    for (const id of gone) if (inSession(id)) removed.add(id);
+    queue = queue.filter((id) => !gone.has(id));
+    retry = retry.filter((id) => !gone.has(id));
+    retryStep = retryStep.filter((id) => !gone.has(id));
+    waiting = waiting.filter((w) => !gone.has(w.cardId));
+  };
+
   for (const e of s.events) {
     if (ended) break;
     if (e.type !== 'end') now = Math.max(now, Date.parse(e.at));
@@ -151,15 +161,12 @@ export function replay(s: Session): SessionState {
         queue.splice(Math.min(1, queue.length), 0, first.cardId);
         break;
       }
-      case 'remove': {
-        const gone = new Set(e.cardIds);
-        for (const id of gone) if (inSession(id)) removed.add(id);
-        queue = queue.filter((id) => !gone.has(id));
-        retry = retry.filter((id) => !gone.has(id));
-        retryStep = retryStep.filter((id) => !gone.has(id));
-        waiting = waiting.filter((w) => !gone.has(w.cardId));
+      case 'remove':
+        drop(e.cardIds);
         break;
-      }
+      case 'setAside':
+        drop([e.cardId]);
+        break;
       case 'dismiss': {
         if (!inSession(e.cardId)) break;
         dismissed.add(e.cardId);
@@ -172,6 +179,7 @@ export function replay(s: Session): SessionState {
       case 'rate': {
         if (queue[0] !== e.cardId) break; // invalid events are ignored in the fold; dispatch rejects them
         queue = queue.slice(1);
+        if (e.buried) drop(e.buried.cardIds.filter((id) => id !== e.cardId));
         const n = (attempts[e.cardId] ?? 0) + 1;
         attempts[e.cardId] = n;
         rated += 1;
@@ -323,21 +331,28 @@ export function dispatch(s: Session, e: SessionEvent): Session {
   return { ...s, events: [...s.events, e] };
 }
 
+export type UndoTarget = Extract<SessionEvent, { type: 'rate' | 'setAside' }>;
+
 /**
- * Drops the last `rate` and every later `tick`, `pull` and `end` (ADR 0008 sections 1 and 3,
- * ADR 0013); `remove` and `dismiss` stay.
- * Returns null when nothing was rated.
+ * Drops the last `rate` or `setAside` and every later `tick`, `pull` and `end` (ADR 0008
+ * sections 1 and 3, ADR 0013); `remove` and `dismiss` stay.
+ * Returns null when there is nothing to take back.
  */
-export function undo(s: Session): { session: Session; target: { cardId: Id; logId: Id } } | null {
+export function undo(
+  s: Session,
+): { session: Session; target: { cardId: Id; logId?: Id }; event: UndoTarget } | null {
   let idx = -1;
   for (let i = s.events.length - 1; i >= 0; i--) {
-    if (s.events[i]?.type === 'rate') {
+    const type = s.events[i]?.type;
+    if (type === 'rate' || type === 'setAside') {
       idx = i;
       break;
     }
   }
   if (idx < 0) return null;
-  const target = s.events[idx] as Extract<SessionEvent, { type: 'rate' }>;
+  const event = s.events[idx] as UndoTarget;
   const events = s.events.filter((e, i) => i < idx || (i > idx && !isTimeEvent(e)));
-  return { session: { ...s, events }, target: { cardId: target.cardId, logId: target.logId } };
+  const target =
+    event.type === 'rate' ? { cardId: event.cardId, logId: event.logId } : { cardId: event.cardId };
+  return { session: { ...s, events }, target, event };
 }

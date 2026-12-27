@@ -50,14 +50,21 @@ export function createSyncLock(env: LockEnv = {}): SyncLock {
       return null; // a damaged lease counts as free
     }
   };
-  const write = (): void =>
-    storage?.setItem(LEASE_KEY, JSON.stringify({ tab, until: now() + LEASE_MS }));
+  /** False if the storage refuses (full, private mode); syncing matters more than the lease. */
+  const write = (): boolean => {
+    try {
+      storage?.setItem(LEASE_KEY, JSON.stringify({ tab, until: now() + LEASE_MS }));
+      return true;
+    } catch {
+      return false;
+    }
+  };
   return async (fn) => {
     // Without any storage there is nothing to coordinate with: the engine alone serializes.
     if (!storage) return fn();
     const held = read();
     if (held && held.tab !== tab && held.until > now()) return 'busy';
-    write();
+    if (!write()) return fn();
     const renew = globalThis.setInterval(write, RENEW_MS);
     try {
       return await fn();

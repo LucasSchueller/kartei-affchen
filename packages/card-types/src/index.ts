@@ -4,6 +4,10 @@ import { clozeType } from './cloze/definition.js';
 import { explainType } from './explain/definition.js';
 import { freeTextType } from './free-text/definition.js';
 import { imageOcclusionType } from './image-occlusion/definition.js';
+import { matchType } from './match/definition.js';
+import { mnemonicType } from './mnemonic/definition.js';
+import { sequenceType } from './sequence/definition.js';
+import { tableType } from './table/definition.js';
 import type { CardRef, CardSpec, CardTypeDefinition } from './types.js';
 
 export * from './types.js';
@@ -29,6 +33,36 @@ export {
   type KeywordMatch,
 } from './free-text/definition.js';
 export * from './image-occlusion/index.js';
+export {
+  sequenceFieldsSchema,
+  sequenceStepSchema,
+  type SequenceFields,
+  type SequenceStep,
+} from './sequence/schema.js';
+export { orderSteps, sequenceType, wrongPositions } from './sequence/definition.js';
+export {
+  tableFieldsSchema,
+  tableRowSchema,
+  type TableFields,
+  type TableRow,
+} from './table/schema.js';
+export { tableTargetRow, tableType } from './table/definition.js';
+
+export {
+  mnemonicFieldsSchema,
+  mnemonicLetterSchema,
+  type MnemonicFields,
+  type MnemonicLetter,
+} from './mnemonic/schema.js';
+export { mnemonicType } from './mnemonic/definition.js';
+
+export {
+  matchFieldsSchema,
+  matchPairSchema,
+  type MatchFields,
+  type MatchPair,
+} from './match/schema.js';
+export { matchType, orderRights, wrongPairs, type MatchAssignment } from './match/definition.js';
 
 export const packageName = '@kartei/card-types';
 
@@ -72,7 +106,18 @@ export function generateCardsChecked<F>(def: CardTypeDefinition<F>, fields: F): 
 
 /** All built-in card types, in display order. */
 export function builtinCardTypes(): readonly CardTypeDefinition<unknown>[] {
-  return [basicType, choiceType, freeTextType, explainType, imageOcclusionType, clozeType];
+  return [
+    basicType,
+    choiceType,
+    freeTextType,
+    explainType,
+    imageOcclusionType,
+    clozeType,
+    sequenceType,
+    tableType,
+    mnemonicType,
+    matchType,
+  ];
 }
 
 /** True if this app version can edit the note (its type version is not newer than the definition). */

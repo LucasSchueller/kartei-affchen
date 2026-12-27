@@ -3,6 +3,7 @@ import { Hono, type Context } from 'hono';
 import { matchedRoutes } from 'hono/route';
 import { buildHealthReport, type CheckDatabase } from './health.js';
 import { clientIpMiddleware, type ProxyVariables, type RemoteAddressGetter } from './proxy.js';
+import { httpFailure } from './errors.js';
 import { redactDbError, silentLogger } from './logging.js';
 import { MEDIA_CSRF_CONTENT_TYPES } from './media/routes.js';
 import { requestIdMiddleware, type RequestIdVariables } from './request-id.js';
@@ -132,7 +133,9 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       route: routeLabel(c),
       err: redactDbError(err),
     });
-    return c.json({ error: 'internal_error', requestId: reqId ?? null }, 500);
+    const failure = httpFailure(err);
+    if (failure.retryAfter !== undefined) c.header('Retry-After', String(failure.retryAfter));
+    return c.json({ error: failure.error, requestId: reqId ?? null }, failure.status);
   });
 
   return app;

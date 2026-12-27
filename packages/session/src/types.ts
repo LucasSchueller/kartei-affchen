@@ -58,6 +58,24 @@ export type SessionEvent =
        * (ADR 0019 section 3). Part of the rating, so undo withdraws them with it.
        */
       addCardIds?: readonly Id[];
+      /**
+       * Related cards of the same note that are buried with this rating (`buryRelated`). They
+       * leave the session; undo brings them back.
+       */
+      buried?: { until: IsoDateTime; cardIds: readonly Id[] };
+    }
+  /**
+   * The user suspended or buried the card: it leaves the session without a rating. Undo takes it
+   * back (card state and session).
+   */
+  | {
+      type: 'setAside';
+      cardId: Id;
+      at: IsoDateTime;
+      action: 'suspend' | 'bury';
+      /** `bury` only: the value written to the card, and the one it replaced. */
+      until?: IsoDateTime;
+      previousBuriedUntil?: IsoDateTime;
     }
   /** Card is done for today: leaves queue, round and wait list, still counts as progress. */
   | { type: 'dismiss'; cardId: Id; at: IsoDateTime }

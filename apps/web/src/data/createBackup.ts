@@ -2,6 +2,16 @@ import type { ExportProgress } from '@kartei/format';
 import type { KarteiStore } from '@kartei/core';
 import { backupFileName, shareOrDownload, type ShareEnv, type ShareOutcome } from './backup';
 import type { ExportRunner } from './client';
+import { logActionError } from '../errors/logAction';
+
+/** The file already left the app: a date that cannot be stored must not make it look failed. */
+export async function rememberBackup(store: KarteiStore): Promise<void> {
+  try {
+    await store.settings.setLastBackupAt(new Date().toISOString());
+  } catch (e) {
+    logActionError('backup', e);
+  }
+}
 
 /**
  * Writes a full backup and hands it over (share sheet or download); records `lastBackupAt` once
@@ -23,7 +33,7 @@ export async function createBackup(opts: {
   const name = backupFileName();
   const outcome = await shareOrDownload(blob, name, opts.shareEnv);
   if (outcome === 'shared' || outcome === 'downloaded') {
-    await opts.store.settings.setLastBackupAt(new Date().toISOString());
+    await rememberBackup(opts.store);
   }
   return { outcome, blob, name };
 }

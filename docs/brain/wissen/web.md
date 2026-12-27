@@ -8,3 +8,9 @@
 * **Worker und `document`:** Vite löst auch für Worker die Bedingung `browser` auf. `decode-named-character-reference` (über micromark, `@kartei/content`, `@kartei/card-types`, `@kartei/format`) legt in der Browser-Fassung beim Import ein DOM-Element an, im Worker bricht das mit `document is not defined` ab. Das Plugin `kartei-worker-safe-entities` in `apps/web/vite.config.ts` (`worker.plugins`, `enforce: 'pre'`) biegt den Import nur in Worker-Bundles auf die Tabellen-Fassung `index.js` um. Jeder neue Worker, der Kartentypen oder Inhalte lädt (Import-Worker F11), profitiert davon. Prüfen: im gebauten `dist/assets/*.worker-*.js` darf kein `document.` vorkommen.
 * **Literal-Test und Rückgabetypen:** `Promise<void>` als Rückgabetyp einer Funktion im Komponentenrumpf kann mit einem vorangehenden `useRef<…>(null)` als sichtbarer Text gemeldet werden. Rückgabetyp dort weglassen.
 * **Teilen der Sicherung auf iOS:** Die Datei trägt den eigenen MIME-Typ `application/vnd.kartei-affchen.lernpaket+zip`. Lehnt `navigator.canShare` sie ab, fällt `shareOrDownload` auf den Download zurück (Safari legt sie dann unter Downloads in „Dateien“ ab). Auf einem echten iPad noch nicht geprüft, beim Pilot nachsehen.
+
+## Notizen ändern und Textprüfung (2026-12-25)
+
+* `notes.update` gleicht die Karten mit den übergebenen Schlüsseln ab. Fehlt ein Schlüssel, wird die Karte gelöscht. Sammelaktionen überspringen deshalb Notizen mit unbekanntem oder neuerem Typ.
+* Der Test `no-hardcoded-text` schlägt in `.tsx` auch bei Generics und `>` in Konstanten an. Logik gehört in `.ts`.
+* Ein Kartentyp mit eigener Ansicht zeigt Text kurz bevor die Sitzung als aufgedeckt gilt. Browsertests warten auf die Bewertungstaste, bevor sie eine Ziffer drücken.

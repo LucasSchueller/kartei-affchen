@@ -151,6 +151,12 @@ describe('runImport', () => {
     );
   });
 
+  it('still reports success when only the report cannot be kept', async () => {
+    store.settings.setLastImportReport = () => Promise.reject(new Error('full'));
+    const result = await runImport(colpkg(), 'sammlung.colpkg', OPTIONS, env());
+    expect(result.report.notes.created).toBeGreaterThan(0);
+  });
+
   it('puts the roots below "Anki-Import" when asked', async () => {
     await runImport(colpkg(), 'sammlung.colpkg', { ...OPTIONS, underParentDeck: true }, env());
     const snap = await snapshot();

@@ -14,6 +14,7 @@ import { collectMediaIds } from '@kartei/card-types';
 import type { RevealDetail } from '../card-types/types';
 import { GlossaryLayer } from '../glossary/GlossaryLayer';
 import type { ResolvedCard } from './resolveCard';
+import { ReviewNeeded } from './ReviewNeeded';
 import { LinksBox } from '../links/LinksBox';
 import { NoteRefPreview } from '../links/NoteRefPreview';
 
@@ -108,7 +109,7 @@ function CardStageBody({
   }
   const { Review, fields, ref, faces } = resolved;
   return (
-    <NoteRefPreview className="flex flex-col gap-6">
+    <NoteRefPreview className="ka-reading flex flex-col gap-6">
       {Review ? (
         <div className="flex flex-col gap-4" data-testid="study-card">
           <Review
@@ -127,6 +128,7 @@ function CardStageBody({
       {!Review && faces && (
         <TextFacesReview faces={faces} revealed={revealed} resolveMedia={resolveMedia} />
       )}
+      {revealed && <ReviewNeeded cardId={entry.card.id} />}
       {revealed && <AfterReveal note={entry.note} />}
       {revealed && <LinksBox noteId={entry.note.id} />}
     </NoteRefPreview>

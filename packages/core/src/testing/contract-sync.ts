@@ -432,7 +432,10 @@ export function describeSyncContract(
       const rev = p.marks.find((m) => m.id === id)!.rev;
       await sync().ensureQueued([{ t: 'decks', id }]);
       expect((await sync().pending(100)).marks.find((m) => m.id === id)!.rev).toBe(rev);
-      await sync().ensureQueued([{ t: 'decks', id: newId() }]);
+      await sync().ensureQueued([
+        { t: 'decks', id: newId() },
+        { t: 'reviewLogs', id: newId() },
+      ]);
       expect(await sync().outboxSize()).toBe(1);
     });
 

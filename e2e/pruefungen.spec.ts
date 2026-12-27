@@ -28,6 +28,7 @@ test('create an exam in 7 days, see the readiness and start the exam session (no
   const dialog = page.getByRole('dialog', { name: 'Neue Prüfung' });
   await dialog.getByLabel('Name', { exact: true }).fill('Klausur Pharma');
   await dialog.getByRole('button', { name: 'Prüfung in 7 Tagen' }).click();
+  await dialog.getByText('Weitere Einstellungen').click();
   await expect(dialog.getByRole('checkbox', { name: /Kurzfrist-Modus/ })).toBeChecked();
   await dialog.getByRole('checkbox', { name: 'Pharmakologie' }).click();
   await dialog.getByRole('button', { name: 'Speichern' }).click();

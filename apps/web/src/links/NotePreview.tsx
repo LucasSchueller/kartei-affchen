@@ -105,7 +105,7 @@ export function NotePreview({ noteId, onClose }: { noteId: Id; onClose: () => vo
         {loaded?.kind === 'noCards' && <p role="status">{t('links.preview.noCards')}</p>}
         {loaded?.kind === 'unsupported' && <p role="status">{t('links.preview.unsupported')}</p>}
         {html && (
-          <div className="flex flex-col gap-3">
+          <div className="ka-reading flex flex-col gap-3">
             <section aria-label={t('links.preview.front')} data-testid="note-preview-front">
               <Html html={html.front} />
             </section>

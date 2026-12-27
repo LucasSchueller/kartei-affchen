@@ -9,7 +9,7 @@ import {
 } from '@kartei/scheduler';
 import { buildQueue, settingsOf } from '@kartei/session';
 import { buildDeckTree, descendantIds, type Id } from '@kartei/core';
-import { learnedSecondsOn, type PlanningContext } from './context';
+import { learnedSecondsOn, planningCards, type PlanningContext } from './context';
 
 export interface TodayBudget {
   /** Minutes for today; null = no limit. */
@@ -75,7 +75,7 @@ export interface Prework {
 
 /** Prework for the next days with a tight budget (ADR 0019 section 5); null when not needed. */
 export function preworkFor(c: PlanningContext): Prework | null {
-  const learning = c.study.cards.filter((card) => !card.suspended && card.schedule.state !== 0);
+  const learning = planningCards(c).filter((card) => card.schedule.state !== 0);
   const dueDay = (card: Card): string => studyDay(card.schedule.due, c.day);
   const suggestion = preworkSuggestion({
     today: c.today,

@@ -117,115 +117,118 @@ export function LinksEditor({ noteId, value, onChange }: LinksEditorProps) {
           ))}
         </ul>
       )}
-      <div className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1">
-          {t('links.editor.targetType')}
-          <select
-            value={type}
-            onChange={(e) => setType(e.target.value as TargetType)}
-            className={input}
-          >
-            <option value="note">{t('links.editor.typeNote')}</option>
-            <option value="deck">{t('links.editor.typeDeck')}</option>
-            <option value="tag">{t('links.editor.typeTag')}</option>
-          </select>
-        </label>
-        {type === 'note' && (
-          <div className="flex flex-col gap-2">
+      <details>
+        <summary className="ka-link cursor-pointer">{t('links.editor.new')}</summary>
+        <div className="mt-3 flex flex-col gap-3">
+          <label className="flex flex-col gap-1">
+            {t('links.editor.targetType')}
+            <select
+              value={type}
+              onChange={(e) => setType(e.target.value as TargetType)}
+              className={input}
+            >
+              <option value="note">{t('links.editor.typeNote')}</option>
+              <option value="deck">{t('links.editor.typeDeck')}</option>
+              <option value="tag">{t('links.editor.typeTag')}</option>
+            </select>
+          </label>
+          {type === 'note' && (
+            <div className="flex flex-col gap-2">
+              <label className="flex flex-col gap-1">
+                {t('links.editor.search')}
+                <input
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setPicked(null);
+                  }}
+                  onKeyDown={noSubmit}
+                  placeholder={t('links.editor.searchHint')}
+                  className={input}
+                />
+              </label>
+              {picked ? (
+                <p role="status" className="text-secondary">
+                  {t('links.editor.chosen', { title: picked.title })}
+                </p>
+              ) : query.trim() !== '' && results.length === 0 ? (
+                <p role="status" className="text-secondary">
+                  {t('links.editor.noResults')}
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {results.map((r) => (
+                    <li key={r.id}>
+                      <button
+                        type="button"
+                        aria-label={t('links.editor.pick', { title: r.title })}
+                        onClick={() => setPicked({ id: r.id, title: r.title })}
+                        className="ka-card flex w-full flex-col p-2 text-left"
+                      >
+                        <span className="font-medium">{r.title}</span>
+                        <span className="text-sm text-muted">{r.deck}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {type === 'deck' && (
             <label className="flex flex-col gap-1">
-              {t('links.editor.search')}
+              {t('links.editor.deck')}
+              <select value={deckId} onChange={(e) => setDeckId(e.target.value)} className={input}>
+                <option value="">{t('links.editor.deckPlaceholder')}</option>
+                {(data?.decks ?? []).map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {type === 'tag' && (
+            <label className="flex flex-col gap-1">
+              {t('links.editor.tag')}
               <input
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPicked(null);
-                }}
+                value={tag}
+                onChange={(e) => setTag(e.target.value)}
                 onKeyDown={noSubmit}
-                placeholder={t('links.editor.searchHint')}
                 className={input}
               />
             </label>
-            {picked ? (
-              <p role="status" className="text-secondary">
-                {t('links.editor.chosen', { title: picked.title })}
-              </p>
-            ) : query.trim() !== '' && results.length === 0 ? (
-              <p role="status" className="text-secondary">
-                {t('links.editor.noResults')}
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {results.map((r) => (
-                  <li key={r.id}>
-                    <button
-                      type="button"
-                      aria-label={t('links.editor.pick', { title: r.title })}
-                      onClick={() => setPicked({ id: r.id, title: r.title })}
-                      className="ka-card flex w-full flex-col p-2 text-left"
-                    >
-                      <span className="font-medium">{r.title}</span>
-                      <span className="text-sm text-muted">{r.deck}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-        {type === 'deck' && (
+          )}
           <label className="flex flex-col gap-1">
-            {t('links.editor.deck')}
-            <select value={deckId} onChange={(e) => setDeckId(e.target.value)} className={input}>
-              <option value="">{t('links.editor.deckPlaceholder')}</option>
-              {(data?.decks ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
+            {t('links.editor.kind')}
+            <select value={kind} onChange={(e) => setKind(e.target.value)} className={input}>
+              {kinds.map((k) => (
+                <option key={k.key} value={k.key}>
+                  {k.label}
                 </option>
               ))}
             </select>
           </label>
-        )}
-        {type === 'tag' && (
           <label className="flex flex-col gap-1">
-            {t('links.editor.tag')}
+            {t('links.editor.note')}
             <input
-              value={tag}
-              onChange={(e) => setTag(e.target.value)}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
               onKeyDown={noSubmit}
               className={input}
             />
           </label>
-        )}
-        <label className="flex flex-col gap-1">
-          {t('links.editor.kind')}
-          <select value={kind} onChange={(e) => setKind(e.target.value)} className={input}>
-            {kinds.map((k) => (
-              <option key={k.key} value={k.key}>
-                {k.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          {t('links.editor.note')}
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={noSubmit}
-            className={input}
-          />
-        </label>
-        <div>
-          <button
-            type="button"
-            disabled={!target}
-            onClick={add}
-            className="ka-btn ka-btn--secondary"
-          >
-            {t('links.editor.add')}
-          </button>
+          <div>
+            <button
+              type="button"
+              disabled={!target}
+              onClick={add}
+              className="ka-btn ka-btn--secondary"
+            >
+              {t('links.editor.add')}
+            </button>
+          </div>
         </div>
-      </div>
+      </details>
     </fieldset>
   );
 }

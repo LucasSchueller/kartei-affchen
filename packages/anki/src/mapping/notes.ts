@@ -10,7 +10,7 @@ import { htmlToMarkdown, type HtmlDropped } from '@kartei/content';
 import type { BundleCard, BundleLog, BundleNote } from '@kartei/format';
 import type { AnkiCard, AnkiNote, AnkiNotetype, AnkiRevlogEntry } from '../types.js';
 import { conditionOnlyFields, type NotetypeClass } from './classify.js';
-import { noteExternalId, noteIdFor, templateExternalId } from './ids.js';
+import { noteExternalId, noteIdFor, splitOriginOf, templateExternalId } from './ids.js';
 import { mapRevlog, type RevlogStats } from './revlog.js';
 import { renderTemplate, templateRefs } from './template.js';
 import { ioFallback } from './io-common.js';
@@ -256,7 +256,9 @@ export function bundleNote(
   nowMs: number,
 ): BundleNote {
   const createdAt = createdAtOf(note, nowMs);
+  const partOf = splitOriginOf(t.externalId);
   return {
+    ...(partOf !== undefined ? { partOf } : {}),
     update: 'ifSourceChanged',
     note: {
       id: t.noteId,
@@ -298,10 +300,24 @@ async function mapBasic(
   const noteId = noteIdFor(externalId);
   const front = await ctx.converter.convert(note.fields[cls.front] ?? '');
   const back = await ctx.converter.convert(note.fields[cls.back] ?? '');
+  // Further answer fields (e.g. images) are part of the answer in Anki: append them to the back.
+  const answerParts = [back];
+  for (const ord of cls.answerExtras ?? []) {
+    answerParts.push(await ctx.converter.convert(note.fields[ord] ?? ''));
+  }
+  const backMarkdown = answerParts
+    .map((p) => p.markdown)
+    .filter((md) => md !== '')
+    .join('\n\n');
   const reverse = cls.reverseTemplate && cards.some((c) => c.ord === 1);
-  const fields = parseFields(basicType, { front: front.markdown, back: back.markdown, reverse }, 1);
+  const fields = parseFields(basicType, { front: front.markdown, back: backMarkdown, reverse }, 1);
   const specs = generateCardsChecked(basicType, fields);
-  const extra = await extraOf(nt, note, new Set([cls.front, cls.back]), ctx);
+  const extra = await extraOf(
+    nt,
+    note,
+    new Set([cls.front, cls.back, ...(cls.answerExtras ?? [])]),
+    ctx,
+  );
   const deckId = noteDeck(cards, ctx);
   const cl = cardsAndLogs(
     noteId,
@@ -314,7 +330,7 @@ async function mapBasic(
   ctx.stats.notes.basic++;
   return [
     bundleNote({ noteId, externalId, deckId }, note, 'basic', fields, note.tags, extra.extra,
-      [...front.media, ...back.media, ...extra.media], cl, nowMs),
+      [...front.media, ...answerParts.flatMap((p) => p.media), ...extra.media], cl, nowMs),
   ]; // prettier-ignore
 }
 

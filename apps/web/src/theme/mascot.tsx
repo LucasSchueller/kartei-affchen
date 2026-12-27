@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Aeffchen, readMascotEnabled, writeMascotEnabled, type AeffchenProps } from '@kartei/ui';
+import { SwitchRow } from '../settings/rows';
 
 const CHANGE_EVENT = 'kartei:mascot-change';
 
@@ -54,14 +55,12 @@ export function MascotToggle() {
   const { t } = useTranslation();
   const [enabled, setEnabled] = useMascotEnabled();
   return (
-    <label className="flex items-center gap-2 text-secondary">
-      <input
-        type="checkbox"
-        checked={enabled}
-        onChange={(e) => setEnabled(e.target.checked)}
-        className="size-5 accent-[var(--ka-primary)]"
-      />
-      <span className="sr-only">{t('mascot.show')}</span>
-    </label>
+    <SwitchRow
+      icon="smile"
+      title={t('mascot.show')}
+      hint={t('mascot.hint')}
+      checked={enabled}
+      onChange={setEnabled}
+    />
   );
 }

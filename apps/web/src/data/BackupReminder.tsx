@@ -28,7 +28,7 @@ export function BackupReminder() {
       data-testid="backup-reminder"
     >
       <span className="text-sm">{t('backup.reminder.text')}</span>
-      <Link to="/daten" className="ka-btn ka-btn--secondary ka-btn--compact">
+      <Link to="/einstellungen/sicherung" className="ka-btn ka-btn--secondary ka-btn--compact">
         {t('backup.reminder.action')}
       </Link>
     </div>

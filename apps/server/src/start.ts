@@ -57,7 +57,9 @@ export async function startServer(
       : { connectTimeoutMs: options.migrationConnectTimeoutMs }),
   });
 
-  const { pool, db } = createDb(config.databaseUrl);
+  const { pool, db } = createDb(config.databaseUrl, undefined, (code) => {
+    log.warn('database.connection_lost', { code: code ?? null });
+  });
   // Accounts need the explicit switch and the complete configuration (ADR 0012, stage 1).
   const authConfig = config.accountsEnabled ? config.auth : null;
   const auth: AuthService | null =
@@ -103,6 +105,7 @@ export async function startServer(
           db,
           mediaDir: config.mediaDir,
           ...mediaLimits(config.mediaMaxFileMb, config.mediaQuotaMb),
+          log: log.child({ scope: 'media' }),
         }),
       );
     },

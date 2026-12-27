@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { BackLink } from '../settings/BackLink';
 import { renderMarkdown } from '@kartei/content';
-import { Icon } from '@kartei/ui';
-import type { LegalPage as LegalKey } from '../account/api';
+import { isOutage, type LegalPage as LegalKey } from '../account/api';
 import { useAccountContext } from '../account/useAccount';
 
 /** Texts fetched in this session; the page keeps showing them when the network drops. */
@@ -36,7 +35,7 @@ export function LegalPage({ page }: { page: LegalKey }) {
       if (result.ok) {
         cache.set(page, result.data.markdown);
         setLoaded({ status: 'done', markdown: result.data.markdown });
-      } else if (result.kind === 'network') {
+      } else if (result.kind === 'network' || isOutage(result)) {
         // Keep an already shown text; otherwise tell calmly that it cannot be loaded now.
         setLoaded((prev) => (prev.status === 'done' ? prev : { status: 'offline' }));
       } else {
@@ -58,10 +57,7 @@ export function LegalPage({ page }: { page: LegalKey }) {
 
   return (
     <section className="flex flex-col gap-5">
-      <Link to="/einstellungen" className="ka-link inline-flex items-center gap-1 no-underline">
-        <Icon name="left" size={18} />
-        {t('legal.back')}
-      </Link>
+      <BackLink />
       <h2 className="text-2xl font-semibold">{t(`legal.${page}`)}</h2>
       {loaded.status === 'loading' && <p role="status">{t('legal.loading')}</p>}
       {loaded.status === 'offline' && <p className="ka-notice">{t('legal.offline')}</p>}

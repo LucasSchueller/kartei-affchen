@@ -2,8 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Dialog, Icon } from '@kartei/ui';
-import type { KarteiStore, Source } from '@kartei/core';
+import type { Id, KarteiStore, Source } from '@kartei/core';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { logActionError } from '../errors/logAction';
+import { useAction } from '../errors/useAction';
+import { Disclosure } from '../settings/Disclosure';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import {
@@ -17,6 +20,8 @@ import {
   type SourceFormValues,
 } from './form';
 import { sourceTitle } from './inline';
+import { cardsCiting, reviewQuery, versionChanged } from './review';
+import { setReviewNeeded } from '../browser/actions';
 
 const FIELDS: readonly {
   name: keyof SourceFormValues;
@@ -27,10 +32,11 @@ const FIELDS: readonly {
   { name: 'title', wide: true },
   { name: 'edition' },
   { name: 'year', mode: 'numeric' },
-  { name: 'pageOffset', mode: 'numeric' },
-  { name: 'version' },
-  { name: 'license', wide: true },
+  { name: 'version', wide: true },
 ];
+
+/** Rarely needed; they wait behind a collapsed row. */
+const MORE_FIELDS: typeof FIELDS = [{ name: 'pageOffset', mode: 'numeric' }, { name: 'license' }];
 
 interface FormProps {
   initial: SourceFormValues;
@@ -40,27 +46,63 @@ interface FormProps {
   onCancel: () => void;
 }
 
+function SourceFields({
+  fields,
+  values,
+  errors,
+  onChange,
+}: {
+  fields: typeof FIELDS;
+  values: SourceFormValues;
+  errors: SourceFormErrors;
+  onChange: (values: SourceFormValues) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {fields.map(({ name, mode, wide }) => {
+        const error = (errors as Partial<Record<string, string>>)[name as SourceFormField];
+        const hintId = `source-${name}-hint`;
+        return (
+          <div key={name} className={`flex flex-col gap-1${wide ? ' sm:col-span-2' : ''}`}>
+            <label className="flex flex-col gap-1">
+              {t(`sources.fields.${name}`)}
+              <input
+                value={values[name]}
+                onChange={(e) => onChange({ ...values, [name]: e.target.value })}
+                className="ka-input"
+                {...(mode ? { inputMode: mode } : {})}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? hintId : undefined}
+              />
+            </label>
+            {error && (
+              <span id={hintId} role="alert" className="text-sm text-danger">
+                {t(`sources.errors.${error}`)}
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function SourceForm({ initial, others, onSubmit, onCancel }: FormProps) {
   const { t } = useTranslation();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<SourceFormErrors>({});
-  const [failed, setFailed] = useState(false);
+  const { error, runOnce, busy } = useAction('sources');
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setFailed(false);
     const parsed = parseSourceForm(values, others);
     if (!parsed.ok) {
       setErrors(parsed.errors);
       return;
     }
     setErrors({});
-    try {
-      await onSubmit(parsed.value);
-    } catch (err) {
-      logActionError('sources', err);
-      setFailed(true);
-    }
+    await runOnce(() => onSubmit(parsed.value));
   }
 
   return (
@@ -70,43 +112,33 @@ function SourceForm({ initial, others, onSubmit, onCancel }: FormProps) {
       className="ka-card flex flex-col gap-3 p-4"
       aria-label={t('sources.formLabel')}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        {FIELDS.map(({ name, mode, wide }) => {
-          const error = (errors as Partial<Record<string, string>>)[name as SourceFormField];
-          const hintId = `source-${name}-hint`;
-          return (
-            <div key={name} className={`flex flex-col gap-1${wide ? ' sm:col-span-2' : ''}`}>
-              <label className="flex flex-col gap-1">
-                {t(`sources.fields.${name}`)}
-                <input
-                  value={values[name]}
-                  onChange={(e) => setValues({ ...values, [name]: e.target.value })}
-                  className="ka-input"
-                  {...(mode ? { inputMode: mode } : {})}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? hintId : undefined}
-                />
-              </label>
-              {error && (
-                <span id={hintId} role="alert" className="text-sm text-danger">
-                  {t(`sources.errors.${error}`)}
-                </span>
-              )}
-            </div>
-          );
-        })}
+      <SourceFields fields={FIELDS} values={values} errors={errors} onChange={setValues} />
+      <div className="rounded-[var(--ka-radius-m)] border border-line-subtle">
+        <Disclosure
+          icon="sliders"
+          title={t('sources.more')}
+          summary={
+            MORE_FIELDS.filter((f) => values[f.name] !== '')
+              .map((f) =>
+                t('sources.moreValue', {
+                  field: t(`sources.fields.${f.name}`),
+                  value: values[f.name],
+                }),
+              )
+              .join(' · ') || t('sources.moreSummary')
+          }
+          openFor={MORE_FIELDS.some((f) => f.name in errors) && errors}
+        >
+          <SourceFields fields={MORE_FIELDS} values={values} errors={errors} onChange={setValues} />
+        </Disclosure>
       </div>
-      {failed && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('sources.saveError')}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <button type="submit" className="ka-btn ka-btn--primary">
-          {t('common.save')}
-        </button>
+      <ActionErrorNotice error={error} lead={t('sources.saveError')} />
+      <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
           {t('common.cancel')}
+        </button>
+        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
+          {t('common.save')}
         </button>
       </div>
     </form>
@@ -126,31 +158,41 @@ type Mode = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; source: Sour
 export function SourcesPage() {
   const { t } = useTranslation();
   const store = useStore();
-  const sources = useLive((s) => s.sources.list(), []);
+  const sources = useLive((s) => s.sources.list(), [], { critical: true });
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [deleting, setDeleting] = useState<{ source: Source; notes: number } | null>(null);
-  const [error, setError] = useState(false);
+  const [marking, setMarking] = useState<{ source: Source; cardIds: Id[] } | null>(null);
+  const [marked, setMarked] = useState<number | null>(null);
+  const [markFailed, setMarkFailed] = useState(false);
+  const { error, run } = useAction('sources');
 
   const list = sources.status === 'ready' ? sources.value : [];
 
   async function askDelete(source: Source) {
-    setError(false);
+    await run(async () => setDeleting({ source, notes: await countCiting(store, source.id) }));
+  }
+
+  /** After a new version: offer to mark the citing cards. The source is already saved. */
+  async function askReview(source: Source) {
     try {
-      setDeleting({ source, notes: await countCiting(store, source.id) });
+      const cardIds = await cardsCiting(store, source.id);
+      if (cardIds.length > 0) setMarking({ source, cardIds });
     } catch (err) {
       logActionError('sources', err);
-      setError(true);
+      setMarkFailed(true);
     }
+  }
+
+  async function confirmMark(cardIds: Id[]) {
+    setMarking(null);
+    const result = await setReviewNeeded(store, cardIds, true);
+    if (result.error !== undefined) setMarkFailed(true);
+    else setMarked(result.total - result.skipped);
   }
 
   async function confirmDelete(source: Source) {
     setDeleting(null);
-    try {
-      await store.sources.softDelete(source.id);
-    } catch (err) {
-      logActionError('sources', err);
-      setError(true);
-    }
+    await run(() => store.sources.softDelete(source.id));
   }
 
   const editedId = mode.kind === 'edit' ? mode.source.id : undefined;
@@ -158,14 +200,20 @@ export function SourcesPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/einstellungen" className="ka-link">
-        {t('sources.back')}
+      <Link to="/decks" className="ka-link">
+        {t('common.back')}
       </Link>
       <h2 className="text-2xl font-semibold">{t('sources.title')}</h2>
       <p className="text-secondary">{t('sources.intro')}</p>
-      {error && (
+      <ActionErrorNotice error={error} lead={t('sources.saveError')} />
+      {markFailed && (
         <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('sources.saveError')}
+          {t('sources.review.failed')}
+        </p>
+      )}
+      {marked !== null && (
+        <p role="status" className="ka-notice">
+          {t('sources.review.done', { count: marked })}
         </p>
       )}
       {mode.kind === 'idle' && (
@@ -188,7 +236,7 @@ export function SourcesPage() {
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
             await store.sources.create(value);
-            setMode({ kind: 'idle' });
+            setMode((m) => (m === mode ? { kind: 'idle' } : m));
           }}
         />
       )}
@@ -199,8 +247,14 @@ export function SourcesPage() {
           others={others}
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
-            await store.sources.update(mode.source.id, sourcePatch(value));
-            setMode({ kind: 'idle' });
+            const before = mode.source;
+            setMarked(null);
+            setMarkFailed(false);
+            await store.sources.update(before.id, sourcePatch(value));
+            setMode((m) => (m === mode ? { kind: 'idle' } : m));
+            if (versionChanged(before.version, value.version)) {
+              await askReview({ ...before, short: value.short });
+            }
           }}
         />
       )}
@@ -216,6 +270,9 @@ export function SourcesPage() {
                 <span className="text-sm text-muted">
                   {[sourceTitle(s), s.year].filter((x) => x !== '' && x !== undefined).join(' · ')}
                 </span>
+                <Link to="/karten" search={{ q: reviewQuery(s.short) }} className="ka-link text-sm">
+                  {t('sources.review.show', { short: s.short })}
+                </Link>
               </span>
               <button
                 type="button"
@@ -236,6 +293,34 @@ export function SourcesPage() {
             </li>
           ))}
         </ul>
+      )}
+      {marking && (
+        <Dialog role="alertdialog" labelledBy="source-review-title" className="max-w-none">
+          <h3 id="source-review-title" className="text-lg font-semibold">
+            {t('sources.review.title', {
+              count: marking.cardIds.length,
+              short: marking.source.short,
+            })}
+          </h3>
+          <p>{t('sources.review.body')}</p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setMarking(null)}
+              className="ka-btn ka-btn--secondary"
+            >
+              {t('sources.review.no')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmMark(marking.cardIds)}
+              className="ka-btn ka-btn--primary"
+            >
+              {t('sources.review.yes')}
+            </button>
+          </div>
+        </Dialog>
       )}
       {deleting && (
         <Dialog role="alertdialog" labelledBy="source-delete-title" className="max-w-none">

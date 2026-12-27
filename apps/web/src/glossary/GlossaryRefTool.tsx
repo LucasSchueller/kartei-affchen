@@ -36,7 +36,7 @@ function Picker({
     <div
       role="group"
       aria-label={t('glossary.refTool.title')}
-      className="ka-card flex flex-col gap-2 p-3"
+      className="ka-card ka-toolbar__wide flex flex-col gap-2 p-3"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -133,19 +133,18 @@ export function GlossaryRefTool({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <div>
-        <button
-          ref={button}
-          type="button"
-          aria-expanded={open}
-          onClick={() => (open ? setOpen(false) : openPicker())}
-          className="ka-btn ka-btn--secondary"
-        >
-          <Icon name="bookOpen" size={16} />
-          {t('glossary.refTool.button')}
-        </button>
-      </div>
+    <>
+      <button
+        ref={button}
+        type="button"
+        aria-label={t('glossary.refTool.button')}
+        aria-expanded={open}
+        onClick={() => (open ? setOpen(false) : openPicker())}
+        className="ka-tool"
+      >
+        <Icon name="bookOpen" size={20} />
+        {t('glossary.refTool.short')}
+      </button>
       {open && (
         <Picker
           onPick={pick}
@@ -155,6 +154,6 @@ export function GlossaryRefTool({
           }}
         />
       )}
-    </div>
+    </>
   );
 }

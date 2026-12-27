@@ -43,7 +43,7 @@ export function createMemoryTransport(
       try {
         return Promise.resolve(server.push(r));
       } catch (e) {
-        if (e instanceof SyncServerError) throw new SyncTransportError(e.code, e.status);
+        if (e instanceof SyncServerError) throw new SyncTransportError(e.code, e.status, e.code);
         throw e;
       }
     },

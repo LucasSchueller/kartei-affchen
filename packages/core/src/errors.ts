@@ -5,6 +5,8 @@ export type ErrorCode =
   | 'validation'
   | 'storage_quota'
   | 'storage_unavailable'
+  /** The browser dropped the connection or the transaction; trying again usually works. */
+  | 'storage_interrupted'
   | 'version_change'
   | 'blocked'
   | 'conflict'

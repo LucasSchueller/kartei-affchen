@@ -14,6 +14,7 @@ import type {
 } from '@kartei/core';
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import { CURRENT_VERSION } from './migrate.js';
+import { glossaryCollector, withInheritedSettings } from './share.js';
 
 /** MIME type of a `.lernpaket` file (ADR 0016 section 1). */
 export const LERNPAKET_MIME = 'application/vnd.kartei-affchen.lernpaket+zip';
@@ -21,7 +22,7 @@ export const LERNPAKET_MIME = 'application/vnd.kartei-affchen.lernpaket+zip';
 /** Logs per `progress/logs-NNNN.jsonl` file (ADR 0016 section 1). */
 export const LOGS_PER_FILE = 5000;
 
-/** What the export reads: the export path, media blobs and (for backups) the user settings. */
+/** What the export reads: the export path, media blobs, user settings and the learning extras. */
 export type ExportStore = Pick<
   KarteiStore,
   | 'exportReader'
@@ -58,7 +59,10 @@ export interface ExportOptions {
    * cards of live notes and all their logs (ADR 0016 section 6). `share`: the chosen decks.
    */
   kind: 'share' | 'backup';
-  /** Share only: these decks with all their sub-decks; missing = all decks. */
+  /**
+   * Share only: these decks with all their sub-decks, the settings they inherit and the glossary
+   * entries their cards use; missing = all decks with the whole glossary.
+   */
   deckIds?: readonly Id[];
   /** Share only: include cards and logs. A backup always includes them. */
   includeProgress: boolean;
@@ -213,15 +217,34 @@ export async function* exportLernpaket(
   const text = (f: ZipDeflate, s: string, final = false): void => f.push(encoder.encode(s), final);
 
   // Small lists (ADR 0016 section 7): decks, presets, sources, media.
-  const decks = parentsFirst(selectDecks(await r.listDecks(), backup ? undefined : o.deckIds));
-  const deckIds = new Set(decks.map((d) => d.id));
+  const decksAll = await r.listDecks();
+  const selected = parentsFirst(selectDecks(decksAll, backup ? undefined : o.deckIds));
+  const deckIds = new Set(selected.map((d) => d.id));
   const presetsAll = (await r.listPresets()).filter((p) => p.deletedAt === null);
+  const liveDecks = new Map(decksAll.filter((d) => d.deletedAt === null).map((d) => [d.id, d]));
+  const livePresets = new Map(presetsAll.map((p) => [p.id, p]));
+  const user = await store.settings.getUser();
+  // A backup keeps decks verbatim, it also restores the default preset.
+  const decks = backup
+    ? selected
+    : withInheritedSettings(selected, liveDecks, livePresets, user.defaultPresetId);
   const sourcesAll = (await r.listSources()).filter((s) => s.deletedAt === null);
   const mediaAll = (await r.listMedia()).filter((m) => m.deletedAt === null);
-  // Glossary and links go into every export, exams and day plans only into backups (ADR 0019
-  // section 9). Only live records: the repositories do not list soft-deleted ones.
-  const glossaries = await store.glossaries.list();
-  const glossaryEntries = await store.glossaryEntries.list();
+  // Glossary and links go into every export, chosen decks only take the entries their cards use;
+  // exams and day plans go only into backups (ADR 0019 section 9). Only live records: the
+  // repositories do not list soft-deleted ones.
+  let glossaries = await store.glossaries.list();
+  let glossaryEntries = await store.glossaryEntries.list();
+  const usedEntries =
+    backup || o.deckIds === undefined
+      ? null
+      : glossaryCollector({
+          entries: glossaryEntries,
+          glossaryIds: new Set(glossaries.map((g) => g.id)),
+          decks: liveDecks,
+          presets: livePresets,
+          defaultPresetId: user.defaultPresetId,
+        });
   const linksAll = await store.links.list();
   abort();
 
@@ -239,11 +262,18 @@ export async function* exportLernpaket(
       wanted.add(n.id);
       noteMedia(typeById.get(n.type), n, mediaRefs);
       for (const s of n.sources) sourceRefs.add(s.sourceId);
+      usedEntries?.add(n);
     }
     if (page.length < pageSize) break;
   }
   const links = linksAll.filter((l) => wanted.has(l.fromNoteId));
+  if (usedEntries) {
+    glossaryEntries = glossaryEntries.filter((e) => usedEntries.ids.has(e.id));
+    const used = new Set(glossaryEntries.map((e) => e.glossaryId));
+    glossaries = glossaries.filter((g) => used.has(g.id));
+  }
   for (const e of glossaryEntries) {
+    scanMedia(e.long, mediaRefs);
     if (e.image !== undefined) mediaRefs.add(e.image.toLowerCase());
     for (const s of e.sources) sourceRefs.add(s.sourceId);
   }
@@ -310,7 +340,7 @@ export async function* exportLernpaket(
   if (backup) {
     tail['exams'] = await store.exams.list();
     tail['dayPlans'] = await store.dayPlans.list();
-    const settings: Partial<UserSettings> = { ...(await store.settings.getUser()) };
+    const settings: Partial<UserSettings> = { ...user };
     delete settings.updatedAt;
     tail['settings'] = settings;
   }

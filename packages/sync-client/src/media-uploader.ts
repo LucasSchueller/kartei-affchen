@@ -115,6 +115,12 @@ class Transient extends Error {}
 /** The server says the session belongs to another account than this client expects. */
 class AccountChanged extends Error {}
 
+/** `Upload-Offset` of an answer, `null` if missing or unreadable (`Number(null)` would be 0). */
+const offsetOf = (res: Response): number | null => {
+  const raw = res.headers.get('Upload-Offset');
+  return raw !== null && /^\d{1,15}$/.test(raw) ? Number(raw) : null;
+};
+
 const b64 = (s: string): string => btoa(s);
 
 export async function errorCode(res: Response): Promise<string | undefined> {
@@ -140,10 +146,17 @@ export function createMediaUploader(
   const url = (p: string): string => `${o.baseUrl}${p}`;
   let lastFullReconcile: number | undefined;
 
-  const send = async (input: string, init: RequestInit): Promise<Response> => {
+  const send = async (
+    input: string,
+    init: RequestInit,
+    signal: AbortSignal | undefined,
+  ): Promise<Response> => {
     let res: Response;
     try {
-      res = await o.fetch(input, withAccountHeader(o.accountId, init));
+      res = await o.fetch(
+        input,
+        withAccountHeader(o.accountId, signal ? { ...init, signal } : init),
+      );
     } catch {
       throw new Transient('network');
     }
@@ -152,17 +165,30 @@ export function createMediaUploader(
     return res;
   };
 
-  async function head(hash: string): Promise<{ offset: number } | 'gone' | 'unauthorized'> {
-    const res = await send(url(`/api/media/uploads/${hash}`), {
-      method: 'HEAD',
-      headers: { 'Tus-Resumable': TUS },
-    });
+  async function head(
+    hash: string,
+    signal: AbortSignal | undefined,
+  ): Promise<{ offset: number } | 'gone' | 'unauthorized'> {
+    const res = await send(
+      url(`/api/media/uploads/${hash}`),
+      { method: 'HEAD', headers: { 'Tus-Resumable': TUS } },
+      signal,
+    );
     if (res.status === 401) return 'unauthorized';
     if (res.status === 404) return 'gone';
-    const offset = Number(res.headers.get('Upload-Offset'));
-    if (!res.ok || !Number.isInteger(offset)) throw new Transient(`head ${res.status}`);
+    const offset = offsetOf(res);
+    if (!res.ok || offset === null) throw new Transient(`head ${res.status}`);
     return { offset };
   }
+
+  /** A blob the device cannot read right now must not stop the images after it. */
+  const readSlice = (blob: SliceableBlob, start: number, end: number): Promise<ArrayBuffer> =>
+    blob
+      .slice(start, end)
+      .arrayBuffer()
+      .catch(() => {
+        throw new Transient('blob_unreadable');
+      });
 
   async function transfer(
     hash: string,
@@ -175,18 +201,22 @@ export function createMediaUploader(
       if (signal?.aborted) return { kind: 'stop', reason: 'aborted' };
       try {
         if (!created) {
-          const res = await send(url('/api/media/uploads'), {
-            method: 'POST',
-            headers: {
-              'Tus-Resumable': TUS,
-              'Upload-Length': String(blob.size),
-              'Upload-Metadata': `hash ${b64(hash)},type ${b64(blob.type)}`,
+          const res = await send(
+            url('/api/media/uploads'),
+            {
+              method: 'POST',
+              headers: {
+                'Tus-Resumable': TUS,
+                'Upload-Length': String(blob.size),
+                'Upload-Metadata': `hash ${b64(hash)},type ${b64(blob.type)}`,
+              },
             },
-          });
+            signal,
+          );
           if (res.status === 401) return { kind: 'stop', reason: 'unauthorized' };
           if (res.status === 201) {
-            const done = res.headers.get('Upload-Offset');
-            if (done !== null && Number(done) >= blob.size) return { kind: 'done' };
+            const done = offsetOf(res);
+            if (done !== null && done >= blob.size) return { kind: 'done' };
             created = true;
           } else {
             const code = await errorCode(res);
@@ -197,7 +227,7 @@ export function createMediaUploader(
             throw new Transient(code ?? `post ${res.status}`);
           }
         }
-        const h = await head(hash);
+        const h = await head(hash, signal);
         if (h === 'unauthorized') return { kind: 'stop', reason: 'unauthorized' };
         if (h === 'gone') {
           created = false;
@@ -207,19 +237,23 @@ export function createMediaUploader(
         while (offset < blob.size) {
           if (signal?.aborted) return { kind: 'stop', reason: 'aborted' };
           const end = Math.min(offset + chunkSize, blob.size);
-          const body = new Uint8Array(await blob.slice(offset, end).arrayBuffer());
-          const res = await send(url(`/api/media/uploads/${hash}`), {
-            method: 'PATCH',
-            headers: {
-              'Tus-Resumable': TUS,
-              'Upload-Offset': String(offset),
-              'Content-Type': TUS_CONTENT_TYPE,
+          const body = new Uint8Array(await readSlice(blob, offset, end));
+          const res = await send(
+            url(`/api/media/uploads/${hash}`),
+            {
+              method: 'PATCH',
+              headers: {
+                'Tus-Resumable': TUS,
+                'Upload-Offset': String(offset),
+                'Content-Type': TUS_CONTENT_TYPE,
+              },
+              body,
             },
-            body,
-          });
+            signal,
+          );
           if (res.status === 204) {
-            const next = Number(res.headers.get('Upload-Offset'));
-            if (!Number.isInteger(next) || next <= offset) throw new Transient('bad_offset');
+            const next = offsetOf(res);
+            if (next === null || next <= offset) throw new Transient('bad_offset');
             offset = next;
             continue;
           }
@@ -258,14 +292,24 @@ export function createMediaUploader(
 
       let missing: Set<string>;
       try {
-        const res = await send(url('/api/media/missing'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ hashes: due.map((d) => d.hash) }),
-        });
+        const res = await send(
+          url('/api/media/missing'),
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hashes: due.map((d) => d.hash) }),
+          },
+          signal,
+        );
         if (res.status === 401) return { ...result, stopped: 'unauthorized' };
         if (!res.ok) throw new Transient(`missing ${res.status}`);
-        missing = new Set(((await res.json()) as { missing: string[] }).missing);
+        // Anything but a list would mark every image as uploaded.
+        const list = await res.json().then(
+          (b: unknown) => (b as { missing?: unknown } | null)?.missing,
+          () => undefined,
+        );
+        if (!Array.isArray(list)) throw new Transient('missing_unreadable');
+        missing = new Set(list as string[]);
       } catch (e) {
         if (e instanceof AccountChanged) return { ...result, stopped: 'unauthorized' };
         if (!(e instanceof Transient)) throw e;
@@ -276,10 +320,12 @@ export function createMediaUploader(
       if (present.length > 0) await o.queue.markDone(present);
       result.skipped = present.length;
 
-      for (const { hash } of due.filter((d) => missing.has(d.hash))) {
-        const blob = await o.queue.open(hash);
+      const todo = due.filter((d) => missing.has(d.hash));
+      for (const [i, { hash }] of todo.entries()) {
+        const blob = await o.queue.open(hash).catch(() => 'unreadable' as const);
         let outcome: Outcome;
         if (blob === undefined) outcome = { kind: 'retry', error: 'blob_missing' };
+        else if (blob === 'unreadable') outcome = { kind: 'retry', error: 'blob_unreadable' };
         else outcome = await transfer(hash, blob, signal);
         switch (outcome.kind) {
           case 'done':
@@ -290,6 +336,11 @@ export function createMediaUploader(
           case 'retry':
             await o.queue.markRetry(hash, nextAttempt(hash), outcome.error);
             result.retryLater += 1;
+            // Without a connection the next image fails the same way; it stays due.
+            if (outcome.error === 'network') {
+              result.retryLater += todo.length - i - 1;
+              return result;
+            }
             break;
           case 'failed':
             await o.queue.markFailed(hash, outcome.error);

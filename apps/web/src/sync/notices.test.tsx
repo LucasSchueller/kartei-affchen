@@ -38,6 +38,8 @@ const view = (over: Partial<SyncStatusView> = {}): SyncStatusView => ({
   pending: 0,
   lastSuccessAt: null,
   lastError: null,
+  lastErrorKind: null,
+  refused: 0,
   failures: 0,
   nextRetryAt: null,
   stuck: 0,

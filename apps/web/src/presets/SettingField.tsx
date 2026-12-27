@@ -1,11 +1,16 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@kartei/ui';
+import { cardTypeRegistry } from '../card-types/registry';
+import { IconTile } from '../settings/rows';
+import { Segments } from '../settings/Segments';
 import { useLive } from '../store/useLive';
 import { TimerField } from './TimerField';
 import {
   TIERS,
   draftText,
   parseDraft,
+  stepped,
   toDraft,
   type Draft,
   type FieldDef,
@@ -62,6 +67,47 @@ function GlossaryChoice({
   );
 }
 
+/** Card types to pick from; a stored type this app does not know stays in the list. */
+function CardTypeChoice({
+  selected,
+  disabled,
+  onChange,
+}: {
+  selected: readonly string[];
+  disabled: boolean;
+  onChange: (next: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const known = cardTypeRegistry.list().map((d) => ({ id: d.id, label: t(d.labelKey) }));
+  const unknown = selected
+    .filter((id) => !known.some((k) => k.id === id))
+    .map((id) => ({ id, label: id }));
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend>{t('presets.filter.cardTypes')}</legend>
+      <div className="grid gap-x-4 sm:grid-cols-2">
+        {[...known, ...unknown].map((type) => (
+          <label key={type.id} className="flex min-h-9 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={selected.includes(type.id)}
+              disabled={disabled}
+              onChange={(e) =>
+                onChange(
+                  e.target.checked
+                    ? [...selected, type.id]
+                    : selected.filter((id) => id !== type.id),
+                )
+              }
+            />
+            {type.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 const inputClass = 'ka-input disabled:bg-primary-soft';
 
 /** One setting: editable draft with validation; valid drafts are committed right away. */
@@ -109,10 +155,17 @@ function PlainSettingField({
   const label = t(`presets.field.${def.key}.label`);
   const hintKey = `presets.field.${def.key}.hint`;
   const hint = i18n.exists(hintKey) ? t(hintKey) : null;
+  // What the chosen option means, right where it is chosen.
+  const optionKey = `presets.optionHint.${def.key}.${draftText(draft)}`;
+  const isChoice = def.kind === 'enum' || def.kind === 'segments';
+  const optionHint = isChoice && i18n.exists(optionKey) ? t(optionKey) : null;
+  const optionId = `${id}-option`;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy =
-    [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined;
+    [optionHint ? optionId : null, hint ? hintId : null, error ? errorId : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
   const aria = {
     'aria-invalid': error !== null,
     ...(describedBy ? { 'aria-describedby': describedBy } : {}),
@@ -128,15 +181,31 @@ function PlainSettingField({
           value={draftText(draft)}
           disabled={disabled}
           onChange={(e) => change(e.target.value)}
-          className={inputClass}
+          className={`${inputClass} w-full`}
           {...aria}
         >
           {(def.options ?? []).map((o) => (
             <option key={o} value={o}>
-              {t(`presets.option.${def.key}.${o}`)}
+              {o === def.recommended
+                ? t('presets.recommended', { option: t(`presets.option.${def.key}.${o}`) })
+                : t(`presets.option.${def.key}.${o}`)}
             </option>
           ))}
         </select>
+      );
+      break;
+    case 'segments':
+      control = (
+        <Segments
+          label={label}
+          options={(def.options ?? []).map((o) => ({
+            value: o,
+            label: t(`presets.option.${def.key}.${o}`),
+          }))}
+          value={draftText(draft)}
+          onChange={change}
+          describedBy={describedBy}
+        />
       );
       break;
     case 'bool':
@@ -147,7 +216,7 @@ function PlainSettingField({
           checked={draft === true}
           disabled={disabled}
           onChange={(e) => change(e.target.checked)}
-          className="h-5 w-5"
+          className="ka-switch"
           {...aria}
         />
       );
@@ -198,17 +267,13 @@ function PlainSettingField({
               className={inputClass}
             />
           </label>
-          <label className="flex flex-col gap-1">
-            <span>{t('presets.filter.cardTypes')}</span>
-            <input
-              value={f.cardTypes}
-              disabled={disabled}
-              onChange={(e) => change({ ...f, cardTypes: e.target.value })}
-              {...aria}
-              className={inputClass}
-            />
-          </label>
-          <div className="flex gap-4">
+          <CardTypeChoice
+            selected={f.cardTypes}
+            disabled={disabled}
+            onChange={(cardTypes) => change({ ...f, cardTypes })}
+          />
+          <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+            <legend>{t('presets.filter.tiers')}</legend>
             {TIERS.map((tier) => (
               <label key={tier} className="flex items-center gap-1">
                 <input
@@ -227,44 +292,95 @@ function PlainSettingField({
                 {t(`presets.tier.${tier}`)}
               </label>
             ))}
-          </div>
+          </fieldset>
         </div>
       );
       break;
     }
+    case 'int':
+    case 'optInt':
+      control = (
+        <div className="ka-stepper">
+          <button
+            type="button"
+            aria-label={t('presets.stepper.less', { field: label })}
+            disabled={disabled || draftText(draft).trim() === ''}
+            onClick={() => change(stepped(def, draft, -1))}
+            className="ka-btn ka-btn--secondary ka-btn--icon"
+          >
+            <Icon name="minus" size={20} />
+          </button>
+          <input
+            id={id}
+            value={draftText(draft)}
+            disabled={disabled}
+            inputMode="numeric"
+            placeholder={def.kind === 'optInt' ? t('presets.unlimited') : undefined}
+            onChange={(e) => change(e.target.value)}
+            className={inputClass}
+            {...aria}
+          />
+          <button
+            type="button"
+            aria-label={t('presets.stepper.more', { field: label })}
+            disabled={disabled}
+            onClick={() => change(stepped(def, draft, 1))}
+            className="ka-btn ka-btn--secondary ka-btn--icon"
+          >
+            <Icon name="plus" size={20} />
+          </button>
+        </div>
+      );
+      break;
     default:
       control = (
         <input
           id={id}
           value={draftText(draft)}
           disabled={disabled}
-          inputMode={def.kind === 'steps' ? 'text' : 'decimal'}
+          inputMode={def.kind === 'percent' ? 'decimal' : 'text'}
           onChange={(e) => change(e.target.value)}
-          className={`${inputClass} w-48`}
+          className={`${inputClass} w-full max-w-48`}
           {...aria}
         />
       );
   }
 
-  const grouped = def.kind === 'tiers' || def.kind === 'filter' || def.kind === 'glossaries';
+  const grouped =
+    def.kind === 'segments' ||
+    def.kind === 'tiers' ||
+    def.kind === 'filter' ||
+    def.kind === 'glossaries';
   return (
-    <div className="flex flex-col gap-1 border-t border-line-subtle py-2">
-      {grouped ? (
-        <span id={`${id}-label`} className="font-medium">
-          {label}
-        </span>
-      ) : (
-        <label
-          htmlFor={id}
-          id={`${id}-label`}
-          className={def.kind === 'bool' ? 'flex items-center gap-2 font-medium' : 'font-medium'}
-        >
-          {def.kind === 'bool' && control}
-          {label}
-        </label>
-      )}
+    <div className="flex flex-col gap-1 border-t border-line-subtle py-4 first:border-t-0">
+      <div className={def.icon ? 'mb-1 flex items-center gap-3' : 'contents'}>
+        {def.icon && <IconTile name={def.icon} />}
+        {grouped ? (
+          <span id={`${id}-label`} className="font-medium">
+            {label}
+          </span>
+        ) : (
+          <label
+            htmlFor={id}
+            id={`${id}-label`}
+            className={
+              def.kind === 'bool'
+                ? 'flex cursor-pointer items-center justify-between gap-4 font-medium'
+                : 'font-medium'
+            }
+          >
+            {label}
+            {def.kind === 'bool' && control}
+          </label>
+        )}
+      </div>
       {!grouped && def.kind !== 'bool' && control}
       {grouped && control}
+      {optionHint && (
+        <p id={optionId} className="text-sm text-secondary">
+          {optionHint}
+        </p>
+      )}
       {hint && (
         <p id={hintId} className="text-sm text-muted">
           {hint}

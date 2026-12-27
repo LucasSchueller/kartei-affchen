@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { AccountShell, Field } from './AccountShell';
-import { MIN_PASSWORD_LENGTH } from './api';
+import { MIN_PASSWORD_LENGTH, isOutage } from './api';
 import { failureText, oauthErrorText } from './errors';
 import { navigateTo } from './navigation';
 import { takeOAuthError } from './oauthReturn';
@@ -13,7 +13,7 @@ import { useAccountContext } from './useAccount';
 type Check =
   | { step: 'checking' }
   | { step: 'ready'; email: string }
-  | { step: 'failed'; message: string }
+  | { step: 'failed'; message: string; retry?: boolean }
   | { step: 'done' };
 
 /** Accepts an invitation (`/einladung#t=...`): shows the invited address, asks name and password. */
@@ -43,6 +43,7 @@ export function InvitationPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (token === null) return;
@@ -52,13 +53,18 @@ export function InvitationPage() {
       setCheck(
         result.ok
           ? { step: 'ready', email: result.data.email }
-          : { step: 'failed', message: failureText(t, result) },
+          : {
+              step: 'failed',
+              message: failureText(t, result),
+              // The token is already gone from the address bar, so reloading would lose it.
+              retry: result.kind === 'network' || isOutage(result) || result.status === 429,
+            },
       );
     });
     return () => {
       live = false;
     };
-  }, [api, token, t]);
+  }, [api, token, t, attempt]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -112,9 +118,25 @@ export function InvitationPage() {
     <AccountShell title={t('account.invitation.title')}>
       {check.step === 'checking' && <p role="status">{t('account.invitation.checking')}</p>}
       {check.step === 'failed' && (
-        <p role="alert" className="ka-notice">
-          {check.message}
-        </p>
+        <>
+          <p role="alert" className="ka-notice">
+            {check.message}
+          </p>
+          {check.retry && (
+            <div>
+              <button
+                type="button"
+                className="ka-btn ka-btn--primary"
+                onClick={() => {
+                  setCheck({ step: 'checking' });
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                {t('common.retry')}
+              </button>
+            </div>
+          )}
+        </>
       )}
       {check.step === 'ready' && (
         <div className="flex flex-col gap-5">

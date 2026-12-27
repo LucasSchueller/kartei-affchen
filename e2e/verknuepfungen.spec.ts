@@ -14,6 +14,7 @@ async function addNote(
   await page.getByRole('textbox', { name: 'Rückseite' }).fill(back);
   if (link) {
     const editor = page.getByTestId('links-editor');
+    await editor.getByText('Neue Verknüpfung').click();
     await editor.getByLabel('Notiz suchen').fill(link.search);
     await editor.getByRole('button', { name: `${link.pick} auswählen` }).click();
     await editor.getByLabel('Art').selectOption({ label: link.kind });
@@ -116,6 +117,7 @@ test('the deck page lists the notes that link to the deck', async ({ page }) => 
   await page.getByRole('textbox', { name: 'Vorderseite' }).fill('Verweis');
   await page.getByRole('textbox', { name: 'Rückseite' }).fill('x');
   const editor = page.getByTestId('links-editor');
+  await editor.getByText('Neue Verknüpfung').click();
   await editor.getByLabel('Ziel').selectOption({ label: 'Stapel' });
   await editor.getByRole('combobox', { name: /^Stapel/ }).selectOption({ label: 'Ziel' });
   await editor.getByRole('button', { name: 'Verknüpfung hinzufügen' }).click();

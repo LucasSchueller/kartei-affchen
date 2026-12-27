@@ -2,6 +2,7 @@ import '../zod-config';
 import { toKarteiError, type KarteiStore } from '@kartei/core';
 import { exportLernpaket, LERNPAKET_MIME } from '@kartei/format';
 import { openDexieStore } from '@kartei/storage-dexie';
+import { describeWorkerError } from '../errors/workerError';
 import type { ExportRequest, ExportResponse } from './protocol';
 
 interface WorkerScope {
@@ -41,7 +42,11 @@ async function run(req: ExportRequest): Promise<void> {
       }
     }
   } catch (e) {
-    scope.postMessage({ type: 'error', code: toKarteiError(e).code });
+    scope.postMessage({
+      type: 'error',
+      code: toKarteiError(e).code,
+      detail: describeWorkerError(e),
+    });
   } finally {
     store?.close();
   }

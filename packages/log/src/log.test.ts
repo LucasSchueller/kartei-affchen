@@ -234,6 +234,15 @@ describe('buildErrorReport', () => {
 });
 
 describe('hardening', () => {
+  it('keeps the frames Safari and Firefox write', () => {
+    const e = new Error('LEARNCONTENT');
+    e.stack =
+      'save@https://app.example/assets/index.js:1:200\n@https://app.example/assets/index.js:2:3\nLEARNCONTENT\nmail me@example.org';
+    expect(serializeError(e).stack).toBe(
+      'save@https://app.example/assets/index.js:1:200\n@https://app.example/assets/index.js:2:3',
+    );
+  });
+
   it('stack keeps only frames, never the header with the message', () => {
     const e = new Error('m');
     e.stack = 'Error: LEARNCONTENT\n    at f (file.js:1:1)\n    at g (file.js:2:2)';

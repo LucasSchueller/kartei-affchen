@@ -6,7 +6,7 @@
  * rule is ever added.
  */
 export const workboxOptions = {
-  globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
+  globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}', 'icon-lizenzen.txt'],
   navigateFallback: 'index.html',
   navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/gesund(\/|$)/, /^\/\.well-known\//],
   cleanupOutdatedCaches: true,

@@ -31,5 +31,9 @@ export function MarkdownPreview({ source, className }: { source: string; classNa
       ),
     [source, missing, fetching, label, loadingLabel, resolve, resolveSource],
   );
-  return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <div className="ka-reading">
+      <div className={`markdown ${className ?? ''}`} dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
+  );
 }

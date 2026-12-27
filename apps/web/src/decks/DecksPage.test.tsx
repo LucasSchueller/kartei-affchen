@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -52,6 +52,13 @@ async function editMode(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Bearbeiten' }));
 }
 
+/** Opens the options of a deck (edit mode) and returns the group with its actions. */
+async function options(user: ReturnType<typeof userEvent.setup>, name: string) {
+  const toggle = screen.getByRole('button', { name: `Optionen für ${name}` });
+  if (toggle.getAttribute('aria-expanded') !== 'true') await user.click(toggle);
+  return within(screen.getByRole('group', { name: `${name} bearbeiten` }));
+}
+
 const rows = () => within(screen.getByTestId('deck-tree')).getAllByRole('listitem');
 const names = () => rows().map((r) => within(r).getAllByRole('link')[0]!.textContent);
 
@@ -70,7 +77,9 @@ describe('decks page', () => {
     await createDeck(user, 'Pharmakologie');
 
     await editMode(user);
-    await user.click(screen.getByRole('button', { name: 'Unterstapel zu Anatomie anlegen' }));
+    await user.click(
+      (await options(user, 'Anatomie')).getByRole('button', { name: 'Unterstapel anlegen' }),
+    );
     const dialog = screen.getByRole('dialog', { name: 'Neuer Unterstapel' });
     await user.type(within(dialog).getByLabelText('Name'), 'Herz');
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
@@ -83,22 +92,22 @@ describe('decks page', () => {
     expect(decks.find((d) => d.name === 'Herz')!.parentId).toBe(anatomie.id);
   });
 
-  it('renames and colors a deck with a free hex value', async () => {
+  it('renames and colors a deck with a color of its own', async () => {
     const user = userEvent.setup();
     await renderApp('/decks');
     await createDeck(user, 'Anatomie');
 
     await editMode(user);
-    await user.click(screen.getByRole('button', { name: 'Anatomie bearbeiten' }));
+    await user.click(
+      (await options(user, 'Anatomie')).getByRole('button', { name: 'Name, Farbe und Symbol' }),
+    );
     const dialog = screen.getByRole('dialog', { name: 'Stapel bearbeiten' });
     const name = within(dialog).getByLabelText('Name');
     await user.clear(name);
     await user.type(name, 'Anatomie 1');
-    await user.type(within(dialog).getByLabelText('Eigene Farbe (Hex)'), 'nope');
-    expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeDisabled();
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Hex-Wert');
-    await user.clear(within(dialog).getByLabelText('Eigene Farbe (Hex)'));
-    await user.type(within(dialog).getByLabelText('Eigene Farbe (Hex)'), '#12ab34');
+    fireEvent.change(within(dialog).getByLabelText('Eigene Farbe'), {
+      target: { value: '#12ab34' },
+    });
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
 
     await screen.findByRole('link', { name: 'Anatomie 1' });
@@ -113,12 +122,16 @@ describe('decks page', () => {
     await renderApp('/decks');
     await createDeck(user, 'Anatomie');
     await editMode(user);
-    await user.click(screen.getByRole('button', { name: 'Anatomie bearbeiten' }));
+    await user.click(
+      (await options(user, 'Anatomie')).getByRole('button', { name: 'Name, Farbe und Symbol' }),
+    );
     await user.click(screen.getByRole('button', { name: 'Blau' }));
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(async () => expect((await store.decks.list())[0]!.color).toBe('#1d4ed8'));
 
-    await user.click(screen.getByRole('button', { name: 'Anatomie bearbeiten' }));
+    await user.click(
+      (await options(user, 'Anatomie')).getByRole('button', { name: 'Name, Farbe und Symbol' }),
+    );
     await user.click(screen.getByRole('button', { name: 'Keine Farbe' }));
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(async () => expect((await store.decks.list())[0]!.color).toBeUndefined());
@@ -133,7 +146,7 @@ describe('decks page', () => {
     const before = new Map((await store.decks.list()).map((d) => [d.name, d.position]));
 
     await editMode(user);
-    const button = screen.getByRole('button', { name: 'C nach oben' });
+    const button = (await options(user, 'C')).getByRole('button', { name: 'Hoch' });
     button.focus();
     await user.keyboard('{Enter}');
     await waitFor(() => expect(names()).toEqual(['A', 'C', 'B']));
@@ -149,14 +162,14 @@ describe('decks page', () => {
     await createDeck(user, 'A');
     await createDeck(user, 'B');
     await editMode(user);
-    expect(screen.getByRole('button', { name: 'A einrücken' })).toBeDisabled();
+    expect((await options(user, 'A')).getByRole('button', { name: 'Einrücken' })).toBeDisabled();
 
-    await user.click(screen.getByRole('button', { name: 'B einrücken' }));
+    await user.click((await options(user, 'B')).getByRole('button', { name: 'Einrücken' }));
     await waitFor(() => expect(rows()[1]).toHaveAttribute('data-depth', '1'));
     expect(within(rows()[1]!).getByText('Ebene 2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'B einrücken' })).toBeDisabled();
+    expect((await options(user, 'B')).getByRole('button', { name: 'Einrücken' })).toBeDisabled();
 
-    await user.click(screen.getByRole('button', { name: 'B ausrücken' }));
+    await user.click((await options(user, 'B')).getByRole('button', { name: 'Ausrücken' }));
     await waitFor(() => expect(rows()[1]).toHaveAttribute('data-depth', '0'));
   });
 
@@ -169,7 +182,7 @@ describe('decks page', () => {
     // the UI offers no such move: the parent cannot be indented below its own child
     const user = userEvent.setup();
     await editMode(user);
-    expect(screen.getByRole('button', { name: 'P einrücken' })).toBeDisabled();
+    expect((await options(user, 'P')).getByRole('button', { name: 'Einrücken' })).toBeDisabled();
   });
 
   it('logs a failed action to the ring buffer and shows the error', async () => {
@@ -187,7 +200,9 @@ describe('decks page', () => {
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'A');
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-    await screen.findByRole('alert');
+    // The input survives, and the message says what helps.
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('kein Speicherplatz');
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('A');
     const entry = ring.entries().find((e) => e.msg === 'action failed');
     expect(entry?.fields).toMatchObject({ code: 'storage_quota', area: 'decks' });
   });
@@ -197,17 +212,19 @@ describe('decks page', () => {
     await renderApp('/decks');
     await createDeck(user, 'A');
     await editMode(user);
-    await user.click(screen.getByRole('button', { name: 'Unterstapel zu A anlegen' }));
+    await user.click(
+      (await options(user, 'A')).getByRole('button', { name: 'Unterstapel anlegen' }),
+    );
     await user.type(screen.getByLabelText('Name'), 'A1');
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await screen.findByRole('link', { name: 'A1' });
 
-    await user.click(screen.getByRole('button', { name: 'A löschen' }));
+    await user.click((await options(user, 'A')).getByRole('button', { name: 'Stapel löschen' }));
     const dialog = screen.getByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
     expect(screen.getByRole('link', { name: 'A' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'A löschen' }));
+    await user.click((await options(user, 'A')).getByRole('button', { name: 'Stapel löschen' }));
     await user.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Löschen' }),
     );

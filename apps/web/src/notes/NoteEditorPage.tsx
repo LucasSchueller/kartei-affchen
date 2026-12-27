@@ -3,10 +3,17 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { canEdit, generateCardsChecked, parseFields, type FieldIssue } from '@kartei/card-types';
 import { Dialog, ICON_NAMES, Icon, type IconName } from '@kartei/ui';
-import type { Note, SourceRef, Tier } from '@kartei/core';
+import {
+  toKarteiError,
+  type KarteiError,
+  type Note,
+  type SourceRef,
+  type Tier,
+} from '@kartei/core';
 import { SourceRefsEditor } from '../sources/SourceRefsEditor';
 import { cardTypeRegistry, viewFor } from '../card-types/registry';
 import { useStore } from '../store/StoreProvider';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { logActionError } from '../errors/logAction';
 import { useLive } from '../store/useLive';
 import { droppedCardsWithLogs } from './reconcile';
@@ -65,14 +72,15 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   const [storedLinkIds, setStoredLinkIds] = useState<string[]>([]);
   const [linksReady, setLinksReady] = useState(!note);
   const [linksFailed, setLinksFailed] = useState(false);
-  const [linkError, setLinkError] = useState(false);
-  const [error, setError] = useState(false);
+  const [linkError, setLinkError] = useState<KarteiError | null>(null);
+  const [error, setError] = useState<KarteiError | null>(null);
   // Issues appear after the first save attempt and then follow every edit.
   const [attempted, setAttempted] = useState(false);
   const [dropping, setDropping] = useState(0);
   // Set once the note exists in the store, so a retry after a failed link write updates it.
   const [savedId, setSavedId] = useState<string | undefined>(undefined);
   const noteId = note?.id;
+  const saving = useRef(false);
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -142,9 +150,20 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   const { Editor } = view;
 
   async function save() {
+    // A double tap must not store the note twice.
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await saveOnce();
+    } finally {
+      saving.current = false;
+    }
+  }
+
+  async function saveOnce() {
     if (!def) return;
-    setError(false);
-    setLinkError(false);
+    setError(null);
+    setLinkError(null);
     setDropping(0);
     try {
       const parsed = parseFields(def, fields, def.version);
@@ -205,13 +224,13 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
         // Keep what was written: a retry must not create these links a second time.
         setLinks(drafts);
         setStoredLinkIds(stored);
-        setLinkError(true);
+        setLinkError(toKarteiError(err));
         return;
       }
       await navigate({ to: '/decks/$deckId', params: { deckId } });
     } catch (err) {
       logActionError('notes', err);
-      setError(true);
+      setError(toKarteiError(err));
     }
   }
 
@@ -230,7 +249,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
       }
     } catch (err) {
       logActionError('notes', err);
-      setError(true);
+      setError(toKarteiError(err));
       return;
     }
     await save();
@@ -239,10 +258,12 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
   const input = 'ka-input';
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
-      <p className="flex items-center gap-2 text-secondary">
-        <Icon name={iconFor(def.icon)} size={18} />
-        {t(def.labelKey)}
-      </p>
+      {note && (
+        <p className="flex items-center gap-2 text-secondary">
+          <Icon name={iconFor(def.icon)} size={18} />
+          {t(def.labelKey)}
+        </p>
+      )}
       <Editor fields={fields} onChange={setFields} issues={issues} />
       {checked?.cards !== undefined && (
         <p className="text-secondary" data-testid="card-count">
@@ -301,16 +322,8 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
       ) : (
         <LinksEditor noteId={note?.id} value={links} onChange={setLinks} />
       )}
-      {linkError && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('links.editor.saveFailed')}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('note.saveError')}
-        </p>
-      )}
+      <ActionErrorNotice error={linkError} lead={t('links.editor.saveFailed')} />
+      <ActionErrorNotice error={error} lead={t('note.saveError')} />
       {dropping > 0 && (
         <Dialog role="alertdialog" labelledBy="note-drop-title" className="max-w-none">
           <h3 id="note-drop-title" className="font-semibold">
@@ -350,7 +363,7 @@ function NoteForm({ deckId, note, typeId }: FormProps) {
 export function NewNotePage() {
   const { t } = useTranslation();
   const { deckId } = useParams({ from: '/decks/$deckId/notes/new' });
-  const live = useLive((s) => s.decks.get(deckId), [deckId]);
+  const live = useLive((s) => s.decks.get(deckId), [deckId], { critical: true });
   const types = cardTypeRegistry.list();
   const [typeId, setTypeId] = useState(() => types[0]?.id ?? '');
   return (
@@ -364,7 +377,11 @@ export function NewNotePage() {
         role="radiogroup"
         aria-label={t('note.type')}
         className="ka-tabs"
-        style={{ gridAutoFlow: 'row', gridTemplateColumns: 'repeat(auto-fit, minmax(9rem, 1fr))' }}
+        style={{
+          borderRadius: 'var(--ka-radius-l)',
+          gridAutoFlow: 'row',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(9rem, 1fr))',
+        }}
       >
         {types.map((def) => (
           <button
@@ -375,7 +392,7 @@ export function NewNotePage() {
             onClick={() => setTypeId(def.id)}
             className={`ka-tab gap-2${def.id === typeId ? ' active' : ''}`}
           >
-            <Icon name={iconFor(def.icon)} size={18} />
+            <Icon name={iconFor(def.icon)} size={18} className="shrink-0" />
             {t(def.labelKey)}
           </button>
         ))}
@@ -391,7 +408,7 @@ export function EditNotePage() {
   const { t } = useTranslation();
   const { noteId } = useParams({ from: '/notes/$noteId' });
   // Loaded once: later live updates must not overwrite what the user is typing.
-  const live = useLive((s) => s.notes.get(noteId), [noteId]);
+  const live = useLive((s) => s.notes.get(noteId), [noteId], { critical: true });
   const note = live.status === 'ready' ? live.value : undefined;
   return (
     <section className="flex flex-col gap-3">

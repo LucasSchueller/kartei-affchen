@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
  */
 export function IssuedLink({ label, link }: { label: string; link: string }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
 
   const copy = async () => {
     try {
@@ -33,7 +33,9 @@ export function IssuedLink({ label, link }: { label: string; link: string }) {
           {t('admin.link.copy')}
         </button>
       </div>
-      {copied && <p role="status">{t('admin.link.copied')}</p>}
+      {copied !== null && (
+        <p role="status">{t(copied ? 'admin.link.copied' : 'admin.link.copyFailed')}</p>
+      )}
     </div>
   );
 }

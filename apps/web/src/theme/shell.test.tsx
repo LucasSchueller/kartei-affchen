@@ -58,8 +58,18 @@ describe('tab bar', () => {
       ),
     );
     expect(within(nav).getByRole('link', { name: 'Stapel' })).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('link', { name: /Presets/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Lernvorlagen/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Fehlerbericht/ })).toBeInTheDocument();
+  });
+
+  it('marks the settings on pages that are reached from there', async () => {
+    await renderApp('/daten');
+    const nav = await screen.findByRole('navigation', { name: 'Hauptnavigation' });
+    expect(within(nav).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(nav).getByRole('link', { name: 'Stapel' })).not.toHaveAttribute('aria-current');
   });
 
   it('is hidden in the study view (focus mode)', async () => {
@@ -70,12 +80,39 @@ describe('tab bar', () => {
   });
 });
 
+describe('theme setting', () => {
+  it('shows all three choices and keeps the chosen one', async () => {
+    const user = userEvent.setup();
+    await renderApp('/einstellungen/aussehen');
+    expect(await screen.findByRole('radio', { name: 'Automatisch' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Dunkel' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(window.localStorage.getItem('kartei.theme')).toBe('dark');
+    await user.click(screen.getByRole('radio', { name: 'Automatisch' }));
+    expect(document.documentElement).not.toHaveAttribute('data-theme');
+  });
+});
+
+describe('animation setting', () => {
+  it('switches the animations off for the page and keeps the choice', async () => {
+    const user = userEvent.setup();
+    await renderApp('/einstellungen/aussehen');
+    const box = await screen.findByRole('checkbox', { name: /^Animationen/ });
+    expect(box).toBeChecked();
+    await user.click(box);
+    expect(document.documentElement).toHaveAttribute('data-motion', 'off');
+    expect(window.localStorage.getItem('kartei.motion')).toBe('off');
+    await user.click(box);
+    expect(document.documentElement).not.toHaveAttribute('data-motion');
+  });
+});
+
 describe('monkey setting', () => {
   it('hides the monkey everywhere and keeps the choice locally', async () => {
     const user = userEvent.setup();
-    await renderApp('/einstellungen');
+    await renderApp('/einstellungen/aussehen');
     const nav = await screen.findByRole('navigation', { name: 'Hauptnavigation' });
-    await user.click(screen.getByRole('checkbox', { name: 'Äffchen anzeigen' }));
+    await user.click(screen.getByRole('checkbox', { name: /^Äffchen anzeigen/ }));
     expect(window.localStorage.getItem('kartei.mascot')).toBe('off');
 
     await user.click(within(nav).getByRole('link', { name: 'Stapel' }));
@@ -83,7 +120,8 @@ describe('monkey setting', () => {
     expect(screen.queryByRole('img', { name: /Äffchen/ })).not.toBeInTheDocument();
 
     await user.click(within(nav).getByRole('link', { name: 'Einstellungen' }));
-    await user.click(await screen.findByRole('checkbox', { name: 'Äffchen anzeigen' }));
+    await user.click(await screen.findByRole('link', { name: /^Aussehen/ }));
+    await user.click(await screen.findByRole('checkbox', { name: /^Äffchen anzeigen/ }));
     expect(window.localStorage.getItem('kartei.mascot')).toBe('on');
     await user.click(within(nav).getByRole('link', { name: 'Stapel' }));
     expect((await screen.findAllByRole('img', { name: /Äffchen/ })).length).toBeGreaterThan(0);

@@ -91,3 +91,21 @@ export function canMoveDeck(decks: readonly Deck[], deckId: Id, newParentId: Id 
   }
   return true;
 }
+
+/** Ids of all archived decks including every deck below an archived one (concept 4.1). */
+export function archivedDeckIds(decks: readonly Deck[]): Set<Id> {
+  const byId = new Map(decks.map((d) => [d.id, d]));
+  const parents = effectiveParents(byId);
+  const out = new Set<Id>();
+  for (const deck of decks) {
+    let cur: Id | null = deck.id;
+    for (let n = 0; cur !== null && n <= decks.length; n++) {
+      if (byId.get(cur)?.archived) {
+        out.add(deck.id);
+        break;
+      }
+      cur = parents.get(cur) ?? null;
+    }
+  }
+  return out;
+}

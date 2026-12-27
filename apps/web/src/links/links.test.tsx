@@ -354,24 +354,34 @@ describe('note editor link drafts', () => {
 });
 
 describe('custom link kinds in the settings', () => {
-  it('adds a custom kind, rejects a duplicate key, and the editor offers it', async () => {
+  it('adds a kind by its name alone, rejects the same name, and keeps keys apart', async () => {
     const user = userEvent.setup();
-    await renderApp('/einstellungen');
-    const section = await screen.findByRole('region', { name: 'Eigene Verknüpfungsarten' });
-    await user.type(within(section).getByLabelText('Schlüssel'), 'mnemonic');
-    await user.type(within(section).getByLabelText('Beschriftung'), 'Merkhilfe für');
-    await user.type(within(section).getByLabelText('Rückwärts-Beschriftung'), 'Merkhilfe von');
-    await user.click(within(section).getByRole('button', { name: 'Art hinzufügen' }));
+    await renderApp('/einstellungen/verknuepfungsarten');
+    const section = await screen.findByRole('region', { name: 'Verknüpfungsarten' });
+    const label = within(section).getByLabelText('Bezeichnung');
+    const add = within(section).getByRole('button', { name: 'Hinzufügen' });
+    await user.type(label, 'Merkhilfe für');
+    await user.type(
+      within(section).getByLabelText('Andersherum gelesen (freiwillig)'),
+      'Merkhilfe von',
+    );
+    await user.click(add);
     await waitFor(async () =>
       expect((await store.settings.getUser()).linkKinds).toEqual([
-        { key: 'mnemonic', label: 'Merkhilfe für', inverseLabel: 'Merkhilfe von' },
+        { key: 'merkhilfe-fuer', label: 'Merkhilfe für', inverseLabel: 'Merkhilfe von' },
       ]),
     );
-    await user.type(within(section).getByLabelText('Schlüssel'), 'seeAlso');
-    await user.type(within(section).getByLabelText('Beschriftung'), 'x');
-    await user.click(within(section).getByRole('button', { name: 'Art hinzufügen' }));
+    await user.type(label, 'merkhilfe für');
+    await user.click(add);
     expect(await within(section).findByRole('alert')).toHaveTextContent(
-      'Diesen Schlüssel gibt es schon.',
+      'Diese Bezeichnung gibt es schon.',
+    );
+    // Another name with the same letters gets its own key.
+    await user.clear(label);
+    await user.type(label, 'Merkhilfe für!');
+    await user.click(add);
+    await waitFor(async () =>
+      expect((await store.settings.getUser()).linkKinds?.at(-1)?.key).toBe('merkhilfe-fuer-2'),
     );
   });
 });

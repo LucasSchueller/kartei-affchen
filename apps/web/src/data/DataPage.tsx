@@ -1,29 +1,34 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { importClient, type ImportClient } from '../import/client';
+import { SettingsCard } from '../settings/rows';
 import { useLive } from '../store/useLive';
-import { BackupSection } from './BackupSection';
+import { AnkiExportDialog } from './AnkiExportDialog';
+import type { AnkiExportRunner } from './ankiExportClient';
 import type { ShareEnv } from './backup';
 import { runExportInWorker, type ExportRunner } from './client';
+import { CsvImportDialog } from './CsvImportDialog';
 import { ExportDialog } from './ExportDialog';
 import { parseStoredReport } from './importReport';
 import { ImportDialog } from './ImportDialog';
 import { ImportReportView, type CopyText } from './ImportReportView';
 
-type Dialog = 'import' | 'restore' | 'export' | null;
+type Dialog = 'import' | 'csv' | 'export' | 'anki-export' | null;
 
 export interface DataPageProps {
   /** Import client (tests); default: the import worker. */
   client?: ImportClient;
   runExport?: ExportRunner;
+  runAnkiExport?: AnkiExportRunner;
   shareEnv?: ShareEnv;
   copy?: CopyText;
 }
 
-/** `/daten`: import, export and backup (plan M4 F12). */
+/** `/daten`: import and export (plan M4 F12). */
 export function DataPage({
   client = importClient,
   runExport = runExportInWorker,
+  runAnkiExport,
   shareEnv,
   copy,
 }: DataPageProps) {
@@ -32,20 +37,19 @@ export function DataPage({
   // The import runs in a worker with its own connection. `onWritten` bumps `written`, so the
   // queries of this page re-run even if the change notice of Dexie does not cross contexts.
   const [written, setWritten] = useState(0);
-  // `written` only forces a re-run of the queries.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const decks = useLive((s) => s.decks.list(), [written]);
+  const decks = useLive((s) => s.decks.list(), [], { refresh: written });
   const lastReport = useLive(
     async (s) => parseStoredReport(await s.settings.getLastImportReport()),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [written],
+    [],
+    { refresh: written },
   );
   const deckList = decks.status === 'ready' ? decks.value : [];
   const report = lastReport.status === 'ready' ? lastReport.value : null;
 
   const dialogProps = {
     client,
-    hasData: deckList.length > 0,
+    // Unknown counts as data: rather offer a backup too often than overwrite something.
+    hasData: decks.status !== 'ready' || deckList.length > 0,
     runExport,
     ...(shareEnv ? { shareEnv } : {}),
     ...(copy ? { copy } : {}),
@@ -55,11 +59,7 @@ export function DataPage({
 
   return (
     <section className="flex flex-col gap-5" data-testid="data-page">
-      <h2 className="text-2xl font-semibold">{t('data.title')}</h2>
-
-      <div className="ka-glass flex flex-col gap-3 p-4">
-        <h3 className="font-medium">{t('data.import.title')}</h3>
-        <p className="text-sm text-muted">{t('data.import.hint')}</p>
+      <SettingsCard icon="download" title={t('data.import.title')} hint={t('data.import.hint')}>
         {dialog === 'import' ? (
           <ImportDialog mode="import" {...dialogProps} />
         ) : (
@@ -89,11 +89,28 @@ export function DataPage({
             />
           </div>
         )}
-      </div>
+      </SettingsCard>
 
-      <div className="ka-glass flex flex-col gap-3 p-4">
-        <h3 className="font-medium">{t('data.export.title')}</h3>
-        <p className="text-sm text-muted">{t('data.export.hint')}</p>
+      <SettingsCard icon="spreadsheet" title={t('csv.cardTitle')} hint={t('csv.cardHint')}>
+        {dialog === 'csv' ? (
+          <CsvImportDialog
+            decks={deckList}
+            onWritten={dialogProps.onWritten}
+            onClose={dialogProps.onClose}
+          />
+        ) : (
+          <button
+            type="button"
+            data-testid="csv-open"
+            className="ka-btn ka-btn--secondary self-start"
+            onClick={() => setDialog('csv')}
+          >
+            {t('csv.open')}
+          </button>
+        )}
+      </SettingsCard>
+
+      <SettingsCard icon="share" title={t('data.export.title')} hint={t('data.export.hint')}>
         {dialog === 'export' ? (
           <ExportDialog
             decks={deckList}
@@ -111,27 +128,27 @@ export function DataPage({
             {t('data.export.open')}
           </button>
         )}
-      </div>
+      </SettingsCard>
 
-      <div className="ka-glass flex flex-col gap-4 p-4">
-        <BackupSection runExport={runExport} {...(shareEnv ? { shareEnv } : {})} />
-        <div className="flex flex-col gap-1">
-          <h3 className="font-medium">{t('data.restore.title')}</h3>
-          <p className="text-sm text-muted">{t('data.restore.hint')}</p>
-        </div>
-        {dialog === 'restore' ? (
-          <ImportDialog mode="restore" {...dialogProps} />
+      <SettingsCard icon="upload" title={t('ankiExport.cardTitle')} hint={t('ankiExport.cardHint')}>
+        {dialog === 'anki-export' ? (
+          <AnkiExportDialog
+            decks={deckList}
+            {...(runAnkiExport ? { runExport: runAnkiExport } : {})}
+            {...(shareEnv ? { shareEnv } : {})}
+            onClose={dialogProps.onClose}
+          />
         ) : (
           <button
             type="button"
-            data-testid="restore-open"
-            className="ka-btn ka-btn--secondary ka-btn--compact self-start"
-            onClick={() => setDialog('restore')}
+            data-testid="anki-export-open"
+            className="ka-btn ka-btn--secondary self-start"
+            onClick={() => setDialog('anki-export')}
           >
-            {t('data.restore.open')}
+            {t('ankiExport.open')}
           </button>
         )}
-      </div>
+      </SettingsCard>
     </section>
   );
 }

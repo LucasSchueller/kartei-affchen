@@ -80,6 +80,8 @@ export const HLC_KEY = 'sync.hlc';
 export const STATE_KEY = 'sync.state';
 export const OUTBOX_SEQ_KEY = 'sync.outboxSeq';
 export const RECOMPUTE_KEY = 'sync.recompute';
+/** Set once the reset logs an older app version stored without applying them are queued. */
+export const RESETS_APPLIED_KEY = 'sync.resetsApplied';
 const DEVICE_KEY = 'deviceId';
 
 interface TxCtx {
@@ -624,14 +626,17 @@ export function createLedger(o: LedgerOptions): {
     ensureQueued: (keys) =>
       o.rw(async () => {
         const c = await ctx();
-        const real = keys.filter((k) => k.t !== 'reviewLogs');
-        const rows = await db.outbox.bulkGet(real.map((k) => [k.t, k.id]));
+        const rows = await db.outbox.bulkGet(keys.map((k) => [k.t, k.id]));
         const entries: Array<{ t: OutboxTable; id: Id; paths: string[] }> = [];
-        for (const [i, k] of real.entries()) {
+        for (const [i, k] of keys.entries()) {
           if (rows[i]) continue;
-          const rec = await getRecord(k.t as SyncedTable, k.id);
+          if (k.t === 'reviewLogs') {
+            if (await db.reviewLogs.get(k.id)) entries.push({ t: k.t, id: k.id, paths: [] });
+            continue;
+          }
+          const rec = await getRecord(k.t, k.id);
           if (!rec) continue;
-          const cl = await clocksOf(k.t as SyncedTable, rec, c.deviceId);
+          const cl = await clocksOf(k.t, rec, c.deviceId);
           entries.push({ t: k.t, id: k.id, paths: Object.keys(cl) });
         }
         await enqueue(c, entries);
@@ -672,7 +677,15 @@ export function createLedger(o: LedgerOptions): {
       }),
     recomputeQueue: () =>
       o.rw(async () => {
-        const cur = await readQueue();
+        let cur = await readQueue();
+        // App versions before resets existed stored a pulled reset log without applying it. Once
+        // after the update, every card with such a log is recomputed (ADR 0007).
+        if (!(await db.meta.get(RESETS_APPLIED_KEY))) {
+          const reset = await db.reviewLogs.filter((l) => l.kind === 'reset').toArray();
+          cur = [...new Set([...cur, ...reset.map((l) => l.cardId)])];
+          await db.meta.put({ key: RECOMPUTE_KEY, value: cur });
+          await db.meta.put({ key: RESETS_APPLIED_KEY, value: true });
+        }
         const present = (await db.cards.bulkGet(cur)).flatMap((x) => (x ? [x.id] : []));
         if (present.length !== cur.length)
           await db.meta.put({ key: RECOMPUTE_KEY, value: present });

@@ -1,3 +1,4 @@
+import { isKarteiError } from '@kartei/core';
 import type {
   HelloRequest,
   HelloResponse,
@@ -36,10 +37,23 @@ export class SyncTransportError extends Error {
     readonly status?: number,
     /** `error` code of the answer body, if the server sent one. */
     readonly code?: string,
+    /** `X-Request-Id` of the answer: finds the matching line in the server log. */
+    readonly requestId?: string,
   ) {
     super(message);
     this.name = 'SyncTransportError';
   }
+}
+
+/** What a failed cycle means for the user: `serverFull` and `server` need the operator. */
+export type SyncErrorKind = 'network' | 'server' | 'serverFull' | 'storageFull' | 'unknown';
+
+export function syncErrorKind(e: unknown): SyncErrorKind {
+  if (e instanceof SyncTransportError) {
+    if (e.status === undefined) return 'network';
+    return e.status === 507 ? 'serverFull' : 'server';
+  }
+  return isKarteiError(e) && e.code === 'storage_quota' ? 'storageFull' : 'unknown';
 }
 
 export type FailureKind =

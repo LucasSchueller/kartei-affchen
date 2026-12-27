@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
-import { schema, type Db } from '@kartei/db';
+import { dbErrorCode, schema, type Db } from '@kartei/db';
 import type { Logger } from '@kartei/log';
 
 /** A tombstone of a still existing account may be an unfinished deletion for this long. */
@@ -44,7 +44,11 @@ export function createAccountDeletion(o: {
     await db.delete(schema.authDeletedUser).where(eq(schema.authDeletedUser.userId, userId));
   }
 
-  const errName = (err: unknown): string => (err instanceof Error ? err.name : 'unknown');
+  /** Type and code only: no SQL, no address, no path. */
+  const errorFields = (err: unknown) => ({
+    name: err instanceof Error ? err.name : 'unknown',
+    code: dbErrorCode(err) ?? null,
+  });
 
   return {
     async before(user) {
@@ -62,7 +66,7 @@ export function createAccountDeletion(o: {
         await dropTombstone(user.id);
       } catch (err) {
         // The tombstone stays, the maintenance run finishes the job. No SQL, no address in logs.
-        log.error('auth.deletion_cleanup_failed', { name: errName(err) });
+        log.error('auth.deletion_cleanup_failed', errorFields(err));
       }
     },
 
@@ -88,7 +92,7 @@ export function createAccountDeletion(o: {
           await dropTombstone(t.userId);
           handled++;
         } catch (err) {
-          log.error('auth.media_sweep_failed', { name: errName(err) });
+          log.error('auth.media_sweep_failed', errorFields(err));
         }
       }
       return handled;

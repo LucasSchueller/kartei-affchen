@@ -2,7 +2,7 @@
 
 Diese Seite erklärt, was beim Import einer Anki-Datei passiert. Sie richtet sich an Nutzer. Die technischen Grundlagen stehen in ADR 0015 und ADR 0016.
 
-Unterstützt werden `.apkg` und `.colpkg`. Eine `.colpkg` ist die ganze Sammlung mit Lernverlauf. Ein Import verändert deine Anki-Datei nie. Er liest sie nur.
+Unterstützt werden `.apkg` und `.colpkg`. Ein als ZIP gepackter CrowdAnki-Ordner läuft denselben Weg (`austausch.md`). Eine `.colpkg` ist die ganze Sammlung mit Lernverlauf. Ein Import verändert deine Anki-Datei nie. Er liest sie nur.
 
 **Wichtig beim Export aus Anki:** Nimm die ganze Sammlung samt Lernverlauf mit. Enthält die Datei nur eine einzige Hinweiskarte („Bitte Anki aktualisieren“), meldet die App das und importiert nichts. Exportiere die Datei dann in Anki mit der Option „Kompatibilität für ältere Versionen“ neu.
 
@@ -75,9 +75,9 @@ Die Stapelstruktur bleibt erhalten. In den Optionen kannst du alles unter einem 
 
 Wie viele Notizen betroffen sind, steht vorher in der Analyse und nachher im Bericht.
 
-## Ablauf auf der Seite „Daten“
+## Ablauf auf der Seite „Import und Export“
 
-Öffne in der App den Eintrag „Daten“ (Adresse `/daten`). Dort beginnst du mit „Datei importieren“.
+Öffne in der App unter Einstellungen „Import und Export“ (Adresse `/daten`). Dort beginnst du mit „Datei importieren“.
 
 1. **Datei wählen.** Wähle eine `.apkg`- oder `.colpkg`-Datei. Es wird noch nichts gespeichert.
 2. **Analyse.** Die App liest die Datei und zeigt Zahlen: Stapel, Notizen, Karten, Bewertungen, Medien und den Platzbedarf. Darunter stehen Hinweise, zum Beispiel wie viele Notizen den Ersatzweg nehmen. Reicht der freie Speicher nicht, warnt dich die App.

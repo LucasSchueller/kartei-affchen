@@ -6,6 +6,8 @@ export * from './deckColor.js';
 export { deckStyleVars } from './deckStyle.js';
 export * from './theme.js';
 export * from './mascot.js';
+export * from './reading.js';
+export * from './motionPreference.js';
 export {
   AEFFCHEN_MOODS,
   Aeffchen,

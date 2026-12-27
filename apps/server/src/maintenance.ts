@@ -1,5 +1,6 @@
 import type { AuthService } from '@kartei/auth';
 import type { Logger } from '@kartei/log';
+import { errorFields } from './errors.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -32,8 +33,8 @@ export function startMaintenance(
         try {
           const n = await task.run();
           if (typeof n === 'number' && n > 0) log.info('maintenance.task', { task: task.name, n });
-        } catch {
-          log.warn('maintenance.task_failed', { task: task.name });
+        } catch (err) {
+          log.warn('maintenance.task_failed', { task: task.name, ...errorFields(err) });
         }
       }
     } finally {

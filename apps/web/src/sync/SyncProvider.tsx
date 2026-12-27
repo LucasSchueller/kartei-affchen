@@ -3,7 +3,9 @@ import { recomputeSchedule } from '@kartei/scheduler';
 import {
   createSyncEngine,
   createSyncTriggers,
+  SyncTransportError,
   type SyncEngine,
+  type SyncProblem,
   type SyncStatusView,
 } from '@kartei/sync-client';
 import { useAccount } from '../account/useAccount';
@@ -17,6 +19,21 @@ import { SyncAlerts } from './SyncAlerts';
 import { attachSyncTriggers } from './domTriggers';
 import { createSyncLock } from './lock';
 import { createFetchTransport } from './transport';
+
+/** Being offline is normal and must not push real problems out of the short log. */
+function logSyncProblem({ what, kind, count, error }: SyncProblem): void {
+  const e = error instanceof SyncTransportError ? error : null;
+  const fields: Record<string, string | number> = {
+    what,
+    ...(kind ? { kind } : {}),
+    ...(count === undefined ? {} : { count }),
+    ...(e?.status === undefined ? {} : { status: e.status }),
+    ...(e?.code === undefined ? {} : { code: e.code }),
+    ...(e?.requestId === undefined ? {} : { requestId: e.requestId }),
+  };
+  if (kind === 'network') logger.info('sync problem', fields);
+  else logger.warn('sync problem', { ...fields, err: error });
+}
 
 /**
  * Runs the sync engine while a user is signed in (ADR 0017 section 12). Signed out, unknown or
@@ -55,6 +72,7 @@ export function SyncProvider({
       accountId: userId,
       lock: createSyncLock(),
       media: media.hooks,
+      onProblem: logSyncProblem,
     });
     const detach = attachSyncTriggers(
       createSyncTriggers({

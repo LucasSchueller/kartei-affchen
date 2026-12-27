@@ -12,6 +12,7 @@ import {
 } from '@kartei/sync-protocol';
 import type { PullResponse } from '@kartei/sync-protocol';
 import { z, type ZodType } from 'zod';
+import { limitedFetch } from '../net/limitedFetch';
 
 /**
  * Pull answers are only shape-checked here: a newer server may send tables or fields this
@@ -31,6 +32,12 @@ const PullSchema = PullShape as unknown as ZodType<PullResponse>;
 
 export type SyncFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
+/**
+ * Generous, because a full packet has to get through a slow uplink; it only has to end the
+ * requests that would hang forever and keep the sync lock.
+ */
+const SYNC_TIMEOUT_MS = 5 * 60_000;
+
 /** The `error` code of a failed answer (never the whole body). */
 async function errorCode(res: Response): Promise<string | undefined> {
   try {
@@ -47,7 +54,9 @@ async function errorCode(res: Response): Promise<string | undefined> {
  * {@link SyncTransportError}: with the HTTP status if the server answered, without one for
  * network failures and unreadable answers. Messages never contain request or response bodies.
  */
-export function createFetchTransport(fetchFn: SyncFetch = (i, o) => fetch(i, o)): SyncTransport {
+export function createFetchTransport(
+  fetchFn: SyncFetch = limitedFetch({ totalMs: SYNC_TIMEOUT_MS }),
+): SyncTransport {
   async function call<T>(
     path: string,
     schema: ZodType<T>,
@@ -74,6 +83,7 @@ export function createFetchTransport(fetchFn: SyncFetch = (i, o) => fetch(i, o))
         `sync request failed (${res.status})`,
         res.status,
         await errorCode(res),
+        res.headers.get('X-Request-Id') ?? undefined,
       );
     }
     let body: unknown;

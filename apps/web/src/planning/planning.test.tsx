@@ -1,3 +1,4 @@
+import i18nText from '../i18n/de.json';
 import { configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
@@ -73,7 +74,7 @@ describe('planning calendar', () => {
     );
     expect(await store.dayPlans.listRange('2026-12-01', '2026-12-31')).toHaveLength(1);
 
-    await user.click(screen.getByRole('radio', { name: 'Standard (kein Eintrag)' }));
+    await user.click(screen.getByRole('radio', { name: 'Keine Tagesart (normale Lernzeit)' }));
     await waitFor(async () =>
       expect(await store.dayPlans.getForDate('2026-12-24')).toBeUndefined(),
     );
@@ -87,7 +88,7 @@ describe('planning calendar', () => {
   });
 
   it('changes minutes of a kind, adds an own kind and sets the default budget', async () => {
-    await renderAt('/planung');
+    await renderAt('/einstellungen/lerntag');
     const user = userEvent.setup();
     const section = (await screen.findByRole('heading', { name: 'Tagesarten' })).closest(
       'section',
@@ -116,12 +117,48 @@ describe('planning calendar', () => {
       }),
     );
 
-    const standard = screen.getByLabelText('Minuten pro Tag ohne Eintrag');
+    // Own kinds can go again, the built-in ones stay.
+    expect(
+      screen.queryByRole('button', { name: 'Tagesart Wenig Zeit entfernen' }),
+    ).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Tagesart Schule entfernen' }));
+    await waitFor(async () =>
+      expect((await store.settings.getUser()).dayKinds?.some((k) => k.label === 'Schule')).toBe(
+        false,
+      ),
+    );
+
+    const standard = screen.getByLabelText('Minuten pro Tag');
     await user.type(standard, '30');
     await user.tab();
     await waitFor(async () =>
       expect((await store.settings.getUser()).defaultDailyMinutes).toBe(30),
     );
+  });
+});
+
+describe('start of the study day', () => {
+  it('stores the hour and shows it on the settings overview', async () => {
+    await renderAt('/einstellungen/lerntag');
+    const user = userEvent.setup();
+    const select = await screen.findByLabelText('Neuer Lerntag beginnt um');
+    expect(select).toHaveDisplayValue('4 Uhr');
+    await user.selectOptions(select, '14 Uhr');
+    await waitFor(async () => expect((await store.settings.getUser()).dayStartHour).toBe(14));
+    await user.click(screen.getByRole('link', { name: 'Zurück zu den Einstellungen' }));
+    expect(await screen.findByText('Dein Tag beginnt um 14 Uhr')).toBeInTheDocument();
+  });
+});
+
+describe('a failed save in the planning', () => {
+  it('says that saving failed and keeps the new kind in the fields', async () => {
+    store.settings.updateUser = () => Promise.reject(new Error('disk'));
+    await renderAt('/einstellungen/lerntag');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Neue Tagesart'), 'Schule');
+    await user.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18nText.planning.error);
+    expect(screen.getByLabelText('Neue Tagesart')).toHaveValue('Schule');
   });
 });
 

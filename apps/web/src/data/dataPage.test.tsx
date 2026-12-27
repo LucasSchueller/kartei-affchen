@@ -16,6 +16,7 @@ import { StoreProvider } from '../store/StoreProvider';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
 import { DataPage } from './DataPage';
+import { RestoreSection } from './RestoreSection';
 
 const COUNTS = { decks: 1, notes: 2, cards: 3, logs: 4, media: 0 };
 
@@ -351,7 +352,14 @@ describe('restore', () => {
     const client = fakeClient({
       analyse: () => Promise.resolve(analysis({ format: 'lernpaket', kind: 'backup' })),
     });
-    await renderPage(createMemoryStore(), { client });
+    const i18n = await initI18n();
+    render(
+      <I18nextProvider i18n={i18n}>
+        <StoreProvider store={createMemoryStore()}>
+          <RestoreSection client={client} shareEnv={shareEnv()} />
+        </StoreProvider>
+      </I18nextProvider>,
+    );
     await userEvent.click(await screen.findByTestId('restore-open'));
     expect(screen.getByTestId('import-file')).toHaveAttribute('accept', '.lernpaket');
     await userEvent.upload(screen.getByTestId('import-file'), file('s.lernpaket'));

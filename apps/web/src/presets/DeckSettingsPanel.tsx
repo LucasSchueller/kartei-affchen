@@ -1,20 +1,14 @@
-import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { explainSettings, type Deck, type Id, type Preset, type SettingSource } from '@kartei/core';
 import { useStore } from '../store/StoreProvider';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
+import { Disclosure } from '../settings/Disclosure';
 import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
-import { FIELDS, GROUPS, describeSource } from './settingsMeta';
-
-/** Used when an override is switched on for a value that is unset (unlimited retry rounds, steps that follow `learningSteps`). */
-const OVERRIDE_FALLBACK: Record<string, unknown> = {
-  maxRetryRounds: 3,
-  filter: {},
-  sessionSteps: ['1m', '10m'],
-  orderDue: { order: 'due', subdeckMode: 'mixed' },
-  timer: null,
-};
+import { SettingGroups } from './SettingGroups';
+import { describeSource } from './settingsMeta';
 
 /** Preset choice and per-setting overrides of one deck, with the origin of every value. */
 export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
@@ -23,7 +17,7 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
   const decksLive = useLive((s) => s.decks.list(), []);
   const presetsLive = useLive((s) => s.presets.list(), []);
   const userLive = useLive((s) => s.settings.getUser(), []);
-  const [error, setError] = useState(false);
+  const { error, run } = useAction('presets');
 
   if (
     decksLive.status !== 'ready' ||
@@ -41,17 +35,14 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
   const overrides: Record<string, unknown> = { ...deck.overrides };
   const effective = Object.fromEntries(Object.entries(explained).map(([k, e]) => [k, e.value]));
 
-  async function run(action: () => Promise<unknown>) {
-    setError(false);
-    try {
-      await action();
-    } catch (err) {
-      logActionError('presets', err);
-      setError(true);
-    }
-  }
-
   const danglingPreset = deck.presetId !== null && !presets.has(deck.presetId);
+
+  const inheritLabel =
+    deck.parentId === null ? t('presets.inheritDefault') : t('presets.inheritParent');
+  const presetSummary =
+    deck.presetId === null
+      ? inheritLabel
+      : (presets.get(deck.presetId)?.name ?? t('presets.deletedPreset'));
 
   /** Writes the whole overrides object; only the given key differs from before. */
   function setOverride(key: string, value: unknown) {
@@ -68,86 +59,85 @@ export function DeckSettingsPanel({ deckId }: { deckId: Id }) {
       <h3 id="deck-settings-title" className="text-xl font-semibold">
         {t('presets.deckSettings')}
       </h3>
-      {error && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('presets.saveError')}
-        </p>
-      )}
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">{t('presets.deckPreset')}</span>
-        <select
-          value={deck.presetId ?? ''}
-          onChange={(e) =>
-            void run(() => store.decks.update(deckId, { presetId: e.target.value || null }))
-          }
-          className="ka-input w-72 max-w-full"
+      <p className="-mt-2 text-sm text-secondary">{t('presets.deckSettingsHint')}</p>
+      <ActionErrorNotice error={error} lead={t('presets.saveError')} />
+      <SettingGroups
+        values={effective}
+        changed={(key) => overrides[key] !== undefined}
+        renderField={(def) => {
+          const entry = (explained as Record<string, { value: unknown; source: SettingSource }>)[
+            def.key
+          ];
+          const overridden = overrides[def.key] !== undefined;
+          const source = entry?.source ?? { kind: 'default' };
+          const label = describeSource(source, { deck, decks, presets, defaultPresetId });
+          return (
+            <SettingField
+              key={def.key}
+              def={def}
+              value={entry?.value}
+              required
+              onCommit={(v) => setOverride(def.key, v)}
+            >
+              {/* Built-in values need no origin line; it would only repeat on every field. */}
+              {source.kind !== 'default' && (
+                <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted">
+                  <span
+                    data-testid={`source-${def.key}`}
+                    className={overridden ? 'ka-pill' : undefined}
+                  >
+                    {t('presets.source.label', { source: t(label.key, label.params) })}
+                  </span>
+                  {overridden && (
+                    <button
+                      type="button"
+                      className="ka-link ka-btn-text"
+                      aria-label={t('presets.override.resetFor', {
+                        field: t(`presets.field.${def.key}.label`),
+                      })}
+                      onClick={() => setOverride(def.key, undefined)}
+                    >
+                      {t('presets.override.reset')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </SettingField>
+          );
+        }}
+      >
+        <Disclosure
+          testId="preset"
+          icon="fileText"
+          title={t('presets.deckPreset')}
+          summary={presetSummary}
         >
-          {danglingPreset && (
-            <option value={deck.presetId ?? ''}>{t('presets.deletedPreset')}</option>
-          )}
-          <option value="">
-            {deck.parentId === null ? t('presets.inheritDefault') : t('presets.inheritParent')}
-          </option>
-          {presetsLive.value.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {GROUPS.map((group) => {
-        const fields = FIELDS.filter(
-          (f) => f.group === group && (!f.visible || f.visible(effective)),
-        );
-        return (
-          <fieldset key={group} className="flex flex-col">
-            <legend className="text-lg font-semibold">{t(`presets.group.${group}`)}</legend>
-            {fields.map((def) => {
-              const entry = (
-                explained as Record<string, { value: unknown; source: SettingSource }>
-              )[def.key];
-              const overridden = overrides[def.key] !== undefined;
-              const source = describeSource(entry?.source ?? { kind: 'default' }, {
-                deck,
-                decks,
-                presets,
-                defaultPresetId,
-              });
-              const fieldLabel = t(`presets.field.${def.key}.label`);
-              return (
-                <SettingField
-                  key={def.key}
-                  def={def}
-                  value={entry?.value}
-                  disabled={!overridden}
-                  required
-                  onCommit={(v) => setOverride(def.key, v)}
-                >
-                  <p className="text-sm text-muted" data-testid={`source-${def.key}`}>
-                    {t('presets.source.label', { source: t(source.key, source.params) })}
-                  </p>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={overridden}
-                      aria-label={t('presets.override.switchFor', { field: fieldLabel })}
-                      onChange={(e) =>
-                        setOverride(
-                          def.key,
-                          e.target.checked
-                            ? (entry?.value ?? OVERRIDE_FALLBACK[def.key])
-                            : undefined,
-                        )
-                      }
-                    />
-                    {t('presets.override.switch')}
-                  </label>
-                </SettingField>
-              );
-            })}
-          </fieldset>
-        );
-      })}
+          <p className="pb-2 text-sm text-secondary">{t('presets.deckPresetHint')}</p>
+          <div className="flex flex-col gap-1">
+            <select
+              aria-label={t('presets.deckPreset')}
+              value={deck.presetId ?? ''}
+              onChange={(e) =>
+                void run(() => store.decks.update(deckId, { presetId: e.target.value || null }))
+              }
+              className="ka-input w-full"
+            >
+              {danglingPreset && (
+                <option value={deck.presetId ?? ''}>{t('presets.deletedPreset')}</option>
+              )}
+              <option value="">{inheritLabel}</option>
+              {presetsLive.value.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <Link to="/presets" className="ka-link inline-flex min-h-11 items-center self-start">
+              {t('presets.manage')}
+            </Link>
+          </div>
+        </Disclosure>
+      </SettingGroups>
     </section>
   );
 }

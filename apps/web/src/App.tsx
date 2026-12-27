@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KarteiError } from '@kartei/core';
+import { backgroundError } from './errors/backgroundError';
 import { InstallHint } from './offline/InstallHint';
 import { canOfferUpdate, useStudyRunning } from './offline/studyGate';
 
@@ -25,6 +26,7 @@ export function App({
 }: AppProps) {
   const { t } = useTranslation();
   const studyRunning = useStudyRunning();
+  const failedInBackground = useSyncExternalStore(backgroundError.subscribe, backgroundError.get);
   const reload = onReload ?? (() => window.location.reload());
   const notice = databaseChanged
     ? 'update.databaseChanged'
@@ -56,6 +58,26 @@ export function App({
           <button type="button" onClick={reload} className="ka-btn ka-btn--primary">
             {t('update.reload')}
           </button>
+        </div>
+      )}
+      {failedInBackground && !fatal && !studyRunning && (
+        <div role="status" className="flex flex-col gap-2 ka-notice">
+          <span>{t('appError.background')}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={reload} className="ka-btn ka-btn--secondary">
+              {t('update.reload')}
+            </button>
+            <button
+              type="button"
+              onClick={backgroundError.dismiss}
+              className="ka-btn ka-btn--secondary"
+            >
+              {t('appError.dismiss')}
+            </button>
+            <a href="/fehlerbericht" className="ka-link">
+              {t('errorReport.show')}
+            </a>
+          </div>
         </div>
       )}
       {!studyRunning && !fatal && !notice && <InstallHint />}

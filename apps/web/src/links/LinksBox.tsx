@@ -3,6 +3,7 @@ import { Icon } from '@kartei/ui';
 import type { Id } from '@kartei/core';
 import { useLive } from '../store/useLive';
 import { loadLinkItems, type LinkItem } from './data';
+import { GraphEntry } from './GraphEntry';
 import { kindLabel } from './kinds';
 import { useOpenNotePreview } from './NoteRefPreview';
 
@@ -70,6 +71,7 @@ export function LinksBox({ noteId }: { noteId: Id }) {
           <Row key={`${item.direction}-${item.id}`} item={item} custom={custom} />
         ))}
       </ul>
+      <GraphEntry noteId={noteId} />
     </aside>
   );
 }

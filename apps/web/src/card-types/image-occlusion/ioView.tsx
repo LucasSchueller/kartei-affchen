@@ -8,4 +8,5 @@ export const ioView: CardTypeView<IoFields> = {
   Editor: imageOcclusionEditorView.Editor,
   Review: IoReview,
   revealLabelKey: 'study.revealAll',
+  solutionNeedsReview: true,
 };

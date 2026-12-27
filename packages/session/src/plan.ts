@@ -1,5 +1,6 @@
 import {
   DEFAULT_SETTINGS,
+  archivedDeckIds,
   buildDeckTree,
   compareByPosition,
   effectiveParents,
@@ -191,6 +192,10 @@ interface Prepared {
   /** Live cards per deck (note deck), in input order. */
   cardsByDeck: Map<Id, Card[]>;
   noteOfCard: Map<Id, Note>;
+  /** Archived decks and everything below them. */
+  archived: Set<Id>;
+  /** Decks whose settings bury related cards. */
+  buryDecks: Set<Id>;
 }
 
 const prepared = new WeakMap<StudyContext, Prepared>();
@@ -222,7 +227,9 @@ function prepare(c: StudyContext): Prepared {
     else cardsByDeck.set(note.deckId, [card]);
   }
   const today = countToday(c.logsToday, (id) => deckOfCard.get(id), studyDay(c.now, opts), opts);
-  const baseRemaining = remainingLimits(tree, settingsOf(c), today);
+  const settings = settingsOf(c);
+  const baseRemaining = remainingLimits(tree, settings, today);
+  const buryDecks = new Set([...settings].filter(([, s]) => s.buryRelated).map(([id]) => id));
   const p: Prepared = {
     opts,
     tree,
@@ -231,6 +238,8 @@ function prepare(c: StudyContext): Prepared {
     baseRemaining,
     cardsByDeck,
     noteOfCard,
+    archived: archivedDeckIds(c.decks),
+    buryDecks,
   };
   prepared.set(c, p);
   return p;
@@ -240,7 +249,7 @@ function prepare(c: StudyContext): Prepared {
 function subtreeDecks(rootId: Id, p: Prepared): Id[] {
   const out: Id[] = [];
   const visit = (n: DeckTreeNode): void => {
-    if (n.deck.archived) return;
+    if (p.archived.has(n.deck.id)) return;
     out.push(n.deck.id);
     n.children.forEach(visit);
   };
@@ -306,15 +315,25 @@ export function buildQueue(rootId: Id, c: StudyContext, tiers?: readonly Tier[])
     )
     .map((e) => e.card)
     .sort(byDue);
+  // `buryRelated`: at most one card per note. Learning steps are never dropped, but their note
+  // is taken. A dropped sibling uses up no daily allowance.
+  const usedNotes = new Set<Id>(learning.map((card) => card.noteId));
+  const takeOne = (e: Candidate, kind: 'new' | 'review'): boolean => {
+    const single = p.buryDecks.has(e.deckId);
+    if (single && usedNotes.has(e.card.noteId)) return false;
+    if (!take(e.deckId, kind)) return false;
+    if (single) usedNotes.add(e.card.noteId);
+    return true;
+  };
   const review = candidates
     .filter(({ card }) => card.schedule.state === 2 && isDue(card.schedule, c.now, p.opts))
     .sort((a, b) => byDue(a.card, b.card))
-    .filter((e) => take(e.deckId, 'review'))
+    .filter((e) => takeOne(e, 'review'))
     .map((e) => e.card);
   const fresh = candidates
     .filter(({ card }) => card.schedule.state === 0 || card.schedule.status === 'new')
     .sort(byDeck)
-    .filter((e) => take(e.deckId, 'new'))
+    .filter((e) => takeOne(e, 'new'))
     .map((e) => e.card);
   return { learning, review, new: fresh };
 }
@@ -462,6 +481,7 @@ export function planFromCardList(
     const card = byId.get(id);
     const note = card && p.noteOfCard.get(card.id);
     if (!card || !note || card.suspended || deckOf[id] !== undefined) continue;
+    if (p.archived.has(note.deckId)) continue;
     deckOf[id] = note.deckId;
     ids.push(id);
   }

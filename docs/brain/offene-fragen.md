@@ -2,6 +2,7 @@
 
 ## Offen
 
+* 2026-12-25 · Lucas · Exportiertes `.apkg` (mit Bildverdeckung) und CrowdAnki-Paket einmal in echtem Anki öffnen. Bisher nur mit dem eigenen Leser geprüft.
 * 2026-12-19 · Lucas · (M4) Inventur F1 mit Mellis Datei lokal ausführen und nur die Zahlen schicken: `pnpm --filter @kartei/anki inventory "<datei>"`.
 * 2026-12-19 · Lucas · (M4) Privaten Abnahmetest F14 lokal ausführen (PowerShell): `pnpm turbo run build --filter=@kartei/anki...` und danach `$env:ANKI_PRIVATE_FIXTURE="C:\pfad\sammlung.colpkg"; pnpm --filter @kartei/anki test:integration`. Ausgabe nur Zahlen.
 * 2026-12-19 · Lucas · (M4) Sicherung auf den Server vor M7 für den Pilot gewünscht? Vorschlag nein, Datei-Sicherung mit Erinnerung reicht bis M7.
@@ -17,6 +18,7 @@
 
 ## Beantwortet
 
+* 2026-12-27 · Lucas · Farbige Hintergrund-Markierungen aus Anki darstellen? **Antwort:** später als Funktion bauen (Markierung mit kleiner Farbpalette in Editor und Anzeige). Bis dahin übernimmt der Import den Text ohne Farbe und zählt die Stellen; ein erneuter Import holt die Farben nach.
 * 2026-12-19 · Lucas · (M7) Erste Anmeldung mit lokalen Daten an ein Konto mit Daten: automatisch zusammenführen oder nach Hinweis? Derzeit passiver Hinweis, Abgleich startet sofort. **Antwort (2026-12-20):** ja, nach Hinweis.
 * 2026-12-19 · Lucas · (M7) Grabsteine dauerhaft behalten? **Antwort (2026-12-20):** ja.
 * 2026-12-19 · Lucas · (M7) Jedes Gerät lädt alle Bilder, Auswahl je Stapel später? **Antwort (2026-12-20):** ja.

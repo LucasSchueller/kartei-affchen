@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BackLink } from '../settings/BackLink';
 import type { ErrorReport } from '@kartei/log';
 import { createReport, reportFileName } from './report';
 
@@ -31,7 +32,10 @@ export function ErrorReportView({ error }: { error?: unknown }) {
 
   const copy = (): void => {
     if (json === null) return;
-    navigator.clipboard.writeText(json).then(
+    // Without a secure context there is no clipboard at all.
+    const clipboard = navigator.clipboard as Clipboard | undefined;
+    if (!clipboard) return setNotice('copyFailed');
+    clipboard.writeText(json).then(
       () => setNotice('copied'),
       () => setNotice('copyFailed'),
     );
@@ -77,5 +81,10 @@ export function ErrorReportView({ error }: { error?: unknown }) {
 
 /** Route `/fehlerbericht`. */
 export function ErrorReportPage() {
-  return <ErrorReportView />;
+  return (
+    <div className="flex flex-col gap-3">
+      <BackLink />
+      <ErrorReportView />
+    </div>
+  );
 }

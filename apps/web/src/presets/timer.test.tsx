@@ -64,7 +64,7 @@ describe('timer setting in a preset', () => {
       </I18nextProvider>,
     );
     const user = userEvent.setup();
-    const toggle = await screen.findByRole('checkbox', { name: 'Lernzeit mit Pausen (Pomodoro)' });
+    const toggle = await screen.findByRole('checkbox', { name: 'Pausen-Timer (Pomodoro)' });
     expect(toggle).not.toBeChecked();
     await user.click(toggle);
     await waitFor(async () =>
@@ -90,7 +90,7 @@ describe('timer setting in a preset', () => {
       }),
     );
 
-    await user.click(screen.getByRole('checkbox', { name: 'Lernzeit mit Pausen (Pomodoro)' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Pausen-Timer (Pomodoro)' }));
     await waitFor(async () =>
       expect((await store.presets.get(preset.id))?.settings.timer).toBeNull(),
     );

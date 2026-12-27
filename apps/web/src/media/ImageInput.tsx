@@ -12,6 +12,8 @@ export interface ImageInputProps {
   onImage: (media: Media) => void;
   /** Element whose paste events (image data) are taken, typically the text field. */
   pasteTarget?: RefObject<HTMLElement | null>;
+  /** Small buttons with short labels for the toolbar of a text field (`ka-toolbar`). */
+  compact?: boolean;
   /** Replaceable encoder (tests). */
   deps?: IngestDeps;
 }
@@ -27,7 +29,7 @@ function errorKey(e: unknown): string {
 }
 
 /** Buttons for "insert image": file, camera and clipboard; shows rejections as text. */
-export function ImageInput({ onImage, pasteTarget, deps }: ImageInputProps) {
+export function ImageInput({ onImage, pasteTarget, compact = false, deps }: ImageInputProps) {
   const { t } = useTranslation();
   const store = useStore();
   const [busy, setBusy] = useState(false);
@@ -87,35 +89,40 @@ export function ImageInput({ onImage, pasteTarget, deps }: ImageInputProps) {
     }
   };
 
+  const button = compact ? 'ka-tool' : 'ka-btn ka-btn--secondary';
+  const size = compact ? 20 : 16;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={compact ? 'contents' : 'flex flex-wrap items-center gap-2'}>
       <button
         type="button"
-        className="ka-btn ka-btn--secondary"
+        className={button}
+        aria-label={t('media.insert')}
         disabled={busy}
         onClick={() => fileRef.current?.click()}
       >
-        <Icon name="imagePlus" size={16} />
-        {t('media.insert')}
+        <Icon name="imagePlus" size={size} />
+        {t(compact ? 'media.short.insert' : 'media.insert')}
       </button>
       <button
         type="button"
-        className="ka-btn ka-btn--secondary"
+        className={button}
+        aria-label={t('media.camera')}
         disabled={busy}
         onClick={() => cameraRef.current?.click()}
       >
-        <Icon name="camera" size={16} />
-        {t('media.camera')}
+        <Icon name="camera" size={size} />
+        {t(compact ? 'media.short.camera' : 'media.camera')}
       </button>
       {typeof navigator !== 'undefined' && typeof navigator.clipboard?.read === 'function' ? (
         <button
           type="button"
-          className="ka-btn ka-btn--secondary"
+          className={button}
+          aria-label={t(compact ? 'media.pasteImage' : 'media.paste')}
           disabled={busy}
           onClick={() => void pasteFromClipboard()}
         >
-          <Icon name="clipboardPaste" size={16} />
-          {t('media.paste')}
+          <Icon name="clipboardPaste" size={size} />
+          {t(compact ? 'media.short.paste' : 'media.paste')}
         </button>
       ) : null}
       <input
@@ -134,8 +141,16 @@ export function ImageInput({ onImage, pasteTarget, deps }: ImageInputProps) {
         hidden
         onChange={pick}
       />
-      {busy ? <span role="status">{t('media.busy')}</span> : null}
-      {error ? <span role="alert">{t(error)}</span> : null}
+      {busy ? (
+        <span role="status" className="ka-toolbar__wide">
+          {t('media.busy')}
+        </span>
+      ) : null}
+      {error ? (
+        <span role="alert" className="ka-toolbar__wide">
+          {t(error)}
+        </span>
+      ) : null}
     </div>
   );
 }

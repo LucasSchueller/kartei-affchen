@@ -47,7 +47,7 @@ export function TextFacesReview({ faces, revealed, resolveMedia }: TextFacesRevi
       {back !== null && (
         <section
           aria-label={t('study.back')}
-          className="border-t border-line pt-4 text-secondary"
+          className="ka-reveal border-t border-line pt-4 text-secondary"
           data-testid="study-back"
         >
           <Markdown html={back} />

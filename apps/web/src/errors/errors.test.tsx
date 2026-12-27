@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { configure, render, screen, waitFor } from '@testing-library/react';
+import { act, configure, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -21,6 +21,9 @@ import { AppRouter, createAppRouter } from '../router';
 import { StoreProvider } from '../store/StoreProvider';
 import { addBasicNote } from '../study/testUtils';
 import { ErrorBoundary } from './ErrorBoundary';
+import { backgroundError } from './backgroundError';
+import { showStartupError } from './startupError';
+import { describeWorkerError } from './workerError';
 import { withBoundary } from './withBoundary';
 import { installGlobalHandlers } from './globalHandlers';
 import { createLogMirror } from './idbLog';
@@ -113,6 +116,42 @@ describe('global handlers', () => {
     expect(msgs).toContain('uncaught error');
     expect(msgs).toContain('unhandled rejection');
     expect(ring.entries().at(-1)?.fields['code']).toBe('network');
+  });
+});
+
+describe('failures nobody shows', () => {
+  beforeEach(() => backgroundError.dismiss());
+  const reject = (reason: unknown) =>
+    window.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason }));
+
+  it('hints at a background failure once, but not at a cancelled request', async () => {
+    const uninstall = installGlobalHandlers();
+    try {
+      await withI18n(<App />);
+      act(() => void reject(new DOMException('x', 'AbortError')));
+      expect(screen.queryByText(/Im Hintergrund/)).toBeNull();
+      act(() => void reject(new Error('boom')));
+      expect(screen.getByText(/Im Hintergrund/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+      expect(screen.queryByText(/Im Hintergrund/)).toBeNull();
+    } finally {
+      uninstall();
+    }
+  });
+
+  it('shows a message instead of a white page when the app cannot start', () => {
+    const box = document.createElement('div');
+    showStartupError(box);
+    expect(box).toHaveTextContent('Die App konnte nicht starten');
+    expect(box.querySelector('button')).toHaveTextContent('Neu laden');
+  });
+
+  it('a worker reports class and frames of the cause, never the message', () => {
+    const cause = new RangeError('Karteninhalt: geheim');
+    const detail = describeWorkerError(new KarteiError('unknown', 'wrapped', { cause }));
+    expect(detail.name).toBe('RangeError');
+    expect(detail.frames).toMatch(/errors\.test/);
+    expect(detail.frames).not.toContain('Karteninhalt');
   });
 });
 
@@ -234,7 +273,7 @@ describe('quota error while saving a rating', () => {
 
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
     await waitFor(async () => expect(await real.reviews.listByCard(card.id)).toHaveLength(1));
-    expect(ring.entries().some((e) => e.msg === 'rating not saved')).toBe(true);
+    expect(ring.entries().some((e) => e.msg === 'save failed')).toBe(true);
     real.close();
   });
 });

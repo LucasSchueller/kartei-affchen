@@ -168,11 +168,13 @@ export function IoReview({
   );
   const header =
     headerHtml === null ? null : (
-      <div
-        className="markdown text-[20px] leading-snug font-semibold"
-        data-testid="io-header"
-        dangerouslySetInnerHTML={{ __html: headerHtml }}
-      />
+      <div className="text-[20px] leading-snug font-semibold">
+        <div
+          className="markdown"
+          data-testid="io-header"
+          dangerouslySetInnerHTML={{ __html: headerHtml }}
+        />
+      </div>
     );
 
   const url = fields.image.mediaId ? resolveMedia(fields.image.mediaId) : undefined;

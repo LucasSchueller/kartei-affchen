@@ -115,7 +115,8 @@ export interface SyncRepository {
   restamp(marks: readonly OutboxMark[]): Promise<number>;
   /**
    * Creates an outbox row (all paths) for each existing record that has none, so a refused
-   * full-upload record (`clockAhead`) is not lost and takes the restamp path. Existing rows stay.
+   * full-upload record is not lost and is sent again (`clockAhead` takes the restamp path). Review
+   * logs have no paths. Existing rows stay.
    */
   ensureQueued(keys: ReadonlyArray<{ t: OutboxTable; id: Id }>): Promise<void>;
   /**

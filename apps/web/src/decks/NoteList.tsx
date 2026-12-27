@@ -32,12 +32,14 @@ export interface NoteListProps {
   items: readonly NoteItem[];
   deckId: Id;
   names: ReadonlyMap<Id, string>;
+  /** Sorting mode shows the handle and the arrows instead of deleting. */
+  sorting: boolean;
   /** `index` is the target index in the resulting list. */
   onMove: (id: Id, index: number) => void;
   onDelete: (note: Note) => void;
 }
 
-const buttonClass = 'ka-btn ka-btn--secondary ka-btn--compact';
+const buttonClass = 'ka-btn ka-btn--secondary ka-btn--icon';
 
 export function NoteList(props: NoteListProps) {
   const { t } = useTranslation();
@@ -104,6 +106,7 @@ function NoteRow({
   label,
   deckId,
   names,
+  sorting,
   onMove,
   onDelete,
 }: NoteListProps & { item: NoteItem; index: number; last: boolean; label: string }) {
@@ -116,63 +119,70 @@ function NoteRow({
       ref={setNodeRef}
       data-note-id={note.id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className="ka-card flex flex-wrap items-center gap-2 p-3"
+      className="ka-card flex flex-wrap items-center gap-3 px-4 py-3"
     >
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        className={`${buttonClass} cursor-grab touch-none`}
-        aria-label={t('note.drag', { name: label })}
-        {...attributes}
-        {...listeners}
-      >
-        <Icon name="grip" />
-      </button>
-      <button
-        type="button"
-        className={buttonClass}
-        disabled={index === 0}
-        aria-label={t('note.moveUp', { name: label })}
-        onClick={() => onMove(note.id, index - 1)}
-      >
-        <Icon name="up" />
-      </button>
-      <button
-        type="button"
-        className={buttonClass}
-        disabled={last}
-        aria-label={t('note.moveDown', { name: label })}
-        onClick={() => onMove(note.id, index + 1)}
-      >
-        <Icon name="down" />
-      </button>
-      <Link
-        to="/notes/$noteId"
-        params={{ noteId: note.id }}
-        className="min-w-0 flex-1 font-medium ka-link"
-      >
-        {label}
-      </Link>
-      {note.deckId !== deckId && (
-        <span className="text-sm text-muted">{names.get(note.deckId) ?? ''}</span>
+      {sorting && (
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          className={`${buttonClass} cursor-grab touch-none`}
+          aria-label={t('note.drag', { name: label })}
+          {...attributes}
+          {...listeners}
+        >
+          <Icon name="grip" />
+        </button>
       )}
-      <span className="text-sm text-muted">
-        {t('note.tierLabel', { tier: t(`note.tier_${note.tier}`) })}
-      </span>
-      <span className="text-sm text-muted">{t('note.cardCount', { count: item.cardCount })}</span>
-      {note.tags.map((tag) => (
-        <span key={tag} className="ka-pill">
-          {tag}
-        </span>
-      ))}
-      <button
-        type="button"
-        onClick={() => onDelete(note)}
-        aria-label={t('note.delete', { name: item.summary ?? note.type })}
-        className="ka-btn ka-btn--secondary ka-btn--compact text-danger"
-      >
-        {t('note.deleteShort')}
-      </button>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <Link
+          to="/notes/$noteId"
+          params={{ noteId: note.id }}
+          className="font-medium break-words hover:underline"
+        >
+          {label}
+        </Link>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+          {note.deckId !== deckId && <span>{names.get(note.deckId) ?? ''}</span>}
+          <span>{t('note.tierLabel', { tier: t(`note.tier_${note.tier}`) })}</span>
+          <span>{t('note.cardCount', { count: item.cardCount })}</span>
+          {note.tags.map((tag) => (
+            <span key={tag} className="ka-pill">
+              {tag}
+            </span>
+          ))}
+        </div>
+      </div>
+      {sorting ? (
+        <>
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={index === 0}
+            aria-label={t('note.moveUp', { name: label })}
+            onClick={() => onMove(note.id, index - 1)}
+          >
+            <Icon name="up" />
+          </button>
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={last}
+            aria-label={t('note.moveDown', { name: label })}
+            onClick={() => onMove(note.id, index + 1)}
+          >
+            <Icon name="down" />
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onDelete(note)}
+          aria-label={t('note.delete', { name: item.summary ?? note.type })}
+          className="ka-btn ka-btn--icon ka-btn--glass text-danger"
+        >
+          <Icon name="trash" />
+        </button>
+      )}
     </li>
   );
 }

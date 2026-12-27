@@ -6,6 +6,7 @@ import {
   glass,
   motion,
   radius,
+  reading,
   shadow,
   size,
   space,
@@ -58,7 +59,23 @@ function sharedDeclarations(): Declarations {
     out[varName(`motion.ease.${key}`)] = value;
   out[varName('focus.width')] = `${focus.width}px`;
   out[varName('focus.offset')] = `${focus.offset}px`;
+  out[varName('reading.scale')] = reading.textSize.normal;
+  out[varName('reading.line-height')] = reading.lineSpacing.normal;
   return out;
+}
+
+/** One rule per non-default choice; `normal` is the value on `:root`, so no attribute is needed. */
+function readingRules(): string[] {
+  const rules = (attribute: string, variable: string, values: Record<string, number>) =>
+    Object.entries(values)
+      .filter(([key]) => key !== 'normal')
+      .map(([key, value]) =>
+        render(`:root[${attribute}='${key}']`, { [varName(variable)]: value }),
+      );
+  return [
+    ...rules('data-text-size', 'reading.scale', reading.textSize),
+    ...rules('data-line-spacing', 'reading.line-height', reading.lineSpacing),
+  ];
 }
 
 /**
@@ -74,6 +91,7 @@ export function themeCss(): string {
     render(":root:not([data-theme='light'])", dark, '  '),
     '}',
     render(":root[data-theme='dark']", dark),
+    ...readingRules(),
     '',
   ].join('\n');
 }

@@ -28,12 +28,14 @@ export function AccountSettings() {
   // Read once: Google's round trip may have come back with `?error=`.
   const [returnedError] = useState(() => takeOAuthError(window.location, window.history));
   const [methods, setMethods] = useState<MethodsView | null>(null);
+  const [methodsError, setMethodsError] = useState<string | null>(null);
   const [google, setGoogle] = useState(false);
   const signedIn = state.status === 'signedIn';
   const loadMethods = useCallback(async () => {
     const result = await api.methods();
     if (result.ok) setMethods(result.data);
-  }, [api]);
+    setMethodsError(result.ok ? null : failureText(t, result));
+  }, [api, t]);
   useEffect(() => {
     if (!signedIn) return;
     let live = true;
@@ -65,6 +67,18 @@ export function AccountSettings() {
   return (
     <AccountShell title={t('account.settings.title')}>
       <ProfileForm />
+      {methodsError && (
+        <div role="alert" className="ka-notice flex flex-col gap-2">
+          <p>{methodsError}</p>
+          <button
+            type="button"
+            className="ka-btn ka-btn--secondary self-start"
+            onClick={() => void loadMethods()}
+          >
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
       <MethodsSection
         methods={methods}
         googleAvailable={google}

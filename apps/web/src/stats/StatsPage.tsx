@@ -8,6 +8,7 @@ import { useLive } from '../store/useLive';
 import { summaryOf } from '../decks/DeckPage';
 import { computeStats, loadStatsData, type Stats } from './compute';
 import { Heatmap, StackedBars, type BarSeries } from './charts';
+import { LoadSection } from './LoadSection';
 
 const section = 'ka-glass flex flex-col gap-3 p-4';
 
@@ -270,6 +271,7 @@ export function StatsPage() {
         </p>
       )}
       {stats && <StatsView stats={stats} />}
+      {stats && <LoadSection />}
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { builtinCardTypes, createRegistry } from '@kartei/card-types';
 import type { KarteiStore } from '@kartei/core';
 import { openDexieStore } from '@kartei/storage-dexie';
 import sqlWasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
+import { describeWorkerError } from '../errors/workerError';
 import { toImportErrorCode } from './errors';
 import { analyseFile, runImport, type FlowEnv } from './flow';
 import type { ImportRequest, ImportResponse } from './protocol';
@@ -41,7 +42,11 @@ async function run(req: Exclude<ImportRequest, { type: 'cancel' }>): Promise<voi
     const report = await runImport(req.file, req.name, req.options, { ...env, store });
     scope.postMessage({ type: 'report', report });
   } catch (e) {
-    scope.postMessage({ type: 'error', code: toImportErrorCode(e) });
+    scope.postMessage({
+      type: 'error',
+      code: toImportErrorCode(e),
+      detail: describeWorkerError(e),
+    });
   } finally {
     running = null;
     store?.close();

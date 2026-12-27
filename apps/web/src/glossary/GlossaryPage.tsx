@@ -3,7 +3,8 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import type { GlossaryEntry } from '@kartei/core';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { EntryForm } from './EntryForm';
@@ -27,19 +28,15 @@ function LearnPanel({
   const [deckId, setDeckId] = useState('');
   const [withLatin, setWithLatin] = useState(false);
   const [result, setResult] = useState<LearnAsCardsResult | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { error, runOnce, busy } = useAction('glossary');
   const chosen = deckId || list[0]?.id || '';
   const hasLatin = entries.some((e) => e.latin?.trim());
 
-  async function run() {
-    setFailed(false);
+  async function learn() {
     setResult(null);
-    try {
-      setResult(await learnEntriesAsCards(store, { entries, deckId: chosen, withLatin }));
-    } catch (err) {
-      logActionError('glossary', err);
-      setFailed(true);
-    }
+    await runOnce(async () =>
+      setResult(await learnEntriesAsCards(store, { entries, deckId: chosen, withLatin })),
+    );
   }
 
   return (
@@ -77,16 +74,12 @@ function LearnPanel({
             ` ${t('glossary.learn.incomplete', { count: result.incomplete })}`}
         </p>
       )}
-      {failed && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('glossary.learn.error')}
-        </p>
-      )}
+      <ActionErrorNotice error={error} lead={t('glossary.learn.error')} />
       <div className="flex gap-2">
         <button
           type="button"
-          disabled={chosen === ''}
-          onClick={() => void run()}
+          disabled={busy || chosen === ''}
+          onClick={() => void learn()}
           className="ka-btn ka-btn--primary"
         >
           {t('glossary.learn.run')}
@@ -104,13 +97,15 @@ export function GlossaryPage() {
   const { t } = useTranslation();
   const store = useStore();
   const { glossaryId } = useParams({ from: '/glossar/$glossaryId' });
-  const glossary = useLive((s) => s.glossaries.get(glossaryId), [glossaryId]);
-  const entries = useLive((s) => s.glossaryEntries.listByGlossary(glossaryId), [glossaryId]);
+  const glossary = useLive((s) => s.glossaries.get(glossaryId), [glossaryId], { critical: true });
+  const entries = useLive((s) => s.glossaryEntries.listByGlossary(glossaryId), [glossaryId], {
+    critical: true,
+  });
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [learning, setLearning] = useState(false);
-  const [error, setError] = useState(false);
+  const { error, run } = useAction('glossary');
 
   const loaded = entries.status === 'ready' ? entries.value : undefined;
   const all = useMemo(() => loaded ?? [], [loaded]);
@@ -133,13 +128,7 @@ export function GlossaryPage() {
   }
 
   async function remove(entry: GlossaryEntry) {
-    setError(false);
-    try {
-      await store.glossaryEntries.softDelete(entry.id);
-    } catch (err) {
-      logActionError('glossary', err);
-      setError(true);
-    }
+    await run(() => store.glossaryEntries.softDelete(entry.id));
   }
 
   function toggle(id: string, on: boolean) {
@@ -157,11 +146,7 @@ export function GlossaryPage() {
       <h2 className="text-2xl font-semibold">
         {glossary.status === 'ready' ? glossary.value?.name : ''}
       </h2>
-      {error && (
-        <p role="alert" className="ka-notice ka-notice--error text-danger">
-          {t('glossary.saveError')}
-        </p>
-      )}
+      <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
       {mode.kind === 'idle' && (
         <div className="flex flex-wrap gap-2">
           <button
@@ -192,7 +177,7 @@ export function GlossaryPage() {
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
             await store.glossaryEntries.create({ ...value, glossaryId });
-            setMode({ kind: 'idle' });
+            setMode((m) => (m === mode ? { kind: 'idle' } : m));
           }}
         />
       )}
@@ -203,7 +188,7 @@ export function GlossaryPage() {
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
             await store.glossaryEntries.update(mode.entry.id, entryPatch(value));
-            setMode({ kind: 'idle' });
+            setMode((m) => (m === mode ? { kind: 'idle' } : m));
           }}
         />
       )}

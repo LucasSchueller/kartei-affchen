@@ -2,6 +2,8 @@
 
 Verbindlich: ADR 0016, Konzept 6. Diese Seite beschreibt, was Werkzeuge (Projekt-Pipeline, andere Agenten) schreiben dürfen. Das JSON Schema steht in `lernpaket-v1.schema.json` und wird aus den Zod-Schemas in `packages/format/src/schema/` erzeugt (`pnpm --filter @kartei/format schema`). Ein Test stellt sicher, dass die eingecheckte Datei aktuell ist.
 
+Wer Stapel erzeugen will, beginnt mit der [Anleitung für Agenten](stapel-erstellen.md). Sie enthält Beispiele für alle Kartentypen, Regeln zur Versionierung und ein Bauskript.
+
 ## Aufbau
 
 ZIP mit `manifest.json` (zuerst gelesen), `content.json`, optional `progress/cards.jsonl` und `progress/logs-NNNN.jsonl` (nur mit Lernstand) und `media/<id>.<ext>`.
@@ -42,14 +44,18 @@ Die Reihenfolge der Einträge im ZIP ist nicht festgelegt. Leser finden die Eint
 | Stapel | gewählte Stapel mit allen Unterstapeln, sonst alle lebenden. Ein gewählter Unterstapel wird im Paket zur Wurzel (`parentId: null`). | alle lebenden, archivierte eingeschlossen |
 | Notizen | lebende Notizen dieser Stapel | alle lebenden Notizen |
 | Karten und Protokolle | nur mit `includeProgress`: lebende Karten und deren Protokolle | immer: alle Karten lebender Notizen einschließlich weich gelöschter, alle Protokolle dieser Karten (alle Arten, `undo` eingeschlossen) |
-| Presets | die von den Stapeln genutzten | alle lebenden |
-| Quellen | die von den Notizen genutzten | alle lebenden |
-| Medien | die in den Notizen verwiesenen | alle lebenden |
+| Einstellungen | wirksam wie beim Absender, siehe unten | wörtlich wie gespeichert |
+| Presets | die von den Stapeln genutzten, geerbte und das Standard-Preset eingeschlossen | alle lebenden |
+| Glossar | bei gewählten Stapeln nur die Einträge, die deren Karten zeigen, und deren Glossare, bei allen Stapeln vollständig | vollständig |
+| Quellen | die von den Notizen und den enthaltenen Glossaren genutzten | alle lebenden |
+| Medien | die in den Notizen und den enthaltenen Glossar-Einträgen verwiesenen | alle lebenden |
 | `settings` | nein | ja, ohne `updatedAt` |
 
 Weitere Regeln:
 
 * Datensätze werden wörtlich geschrieben, mit Zeitstempeln und unbekannten Feldern. Beim Stapel heißt `overrides` im Paket `settings`. Ein Verweis auf ein gelöschtes Preset wird zu `presetId: null`.
+* **Geerbte Einstellungen beim Teilen:** Ein Stapel, dessen Oberstapel nicht im Paket ist, bekommt im Paket das Preset, das für ihn gilt (vom nächsten Oberstapel mit Preset, sonst das Standard-Preset des Absenders), und in `settings` die abweichenden Werte der Oberstapel bis zu diesem Preset. Eigene Werte des Stapels gehen vor. Unterstapel im Paket erben weiter und bleiben unverändert. Beim Import in einen schon vorhandenen Stapel gilt die Regel für Stapel: `settings` der Datei werden übernommen, die lokale Preset-Zuordnung bleibt. Gilt beim Absender gar kein Preset, trägt das Paket keines, und beim Empfänger greift dessen eigenes Standard-Preset.
+* **Glossar beim Teilen gewählter Stapel:** Enthalten sind Einträge, auf die eine Notiz mit `[[g:…]]` verweist, und bei eingeschalteter Auto-Verlinkung die im Text gefundenen Begriffe, jeweils in den Glossaren, die für den Stapel eingestellt sind. Gesucht wird im gespeicherten Markdown. Deshalb kann ein Begriff aus einer Lücke, einer Überschrift oder Code mitgehen, obwohl die Lernansicht ihn dort nicht verlinkt.
 * `progress/cards.jsonl` trägt `key`, sofern der Kartentyp den Schlüssel aus den heutigen Feldern ableiten kann. Eine weich gelöschte Karte, deren Schlüssel aus den Feldern verschwunden ist, hat keinen `key`. Beim Wiederherstellen in dieselbe Notiz zählt dann ihre Karten-ID.
 * Ein Medium ohne gespeicherte Bytes fehlt in `content.media`, damit kein Eintrag auf eine fehlende Datei zeigt.
 * Gelöschte Notizen, Stapel, Presets, Quellen und Medien, laufende Sitzungen, Fehlerprotokoll und Geräte-ID sind nie enthalten.

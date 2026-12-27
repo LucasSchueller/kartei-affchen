@@ -61,7 +61,7 @@ export function failureText(
   t: TFunction,
   result: Extract<ApiResult<unknown>, { ok: false }>,
 ): string {
-  if (result.kind === 'network') return t('account.unavailable');
+  if (result.kind === 'network' || result.error === 'unavailable') return t('account.unavailable');
   if (result.error === 'locked' || result.error === 'rate_limited') {
     const seconds = result.retryAfterSeconds;
     if (seconds !== undefined) {

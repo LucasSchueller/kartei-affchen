@@ -18,7 +18,7 @@ import {
 /** Error carrying the HTTP status the real server would answer with. */
 export class SyncServerError extends Error {
   constructor(
-    readonly status: 409 | 413,
+    readonly status: 400 | 409 | 413,
     readonly code: string,
   ) {
     super(`${status} ${code}`);

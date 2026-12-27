@@ -6,14 +6,16 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { AuthService } from '@kartei/auth';
 import { ACCEPTED_IMAGE_TYPES } from '@kartei/core';
-import { schema, type Db } from '@kartei/db';
+import { dbErrorCode, schema, type Db } from '@kartei/db';
 import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
+import type { Logger } from '@kartei/log';
 import type { AppEnv } from '../app.js';
 import { requireAccountHeader } from '../auth/require-account.js';
 import { requireUser, userTx, type AuthVariables } from '../auth/require-user.js';
+import { errorFields } from '../errors.js';
 import { jsonBodyLimit } from '../security.js';
 import { unlinkQuiet } from './files.js';
 import { MAGIC_BYTES, matchesMagic } from './magic.js';
@@ -49,6 +51,7 @@ export interface MediaRoutesOptions {
   maxFileBytes: number;
   /** `MEDIA_QUOTA_MB` in bytes, 0 = unlimited. */
   quotaBytes: number;
+  log?: Pick<Logger, 'error'>;
 }
 
 /** Builds `MEDIA_MAX_FILE_MB` and `MEDIA_QUOTA_MB` into route options. */
@@ -93,10 +96,14 @@ function limitTo(allowed: number): Transform {
   });
 }
 
+/** Size of the file, `null` if there is none. A failing disk is an error, not a missing file. */
 const exists = (file: string): Promise<number | null> =>
   stat(file).then(
     (s) => s.size,
-    () => null,
+    (e: unknown) => {
+      if (['ENOENT', 'ENOTDIR'].includes(dbErrorCode(e) ?? '')) return null;
+      throw e;
+    },
   );
 
 async function sha256OfFile(file: string): Promise<string> {
@@ -196,7 +203,13 @@ export function createMediaRoutes(auth: Pick<AuthService, 'me'>, o: MediaRoutesO
       unique
         .filter((h) => known.has(h))
         .map(async (h) => {
-          if ((await exists(finalPath(c, h))) !== null) present.add(h);
+          // One unreadable file must not hold up all uploads. It counts as present: uploading it
+          // again would meet the same broken place on the disk.
+          const there = await exists(finalPath(c, h)).catch((e: unknown) => {
+            o.log?.error('media file unreadable', errorFields(e));
+            return 0;
+          });
+          if (there !== null) present.add(h);
         }),
     );
     return c.json({ missing: unique.filter((h) => !present.has(h)) });

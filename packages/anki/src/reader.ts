@@ -36,7 +36,7 @@ const sqlCache = new WeakMap<object, Promise<SqlJsStatic>>();
  * the same options object every time share one WASM instance, and different options (for example
  * another `locateFile`) are honoured instead of being ignored.
  */
-function loadSql(options: ReadOptions['sqlJs']): Promise<SqlJsStatic> {
+export function loadSql(options: ReadOptions['sqlJs']): Promise<SqlJsStatic> {
   const key = options ?? KEY_DEFAULT;
   let p = sqlCache.get(key);
   if (!p) {
@@ -98,7 +98,7 @@ function unzstd(data: Uint8Array, what: string, maxBytes: number): Uint8Array {
 }
 
 /** Extracts the named zip entries, enforcing the per-entry size limit before inflating. */
-function extract(
+export function extract(
   zip: Uint8Array,
   wanted: string[],
   limits: Required<ReadLimits>,
@@ -601,12 +601,18 @@ export async function readAnkiPackage(
 
 /**
  * Legacy collections have no stock kind, so copies are recognised by the field tags Anki sets
- * on image occlusion fields (0 occlusions, 1 image) or, without tags, by the English field names.
+ * on image occlusion fields (0 occlusions, 1 image) together with Anki's occlusion markup, or,
+ * without tags, by the English field names.
  */
-function looksLikeImageOcclusion(nt: AnkiNotetype): boolean {
+export function looksLikeImageOcclusion(nt: Omit<AnkiNotetype, 'isImageOcclusion'>): boolean {
   if (nt.kind !== 'cloze') return false;
+  // Anki tags the fields of its stock cloze type too (0 text, 1 back extra), so the tags alone
+  // say nothing: an occlusion copy also carries Anki's occlusion markup in a template or the CSS.
+  const markup = [nt.css, ...nt.templates.flatMap((t) => [t.questionFormat, t.answerFormat])].some(
+    (s) => /image-occlusion|imageOcclusion/.test(s),
+  );
   const tags = new Set(nt.fields.map((f) => f.tag));
-  if (tags.has(IO_TAG_OCCLUSIONS) && tags.has(IO_TAG_IMAGE)) return true;
+  if (markup && tags.has(IO_TAG_OCCLUSIONS) && tags.has(IO_TAG_IMAGE)) return true;
   const names = new Set(nt.fields.map((f) => f.name));
   return names.has('Occlusion') && names.has('Image');
 }

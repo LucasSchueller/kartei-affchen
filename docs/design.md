@@ -11,7 +11,7 @@ Entwurf und Begründung: [Design-Canvas](https://claude.ai/artifact/VujLb3N8wG1z
 ## Dunkelmodus
 
 * Beide Paletten stehen in `tokens.ts` (`colors.light`, `colors.dark`).
-* Standard ist „Automatisch“ (Systemeinstellung). Der Umschalter auf der Einstellungsseite wechselt Automatisch, Hell, Dunkel und setzt `data-theme` am Wurzelelement; die Wahl liegt nur lokal (`localStorage`, Schlüssel `kartei.theme`, Logik in `packages/ui/src/theme.ts`).
+* Standard ist „Automatisch“ (Systemeinstellung). Die Auswahl unter Einstellungen, „Aussehen“ (Automatisch, Hell, Dunkel) setzt `data-theme` am Wurzelelement; die Wahl liegt nur lokal (`localStorage`, Schlüssel `kartei.theme`, Logik in `packages/ui/src/theme.ts`).
 * Bei `prefers-reduced-transparency` und ohne `backdrop-filter` fallen Glasflächen auf die deckende Variante zurück.
 
 ## Stapelfarben-Regel
@@ -24,7 +24,7 @@ In `packages/ui/src/components/`, Stile in `components.css`: Button (primary, se
 
 Die schwebende Tab-Leiste (`TabBar`) sitzt in der App-Shell (`apps/web/src/router.tsx`, Wurzelroute) mit den Zielen Stapel und Einstellungen. Sie ist ein `nav` mit Beschriftung, der aktive Eintrag trägt `aria-current="page"`. In der Lernansicht (Fokusmodus) ist sie ausgeblendet; dort liegen Aufdecken, Bewertung und Rückgängig in einer unten festen Leiste (`.ka-dock`, berücksichtigt `env(safe-area-inset-bottom)`).
 
-Einstellungen (`/einstellungen`): Darstellung (Theme), Äffchen anzeigen und die Einstiege zu Presets und Fehlerbericht. Die Stapelseite zeigt oben eine Begrüßung mit Äffchen und die Zahl der heute fälligen Karten. Stapelzeilen sind kompakt (Farbfläche, Name, „x fällig · y neu“, Lernen). Umsortieren, Einrücken, Unterstapel, Bearbeiten und Löschen erscheinen im Bearbeitungsmodus („Bearbeiten“ im Kopf).
+Einstellungen: siehe Abschnitt „Einstellungen“. Die Stapelseite zeigt oben eine Begrüßung mit Äffchen und die Zahl der heute fälligen Karten. Stapelzeilen sind kompakt (Farbfläche, Name, „x fällig · y neu“, Lernen). Im Bearbeitungsmodus („Bearbeiten“ im Kopf) hat jede Zeile nur den Ziehgriff und „…“. Dahinter klappt `DeckOptions` in der Karte auf, mit Symbol und Text je Zeile: Name, Farbe und Symbol, Lerneinstellungen, Unterstapel, Verschieben, Archivieren und zuletzt Löschen. Es ist immer nur ein Stapel aufgeklappt.
 
 Icons kommen aus `lucide-react` (ISC-Lizenz, tree-shakeable), gekapselt in der Komponente `Icon` in `packages/ui` (Namen wie `stacks`, `edit`, `trash`; Aufrufer importieren Lucide nie direkt). Einheitlich Strichstärke 2, abgerundet, Größen 16, 24 oder 32. Icons sind rein dekorativ (`aria-hidden`), der Knopf trägt den zugänglichen Namen. Nie Zeichen wie ✎ oder 🗑.
 
@@ -36,9 +36,60 @@ Die fünfstufige Skala heißt: Nochmal, Schwer, Unsicher, Gut, Leicht (Texte in 
 
 ## Das Äffchen
 
-* Statische Grafik ohne Animation (`Aeffchen`, Stimmungen joy, encourage, focus, rest, celebrate, curious). Sie ist sicher unter `prefers-reduced-motion`.
+* Von Haus aus statische Grafik (`Aeffchen`, Stimmungen joy, encourage, focus, rest, celebrate, curious). Bewegung gibt es nur über die Klassen `ka-aeffchen--jump` (Abschluss) und `ka-aeffchen--breathe` (Warten, Rundenpause). Beide laufen wenige Male und enden dann.
 * Es erscheint auf der Stapelseite im leeren Zustand, in der Lernansicht beim Warten auf die nächste Karte (rest), am Ende einer Sitzung (celebrate) und klein (24 px, focus) neben dem Stapelnamen während einer Karte. Entscheidung Lucas: auch klein in der Lernansicht, aber nie animiert, solange eine Karte offen ist.
-* Einstellung „Äffchen anzeigen“ (Einstellungsseite, Kontrollkästchen), Standard an, lokal gespeichert (`kartei.mascot`, `packages/ui/src/mascot.ts`). Im Web immer `Mascot` aus `apps/web/src/theme/mascot.tsx` verwenden, nicht `Aeffchen` direkt, damit die Einstellung überall gilt.
+* Einstellung „Äffchen anzeigen“ (Einstellungen, „Aussehen“), Standard an, lokal gespeichert (`kartei.mascot`, `packages/ui/src/mascot.ts`). Im Web immer `Mascot` aus `apps/web/src/theme/mascot.tsx` verwenden, nicht `Aeffchen` direkt, damit die Einstellung überall gilt.
+
+## Bewegung
+
+Alle Animationen stehen in `packages/ui/src/components.css` und nutzen die Zeiten aus `tokens.ts` (`motion`). Regeln:
+
+* Jede Animation läuft einmal, dauert höchstens 360 ms und blockiert keine Eingabe. Ausnahmen sind Konfetti und Äffchen am Ende einer Sitzung.
+* Karte kommt herein (`ka-card-in`), Antwort steigt auf (`ka-reveal`), richtige Auswahl und aufgedeckte Lücke federn kurz, der Fortschritt füllt sich weich.
+* Ab drei gewussten Karten in Folge steht die Serie neben dem Fortschritt (`apps/web/src/study/streak.ts`). Sie lebt nur in der laufenden Sitzung und wird nicht gespeichert. Ein Fehler beendet sie ohne Kommentar, „Rückgängig“ nimmt den letzten Schritt zurück.
+* Konfetti gibt es nur, wenn wirklich gelernt wurde. War nichts fällig, heißt es „Alles erledigt“ mit dem Angebot, den ganzen Stapel zu üben.
+* Aus bei `prefers-reduced-motion` und über Einstellungen, „Aussehen“, „Animationen“ (`kartei.motion`, `data-motion="off"` am Wurzelelement). Die Systemeinstellung gewinnt immer.
+
+## Einstellungen
+
+Die Übersicht (`/einstellungen`) besteht aus Konto, Abgleich und drei Listen. Jede Zeile hat Symbol, Name und eine Zeile Erklärung oder den aktuellen Wert. Eingestellt wird auf der Unterseite.
+
+* **Lernen:** Lernvorlagen (`/presets`), Lerntag und Lernzeit (`/einstellungen/lerntag`), Verknüpfungsarten (`/einstellungen/verknuepfungsarten`).
+* **App und Daten:** Aussehen (`/einstellungen/aussehen`), Sicherung (`/einstellungen/sicherung`), Import und Export (`/daten`).
+* **Hilfe und Rechtliches:** Fehlerbericht, Impressum, Datenschutzerklärung, darunter die Version.
+
+Regeln:
+
+* In die Einstellungen gehört, was man selten ändert und was überall gilt. Inhalte wie Glossar, Quellen und Kartennetz stehen auf der Stapelseite unter „Nachschlagen“, der Kalender unter „Planung“.
+* Unterseiten benutzen `SettingsShell` (Rückweg, Titel, ein Satz Zweck) und die Bausteine aus `settings/rows.tsx` (`NavRow`, `RowGroup`, `SwitchRow`, `SettingsCard`) und `settings/Segments.tsx`. Stile: `ka-list`, `ka-row`, `ka-icon-tile`, `ka-switch`, `ka-segments`, `ka-stepper`.
+* Schalter und Segmente sind echte Kontrollkästchen und Radioknöpfe, Tastatur und Vorlesen funktionieren ohne Zusatz.
+* Beschriftungen sagen, was passiert, nicht wie es technisch heißt. Technische Schlüssel fragt die App nie ab (`links/newKindKey.ts` bildet sie aus der Bezeichnung).
+* Die Tab-Leiste markiert den Bereich auch auf Seiten, deren Pfad woanders liegt (`router.tsx`).
+
+## Stapelseite und Lerneinstellungen
+
+* Kopf mit Name, Zahlen und den Aktionen Lernen, Neue Karte, Teilen. Darunter zwei Ansichten, „Karten“ (Standard) und „Lerneinstellungen“ (`?tab=einstellungen`, bleibt beim Neuladen).
+* Was man regelmäßig ändert, steht offen oben (Gruppe `main` in `presets/settingsMeta.ts`): neue Karten pro Tag, welche Karten drankommen, nicht gewusste Karten, Bewertungsknöpfe. Alles andere liegt unter „Weitere Einstellungen“ in einer Liste zugeklappter Zeilen (`MORE_GROUPS`), die Vorlage zuerst, „Für Fortgeschrittene“ zuletzt. Jede zugeklappte Zeile zeigt ihre aktuellen Werte. In die offene Gruppe kommt nur, was wirklich oft gebraucht wird. Stapel und Vorlage benutzen dieselbe Komponente `SettingGroups`.
+* Reihenfolge und Unterstapel für ganze Durchgänge stehen unter „Reihenfolge und Umfang“, wenn sie zur gewählten Auswahl gehören. Bei „Fällige Karten“ rücken sie nach „Für Fortgeschrittene“ (`groupOf`), damit nur eine Reihenfolge zu sehen ist.
+* Zahlen haben Minus und Plus (`step` im Feld), Ja/Nein ist ein Schalter, empfohlene Optionen sind in der Liste markiert (`recommended`). Kartentypen im Filter werden angekreuzt, nicht getippt.
+* Jedes Feld ist direkt änderbar. Eine Änderung am Stapel wird zur eigenen Einstellung (`overrides`) und lässt sich einzeln zurücksetzen. Die Herkunft steht nur da, wenn der Wert nicht der eingebaute Standard ist.
+* Neue Felder brauchen `presets.field.<key>.hint` oder je Option `presets.optionHint.<key>.<option>`. Der Text sagt, was beim Lernen passiert, ohne Fachwörter wie FSRS.
+* In der Oberfläche heißt ein Preset „Vorlage“ oder „Lernvorlage“. Code und Datenmodell bleiben bei `preset`.
+
+## Formulare und Aktionslisten
+
+* Zuerst die Angaben, die jeder braucht. Seltenes kommt in eine `Disclosure` (`settings/Disclosure.tsx`), deren Zeile zeigt, was gerade gilt. Ein Fehler darin klappt sie auf (`openFor`). Beispiele sind Prüfung und Quelle.
+* Abbrechen und Speichern stehen unten rechts, Speichern zuletzt.
+* Mehr als zwei Aktionen zu einer Sache sind keine Reihe von Symbolknöpfen, sondern eine Liste mit Symbol und Text (`ka-action`, in Menüs `ka-menu__item`). Häufiges oben, Löschen unten in Rot.
+* Farben wählt man aus Kreisen (`ka-swatch`), eine eigene Farbe über den Farbwähler des Geräts. Hex-Werte tippt niemand.
+
+## Dialoge
+
+Modale Dialoge liegen in `ModalScrim` (`apps/web/src/a11y/ModalScrim.tsx`): abgedunkelter Hintergrund, Fokus bleibt im Dialog und kehrt danach zurück, Escape schließt. Ein Tipp daneben schließt nicht, damit nichts Eingetipptes verloren geht.
+
+## Karten-Editor
+
+Unter jedem Textfeld steht eine Werkzeugleiste (`ka-toolbar` mit `ka-tool`): Symbol mit kurzer Beschriftung darunter, der volle Name steht im `aria-label`. Neue Kartentypen bekommen sie über `MarkdownField` oder `MarkdownImageInput`. Die Vorschau erscheint erst, wenn im Feld etwas steht. Seltenes wie „Mehr“ und „Neue Verknüpfung“ ist zugeklappt.
 
 ## Schrift und Lizenz
 
@@ -55,4 +106,20 @@ Regeln, damit keine Ansicht überladen wirkt:
 * Lernansicht: nur Zurück, Stapelname, Auswahlmenü (Icon `sliders`), Fortschritt, Karte und Bewertungsleiste. Das Äffchen ist klein (32 px). Der Tastaturhinweis erscheint erst ab Desktop-Breite. Unter der Karte steht ein Platzhalter in Höhe der Leiste, damit nichts verdeckt wird.
 * Inhaltsbreite höchstens 640 px, zentriert.
 
-PWA: Das Manifest hat `id`, Symbole 192 und 512 (auch maskable) und `display: standalone`. Im normalen iOS-Browser-Tab erscheint oben ein dezenter, schließbarer Hinweis „Zum Home-Bildschirm hinzufügen“ (Icon `close`). Die Einstellungen zeigen den Speicherstatus (`navigator.storage.persist()`, wird nach dem ersten Stapel angefragt). Ein wartendes Update wird erst angeboten, wenn keine Lernsitzung läuft.
+PWA: Das Manifest hat `id`, Symbole 192 und 512 (auch maskable) und `display: standalone`. Im normalen iOS-Browser-Tab erscheint oben ein dezenter, schließbarer Hinweis „Zum Home-Bildschirm hinzufügen“ (Icon `close`). Einstellungen, „Sicherung“ zeigt den Speicherstatus (`navigator.storage.persist()`, wird nach dem ersten Stapel angefragt). Ein wartendes Update wird erst angeboten, wenn keine Lernsitzung läuft.
+
+## Lesen: Schriftgröße und Zeilenabstand
+
+Konzept 4.10. Einstellungen, „Aussehen“, Kasten „Schrift auf den Karten“: Schriftgröße (Klein, Normal, Groß, Sehr groß) und Zeilenabstand (Normal, Weit, Sehr weit) mit Beispielkarte. Die Wahl liegt nur lokal (`localStorage`, `kartei.textSize` und `kartei.lineSpacing`, Logik in `packages/ui/src/reading.ts`).
+
+* Werte stehen in `tokens.ts` (`reading`). Am Wurzelelement setzen `data-text-size` und `data-line-spacing` die Variablen `--ka-reading-scale` und `--ka-reading-line-height`; „Normal“ setzt kein Attribut und ändert nichts.
+* Die Regeln greifen nur auf `.markdown` innerhalb von `.ka-reading` (Lernansicht, Vorschauen, Beispielkarte). Die übrige Oberfläche bleibt unverändert. Die Schriftgröße ist ein Faktor auf die Größe der Umgebung, deshalb gehören Größenklassen an ein Elternelement, nicht an das `.markdown`-Element selbst.
+
+## Netzansicht und Lastschätzung
+
+* Netz (`/verknuepfungen`): Notiz als Kreis, Stapel als abgerundetes Quadrat, Tag als Raute (Form statt Farbe). Antippbare Knoten sind `.ka-graph-node` mit Fokusring; unter dem Bild stehen dieselben Verbindungen als Liste.
+* „So viel kommt auf dich zu“ nutzt `StackedBars`. Der Hinweis auf der Planungsseite ist ein ruhiger `.ka-notice` mit `role="status"`, keine Warnfarbe.
+
+## Stapelsymbole
+
+Ein Stapel trägt ein Symbol aus drei mitgelieferten Paketen (Health Icons, Phosphor Duotone, Fluent Emoji Flat), ein eigenes Emoji bzw. einen kurzen Text oder das Standardsymbol. Gewählt wird im Dialog `IconPicker` (`apps/web/src/icons/`), angezeigt überall über `DeckIcon`. Format, Suche und Aktualisierung stehen in ADR 0023. Für Bedienelemente der App bleibt es bei Lucide über `Icon`.

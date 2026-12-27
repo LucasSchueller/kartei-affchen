@@ -11,18 +11,30 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, TabBar } from '@kartei/ui';
-import { DataPage } from './data/DataPage';
+import { GraphPage } from './links/GraphPage';
+import { BrowserPage } from './browser/BrowserPage';
+import { validateBrowserSearch } from './browser/search';
+import { AppearancePage } from './settings/AppearancePage';
+import { BackupPage } from './settings/BackupPage';
+import { DataSettingsPage } from './settings/DataSettingsPage';
+import { LinkKindsPage } from './settings/LinkKindsPage';
+import { StudyDayPage } from './settings/StudyDayPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { DeckPage } from './decks/DeckPage';
+import { ErrorPanel } from './errors/ErrorPanel';
+import { setLastError } from './errors/lastError';
+import { logger } from './errors/logger';
 import { withBoundary } from './errors/withBoundary';
 import { ErrorReportPage } from './errors/ErrorReportView';
 import { DecksPage } from './decks/DecksPage';
 import { EditNotePage, NewNotePage } from './notes/NoteEditorPage';
 import { PresetPage } from './presets/PresetPage';
 import { PresetsPage } from './presets/PresetsPage';
+import { PairPage } from './study/PairPage';
 import { StudyPage } from './study/StudyPage';
 import { PlanningPage } from './planning/PlanningPage';
 import { ExamsPage } from './exams/ExamsPage';
+import { MockExamPage } from './exams/MockExamPage';
 import { SourcesPage } from './sources/SourcesPage';
 import { GlossariesPage } from './glossary/GlossariesPage';
 import { GlossaryPage } from './glossary/GlossaryPage';
@@ -51,21 +63,28 @@ const bounded = {
   ErrorReportPage: withBoundary('report', ErrorReportPage),
 };
 
+/** Pages that belong to an area but do not live below its path; the tab bar marks the area. */
+const DECK_PAGES = /^\/(karten|notes|glossar|quellen|verknuepfungen)(\/|$)/;
+const PLANNING_PAGES = /^\/(pruefungen|probeklausur)(\/|$)/;
+const SETTINGS_PAGES = /^\/(presets|daten|konto|admin|fehlerbericht|impressum|datenschutz)(\/|$)/;
+
 /** Floating navigation to the areas that exist; the active one is marked with aria-current. */
 function RootLayout() {
   const { t } = useTranslation();
   // Focus mode: while studying there is no navigation, only the way back at the top.
-  const studying = useRouterState({ select: (r) => r.location.pathname.startsWith('/study/') });
+  const path = useRouterState({ select: (r) => r.location.pathname });
+  const studying = path.startsWith('/study/');
+  const mark = (pages: RegExp) => (pages.test(path) ? { 'aria-current': 'page' as const } : {});
   return (
     <>
       <Outlet />
       {!studying && (
         <TabBar label={t('nav.label')}>
-          <Link to="/decks" className="ka-tabbar__item">
+          <Link to="/decks" className="ka-tabbar__item" {...mark(DECK_PAGES)}>
             <Icon name="stacks" />
             {t('nav.decks')}
           </Link>
-          <Link to="/planung" className="ka-tabbar__item">
+          <Link to="/planung" className="ka-tabbar__item" {...mark(PLANNING_PAGES)}>
             <Icon name="calendar" />
             {t('nav.planning')}
           </Link>
@@ -73,7 +92,7 @@ function RootLayout() {
             <Icon name="chart" />
             {t('nav.stats')}
           </Link>
-          <Link to="/einstellungen" className="ka-tabbar__item">
+          <Link to="/einstellungen" className="ka-tabbar__item" {...mark(SETTINGS_PAGES)}>
             <Icon name="settings" />
             {t('nav.settings')}
           </Link>
@@ -103,7 +122,16 @@ const decksRoute = createRoute({
 const deckRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/decks/$deckId',
+  validateSearch: (search: Record<string, unknown>): { tab?: 'einstellungen' } =>
+    search['tab'] === 'einstellungen' ? { tab: 'einstellungen' } : {},
   component: bounded.DeckPage,
+});
+
+const browserRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/karten',
+  validateSearch: validateBrowserSearch,
+  component: withBoundary('decks', BrowserPage),
 });
 
 const newNoteRoute = createRoute({
@@ -127,8 +155,8 @@ const studyRoute = createRoute({
     ...(search['selection'] === 'all' || search['selection'] === 'mistakes'
       ? { selection: search['selection'] }
       : {}),
-    // Card list of a planned session, `exam:` or `prework:` plus id or date (ADR 0019 sections 5 and 6).
-    ...(typeof search['list'] === 'string' && /^(exam|prework):[\w-]+$/.test(search['list'])
+    // Card list of a planned session, `exam:`, `prework:` or `mock:` plus id or date (ADR 0019 sections 5 and 6).
+    ...(typeof search['list'] === 'string' && /^(exam|prework|mock):[\w-]+$/.test(search['list'])
       ? { list: search['list'] }
       : {}),
   }),
@@ -147,6 +175,29 @@ const settingsRoute = createRoute({
   component: withBoundary('settings', SettingsPage),
 });
 
+const settingsPages = [
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/einstellungen/aussehen',
+    component: withBoundary('settings', AppearancePage),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/einstellungen/lerntag',
+    component: withBoundary('settings', StudyDayPage),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/einstellungen/sicherung',
+    component: withBoundary('data', BackupPage),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/einstellungen/verknuepfungsarten',
+    component: withBoundary('settings', LinkKindsPage),
+  }),
+] as const;
+
 const statsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/statistik',
@@ -156,7 +207,7 @@ const statsRoute = createRoute({
 const dataRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/daten',
-  component: withBoundary('data', DataPage),
+  component: withBoundary('data', DataSettingsPage),
 });
 
 const sourcesRoute = createRoute({
@@ -180,13 +231,13 @@ const glossaryRoute = createRoute({
 const presetsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets',
-  component: PresetsPage,
+  component: withBoundary('presets', PresetsPage),
 });
 
 const presetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/presets/$presetId',
-  component: PresetPage,
+  component: withBoundary('presets', PresetPage),
 });
 
 const planningRoute = createRoute({
@@ -199,6 +250,28 @@ const examsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/pruefungen',
   component: withBoundary('exams', ExamsPage),
+});
+
+const pairRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/zu-zweit/$deckId',
+  component: withBoundary('study', PairPage),
+});
+
+const mockExamRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/probeklausur',
+  validateSearch: (search: Record<string, unknown>): { pruefung?: string } =>
+    typeof search['pruefung'] === 'string' ? { pruefung: search['pruefung'] } : {},
+  component: withBoundary('exams', MockExamPage),
+});
+
+const graphRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/verknuepfungen',
+  validateSearch: (search: Record<string, unknown>): { notiz?: string } =>
+    typeof search['notiz'] === 'string' && search['notiz'] !== '' ? { notiz: search['notiz'] } : {},
+  component: withBoundary('links', GraphPage),
 });
 
 const accountRoutes = (
@@ -251,10 +324,12 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   decksRoute,
   deckRoute,
+  browserRoute,
   newNoteRoute,
   editNoteRoute,
   studyRoute,
   settingsRoute,
+  ...settingsPages,
   statsRoute,
   dataRoute,
   sourcesRoute,
@@ -264,11 +339,23 @@ const routeTree = rootRoute.addChildren([
   presetRoute,
   planningRoute,
   examsRoute,
+  mockExamRoute,
+  pairRoute,
+  graphRoute,
 ]);
 
 /** Browser history by default (the server serves the SPA for unknown paths, ADR 0003). */
 export function createAppRouter(history?: RouterHistory) {
-  return createRouter({ routeTree, ...(history ? { history } : {}) });
+  return createRouter({
+    routeTree,
+    // Whatever escapes the boundaries of the areas (the layout, a guard, a route parameter).
+    defaultErrorComponent: ({ error, reset }) => <ErrorPanel error={error} onRetry={reset} />,
+    defaultOnCatch: (err) => {
+      setLastError(err);
+      logger.error('route failed', { err });
+    },
+    ...(history ? { history } : {}),
+  });
 }
 
 declare module '@tanstack/react-router' {

@@ -1,16 +1,21 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@kartei/ui';
 import type { KarteiStore } from '@kartei/core';
-import { logActionError } from '../errors/logAction';
+import { ActionErrorNotice } from '../errors/ActionErrorNotice';
+import { useAction } from '../errors/useAction';
+import { IconTile } from '../settings/rows';
 import { parseMinutes, toStoredKinds, type DayKindView } from './dayKinds';
 
 interface RowProps {
   kind: DayKindView;
   onChange: (next: DayKindView) => void;
+  /** Only for the user's own kinds; the built-in ones stay. */
+  onRemove?: () => void;
 }
 
 /** One kind: name and minutes are saved when the field is left. */
-function KindRow({ kind, onChange }: RowProps) {
+function KindRow({ kind, onChange, onRemove }: RowProps) {
   const { t } = useTranslation();
   const id = useId();
   const [label, setLabel] = useState(kind.label);
@@ -30,18 +35,18 @@ function KindRow({ kind, onChange }: RowProps) {
   }
 
   return (
-    <li className="flex flex-wrap items-end gap-3 border-t border-line-subtle py-2">
-      <label htmlFor={`${id}-label`} className="flex min-w-40 flex-1 flex-col gap-1">
+    <li className="flex flex-wrap items-end gap-2 border-t border-line-subtle py-2">
+      <label htmlFor={`${id}-label`} className="flex min-w-20 flex-1 basis-0 flex-col gap-1">
         <span className="text-sm text-muted">{t('planning.kinds.name')}</span>
         <input
           id={`${id}-label`}
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           onBlur={commit}
-          className="ka-input"
+          className="ka-input w-full"
         />
       </label>
-      <label htmlFor={`${id}-minutes`} className="flex w-40 flex-col gap-1">
+      <label htmlFor={`${id}-minutes`} className="flex w-32 flex-col gap-1">
         <span className="text-sm text-muted">{t('planning.kinds.minutes')}</span>
         <input
           id={`${id}-minutes`}
@@ -51,9 +56,19 @@ function KindRow({ kind, onChange }: RowProps) {
           aria-invalid={invalid}
           onChange={(e) => setMinutes(e.target.value)}
           onBlur={commit}
-          className="ka-input"
+          className="ka-input w-full"
         />
       </label>
+      {onRemove && (
+        <button
+          type="button"
+          aria-label={t('planning.kinds.remove', { name: kind.label })}
+          onClick={onRemove}
+          className="ka-btn ka-btn--glass ka-btn--icon"
+        >
+          <Icon name="trash" size={20} />
+        </button>
+      )}
       {invalid && (
         <p role="alert" className="w-full text-sm text-muted">
           {t('planning.kinds.invalid')}
@@ -78,26 +93,23 @@ export function DayKindsEditor({ store, kinds, defaultMinutes }: DayKindsEditorP
   const [defaultText, setDefaultText] = useState(
     defaultMinutes === null ? '' : String(defaultMinutes),
   );
-  const [error, setError] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const { error, run } = useAction('planning');
 
-  async function save(next: readonly DayKindView[]) {
-    try {
-      setError(false);
-      await store.settings.updateUser({ dayKinds: toStoredKinds(next, t) });
-    } catch (err) {
-      logActionError('planning', err);
-      setError(true);
-    }
+  function save(next: readonly DayKindView[]): Promise<boolean> {
+    setInvalid(false);
+    return run(() => store.settings.updateUser({ dayKinds: toStoredKinds(next, t) }));
   }
 
   async function add() {
     const parsed = parseMinutes(newMinutes);
     if (!parsed.ok || newLabel.trim() === '') {
-      setError(true);
+      setInvalid(true);
       return;
     }
     const key = `custom-${crypto.randomUUID().slice(0, 8)}`;
-    await save([...kinds, { key, label: newLabel.trim(), minutes: parsed.value, builtin: false }]);
+    const added = { key, label: newLabel.trim(), minutes: parsed.value, builtin: false };
+    if (!(await save([...kinds, added]))) return;
     setNewLabel('');
     setNewMinutes('');
   }
@@ -105,70 +117,25 @@ export function DayKindsEditor({ store, kinds, defaultMinutes }: DayKindsEditorP
   async function commitDefault() {
     const parsed = parseMinutes(defaultText);
     if (!parsed.ok) {
-      setError(true);
+      setInvalid(true);
       return;
     }
-    try {
-      setError(false);
-      await store.settings.updateUser({ defaultDailyMinutes: parsed.value });
-    } catch (err) {
-      logActionError('planning', err);
-      setError(true);
-    }
+    setInvalid(false);
+    await run(() => store.settings.updateUser({ defaultDailyMinutes: parsed.value }));
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="ka-glass flex flex-col gap-2 p-4" aria-labelledby={`${id}-kinds`}>
-        <h3 id={`${id}-kinds`} className="text-lg font-semibold">
-          {t('planning.kinds.title')}
-        </h3>
-        <p className="text-sm text-muted">{t('planning.kinds.hint')}</p>
-        <ul>
-          {kinds.map((k) => (
-            <KindRow
-              key={k.key}
-              kind={k}
-              onChange={(next) => void save(kinds.map((x) => (x.key === next.key ? next : x)))}
-            />
-          ))}
-        </ul>
-        <form
-          className="flex flex-wrap items-end gap-3 border-t border-line-subtle pt-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void add();
-          }}
-        >
-          <label htmlFor={`${id}-new-label`} className="flex min-w-40 flex-1 flex-col gap-1">
-            <span className="text-sm text-muted">{t('planning.kinds.newName')}</span>
-            <input
-              id={`${id}-new-label`}
-              value={newLabel}
-              onChange={(e) => setNewLabel(e.target.value)}
-              className="ka-input"
-            />
-          </label>
-          <label htmlFor={`${id}-new-minutes`} className="flex w-40 flex-col gap-1">
-            <span className="text-sm text-muted">{t('planning.kinds.newMinutes')}</span>
-            <input
-              id={`${id}-new-minutes`}
-              value={newMinutes}
-              inputMode="numeric"
-              placeholder={t('planning.kinds.noLimit')}
-              onChange={(e) => setNewMinutes(e.target.value)}
-              className="ka-input"
-            />
-          </label>
-          <button type="submit" className="ka-btn ka-btn--secondary">
-            {t('planning.kinds.add')}
-          </button>
-        </form>
-      </section>
-      <section className="ka-glass flex flex-col gap-2 p-4" aria-labelledby={`${id}-default`}>
-        <h3 id={`${id}-default`} className="text-lg font-semibold">
-          {t('planning.default.title')}
-        </h3>
+    <div className="flex flex-col gap-5">
+      <section className="ka-card flex flex-col gap-3 p-4" aria-labelledby={`${id}-default`}>
+        <div className="flex items-start gap-3">
+          <IconTile name="target" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h3 id={`${id}-default`} className="font-medium">
+              {t('planning.default.title')}
+            </h3>
+            <p className="text-sm text-muted">{t('planning.default.hint')}</p>
+          </div>
+        </div>
         <label htmlFor={`${id}-default-minutes`} className="flex flex-col gap-1">
           <span>{t('planning.default.label')}</span>
           <input
@@ -181,9 +148,66 @@ export function DayKindsEditor({ store, kinds, defaultMinutes }: DayKindsEditorP
             className="ka-input w-40"
           />
         </label>
-        <p className="text-sm text-muted">{t('planning.default.hint')}</p>
       </section>
-      {error && (
+      <section className="ka-card flex flex-col gap-3 p-4" aria-labelledby={`${id}-kinds`}>
+        <div className="flex items-start gap-3">
+          <IconTile name="calendar" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h3 id={`${id}-kinds`} className="font-medium">
+              {t('planning.kinds.title')}
+            </h3>
+            <p className="text-sm text-muted">{t('planning.kinds.hint')}</p>
+          </div>
+        </div>
+        <ul>
+          {kinds.map((k) => (
+            <KindRow
+              key={k.key}
+              kind={k}
+              onChange={(next) => void save(kinds.map((x) => (x.key === next.key ? next : x)))}
+              {...(k.builtin
+                ? {}
+                : { onRemove: () => void save(kinds.filter((x) => x.key !== k.key)) })}
+            />
+          ))}
+        </ul>
+        <form
+          className="flex flex-wrap items-end gap-2 border-t border-line-subtle pt-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void add();
+          }}
+        >
+          <label
+            htmlFor={`${id}-new-label`}
+            className="flex min-w-20 flex-1 basis-0 flex-col gap-1"
+          >
+            <span className="text-sm text-muted">{t('planning.kinds.newName')}</span>
+            <input
+              id={`${id}-new-label`}
+              value={newLabel}
+              onChange={(e) => setNewLabel(e.target.value)}
+              className="ka-input w-full"
+            />
+          </label>
+          <label htmlFor={`${id}-new-minutes`} className="flex w-32 flex-col gap-1">
+            <span className="text-sm text-muted">{t('planning.kinds.newMinutes')}</span>
+            <input
+              id={`${id}-new-minutes`}
+              value={newMinutes}
+              inputMode="numeric"
+              placeholder={t('planning.kinds.noLimit')}
+              onChange={(e) => setNewMinutes(e.target.value)}
+              className="ka-input w-full"
+            />
+          </label>
+          <button type="submit" className="ka-btn ka-btn--secondary">
+            {t('planning.kinds.add')}
+          </button>
+        </form>
+      </section>
+      <ActionErrorNotice error={error} lead={t('planning.error')} />
+      {invalid && (
         <p role="alert" className="ka-notice">
           {t('planning.kinds.invalid')}
         </p>

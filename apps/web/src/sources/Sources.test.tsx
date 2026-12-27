@@ -153,3 +153,59 @@ describe('evidence on notes', () => {
     expect(back.querySelectorAll('.beleg')).toHaveLength(1);
   });
 });
+
+describe('new source version', () => {
+  async function setup() {
+    const source = await store.sources.create({ short: 'NS', title: 'Lehrbuch', version: '2025' });
+    const { cards } = await store.notes.create(
+      {
+        deckId: deck.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'Puls', back: 'tasten', reverse: true },
+        tags: [],
+        tier: 'kern',
+        sources: [{ sourceId: source.id, page: '3' }],
+      },
+      [
+        { ordinal: 1, key: 'fwd' },
+        { ordinal: 2, key: 'rev' },
+      ],
+    );
+    await store.cards.update(cards[0]!.id, { flags: ['other'] });
+    return { source, cards };
+  }
+
+  async function changeVersion(user: ReturnType<typeof userEvent.setup>, version: string) {
+    await user.click(await screen.findByRole('button', { name: 'Quelle NS bearbeiten' }));
+    await user.clear(screen.getByLabelText('Version'));
+    await user.type(screen.getByLabelText('Version'), version);
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+  }
+
+  it('offers to mark the citing cards and keeps other flags', async () => {
+    const user = userEvent.setup();
+    const { cards } = await setup();
+    await renderApp('/quellen');
+    await changeVersion(user, '2027');
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('2 Karten mit NS als „zu prüfen“ markieren?');
+    await user.click(within(dialog).getByRole('button', { name: 'Markieren' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('2 Karten');
+    expect((await store.cards.get(cards[0]!.id))?.flags).toEqual(['other', 'review-needed']);
+    expect((await store.cards.get(cards[1]!.id))?.flags).toEqual(['review-needed']);
+    expect(screen.getByRole('link', { name: 'Zu prüfende Karten zu NS' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/karten?q='),
+    );
+  });
+
+  it('leaves the cards alone when declined', async () => {
+    const user = userEvent.setup();
+    const { cards } = await setup();
+    await renderApp('/quellen');
+    await changeVersion(user, '2027');
+    await user.click(await screen.findByRole('button', { name: 'Nicht markieren' }));
+    expect((await store.cards.get(cards[1]!.id))?.flags ?? []).toEqual([]);
+  });
+});
