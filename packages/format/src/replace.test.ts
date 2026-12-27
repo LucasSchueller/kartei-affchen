@@ -106,12 +106,21 @@ async function replace(
   const base = planReplace(b.decks, local, target);
   const plan = base && { ...base, settings };
   if (!plan || !preview) throw new Error('no plan');
-  const report = await applyImport(remapBundle(b, plan, local, target), s.importWriter, {
-    ...OPTS,
-    replace: plan,
-    batchSize: 1,
-    ...(signal ? { signal } : {}),
-  });
+  const report = await applyImport(
+    remapBundle(
+      b,
+      plan,
+      { decks: local, presets: await s.presets.list(), defaultPresetId: null },
+      target,
+    ),
+    s.importWriter,
+    {
+      ...OPTS,
+      replace: plan,
+      batchSize: 1,
+      ...(signal ? { signal } : {}),
+    },
+  );
   return { preview, report };
 }
 
@@ -237,6 +246,16 @@ describe('replacing a deck (ADR 0024)', () => {
       expect(await differences(s, file)).toEqual([]);
     });
 
+    it('a preset other decks use as well stays, the replaced deck gets its own copy', async () => {
+      const s = await start();
+      await add(s, bundle([deck(OTHER, 'Y', null, { presetId: uuid(40) })], []));
+      await replace(s, file, X, undefined, 'file');
+      expect((await s.presets.get(uuid(40)))?.settings).toMatchObject({ newPerDay: 30 });
+      const own = await s.presets.get((await s.decks.get(X))?.presetId ?? '');
+      expect(own).toMatchObject({ name: 'P (Mein X)', settings: { newPerDay: 5 } });
+      expect(await differences(s, file)).toEqual([]);
+    });
+
     it('a preset the shared deck only inherited from the default is no difference', async () => {
       const s = createMemoryStore(NOW);
       await add(s, bundle([deck(X, 'X')], [note(1, X)], { presets: [preset('P', 30)] }));
@@ -306,6 +325,58 @@ describe('replacing a deck (ADR 0024)', () => {
     expect(await s.links.get(uuid(50))).toBeDefined();
     expect(preview).toEqual({ kept: 2, created: 0, moved: 0, restored: 2, removed: 1 });
     expect(report.notes).toMatchObject({ restored: 2, removed: 1 });
+  });
+
+  it('an aborted run that already revived the notes is completed by the next one, links included', async () => {
+    const s = createMemoryStore(NOW);
+    const link = {
+      id: uuid(50),
+      fromNoteId: uuid(101),
+      to: { noteId: uuid(102) },
+      kind: 'related',
+      createdAt: T0,
+      updatedAt: T0,
+      deletedAt: null,
+    };
+    const first = bundle([deck(X, 'X')], [note(1, X), note(2, X)], { links: [link] });
+    await add(s, first);
+    await replace(s, bundle([deck(X, 'X')], [note(3, X)]), X);
+    const plan = planReplace(first.decks, await s.decks.list(), X)!;
+    const ctl = new AbortController();
+    const stopped = await applyImport(first, s.importWriter, {
+      ...OPTS,
+      replace: plan,
+      batchSize: 1,
+      signal: ctl.signal,
+      onProgress: (p) => p.done === 1 && ctl.abort(),
+    });
+    expect(stopped.aborted).toBe(true);
+    expect(await content(s)).toEqual({ X: ['n1', 'n3'] });
+    await replace(s, first, X);
+    expect(await content(s)).toEqual({ X: ['n1', 'n2'] });
+    expect(await s.links.get(uuid(50))).toBeDefined();
+  });
+
+  it('parts of a split note imported before count as they are treated', async () => {
+    const s = createMemoryStore(NOW);
+    const part = (n: number): BundleNote => {
+      const p = note(n, X);
+      return { ...p, partOf: uuid(101), note: { ...p.note, externalId: `g~${String(n)}` } };
+    };
+    const whole = note(1, X);
+    whole.note.externalId = 'g';
+    // on this device the first part has the id of the original
+    await add(
+      s,
+      bundle(
+        [deck(X, 'X')],
+        [whole, part(2), part(3)].map(({ note: n, update, media }) => ({ note: n, update, media })),
+      ),
+    );
+    const file = bundle([deck(X, 'X')], [{ ...part(1), partOf: uuid(101) }, part(2), part(3)]);
+    const { preview, report } = await replace(s, file, X);
+    expect(preview).toMatchObject({ kept: 3, removed: 0 });
+    expect(report.notes.removed).toBe(0);
   });
 
   it('the same file again changes nothing', async () => {

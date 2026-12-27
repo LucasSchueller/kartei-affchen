@@ -241,8 +241,7 @@ export async function applyImport(
   /** Local ids of all notes the file knows; only filled when a deck is replaced. */
   const keptNotes = new Set<Id>();
   /** Kept notes that ended up in the replaced decks. */
-  let keptInside = 0;
-  const revivedNotes = new Set<Id>();
+  const keptInside = new Set<Id>();
   // Anki notes remember when the app took them over, so that a later import can tell local edits.
   const stampsImport = (bn: BundleNote): boolean =>
     bn.update === 'ifSourceChanged' || (replace !== undefined && bundle.origin === 'anki');
@@ -328,10 +327,10 @@ export async function applyImport(
     o.onProgress?.({ phase: 'notes', done: Math.min(start + batchSize, total), total });
   }
   if (o.signal?.aborted) return { ...report, aborted: true };
-  await applyExtras(bundle, w, stamp, report, noteIdMap, revivedNotes);
+  await applyExtras(bundle, w, stamp, report, noteIdMap, keptInside);
   // Last, so that an aborted or failed run never removes anything. A file that brought nothing
   // usable into the deck does not empty it either.
-  if (replace && keptInside > 0) await removeRest(replace);
+  if (replace && keptInside.size > 0) await removeRest(replace);
   return report;
 
   async function removeRest(scope: ReplaceScope): Promise<void> {
@@ -373,7 +372,7 @@ export async function applyImport(
   function keep(id: Id, inside: boolean): void {
     if (!replace) return;
     keptNotes.add(id);
-    if (inside) keptInside++;
+    if (inside) keptInside.add(id);
   }
 
   async function processNote(bn: BundleNote, ctx: Ctx): Promise<void> {
@@ -515,7 +514,6 @@ export async function applyImport(
     else if (contentChanged) c.notes.updated++;
     else if (moved) c.notes.moved = (c.notes.moved ?? 0) + 1;
     else c.notes.unchanged++;
-    if (revived) revivedNotes.add(local.id);
     keep(local.id, inside);
 
     const desired = specsFor(o.registry, next, bn.cards);
@@ -543,7 +541,6 @@ export async function applyImport(
       return;
     }
     c.restored = (c.restored ?? 0) + 1;
-    revivedNotes.add(whole.id);
     await reconcileCards(
       { note: part.note, update: part.update, media: [] },
       next,
@@ -843,7 +840,7 @@ async function applyExtras(
   stamp: () => IsoDateTime,
   report: Required<ImportReport>,
   noteIdMap: ReadonlyMap<Id, Id>,
-  revivedNotes: ReadonlySet<Id>,
+  replacedNotes: ReadonlySet<Id>,
 ): Promise<void> {
   const rule = bundle.structureUpdate ?? 'never';
   const batch: NonNullable<Parameters<ImportWriter['commit']>[0]> = {};
@@ -905,9 +902,10 @@ async function applyExtras(
     const liveNotes = new Set(sources.filter((n) => n.deletedAt === null).map((n) => n.id));
     const usable = links.filter((l) => liveNotes.has(l.fromNoteId));
     report.links.discarded += links.length - usable.length;
-    // links went with their note; they come back with it
+    // Links went with their note, in a replaced deck they come back with it. Not tied to notes
+    // revived in this run: an aborted one may have revived them already.
     const known = (await w.findLinks(usable.map((l) => l.id))).filter(
-      (l) => l.deletedAt === null || !revivedNotes.has(l.fromNoteId),
+      (l) => l.deletedAt === null || !replacedNotes.has(l.fromNoteId),
     );
     const lp = plan(usable, known, rule);
     batch.links = lp.write;

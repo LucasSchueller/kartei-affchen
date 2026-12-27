@@ -9,7 +9,7 @@ import {
 import { v5 as uuidv5 } from 'uuid';
 import type { BundleNote, ImportBundle } from './bundle.js';
 import { withInheritedSettings } from './share.js';
-import { sameContent, stable } from './stable.js';
+import { stable } from './stable.js';
 
 /*
  * "Replace a deck" (ADR 0024): the decks of a file are laid onto a chosen local deck, so that
@@ -97,23 +97,48 @@ export function planReplace(
   return { deckMap, deckIds: new Set([targetId, ...deckMap.values()]), subtree };
 }
 
-/** The bundle with its decks laid onto the local ones. */
+/** The same study settings, whatever the preset is called. */
+const sameSettings = (a: Preset, b: Preset): boolean => stable(a.settings) === stable(b.settings);
+
+/**
+ * The bundle with its decks laid onto the local ones. If the file changes a preset that decks
+ * outside of the replacement use as well, the replaced decks get a copy of their own.
+ */
 export function remapBundle(
   bundle: ImportBundle,
   plan: ReplacePlan,
-  localDecks: readonly Deck[],
+  local: LocalSetup,
   targetId: Id,
 ): ImportBundle {
-  const live = new Set(localDecks.map((d) => d.id));
+  const live = new Set(local.decks.map((d) => d.id));
+  const targetName = local.decks.find((d) => d.id === targetId)?.name ?? '';
+  const localPresets = new Map(local.presets.map((p) => [p.id, p]));
+  const usedElsewhere = new Set(
+    local.decks.filter((d) => !plan.deckIds.has(d.id)).map((d) => d.presetId),
+  );
+  if (local.defaultPresetId !== null) usedElsewhere.add(local.defaultPresetId);
+  const copies = new Map<Id, Preset>();
+  if (plan.settings === 'file')
+    for (const p of bundle.presets) {
+      const mine = localPresets.get(p.id);
+      if (mine && usedElsewhere.has(p.id) && !sameSettings(p, mine))
+        copies.set(p.id, {
+          ...p,
+          id: uuidv5(p.id, targetId),
+          name: `${p.name} (${targetName})`,
+        });
+    }
   const to = (id: Id): Id => plan.deckMap.get(id) ?? id;
   const decks = bundle.decks.map((d): Deck => {
     const id = plan.deckMap.get(d.id);
-    if (id === undefined || id === targetId) return { ...d, id: id ?? d.id };
+    if (id === undefined) return d;
+    const presetId = copies.get(d.presetId ?? '')?.id ?? d.presetId;
+    if (id === targetId) return { ...d, id, presetId };
     const parent = d.parentId === null ? undefined : plan.deckMap.get(d.parentId);
-    return { ...d, id, parentId: parent ?? targetId };
+    return { ...d, id, presetId, parentId: parent ?? targetId };
   });
   // Decks that keep their settings do not need the presets of the file.
-  const presetsFor = new Set(
+  const presetsFor = new Set<Id | null>(
     decks
       .filter((d) => plan.settings === 'file' || !plan.deckIds.has(d.id) || !live.has(d.id))
       .map((d) => d.presetId),
@@ -121,7 +146,9 @@ export function remapBundle(
   return {
     ...bundle,
     decks,
-    presets: bundle.presets.filter((p) => presetsFor.has(p.id)),
+    presets: [...bundle.presets.filter((p) => !copies.has(p.id)), ...copies.values()].filter((p) =>
+      presetsFor.has(p.id),
+    ),
     notes: bundle.notes.map((n) => ({ ...n, note: { ...n.note, deckId: to(n.note.deckId) } })),
     ...(bundle.links
       ? {
@@ -131,6 +158,13 @@ export function remapBundle(
         }
       : {}),
   };
+}
+
+/** The part of the collection that decides about settings; live records only. */
+export interface LocalSetup {
+  decks: readonly Deck[];
+  presets: readonly Preset[];
+  defaultPresetId: Id | null;
 }
 
 /** What a deck of the file states about name, look and study settings. */
@@ -158,7 +192,7 @@ export type DeckDifference = (typeof DECK_DIFFERENCES)[number];
  */
 export function deckDifferences(
   file: { decks: readonly Deck[]; presets: readonly Preset[] },
-  local: { decks: readonly Deck[]; presets: readonly Preset[]; defaultPresetId: Id | null },
+  local: LocalSetup,
   targetId: Id,
 ): DeckDifference[] {
   const plan = planReplace(file.decks, local.decks, targetId);
@@ -175,14 +209,18 @@ export function deckDifferences(
       if (theirs[key] !== undefined && theirs[key] !== mine[key]) found.add(key);
     // A shared deck carries what it inherited here (ADR 0016 section 6): that is no difference.
     const exported = withInheritedSettings([mine], decks, presets, local.defaultPresetId);
+    const samePreset = (m: Deck): boolean => {
+      if (theirs.presetId === undefined) return true;
+      const from = filePresets.get(theirs.presetId ?? '');
+      const to = presets.get(m.presetId ?? '');
+      return from && to ? sameSettings(from, to) : theirs.presetId === m.presetId;
+    };
     const sameStudy = [mine, ...exported].some(
       (m) =>
-        (theirs.presetId === undefined || theirs.presetId === m.presetId) &&
+        samePreset(m) &&
         (theirs.overrides === undefined || stable(theirs.overrides) === stable(m.overrides)),
     );
-    const from = filePresets.get(theirs.presetId ?? '');
-    const to = presets.get(theirs.presetId ?? '');
-    if (!sameStudy || (from && to && !sameContent(from, to))) found.add('study');
+    if (!sameStudy) found.add('study');
   }
   return DECK_DIFFERENCES.filter((k) => found.has(k));
 }
@@ -235,7 +273,11 @@ export async function previewReplace(
         .flatMap((n) => (n.externalId === undefined ? [] : [[n.externalId, n] as const])),
     );
     for (const n of slice) {
-      const whole = n.partOf === undefined ? undefined : byId.get(n.partOf);
+      const original = n.partOf === undefined ? undefined : byId.get(n.partOf);
+      // the first part took the id of the original (see `applyImport`)
+      const isPart =
+        original?.externalId !== undefined && !!n.externalId?.startsWith(`${original.externalId}~`);
+      const whole = isPart ? undefined : original;
       const ext = n.externalId === undefined ? undefined : byExt.get(n.externalId);
       const own = byId.get(n.id);
       const candidates = [whole, ext, own].filter((x) => x !== undefined);

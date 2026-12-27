@@ -337,7 +337,12 @@ export async function runImport(
     const plan = planReplace(bundle.decks, decks, replaceDeckId);
     if (!plan) throw new ImportFlowError('gone');
     replace = { ...plan, settings: options.replaceSettings ?? 'keep' };
-    bundle = remapBundle(bundle, replace, decks, replaceDeckId);
+    bundle = remapBundle(
+      bundle,
+      replace,
+      { decks, presets, defaultPresetId: user.defaultPresetId },
+      replaceDeckId,
+    );
   }
   // settings of a backup only into an empty database (ADR 0016 section 6): no live decks and no notes
   const applySettings =

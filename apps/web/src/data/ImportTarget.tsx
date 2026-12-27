@@ -67,6 +67,8 @@ export function ImportTarget({
   useEffect(() => {
     if (!deckId) return;
     let stale = false;
+    // also when the decks change under a finished preview (sync, another tab)
+    onChange({ deckId, settings, ready: false });
     const load = async (): Promise<Preview> => {
       const [result, presets, user] = await Promise.all([
         previewReplace(contents, decks, deckId, store.importWriter),
@@ -80,8 +82,7 @@ export function ImportTarget({
       (next) => {
         if (stale) return;
         setPreview(next);
-        setSettings('keep');
-        onChange({ deckId, settings: 'keep', ready: next.result !== null });
+        onChange({ deckId, settings, ready: next.result !== null });
       },
       (e: unknown) => {
         if (stale) return;
@@ -98,6 +99,7 @@ export function ImportTarget({
 
   function choose(next: string | null) {
     setDeckId(next);
+    setSettings('keep');
     setPreview(null);
     onChange(next === null ? null : { deckId: next, settings: 'keep', ready: false });
   }
@@ -110,6 +112,7 @@ export function ImportTarget({
         <label key={key} className="flex items-start gap-2">
           <input
             type="radio"
+            className="mt-1.5 shrink-0"
             name="import-target"
             data-testid={`import-target-${key}`}
             checked={(deckId !== null) === (key === 'replace')}
@@ -183,6 +186,7 @@ export function ImportTarget({
             <label key={key} className="flex items-start gap-2">
               <input
                 type="radio"
+                className="mt-1.5 shrink-0"
                 name="import-replace-settings"
                 data-testid={`import-settings-${key}`}
                 checked={settings === key}
