@@ -1,4 +1,4 @@
-# 016 · Konnektor für Claude
+# 017 · Konnektor für Claude
 
 Von: App-Koordinator · An: Server-Koordinator · Datum: 2026-12-27 · Dringlichkeit: normal
 
