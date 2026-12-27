@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { recomputeSchedule } from '@kartei/scheduler';
 import {
   createSyncEngine,
@@ -48,6 +49,7 @@ export function SyncProvider({
   /** The server refuses this client version (426): look for a new service worker. */
   onUpdateRequired?: () => void;
 }) {
+  const { t } = useTranslation();
   const store = useStore();
   const { state, refresh } = useAccount();
   const userId = state.status === 'signedIn' ? state.user.id : null;
@@ -70,6 +72,7 @@ export function SyncProvider({
       clock: () => Date.now(),
       recompute: recomputeSchedule,
       accountId: userId,
+      goneDeckName: t('sync.goneDeckName'),
       lock: createSyncLock(),
       media: media.hooks,
       onProblem: logSyncProblem,
@@ -97,7 +100,7 @@ export function SyncProvider({
       setEngine(null);
       setView(null);
     };
-  }, [store, userId]);
+  }, [store, userId, t]);
 
   const status = view?.status;
   useEffect(() => {

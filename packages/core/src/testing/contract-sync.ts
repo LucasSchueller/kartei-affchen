@@ -712,11 +712,44 @@ export function describeSyncContract(
       expect((await sync().scanAll(null, 100)).changes.some((c) => c.id === d.id)).toBe(false);
     });
 
+    it('a purged record restored here after that deletion stays and is queued whole', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A' });
+      await drain();
+      await sync().applyRemote([], [], [{ t: 'decks', id: d.id, h: OLD() }]);
+      expect(await getStore().decks.get(d.id)).toBeDefined();
+      const { changes } = await sync().pending(10);
+      expect(changes.find((c) => c.id === d.id)?.f).toMatchObject({
+        id: { v: d.id },
+        name: { v: 'A' },
+        deletedAt: { v: null },
+      });
+      await sync().applyRemote([], [], [{ t: 'decks', id: d.id, h: NEWER() }]);
+      expect(await getStore().decks.get(d.id)).toBeUndefined();
+    });
+
+    it('cards with pulled logs wait in the recompute queue until they are done', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { cards } = await getStore().notes.create(note(deck.id), [{ ordinal: 1, key: 'f' }]);
+      await sync().applyRemote([], [logRec(cards[0]!.id)], []);
+      expect(await sync().recomputeQueue()).toEqual([cards[0]!.id]);
+      await sync().clearRecompute([cards[0]!.id]);
+      expect(await sync().recomputeQueue()).toEqual([]);
+    });
+
+    it('settings that were never saved are not queued as if they were an edit', async () => {
+      await sync().repairStaleClocks();
+      const queued = () => sync().outboxMarks();
+      expect((await queued()).some((m) => m.t === 'settings')).toBe(false);
+      await getStore().settings.updateUser({ dayStartHour: 6 });
+      expect((await queued()).some((m) => m.t === 'settings')).toBe(true);
+    });
+
     it('scanAll pages over all records and logs exactly once', async () => {
       const s = getStore();
       const deck = await s.decks.create({ parentId: null, name: 'A' });
       const { cards } = await s.notes.create(note(deck.id), [{ ordinal: 1, key: 'fwd' }]);
       await s.reviews.record(logRec(cards[0]!.id), { ...SCHEDULE, reps: 1 }, SCHEDULE);
+      await s.settings.updateUser({ dayStartHour: 6 });
       const seen: string[] = [];
       let cursor = null as Awaited<ReturnType<SyncRepository['scanAll']>>['next'];
       let pages = 0;
@@ -968,6 +1001,92 @@ function describeLearningSyncContract(getStore: () => KarteiStore): void {
         await s.dayPlans.softDelete(older);
         expect(await s.dayPlans.getForDate(base.date)).toBeUndefined();
         expect(await s.dayPlans.list()).toEqual([]);
+      });
+    });
+
+    describe('reviveDecksInUse', () => {
+      it('brings back a deck another device deleted, if live notes still need it', async () => {
+        const s = getStore();
+        const deck = await s.decks.create({ parentId: null, name: 'Weg' });
+        await s.notes.create(note(deck.id), []);
+        const empty = await s.decks.create({ parentId: null, name: 'Leer' });
+        await sync().applyRemote(
+          [deck.id, empty.id].map((id) => ({
+            t: 'decks' as const,
+            id,
+            f: { deletedAt: { h: NEWER(), v: T0 }, updatedAt: { h: NEWER(), v: T0 } },
+          })),
+          [],
+          [],
+        );
+        await sync().ack((await sync().pending(100)).marks);
+        expect(await s.decks.get(deck.id)).toBeUndefined();
+
+        expect(await sync().reviveDecksInUse('Neu')).toBe(1);
+        expect((await s.decks.get(deck.id))?.name).toBe('Weg');
+        expect(await s.decks.get(empty.id)).toBeUndefined();
+        const { changes } = await sync().pending(100);
+        expect(changes.map((c) => c.id)).toEqual([deck.id]);
+        expect(changes[0]!.f['deletedAt']).toMatchObject({ v: null });
+        expect(await sync().reviveDecksInUse('Neu')).toBe(0);
+      });
+
+      it('creates a deck whose record is gone, but not one waiting in quarantine', async () => {
+        const s = getStore();
+        const gone = newId();
+        const unreadable = newId();
+        await s.notes.create(note(gone), []);
+        await s.notes.create(note(unreadable), []);
+        await sync().applyRemote([remoteDeck(unreadable, OLD(), { name: 5 })], [], []);
+        expect(await sync().reviveDecksInUse('Neu')).toBe(1);
+        expect((await s.decks.get(gone))?.name).toBe('Neu');
+        expect(await s.decks.get(unreadable)).toBeUndefined();
+      });
+    });
+
+    it('a note whose deletion cannot be read yet does not bring its deck back', async () => {
+      const s = getStore();
+      const deck = await s.decks.create({ parentId: null, name: 'Weg' });
+      const { note: n } = await s.notes.create(note(deck.id), []);
+      const gone = { deletedAt: { h: NEWER(), v: T0 } };
+      await sync().applyRemote(
+        [
+          { t: 'notes', id: n.id, f: { ...gone, tags: { h: NEWER(), v: 5 } } },
+          { t: 'decks', id: deck.id, f: gone },
+        ],
+        [],
+        [],
+      );
+      expect(await sync().reviveDecksInUse('Neu')).toBe(0);
+    });
+
+    it('a deleted deck leaves the outbox after its notes, even if it was waiting before', async () => {
+      const s = getStore();
+      const deck = await s.decks.create({ parentId: null, name: 'Alt' });
+      await s.notes.create(note(deck.id), [{ ordinal: 1, key: 'a' }]);
+      await s.decks.softDelete(deck.id);
+      expect((await sync().outboxMarks()).at(-1)).toMatchObject({ t: 'decks', id: deck.id });
+    });
+
+    describe('importWriter.commit with contentTimes', () => {
+      it('new content is as old as the file says, existing records count as changed now', async () => {
+        const s = getStore();
+        const known = await s.decks.create({ parentId: null, name: 'Alt' });
+        const [dated, undated] = [newId(), newId()];
+        const rec = (id: string) => ({ ...known, id });
+        const before = Date.now();
+        await s.importWriter.commit({
+          decks: [rec(dated), rec(undated), { ...known, name: 'Neu' }],
+          contentTimes: { [dated]: T0 },
+        });
+        const { changes } = await sync().pending(100);
+        const ms = (id: string, path: string) =>
+          parseHlc(changes.find((c) => c.id === id)!.f[path]!.h).ms;
+        expect(ms(dated, 'name')).toBe(Date.parse(T0));
+        expect(ms(undated, 'name')).toBe(0);
+        // bringing it in happens now, so an older deletion elsewhere does not win
+        expect(ms(dated, 'deletedAt')).toBeGreaterThanOrEqual(before);
+        expect(ms(known.id, 'name')).toBeGreaterThanOrEqual(before);
       });
     });
 

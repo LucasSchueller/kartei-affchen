@@ -217,6 +217,8 @@ export async function mapAnkiCollection(
       origin: 'anki',
       // 'backup' so new Anki reviews of existing cards are merged; a share would drop them.
       kind: 'backup',
+      // decks carry the time of the import, Anki does not date them
+      undatedStamp: at,
       presets: [],
       sources: [],
       decks: deckMap.decks,
