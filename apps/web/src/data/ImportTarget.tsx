@@ -42,7 +42,7 @@ interface Preview {
 }
 
 /**
- * Add to the collection (`onChange(null)`), or replace one deck (ADR 0025). If that deck is set up
+ * Add to the collection (`onChange(null)`), or replace one deck (ADR 0027). If that deck is set up
  * differently than in the file, it also asks whose settings hold.
  */
 export function ImportTarget({

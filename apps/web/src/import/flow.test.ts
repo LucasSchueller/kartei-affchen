@@ -329,7 +329,7 @@ describe('restoring a backup (plan M4 F10/F11, ADR 0016 section 6)', () => {
   });
 });
 
-describe('runImport replacing a deck (ADR 0025)', () => {
+describe('runImport replacing a deck (ADR 0027)', () => {
   it('lays an Anki file onto a deck in the database, also a second time, and a normal import still works after it', async () => {
     const target = await store.decks.create({ parentId: null, name: 'Mein Stapel' });
     const old = await store.notes.create(

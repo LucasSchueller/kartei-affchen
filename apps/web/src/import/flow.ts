@@ -268,6 +268,7 @@ export async function analyseFile(file: Blob, name: string, env: FlowEnv): Promi
               decks: bundle.decks,
               presets: bundle.presets,
               notes: bundle.notes.map(noteRef),
+              ...(bundle.lostNotes ? { lostNotes: bundle.lostNotes } : {}),
             },
           }
         : {}

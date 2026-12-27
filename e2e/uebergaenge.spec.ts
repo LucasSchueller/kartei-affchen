@@ -26,6 +26,16 @@ test('page changes move, stay quick to use and can be switched off', async ({ pa
   await expect(page).toHaveURL(/einstellungen$/);
   expect(await types()).toEqual(['ka-forward', 'ka-back', 'ka-forward']);
 
+  // The next change may even come before the browser has captured the page for the last one.
+  await nav.evaluate(async (bar) => {
+    const links = [...bar.querySelectorAll('a')];
+    for (const link of [...links, ...links]) {
+      link.click();
+      await new Promise((done) => setTimeout(done, 5));
+    }
+  });
+  await expect(page).toHaveURL(/einstellungen$/);
+
   await page.getByRole('link', { name: /^Aussehen/ }).click();
   await page.getByRole('checkbox', { name: /^Animationen/ }).uncheck();
   const before = (await types()).length;

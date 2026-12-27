@@ -35,7 +35,7 @@ import type {
   ImportReport,
   NoteImportMeta,
 } from './bundle.js';
-import { statedSettings, type ReplaceScope } from './replace.js';
+import { lostIn, statedSettings, type ReplaceScope } from './replace.js';
 import { sameContent, stable } from './stable.js';
 
 export interface ApplyImportOptions {
@@ -50,7 +50,7 @@ export interface ApplyImportOptions {
   /** Take `bundle.settings` (a restore into a non-empty database needs consent). Default false. */
   applySettings?: boolean;
   /**
-   * Make these decks look like the file (ADR 0025): its notes are moved into them, locally deleted
+   * Make these decks look like the file (ADR 0027): its notes are moved into them, locally deleted
    * ones come back, and at the end the notes and sub-decks the file lacks are soft-deleted. The
    * bundle must already be laid onto the local decks (`remapBundle`).
    */
@@ -371,9 +371,10 @@ export async function applyImport(
   return report;
 
   async function removeRest(scope: ReplaceScope): Promise<void> {
+    const isLost = lostIn(bundle.lostNotes);
     const rest = (await w.listNotesByDecks(scope.subtree))
-      .map((n) => n.id)
-      .filter((id) => !keptNotes.has(id));
+      .filter((n) => !keptNotes.has(n.id) && !isLost(n))
+      .map((n) => n.id);
     report.notes.removed = 0;
     for (let i = 0; i < rest.length; i += batchSize) {
       if (o.signal?.aborted) {

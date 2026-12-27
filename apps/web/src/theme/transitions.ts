@@ -1,3 +1,4 @@
+import { logger } from '../errors/logger';
 import { motionAllowed } from './motionAllowed';
 
 /** Direction of a page change; the animation of each lives in components.css. */
@@ -47,4 +48,21 @@ interface LocationChange {
 export function viewTransitionTypes(change: LocationChange): PageTransition[] | false {
   if (!change.fromLocation || !change.pathChanged || !motionAllowed()) return false;
   return [pageTransition(change.fromLocation.pathname, change.toLocation.pathname)];
+}
+
+/**
+ * A page change that starts before the previous animation is ready skips that one, and its `ready`
+ * promise rejects. The router does not look at it, so every quick second tap would end up in the
+ * error log. Failures of the page change itself still surface through `updateCallbackDone`.
+ */
+export function ignoreSkippedTransitions(doc: Document = document): void {
+  if (typeof doc.startViewTransition !== 'function') return;
+  const start = doc.startViewTransition.bind(doc);
+  doc.startViewTransition = (...args) => {
+    const transition = start(...args);
+    transition.ready.catch((err: unknown) =>
+      logger.debug('page transition skipped', { reason: String(err) }),
+    );
+    return transition;
+  };
 }

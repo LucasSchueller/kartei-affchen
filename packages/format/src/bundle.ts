@@ -96,6 +96,11 @@ export interface ImportBundle {
    */
   structureUpdate?: 'never' | 'always' | 'ifNewer';
   notes: BundleNote[];
+  /**
+   * Notes the file has but that cannot be imported (their image is unusable). Replacing a deck
+   * leaves the local ones as they are, a broken image must not cost a note and its state.
+   */
+  lostNotes?: Pick<Note, 'id' | 'externalId'>[];
   settings?: Partial<UserSettings>;
   /**
    * Glossary, links, exams and day plans (ADR 0019 section 9). Records of the file, ids already
@@ -131,7 +136,7 @@ export interface ImportReport {
     skippedDeckDeleted: number;
     /** Both sides changed: the local version stays. */
     conflicts: number;
-    /** The next three only when a deck was replaced (ADR 0025). Deleted here, back again. */
+    /** The next three only when a deck was replaced (ADR 0027). Deleted here, back again. */
     restored?: number;
     /** Same content, moved into the replaced deck. */
     moved?: number;

@@ -21,7 +21,7 @@ import {
   type ImportBundle,
 } from './index.js';
 
-// ADR 0025: replacing a deck by an import.
+// ADR 0027: replacing a deck by an import.
 
 const T0 = '2030-01-01T10:00:00.000Z';
 const NOW = () => new Date('2030-03-01T08:00:00.000Z');
@@ -98,7 +98,11 @@ async function replace(
 ) {
   const local = await s.decks.list();
   const preview = await previewReplace(
-    { decks: b.decks, notes: b.notes.map(noteRef) },
+    {
+      decks: b.decks,
+      notes: b.notes.map(noteRef),
+      ...(b.lostNotes ? { lostNotes: b.lostNotes } : {}),
+    },
     local,
     target,
     s.importWriter,
@@ -142,7 +146,21 @@ async function cardOf(s: KarteiStore, n: number) {
   return (await s.cards.listByNotes([uuid(100 + n)]))[0];
 }
 
-describe('replacing a deck (ADR 0025)', () => {
+describe('replacing a deck (ADR 0027)', () => {
+  it('leaves a note alone whose image in the file is unusable', async () => {
+    const s = createMemoryStore(NOW);
+    await add(s, bundle([deck(X, 'Bio')], [note(1, X), note(2, X), note(3, X)]));
+    const { preview, report } = await replace(
+      s,
+      bundle([deck(X, 'Bio')], [note(1, X)], { lostNotes: [{ id: uuid(900), externalId: 'n2' }] }),
+      X,
+    );
+    expect(preview.removed).toBe(1);
+    expect(report.notes.removed).toBe(1);
+    expect(await content(s)).toEqual({ Bio: ['n1', 'n2'] });
+    expect(await cardOf(s, 2)).toBeDefined();
+  });
+
   it('a corrected file replaces its deck: same notes keep the learning state, missing ones go, others stay', async () => {
     const s = createMemoryStore(NOW);
     await add(
