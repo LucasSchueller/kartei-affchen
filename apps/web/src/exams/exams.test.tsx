@@ -106,7 +106,8 @@ describe('exams page', () => {
   it('shows honest readiness and how many new cards are feasible, without alarms', async () => {
     const deck = await store.decks.create({ parentId: null, name: 'Pharma' });
     for (let i = 0; i < 6; i += 1) await addBasicNote(store, deck, `K${i}`, 'x');
-    // 1 minute a day: 1 new card per day fits (40 s each); 3 days to learn until two days before.
+    // 1 minute a day holds one new card with its learning step. Of the 3 days until two days before
+    // the exam, the last one is taken by the first repetition (ADR 0034).
     await store.settings.updateUser({ defaultDailyMinutes: 1 });
     await store.exams.create({
       name: 'Klausur',
@@ -118,7 +119,7 @@ describe('exams page', () => {
     expect(await screen.findByTestId('exam-readiness')).toHaveTextContent('Bereitschaft: 0 %');
     expect(screen.getByText('0 von 6 Karten schon einmal gelernt')).toBeInTheDocument();
     expect(screen.getByTestId('exam-feasible')).toHaveTextContent(
-      'Mit deinem Budget schaffst du bis zur Prüfung etwa 3 von 6 neuen Karten.',
+      'Mit deinem Budget schaffst du bis zur Prüfung etwa 2 von 6 neuen Karten.',
     );
     expect(screen.getByText(/Kurzfrist-Modus können helfen/)).toBeInTheDocument();
     // No alarm styles on the numbers.

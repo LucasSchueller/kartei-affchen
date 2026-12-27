@@ -10,6 +10,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Karten markieren: Fähnchen beim Lernen (Taste M) und im Kartenbrowser, Filter „Markiert“ (`ist:markiert`) und eine Sitzung nur mit markierten Karten. Fähnchen aus Anki gelten als Markierung, auch bei schon importierten Karten (ADR 0030).
 - Notiz zur Markierung: Frage oder Fehler an einer markierten Karte festhalten. Ein Lernpaket gibt die Notizen als Rückmeldung mit, im Dialog abwählbar. Die Anleitung für Agenten (Fassung 1.3) beschreibt das Einarbeiten.
 - Einstellungen: „Kartentypen mit Beispielen“ erklärt jeden Kartentyp und lässt ihn ausprobieren, ohne Lernstand oder Statistik zu ändern. Von dort geht es direkt zu einer eigenen Karte dieses Typs.
+- Lernplan unter „Planung“: was an welchem Tag ansteht, ob es bis zur Prüfung reicht und was sich ändert, wenn ein Tag ausfällt (ADR 0034). Die Prüfungsseite rechnet jetzt Wiederholungen mit ein.
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
 - Karten im Stapel und in „Alle Karten“ ansehen: Ein Klick zeigt die Karte wie beim Lernen, mit Aufdecken und Durchblättern, ohne den Lernstand zu ändern. Einzelne Karten lassen sich direkt lernen, bearbeiten und in einen anderen Stapel verschieben (ADR 0031).
 - Ruhigere Stapelansicht: Der Rückweg ist auf allen Unterseiten ein Pfeil neben dem App-Namen, ein Tipp auf das Stapelsymbol ändert Name, Farbe und Symbol, Sortieren ist ein Symbol neben den Reitern.

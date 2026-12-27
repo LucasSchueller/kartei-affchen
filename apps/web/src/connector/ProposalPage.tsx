@@ -327,17 +327,19 @@ function NoteCard({
   const { t } = useTranslation();
   const def = cardTypeRegistry.get(note.type);
   // All cards of a note show the same content, so the first one is enough to judge it.
-  const { faces, count } = useMemo(() => {
-    if (!def) return { faces: null, count: 0 };
+  const { faces, count, hidden } = useMemo(() => {
+    if (!def) return { faces: null, count: 0, hidden: [] };
     // Only usable notes get here (`isUsable`), so parsing cannot fail.
     const fields = parseFields(def, note.fields, note.typeVersion);
     const specs = generateCardsChecked(def, fields);
     const first = specs[0];
-    if (!first) return { faces: null, count: 0 };
+    if (!first) return { faces: null, count: 0, hidden: [] };
     const shown = def.faces(fields, first);
     return {
       faces: shown.cloze ? { ...shown, cloze: { active: 'all' as const }, back: '' } : shown,
       count: specs.length,
+      // Nobody should accept something the preview keeps quiet about.
+      hidden: def.hidden?.(fields) ?? [],
     };
   }, [def, note]);
   if (!def || !faces) return null;
@@ -367,6 +369,12 @@ function NoteCard({
         {faces.back.trim() !== '' && (
           <Markdown className="border-t border-line pt-2 text-secondary" source={faces.back} />
         )}
+        {hidden.map((h) => (
+          <p key={h.labelKey} className="text-sm">
+            <span className="font-medium">{t(h.labelKey)}</span>
+            {h.text !== undefined && ` ${h.text}`}
+          </p>
+        ))}
         {note.tags.length > 0 && (
           <p className="text-sm text-muted">{note.tags.map((tag) => `#${tag}`).join(' ')}</p>
         )}

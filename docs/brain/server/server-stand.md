@@ -36,3 +36,5 @@ Bekannt aus `eingang/000-infrastruktur-uebergabe.md` und `eingang/003-antwort-er
 | Stand 2026-12-27 (016) | `kartei-app` läuft mit `0.4.0+f371331`, healthy. Beispielstapel unter `./beispiele`, im Container nur lesbar als `/data/beispiele`, `EXAMPLES_DIR` gesetzt, nicht öffentlich ausgeliefert |
 | Proxy (016) | seit 2026-12-20 zusätzlich `proxy_buffering off` und `proxy_send_timeout 300s`, die übrigen Punkte aus 012 passten |
 | Google-Anmeldung (016) | nicht eingerichtet, der OAuth-Client von Lucas fehlt (013) |
+| Konnektor (018) | `/mcp`, `/oauth/*` und `/.well-known/oauth-*` gehen ungefiltert an die App, `Authorization` und `WWW-Authenticate` bleiben erhalten, keine Drosselung am Proxy. Keine eigene Sicherung vor `0005_konnektor` nötig. Prüfung von außen folgt nach dem Update |
+| Datenschutzerklärung (018) | nennt noch keinen Empfänger Anthropic, der Server wartet auf den Text |

@@ -38,7 +38,23 @@ async function examine(url: string): Promise<Picture | null> {
   context.drawImage(image, 0, 0, width, height);
   const { data } = context.getImageData(0, 0, width, height);
   const pixels: Pixels = { data, width, height };
-  return { pixels, boxes: findBoxes(pixels) };
+  return { pixels, boxes: await boxesOf(pixels) };
+}
+
+/** Looks for the boxes in a worker, so the app stays smooth on a slow phone. */
+function boxesOf(pixels: Pixels): Promise<FoundBox[]> {
+  if (typeof Worker === 'undefined') return Promise.resolve(findBoxes(pixels));
+  return new Promise((resolve) => {
+    const worker = new Worker(new URL('./boxes.worker.ts', import.meta.url), { type: 'module' });
+    const finish = (boxes: FoundBox[]) => {
+      worker.terminate();
+      resolve(boxes);
+    };
+    worker.onmessage = (e: MessageEvent<FoundBox[]>) => finish(e.data);
+    // Without a worker (old browser, chunk not in the cache) it is done here.
+    worker.onerror = () => finish(findBoxes(pixels));
+    worker.postMessage(pixels);
+  });
 }
 
 /** Pixels and flow chart boxes of a picture; worked out on the device, once per picture. */

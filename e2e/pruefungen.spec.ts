@@ -65,7 +65,7 @@ test('set a day kind in the planning calendar and see today on the start page', 
   const errors: string[] = [];
   collectErrors(page, errors);
 
-  await page.goto('/planung');
+  await page.goto('/planung?tab=kalender');
   // Any day of the shown month; the label carries the kind afterwards.
   const day = page.locator('button[data-date$="-15"]');
   await day.click();
@@ -76,5 +76,35 @@ test('set a day kind in the planning calendar and see today on the start page', 
 
   await page.goto('/decks');
   await expect(page.getByTestId('today-budget')).toContainText('Heute:');
+  expect(errors).toEqual([]);
+});
+
+test('the study plan shows the days, whether it is enough and what a missing day changes', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+
+  const deckId = await createDeck(page, 'Anatomie');
+  await addCard(page, deckId, 'Knochen A?');
+  await addCard(page, deckId, 'Knochen B?');
+  await page.goto('/pruefungen');
+  await page.getByRole('button', { name: 'Neue Prüfung' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Neue Prüfung' });
+  await dialog.getByLabel('Name', { exact: true }).fill('Klausur Anatomie');
+  await dialog.getByRole('button', { name: 'Prüfung in 7 Tagen' }).click();
+  await dialog.getByRole('checkbox', { name: 'Anatomie' }).click();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByTestId('exam-card')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Zur Planung' }).click();
+  await expect(page.getByTestId('plan-outlook')).toContainText('Das reicht.');
+  const today = page.getByTestId('plan-day').first();
+  await expect(today).toContainText('2 neu');
+  await today.getByRole('button').click();
+  await expect(today.getByTestId('plan-day-off')).toContainText('Es reicht trotzdem.');
+  await today.getByRole('radio', { name: /Kein Lernen/ }).click();
+  await expect(today.getByTestId('plan-day-off')).toHaveCount(0);
+  await expect(page.getByTestId('plan-day').nth(1)).toContainText('2 neu');
   expect(errors).toEqual([]);
 });

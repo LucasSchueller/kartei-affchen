@@ -10,7 +10,7 @@ Die häufigste Bildverdeckung ist ein Behandlungspfad: ein hochkantes Ablaufdiag
 
 ## Entscheidung
 
-- **Erkennung ohne Modell und ohne Netz.** `findBoxes` zerlegt das Bild in Flächen langsam wechselnder Farbe und behält gefüllte Vierecke, Vielecke und Ellipsen. Das läuft offline in unter einer halben Sekunde, braucht kein zusätzliches Paket und verträgt Farbstich, ungleiches Licht und leichte Schräglage.
+- **Erkennung ohne Modell und ohne Netz.** `findBoxes` zerlegt das Bild in Flächen langsam wechselnder Farbe und behält gefüllte Vierecke, Vielecke und Ellipsen. Das läuft offline in einem Worker, meist in unter einer halben Sekunde, braucht kein zusätzliches Paket und verträgt Farbstich, ungleiches Licht und leichte Schräglage.
 - **Der Mensch entscheidet.** Ein Tipp auf einen Kasten macht ihn zum Feld, ein Knopf nimmt alle. Von selbst wird nichts angelegt.
 - **Das Datenmodell bleibt.** Gespeichert werden normale Masken. Die Farbe wird nicht gespeichert, sondern beim Anzeigen aus dem Bild genommen, solange Maske und Notiz keine eigene haben. Dadurch sehen vorhandene und importierte Karten ohne Umwandlung neu aus.
 - **Reihenfolge ist die der Masken.** Vorgeschlagen wird sie von oben nach unten, bei Verzweigungen zuerst geradeaus. Ändern geht durch Antippen in der gewünschten Folge.

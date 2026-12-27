@@ -184,6 +184,49 @@
     border-radius: var(--ka-radius-l);
   }
 
+  /* Day of the study plan: opens in place, the bar compares its minutes with the other days */
+  .ka-plan-day {
+    display: flex;
+    align-items: center;
+    gap: var(--ka-space-3);
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 64px;
+    padding: var(--ka-space-3) var(--ka-space-4);
+    border: 0;
+    background: transparent;
+    color: var(--ka-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ka-plan-day:hover {
+    background: var(--ka-primary-soft);
+  }
+  .ka-plan-day:focus-visible {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: calc(-1 * var(--ka-focus-width));
+    border-radius: var(--ka-radius-l);
+  }
+  .ka-plan-bar {
+    display: flex;
+    gap: 2px;
+    height: 8px;
+  }
+  .ka-plan-bar > span,
+  .ka-plan-key {
+    border-radius: var(--ka-radius-pill);
+    background: var(--ka-primary);
+  }
+  .ka-plan-key {
+    width: 10px;
+    height: 10px;
+  }
+  .ka-plan-bar > [data-part='new'],
+  .ka-plan-key[data-part='new'] {
+    background: var(--ka-success);
+  }
+
   /* On/off switch: a native checkbox, so keyboard and screen readers work unchanged */
   .ka-switch {
     position: relative;

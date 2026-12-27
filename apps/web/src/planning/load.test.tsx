@@ -51,14 +51,14 @@ describe('load forecast', () => {
 
   it('warns on the planning page only when the budget is exceeded', async () => {
     await store.settings.updateUser({ defaultDailyMinutes: 1 });
-    await renderApp('/planung');
+    await renderApp('/planung?tab=kalender');
     expect(await screen.findByTestId('load-warning')).toHaveTextContent(
       'Mit weniger neuen Karten pro Tag bleibt es entspannter',
     );
   });
 
   it('stays quiet without a budget', async () => {
-    await renderApp('/planung');
+    await renderApp('/planung?tab=kalender');
     expect(await screen.findByRole('heading', { name: 'Planung' })).toBeVisible();
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(screen.queryByTestId('load-warning')).toBeNull();
