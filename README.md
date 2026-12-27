@@ -5,6 +5,7 @@ Modulare, stark konfigurierbare Karteikarten-App als Alternative zu Anki. Läuft
 - Spezifikation: [`docs/konzept.md`](docs/konzept.md)
 - Betrieb: [`docs/betrieb.md`](docs/betrieb.md)
 - Anweisungen für Coding-Agenten: [`CLAUDE.md`](CLAUDE.md), [`docs/arbeitsweise.md`](docs/arbeitsweise.md)
+- Lernstapel erzeugen (Anleitung für Agenten): [`docs/format/stapel-erstellen.md`](docs/format/stapel-erstellen.md)
 - Meilensteine: [`docs/meilensteine.md`](docs/meilensteine.md)
 - Projektgedächtnis: [`docs/brain/`](docs/brain/README.md)
 
