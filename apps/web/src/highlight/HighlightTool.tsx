@@ -4,7 +4,7 @@ import { applyHighlight, HIGHLIGHT_COLORS, type HighlightColor } from '@kartei/c
 import { Icon } from '@kartei/ui';
 
 /**
- * "Markieren" tool of the Markdown fields: colours the selected text (`:rot[Text]`, ADR 0024),
+ * "Markieren" tool of the Markdown fields: colours the selected text (`:rot[Text]`, ADR 0026),
  * changes the colour of an existing highlight or removes it.
  */
 export function HighlightTool({

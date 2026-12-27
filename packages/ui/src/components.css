@@ -991,7 +991,7 @@
     font-style: normal;
     white-space: nowrap;
   }
-  /* Coloured highlights `:rot[text]` (ADR 0024); the same classes colour the picker. */
+  /* Coloured highlights `:rot[text]` (ADR 0026); the same classes colour the picker. */
   .ka-mark-gelb {
     --ka-mark: var(--ka-mark-gelb);
   }

@@ -1,4 +1,4 @@
-# 0024 · Farbige Markierungen im Kartentext
+# 0026 · Farbige Markierungen im Kartentext
 
 Status: angenommen
 Datum: 2026-12-27

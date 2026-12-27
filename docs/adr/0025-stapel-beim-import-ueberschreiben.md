@@ -1,4 +1,4 @@
-# 0024 · Stapel beim Import überschreiben
+# 0025 · Stapel beim Import überschreiben
 
 Status: angenommen
 Datum: 2026-12-27

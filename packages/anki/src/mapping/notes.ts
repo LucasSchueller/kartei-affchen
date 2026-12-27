@@ -25,7 +25,7 @@ export const REVIEW_TAG = 'Anki-Import::Prüfen';
 
 /**
  * Raise when the same field HTML gives better Markdown than before, so importing the same file
- * again updates notes that were not edited (ADR 0024). 2: coloured highlights.
+ * again updates notes that were not edited (ADR 0026). 2: coloured highlights.
  */
 export const CONVERTER_VERSION = 2;
 

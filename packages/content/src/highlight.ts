@@ -1,7 +1,7 @@
 import { codeRanges } from './cloze.js';
 
 /**
- * Coloured highlights `:rot[text]` (ADR 0024). The names are part of the stored text and of the
+ * Coloured highlights `:rot[text]` (ADR 0026). The names are part of the stored text and of the
  * package format: never rename one, only add.
  */
 export const HIGHLIGHT_COLORS = ['gelb', 'orange', 'rot', 'rosa', 'lila', 'blau', 'gruen'] as const;

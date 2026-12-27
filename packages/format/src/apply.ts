@@ -50,7 +50,7 @@ export interface ApplyImportOptions {
   /** Take `bundle.settings` (a restore into a non-empty database needs consent). Default false. */
   applySettings?: boolean;
   /**
-   * Make these decks look like the file (ADR 0024): its notes are moved into them, locally deleted
+   * Make these decks look like the file (ADR 0025): its notes are moved into them, locally deleted
    * ones come back, and at the end the notes and sub-decks the file lacks are soft-deleted. The
    * bundle must already be laid onto the local decks (`remapBundle`).
    */

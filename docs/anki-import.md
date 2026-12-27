@@ -109,7 +109,7 @@ Du kannst dieselbe Datei beliebig oft importieren. Es entstehen keine Doppelten.
 
 ## Einen Stapel überschreiben
 
-Im Dialog lässt sich statt „Hinzufügen“ auch „Einen Stapel überschreiben“ wählen. Der gewählte Stapel enthält danach genau das, was in der Datei steht. Das geht mit Anki-Dateien, CrowdAnki und geteilten Lernpaketen. Vor dem Start zeigt der Dialog, wie viele Notizen bleiben, neu sind und entfernt werden. Regeln und Gründe stehen in ADR 0024, die Einzelheiten in `austausch.md`.
+Im Dialog lässt sich statt „Hinzufügen“ auch „Einen Stapel überschreiben“ wählen. Der gewählte Stapel enthält danach genau das, was in der Datei steht. Das geht mit Anki-Dateien, CrowdAnki und geteilten Lernpaketen. Vor dem Start zeigt der Dialog, wie viele Notizen bleiben, neu sind und entfernt werden. Regeln und Gründe stehen in ADR 0025, die Einzelheiten in `austausch.md`.
 
 ## Warum Fälligkeiten von Anki abweichen können
 

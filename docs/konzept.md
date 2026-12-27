@@ -408,7 +408,7 @@ Inhalte der Felder sind **Markdown mit festgelegten Erweiterungen**. Das ist fü
 | `[[g:Orthopnoe]]` oder `[[g:<id>\|Text]]`                | Glossar-Verweis                     |
 | `[[n:<noteId>\|Text]]`                                   | Verweis auf andere Notiz            |
 | `[NS 529]`                                               | Beleg (wird zu SourceRef aufgelöst) |
-| `:rot[Text]` (auch gelb, orange, rosa, lila, blau, gruen) | farbige Markierung (ADR 0024)          |
+| `:rot[Text]` (auch gelb, orange, rosa, lila, blau, gruen) | farbige Markierung (ADR 0026)          |
 | `:::merke … :::`, `:::cave … :::`, `:::vertiefung … :::` | Kästen                              |
 | `![](media:<id>)`                                        | Bild aus der Mediathek              |
 

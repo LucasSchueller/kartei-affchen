@@ -280,7 +280,7 @@ describe('import dialog: backup first', () => {
   });
 });
 
-describe('import dialog: replace a deck (ADR 0024)', () => {
+describe('import dialog: replace a deck (ADR 0025)', () => {
   it('shows what would be removed, needs a chosen deck and passes it to the run', async () => {
     const store = createMemoryStore();
     const deck = await store.decks.create({ parentId: null, name: 'Pharma' });

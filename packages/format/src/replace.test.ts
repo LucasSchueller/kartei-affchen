@@ -21,7 +21,7 @@ import {
   type ImportBundle,
 } from './index.js';
 
-// ADR 0024: replacing a deck by an import.
+// ADR 0025: replacing a deck by an import.
 
 const T0 = '2030-01-01T10:00:00.000Z';
 const NOW = () => new Date('2030-03-01T08:00:00.000Z');
@@ -142,7 +142,7 @@ async function cardOf(s: KarteiStore, n: number) {
   return (await s.cards.listByNotes([uuid(100 + n)]))[0];
 }
 
-describe('replacing a deck (ADR 0024)', () => {
+describe('replacing a deck (ADR 0025)', () => {
   it('a corrected file replaces its deck: same notes keep the learning state, missing ones go, others stay', async () => {
     const s = createMemoryStore(NOW);
     await add(

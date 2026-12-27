@@ -18,7 +18,7 @@
 
 ## Beantwortet
 
-* 2026-12-27 · Lucas · Farbige Hintergrund-Markierungen aus Anki darstellen? **Antwort:** später als Funktion bauen (Markierung mit kleiner Farbpalette in Editor und Anzeige). Bis dahin übernimmt der Import den Text ohne Farbe und zählt die Stellen; ein erneuter Import holt die Farben nach. **Umgesetzt** am 2026-12-27 (ADR 0024).
+* 2026-12-27 · Lucas · Farbige Hintergrund-Markierungen aus Anki darstellen? **Antwort:** später als Funktion bauen (Markierung mit kleiner Farbpalette in Editor und Anzeige). Bis dahin übernimmt der Import den Text ohne Farbe und zählt die Stellen; ein erneuter Import holt die Farben nach. **Umgesetzt** am 2026-12-27 (ADR 0026).
 * 2026-12-19 · Lucas · (M7) Erste Anmeldung mit lokalen Daten an ein Konto mit Daten: automatisch zusammenführen oder nach Hinweis? Derzeit passiver Hinweis, Abgleich startet sofort. **Antwort (2026-12-20):** ja, nach Hinweis.
 * 2026-12-19 · Lucas · (M7) Grabsteine dauerhaft behalten? **Antwort (2026-12-20):** ja.
 * 2026-12-19 · Lucas · (M7) Jedes Gerät lädt alle Bilder, Auswahl je Stapel später? **Antwort (2026-12-20):** ja.

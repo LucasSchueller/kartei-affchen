@@ -30,7 +30,7 @@ export interface NoteImportMeta {
   importedAt?: IsoDateTime;
   /**
    * Version of the text conversion that made the content (missing = 1). A newer one lets the same
-   * file improve notes that are already there (ADR 0024).
+   * file improve notes that are already there (ADR 0026).
    */
   converter?: number;
 }
@@ -131,7 +131,7 @@ export interface ImportReport {
     skippedDeckDeleted: number;
     /** Both sides changed: the local version stays. */
     conflicts: number;
-    /** The next three only when a deck was replaced (ADR 0024). Deleted here, back again. */
+    /** The next three only when a deck was replaced (ADR 0025). Deleted here, back again. */
     restored?: number;
     /** Same content, moved into the replaced deck. */
     moved?: number;
