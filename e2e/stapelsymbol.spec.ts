@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { createDeck } from './helpers.js';
 
 test('offline: a deck symbol is searched, selected and still shown after a reload', async ({
   page,
@@ -7,7 +6,7 @@ test('offline: a deck symbol is searched, selected and still shown after a reloa
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await createDeck(page, 'Pharmakologie');
+  await page.goto('/decks');
 
   // All icon files belong to the precache, nobody has opened the picker yet.
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
@@ -18,8 +17,8 @@ test('offline: a deck symbol is searched, selected and still shown after a reloa
   await context.setOffline(true);
 
   await page.goto('/decks');
-  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
-  await page.getByRole('button', { name: 'Pharmakologie bearbeiten' }).click();
+  await page.getByRole('button', { name: 'Neuer Stapel' }).click();
+  await page.getByRole('dialog').getByLabel('Name').fill('Pharmakologie');
   await page.getByRole('button', { name: 'Symbol auswählen' }).click();
   const picker = page.getByRole('dialog', { name: 'Symbol auswählen' });
   await expect(picker.getByRole('region', { name: 'Passend zu „Pharmakologie“' })).toBeVisible();
