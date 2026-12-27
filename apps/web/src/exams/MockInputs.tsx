@@ -14,6 +14,7 @@ import { createRng } from '@kartei/session';
 import { Icon, Pill } from '@kartei/ui';
 import { Markdown } from '../card-types/free-text/shared';
 import { MatchPicker } from '../card-types/match/MatchPicker';
+import { MatchStatus } from '../card-types/match/MatchStatus';
 import { useMediaUrls } from '../media/urls';
 import type { MockResponse } from './mockKinds';
 import type { MockQuestion } from './useMockExam';
@@ -161,21 +162,23 @@ function OrderInput({ question, response, onAnswer, resolveMedia }: InputProps) 
 }
 
 function AssignInput({ question, response, onAnswer, resolveMedia }: InputProps) {
-  const { t } = useTranslation();
   const fields = question.fields as MatchFields;
   const rights = useMemo(
     () => orderRights(fields, createRng(question.seed)),
     [fields, question.seed],
   );
+  const assigned = (response?.['pairs'] as MatchAssignment | undefined) ?? {};
   return (
-    <MatchPicker
-      fields={fields}
-      rights={rights}
-      assigned={(response?.['pairs'] as MatchAssignment | undefined) ?? {}}
-      onAssigned={(pairs) => onAnswer({ pairs })}
-      completeText={t('mockExam.run.matchComplete')}
-      resolveMedia={resolveMedia}
-    />
+    <>
+      <MatchStatus fields={fields} assigned={assigned} exam />
+      <MatchPicker
+        fields={fields}
+        rights={rights}
+        assigned={assigned}
+        onAssigned={(pairs) => onAnswer({ pairs })}
+        resolveMedia={resolveMedia}
+      />
+    </>
   );
 }
 

@@ -51,7 +51,7 @@ Stand für `0.5.0` ist zusammengeführt: PR 35 und 40 bis 49, Liste im `CHANGELO
 
 ## Offene Fragen
 * Lucas: F1-Inventur lokal ausführen und Ausgabe schicken; Sicherung außer Haus vor M7 (Vorschlag nein); Tag `Anki-Import::Prüfen` für unbekannte Typen; Zeitpunkt Apple-Entwicklerkonto (spätestens M9).
-* Lucas, M7: Sechs Fragen zu Sync-Details in `offene-fragen.md` (Zusammenführung, Serverzeit, Grabsteine, Bilder, Grenzen, Test).
+* Lucas, M7: Serverzeit für `ReviewLog.at` (Empfehlung nein) und der Test mit zwei Geräten, siehe `offene-fragen.md`. Die übrigen vier Fragen sind beantwortet.
 * Melli: Bildverdeckung als „Eins raten“ mit Verlauf; Farben/Unterstreichungen/Audio/Formeln wichtig?; Anki-Einstellungen übernehmen?; FSRS in Anki an?
 
 ## Hinweise

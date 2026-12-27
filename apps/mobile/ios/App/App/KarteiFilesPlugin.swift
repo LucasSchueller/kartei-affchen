@@ -15,7 +15,11 @@ class KarteiFilesPlugin: CAPPlugin, CAPBridgedPlugin {
     private enum FileError: Error {
         case outsideCache
         case notReceived
+        case tooLarge
     }
+
+    /// As on Android (`IncomingFiles.java`): larger than any deck we know.
+    private static let maxBytes = 2 * 1024 * 1024 * 1024
 
     private let io = DispatchQueue(label: "de.amoplex.kartei.files")
     private var saving: CAPPluginCall?
@@ -66,7 +70,12 @@ class KarteiFilesPlugin: CAPPlugin, CAPBridgedPlugin {
             var coordination: NSError?
             var failure: Error?
             NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &coordination) { url in
-                do { try files.copyItem(at: url, to: target) } catch { failure = error }
+                do {
+                    // No size: a folder or something else that is not a plain file.
+                    guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                          size <= Self.maxBytes else { throw FileError.tooLarge }
+                    try files.copyItem(at: url, to: target)
+                } catch { failure = error }
             }
             if let error = coordination ?? failure { throw error }
             // Kept until the web app listens: the file may have started the app.

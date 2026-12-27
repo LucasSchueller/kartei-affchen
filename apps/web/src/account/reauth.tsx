@@ -7,6 +7,7 @@ import { Field } from './AccountShell';
 import type { AuthApi } from './api';
 import { failureText } from './errors';
 import type { ReauthRun } from './reauthRun';
+import { useAccountContext } from './useAccount';
 import { passkeysSupported, signInWithPasskey } from './passkeys';
 
 interface Options {
@@ -77,9 +78,11 @@ function ReauthDialog({
     done.current = onDone;
   });
   useEffect(() => browserLoginDone.subscribe(() => done.current(true)), []);
+  const { state } = useAccountContext();
+  const account = state.status === 'signedIn' ? state.user.id : null;
   const inBrowser = () => {
     setMessage(null);
-    openBrowserLogin(true).catch((e: unknown) => {
+    openBrowserLogin(account).catch((e: unknown) => {
       logger.warn('opening the browser failed', { err: e });
       setMessage(t('account.appLogin.noBrowser'));
     });
@@ -151,7 +154,7 @@ function ReauthDialog({
           </button>
         </div>
       )}
-      {IS_APP && (
+      {IS_APP && account !== null && (
         <div>
           <button type="button" className="ka-btn ka-btn--secondary" onClick={inBrowser}>
             {t('account.appLogin.confirmInBrowser')}
