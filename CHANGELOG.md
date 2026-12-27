@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## Unveröffentlicht
+
+### Features
+
+- Import: Auf Wunsch überschreibt eine Datei einen vorhandenen Stapel. Wiedererkannte Karten behalten ihren Lernstand, der Dialog zeigt vorher, was entfernt wird (ADR 0024).
+
 ## 0.3.0 · 2026-12-27
 
 Neue Kartentypen, Kartenbrowser, Austausch mit Anki und neu geordnete Einstellungen in einem Release. Keine Datenbank-Migration, keine neuen Umgebungsvariablen.

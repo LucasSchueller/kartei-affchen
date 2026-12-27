@@ -100,6 +100,10 @@ Du kannst dieselbe Datei beliebig oft importieren. Es entstehen keine Doppelten.
 * Stapel behalten ihren Namen und ihre Reihenfolge, auch wenn du sie umsortiert hast.
 * Schaltest du „Lokale Änderungen behalten“ aus, gewinnt die Datei bei jeder Notiz. Deine eigenen Anmerkungen an einer Notiz überschreibt das nie.
 
+## Einen Stapel überschreiben
+
+Im Dialog lässt sich statt „Hinzufügen“ auch „Einen Stapel überschreiben“ wählen. Der gewählte Stapel enthält danach genau das, was in der Datei steht. Das geht mit Anki-Dateien, CrowdAnki und geteilten Lernpaketen. Vor dem Start zeigt der Dialog, wie viele Notizen bleiben, neu sind und entfernt werden. Regeln und Gründe stehen in ADR 0024, die Einzelheiten in `austausch.md`.
+
 ## Warum Fälligkeiten von Anki abweichen können
 
 Die App berechnet den Kartenstand selbst. Anki nutzte dafür vielleicht andere Gewichte, eigene Lernschritte oder eine andere Tagesgrenze, und beide Programme streuen Fälligkeiten leicht (Fuzz). Deshalb können einzelne Karten an einem anderen Tag fällig sein als in Anki. Die Gesamtzahl der Wiederholungen sollte ähnlich bleiben. Die Abweichung ist gewollt und kein Datenverlust.

@@ -61,7 +61,7 @@ export function DataPage({
     <section className="flex flex-col gap-5" data-testid="data-page">
       <SettingsCard icon="download" title={t('data.import.title')} hint={t('data.import.hint')}>
         {dialog === 'import' ? (
-          <ImportDialog mode="import" {...dialogProps} />
+          <ImportDialog mode="import" decks={deckList} {...dialogProps} />
         ) : (
           <button
             type="button"

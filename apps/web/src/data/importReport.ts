@@ -14,6 +14,9 @@ export function reportLines(run: ImportRunReport): ReportLine[] {
     { key: 'notesUpdated', count: r.notes.updated },
     { key: 'notesUnchanged', count: r.notes.unchanged },
     { key: 'notesConflicts', count: r.notes.conflicts },
+    { key: 'notesRestored', count: r.notes.restored ?? 0 },
+    { key: 'notesMoved', count: r.notes.moved ?? 0 },
+    { key: 'notesRemoved', count: r.notes.removed ?? 0 },
     { key: 'notesSkippedDeleted', count: r.notes.skippedDeleted },
     { key: 'notesSkippedInvalid', count: r.notes.skippedInvalid },
     { key: 'notesSkippedDeckDeleted', count: r.notes.skippedDeckDeleted },
@@ -25,6 +28,7 @@ export function reportLines(run: ImportRunReport): ReportLine[] {
     { key: 'logsDiscarded', count: r.logs.discarded },
     { key: 'decksCreated', count: r.decks.created },
     { key: 'decksUpdated', count: r.decks.updated },
+    { key: 'decksRemoved', count: r.decks.removed ?? 0 },
     // Reports stored by older versions lack these sections (ADR 0019 section 9).
     { key: 'glossariesCreated', count: r.glossaries?.created ?? 0 },
     { key: 'glossariesUpdated', count: r.glossaries?.updated ?? 0 },

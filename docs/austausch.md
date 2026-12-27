@@ -2,6 +2,17 @@
 
 Alles unter Einstellungen, „Import und Export“ (`/daten`), ohne Server. Sicherung und Wiederherstellen haben eine eigene Seite (`/einstellungen/sicherung`). Die Gründe für die Regeln stehen in ADR 0021, der Anki-Import in `anki-import.md`, das Lernpaket in ADR 0016.
 
+## Einen Stapel beim Import überschreiben
+
+„Datei importieren“, Datei wählen, dann „Einen Stapel überschreiben“ und den Stapel aussuchen. Standard bleibt „Hinzufügen“.
+
+- **Wiedererkannte Notizen** (gleiche externe ID oder ID) bekommen den Inhalt der Datei und behalten ihren Lernstand. Liegen sie in einem anderen Stapel, kommen sie von dort hierher. Waren sie gelöscht, kommen sie zurück.
+- **Notizen, die in der Datei fehlen,** werden aus dem Stapel und seinen Unterstapeln entfernt, ebenso Unterstapel, die es in der Datei nicht gibt. Alle anderen Stapel bleiben.
+- **Aufbau:** Hat die Datei einen obersten Stapel, wird er auf den gewählten gelegt. Hat sie mehrere, werden sie Unterstapel. Enthält die Datei den gewählten Stapel selbst und noch weitere, ersetzt sie nur diesen und fügt die weiteren wie gewohnt hinzu.
+- **Einstellungen:** Unterscheiden sich Name, Farbe, Symbol, Beschreibung oder Lerneinstellungen, fragt der Dialog, ob die bisherigen bleiben (Vorgabe) oder die neuen aus der Datei gelten. Was die Datei nicht angibt, bleibt immer. Neue Lerneinstellungen gelten auch für andere Stapel, die dasselbe Preset nutzen.
+- **Vor dem Start** nennt der Dialog die Zahlen und bietet die Sicherung an. Wird nichts wiedererkannt, warnt er, dass der Lernstand des Stapels verloren geht.
+- Sicherungen lassen sich so nicht einspielen, sie werden immer zusammengeführt. Der CSV-Import hat diese Auswahl nicht.
+
 ## CSV importieren
 
 1. „CSV importieren“, Datei wählen. Es wird noch nichts gespeichert.

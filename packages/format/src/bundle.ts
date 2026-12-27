@@ -126,10 +126,20 @@ export interface ImportReport {
     skippedDeckDeleted: number;
     /** Both sides changed: the local version stays. */
     conflicts: number;
+    /** The next three only when a deck was replaced (ADR 0024). Deleted here, back again. */
+    restored?: number;
+    /** Same content, moved into the replaced deck. */
+    moved?: number;
+    /** In the replaced deck, but not in the file: soft-deleted. */
+    removed?: number;
   };
   cards: { created: number; restored: number; removed: number };
   logs: { added: number; existing: number; discarded: number };
-  decks: { created: number; updated: number };
+  decks: {
+    created: number;
+    updated: number;
+    /** Only when a deck was replaced. */ removed?: number;
+  };
   /** The sections below are missing in reports stored by versions before ADR 0019 section 9. */
   glossaries?: { created: number; updated: number };
   glossaryEntries?: {
