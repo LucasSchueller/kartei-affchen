@@ -1,4 +1,4 @@
-import { clozeNumbers, clozeToPlain } from '@kartei/content';
+import { clozeNumbers, clozeToPlain, stripHighlights } from '@kartei/content';
 import type { CardSpec, CardTypeDefinition, FieldIssue } from '../types.js';
 import { clozeFieldsSchema, type ClozeFields } from './schema.js';
 
@@ -20,7 +20,9 @@ export const clozeType: CardTypeDefinition<ClozeFields> = {
   emptyFields: () => ({ text: '', mode: 'perCloze' }),
   generateCards: generate,
   summary: (fields) => {
-    const plain = clozeToPlain(fields.text, { reveal: true }).trim().replace(/\s+/g, ' ');
+    const plain = clozeToPlain(stripHighlights(fields.text), { reveal: true })
+      .trim()
+      .replace(/\s+/g, ' ');
     return plain.length > SUMMARY_MAX ? `${plain.slice(0, SUMMARY_MAX - 1)}…` : plain;
   },
   // Both sides carry the full text; `cloze.active` tells the renderer which clozes are hidden

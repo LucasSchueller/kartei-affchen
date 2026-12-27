@@ -9,6 +9,7 @@ import { summaryOf } from '../decks/DeckPage';
 import { computeStats, loadStatsData, type Stats } from './compute';
 import { Heatmap, StackedBars, type BarSeries } from './charts';
 import { LoadSection } from './LoadSection';
+import { usePageTitle } from '../pageTitle';
 
 const section = 'ka-glass flex flex-col gap-3 p-4';
 
@@ -259,6 +260,7 @@ export function StatsView({ stats }: { stats: Stats }) {
 /** Statistics page: one snapshot over the repositories, computed once per change (not per render). */
 export function StatsPage() {
   const { t } = useTranslation();
+  usePageTitle(t('stats.title'));
   const live = useLive((s) => loadStatsData(s, new Date()), []);
   const stats = useMemo(() => (live.status === 'ready' ? computeStats(live.value) : null), [live]);
   return (

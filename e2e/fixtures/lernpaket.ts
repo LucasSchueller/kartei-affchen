@@ -1,13 +1,13 @@
 import { crc32 } from 'node:zlib';
 
 /** Minimal ZIP writer (stored entries) so e2e needs no extra dependency. */
-function zip(files: Record<string, string>): Buffer {
+function zip(files: Record<string, string | Buffer>): Buffer {
   const parts: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
   for (const [name, text] of Object.entries(files)) {
     const nameBytes = Buffer.from(name, 'utf8');
-    const data = Buffer.from(text, 'utf8');
+    const data = typeof text === 'string' ? Buffer.from(text, 'utf8') : text;
     const crc = crc32(data);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
@@ -77,5 +77,35 @@ export function sharePackage(opts: {
   return zip({
     'manifest.json': JSON.stringify(manifest),
     'content.json': JSON.stringify(content),
+  });
+}
+
+/**
+ * A share as an agent writes it: two image occlusion notes that name the same picture by path,
+ * without a media list or cards in the file. All contents are made up for the tests.
+ */
+export function pathImagePackage(png: Buffer): Buffer {
+  const masks = [
+    { id: 'm1', shape: 'rect', x: 0.1, y: 0.1, w: 0.2, h: 0.1, answer: 'Wurzel' },
+    { id: 'm2', shape: 'rect', x: 0.1, y: 0.5, w: 0.2, h: 0.1, answer: 'Stiel' },
+  ];
+  const note = (id: string, mode: string) => ({
+    id,
+    deckId: 'd-bild',
+    type: 'image-occlusion',
+    fields: { image: 'media/pflanze.png', mode, masks },
+  });
+  return zip({
+    'manifest.json': JSON.stringify({
+      format: 'lernpaket',
+      version: 1,
+      kind: 'share',
+      createdBy: 'e2e',
+    }),
+    'content.json': JSON.stringify({
+      decks: [{ id: 'd-bild', name: 'Bildstapel' }],
+      notes: [note('n-erkunden', 'explore'), note('n-raten', 'guessOneShowRest')],
+    }),
+    'media/pflanze.png': png,
   });
 }

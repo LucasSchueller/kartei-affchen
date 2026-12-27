@@ -1,3 +1,4 @@
+import { stripHighlights } from '@kartei/content';
 import {
   isLeech,
   REVIEW_NEEDED_FLAG,
@@ -28,7 +29,7 @@ export interface SearchContext {
 const MEDIA_OR_ID = /(?:media:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 function collect(value: unknown, out: string[]): void {
-  if (typeof value === 'string') out.push(value.replace(MEDIA_OR_ID, ' '));
+  if (typeof value === 'string') out.push(stripHighlights(value).replace(MEDIA_OR_ID, ' '));
   else if (Array.isArray(value)) for (const v of value) collect(v, out);
   else if (value !== null && typeof value === 'object') {
     for (const v of Object.values(value)) collect(v, out);

@@ -28,6 +28,11 @@ export interface NoteImportMeta {
   origin?: string;
   ankiModified?: number;
   importedAt?: IsoDateTime;
+  /**
+   * Version of the text conversion that made the content (missing = 1). A newer one lets the same
+   * file improve notes that are already there (ADR 0026).
+   */
+  converter?: number;
 }
 
 /** Note as translated from a file: timestamps optional, never deleted, local id already assigned. */
@@ -91,6 +96,11 @@ export interface ImportBundle {
    */
   structureUpdate?: 'never' | 'always' | 'ifNewer';
   notes: BundleNote[];
+  /**
+   * Notes the file has but that cannot be imported (their image is unusable). Replacing a deck
+   * leaves the local ones as they are, a broken image must not cost a note and its state.
+   */
+  lostNotes?: Pick<Note, 'id' | 'externalId'>[];
   settings?: Partial<UserSettings>;
   /**
    * Glossary, links, exams and day plans (ADR 0019 section 9). Records of the file, ids already
@@ -126,10 +136,20 @@ export interface ImportReport {
     skippedDeckDeleted: number;
     /** Both sides changed: the local version stays. */
     conflicts: number;
+    /** The next three only when a deck was replaced (ADR 0027). Deleted here, back again. */
+    restored?: number;
+    /** Same content, moved into the replaced deck. */
+    moved?: number;
+    /** In the replaced deck, but not in the file: soft-deleted. */
+    removed?: number;
   };
   cards: { created: number; restored: number; removed: number };
   logs: { added: number; existing: number; discarded: number };
-  decks: { created: number; updated: number };
+  decks: {
+    created: number;
+    updated: number;
+    /** Only when a deck was replaced. */ removed?: number;
+  };
   /** The sections below are missing in reports stored by versions before ADR 0019 section 9. */
   glossaries?: { created: number; updated: number };
   glossaryEntries?: {

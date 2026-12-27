@@ -16,3 +16,4 @@ export {
 } from './components/Aeffchen.js';
 export * from './components/index.js';
 export * from './components/Icon.js';
+export { Banana, type BananaProps } from './components/Banana.js';

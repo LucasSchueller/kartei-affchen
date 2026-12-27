@@ -2,6 +2,9 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { Id } from '@kartei/core';
+import { Icon } from '@kartei/ui';
+import { SessionReward } from '../rewards/SessionReward';
+import { useRewardsEnabled } from '../rewards/enabled';
 import { Mascot } from '../theme/mascot';
 import { STREAK_FROM } from './streak';
 
@@ -30,6 +33,8 @@ export interface SessionDoneProps {
   /** Stopped by the user before the first rating, although cards are left. */
   stopped: boolean;
   bestStreak: number;
+  /** Start of the session (ISO); the rewards count answers from here on. */
+  since: string;
   /** What this session studied; decides which next steps make sense. */
   selection: 'all' | 'mistakes' | undefined;
   /** Exam or prework cards: the quick choices would study something else, so they are left out. */
@@ -46,6 +51,7 @@ export function SessionDone({
   failed,
   stopped,
   bestStreak,
+  since,
   selection,
   cardList,
   children,
@@ -53,6 +59,7 @@ export function SessionDone({
 }: SessionDoneProps) {
   const { t } = useTranslation();
   const studied = rated !== 0;
+  const [rewards] = useRewardsEnabled();
   return (
     <div className="ka-glass ka-pop-in relative flex flex-col items-center gap-3 px-5 py-6 text-center">
       {studied && <Confetti />}
@@ -82,11 +89,13 @@ export function SessionDone({
         </p>
         {failed > 0 && <p>{t('study.failedCount', { count: failed })}</p>}
         {bestStreak >= STREAK_FROM && (
-          <p className="ka-pill" data-testid="best-streak">
+          <p className="ka-pill gap-1" data-testid="best-streak">
+            <Icon name="flame" size={16} />
             {t('study.bestStreak', { count: bestStreak })}
           </p>
         )}
       </div>
+      {studied && rewards && <SessionReward since={since} />}
       {children}
       <div className="flex flex-wrap justify-center gap-2">
         <Link to="/decks" className="ka-btn ka-btn--primary">

@@ -58,6 +58,7 @@ import {
   RefreshCw,
   CloudOff,
   Palette,
+  Highlighter,
   Clock,
   Link2,
   Waypoints,
@@ -80,6 +81,12 @@ import {
   Wrench,
   BookA,
   Lock,
+  Star,
+  Flame,
+  Medal,
+  Sprout,
+  PartyPopper,
+  Award,
   type LucideProps,
 } from 'lucide-react';
 
@@ -145,6 +152,7 @@ const ICONS = {
   refresh: RefreshCw,
   cloudOff: CloudOff,
   palette: Palette,
+  highlighter: Highlighter,
   clock: Clock,
   link: Link2,
   network: Waypoints,
@@ -166,6 +174,12 @@ const ICONS = {
   timer: Timer,
   wrench: Wrench,
   glossary: BookA,
+  star: Star,
+  flame: Flame,
+  medal: Medal,
+  sprout: Sprout,
+  party: PartyPopper,
+  award: Award,
 } as const satisfies Record<string, ComponentType<LucideProps>>;
 
 export type IconName = keyof typeof ICONS;

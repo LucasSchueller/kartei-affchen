@@ -980,6 +980,9 @@ export async function openDexieStore(o: OpenDexieStoreOptions = {}): Promise<Kar
     lastCardPosition: async () => (await db.cards.orderBy('position').last())?.position ?? null,
     listCardsByNotes: (noteIds) => byEquals(db.cards, 'noteId', noteIds),
     listLogsByCards: (cardIds) => byEquals(db.reviewLogs, 'cardId', cardIds),
+    listNotesByDecks: async (deckIds) =>
+      (await byEquals(db.notes, 'deckId', deckIds)).filter((n) => n.deletedAt === null),
+    softDeleteNotes: (noteIds) => rw(() => softDeleteNotes(noteIds, now())),
     commit: (batch) => {
       // validation first, outside the transaction: a bad record writes nothing
       let b: ImportBatch;

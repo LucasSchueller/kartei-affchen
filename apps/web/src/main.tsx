@@ -17,11 +17,13 @@ import { SyncProvider } from './sync/SyncProvider';
 import { initReading } from './theme/reading';
 import { initTheme } from './theme/ThemeChoice';
 import { initMotion } from './theme/motion';
+import { ignoreSkippedTransitions } from './theme/transitions';
 import './styles.css';
 
 initTheme();
 initReading();
 initMotion();
+ignoreSkippedTransitions();
 installGlobalHandlers();
 const router = createAppRouter();
 

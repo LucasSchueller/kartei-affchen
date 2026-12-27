@@ -102,3 +102,7 @@ Konzept 4.8. „So viel kommt auf dich zu“ (Statistik) zeigt die geschätzten 
 * Vergessen: Jede Wiederholung wird mit Wahrscheinlichkeit `1 − Behaltensquote` um eine Antwort teurer.
 * Tageslimits gelten je Stapel samt Unterstapeln. Archivierte Stapel und ausgesetzte Karten zählen nicht.
 * Hinweis auf der Planungsseite nur, wenn mindestens die Hälfte der 30 Tage ein Budget hat (in der Regel über das Standardbudget), ihre Last im Schnitt darüber liegt und überhaupt neue Karten anstehen.
+
+## Belohnungen
+
+Bananen, Level und Abzeichen unter `/sammlung`, berechnet aus den Lernprotokollen (`packages/stats/src/rewards.ts`, ADR 0024). Nichts verfällt, importierte Anki-Antworten zählen nicht, abschaltbar unter „Aussehen“.

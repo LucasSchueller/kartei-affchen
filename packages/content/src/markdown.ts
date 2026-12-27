@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
+import { isHighlightColor, HIGHLIGHT_COLORS } from './highlight.js';
 import { type ClozeActive, type ClozeItem, MARKER_RE, markClozes, stripReserved } from './cloze.js';
 
 /** Options for {@link renderMarkdown}. */
@@ -343,6 +344,18 @@ function transform(parent: Parent, st: State, inLink = false): void {
     if (child.type === 'code' || child.type === 'inlineCode') {
       return { ...child, value: restoreInCode(child.value, st) };
     }
+    if (
+      child.type === 'textDirective' &&
+      isHighlightColor(child.name) &&
+      child.children.length > 0
+    ) {
+      transform(child, st, inLink);
+      child.data = {
+        hName: 'mark',
+        hProperties: { className: ['ka-mark', `ka-mark-${child.name}`] },
+      };
+      return child;
+    }
     if (child.type === 'textDirective' || child.type === 'leafDirective') {
       // Not supported yet: keep the original text visible.
       return { type: 'text', value: sliceSource(child, source) };
@@ -398,6 +411,7 @@ const schema: Options = {
       ['className', 'ka-note-ref'],
       ['dataNoteRef', UUID_RE],
     ],
+    mark: [['className', 'ka-mark', ...HIGHLIGHT_COLORS.map((c) => `ka-mark-${c}`)]],
     span: [
       ['className', 'cloze', 'cloze-hidden', 'cloze-revealed', 'beleg', 'ka-glossary'],
       ['dataGlossaryRef', /^[^\uE000-\uF8FF<>"]{1,200}$/u],
@@ -406,7 +420,7 @@ const schema: Options = {
       ['dataBeleg', /^[a-z0-9-]{1,64}$/],
     ],
   },
-  tagNames: [...(defaultSchema.tagNames ?? []), 'aside'],
+  tagNames: [...(defaultSchema.tagNames ?? []), 'aside', 'mark'],
 };
 
 function restoreMedia(
@@ -432,7 +446,7 @@ function restoreMedia(
 }
 
 /**
- * Renders Markdown (GFM, boxes `:::merke|cave|vertiefung`, `media:<id>` images)
+ * Renders Markdown (GFM, boxes `:::merke|cave|vertiefung`, highlights `:rot[text]`, `media:<id>` images)
  * to sanitized HTML. Unknown directives are kept as literal text. Media without
  * a resolvable URL is rendered as its alt text.
  */

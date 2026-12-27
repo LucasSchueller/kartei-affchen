@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildFixtures } from '../packages/anki/src/testing/fixtures.js';
-import { collectErrors } from './helpers.js';
-import { sharePackage } from './fixtures/lernpaket.js';
+import { collectErrors, makeImage } from './helpers.js';
+import { pathImagePackage, sharePackage } from './fixtures/lernpaket.js';
 
 // Plan M4 F12: the data page through the real UI and the real import worker. Concept 12, scenario
 // 7 (idempotent re-import), the Anki import without a reload, and the backup reminder.
@@ -113,6 +113,40 @@ test('scenario 7: a corrected package updates the text and keeps the learning st
   expect(errors).toEqual([]);
 });
 
+test('a shared package with images by path: the preview matches what the import writes', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  await page.goto('/daten');
+  const buffer = pathImagePackage(await makeImage(page));
+
+  await page.getByTestId('import-open').click();
+  await page
+    .getByTestId('import-file')
+    .setInputFiles({ name: 'bild.lernpaket', mimeType: 'application/zip', buffer });
+  await expect(page.getByTestId('import-count-notes')).toHaveText('2');
+  await expect(page.getByTestId('import-count-media')).toHaveText('1');
+  await expect(page.getByTestId('import-hints')).toHaveCount(0);
+  const cards = Number(await page.getByTestId('import-count-cards').textContent());
+  expect(cards).toBeGreaterThan(0);
+
+  await page.getByTestId('import-start').click();
+  await expect(page.getByTestId('import-report')).toBeVisible();
+  await closeImport(page);
+  expect(await readTable(page, 'notes')).toHaveLength(2);
+  expect(await readTable(page, 'cards')).toHaveLength(cards);
+
+  await page.goto('/decks');
+  await page.getByRole('link', { name: 'Bildstapel lernen' }).click();
+  const image = page.locator('main img').first();
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() => image.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
 test('imports a generated .colpkg: deck tree and counts appear without a reload, a second import adds nothing', async ({
   page,
 }) => {
@@ -157,6 +191,46 @@ test('imports a generated .colpkg: deck tree and counts appear without a reload,
   expect(await readTable(page, 'notes')).toHaveLength(noteRows);
   await page.goto('/decks');
   await expect(rows).toHaveCount(count);
+  expect(errors).toEqual([]);
+});
+
+test('a file replaces one deck: the preview names what goes, other decks stay (ADR 0027)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  await page.goto('/daten');
+  const colpkg = Buffer.from((await buildFixtures())['colpkg-anki21b']);
+  await importFile(page, 'sammlung.colpkg', colpkg);
+  await closeImport(page);
+
+  await page.getByTestId('import-open').click();
+  await page.getByTestId('import-file').setInputFiles({
+    name: 'neu.lernpaket',
+    mimeType: 'application/zip',
+    buffer: sharePackage({
+      front: 'Neue Frage',
+      back: 'Neue Antwort',
+      updatedAt: '2030-01-01T00:00:00.000Z',
+    }),
+  });
+  await page.getByTestId('import-target-replace').check();
+  await expect(page.getByTestId('import-start')).toBeDisabled();
+  await page.getByTestId('import-replace-deck').selectOption({ label: 'Biologie' });
+  await expect(page.getByTestId('import-replace-preview')).toContainText('1 Notiz ist neu.');
+  await expect(page.getByTestId('import-replace-preview')).toContainText('fehlen in der Datei');
+  await page.getByTestId('import-start').click();
+  await page.getByTestId('import-skip-backup').click();
+  await expect(page.getByTestId('import-report')).toContainText('Notizen entfernt');
+  await closeImport(page);
+
+  await page.getByRole('link', { name: 'Stapel', exact: true }).first().click();
+  await expect(page.getByRole('link', { name: 'Biologie', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sprachen', exact: true })).toBeVisible();
+  // its sub-deck is gone, and the root deck of the file did not become a deck of its own
+  await expect(page.getByRole('link', { name: 'Zelle', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Paketstapel', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

@@ -55,4 +55,4 @@
 * Mehrere Felder auf der Antwortseite (z. B. ein Bildfeld) gehören zur Rückseite und werden dort angehängt, statt die Notiz in den Ersatzweg zu schicken.
 * Das Add-on Image Occlusion Enhanced speichert Beschriftungen als `<text>` in der Maske. Sie sind keine Verdeckungen und zählen als ausgelassene Beschriftungen.
 * Revlog-Einträge gelöschter Karten bleiben in Anki stehen und werden als `orphan` gezählt. Das ist kein Verlust, Anki zeigt sie auch nicht mehr.
-* Hintergrundfarben werden als Hervorhebung mit vielen Farbtönen genutzt. Die App kann sie noch nicht darstellen, der Import zählt sie.
+* Hintergrundfarben werden als Hervorhebung mit vielen Farbtönen genutzt. Seit ADR 0026 werden sie nach Farbton einer von sieben Markierungen zugeordnet. Die Schriftfarben daneben sind fast nur Weiß oder Schwarz und dienen der Lesbarkeit.
