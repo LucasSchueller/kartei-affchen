@@ -181,4 +181,35 @@ describe('splitLines and groundOf', () => {
     b.rect(INK, 50, 100, 2, 40);
     expect(groundOf(b.pixels, box)?.writing).toBe(true);
   });
+
+  it('ignores what lies outside of a round box or a hexagon', () => {
+    const points: Array<[number, number]> = [
+      [50, 120],
+      [70, 100],
+      [130, 100],
+      [150, 120],
+      [130, 140],
+      [70, 140],
+    ];
+    const box = { x: 50 / W, y: 0.25, w: 100 / W, h: 0.1 };
+    const hexagon = {
+      ...box,
+      shape: 'polygon' as const,
+      points: points.map(([x, y]): [number, number] => [x / W, y / H]),
+    };
+    const ellipse = { ...box, shape: 'ellipse' as const };
+    const slope = (x: number, y: number) =>
+      Math.abs(y - 120) < 20 && Math.abs(x - 100) < 50 - Math.abs(y - 120);
+    const round = (x: number, y: number) => ((x - 100) / 50) ** 2 + ((y - 120) / 20) ** 2 < 1;
+    for (const [area, inside] of [
+      [hexagon, slope],
+      [ellipse, round],
+    ] as const) {
+      const b = board([20, 20, 20]);
+      b.paint(BLUE, inside);
+      expect(groundOf(b.pixels, area)?.writing).toBe(false);
+      b.text(75, 116, 50);
+      expect(groundOf(b.pixels, area)?.writing).toBe(true);
+    }
+  });
 });

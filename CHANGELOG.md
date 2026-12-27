@@ -2,20 +2,23 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
-## Unveröffentlicht
+## 0.5.0 · 2026-12-27
+
+Neuer Karten-Editor, Karten markieren, Lernplan, Stapel-Updates, Konnektor für Claude und viele Korrekturen beim Abgleich. Eine Datenbank-Migration (`0005_konnektor`, nur neue Tabellen), eine neue optionale Umgebungsvariable (`CONNECTOR_ENABLED`, Vorgabe `true`).
 
 ### Features
 
 - Konnektor für Claude: Claude schlägt Karten vor, die du in der App annimmst oder ablehnst, und liest auf Wunsch Karten und Lernstand. Einrichten unter Einstellungen, „Claude“ (ADR 0029, `docs/konnektor.md`). Migration `0005_konnektor`, neue Variable `CONNECTOR_ENABLED`.
 - Karten markieren: Fähnchen beim Lernen (Taste M) und im Kartenbrowser, Filter „Markiert“ (`ist:markiert`) und eine Sitzung nur mit markierten Karten. Fähnchen aus Anki gelten als Markierung, auch bei schon importierten Karten (ADR 0030).
-- Notiz zur Markierung: Frage oder Fehler an einer markierten Karte festhalten. Ein Lernpaket gibt die Notizen als Rückmeldung mit, im Dialog abwählbar. Die Anleitung für Agenten (Fassung 1.3) beschreibt das Einarbeiten.
+- Notiz zur Markierung: Frage oder Fehler an einer markierten Karte festhalten. Ein Lernpaket gibt die Notizen als Rückmeldung mit, im Dialog abwählbar. Die Anleitung für Agenten (Fassung 1.4) beschreibt das Einarbeiten.
 - Einstellungen: „Kartentypen mit Beispielen“ erklärt jeden Kartentyp und lässt ihn ausprobieren, ohne Lernstand oder Statistik zu ändern. Von dort geht es direkt zu einer eigenen Karte dieses Typs.
 - Lernplan unter „Planung“: was an welchem Tag ansteht, ob es bis zur Prüfung reicht und was sich ändert, wenn ein Tag ausfällt (ADR 0034). Die Prüfungsseite rechnet jetzt Wiederholungen mit ein.
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
 - Karten im Stapel und in „Alle Karten“ ansehen: Ein Klick zeigt die Karte wie beim Lernen, mit Aufdecken und Durchblättern, ohne den Lernstand zu ändern. Einzelne Karten lassen sich direkt lernen, bearbeiten und in einen anderen Stapel verschieben (ADR 0031).
 - Ruhigere Stapelansicht: Der Rückweg ist auf allen Unterseiten ein Pfeil neben dem App-Namen, ein Tipp auf das Stapelsymbol ändert Name, Farbe und Symbol, Sortieren ist ein Symbol neben den Reitern.
 - Neuer Karten-Editor für alle Kartentypen: Du schreibst direkt auf der Karte. Werkzeuge erscheinen nur beim Schreiben, alles Weitere liegt hinter „Mehr“. Vor dem Verlassen fragt er nach, wenn etwas ungespeichert ist (ADR 0036).
-- Bildverdeckung für Behandlungspfade: Felder liegen als Sticker in Form und Farbe des Kastens auf dem Bild, kleine Schrift erscheint vergrößert, dazu „Nächstes Feld“ und eine große Ansicht. Im Editor macht ein Tipp einen Kasten zum Feld, ein Knopf nimmt alle, Sammelkästen lassen sich in Zeilen teilen (ADR 0038). Vorhandene Karten sehen ohne neuen Import neu aus.
+- Bildverdeckung für Behandlungspfade: Felder liegen als Sticker in Form und Farbe des Kastens auf dem Bild, kleine Schrift erscheint vergrößert, dazu „Nächstes Feld“ und eine große Ansicht. Im Editor macht ein Tipp einen Kasten zum Feld, ein Knopf nimmt alle, Sammelkästen lassen sich in Zeilen teilen (ADR 0038). Vorhandene Karten sehen ohne neuen Import neu aus. Weicht eine eingetragene Antwort vom Text im Kasten ab, steht sie nach dem Antippen in einer Blase und nach dem Aufdecken unter dem Bild.
+- Stapelübersicht: Stapel mit Unterstapeln lassen sich auf jeder Ebene ein- und ausklappen. Das Gerät merkt sich den Zustand.
 - Kartensuche zeigt die Fundstelle, wenn der Titel das gesuchte Wort nicht enthält.
 - Suche: Eine Lupe oben rechts öffnet die Kartensuche. In einem Stapel sucht sie zuerst dort und mit einem Tipp überall.
 - Die Kartenliste zeigt die eigentliche Frage statt der wiederholten Überschrift. Der Kartentyp steht mit eigenem Symbol darüber, auch in „Alle Karten“, in der Ansicht und in der Vorschau.
