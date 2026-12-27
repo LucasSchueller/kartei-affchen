@@ -360,6 +360,26 @@ export function describeSyncContract(
       expect(find(scan, 'decks', id)?.f.name?.h).toBe(h);
     });
 
+    it('repairStaleClocks queues a too big note completely, unless it is deleted', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A' });
+      const big = { ...note(d.id), fields: { Vorderseite: 'x'.repeat(1_100_000), Rückseite: 'r' } };
+      const kept = (await getStore().notes.create(big, [])).note;
+      const gone = (await getStore().notes.create(big, [])).note;
+      await getStore().notes.softDelete(gone.id);
+      // what version 0.4.0 did after the server refused them
+      await sync().ack((await sync().pending(100)).marks);
+      await sync().repairStaleClocks();
+      expect(find(await sync().pending(100), 'notes', gone.id)).toBeUndefined();
+      await getStore().notes.update(
+        kept.id,
+        { fields: { ...big.fields, Vorderseite: 'kurz' } },
+        [],
+      );
+      const change = find(await sync().pending(100), 'notes', kept.id);
+      const all = find(await sync().scanAll(null, 100), 'notes', kept.id);
+      expect(change).toEqual(all);
+    });
+
     it('repairStaleClocks leaves records stamped by the store alone', async () => {
       const d = await getStore().decks.create({ parentId: null, name: 'A' });
       await sync().ack((await sync().pending(100)).marks);

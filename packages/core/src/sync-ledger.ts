@@ -7,6 +7,7 @@ import {
   formatHlc,
   hlcFromIso,
   isRecordTooLarge,
+  MAX_RECORD_BYTES,
   MAX_DRIFT_MS,
   parseHlc,
   mergeFields,
@@ -141,6 +142,9 @@ export interface SyncRepository {
    * row, or `updatedAt` newer than every field clock, see `hasStaleClocks`), stamps all their
    * paths with a fresh HLC and queues them. Scans every record, so call it rarely (engine start,
    * full uploads). Returns the number of repaired records.
+   *
+   * Also queues live records that are too big to sync with all their paths: version 0.4.0 dropped
+   * them from the outbox, and shortened later only the edited fields would reach the server.
    */
   repairStaleClocks(): Promise<number>;
   /**
@@ -247,8 +251,15 @@ export function buildChange(
 
 /** True if the server cannot take the record because of its size: it stays on this device. */
 export function isTooLargeToSync(t: SyncedTable, record: object): boolean {
+  // Far from the limit even if every character takes three bytes and every path has a clock.
+  if (JSON.stringify(record).length < MAX_RECORD_BYTES / 16) return false;
   const clocks = deriveClocks(t, record, '00000000-0000-4000-8000-000000000000');
   return isRecordTooLarge(buildChange(t, record, clocks));
+}
+
+/** True for a record that is not deleted and too big to sync (see `repairStaleClocks`). */
+export function isLiveOversized(t: SyncedTable, record: object): boolean {
+  return (record as { deletedAt?: unknown }).deletedAt === null && isTooLargeToSync(t, record);
 }
 
 /**
