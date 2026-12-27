@@ -24,6 +24,7 @@ import {
   applyReview,
   type DayOptions,
 } from '@kartei/scheduler';
+import { adoptHighlights } from '@kartei/content';
 import { generateCardsChecked, parseFields, type CardTypeRegistry } from '@kartei/card-types';
 import type {
   BundleCard,
@@ -92,6 +93,26 @@ function contentKey(n: NoteLike): string {
 function importMeta(n: object): NoteImportMeta | undefined {
   const m = (n as { import?: unknown }).import;
   return m && typeof m === 'object' ? m : undefined;
+}
+
+/** `local` with the highlights of `incoming` in every string whose text is the same. */
+function adoptDeep(local: unknown, incoming: unknown): unknown {
+  if (typeof local === 'string') {
+    return typeof incoming === 'string' ? adoptHighlights(local, incoming) : local;
+  }
+  if (Array.isArray(local)) {
+    return Array.isArray(incoming) ? local.map((x, i) => adoptDeep(x, incoming[i])) : local;
+  }
+  if (local && typeof local === 'object' && incoming && typeof incoming === 'object') {
+    const from = incoming as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.entries(local).map(([k, v]) => [
+        k,
+        Object.hasOwn(from, k) ? adoptDeep(v, from[k]) : v,
+      ]),
+    );
+  }
+  return local;
 }
 
 /**
@@ -388,6 +409,8 @@ export async function applyImport(
     let next: Note = local;
     let contentChanged = false;
     let conflict = false;
+    /** Edited locally: only highlights are added, everything else stays. */
+    let adopted: Pick<Note, 'fields' | 'extra'> | undefined;
     const sameContent = contentKey(local) === contentKey(input);
     if (
       bundle.origin === 'anki' &&
@@ -408,6 +431,24 @@ export async function applyImport(
         if (mine?.importedAt !== undefined && local.updatedAt === mine.importedAt) {
           contentChanged = true;
         } else conflict = true;
+      } else if (
+        (importMeta(input)?.converter ?? 1) > (mine?.converter ?? 1) &&
+        local.type === input.type &&
+        !sameContent
+      ) {
+        // Same source, better conversion.
+        if (mine?.importedAt !== undefined && local.updatedAt === mine.importedAt) {
+          contentChanged = true;
+        } else {
+          const merged = {
+            fields: adoptDeep(local.fields, input.fields) as Note['fields'],
+            ...(local.extra !== undefined
+              ? { extra: adoptHighlights(local.extra, input.extra ?? '') }
+              : {}),
+          };
+          if (stable([merged.fields, merged.extra]) !== stable([local.fields, local.extra]))
+            adopted = merged;
+        }
       }
     }
     if (contentChanged) {
@@ -431,6 +472,18 @@ export async function applyImport(
             ? { import: importMeta(input) }
             : {}),
         updatedAt: bn.update === 'ifNewer' ? inputUpdated : t,
+      };
+      ctx.block.notes.push(next);
+      c.notes.updated++;
+      c.updatedNoteIds.push(local.id);
+    } else if (adopted) {
+      const converter = importMeta(input)?.converter;
+      next = {
+        ...local,
+        ...adopted,
+        // `importedAt` stays older than `updatedAt`: the note still counts as edited locally.
+        import: { ...importMeta(local), ...(converter !== undefined ? { converter } : {}) },
+        updatedAt: stamp(),
       };
       ctx.block.notes.push(next);
       c.notes.updated++;

@@ -34,7 +34,7 @@ export type ClozeSegment = string | ClozeItem;
 type Range = readonly [number, number];
 
 /** Finds fenced code blocks and inline code spans (start inclusive, end exclusive), sorted. */
-function codeRanges(src: string): Range[] {
+export function codeRanges(src: string): Range[] {
   const ranges: Range[] = [];
   const inlineAreas: Range[] = [];
   let offset = 0;

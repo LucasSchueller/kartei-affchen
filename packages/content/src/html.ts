@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
 import { stripReserved } from './cloze.js';
+import { nearestHighlight, type HighlightColor } from './highlight.js';
 
 /** Options for {@link htmlToMarkdown}. */
 export interface HtmlToMarkdownOptions {
@@ -34,7 +35,15 @@ const OPEN = '';
 const CLOSE = '';
 const MATH_A = '';
 const MATH_B = '';
-const OWN_RE = /[-]/g;
+// Highlights: `:` + MARK_A + colour + MARK_B … MARK_C + `]`. The real punctuation is part of the
+// placeholder so the printer sees it when it decides about `**` next to letters.
+const MARK_A = '\uE106';
+const MARK_B = '\uE107';
+const MARK_C = '\uE108';
+const BRACKET = '\uE109';
+const MARK_END = `${MARK_C}]`;
+const OWN_RE = /[-\uE106-\uE109]/g;
+const MARK_OPEN_RE = new RegExp(`^:${MARK_A}([a-z]+)${MARK_B}$`);
 const CLOZE_OPEN_RE = /^\{\{c(\d+)::/;
 
 const KEEP = new Set([
@@ -136,10 +145,24 @@ function protect(html: string): { html: string; math: string[] } {
 }
 
 function restore(md: string, math: string[]): string {
-  return md
+  return restoreMarks(md)
     .replace(new RegExp(`${OPEN}(\\d+)${OPEN}`, 'g'), '{{c$1::')
     .replace(new RegExp(CLOSE, 'g'), '}}')
     .replace(new RegExp(`${MATH_A}(\\d+)${MATH_B}`, 'g'), (_, n: string) => math[Number(n)] ?? '');
+}
+
+function restoreMarks(md: string): string {
+  if (!md.includes(MARK_A)) return md;
+  return (
+    md
+      // A colon directly before would make `::rot[`, which is a cloze hint or a block directive.
+      .replace(new RegExp(`\\\\?:(?=:${MARK_A})`, 'g'), '&#58;')
+      // `{…}` directly behind would be read as attributes. Clozes are placeholders here.
+      .replace(new RegExp(`(${MARK_C}\\])\\{`, 'g'), '$1\\{')
+      .replace(new RegExp(`${MARK_A}([a-z]+)${MARK_B}`, 'g'), '$1[')
+      .replace(new RegExp(MARK_C, 'g'), '')
+      .replace(new RegExp(BRACKET, 'g'), '\\]')
+  );
 }
 
 function safeDecode(name: string): string {
@@ -183,6 +206,82 @@ function wrapInline(tag: string, nodes: ElementContent[]): ElementContent[] {
     } else run.push(n);
   }
   flush();
+  return out;
+}
+
+const markOpen = (color: HighlightColor): ElementContent => text(`:${MARK_A}${color}${MARK_B}`);
+const openColor = (n: ElementContent | undefined): string | undefined =>
+  n?.type === 'text' ? MARK_OPEN_RE.exec(n.value)?.[1] : undefined;
+const isMarkEnd = (n: ElementContent | undefined): boolean =>
+  n?.type === 'text' && n.value === MARK_END;
+
+/** Brackets in marked text must not end the highlight. Code stays as it is. */
+function guardBrackets(nodes: ElementContent[]): ElementContent[] {
+  return nodes.map((n) => {
+    if (n.type === 'text')
+      return isMarkEnd(n) ? n : { ...n, value: n.value.replace(/\]/g, BRACKET) };
+    if (n.type !== 'element' || n.tagName === 'code') return n;
+    return { ...n, children: guardBrackets(n.children) };
+  });
+}
+
+/** Marks inline runs; blocks are entered, so a highlight never crosses a block border. */
+function wrapMark(color: HighlightColor, nodes: ElementContent[]): ElementContent[] {
+  const out: ElementContent[] = [];
+  let run: ElementContent[] = [];
+  const blank = (n: ElementContent | undefined): boolean =>
+    n !== undefined &&
+    ((n.type === 'text' && n.value.trim() === '') || (n.type === 'element' && n.tagName === 'br'));
+  const flush = (): void => {
+    let a = 0;
+    let b = run.length;
+    while (a < b && blank(run[a])) a++;
+    while (b > a && blank(run[b - 1])) b--;
+    const body = run.slice(a, b);
+    out.push(...run.slice(0, a));
+    if (body.some((n) => textOf(n).trim() !== '')) {
+      // Spaces at the border stay outside.
+      const first = body[0];
+      const lead = first?.type === 'text' ? (/^\s+/.exec(first.value)?.[0] ?? '') : '';
+      if (first?.type === 'text' && lead) body[0] = text(first.value.slice(lead.length));
+      const last = body.at(-1);
+      const trail = last?.type === 'text' ? (/\s+$/.exec(last.value)?.[0] ?? '') : '';
+      if (last?.type === 'text' && trail)
+        body[body.length - 1] = text(last.value.slice(0, -trail.length));
+      if (lead) out.push(text(lead));
+      out.push(markOpen(color), ...guardBrackets(body), text(MARK_END));
+      if (trail) out.push(text(trail));
+    } else out.push(...body);
+    out.push(...run.slice(b));
+    run = [];
+  };
+  for (const n of nodes) {
+    if (n.type === 'element' && BLOCK.has(n.tagName)) {
+      flush();
+      out.push(n.tagName === 'pre' ? n : { ...n, children: wrapMark(color, n.children) });
+    } else run.push(n);
+  }
+  flush();
+  return out;
+}
+
+/** Joins highlights of one colour that touch (Anki splits them into many spans). */
+function joinMarks(nodes: ElementContent[]): ElementContent[] {
+  const out: ElementContent[] = [];
+  const open: string[] = [];
+  let closed: string | undefined;
+  for (const n of nodes) {
+    const color = openColor(n);
+    if (color !== undefined) {
+      open.push(color);
+      if (closed === color) out.pop();
+      else out.push(n);
+      closed = undefined;
+    } else {
+      closed = isMarkEnd(n) ? open.pop() : undefined;
+      out.push(n);
+    }
+  }
   return out;
 }
 
@@ -238,7 +337,7 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
   }
 
   function kids(nodes: RootContent[], inCell: boolean): ElementContent[] {
-    return nodes.flatMap((n) => node(n, inCell));
+    return joinMarks(nodes.flatMap((n) => node(n, inCell)));
   }
 
   let depth = 0;
@@ -250,10 +349,39 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
     }
     depth++;
     try {
-      return nodeInner(n, inCell);
+      if (n.type !== 'element') return nodeInner(n, inCell);
+      const outer = marked;
+      const color = highlightOf(n);
+      if (color) marked = color;
+      try {
+        const res = nodeInner(n, inCell);
+        return color && color !== outer ? wrapMark(color, res) : res;
+      } finally {
+        marked = outer;
+      }
     } finally {
       depth--;
     }
+  }
+
+  /** Colour of the highlight around the current node. */
+  let marked: HighlightColor | undefined;
+  /** Highlight colour of an element; counts colours that cannot be kept. */
+  function highlightOf(n: Element): HighlightColor | undefined {
+    if (DROP_ALL.has(n.tagName)) return undefined;
+    const style = str(n.properties.style);
+    // Black, white and grey text carries no meaning (it only keeps text readable on a colour).
+    const ink = /(?:^|;)\s*color\s*:\s*([^;]+)/i.exec(style)?.[1] ?? str(n.properties.color);
+    let lost = ink !== '' && nearestHighlight(ink) !== 'none';
+    const value = /(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/i.exec(style)?.[1];
+    let color: HighlightColor | undefined;
+    if (value !== undefined) {
+      const near = nearestHighlight(value);
+      if (near === null) lost = true;
+      else if (near !== 'none') color = near;
+    } else if (n.tagName === 'mark') color = 'gelb';
+    if (lost) dropped.color++;
+    return color;
   }
 
   function nodeInner(n: RootContent, inCell: boolean): ElementContent[] {
@@ -279,11 +407,8 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
       // Content stays, the tag goes.
       if (tag === 'font') {
         dropped.font++;
-        if (p.color) dropped.color++;
       } else if (tag === 'u') dropped.underline++;
-      else if (tag === 'span') {
-        if (/(^|;)\s*(background(-color)?|color)\s*:/i.test(str(p.style))) dropped.color++;
-      } else dropped.unknownTag++;
+      else if (tag !== 'span' && tag !== 'mark') dropped.unknownTag++;
       return kids(n.children, inCell);
     }
     switch (tag) {
@@ -324,6 +449,19 @@ function clean(root: Root, o: HtmlToMarkdownOptions): { dropped: HtmlDropped; mi
           children.some((c) => c.type === 'element' && BLOCK.has(c.tagName))
         ) {
           return wrapInline(name, children);
+        }
+        // `**:rot[a]**` is no bold text next to a letter, `:rot[**a**]` always is.
+        const [first] = children;
+        if (
+          INLINE_FORMAT.has(tag) &&
+          openColor(first) !== undefined &&
+          children.findIndex(isMarkEnd) === children.length - 1
+        ) {
+          return [
+            first as ElementContent,
+            el(name, {}, children.slice(1, -1)),
+            children.at(-1) as ElementContent,
+          ];
         }
         return [el(name, {}, children)];
       }

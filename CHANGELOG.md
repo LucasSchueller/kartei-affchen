@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## Unveröffentlicht
+
+### Features
+
+- Farbige Markierungen im Kartentext mit sieben Farben, Knopf „Markieren“ in den Textfeldern (ADR 0024).
+- Der Anki-Import übernimmt farbige Hintergründe. Ein erneuter Import derselben Datei trägt sie bei vorhandenen Notizen nach, ohne Lernstand oder eigene Änderungen anzutasten. Der Anki-Export gibt sie wieder aus.
+
 ## 0.3.0 · 2026-12-27
 
 Neue Kartentypen, Kartenbrowser, Austausch mit Anki und neu geordnete Einstellungen in einem Release. Keine Datenbank-Migration, keine neuen Umgebungsvariablen.

@@ -329,6 +329,54 @@ describe('applyImport (ADR 0016 section 5)', () => {
     expect(await store.notes.get(a)).toEqual(local);
   });
 
+  it('a better conversion adds highlights to notes that are already there, never over local edits', async () => {
+    // Local edits happen later than the import.
+    const store = createMemoryStore(() => new Date('2030-03-02T08:00:00.000Z'));
+    const [plain, edited, moved] = [newId(), newId(), newId()];
+    const anki = (id: Id, text: string, converter?: number): BundleNote =>
+      clozeNote(id, text, 'ifSourceChanged', {
+        externalId: `anki:${id}`,
+        extra: converter ? ':blau[Zusatz]' : 'Zusatz',
+        import: { origin: 'anki', ankiModified: 1, ...(converter ? { converter } : {}) },
+      });
+    const old = [plain, edited, moved].map((id) => anki(id, '{{c1::Herz}} \\> 5'));
+    const now = [plain, edited, moved].map((id) => anki(id, '{{c1:::rot[Herz]}} :gelb[> 5]', 2));
+    const run = (notes: BundleNote[]) =>
+      applyImport(bundle(notes, { origin: 'anki' }), store.importWriter, opts());
+    await run(old);
+    const cardsBefore = (await Promise.all([plain, edited, moved].map((id) => cardsOf(store, id))))
+      .flat()
+      .map((c) => [c.id, c.schedule]);
+    const spec = [{ ordinal: 1, key: 'c1' }];
+    await store.notes.update(
+      edited,
+      { fields: { text: '{{c1::Herz}} mein Text', mode: 'perCloze' } },
+      spec,
+    );
+    await store.notes.update(moved, { tags: ['meins'] }, spec);
+
+    expect((await run(now)).notes).toMatchObject({ created: 0, updated: 3, conflicts: 0 });
+    const text = async (id: Id) => (await store.notes.get(id))?.fields.text;
+    expect(await text(plain)).toBe('{{c1:::rot[Herz]}} :gelb[> 5]');
+    expect(await text(edited)).toBe('{{c1::Herz}} mein Text');
+    expect((await store.notes.get(edited))?.extra).toBe(':blau[Zusatz]');
+    expect(await text(moved)).toBe('{{c1:::rot[Herz]}} :gelb[> 5]');
+    expect((await store.notes.get(moved))?.tags).toEqual(['meins']);
+    const cardsAfter = (await Promise.all([plain, edited, moved].map((id) => cardsOf(store, id))))
+      .flat()
+      .map((c) => [c.id, c.schedule]);
+    expect(cardsAfter).toEqual(cardsBefore);
+
+    // Highlights removed later do not come back with the same file.
+    await store.notes.update(
+      moved,
+      { fields: { text: '{{c1::Herz}} \\> 5', mode: 'perCloze' } },
+      spec,
+    );
+    expect((await run(now)).notes).toMatchObject({ updated: 0, unchanged: 3 });
+    expect(await text(moved)).toBe('{{c1::Herz}} \\> 5');
+  });
+
   it('a note deleted locally stays deleted, a re-sorted deck stays re-sorted', async () => {
     const store = newStore();
     const id = newId();

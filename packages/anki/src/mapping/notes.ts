@@ -23,6 +23,12 @@ const SWITCH_RE = /^[\p{L}\p{N}]{0,3}$/u;
 
 export const REVIEW_TAG = 'Anki-Import::Prüfen';
 
+/**
+ * Raise when the same field HTML gives better Markdown than before, so importing the same file
+ * again updates notes that were not edited (ADR 0024). 2: coloured highlights.
+ */
+export const CONVERTER_VERSION = 2;
+
 const FLAGS = [
   'anki:red',
   'anki:orange',
@@ -272,7 +278,7 @@ export function bundleNote(
       externalId: t.externalId,
       ...(extra !== '' ? { extra } : {}),
       ...(createdAt ? { createdAt } : {}),
-      import: { origin: 'anki', ankiModified: note.modified },
+      import: { origin: 'anki', ankiModified: note.modified, converter: CONVERTER_VERSION },
     },
     cards: cl.cards,
     logs: cl.logs,

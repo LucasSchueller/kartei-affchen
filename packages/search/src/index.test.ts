@@ -37,6 +37,10 @@ function card(over: Partial<Card> = {}): Card {
   };
 }
 
+it('finds words that are partly highlighted', () => {
+  expect(searchText(note({ fields: { front: ':rot[A]temweg', back: '' } }))).toContain('atemweg');
+});
+
 const ctx: SearchContext = {
   now: '2026-12-10T12:00:00.000Z',
   day: { timezone: 'Europe/Berlin', dayStartHour: 4 },

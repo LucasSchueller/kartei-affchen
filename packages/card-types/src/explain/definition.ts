@@ -1,9 +1,6 @@
+import { firstLine } from '../shared.js';
 import type { CardTypeDefinition, FieldIssue } from '../types.js';
 import { explainFieldsSchema, type ExplainFields } from './schema.js';
-
-function firstLine(text: string): string {
-  return text.trim().split(/\r?\n/, 1)[0] ?? '';
-}
 
 export const explainType: CardTypeDefinition<ExplainFields> = {
   id: 'explain',
