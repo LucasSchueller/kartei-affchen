@@ -45,11 +45,13 @@ Die fünfstufige Skala heißt: Nochmal, Schwer, Unsicher, Gut, Leicht (Texte in 
 ## Das Äffchen
 
 * Grafik `Aeffchen` mit den Stimmungen joy, encourage, focus, rest, celebrate, curious. Bewegung kommt nur über Klassen: `ka-aeffchen--jump` (Abschluss), `--breathe` (Warten, Rundenpause), `--hop` (Startseite, Sammlung) und `--step` (Fortschritt). Jede endet von selbst.
-* Startseite: Das Äffchen ist antippbar, hüpft und sagt reihum einen kurzen Satz (`decks/Greeting.tsx`).
+* Startseite: Das Äffchen grüßt passend zur Tageszeit, ist antippbar, bewegt sich reihum anders (`--hop`, `--swing`, `--spin`, `--nod`, `--squash`) und sagt einen kurzen Satz (`decks/Greeting.tsx`).
 * Lernansicht: Es läuft über dem Fortschrittsbalken von Karte zu Karte auf eine Banane zu (`study/Runner.tsx`). Es bewegt sich nur beim Kartenwechsel und steht still, während eine Karte gelesen wird. In Fehlerrunden ohne Balken steht es klein daneben.
 * Bei 5, 10 und dann jeder zehnten gewussten Karte in Folge schaut es 1,6 Sekunden über den Kartenrand (`study/StreakCheer.tsx`). Es nimmt keine Eingaben an.
 * Dazu am Ende einer Sitzung (celebrate) und in leeren Zuständen.
 * App-Symbol, Browser-Tab und Linkvorschau zeigen den Kopf desselben Äffchens (`MONKEY_HEAD` in `packages/ui/src/aeffchenArt.ts`). `apps/web/scripts/make-icons.mjs` erzeugt daraus alle Dateien in `apps/web/public/`, sie werden nie von Hand geändert. Im Tab steht der Kopf ohne Hintergrund, damit er bei 16 px erkennbar bleibt. Nach einer Änderung am Äffchen das Skript laufen lassen, ein Test erinnert daran. Ändert sich ein Symbol, bekommt die Datei einen neuen Namen, damit installierte Apps und Zwischenspeicher es bemerken.
+* **Sprüche** stehen als Listen unter `sayings` in `de.json` und kommen über `Saying`, `MonkeySaying` oder `useSay` (`theme/sayings.ts`). Jede Liste wird wie ein gemischter Stapel gezogen: Erst wenn alle dran waren, wiederholt sich einer, auch nach einem Neustart (`kartei.sayings`). Regeln für neue Texte: kurz, nie auf Kosten des Lernstoffs oder von Patienten, nach vielen Fehlern freundlich statt witzig, kein Druck und kein Hinweis auf Versäumtes.
+* **Kleiderschrank:** Jedes Level ab 2 bringt ein Kleidungsstück (`packages/ui/src/outfits.ts`), auswählbar in der Sammlung und direkt nach dem Levelaufstieg. Angezogen wird nur auf Antippen. Die Auswahl gilt auf diesem Gerät (`kartei.outfit`) und überall, wo `Mascot` steht.
 * Einstellung „Äffchen anzeigen“ (Einstellungen, „Aussehen“), Standard an, lokal gespeichert (`kartei.mascot`, `packages/ui/src/mascot.ts`). Im Web immer `Mascot` aus `apps/web/src/theme/mascot.tsx` verwenden, nicht `Aeffchen` direkt, damit die Einstellung überall gilt.
 
 ## Frage und Antwort
@@ -66,7 +68,7 @@ Die Lösung sieht bei jedem Kartentyp gleich aus: Grün, immer mit Wort oder Hä
 
 Alles ist ohne Maus erreichbar. `?` öffnet überall die Übersicht (`a11y/ShortcutsDialog.tsx`), sie steht auch in den Einstellungen. Ein neues Kürzel gehört dort hinein.
 
-* **Beim Lernen** (`study/StudyPage.tsx`, `study/cardKeys.ts`): Leertaste oder Enter deckt auf, Ziffern bewerten, Pfeil links und rechts wählen eine Bewertung und Enter bestätigt, Pfeil hoch und runter gehen durch die Teile der Karte (Optionen, Zeilen, Lücken, Bildfelder, Textfeld). `Z` nimmt zurück, `E` bearbeitet, `S` setzt aus, `B` stellt zurück. Strg+Enter deckt auch aus dem Textfeld auf, Esc verlässt es. Eine gehaltene Taste läuft nie zur nächsten Karte weiter.
+* **Beim Lernen** (`study/StudyPage.tsx`, `study/cardKeys.ts`): Leertaste oder Enter deckt auf, Ziffern bewerten, Pfeil links und rechts wählen eine Bewertung und Enter bestätigt, Pfeil hoch und runter gehen durch die Teile der Karte (Optionen, Zeilen, Lücken, Bildfelder, Textfeld). `Z` nimmt zurück, `E` bearbeitet, `M` markiert, `S` setzt aus, `B` stellt zurück. Strg+Enter deckt auch aus dem Textfeld auf, Esc verlässt es. Eine gehaltene Taste läuft nie zur nächsten Karte weiter.
 * **Überall sonst** (`a11y/AppKeys.tsx`): `G` und dann `S`, `P`, `T` oder `E` wechselt den Bereich, `/` öffnet die Kartensuche. Seiten machen über Attribute mit, nicht über eigene Listener: `data-nav-item` (Eintrag einer Liste, Pfeil hoch und runter), `data-shortcut="l"` (Element für eine Taste, zuerst in der fokussierten Zeile, sonst nur wenn es genau eines gibt) und `data-enter` (Hauptaktion, wenn nichts fokussiert ist).
 * Auf Seiten mit offenem Formular, beim Import und in der Probeklausur wechseln Einzeltasten nie die Seite (`mayLeave`), sonst ginge Ungespeichertes verloren.
 * Einzeltasten hören am `window`, prüfen `isTyping` (`a11y/keys.ts`) und ruhen, solange ein `ModalScrim` offen ist.
@@ -91,8 +93,8 @@ Alle Animationen stehen in `packages/ui/src/components.css` und nutzen die Zeite
 Grundlage ist ADR 0024. Bananen, Level und Abzeichen werden aus den Lernprotokollen berechnet (`packages/stats/src/rewards.ts`) und gehen nie verloren.
 
 * Startseite: eine Pille mit den Bananen von heute, sie führt zur Sammlung (`/sammlung`). Mehr steht dort nicht, damit die Seite ruhig bleibt.
-* Sitzungsende: gesammelte Bananen, Weg zum nächsten Level und neue Sterne.
-* Sammlung: Level, die letzten sieben Tage und sechs Abzeichen mit Sternen.
+* Sitzungsende: gesammelte Bananen, Weg zum nächsten Level, neue Sterne und übertroffene Rekorde. Beim Levelaufstieg regnet es Bananen, dazu das neue Kleidungsstück.
+* Sammlung: Level mit einem kurzen Satz, Kleiderschrank, eigene Rekorde, die letzten sieben Tage und sechs Abzeichen mit Sternen.
 * Farbe ist Gelb (`banana`, `banana.soft`, `banana.ink`, `banana.dark`) und nur für Belohnungen und lange Serien da.
 * Texte loben und erinnern nie an Versäumtes. Pausen werden ausdrücklich gutgeheißen.
 * Abschaltbar unter Einstellungen, „Aussehen“, „Belohnungen anzeigen“ (`kartei.rewards`, nur auf diesem Gerät).

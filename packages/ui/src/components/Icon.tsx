@@ -91,6 +91,9 @@ import {
   Sprout,
   PartyPopper,
   Award,
+  Hourglass,
+  Nut,
+  ShoppingBasket,
   type LucideProps,
 } from 'lucide-react';
 
@@ -188,6 +191,9 @@ const ICONS = {
   sprout: Sprout,
   party: PartyPopper,
   award: Award,
+  hourglass: Hourglass,
+  nut: Nut,
+  basket: ShoppingBasket,
 } as const satisfies Record<string, ComponentType<LucideProps>>;
 
 export type IconName = keyof typeof ICONS;

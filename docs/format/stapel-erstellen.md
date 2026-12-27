@@ -539,7 +539,7 @@ Ab 0.4.0 wählt der Lernende beim Import zwischen „Hinzufügen“ (Standard) u
 | Notiz aus der Datei streichen | sie bleibt beim Lernenden. Nur „Einen Stapel überschreiben“ entfernt sie. |
 | `deckId` oder `parentId` ändern | wirkt nur bei neuen Notizen und Stapeln, vorhandene bleiben, wo sie sind. Beim Überschreiben wandern die Notizen mit. |
 | `name`, `color`, `icon`, `settings` am Stapel | werden ersetzt. Fehlt etwas in der neuen Datei, wird es auch lokal entfernt. Beim Überschreiben fragt die App, ob die bisherigen Einstellungen bleiben, und Fehlendes bleibt immer. |
-| Lernender hat die Notiz gelöscht | sie bleibt gelöscht. Beim Überschreiben kommt sie zurück. Nach 0.4.0 bietet der Import das Zurückholen auch beim Hinzufügen an. |
+| Lernender hat die Notiz gelöscht | sie bleibt gelöscht. Beim Überschreiben kommt sie zurück. Ab 0.5.0 bietet der Import das Zurückholen auch beim Hinzufügen an. |
 
 Soll eine Notiz verschwinden, streiche sie aus der Datei und empfiehl bei der Übergabe „Einen Stapel überschreiben“. Fügt der Lernende lieber hinzu oder nutzt er eine ältere App, lass sie im Paket, gib ihr den Tag `veraltet` und nenne sie bei der Übergabe. Der Lernende findet sie im Kartenbrowser („Alle Karten“) mit `tag:veraltet` und kann sie dort gesammelt löschen.
 

@@ -116,7 +116,7 @@ describe('monkey setting', () => {
     expect(window.localStorage.getItem('kartei.mascot')).toBe('off');
 
     await user.click(within(nav).getByRole('link', { name: 'Stapel' }));
-    await screen.findByText('Hallo!');
+    expect(await screen.findByTestId('greeting')).toHaveTextContent('Hallo!');
     expect(screen.queryByRole('img', { name: /Äffchen/ })).not.toBeInTheDocument();
 
     await user.click(within(nav).getByRole('link', { name: 'Einstellungen' }));

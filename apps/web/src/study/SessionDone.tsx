@@ -6,6 +6,8 @@ import { Icon } from '@kartei/ui';
 import { SessionReward } from '../rewards/SessionReward';
 import { useRewardsEnabled } from '../rewards/enabled';
 import { Mascot } from '../theme/mascot';
+import { MonkeySaying } from '../theme/Saying';
+import type { SayingPool } from '../theme/sayings';
 import { STREAK_FROM } from './streak';
 
 const CONFETTI = Array.from({ length: 28 }, (_, i) => ({
@@ -46,6 +48,14 @@ export interface SessionDoneProps {
   /** Notices and save errors of the session. */
   children?: ReactNode;
   undo: ReactNode;
+}
+
+/** Words that fit the session: kind after a hard one, never teasing about misses. */
+export function donePool(rated: number, failed: number): SayingPool {
+  if (rated === 0) return 'empty';
+  if (failed * 3 >= rated) return 'doneTough';
+  if (rated < 5) return 'doneShort';
+  return failed === 0 ? 'doneClean' : 'doneMixed';
 }
 
 /** End of a session: a short celebration and a clear next step. */
@@ -99,6 +109,7 @@ export function SessionDone({
                     : 'study.nothingDue',
               )}
         </p>
+        {!stopped && <MonkeySaying pool={donePool(rated, failed)} />}
         {failed > 0 && <p>{t('study.failedCount', { count: failed })}</p>}
         {bestStreak >= STREAK_FROM && (
           <p className="ka-pill gap-1" data-testid="best-streak">

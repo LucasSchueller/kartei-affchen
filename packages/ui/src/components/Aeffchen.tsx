@@ -1,4 +1,5 @@
 import { MONKEY_ART, MONKEY_VIEWBOX } from '../aeffchenArt.js';
+import { outfitArt, type Outfit } from '../outfits.js';
 
 export type AeffchenMood = keyof typeof MONKEY_ART;
 
@@ -11,6 +12,8 @@ export interface AeffchenProps {
   /** Accessible description (from i18n). Without a label the picture is decorative (`aria-hidden`). */
   label?: string;
   className?: string;
+  /** Something to wear, earned with a level. */
+  outfit?: Outfit | null;
 }
 
 /**
@@ -18,7 +21,7 @@ export interface AeffchenProps {
  * a card being studied. Between cards and at the end callers may add `ka-aeffchen--jump` or
  * `ka-aeffchen--breathe`; both stop under `prefers-reduced-motion`.
  */
-export function Aeffchen({ mood, size = 116, label, className }: AeffchenProps) {
+export function Aeffchen({ mood, size = 116, label, className, outfit }: AeffchenProps) {
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };
   return (
     <svg
@@ -30,8 +33,10 @@ export function Aeffchen({ mood, size = 116, label, className }: AeffchenProps) 
       data-mood={mood}
       focusable="false"
       {...a11y}
-      // Trusted static markup from aeffchenArt.ts, no user input.
-      dangerouslySetInnerHTML={{ __html: MONKEY_ART[mood] }}
+      // Trusted static markup from aeffchenArt.ts and outfits.ts, no user input.
+      dangerouslySetInnerHTML={{
+        __html: outfit ? MONKEY_ART[mood] + outfitArt(outfit, mood) : MONKEY_ART[mood],
+      }}
     />
   );
 }

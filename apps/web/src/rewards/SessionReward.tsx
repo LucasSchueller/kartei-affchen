@@ -5,6 +5,8 @@ import { useLive } from '../store/useLive';
 import { BadgeMedal } from './BadgeTile';
 import { CountUp } from './CountUp';
 import { loadSessionRewards } from './data';
+import { LevelUp } from './LevelUp';
+import { RecordIcon } from './Records';
 import { LevelBar } from './LevelBar';
 
 /** What this session brought: bananas, the way to the next level and new stars. */
@@ -32,12 +34,23 @@ export function SessionReward({ since }: { since: string }) {
           </span>
         </p>
       )}
-      {gain.levelUp && (
-        <p className="ka-levelup" data-testid="level-up">
-          {t('rewards.levelUp')}
-        </p>
-      )}
+      {gain.levelUp && <LevelUp level={after.level.level} from={before.level.level} />}
       <LevelBar level={after.level} from={gain.levelUp ? 0 : before.level.progress} />
+      {gain.records.length > 0 && (
+        <ul className="flex flex-col gap-2" data-testid="new-records">
+          {gain.records.map((r) => (
+            <li key={r.id} className="flex items-center gap-3 text-left">
+              <RecordIcon id={r.id} />
+              <span className="flex flex-col">
+                <span className="font-medium">{t('rewards.records.new')}</span>
+                <span className="text-sm">
+                  {t(`rewards.records.value.${r.id}`, { count: r.value })}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       {gain.badges.length > 0 && (
         <ul className="flex flex-col gap-2" data-testid="new-badges">
           {gain.badges.map((badge) => (

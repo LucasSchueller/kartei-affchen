@@ -26,6 +26,7 @@ import { motionAllowed } from '../theme/motionAllowed';
 import { moveInCard, moveInRatings } from './cardKeys';
 import { ErrorPanel } from '../errors/ErrorPanel';
 import { Mascot } from '../theme/mascot';
+import { MonkeySaying } from '../theme/Saying';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
 import { linkedCardsFor } from '../links/data';
@@ -280,6 +281,7 @@ function Waiting({
   return (
     <div className="ka-glass ka-pop-in flex flex-col items-center gap-3 px-5 py-6 text-center">
       <Mascot mood="rest" size={140} label={t('aeffchen.rest')} className="ka-aeffchen--breathe" />
+      <MonkeySaying pool="wait" />
       <p role="status">
         {t('study.nextCard', {
           interval: t(`study.interval.${interval.unit}`, { count: interval.count }),
@@ -345,6 +347,7 @@ function RoundBreak({
         label={t('aeffchen.encourage')}
         className="ka-aeffchen--breathe"
       />
+      <MonkeySaying pool="round" />
       <h3 id="study-round-title" className="text-lg font-semibold">
         {t('study.roundBreak.title', { round: state.round, count: state.count })}
       </h3>

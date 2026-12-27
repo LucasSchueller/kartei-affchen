@@ -16,8 +16,13 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Die Kartenliste zeigt die eigentliche Frage statt der wiederholten Überschrift. Der Kartentyp steht mit eigenem Symbol darüber, auch in „Alle Karten“, in der Ansicht und in der Vorschau.
 - Stapel zeigen die Gesamtzahl der Karten, was heute dran ist und was wegen des Tageslimits noch wartet.
 - Import: Der Dialog zeigt vorher, was wegen früheren Löschens fehlen würde, und holt es auf Wunsch zurück, mit altem Lernstand oder als neue Karten (ADR 0032).
+- Android-App als Installationsdatei ohne Play Store, mit Anmeldung, Erinnerungen und Teilen (ADR 0028, `docs/android-app.md`).
+- Die Antwort ist bei allen Kartentypen klar in Grün hervorgehoben. Die App lässt sich ganz per Tastatur bedienen, `?` zeigt alle Kürzel.
+- Zuordnen braucht nur noch einen Tipp je Paar, auch in der Probeklausur.
+- Kleiderschrank fürs Äffchen, eigene Rekorde, mehr Sprüche und Animationen (ADR 0024).
+- Linkvorschau mit Bild, neue App-Symbole mit dem Äffchen, die App bleibt aus Suchmaschinen heraus.
 
-### Fehlerbehebungen
+### Fixes
 
 - Import: Ein neuer Stapel landet nicht mehr auf oberster Ebene, wenn sein Elternstapel früher gelöscht wurde.
 
