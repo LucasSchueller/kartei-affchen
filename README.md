@@ -9,11 +9,11 @@ Modulare, stark konfigurierbare Karteikarten-App als Alternative zu Anki. Läuft
 - Meilensteine: [`docs/meilensteine.md`](docs/meilensteine.md)
 - Projektgedächtnis: [`docs/brain/`](docs/brain/README.md)
 
-Status: Planung abgeschlossen, Umsetzung von v0.1 startet.
+Status: Die App ist live, Änderungen je Version stehen im [`CHANGELOG.md`](CHANGELOG.md), der aktuelle Stand in [`docs/brain/status.md`](docs/brain/status.md).
 
 ## Entwicklung
 
-Voraussetzungen: Node.js 22 (`.nvmrc`) und pnpm 10 (`corepack enable`).
+Voraussetzungen: Node.js 26 (`.nvmrc`, 22 genügt lokal) und pnpm 10 (Version in `package.json` unter `packageManager`; Corepack gehört seit Node 25 nicht mehr zu Node, dann `npm install -g pnpm@10`).
 
 ```sh
 pnpm install          # Abhängigkeiten installieren
@@ -40,4 +40,4 @@ pnpm smoke            # nur Image bauen und Smoke-Test
 
 Struktur: `apps/` (web, server) und `packages/` (Fachlogik, siehe Konzept Abschnitt 10).
 
-Hinweis: Die Pakete teilen `tsconfig.base.json` (Node, ohne DOM). `apps/web` bekommt später eine eigene `tsconfig` mit DOM, JSX und Bundler-Auflösung.
+Hinweis: Die Pakete teilen `tsconfig.base.json` (Node, ohne DOM). `apps/web` hat eine eigene `tsconfig.json`.
