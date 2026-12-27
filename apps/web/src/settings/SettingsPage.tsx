@@ -5,7 +5,8 @@ import { IS_APP } from '../platform/shell';
 import { useLive } from '../store/useLive';
 import { SyncSection } from '../sync/SyncSection';
 import { formatHour } from './hours';
-import { NavRow, RowGroup } from './rows';
+import { IconTile, NavRow, RowGroup, RowText } from './rows';
+import { shortcutsStore } from '../a11y/shortcutsStore';
 import { usePageTitle } from '../pageTitle';
 
 /** Overview of the settings. Rows with a stored value show it, so many visits end here. */
@@ -80,6 +81,14 @@ export function SettingsPage() {
         <ClaudeRow />
       </RowGroup>
       <RowGroup title={t('settings.group.help')}>
+        <button
+          type="button"
+          onClick={() => shortcutsStore.set(true)}
+          className="ka-row ka-keyboard-only cursor-pointer text-left"
+        >
+          <IconTile name="keyboard" />
+          <RowText title={t('shortcuts.title')} hint={t('shortcuts.rowHint')} />
+        </button>
         <NavRow
           to="/fehlerbericht"
           icon="bug"

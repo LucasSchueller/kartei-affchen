@@ -46,7 +46,8 @@
     "cancel": "Abbrechen",
     "save": "Speichern",
     "back": "Zurück zu den Stapeln",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "close": "Schließen"
   },
   "store": {
     "loading": "Wird geladen …",
@@ -254,7 +255,7 @@
   "study": {
     "title": "Lernen: {{name}}",
     "front": "Vorderseite",
-    "back": "Rückseite",
+    "answer": "Antwort",
     "reveal": "Aufdecken",
     "doneTitle": "Geschafft!",
     "doneBody_one": "{{count}} Karte gelernt.",
@@ -322,7 +323,6 @@
       "all": "Ganzer Stapel",
       "mistakes": "Nur Fehler"
     },
-    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück, S setzt aus, B stellt bis morgen zurück.",
     "extras": {
       "label": "Zusatzinformationen zur Karte"
     },
@@ -417,6 +417,7 @@
       "keywordsHint": "Ein Stichwort pro Zeile. Groß- und Kleinschreibung und Umlaute spielen keine Rolle, ein Wortteil genügt. Ohne Stichworte gibt es keine Empfehlung.",
       "preview": "Vorschau {{field}}",
       "yourAnswer": "Deine Antwort",
+      "keyHint": "Strg + Enter deckt auf, Esc verlässt das Textfeld.",
       "modelAnswer": "Musterlösung",
       "noAnswer": "Nichts eingegeben.",
       "found": "gefunden",
@@ -1014,6 +1015,50 @@
     "recommended": "{{option}} (empfohlen)",
     "more": "Weitere Einstellungen",
     "deckSettingsHint": "Änderungen werden sofort gespeichert und gelten auch für Unterstapel ohne eigene Vorlage."
+  },
+  "shortcuts": {
+    "title": "Tastenkürzel",
+    "show": "Alle Tastenkürzel",
+    "rowHint": "Lernen und Blättern ohne Maus",
+    "key": {
+      "space": "Leertaste",
+      "enter": "Enter",
+      "alt": "Alt",
+      "ctrl": "Strg",
+      "escape": "Esc"
+    },
+    "study": {
+      "title": "Beim Lernen",
+      "reveal": "Antwort aufdecken",
+      "rate": "Antwort bewerten",
+      "choose": "Bewertung auswählen, Enter bestätigt",
+      "accept": "Empfohlene Bewertung übernehmen",
+      "undo": "Letzte Bewertung zurücknehmen",
+      "edit": "Karte bearbeiten",
+      "suspend": "Karte aussetzen",
+      "bury": "Karte bis morgen zurückstellen"
+    },
+    "parts": {
+      "title": "Karten mit mehreren Teilen",
+      "move": "Zum nächsten oder vorigen Teil",
+      "open": "Teil aufdecken oder zuordnen",
+      "option": "Antwort ankreuzen",
+      "sort": "Schritt verschieben",
+      "check": "Freitext aufdecken"
+    },
+    "app": {
+      "title": "Überall sonst",
+      "decks": "Zu den Stapeln",
+      "planning": "Zur Planung",
+      "stats": "Zur Statistik",
+      "settings": "Zu den Einstellungen",
+      "search": "Karten suchen",
+      "list": "Durch die Stapel gehen",
+      "learn": "Stapel lernen",
+      "new": "Neuer Stapel oder neue Karte",
+      "close": "Dialog oder Menü schließen",
+      "help": "Diese Übersicht"
+    }
   },
   "nav": {
     "label": "Hauptnavigation",

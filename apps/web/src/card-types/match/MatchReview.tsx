@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   matchType,
@@ -15,7 +15,7 @@ import { Tappable } from '../shared/Tappable';
 import type { ReviewProps } from '../types';
 
 const base = 'cardTypes.match';
-const box = 'min-h-[56px] rounded-[var(--ka-radius-m)] border-2 px-3 py-2';
+const cell = 'min-h-[56px] rounded-[var(--ka-radius-m)] border-2 px-3 py-2';
 
 function without(assigned: MatchAssignment, leftId: string): MatchAssignment {
   return Object.fromEntries(Object.entries(assigned).filter(([l]) => l !== leftId));
@@ -67,14 +67,29 @@ function MatchReviewInner({
   const leftOfRight = (rightId: string) =>
     Object.keys(assigned).find((l) => assigned[l] === rightId);
 
-  function chooseRight(rightId: string) {
+  function chooseRight(rightId: string, byKeyboard: boolean) {
     if (active === undefined) return;
+    moveFocus.current = byKeyboard;
     // A right side belongs to one left side at a time.
     const holder = leftOfRight(rightId);
     const rest = holder === undefined ? assigned : without(assigned, holder);
     setAssigned({ ...rest, [active]: rightId });
     setActive(undefined);
   }
+
+  // With the keyboard the focus follows the task: from the left entry to the free right ones, then
+  // to the next open left entry. Once all are assigned it rests, so Enter checks the card.
+  const box = useRef<HTMLDivElement>(null);
+  const moveFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    const side = active === undefined ? 'left' : 'right';
+    const next = box.current?.querySelector<HTMLElement>(`[data-open-side="${side}"]`);
+    if (next) next.focus();
+    else if (active === undefined && document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
+  }, [active, assigned]);
 
   const wrong = revealed ? (wrongPairs(fields, assigned) ?? []) : [];
 
@@ -84,7 +99,7 @@ function MatchReviewInner({
         <Markdown source={fields.prompt} resolveMedia={resolveMedia} />
       </section>
       {!revealed && <p className="text-sm text-muted">{t(`${base}.hint`)}</p>}
-      <div className={revealed ? 'flex flex-col gap-2' : 'grid grid-cols-2 gap-3'}>
+      <div ref={box} className={revealed ? 'flex flex-col gap-2' : 'grid grid-cols-2 gap-3'}>
         <ul aria-label={t(`${base}.left`)} className="flex flex-col gap-2">
           {fields.pairs.map((pair, i) => {
             const chosen = fields.pairs.find((p) => p.id === assigned[pair.id]);
@@ -102,14 +117,14 @@ function MatchReviewInner({
                   <div
                     data-state={bad ? 'wrong' : 'right'}
                     data-testid="match-result"
-                    className={`${box} ${tone} flex flex-col gap-1`}
+                    className={`${cell} ${tone} flex flex-col gap-1`}
                   >
                     <LeftText n={i + 1} source={pair.left} resolveMedia={resolveMedia} />
                     <span className="flex items-center gap-1 text-sm font-medium">
                       <Icon name={bad ? 'circleX' : 'circleCheck'} size={16} />
                       {t(bad ? `${base}.wrong` : `${base}.right`)}
                     </span>
-                    <div className="text-sm text-secondary">
+                    <div className={bad ? 'text-sm text-secondary' : 'font-medium'}>
                       {chosen ? (
                         <Markdown source={chosen.right} resolveMedia={resolveMedia} />
                       ) : (
@@ -117,8 +132,13 @@ function MatchReviewInner({
                       )}
                     </div>
                     {bad && (
-                      <div className="flex gap-1" data-testid="match-solution">
-                        <span className="font-medium">{t(`${base}.solution`)}</span>
+                      <div
+                        className="ka-solution mt-1 flex items-start gap-2"
+                        data-testid="match-solution"
+                      >
+                        <span className="shrink-0 text-sm font-medium text-success">
+                          {t(`${base}.solution`)}
+                        </span>
                         <Markdown source={pair.right} resolveMedia={resolveMedia} />
                       </div>
                     )}
@@ -126,9 +146,13 @@ function MatchReviewInner({
                 ) : (
                   <>
                     <Tappable
-                      onTap={() => setActive(active === pair.id ? undefined : pair.id)}
+                      onTap={(byKeyboard) => {
+                        moveFocus.current = byKeyboard && active !== pair.id;
+                        setActive(active === pair.id ? undefined : pair.id);
+                      }}
+                      data-open-side={chosen ? undefined : 'left'}
                       aria-pressed={active === pair.id}
-                      className={`${box} ${tone} cursor-pointer`}
+                      className={`${cell} ${tone} cursor-pointer`}
                     >
                       <LeftText n={i + 1} source={pair.left} resolveMedia={resolveMedia} />
                     </Tappable>
@@ -163,10 +187,11 @@ function MatchReviewInner({
               return (
                 <li key={pair.id}>
                   <Tappable
-                    onTap={() => chooseRight(pair.id)}
+                    onTap={(byKeyboard) => chooseRight(pair.id, byKeyboard)}
+                    data-open-side={holder === undefined ? 'right' : undefined}
                     disabled={active === undefined}
                     data-testid="match-right"
-                    className={`${box} flex cursor-pointer items-start gap-2 ${
+                    className={`${cell} flex cursor-pointer items-start gap-2 ${
                       holder === undefined ? 'border-line' : 'border-primary'
                     }`}
                   >

@@ -98,7 +98,7 @@ export function SessionDone({
       {studied && rewards && <SessionReward since={since} />}
       {children}
       <div className="flex flex-wrap justify-center gap-2">
-        <Link to="/decks" className="ka-btn ka-btn--primary">
+        <Link to="/decks" data-enter="" className="ka-btn ka-btn--primary">
           {t('study.backToDecks')}
         </Link>
         {failed > 0 && !cardList && selection !== 'mistakes' && (
