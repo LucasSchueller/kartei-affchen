@@ -1,3 +1,4 @@
+import { IS_APP } from '../platform/shell';
 import type { ApiResult, AuthApi, AuthUser } from './api';
 
 type Failure = Extract<ApiResult<unknown>, { ok: false }>;
@@ -13,6 +14,8 @@ export type CeremonyResult<T> =
 
 /** Whether this browser can do passkeys at all (checked without loading the library). */
 export function passkeysSupported(): boolean {
+  // The packaged app's WebView is not on the server's domain (ADR 0033).
+  if (IS_APP) return false;
   return typeof window !== 'undefined' && typeof window.PublicKeyCredential === 'function';
 }
 

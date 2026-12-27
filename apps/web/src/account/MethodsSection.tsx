@@ -8,6 +8,8 @@ import { navigateTo } from './navigation';
 import { addPasskey, passkeysSupported } from './passkeys';
 import { useReauth } from './reauth';
 import type { ReauthRun } from './reauthRun';
+import { openInBrowser } from '../platform/browserLogin';
+import { IS_APP } from '../platform/shell';
 import { useAccountContext } from './useAccount';
 
 export type Notice = { ok: boolean; text: string } | null;
@@ -170,7 +172,22 @@ function PasskeyList({ methods, run, reload, setNotice, fail }: BoxProps) {
           {t('account.errors.LAST_METHOD')}
         </p>
       )}
-      {passkeysSupported() ? (
+      {IS_APP ? (
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm text-muted">{t('account.appLogin.methodsHint')}</p>
+          <button
+            type="button"
+            className="ka-btn ka-btn--secondary"
+            onClick={() => {
+              openInBrowser('/konto').catch(() =>
+                setNotice({ ok: false, text: t('account.appLogin.noBrowser') }),
+              );
+            }}
+          >
+            {t('account.appLogin.openAccount')}
+          </button>
+        </div>
+      ) : passkeysSupported() ? (
         <div className="flex flex-col gap-3">
           <Field
             id="account-passkey-name"

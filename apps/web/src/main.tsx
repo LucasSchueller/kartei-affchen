@@ -27,6 +27,15 @@ ignoreSkippedTransitions();
 installGlobalHandlers();
 const router = createAppRouter();
 const AppBridge = __APP_SHELL__ ? lazy(() => import('./platform/AppBridge')) : null;
+const BrowserLoginReturn = __APP_SHELL__
+  ? lazy(() => import('./platform/BrowserLoginReturn'))
+  : null;
+const afterBrowserLogin = (): void => {
+  // Confirming a change in the account settings stays there.
+  if (router.state.location.pathname === '/anmelden') {
+    void router.navigate({ to: '/einstellungen' });
+  }
+};
 const openImport = (): void => void router.navigate({ to: '/daten' });
 
 function Root({ i18n }: { i18n: Awaited<ReturnType<typeof initI18n>> }) {
@@ -45,6 +54,11 @@ function Root({ i18n }: { i18n: Awaited<ReturnType<typeof initI18n>> }) {
               </Suspense>
             )}
             <AccountProvider>
+              {BrowserLoginReturn && (
+                <Suspense fallback={null}>
+                  <BrowserLoginReturn onSignedIn={afterBrowserLogin} />
+                </Suspense>
+              )}
               <SyncProvider onUpdateRequired={pwa.checkForUpdate}>
                 <AppRouter router={router} />
               </SyncProvider>

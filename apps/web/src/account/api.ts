@@ -17,6 +17,8 @@ export interface ServerInfo {
   google?: boolean;
   /** The server accepts passkeys. Absent on older servers. */
   passkeys?: boolean;
+  /** The packaged app can sign in through the browser (ADR 0033). Absent on older servers. */
+  appLogin?: boolean;
 }
 
 export interface PasskeyView {
@@ -95,6 +97,7 @@ export type AuthErrorCode =
   | 'email_taken'
   | 'weak_password'
   | 'token_invalid'
+  | 'account_mismatch'
   | 'mail_unavailable'
   | 'auth_unconfigured'
   | 'REAUTH_REQUIRED'
@@ -213,6 +216,10 @@ export interface AuthApi {
   setPassword(newPassword: string): Promise<ApiResult<null>>;
   /** Confirms the password and gets a fresh session (answer to `403 REAUTH_REQUIRED`). */
   reauth(password: string): Promise<ApiResult<{ user: AuthUser }>>;
+  /** Browser side of the app sign-in: one-time code for the app that made `challenge` (ADR 0033). */
+  appCode(challenge: string, fresh: boolean): Promise<ApiResult<{ code: string }>>;
+  /** App side: redeems the code for a session of its own. */
+  appSession(code: string, verifier: string): Promise<ApiResult<{ user: AuthUser }>>;
   /** WebAuthn steps (request and answer of the browser's ceremony, ADR 0020 section 2). */
   passkeyRegisterOptions(): Promise<ApiResult<unknown>>;
   passkeyVerifyRegistration(response: unknown, name: string | null): Promise<ApiResult<unknown>>;
@@ -232,7 +239,7 @@ export interface AuthApi {
   legal(page: LegalPage): Promise<ApiResult<{ markdown: string | null }>>;
 }
 
-/** Google and passkeys need a browser on the server's own origin, not the packaged app (ADR 0028). */
+/** The packaged app reaches Google and passkeys only through the browser (`appLogin`, ADR 0033). */
 const offered = (server: ServerInfo): ServerInfo =>
   IS_APP ? { ...server, google: false, passkeys: false } : server;
 
@@ -279,6 +286,10 @@ export function createAuthApi(fetchFn: FetchLike = serverFetch): AuthApi {
     googleUnlink: () => call(fetchFn, 'POST', '/api/auth/google/unlink'),
     setPassword: (newPassword) => call(fetchFn, 'POST', '/api/auth/password/set', { newPassword }),
     reauth: (password) => call(fetchFn, 'POST', '/api/auth/reauth', { password }, true),
+    appCode: (challenge, fresh) =>
+      call(fetchFn, 'POST', '/api/auth/app/code', { challenge, fresh }, true),
+    appSession: (code, verifier) =>
+      call(fetchFn, 'POST', '/api/auth/app/session', { code, verifier }, true),
     passkeyRegisterOptions: () =>
       call(fetchFn, 'GET', `${BA}/passkey/generate-register-options`, undefined, true),
     passkeyVerifyRegistration: (response, name) =>

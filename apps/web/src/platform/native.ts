@@ -1,4 +1,5 @@
 import { App } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -62,6 +63,25 @@ export function listenForBack(): () => void {
   const handle = App.addListener('backButton', ({ canGoBack }) => {
     if (canGoBack) window.history.back();
     else void App.minimizeApp();
+  });
+  return () => void handle.then((l) => l.remove());
+}
+
+/** The system's browser on top of the app (Custom Tab, Safari view). */
+export const openBrowser = (url: string): Promise<void> => Browser.open({ url });
+
+/** Addresses that open the app, also the one that started it. */
+export function listenForUrls(onUrl: (url: string) => void): () => void {
+  const received = (url: string): void => {
+    onUrl(url);
+    // Android's browser tab closes by itself; on iOS the view stays in front of the app.
+    if (Capacitor.getPlatform() === 'ios') {
+      Browser.close().catch((e: unknown) => logger.warn('closing the browser failed', { err: e }));
+    }
+  };
+  const handle = App.addListener('appUrlOpen', ({ url }) => received(url));
+  void App.getLaunchUrl().then((launch) => {
+    if (launch?.url) received(launch.url);
   });
   return () => void handle.then((l) => l.remove());
 }
