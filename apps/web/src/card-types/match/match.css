@@ -37,7 +37,7 @@
   border: 2px solid var(--ka-pair, var(--ka-border));
   border-radius: var(--ka-radius-m);
   background: var(--ka-surface-solid);
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
   hyphens: auto;
@@ -48,7 +48,7 @@
 @media (min-width: 640px) {
   .ka-match-face {
     padding-inline: var(--ka-space-4);
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
 }
 .ka-match-board:not([data-done]) .ka-match-face {

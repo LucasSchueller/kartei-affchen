@@ -628,6 +628,22 @@ describe('losses found in the audit of December 2026', () => {
     expect(await b.store.notes.get(fresh.note.id)).toBeDefined();
   });
 
+  it('many notes that are too big neither hold up the others nor get uploaded', async () => {
+    const world = new World();
+    const a = makeDevice(world, newServer(world), { engine: { batchSize: 10 } });
+    const { deck } = await seedDeck(a, 1);
+    await ok(a);
+    const fields = { Vorderseite: 'x'.repeat(1_100_000), Rückseite: 'r' };
+    for (let i = 0; i < 25; i++)
+      await a.store.notes.create({ ...NOTE_INPUT, deckId: deck.id, fields }, []);
+    for (let i = 0; i < 30; i++) await a.store.notes.create({ ...NOTE_INPUT, deckId: deck.id }, []);
+    a.calls.length = 0;
+    await ok(a);
+    expect(a.engine.getStatus()).toMatchObject({ refused: 25, pending: 25 });
+    const pushes = a.calls.filter((c) => c.method === 'push');
+    expect(pushes.reduce((n, c) => n + c.items, 0)).toBe(30);
+  });
+
   it('deleting a note that grew too big offline still reaches the other devices', async () => {
     const world = new World();
     const server = newServer(world);

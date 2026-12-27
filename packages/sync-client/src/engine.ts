@@ -16,6 +16,8 @@ import {
   type HelloResponse,
   type PushRequest,
   type PushResponse,
+  isDeleted,
+  isRecordTooLarge,
 } from '@kartei/sync-protocol';
 import { backoffDelay } from './backoff.js';
 import {
@@ -42,6 +44,8 @@ const FORGET_REFUSED_MS = 60 * 60_000;
 /** What happened to the single entries of a packet that had to be split; keys are `table/id`. */
 interface PacketRefusals {
   refused: Set<string>;
+  /** How many of them cost a request of their own; records that are too big do not. */
+  tries: number;
   unsent: Set<string>;
   accepted: number;
   /** Why the last entry was refused. */
@@ -612,17 +616,33 @@ export class SyncEngine {
   }
 
   /**
+   * Pushes a packet without the changes that are too big on their own: uploading them only to have
+   * them refused would cost megabytes each time. One that also deletes goes out, once: the server
+   * takes the deletion if it knows the record.
+   */
+  private async pushFitting(
+    packet: PushRequest,
+    seen: PacketRefusals,
+  ): Promise<{ rejected: PushResponse['rejected']; maxSeq: number }> {
+    const changes = packet.changes.filter((c) => !isRecordTooLarge(c) || isDeleted(c.f));
+    const sent = new Set(changes);
+    for (const c of packet.changes) if (!sent.has(c)) seen.refused.add(`${c.t}/${c.id}`);
+    if (changes.length + packet.logs.length === 0) return { rejected: [], maxSeq: 0 };
+    return this.pushPacket({ ...packet, changes }, seen);
+  }
+
+  /**
    * Pushes a packet. If the server refuses it as a whole (413 too big, 400 for an entry it cannot
    * read or store) the packet is halved until the culprit stands alone, so one broken entry never
    * blocks the others. A single entry that is too big or unreadable lands in `seen.refused` and
-   * must stay queued. After too many of them the
-   * rest of the packet is left for later (`seen.unsent`).
+   * must stay queued. After too many of them the rest of the packet is left for later
+   * (`seen.unsent`).
    */
   private async pushPacket(
     packet: PushRequest,
-    seen: PacketRefusals = { refused: new Set(), unsent: new Set(), accepted: 0 },
+    seen: PacketRefusals = { refused: new Set(), tries: 0, unsent: new Set(), accepted: 0 },
   ): Promise<{ rejected: PushResponse['rejected']; maxSeq: number }> {
-    if (seen.refused.size > MAX_REFUSED_PER_PUSH) {
+    if (seen.tries > MAX_REFUSED_PER_PUSH) {
       for (const c of packet.changes) seen.unsent.add(`${c.t}/${c.id}`);
       for (const l of packet.logs) seen.unsent.add(`reviewLogs/${l.id}`);
       return { rejected: [], maxSeq: 0 };
@@ -664,6 +684,7 @@ export class SyncEngine {
         : logs[0] && { t: 'reviewLogs' as const, id: logs[0].id };
       if (!only) throw e;
       seen.refused.add(`${only.t}/${only.id}`);
+      seen.tries++;
       // Too big is about this one entry, never a sign that the server refuses everything.
       if (tooBig) seen.accepted++;
       else seen.lastError = e as SyncTransportError;
@@ -692,14 +713,14 @@ export class SyncEngine {
     const rejected = new Set<string>();
     const ahead: Array<{ t: OutboxTable; id: Id }> = [];
     // For all pages: once too many entries were refused, the rest goes through the outbox later.
-    const seen: PacketRefusals = { refused: new Set(), unsent: new Set(), accepted: 0 };
+    const seen: PacketRefusals = { refused: new Set(), tries: 0, unsent: new Set(), accepted: 0 };
     let lastPushSeq = state.lastPushSeq;
     let after = resumeAfter;
     let sent = 0;
     for (;;) {
       const page = await this.sync.scanAll(after, this.batch);
       if (page.changes.length + page.logs.length > 0) {
-        const res = await this.pushPacket(
+        const res = await this.pushFitting(
           {
             deviceId,
             instanceId: hello.instanceId,
@@ -768,10 +789,10 @@ export class SyncEngine {
       const marks = page.marks.filter((m) => !isRefused(m)).slice(0, this.batch);
       if (marks.length === 0) return finish(0);
       const sending = new Set(marks.map((m) => `${m.t}/${m.id}`));
-      const seen: PacketRefusals = { refused: new Set(), unsent: new Set(), accepted: 0 };
+      const seen: PacketRefusals = { refused: new Set(), tries: 0, unsent: new Set(), accepted: 0 };
       let res: Awaited<ReturnType<typeof this.pushPacket>>;
       try {
-        res = await this.pushPacket(
+        res = await this.pushFitting(
           {
             deviceId,
             instanceId: hello.instanceId,
