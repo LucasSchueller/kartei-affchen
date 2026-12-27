@@ -411,6 +411,7 @@
         "single": "Alle Lücken in einer Karte"
       },
       "allCard": "Alle Lücken",
+      "hints": "Hinweise",
       "review": {
         "hiddenGap": "Verdeckte Lücke, antippen zum Aufdecken"
       },
@@ -493,7 +494,8 @@
         "singleNeedsOne": "Bei einer Frage mit einer Antwort darf genau eine Antwort richtig sein.",
         "optionEmpty": "Der Text dieser Antwort darf nicht leer sein."
       },
-      "guessHint": "Geraten? Dann zählt die Frage als nicht gewusst."
+      "guessHint": "Geraten? Dann zählt die Frage als nicht gewusst.",
+      "negatedNotice": "Gesucht ist, was nicht zutrifft."
     },
     "image-occlusion": {
       "review": {

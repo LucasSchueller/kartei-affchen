@@ -6,6 +6,15 @@ import type { ClozeFields } from './schema.js';
 const f = (text: string, mode: ClozeFields['mode'] = 'perCloze'): ClozeFields => ({ text, mode });
 const keys = (x: ClozeFields) => clozeType.generateCards(x).map((s) => s.key);
 
+describe('cloze hidden', () => {
+  it('names the hints the preview leaves out', () => {
+    expect(clozeType.hidden?.(f('{{c1::Lee::Seite}} und {{c2::Luv}} {{c3::x::Kurs}}'))).toEqual([
+      { labelKey: 'cardTypes.cloze.hints', text: 'Seite, Kurs' },
+    ]);
+    expect(clozeType.hidden?.(f('{{c1::Lee}}'))).toEqual([]);
+  });
+});
+
 describe('cloze generateCards', () => {
   it('creates c1 and c3 for text with c1, c3, c1', () => {
     const specs = clozeType.generateCards(f('{{c1::a}} {{c3::b}} {{c1::c}}'));
