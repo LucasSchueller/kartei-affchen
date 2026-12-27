@@ -80,10 +80,20 @@ export function stripHighlights(source: string): string {
   return cutOut(source, cutsOf(findMarks(source)));
 }
 
+/** Only block markers so far on this line, so block syntax would still count here. */
+const LINE_START_RE = /^[ \t]*(?:(?:[-+*>]|#{1,6}|\d{1,9}[.)])[ \t]+)*$/;
+const BLOCK_RE = /^(?:>|[-+*](?:\s|$)|#{1,6}(?:\s|$)|\d{1,9}[.)](?:\s|$)|[-=]+[ \t]*(?:\n|$))/;
+
+/** True if the text at `pos` starts a list, heading, quote or underline there. */
+function startsBlock(text: string, pos: number): boolean {
+  const line = text.slice(text.lastIndexOf('\n', pos - 1) + 1, pos);
+  return LINE_START_RE.test(line) && BLOCK_RE.test(text.slice(pos, pos + 200));
+}
+
 /**
  * True if `local` is `incoming` without its highlights. The converter writes three things
  * differently around a highlight, and only those may differ: `\>` or `1\.` at the start of a line
- * needs no escape inside one, `]` and a following `{` need one, `:` before one is `&#58;`. Any
+ * needs no escape inside one (but must be there in `local`, or the user made it a list), `]` and a following `{` need one, `:` before one is `&#58;`. Any
  * other difference, also in escapes, is an edit of the user.
  */
 function sameText(local: string, incoming: string): boolean {
@@ -99,6 +109,7 @@ function sameText(local: string, incoming: string): boolean {
       i = cut[1];
       next++;
       fresh = true;
+      if (startsBlock(local, l)) return false;
       continue;
     }
     const a = local[l];
@@ -142,7 +153,7 @@ function balance(text: string): string {
 
 /** Lines that are pure structure; a highlight inside them would break the block. */
 const STRUCTURE_RE = /^\s*(?:\||:::|```|~~~|(?:-{3,}|\*{3,}|_{3,})\s*$)/;
-const LINE_RE = /^(\s*(?:(?:[-*+]|\d{1,9}[.)]|#{1,6}|>)[ \t]+)*)(.*?)([ \t\\]*)$/;
+const LINE_RE = /^(\s*(?:(?:[-*+]|\d{1,9}[.)]|#{1,6}|>)[ \t]+)*)/;
 
 /** Wraps every line on its own: a highlight cannot reach across paragraphs or list items. */
 function wrap(text: string, color: HighlightColor): string {
@@ -151,9 +162,11 @@ function wrap(text: string, color: HighlightColor): string {
   return text
     .split('\n')
     .map((line) => {
-      const m = LINE_RE.exec(line);
-      if (!m?.[2] || STRUCTURE_RE.test(line)) return line;
-      return `${m[1]}${one(m[2])}${m[3]}`;
+      const start = LINE_RE.exec(line)?.[0].length ?? 0;
+      let end = line.length;
+      while (end > start && /[ \t\\]/.test(line[end - 1] ?? '')) end--;
+      if (end === start || STRUCTURE_RE.test(line)) return line;
+      return line.slice(0, start) + one(line.slice(start, end)) + line.slice(end);
     })
     .join('\n');
 }
@@ -246,10 +259,8 @@ function parseRgb(css: string): [r: number, g: number, b: number, alpha: number]
  * (leftovers of copied pages, no highlight), `null` if the value cannot be read.
  */
 export function nearestHighlight(value: string): HighlightColor | 'none' | null {
-  const css = value
-    .trim()
-    .toLowerCase()
-    .replace(/\s*!important$/, '');
+  let css = value.trim().toLowerCase();
+  if (css.endsWith('!important')) css = css.slice(0, -'!important'.length).trimEnd();
   const named = Object.hasOwn(NAMED, css) ? NAMED[css] : undefined;
   if (named) return named;
   const rgb = parseRgb(css);

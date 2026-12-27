@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { htmlToMarkdown, stripHighlights } from './index.js';
+import { applyHighlight, htmlToMarkdown, stripHighlights } from './index.js';
 
 describe('highlight scanning', () => {
   it('stays linear on hostile input', () => {
     const start = Date.now();
     stripHighlights(':rot['.repeat(50_000));
     stripHighlights('['.repeat(200_000));
+    const spaces = `a${' '.repeat(100_000)}b\nc`;
+    applyHighlight(spaces, 0, spaces.length, 'rot');
     expect(Date.now() - start).toBeLessThan(2000);
   });
 

@@ -74,6 +74,8 @@ describe('import from Anki', () => {
     ['hint only', `{{c1::Herz::${bg(RED, 'Organ')}}} x`, '{{c1::Herz::Organ}} x'],
     ['from the answer to behind it', `{{c1::a ${bg(RED, 'b}} c')} d`, '{{c1::a :rot[b]}}:rot[ c] d'],
     ['from the hint to behind it', `{{c1::a::${bg(RED, 'b}} c')} d`, '{{c1::a::b}}:rot[ c] d'],
+    ['from before a cloze into its hint', `${bg(RED, 'x {{c1::a::b')}}} y`, ':rot[x {{c1::a::b}}] y'],
+    ['from before a cloze into its answer', `${bg(RED, '{{c1::a')} b}} y`, ':rot[{{c1::a b}}] y'],
     ['bracket in a hint', `{{c1::a::${bg(RED, 'b]')}}}`, '{{c1::a::b]}}'],
     ['nested across the end of a cloze', `{{c1::a ${bg(RED, bg('#33f', 'b}}'))}`, '{{c1::a :rot[:blau[b]]}}'],
     ['bold that ends in a cloze', '<b>a{{c1::b <b>c}}</b></b>', null],
@@ -137,6 +139,11 @@ describe('adoptHighlights', () => {
       ['- Puls RR', '\\- Puls :rot[RR]'],
       ['1. Puls RR', '1\\. Puls :rot[RR]'],
       ['# Puls RR', '\\# Puls :rot[RR]'],
+      ['- Puls RR', ':rot[- Puls RR]'],
+      ['a\n\n1. Puls', 'a\n\n:rot[1. Puls]'],
+      ['> Puls', ':rot[> Puls]'],
+      ['# Puls', ':rot[# Puls]'],
+      ['- - Puls', '- :rot[- Puls]'],
       ['*x* RR', '\\*x\\* :rot[RR]'],
     ] as const)
       expect(adoptHighlights(local, incoming)).toBe(local);

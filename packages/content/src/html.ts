@@ -164,7 +164,9 @@ function fitMarks(md: string): string {
   /** Open highlights; `at` is the cloze depth they started in, `on` false = not written. */
   const marks: { open: string; at: number; on: boolean }[] = [];
   const hints: boolean[] = [];
-  let out = md.replace(tokens, (tok) => {
+  /** Depths of highlights that end inside a cloze they did not start in: they end behind it. */
+  let late: number[] = [];
+  let out = md.replace(tokens, (tok, offset: number) => {
     const inner = () => marks.filter((m) => m.at >= hints.length && m.on);
     if (tok.startsWith(OPEN)) {
       hints.push(false);
@@ -174,12 +176,14 @@ function fitMarks(md: string): string {
     if (tok === CLOSE) {
       const cut = inner();
       hints.pop();
+      const ended = MARK_END.repeat(late.filter((at) => at >= hints.length).length);
+      late = late.filter((at) => at < hints.length);
       for (const m of marks) m.at = Math.min(m.at, hints.length);
       // Highlights that were only opened in a hint start behind the cloze.
       const later = marks.filter((m) => !m.on && !hints.includes(true));
       for (const m of later) m.on = true;
       const reopen = marks.filter((m) => cut.includes(m) || later.includes(m));
-      return MARK_END.repeat(cut.length) + tok + reopen.map((m) => m.open).join('');
+      return MARK_END.repeat(cut.length) + tok + ended + reopen.map((m) => m.open).join('');
     }
     if (tok === '::') {
       if (hints.length === 0 || hints.at(-1)) return tok;
@@ -188,7 +192,17 @@ function fitMarks(md: string): string {
       for (const m of cut) m.on = false;
       return MARK_END.repeat(cut.length) + tok;
     }
-    if (tok === MARK_END) return marks.pop()?.on ? tok : '';
+    if (tok === MARK_END) {
+      const mark = marks.pop();
+      if (!mark?.on) return '';
+      const end = md.indexOf(CLOSE, offset);
+      // Not across lines: the highlight was closed because its block ends.
+      if (mark.at < hints.length && end >= 0 && !/(?<!\\)\n/.test(md.slice(offset, end))) {
+        late.push(mark.at);
+        return '';
+      }
+      return tok;
+    }
     const on = !hints.includes(true);
     marks.push({ open: tok, at: hints.length, on });
     return on ? tok : '';
