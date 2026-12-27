@@ -13,6 +13,14 @@ Entwurf und Begründung: [Design-Canvas](https://claude.ai/artifact/VujLb3N8wG1z
 * Beide Paletten stehen in `tokens.ts` (`colors.light`, `colors.dark`).
 * Standard ist „Automatisch“ (Systemeinstellung). Die Auswahl unter Einstellungen, „Aussehen“ (Automatisch, Hell, Dunkel) setzt `data-theme` am Wurzelelement; die Wahl liegt nur lokal (`localStorage`, Schlüssel `kartei.theme`, Logik in `packages/ui/src/theme.ts`).
 * Bei `prefers-reduced-transparency` und ohne `backdrop-filter` fallen Glasflächen auf die deckende Variante zurück.
+* Die Farbe der Browserleiste (`theme-color`) ist `bg.top` und folgt derselben Auswahl (`apps/web/src/theme/themeColor.ts`). Die Werte in `apps/web/index.html` müssen den Tokens entsprechen, ein Test prüft das. Die Farben im Manifest (`apps/web/vite.config.ts`) sind ebenfalls `bg.top` in Hell und werden von Hand nachgezogen.
+
+## Seitenkopf und Linkvorschau
+
+* `apps/web/index.html` enthält Beschreibung, Linkvorschau (Open Graph) und `noindex`. Die App ist privat und soll nicht in Suchmaschinen stehen.
+* `robots.txt` sperrt nur `/api/`. Eine Sperre für `/` würde verhindern, dass Suchmaschinen das `noindex` lesen, und könnte die Vorschau in Messengern abschalten.
+* Die Vorschau ist für jede Adresse gleich. Namen von Stapeln, Karten oder Glossaren dürfen nie hinein, denn wer den Link bekommt, ist nicht unbedingt angemeldet.
+* Das Vorschaubild `vorschau.png` erzeugt `apps/web/scripts/make-preview.mjs`. Der Server setzt `BASE_URL` vor seine Adresse, weil Messenger eine vollständige Adresse erwarten.
 
 ## Stapelfarben-Regel
 

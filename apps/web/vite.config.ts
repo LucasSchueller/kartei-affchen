@@ -49,8 +49,9 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#fffbeb',
-        theme_color: '#b45309',
+        // Token bg.top (light), so the splash screen fades into the app.
+        background_color: '#CDE8FF',
+        theme_color: '#CDE8FF',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

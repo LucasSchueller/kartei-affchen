@@ -123,7 +123,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.all('/api', (c) => c.json({ error: 'not_found' }, 404));
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
 
-  app.all('*', staticHandler(deps.webRoot));
+  app.all('*', staticHandler(deps.webRoot, deps.baseUrl));
 
   app.onError((err, c) => {
     const reqId = c.get('reqId') as string | undefined;
