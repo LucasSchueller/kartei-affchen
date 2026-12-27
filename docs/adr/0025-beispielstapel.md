@@ -10,7 +10,7 @@ Lucas möchte einen fertigen Stapel als Beispiel zum Importieren anbieten. Neue 
 
 ## Entscheidung
 
-- **Ablage auf dem Server.** Die Pakete liegen in einem Ordner auf dem Server (`EXAMPLES_DIR`), nicht im Repo und nicht im Image. Der Kern kennt keinen bestimmten Stapel.
+- **Ablage auf dem Server.** Die Pakete liegen in einem Ordner auf dem Server (`EXAMPLES_DIR`), nicht im Repo und nicht im Image (Entscheidung von Lucas). Der Kern kennt keinen bestimmten Stapel.
 - **Nur mit Anmeldung.** Liste und Datei brauchen eine gültige Sitzung.
 - **Nur auf Klick.** Die Datei läuft durch den normalen Import mit Vorschau. Es gibt keinen zweiten Importweg.
 - **Austausch ohne Release.** Der Ordner wird bei jeder Anfrage gelesen. Der Dateiname ohne Endung ist der angezeigte Name.
