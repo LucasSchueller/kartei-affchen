@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-25 · Gesammelter PR „Fehlende Funktionen“ nach `dev` liegt zur Durchsicht bei Lucas (siehe Journal 2026-12-25). Letzter Release: Release `v0.2.0` (M4, M7, M8) ist live gegangen, Workflow grün. Tag `v0.2.0` setzt Lucas, Server-Nachrichten 012 bis 014 gehen an den Server-Koordinator.
+Stand: 2026-12-27 · Live ist `v0.2.0` (M4, M7, M8). Release `v0.3.0` ist auf `dev` vorbereitet (Kartentypen, Kartenbrowser, Anki-Austausch, Symbolauswahl, neue Einstellungen) und wartet auf den Merge nach `main`.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.

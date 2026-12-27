@@ -604,7 +604,7 @@ export async function readAnkiPackage(
  * on image occlusion fields (0 occlusions, 1 image) together with Anki's occlusion markup, or,
  * without tags, by the English field names.
  */
-function looksLikeImageOcclusion(nt: AnkiNotetype): boolean {
+export function looksLikeImageOcclusion(nt: Omit<AnkiNotetype, 'isImageOcclusion'>): boolean {
   if (nt.kind !== 'cloze') return false;
   // Anki tags the fields of its stock cloze type too (0 text, 1 back extra), so the tags alone
   // say nothing: an occlusion copy also carries Anki's occlusion markup in a template or the CSS.

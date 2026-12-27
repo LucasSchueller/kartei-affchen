@@ -2,6 +2,32 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## 0.3.0 · 2026-12-27
+
+Neue Kartentypen, Kartenbrowser, Austausch mit Anki und neu geordnete Einstellungen in einem Release. Keine Datenbank-Migration, keine neuen Umgebungsvariablen.
+
+### Features
+
+- Kartentypen Pfeilkette, Steckbrief, Zuordnen und Merkwort.
+- Kartenbrowser mit Suche, Filtern und Sammelaktionen, Karten aussetzen, zurückstellen und zurücksetzen, Stapel archivieren.
+- Austausch: CSV-Import, Export für Anki (`.apkg`), CrowdAnki lesen und schreiben, einzelne Stapel teilen.
+- Lernmodi Probeklausur und „Zu zweit“, Kritzelblock, Leseeinstellungen für Schriftgröße und Zeilenabstand.
+- Vorschau der kommenden Last, Netz der Verknüpfungen, Prüfhinweis nach neuer Auflage einer Quelle.
+- Symbolauswahl für Stapel mit 3.878 Symbolen und deutscher Suche, auch offline (ADR 0023).
+- Einstellungen mit Übersicht und Unterseiten, beschriftete Stapelmenüs, einstellbarer Beginn des Lerntags.
+- Anleitung für Agenten, die Lernstapel erzeugen (`docs/format/stapel-erstellen.md`).
+
+### Fixes
+
+- Anki-Import: Lückentexte werden nicht mehr mit Bildverdeckungen verwechselt (auch bei CrowdAnki), versteckte Antworten bleiben versteckt, weitere Antwortfelder kommen auf die Rückseite.
+- Fehler werden überall gemeldet, Netzabfragen haben Zeitgrenzen, der Server übersteht verlorene Datenbankverbindungen.
+- Abgelehnte Datensätze halten den Sync nicht mehr auf.
+- Sicherungen, Exporte und Fehlerberichte tragen die richtige App-Version.
+
+### Bekannte Grenzen
+
+- Wer betroffene Anki-Notizen schon mit 0.2.0 importiert hat (Tag `Anki-Import::Prüfen`), bekommt sie beim erneuten Import zusätzlich in der richtigen Form. Die alten Karten lassen sich über den Tag im Kartenbrowser löschen.
+
 ## 0.2.0 · 2026-12-20
 
 Meilensteine M4 (Anki-Import, `.lernpaket`, PWA), M7 (Sync) und M8 (Lernfunktionen) in einem Release. Drei rein erweiternde Migrationen (`0002_sync`, `0003_medien`, `0004_passkeys`).
