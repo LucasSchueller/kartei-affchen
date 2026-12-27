@@ -126,6 +126,18 @@ export function outgrowsLimit(cur: ChangeRecord | undefined, next: ChangeRecord)
   return size > recordBytes(cur) + (deletes ? DELETION_BYTES : 0);
 }
 
+const DELETION_FIELDS: readonly string[] = ['deletedAt', 'updatedAt', 'updatedBeforeDelete'];
+
+/**
+ * What remains of a refused change that also deletes the record: only the deletion, so it does not
+ * get lost together with content that is too big. Undefined if the change deletes nothing.
+ */
+export function deletionOnly(ch: ChangeRecord): ChangeRecord | undefined {
+  if (!isDeleted(ch.f)) return undefined;
+  const f = Object.fromEntries(Object.entries(ch.f).filter(([p]) => DELETION_FIELDS.includes(p)));
+  return { t: ch.t, id: ch.id, f };
+}
+
 const recordBytes = (rec: ChangeRecord): number => utf8Length(JSON.stringify(rec));
 
 function utf8Length(s: string): number {

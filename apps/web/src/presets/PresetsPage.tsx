@@ -74,7 +74,7 @@ export function PresetsPage() {
       )}
       <SettingsCard icon="plus" title={t('presets.createTitle')} hint={t('presets.createHint')}>
         <form onSubmit={create} className="flex flex-wrap items-end gap-2">
-          <label className="flex min-w-56 flex-1 flex-col gap-1">
+          <label className="flex min-w-[min(14rem,100%)] flex-1 flex-col gap-1">
             <span className="text-sm">{t('presets.newName')}</span>
             <input
               value={name}

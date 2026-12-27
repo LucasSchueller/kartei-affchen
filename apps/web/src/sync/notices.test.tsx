@@ -1,4 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -212,5 +218,37 @@ describe('alerts and settings section', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Jetzt abgleichen' }));
     expect(engine.calls.syncNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('names notes that are too big for the sync, and not twice as refused entries', async () => {
+    const deck = await store.decks.create({ parentId: null, name: 'Stapel' });
+    const input = {
+      deckId: deck.id,
+      type: 'basic',
+      typeVersion: 1,
+      tags: [],
+      tier: 'kern' as const,
+      sources: [],
+    };
+    const back = 'x'.repeat(1_100_000);
+    await store.notes.create({ ...input, fields: { front: 'Riesig', back, reverse: false } }, []);
+    await store.notes.create(
+      { ...input, fields: { front: 'Klein', back: 'b', reverse: false } },
+      [],
+    );
+    const root = createRootRoute({
+      component: () => (
+        <SyncContext.Provider value={{ engine: fakeEngine(), view: view({ refused: 1 }) }}>
+          <SyncSection />
+        </SyncContext.Provider>
+      ),
+    });
+    const router = createRouter({ routeTree: root, history: createMemoryHistory() });
+    render(wrap(<RouterProvider router={router as never} />));
+    const notice = await screen.findByTestId('sync-oversized');
+    expect(notice).toHaveTextContent('Eine Notiz ist mit über 1 MB zu groß');
+    expect(screen.getByRole('link', { name: 'Riesig' })).toBeInTheDocument();
+    expect(screen.queryByText(/Klein/)).toBeNull();
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
   });
 });

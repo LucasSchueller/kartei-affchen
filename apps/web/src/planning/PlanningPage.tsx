@@ -35,7 +35,7 @@ export function PlanningPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-semibold">{t('planning.title')}</h2>
         <Link to="/pruefungen" className="ka-btn ka-btn--glass ka-btn--compact">
           <Icon name="listChecks" size={16} />

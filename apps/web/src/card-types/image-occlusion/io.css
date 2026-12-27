@@ -81,7 +81,7 @@
 }
 .io-tools .ka-btn {
   color: var(--ka-text-secondary);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 /* Keeps its place when there is nothing left to open, so nothing moves. */
 .io-next:disabled {

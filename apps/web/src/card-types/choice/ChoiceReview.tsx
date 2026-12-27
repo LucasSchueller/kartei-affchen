@@ -94,7 +94,7 @@ function ChoiceReviewInner({
             <Pill data-testid="choice-negated">{t('cardTypes.choice.negatedPill')}</Pill>
           </div>
         )}
-        <div className="text-[26px] leading-snug font-semibold">
+        <div className="text-[1.625rem] leading-snug font-semibold">
           <Markdown source={fields.question} resolveMedia={resolveMedia} />
         </div>
         {!revealed && (
