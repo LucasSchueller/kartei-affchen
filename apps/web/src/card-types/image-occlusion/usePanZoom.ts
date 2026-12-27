@@ -3,10 +3,10 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent }
 import {
   clampTransform,
   fitInto,
+  focusTransform,
   IDENTITY,
   MOVE_THRESHOLD,
   panBy,
-  startScale,
   zoomAt,
   type FrameSize,
   type PanZoom,
@@ -14,6 +14,7 @@ import {
 
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_DISTANCE = 24;
+const STEP = 1.5;
 
 interface Point {
   x: number;
@@ -23,20 +24,18 @@ interface Point {
 /**
  * Pointer-based zoom and pan (no library): two fingers zoom around their midpoint, one finger
  * pans only while zoomed, a double tap zooms 2x or back. Small movements (< 8 px) stay taps.
+ * Taps on `[data-pan-ignore]` elements never count as double taps (they act on their own).
  * With a mouse, Ctrl + wheel (also a trackpad pinch) zooms around the pointer.
  */
 export function usePanZoom({
   ratio,
-  enlarged = false,
   actsAt,
 }: {
-  /** Width by height of the picture. */
-  ratio: number;
-  /** Start zoomed in when the picture would leave much of the frame empty. */
-  enlarged?: boolean;
+  /** Width by height of the content; missing = it fills the frame. */
+  ratio?: number;
   /** Whether a tap at this frame point does something itself; it never counts as a double tap. */
-  actsAt: (point: { x: number; y: number }) => boolean;
-}) {
+  actsAt?: (point: { x: number; y: number }) => boolean;
+} = {}) {
   const [transform, setTransform] = useState<PanZoom>(IDENTITY);
   const frameRef = useRef<HTMLDivElement>(null);
   const transformRef = useRef(transform);
@@ -56,39 +55,58 @@ export function usePanZoom({
     return { width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0 };
   }, []);
   const [size, setSize] = useState<FrameSize>({ width: 0, height: 0 });
-  const content = useCallback(() => fitInto(frame(), ratio), [frame, ratio]);
+  const content = useCallback((): FrameSize => {
+    const f = frame();
+    return ratio === undefined ? f : fitInto(f, ratio);
+  }, [frame, ratio]);
 
   useLayoutEffect(() => {
     const el = frameRef.current;
     if (!el) return;
-    let first = true;
     const measure = () => {
-      const f = frame();
-      const c = fitInto(f, ratio);
+      const c = content();
       setSize(c);
-      if (first && enlarged) {
-        const scale = startScale(f, c);
-        const x = (f.width - c.width * scale) / 2;
-        const y = (f.height - c.height * scale) / 2;
-        apply(clampTransform({ scale, x, y }, f, c));
-      } else apply(clampTransform(transformRef.current, f, c));
-      if (f.width > 0) first = false;
+      apply(clampTransform(transformRef.current, frame(), c));
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [apply, enlarged, frame, ratio]);
+  }, [apply, content, frame]);
 
   const local = useCallback((e: { clientX: number; clientY: number }): Point => {
     const rect = frameRef.current?.getBoundingClientRect();
     return { x: e.clientX - (rect?.left ?? 0), y: e.clientY - (rect?.top ?? 0) };
   }, []);
 
+  /** Moves softly to a new view instead of jumping there. */
+  const [gliding, setGliding] = useState(false);
+  const glide = useCallback(
+    (next: PanZoom) => {
+      setGliding(true);
+      apply(next);
+    },
+    [apply],
+  );
   const reset = useCallback(
-    () => apply(clampTransform(IDENTITY, frame(), content())),
-    [apply, content, frame],
+    () => glide(clampTransform(IDENTITY, frame(), content())),
+    [content, frame, glide],
+  );
+  const step = useCallback(
+    (factor: number) => {
+      const f = frame();
+      glide(zoomAt(transformRef.current, factor, f.width / 2, f.height / 2, f, content()));
+    },
+    [content, frame, glide],
+  );
+  const zoomIn = useCallback(() => step(STEP), [step]);
+  const zoomOut = useCallback(() => step(1 / STEP), [step]);
+  /** Brings a part of the picture (relative box) into the middle, large enough to read. */
+  const focusOn = useCallback(
+    (box: { x: number; y: number; w: number; h: number }) =>
+      glide(focusTransform(box, frame(), content())),
+    [content, frame, glide],
   );
 
   // Needs a non-passive listener to keep the browser from zooming the page.
@@ -98,6 +116,7 @@ export function usePanZoom({
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
+      setGliding(false);
       const p = local(e);
       const factor = Math.exp(-e.deltaY * 0.01);
       apply(zoomAt(transformRef.current, factor, p.x, p.y, frame(), content()));
@@ -107,6 +126,7 @@ export function usePanZoom({
   }, [apply, content, frame, local]);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    setGliding(false);
     pointers.current.set(e.pointerId, local(e));
     if (pointers.current.size === 1) {
       start.current = { point: local(e), moved: false };
@@ -158,7 +178,8 @@ export function usePanZoom({
     start.current = null;
     if (cancelled || !s || s.moved || !point) return;
     // A tap: two close taps on the background zoom.
-    if (actsAt(point)) {
+    const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest('[data-pan-ignore]') || actsAt?.(point)) {
       lastTap.current = null;
       return;
     }
@@ -172,7 +193,7 @@ export function usePanZoom({
       lastTap.current = null;
       const t = transformRef.current;
       if (t.scale > 1) reset();
-      else apply(zoomAt(t, 2, point.x, point.y, frame(), content()));
+      else glide(zoomAt(t, 2, point.x, point.y, frame(), content()));
     } else {
       lastTap.current = { time: now, point };
     }
@@ -192,7 +213,12 @@ export function usePanZoom({
     transform,
     /** Size of the picture in px before zooming; 0 until it is measured. */
     size,
+    gliding,
+    zoomIn,
+    zoomOut,
+    /** Shows the whole picture. */
     reset,
+    focusOn,
     handlers: {
       onPointerDown,
       onPointerMove,

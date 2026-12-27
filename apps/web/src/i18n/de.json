@@ -503,6 +503,8 @@
         "fieldFailed": "{{name}}, nicht gewusst",
         "imageMissing": "Das Bild fehlt. Die Felder lassen sich trotzdem abfragen.",
         "imageAlt": "Bild mit verdeckten Feldern",
+        "next": "Nächstes Feld",
+        "askMark": "?",
         "zoomReset": "Ganzes Bild",
         "openLarge": "Bild groß ansehen",
         "closeLarge": "Große Ansicht schließen",

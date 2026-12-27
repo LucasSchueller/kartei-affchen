@@ -10,11 +10,21 @@
 .ka-study-card .io-bleed {
   margin-inline: calc(-1 * var(--ka-space-6));
 }
+.ka-study-card:has(.io-bleed) {
+  background: var(--ka-surface-solid);
+}
 @media (min-width: 1000px) {
   /* A picture gets more room than text on a large screen. */
-  .ka-study-card:has(.io-review) {
+  .ka-study-card:has(.io-bleed) {
     margin-inline: calc((100% - min(960px, 100vw - 2 * var(--ka-space-10))) / 2);
   }
+}
+.io-picture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ka-space-2);
+  width: 100%;
 }
 .io-frame {
   position: relative;
@@ -23,32 +33,59 @@
   user-select: none;
   aspect-ratio: var(--io-ratio);
   /* Room for the header and the buttons, so picture and buttons are visible together. */
-  width: min(100%, max(240px, 100dvh - 420px) * var(--io-ratio));
-  background: var(--ka-surface-solid);
+  width: min(100%, max(280px, 100dvh - 420px) * var(--io-ratio));
 }
 .io-large {
   position: fixed;
   inset: 0;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
   background: var(--ka-bg-bottom);
 }
-.io-frame--large {
-  width: 100%;
+.io-picture--large {
   height: 100%;
+}
+.io-picture--large .io-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
   aspect-ratio: auto;
-  background: none;
+}
+/* Beside the heading, so no button ever lies on a field. */
+.io-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ka-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ka-size-touch-min);
+}
+.ka-study-card .io-head {
+  padding-inline: var(--ka-space-6) var(--ka-space-4);
 }
 .io-tools {
-  position: absolute;
-  top: calc(var(--ka-space-2) + env(safe-area-inset-top, 0px) * var(--io-inset, 0));
-  right: var(--ka-space-2);
+  display: flex;
+  flex: none;
+  gap: var(--ka-space-1);
+  margin-left: auto;
+}
+.io-picture--large .io-tools {
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 var(--ka-space-3) var(--ka-space-3);
+}
+.io-tools__end {
   display: flex;
   gap: var(--ka-space-2);
-}
-.io-frame--large {
-  --io-inset: 1;
+  margin-left: auto;
 }
 .io-tools .ka-btn {
   color: var(--ka-text-secondary);
+  font-size: 15px;
+}
+/* Keeps its place when there is nothing left to open, so nothing moves. */
+.io-next:disabled {
+  visibility: hidden;
 }
 .io-stage {
   position: absolute;
@@ -57,6 +94,14 @@
   width: 100%;
   height: 100%;
   transform-origin: 0 0;
+  transition: opacity var(--ka-motion-duration-fast) var(--ka-motion-ease-enter);
+}
+.io-stage--glide {
+  transition: transform var(--ka-motion-duration-travel) var(--ka-motion-ease-standard);
+}
+/* First the colours of the stickers, then the picture: nothing shows through or changes. */
+.io-frame[data-ready='false'] .io-stage {
+  opacity: 0;
 }
 .io-stage img {
   display: block;
@@ -76,10 +121,10 @@
   cursor: pointer;
   outline: none;
   pointer-events: all;
-  --io-sticker: var(--io-fill, color-mix(in srgb, var(--ka-primary) 30%, var(--ka-surface-solid)));
 }
 .io-shape,
 .io-peel {
+  --io-sticker: var(--io-fill, color-mix(in srgb, var(--ka-primary) 36%, var(--ka-surface-solid)));
   vector-effect: non-scaling-stroke;
   stroke-width: 1.5px;
   stroke-linejoin: round;
@@ -88,45 +133,46 @@
 .io-shape {
   pointer-events: all;
 }
+/* The edge has the colour of the sticker: no rim, and no writing shows at the soft edge. */
 .io-field--hidden .io-shape {
   fill: var(--io-sticker);
+  stroke: var(--io-sticker);
   fill-opacity: var(--io-opacity, 1);
-  stroke: color-mix(in srgb, var(--io-sticker) 55%, var(--ka-primary));
-}
-.io-field--hidden:hover .io-shape {
-  stroke-width: 3px;
+  stroke-opacity: var(--io-opacity, 1);
 }
 .io-field--neutral {
   cursor: default;
 }
-.io-field--neutral .io-shape {
-  fill: var(--io-fill, var(--ka-track));
-  stroke: transparent;
-}
-.io-field--neutral:hover .io-shape {
-  stroke-width: 1.5px;
+.io-field--neutral:not(.io-field--colored) .io-shape {
+  --io-sticker: var(--ka-track);
 }
 .io-field--open .io-shape {
   fill: transparent;
 }
-/* The asked place: the one warm spot in the picture, with a question mark. */
-.io-field--target .io-shape {
-  fill: var(--ka-banana);
-  fill-opacity: 1;
-  stroke: var(--ka-banana-dark);
-  stroke-width: 2px;
+/* The asked place: a strong ring (and a question mark); a coloured box keeps its colour. */
+.io-field--target:not(.io-field--colored) .io-shape {
+  --io-sticker: var(--ka-banana);
+}
+.io-ring {
+  fill: none;
+  stroke: var(--ka-text);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 .io-field--failed .io-shape {
-  fill: var(--ka-danger);
-  fill-opacity: 0.14;
+  stroke: var(--ka-danger);
+  stroke-width: 3px;
 }
 .io-field:focus-visible .io-shape {
   stroke: var(--ka-focus-ring);
+  stroke-opacity: 1;
   stroke-width: 4px;
 }
 /* The sticker comes off: it lifts, tilts a little and is gone. */
 .io-peel {
-  fill: color-mix(in srgb, var(--ka-primary) 30%, var(--ka-surface-solid));
+  fill: var(--io-sticker);
   opacity: 0;
   pointer-events: none;
   transform-box: fill-box;
@@ -202,6 +248,15 @@
   background: var(--ka-danger);
   color: var(--ka-surface-solid);
 }
+.io-badge--ask > span {
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  background: var(--ka-text);
+  color: var(--ka-surface-solid);
+  font-size: 14px;
+  font-weight: 600;
+}
 .io-badge--previous > span {
   width: 14px;
   height: 14px;
@@ -212,7 +267,7 @@
 .io-bubble {
   position: absolute;
   z-index: 1;
-  max-width: min(280px, calc(100% - 2 * var(--ka-space-2)));
+  max-width: min(332px, calc(100% - 2 * var(--ka-space-2)));
   padding: var(--ka-space-2) var(--ka-space-4);
   pointer-events: none;
   border-radius: var(--ka-radius-m);
@@ -224,6 +279,9 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
   animation: ka-pop-in var(--ka-motion-duration-base) var(--ka-motion-ease-enter);
+}
+.io-bubble--crop {
+  padding: var(--ka-space-1);
 }
 .io-bubble::before {
   content: '';
@@ -247,8 +305,7 @@
 .io-bubble__crop {
   display: block;
   max-width: 100%;
-  margin: 0 calc(-1 * var(--ka-space-2));
-  border-radius: var(--ka-space-2);
+  border-radius: var(--ka-radius-s);
   background-repeat: no-repeat;
 }
 .io-placeholder {

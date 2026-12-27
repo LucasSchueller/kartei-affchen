@@ -1,8 +1,10 @@
-import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
+import { useEffect, useRef } from 'react';
+import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { polygonBounds, type IoFields, type IoSubItem, type Mask } from '@kartei/card-types';
 import { Icon } from '@kartei/ui';
 import { fitFont, nearestMask } from './layout';
+import type { Look } from './looks';
 import { usePanZoom } from './usePanZoom';
 
 export interface FieldView {
@@ -19,19 +21,33 @@ export interface FieldView {
   neutral: boolean;
 }
 
-/** Writing below this height on screen is repeated larger in a bubble. */
-const READABLE_PX = 24;
+/** Letters below this size on screen are repeated larger in a bubble. */
+const READABLE_FONT = 12;
+/** Writing in the picture counts as small when its box is narrower than this on screen. */
+const READABLE_WIDTH = 150;
 /** A tap this close to a small field still means the field. */
 const NEAR_PX = 12;
-const BUBBLE_MAX_WIDTH = 240;
-const BUBBLE_LINE = 28;
+const BUBBLE_WIDTH = 300;
+const BUBBLE_HEIGHT = 200;
+const BUBBLE_ZOOM = 4;
 
 function bounds(mask: Mask) {
   return mask.shape === 'polygon' ? polygonBounds(mask.points ?? []) : mask;
 }
 
 /** The shape in picture units, so round corners stay round in wide pictures. */
-function Shape({ mask, ratio, className }: { mask: Mask; ratio: number; className: string }) {
+function Shape({
+  mask,
+  ratio,
+  className,
+  sharp,
+}: {
+  mask: Mask;
+  ratio: number;
+  className: string;
+  /** Covers a box of the picture exactly, so its corners stay corners. */
+  sharp: boolean;
+}) {
   const common = { className, 'data-mask': mask.id };
   if (mask.shape === 'ellipse') {
     return (
@@ -56,7 +72,7 @@ function Shape({ mask, ratio, className }: { mask: Mask; ratio: number; classNam
       y={mask.y}
       width={w}
       height={mask.h}
-      rx={Math.min(0.02, w * 0.3, mask.h * 0.3)}
+      rx={sharp ? 0 : Math.min(0.02, w * 0.3, mask.h * 0.3)}
     />
   );
 }
@@ -70,11 +86,16 @@ export interface IoPictureProps {
   views: readonly FieldView[];
   url: string;
   ratio: number;
+  looks: ReadonlyMap<string, Look>;
+  /** False until the look of the stickers is known; the picture stays invisible that long. */
+  ready: boolean;
   nameOf: (v: FieldView) => string;
   onActivate: (v: FieldView) => void;
   /** Mask whose answer is shown larger next to it. */
   spotlight: string | null;
   onSpotlight: (maskId: string | null) => void;
+  /** Heading of the card; stands in one row with the buttons. */
+  header?: ReactNode;
   /** Fills the screen; the button then closes it instead of opening it. */
   large: boolean;
   onLarge: (large: boolean) => void;
@@ -86,10 +107,13 @@ export function IoPicture({
   views,
   url,
   ratio,
+  looks,
+  ready,
   nameOf,
   onActivate,
   spotlight,
   onSpotlight,
+  header,
   large,
   onLarge,
 }: IoPictureProps) {
@@ -104,12 +128,36 @@ export function IoPicture({
       size,
       NEAR_PX,
     );
-  const { frameRef, transform, size, reset, handlers } = usePanZoom({
+  const { frameRef, transform, size, gliding, reset, focusOn, handlers } = usePanZoom({
     ratio,
-    enlarged: large,
     actsAt: (point) => maskNear(point) !== undefined,
   });
   const zoomed = transform.scale > 1;
+
+  // The large view opens whole and then moves to the asked place, so its surroundings are known.
+  const target = views.find((v) => v.target)?.item.maskIds[0];
+  const start = useRef(large ? target : undefined);
+  const measured = size.width > 0;
+  useEffect(() => {
+    const mask = maskOf(start.current ?? '');
+    if (!mask || !measured) return;
+    const id = window.setTimeout(() => {
+      start.current = undefined;
+      focusOn(bounds(mask));
+    }, 350);
+    return () => window.clearTimeout(id);
+    // Runs once, as soon as the picture has a size.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [measured, focusOn]);
+
+  const next = views.find((v) => v.state === 'hidden' && !v.neutral && !v.target);
+  const explore = views.every((v) => !v.neutral && !v.target);
+  const openNext = () => {
+    const mask = maskOf(next?.item.maskIds[0] ?? '');
+    if (!next || !mask) return;
+    activate(next, mask.id);
+    if (large || zoomed) focusOn(bounds(mask));
+  };
 
   const activate = (v: FieldView, maskId: string) => {
     onActivate(v);
@@ -117,7 +165,7 @@ export function IoPicture({
   };
 
   const onFrameClick = (e: MouseEvent<HTMLDivElement>) => {
-    if (e.target instanceof Element && e.target.closest('[data-field], button')) return;
+    if (e.target instanceof Element && e.target.closest('[data-field]')) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const id = maskNear({ x: e.clientX - rect.left, y: e.clientY - rect.top });
     const v = id === undefined ? undefined : views.find((f) => f.item.maskIds.includes(id));
@@ -136,6 +184,7 @@ export function IoPicture({
   const classOf = (v: FieldView) =>
     [
       'io-field',
+      looks.get(v.item.maskIds[0] ?? '')?.color === undefined ? '' : 'io-field--colored',
       v.state === 'open' ? 'io-field--open' : 'io-field--hidden',
       v.neutral && v.state === 'hidden' ? 'io-field--neutral' : '',
       v.target && v.state === 'hidden' ? 'io-field--target' : '',
@@ -154,10 +203,12 @@ export function IoPicture({
     const answer = (mask.answer ?? '').trim();
     const width = box.w * size.width;
     const height = box.h * size.height;
-    if (height * transform.scale >= READABLE_PX) return null;
+    const small = looks.get(mask.id)?.writing
+      ? width * transform.scale < READABLE_WIDTH
+      : answer !== '' && (fitFont(answer, width, height) ?? 0) * transform.scale < READABLE_FONT;
     // Without an answer text the writing in the picture itself is magnified.
-    const k = Math.min(4, BUBBLE_LINE / height, BUBBLE_MAX_WIDTH / width);
-    if (answer === '' && !(Number.isFinite(k) && k > 0)) return null;
+    const k = Math.min(BUBBLE_ZOOM, BUBBLE_WIDTH / width, BUBBLE_HEIGHT / height);
+    if (!small || (answer === '' && !(k > transform.scale * 1.3))) return null;
     const frame = frameRef.current;
     const frameWidth = frame?.clientWidth ?? 0;
     const frameHeight = frame?.clientHeight ?? 0;
@@ -166,16 +217,16 @@ export function IoPicture({
     const bottom = top + height * transform.scale;
     if (x < 0 || x > frameWidth || bottom < 0 || top > frameHeight) return null;
     const right = x > frameWidth / 2;
-    const below = bottom + 64 < frameHeight;
+    const below = frameHeight - bottom >= top;
     const edge = Math.max(8, (right ? frameWidth - x : x) - 48);
-    const style: CSSProperties = {
+    const style: Record<string, string | number> = {
       [right ? 'right' : 'left']: edge,
       ...(below ? { top: bottom + 10 } : { bottom: frameHeight - top + 10 }),
       '--io-tip': `${(right ? frameWidth - x : x) - edge - 6}px`,
-    } as CSSProperties;
+    };
     return (
       <div
-        className={`io-bubble${right ? ' io-bubble--right' : ''}${below ? '' : ' io-bubble--above'}`}
+        className={`io-bubble${answer === '' ? ' io-bubble--crop' : ''}${right ? ' io-bubble--right' : ''}${below ? '' : ' io-bubble--above'}`}
         style={style}
         aria-hidden="true"
         data-testid="io-bubble"
@@ -203,111 +254,31 @@ export function IoPicture({
     ...(size.width > 0 ? { width: size.width, height: size.height } : {}),
     '--io-unzoom': 1 / transform.scale,
   } as CSSProperties;
-  const defaults = fields.style;
 
-  return (
-    <div
-      ref={frameRef}
-      className={large ? 'io-frame io-frame--large' : 'io-frame'}
-      style={large ? undefined : ({ '--io-ratio': ratio } as CSSProperties)}
-      {...handlers}
-      onClick={onFrameClick}
-      data-testid="io-frame"
-    >
-      <div className="io-stage" style={stageStyle} data-testid="io-stage">
-        <img src={url} alt={t('cardTypes.image-occlusion.review.imageAlt')} draggable={false} />
-        <svg className="io-svg" viewBox={`0 0 ${ratio} 1`} preserveAspectRatio="none">
-          {views.map((v) => {
-            const first = maskOf(v.item.maskIds[0] ?? '');
-            const style = {
-              '--io-fill': first?.color ?? defaults?.color,
-              '--io-opacity': first?.opacity ?? defaults?.opacity,
-            } as CSSProperties;
-            return (
-              <g
-                key={v.item.id}
-                role="button"
-                tabIndex={0}
-                data-field={v.item.id}
-                aria-label={nameOf(v)}
-                className={classOf(v)}
-                style={style}
-                onClick={(e) => {
-                  const id = (e.target as Element).getAttribute('data-mask');
-                  activate(v, id ?? v.item.maskIds[0] ?? '');
-                }}
-                onKeyDown={onKey(v)}
-              >
-                {v.item.maskIds.map((id) => {
-                  const mask = maskOf(id);
-                  return mask ? (
-                    <Shape key={id} mask={mask} ratio={ratio} className="io-shape" />
-                  ) : null;
-                })}
-              </g>
-            );
-          })}
-          {/* The sticker that comes off: decoration above the opened field. */}
-          <g aria-hidden="true">
-            {views
-              .filter((v) => v.state === 'open' && !v.neutral)
-              .flatMap((v) => v.item.maskIds)
-              .map((id) => {
-                const mask = maskOf(id);
-                return mask ? (
-                  <Shape key={id} mask={mask} ratio={ratio} className="io-peel" />
-                ) : null;
-              })}
-          </g>
-        </svg>
-        {views.map((v) =>
-          v.item.maskIds.map((id, i) => {
-            const mask = maskOf(id);
-            if (!mask) return null;
-            const b = bounds(mask);
-            const box: CSSProperties = {
-              left: pct(b.x),
-              top: pct(b.y),
-              width: pct(b.w),
-              height: pct(b.h),
-            };
-            const answer = (mask.answer ?? '').trim();
-            const hint = (mask.hint ?? '').trim();
-            const text = v.state === 'open' ? answer : v.target ? hint || '?' : '';
-            const font = fitFont(text, b.w * size.width, b.h * size.height);
-            return (
-              <div key={id} aria-hidden="true">
-                {text !== '' && (
-                  <span
-                    className={
-                      v.state === 'hidden'
-                        ? 'io-label io-label--ask'
-                        : `io-label${v.failed ? ' io-label--failed' : v.neutral ? '' : ' io-label--answer'}`
-                    }
-                    style={{ ...box, ...(font === undefined ? {} : { fontSize: font }) }}
-                  >
-                    <span>{text}</span>
-                  </span>
-                )}
-                {v.failed && (
-                  <span className="io-badge io-badge--failed" style={box} data-testid="io-mark">
-                    <span>
-                      <Icon name="x" size={12} />
-                    </span>
-                  </span>
-                )}
-                {i === 0 && v.previous && v.state === 'hidden' && (
-                  <span className="io-badge io-badge--previous" style={box}>
-                    <span />
-                  </span>
-                )}
-              </div>
-            );
-          }),
-        )}
-      </div>
-      {bubble()}
-      <div className="io-tools">
+  const largeLabel = t(
+    large
+      ? 'cardTypes.image-occlusion.review.closeLarge'
+      : 'cardTypes.image-occlusion.review.openLarge',
+  );
+
+  const nextLabel = t('cardTypes.image-occlusion.review.next');
+  const tools = (
+    <div className="io-tools">
+      {explore && (
+        <button
+          type="button"
+          className={
+            large ? 'ka-btn ka-btn--glass io-next' : 'ka-btn ka-btn--glass ka-btn--icon io-next'
+          }
+          {...(large ? {} : { 'aria-label': nextLabel, title: nextLabel })}
+          disabled={next === undefined}
+          onClick={openNext}
+        >
+          <Icon name="down" size={20} />
+          {large && nextLabel}
+        </button>
+      )}
+      <span className="io-tools__end">
         {zoomed && (
           <button
             type="button"
@@ -319,26 +290,173 @@ export function IoPicture({
             <Icon name="zoomOut" size={20} />
           </button>
         )}
-        {(large || !zoomed) && (
-          <button
-            type="button"
-            className="ka-btn ka-btn--glass ka-btn--icon"
-            onClick={() => onLarge(!large)}
-            aria-label={t(
-              large
-                ? 'cardTypes.image-occlusion.review.closeLarge'
-                : 'cardTypes.image-occlusion.review.openLarge',
-            )}
-            title={t(
-              large
-                ? 'cardTypes.image-occlusion.review.closeLarge'
-                : 'cardTypes.image-occlusion.review.openLarge',
-            )}
-          >
-            <Icon name={large ? 'x' : 'maximize'} size={20} />
-          </button>
-        )}
+        <button
+          type="button"
+          className="ka-btn ka-btn--glass ka-btn--icon"
+          onClick={() => onLarge(!large)}
+          aria-label={largeLabel}
+          title={largeLabel}
+        >
+          <Icon name={large ? 'x' : 'maximize'} size={20} />
+        </button>
+      </span>
+    </div>
+  );
+
+  return (
+    <div className={large ? 'io-picture io-picture--large' : 'io-picture'}>
+      {!large && (
+        <div className="io-head">
+          {header}
+          {tools}
+        </div>
+      )}
+      <div
+        ref={frameRef}
+        className="io-frame"
+        style={{ '--io-ratio': ratio } as CSSProperties}
+        data-ready={ready}
+        {...handlers}
+        onClick={onFrameClick}
+        data-testid="io-frame"
+      >
+        <div
+          className={gliding ? 'io-stage io-stage--glide' : 'io-stage'}
+          style={stageStyle}
+          data-testid="io-stage"
+        >
+          <img src={url} alt={t('cardTypes.image-occlusion.review.imageAlt')} draggable={false} />
+          <svg className="io-svg" viewBox={`0 0 ${ratio} 1`} preserveAspectRatio="none">
+            {views.map((v) => {
+              const first = maskOf(v.item.maskIds[0] ?? '');
+              const style = {
+                '--io-fill': looks.get(first?.id ?? '')?.color,
+                '--io-opacity': first?.opacity ?? fields.style?.opacity,
+              } as CSSProperties;
+              return (
+                <g
+                  key={v.item.id}
+                  role="button"
+                  tabIndex={0}
+                  data-field={v.item.id}
+                  aria-label={nameOf(v)}
+                  className={classOf(v)}
+                  style={style}
+                  onClick={(e) => {
+                    const id = (e.target as Element).getAttribute('data-mask');
+                    activate(v, id ?? v.item.maskIds[0] ?? '');
+                  }}
+                  onKeyDown={onKey(v)}
+                >
+                  {v.item.maskIds.map((id) => {
+                    const mask = maskOf(id);
+                    return mask ? (
+                      <Shape
+                        key={id}
+                        mask={mask}
+                        ratio={ratio}
+                        className="io-shape"
+                        sharp={looks.get(id)?.color !== undefined}
+                      />
+                    ) : null;
+                  })}
+                </g>
+              );
+            })}
+            {/* Ring of the asked place, above its neighbours. */}
+            <g aria-hidden="true">
+              {views
+                .filter((v) => v.target && v.state === 'hidden')
+                .flatMap((v) => v.item.maskIds)
+                .map((id) => {
+                  const mask = maskOf(id);
+                  return mask ? (
+                    <Shape
+                      key={id}
+                      mask={mask}
+                      ratio={ratio}
+                      className="io-ring"
+                      sharp={looks.get(id)?.color !== undefined}
+                    />
+                  ) : null;
+                })}
+            </g>
+            {/* The sticker that comes off: decoration above the opened field. */}
+            <g aria-hidden="true">
+              {views
+                .filter((v) => v.state === 'open' && !v.neutral)
+                .flatMap((v) => v.item.maskIds)
+                .map((id) => {
+                  const mask = maskOf(id);
+                  return mask ? (
+                    <g key={id} style={{ '--io-fill': looks.get(id)?.color } as CSSProperties}>
+                      <Shape
+                        mask={mask}
+                        ratio={ratio}
+                        className="io-peel"
+                        sharp={looks.get(id)?.color !== undefined}
+                      />
+                    </g>
+                  ) : null;
+                })}
+            </g>
+          </svg>
+          {views.map((v) =>
+            v.item.maskIds.map((id, i) => {
+              const mask = maskOf(id);
+              if (!mask) return null;
+              const b = bounds(mask);
+              const box: CSSProperties = {
+                left: pct(b.x),
+                top: pct(b.y),
+                width: pct(b.w),
+                height: pct(b.h),
+              };
+              const answer = (mask.answer ?? '').trim();
+              const hint = (mask.hint ?? '').trim();
+              // The writing in the picture is the better answer than a copy of it on top.
+              const written = looks.get(id)?.writing ?? false;
+              const text = v.state === 'open' ? (written ? '' : answer) : v.target ? hint : '';
+              const font = fitFont(text, b.w * size.width, b.h * size.height);
+              return (
+                <div key={id} aria-hidden="true">
+                  {text !== '' && (
+                    <span
+                      className={
+                        v.state === 'hidden'
+                          ? 'io-label io-label--ask'
+                          : `io-label${v.failed ? ' io-label--failed' : v.neutral ? '' : ' io-label--answer'}`
+                      }
+                      style={{ ...box, ...(font === undefined ? {} : { fontSize: font }) }}
+                    >
+                      <span>{text}</span>
+                    </span>
+                  )}
+                  {i === 0 && v.target && v.state === 'hidden' && (
+                    <span className="io-badge io-badge--ask" style={box}>
+                      <span>{t('cardTypes.image-occlusion.review.askMark')}</span>
+                    </span>
+                  )}
+                  {v.failed && (
+                    <span className="io-badge io-badge--failed" style={box} data-testid="io-mark">
+                      <span>
+                        <Icon name="x" size={12} />
+                      </span>
+                    </span>
+                  )}
+                  {i === 0 && v.previous && v.state === 'hidden' && (
+                    <span className="io-badge io-badge--previous" style={box}>
+                      <span />
+                    </span>
+                  )}
+                </div>
+              );
+            }),
+          )}
+        </div>
+        {bubble()}
       </div>
+      {large && tools}
     </div>
   );
 }

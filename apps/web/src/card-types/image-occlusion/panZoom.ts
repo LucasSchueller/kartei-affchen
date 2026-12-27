@@ -72,12 +72,36 @@ export function panBy(
   return clampTransform({ ...t, x: t.x + dx, y: t.y + dy }, frame, content);
 }
 
-/**
- * Zoom a full-screen picture starts with: a picture that leaves much of the screen empty (wide
- * diagram, upright phone) starts larger, any other one starts whole.
- */
-export function startScale(frame: FrameSize, content: FrameSize): number {
-  if (content.width <= 0 || content.height <= 0) return 1;
-  const cover = Math.max(frame.width / content.width, frame.height / content.height);
-  return cover > 1.6 ? Math.min(cover, 2) : 1;
+/** Share of the frame a part takes when it is brought closer; the rest shows where it belongs. */
+const FOCUS_SHARE = 0.5;
+/** Wide enough to read on any screen; more would only hide the surroundings. */
+const FOCUS_MAX_WIDTH = 300;
+const FOCUS_MAX_SCALE = 4;
+
+/** View with a part of the picture (relative box) in the middle, never smaller than whole. */
+export function focusTransform(
+  box: { x: number; y: number; w: number; h: number },
+  frame: FrameSize,
+  content: FrameSize,
+): PanZoom {
+  const width = box.w * content.width;
+  const height = box.h * content.height;
+  if (!(width > 0 && height > 0)) return clampTransform(IDENTITY, frame, content);
+  const scale = Math.max(
+    1,
+    Math.min(
+      FOCUS_MAX_SCALE,
+      Math.min(frame.width * FOCUS_SHARE, FOCUS_MAX_WIDTH) / width,
+      (frame.height * FOCUS_SHARE) / height,
+    ),
+  );
+  return clampTransform(
+    {
+      scale,
+      x: frame.width / 2 - (box.x + box.w / 2) * content.width * scale,
+      y: frame.height / 2 - (box.y + box.h / 2) * content.height * scale,
+    },
+    frame,
+    content,
+  );
 }

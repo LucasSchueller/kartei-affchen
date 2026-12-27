@@ -14,6 +14,7 @@ import { AnswerPanel } from '../shared/AnswerPanel';
 import type { ReviewProps } from '../types';
 import './io.css';
 import { IoPicture, type FieldView } from './IoPicture';
+import { useLooks } from './looks';
 
 /** Review view of image occlusion: the picture with stickers, or a list when it is missing. */
 export function IoReview({
@@ -126,6 +127,7 @@ export function IoReview({
     );
 
   const url = fields.image.mediaId ? resolveMedia(fields.image.mediaId) : undefined;
+  const { ready, looks } = useLooks(fields, url);
   const ratio =
     fields.image.width > 0 && fields.image.height > 0
       ? fields.image.width / fields.image.height
@@ -162,10 +164,13 @@ export function IoReview({
       views={views}
       url={url}
       ratio={ratio}
+      looks={looks}
+      ready={ready}
       nameOf={nameOf}
       onActivate={activate}
       spotlight={asked ? null : spotlight}
       onSpotlight={setSpotlight}
+      header={large ? null : header}
       large={large}
       onLarge={setLarge}
     />
@@ -173,7 +178,6 @@ export function IoReview({
 
   return (
     <div className="io-review flex flex-col gap-3" data-testid="io-review">
-      {header}
       {/* The place on the card stays taken while the picture fills the screen. */}
       <div className="io-bleed" inert={large}>
         {picture(false)}
