@@ -253,10 +253,7 @@ describe('image occlusion definition', () => {
     expect(def.faces(fields, { key: 'all', ordinal: 1 }).front).toBe(
       `${header}\n\n![](media:${MEDIA})`,
     );
-    expect(collectMediaIds(def as never, fields)).toEqual([
-      MEDIA,
-      '0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2c',
-    ]);
+    expect(collectMediaIds(def, fields)).toEqual([MEDIA, '0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2c']);
   });
 
   it('validate: image, at least one mask, range, polygon', () => {
