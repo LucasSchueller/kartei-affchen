@@ -940,7 +940,7 @@
     },
     "recommended": "{{option}} (empfohlen)",
     "more": "Weitere Einstellungen",
-    "deckSettingsHint": "Änderungen werden sofort gespeichert und gelten auch für Unterstapel ohne eigene Werte."
+    "deckSettingsHint": "Änderungen werden sofort gespeichert und gelten auch für Unterstapel ohne eigene Vorlage."
   },
   "nav": {
     "label": "Hauptnavigation",
@@ -1294,7 +1294,8 @@
       "clearFailed": "Das konnte nicht gespeichert werden. Bitte noch einmal versuchen."
     },
     "more": "Weitere Angaben",
-    "moreSummary": "Seitenversatz und Lizenz"
+    "moreSummary": "Seitenversatz und Lizenz",
+    "moreValue": "{{field}} {{value}}"
   },
   "glossary": {
     "title": "Glossar",

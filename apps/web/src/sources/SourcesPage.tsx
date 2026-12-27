@@ -117,7 +117,16 @@ function SourceForm({ initial, others, onSubmit, onCancel }: FormProps) {
         <Disclosure
           icon="sliders"
           title={t('sources.more')}
-          summary={t('sources.moreSummary')}
+          summary={
+            MORE_FIELDS.filter((f) => values[f.name] !== '')
+              .map((f) =>
+                t('sources.moreValue', {
+                  field: t(`sources.fields.${f.name}`),
+                  value: values[f.name],
+                }),
+              )
+              .join(' · ') || t('sources.moreSummary')
+          }
           openFor={MORE_FIELDS.some((f) => f.name in errors) && errors}
         >
           <SourceFields fields={MORE_FIELDS} values={values} errors={errors} onChange={setValues} />

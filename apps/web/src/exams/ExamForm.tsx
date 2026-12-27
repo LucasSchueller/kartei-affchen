@@ -56,9 +56,11 @@ export function ExamForm({
     String(Math.round((initial?.targetRetention ?? 0.9) * 100)),
   );
   const [shortTerm, setShortTerm] = useState(initial?.shortTerm ?? false);
+  const [attempts, setAttempts] = useState(0);
   const [invalid, setInvalid] = useState<'name' | 'date' | 'scope' | 'retention' | null>(null);
 
   function submit() {
+    setAttempts((n) => n + 1);
     const retention = Number(percent.replace(',', '.'));
     if (name.trim() === '') return setInvalid('name');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setInvalid('date');
@@ -150,8 +152,9 @@ export function ExamForm({
           summary={[
             ...(shortTerm ? [t('exams.form.shortTerm')] : []),
             t('exams.form.moreSummary', { percent }),
+            ...splitTags(tags),
           ].join(' · ')}
-          openFor={invalid === 'retention'}
+          openFor={invalid === 'retention' && attempts}
         >
           <div className="flex flex-col gap-4">
             <label className="flex cursor-pointer items-center justify-between gap-4">
