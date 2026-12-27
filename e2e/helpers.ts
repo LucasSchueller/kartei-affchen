@@ -27,12 +27,33 @@ export async function createDeck(page: Page, name: string): Promise<string> {
 export async function openNewNote(page: Page, deckId: string, typeLabel: string): Promise<void> {
   await page.goto(`/decks/${deckId}`);
   await page.getByRole('link', { name: 'Neue Karte' }).click();
-  await page.getByRole('radio', { name: typeLabel }).click();
+  await page.getByRole('button', { name: /^Kartentyp/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Kartentyp' })
+    .getByRole('button', { name: typeLabel, exact: true })
+    .click();
 }
 
-/** Opens one of the closed rows ("Belege", "Verknüpfungen", …) in the editor of a note. */
+const moreSheet = (page: Page) => page.getByRole('dialog', { name: 'Mehr zu dieser Karte' });
+
+/** Opens "Mehr" in the editor of a note; ends the writing first if a text is still active. */
+export async function openMore(page: Page): Promise<void> {
+  const done = page.getByRole('toolbar').getByRole('button', { name: 'Fertig' });
+  if (await done.isVisible()) await done.click();
+  await page.getByRole('button', { name: /^Mehr\b(?!f)/ }).click();
+  await expect(moreSheet(page)).toBeVisible();
+}
+
+/** Back from "Mehr" to the card. */
+export async function closeMore(page: Page): Promise<void> {
+  await moreSheet(page).getByRole('button', { name: 'Fertig' }).click();
+  await expect(moreSheet(page)).toHaveCount(0);
+}
+
+/** Opens one of the closed rows ("Belege", "Verknüpfungen", …) behind "Mehr". */
 export async function openDetails(page: Page, title: string): Promise<void> {
-  await page.locator('summary').filter({ hasText: title }).click();
+  if (!(await moreSheet(page).isVisible())) await openMore(page);
+  await moreSheet(page).locator('summary').filter({ hasText: title }).click();
 }
 
 /** Opens the editor of a note from the card list of its deck. */
@@ -64,9 +85,72 @@ export async function makeImage(page: Page, width = 800, height = 600): Promise<
   return Buffer.from(dataUrl.split(',')[1]!, 'base64');
 }
 
+/** A small made-up flow chart: a pill, two hexagons, a box and a list, joined by lines. */
+export async function makePath(page: Page): Promise<Buffer> {
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 600;
+    canvas.height = 800;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 600, 800);
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 2;
+    ctx.font = '20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const line = (...p: [number, number][]) => {
+      ctx.beginPath();
+      p.forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.stroke();
+    };
+    const box = (color: string, text: string, y: number, outline: () => void) => {
+      ctx.beginPath();
+      outline();
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#111111';
+      ctx.fillText(text, 180, y);
+    };
+    const hexagon = (y: number) => () => {
+      for (const [dx, dy] of [
+        [-110, 0],
+        [-80, -35],
+        [80, -35],
+        [110, 0],
+        [80, 35],
+        [-80, 35],
+      ] as const) {
+        ctx.lineTo(180 + dx, y + dy);
+      }
+    };
+    line([180, 135], [180, 185]);
+    line([180, 255], [180, 325]);
+    line([180, 395], [180, 465]);
+    box('#ffe04a', 'Welke Blätter', 100, () => ctx.roundRect(80, 65, 200, 70, 35));
+    box('#ffe04a', 'Erde trocken?', 220, hexagon(220));
+    box('#ffe04a', 'Topf zu klein?', 360, hexagon(360));
+    box('#4aa8e8', 'Umtopfen', 500, () => ctx.rect(80, 465, 200, 70));
+    ctx.beginPath();
+    ctx.rect(350, 560, 200, 150);
+    ctx.fillStyle = '#d0d0d0';
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#111111';
+    ctx.textAlign = 'left';
+    ['Zeichen', 'gelbe Ränder', 'weiche Stiele', 'Geruch'].forEach((text, i) =>
+      ctx.fillText(text, 365, 585 + i * 33),
+    );
+    return canvas.toDataURL('image/png');
+  });
+  return Buffer.from(dataUrl.split(',')[1]!, 'base64');
+}
+
 /** Uploads a canvas-made picture into the image input of the open editor. */
-export async function uploadImage(page: Page): Promise<void> {
-  const buffer = await makeImage(page);
+export async function uploadImage(page: Page, picture?: Buffer): Promise<void> {
+  const buffer = picture ?? (await makeImage(page));
   await page
     .getByTestId('image-file-input')
     .first()

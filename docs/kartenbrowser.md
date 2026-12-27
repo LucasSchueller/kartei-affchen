@@ -20,6 +20,8 @@ Alle Begriffe müssen zutreffen. Groß- und Kleinschreibung ist egal. Umsetzung:
 | `ist:neu`, `lernen`, `wiederholung` | Lernstand |
 | `ist:ausgesetzt`, `zurückgestellt`, `problemkarte`, `prüfen`, `markiert` | ausgesetzt, zurückgestellt, mindestens 8-mal vergessen, „zu prüfen“, selbst markiert (auch Anki-Fähnchen) |
 
+Durchsucht wird, was lesbar ist. Ein Kartentyp nennt seine Texte mit `searchTexts` (Bildverdeckung: Überschrift, Antworten, Hinweise), sonst zählt jeder Text in den Feldern. Zeilenumbrüche und Fettschrift trennen keine Wortfolge. Steht das gesuchte Wort nicht im Titel, zeigt die Trefferliste darunter die Fundstelle (`findSnippet`).
+
 Fehlerhafte Begriffe werden gemeldet und nicht zum Filtern benutzt. Suchtext und Filter stehen in der URL (`q`, `stapel`, `typ`, `ebene`, `status`).
 
 ## Sammelaktionen

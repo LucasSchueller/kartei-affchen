@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import {
@@ -9,11 +9,13 @@ import {
   Line,
   Rect,
   Stage,
+  Text,
   Transformer,
 } from 'react-konva';
 import { useTranslation } from 'react-i18next';
 import {
   polygonBounds,
+  subItemIdOf,
   type Box,
   type IoEditorState,
   type IoFields,
@@ -22,10 +24,11 @@ import {
 import { Icon } from '@kartei/ui';
 import { logger } from '../../../errors/logger';
 import { IDENTITY, MAX_SCALE, panBy, zoomAt, type PanZoom } from '../panZoom';
-import { groupColor, polygonTap, toRelative } from './geometry';
+import { groupColor, KEY_BOX, nudgeBox, polygonTap, toRelative } from './geometry';
 
 const FILL = '#f59e0b';
 const STROKE = '#b45309';
+const NUMBER_DONE = '#1560BD';
 const DEFAULT_OPACITY = 0.6;
 /** Share of the window height the canvas may take (keeps the toolbar reachable on a tablet). */
 const MAX_HEIGHT_SHARE = 0.7;
@@ -33,6 +36,16 @@ const MIN_DRAW = 0.01;
 const ZOOM_STEP = 1.5;
 /** Radius of the polygon point handles in screen px. */
 const HANDLE_RADIUS = 9;
+/** Fields smaller than this (screen px) get only small corner handles. */
+const SMALL_FIELD = 56;
+const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+/** Radius of the numbers of the tool `order` in screen px. */
+const NUMBER_RADIUS = 13;
+
+interface Point {
+  x: number;
+  y: number;
+}
 
 export interface IoCanvasProps {
   imageUrl: string | undefined;
@@ -45,10 +58,18 @@ export interface IoCanvasProps {
   /** Taps toggle the selection instead of replacing it (touch devices have no Shift key). */
   multi: boolean;
   defaultColor: string | undefined;
+  /** Colour of the box in the picture a field lies on, if it has no colour of its own. */
+  foundColors?: ReadonlyMap<string, string>;
+  /** Tool `order`: position of each field (sub-item id), and which were tapped already. */
+  order?: { numbers: ReadonlyMap<string, number>; placed: readonly string[] };
   defaultOpacity: number | undefined;
   /** Accessible name of the drawing area. */
   label: string;
   onDraw: (shape: 'rect' | 'ellipse', box: Box) => void;
+  /** A tap on a place without a field (relative point). */
+  onTap: (point: Point) => void;
+  /** Tool `order`: a field was tapped. */
+  onPlace: (subItemId: string) => void;
   onSelect: (ids: string[], additive: boolean) => void;
   onTransform: (id: string, box: Box, points?: Array<[number, number]>) => void;
   onPolygonPoint: (point: [number, number]) => void;
@@ -89,14 +110,10 @@ function useAvailableWidth(ref: RefObject<HTMLDivElement | null>): number {
   return width;
 }
 
-interface Point {
-  x: number;
-  y: number;
-}
-
 /** Drawing surface (Konva). Only `IoEditor.tsx` and `editor/` may import Konva (ESLint). */
 export function IoCanvas(props: IoCanvasProps) {
   const { t } = useTranslation();
+  const helpId = useId();
   const { image, masks, selected, tool, draftPoints } = props;
   const wrapper = useRef<HTMLDivElement>(null);
   const available = useAvailableWidth(wrapper);
@@ -114,6 +131,8 @@ export function IoCanvas(props: IoCanvasProps) {
   const viewRef = useRef(view);
   viewRef.current = view;
   const pointers = useRef(new Map<number, Point>());
+  /** Where a press on a free place began; a second finger or a drag makes it no tap. */
+  const press = useRef<Point | null>(null);
   const pinch = useRef<{ distance: number; mid: Point } | null>(null);
 
   const ratio = image.width > 0 && image.height > 0 ? image.width / image.height : 1;
@@ -200,6 +219,7 @@ export function IoCanvas(props: IoCanvasProps) {
         mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
       };
       setDraft(null);
+      press.current = null;
     }
   };
 
@@ -237,17 +257,14 @@ export function IoCanvas(props: IoCanvasProps) {
     if (pointers.current.size > 1) return;
     const p = relative();
     if (!p) return;
+    const free = e.target === e.target.getStage() || e.target.name() === 'background';
+    press.current = (drawing || tool === 'select') && free ? p : null;
     if (drawing) {
       setDraft({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
     } else if (tool === 'polygon') {
       const outcome = polygonTap(draftPoints, p, viewRef.current, sizeRef.current);
       if (outcome === 'add') props.onPolygonPoint([p.x, p.y]);
       else if (outcome === 'close') props.onPolygonClose();
-    } else if (
-      tool === 'select' &&
-      (e.target === e.target.getStage() || e.target.name() === 'background')
-    ) {
-      props.onSelect([], false);
     }
   };
   const onMove = (): void => {
@@ -258,6 +275,19 @@ export function IoCanvas(props: IoCanvasProps) {
     else if (tool === 'polygon' && draftPoints.length > 0) setHover(p);
   };
   const onUp = (): void => {
+    const pressed = press.current;
+    press.current = null;
+    const p = relative();
+    if (
+      pressed &&
+      p &&
+      Math.abs(p.x - pressed.x) < MIN_DRAW &&
+      Math.abs(p.y - pressed.y) < MIN_DRAW
+    ) {
+      setDraft(null);
+      props.onTap(p);
+      return;
+    }
     if (!draft) return;
     const box = {
       x: Math.min(draft.x0, draft.x1),
@@ -301,13 +331,50 @@ export function IoCanvas(props: IoCanvasProps) {
     [draft, width, height],
   );
 
+  /**
+   * Drawing without a pointer: Enter adds a field (or gives the chosen one its
+   * place in the order), arrows move or resize, Page keys choose.
+   */
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.altKey || e.metaKey || draftPoints.length > 0) return;
+    const current = masks.findIndex((m) => m.id === selected[selected.length - 1]);
+    if (e.key === 'Enter') {
+      if (e.repeat) return;
+      if (tool !== 'order') props.onDraw(tool === 'ellipse' ? 'ellipse' : 'rect', KEY_BOX);
+      else if (masks[current]) props.onPlace(subItemIdOf(masks[current]));
+    } else if (e.key === 'PageDown' || e.key === 'PageUp') {
+      if (masks.length === 0) return;
+      const by = e.key === 'PageDown' ? 1 : -1;
+      const start = current === -1 && by === -1 ? 0 : current;
+      props.onSelect([masks[(start + by + masks.length) % masks.length]!.id], false);
+    } else if (tool === 'order') {
+      return;
+    } else {
+      const moved = masks
+        .filter((m) => selected.includes(m.id))
+        .map((m) => ({
+          id: m.id,
+          box: nudgeBox({ x: m.x, y: m.y, w: m.w, h: m.h }, e.key, {
+            resize: e.shiftKey,
+            fine: e.ctrlKey,
+          }),
+        }));
+      if (moved.every((m) => !m.box)) return;
+      for (const m of moved) if (m.box) props.onTransform(m.id, m.box);
+    }
+    e.preventDefault();
+  };
+  const percent = (n: number): number => Math.round(n * 100);
+  const chosen = selected.length === 1 ? masks.findIndex((m) => m.id === selected[0]) : -1;
+  const chosenMask = masks[chosen];
+
   const common = (m: Mask) => ({
-    fill: m.color ?? props.defaultColor ?? FILL,
+    fill: m.color ?? props.defaultColor ?? props.foundColors?.get(m.id) ?? FILL,
     opacity: m.opacity ?? props.defaultOpacity ?? DEFAULT_OPACITY,
     stroke: m.group ? groupColor(m.group) : STROKE,
     strokeWidth: m.group ? 4 : 2,
     strokeScaleEnabled: false,
-    listening: tool === 'select',
+    listening: tool === 'select' || tool === 'order',
     draggable: tool === 'select',
     ref: (node: Konva.Node | null) => {
       if (node) nodes.current.set(m.id, node);
@@ -316,15 +383,24 @@ export function IoCanvas(props: IoCanvasProps) {
     onPointerDown: (e: KonvaEventObject<PointerEvent>) => {
       if (pointers.current.size > 1) return;
       e.cancelBubble = true;
+      if (tool === 'order') {
+        props.onPlace(subItemIdOf(m));
+        return;
+      }
       props.onSelect([m.id], props.multi || e.evt.shiftKey);
     },
     onDragEnd: (e: KonvaEventObject<DragEvent>) => commit(m, e.target),
     onTransformEnd: (e: KonvaEventObject<Event>) => commit(m, e.target),
   });
 
+  // Around a small box eight large handles would hide what is being edited.
+  const smallSelection = masks.some(
+    (m) =>
+      selected.includes(m.id) && Math.min(m.w * width, m.h * height) * view.scale < SMALL_FIELD,
+  );
   const handleRadius = HANDLE_RADIUS / view.scale;
   const stageDraft = draftPoints.map(([px, py]) => [px * width, py * height] as const);
-  const cursor = tool === 'pan' ? 'grab' : tool === 'select' ? 'default' : 'crosshair';
+  const cursor = tool === 'pan' ? 'grab' : tool === 'select' ? 'pointer' : 'crosshair';
 
   const zoomButton = (
     key: 'in' | 'out' | 'reset',
@@ -337,7 +413,7 @@ export function IoCanvas(props: IoCanvasProps) {
       aria-label={t(`cardTypes.image-occlusion.zoom.${key}`)}
       title={t(`cardTypes.image-occlusion.zoom.${key}`)}
       disabled={disabled}
-      className="ka-btn ka-btn--icon ka-btn--secondary"
+      className="ka-row-tool"
       onClick={onClick}
     >
       <Icon name={icon} size={24} />
@@ -346,11 +422,14 @@ export function IoCanvas(props: IoCanvasProps) {
   const centre = { x: width / 2, y: height / 2 };
 
   return (
-    <div className="relative w-full">
+    <div className="w-full">
       <div
         ref={wrapper}
-        role="img"
+        role="application"
+        tabIndex={0}
         aria-label={props.label}
+        aria-describedby={helpId}
+        onKeyDown={onKeyDown}
         data-testid="io-canvas"
         data-zoom={view.scale.toFixed(2)}
         className="w-full overflow-hidden"
@@ -489,12 +568,54 @@ export function IoCanvas(props: IoCanvasProps) {
                     />
                   ))
                 : null}
+              {tool === 'order'
+                ? masks.map((m) => {
+                    const id = subItemIdOf(m);
+                    const n = props.order?.numbers.get(id);
+                    if (n === undefined) return null;
+                    const done = props.order?.placed.includes(id) ?? false;
+                    // thin fields (lines of a box) get smaller numbers, so they stay apart
+                    const radius =
+                      Math.min(NUMBER_RADIUS, Math.max(5, (m.h * height * view.scale) / 2)) /
+                      view.scale;
+                    const x = (m.x + m.w / 2) * width;
+                    const y = (m.y + m.h / 2) * height;
+                    return (
+                      <Fragment key={m.id}>
+                        <Circle
+                          x={x}
+                          y={y}
+                          radius={radius}
+                          fill={done ? NUMBER_DONE : '#fff'}
+                          stroke={NUMBER_DONE}
+                          strokeWidth={2}
+                          strokeScaleEnabled={false}
+                          listening={false}
+                        />
+                        <Text
+                          x={x - radius}
+                          y={y - radius}
+                          width={radius * 2}
+                          height={radius * 2}
+                          align="center"
+                          verticalAlign="middle"
+                          fontSize={radius * 1.05}
+                          fontStyle="bold"
+                          fill={done ? '#fff' : NUMBER_DONE}
+                          text={String(n)}
+                          listening={false}
+                        />
+                      </Fragment>
+                    );
+                  })
+                : null}
               <Transformer
                 ref={transformer}
                 rotateEnabled={false}
                 flipEnabled={false}
                 keepRatio={false}
-                anchorSize={16}
+                anchorSize={smallSelection ? 10 : 16}
+                {...(smallSelection ? { enabledAnchors: CORNERS, padding: 4 } : {})}
                 ignoreStroke
                 boundBoxFunc={(oldBox, newBox) =>
                   newBox.width < 8 || newBox.height < 8 ? oldBox : newBox
@@ -507,7 +628,7 @@ export function IoCanvas(props: IoCanvasProps) {
       <div
         role="group"
         aria-label={t('cardTypes.image-occlusion.zoom.label')}
-        className="absolute right-2 top-2 flex gap-1"
+        className="mt-1 flex justify-end gap-1"
       >
         {zoomButton(
           'in',
@@ -523,6 +644,21 @@ export function IoCanvas(props: IoCanvasProps) {
         )}
         {zoomButton('reset', 'maximize', () => applyView(IDENTITY), view.scale === 1)}
       </div>
+      <p id={helpId} className="ka-keyboard-only mt-1 text-sm text-secondary">
+        {t('cardTypes.image-occlusion.keys')}
+      </p>
+      <p role="status" className="sr-only">
+        {chosenMask
+          ? t('cardTypes.image-occlusion.position', {
+              n: chosen + 1,
+              total: masks.length,
+              x: percent(chosenMask.x),
+              y: percent(chosenMask.y),
+              w: percent(chosenMask.w),
+              h: percent(chosenMask.h),
+            })
+          : ''}
+      </p>
     </div>
   );
 }

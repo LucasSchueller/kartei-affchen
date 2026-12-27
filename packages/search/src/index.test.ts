@@ -1,7 +1,7 @@
 import { LEECH_LAPSES, MARKED_FLAG, REVIEW_NEEDED_FLAG, type Card, type Note } from '@kartei/core';
 import { initialSchedule } from '@kartei/scheduler';
 import { describe, expect, it } from 'vitest';
-import { matchCard, parseQuery, searchText, type SearchContext } from './index.js';
+import { findSnippet, matchCard, parseQuery, searchText, type SearchContext } from './index.js';
 
 const stamps = {
   createdAt: '2026-12-01T00:00:00.000Z',
@@ -79,6 +79,48 @@ describe('free text', () => {
   it('does not find media ids', () => {
     const n = note({ fields: { front: '![x](media:0190aaaa-0000-7000-8000-000000000abc)' } });
     expect(matches('abc', card(), n)).toBe(false);
+  });
+});
+
+describe('texts of a picture', () => {
+  const n = note({
+    type: 'image-occlusion',
+    fields: { mode: 'explore', masks: [{ id: 'abcdef', shape: 'rect', answer: 'Boden\nfeucht?' }] },
+  });
+  const texts = [
+    '# **Welke** Blätter',
+    '- Boden\n- feucht?',
+    'Der alte Topf ohne Loch, das Wasser steht unten',
+  ];
+
+  it('looks only through the texts the card type names', () => {
+    expect(searchText(n, texts)).toContain('boden feucht?');
+    expect(searchText(n, texts)).not.toMatch(/rect|explore|abcdef/);
+  });
+
+  it('finds a phrase across a line break and across bold text', () => {
+    expect(searchText(n, texts)).toContain('welke blätter');
+  });
+
+  it('shows the place that was found, unless the title has it', () => {
+    const find = (q: string, title = 'Welke Blätter') =>
+      findSnippet(parseQuery(q), n, title, texts);
+    expect(find('FEUCHT')).toEqual({ before: 'Boden ', match: 'feucht', after: '?' });
+    expect(find('welke wasser')).toEqual({
+      before: '…alte Topf ohne Loch, das ',
+      match: 'Wasser',
+      after: ' steht unten',
+    });
+    expect(find('welke')).toBeUndefined();
+    expect(find('-wasser')).toBeUndefined();
+    expect(find('ebene:kern')).toBeUndefined();
+  });
+
+  it('shortens long texts at a space', () => {
+    const long = `Anfang ${'wort '.repeat(40)}`.trim();
+    const hit = findSnippet(parseQuery('anfang'), n, '', [long]);
+    expect(hit?.after).toMatch(/ wort…$/);
+    expect((hit?.after ?? '').length).toBeLessThanOrEqual(82);
   });
 });
 

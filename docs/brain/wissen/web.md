@@ -15,3 +15,6 @@
 * Der Test `no-hardcoded-text` schlägt in `.tsx` auch bei Generics und `>` in Konstanten an. Logik gehört in `.ts`.
 * Ein Kartentyp mit eigener Ansicht zeigt Text kurz bevor die Sitzung als aufgedeckt gilt. Browsertests warten auf die Bewertungstaste, bevor sie eine Ziffer drücken.
 * `useEffect(() => el.scrollIntoView())` stürzt in neueren Chromium-Versionen beim Abbau ab: Der Aufruf liefert ein Promise, das React für die Aufräumfunktion hält. Immer geschweifte Klammern setzen. jsdom zeigt den Fehler nicht, nur der Browsertest.
+* `useBlocker` von TanStack Router fragt bei `createMemoryHistory` nur vor Links und `navigate`, nicht vor `history.back()`. Die Zurück-Taste prüft deshalb ein Browsertest.
+* Ein Bild kann lange nach der Auswahl fertig werden. Rückrufe solcher Werkzeuge lesen Text und Änderungsfunktion über eine Ref, sonst überschreiben sie Felder, die inzwischen geändert wurden (`CardText`).
+* Ob ein Text der Karte noch aktiv ist, entscheidet `useWriting` nach dem Klick und nicht beim Drücken: Beim Beenden ändert die Karte ihre Höhe, und der gemeinte Knopf läge sonst nicht mehr unter dem Finger.

@@ -27,6 +27,8 @@ vi.mock('./editor/IoCanvas', () => ({
     ) => void;
     onSelect: (ids: string[], additive: boolean) => void;
     onTransform: (id: string, box: { x: number; y: number; w: number; h: number }) => void;
+    onTap: (point: { x: number; y: number }) => void;
+    onPlace: (subItemId: string) => void;
     onPolygonPoint: (point: [number, number]) => void;
     onPolygonClose: () => void;
   }) => (
@@ -63,6 +65,15 @@ vi.mock('./editor/IoCanvas', () => ({
       >
         pick two
       </button>
+      <button type="button" onClick={() => p.onTap({ x: 0.2, y: 0.15 })}>
+        tap box
+      </button>
+      <button type="button" onClick={() => p.onTap({ x: 0.95, y: 0.95 })}>
+        tap paper
+      </button>
+      <button type="button" onClick={() => p.onPlace(p.masks.at(-1)?.id ?? '')}>
+        place last
+      </button>
       <button type="button" onClick={() => p.onPolygonPoint([Math.random() * 0.5, 0.3])}>
         tap point
       </button>
@@ -78,6 +89,13 @@ vi.mock('./editor/IoCanvas', () => ({
     </div>
   ),
 }));
+
+// The picture is examined on a canvas, which jsdom lacks: a page with three boxes stands in.
+vi.mock('./looks', async (original) => {
+  const boxes = [0.7, 0.1, 0.4].map((y) => ({ shape: 'rect', x: 0.1, y, w: 0.2, h: 0.1 }));
+  const picture = { pixels: { data: new Uint8ClampedArray(400), width: 10, height: 10 }, boxes };
+  return { ...(await original<typeof import('./looks')>()), usePicture: () => picture };
+});
 
 vi.mock('../../media/ImageInput', () => ({
   ImageInput: ({ onImage }: { onImage: (media: Media) => void }) => (
@@ -239,6 +257,49 @@ describe('image occlusion editor', () => {
       target: { value: '#00ff00' },
     });
     expect(last().style?.color).toBe('#00ff00');
+  });
+
+  it('turns a tapped box into a field and covers the rest along the path', async () => {
+    const { user, last } = await setup({
+      image: { mediaId: 'old', width: 100, height: 100 },
+      mode: 'explore',
+      masks: [],
+    });
+    await user.click(await screen.findByRole('button', { name: 'tap box' }));
+    expect(last().masks).toHaveLength(1);
+    expect(last().masks[0]).toMatchObject({ shape: 'rect', x: 0.1, y: 0.1, w: 0.2, h: 0.1 });
+    await user.type(screen.getByLabelText('Antwort'), 'Erde trocken?');
+    expect(last().masks[0]?.answer).toBe('Erde trocken?');
+
+    // A second tap picks the field instead of adding one; a tap on the paper lets go of it.
+    await user.click(screen.getByRole('button', { name: 'tap box' }));
+    expect(last().masks).toHaveLength(1);
+    expect(screen.getByLabelText('Antwort')).toHaveValue('Erde trocken?');
+    await user.click(screen.getByRole('button', { name: 'tap paper' }));
+    expect(screen.queryByLabelText('Antwort')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Die übrigen 2 Kästen verdecken' }));
+    expect(last().masks.map((m) => m.y)).toEqual([0.1, 0.4, 0.7]);
+    expect(screen.queryByRole('button', { name: /Kästen verdecken/ })).not.toBeInTheDocument();
+    expect(() => ioFieldsSchema.parse(last())).not.toThrow();
+  });
+
+  it('changes the order by tapping the fields one after the other', async () => {
+    const { user, last } = await setup({
+      image: { mediaId: 'old', width: 100, height: 100 },
+      mode: 'explore',
+      masks: [
+        { id: 'a', shape: 'rect', x: 0.1, y: 0.1, w: 0.2, h: 0.1 },
+        { id: 'b', shape: 'rect', x: 0.1, y: 0.4, w: 0.2, h: 0.1 },
+      ],
+    });
+    const order = await screen.findByRole('button', { name: 'Reihenfolge ändern' });
+    await user.click(order);
+    expect(order).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'place last' }));
+    expect(last().masks.map((m) => m.id)).toEqual(['b', 'a']);
+    await user.click(order);
+    expect(screen.getByTestId('tool')).toHaveTextContent('select');
   });
 
   it('previews the card like in study and keeps the editor state', async () => {

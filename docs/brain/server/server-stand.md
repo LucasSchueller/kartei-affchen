@@ -37,5 +37,6 @@ Bekannt aus `eingang/000-infrastruktur-uebergabe.md` und `eingang/003-antwort-er
 | Proxy (016) | seit 2026-12-20 zusätzlich `proxy_buffering off` und `proxy_send_timeout 300s`, die übrigen Punkte aus 012 passten |
 | Google-Anmeldung (016) | nicht eingerichtet, der OAuth-Client von Lucas fehlt (013) |
 | Konnektor (018) | `/mcp`, `/oauth/*` und `/.well-known/oauth-*` gehen ungefiltert an die App, `Authorization` und `WWW-Authenticate` bleiben erhalten, keine Drosselung am Proxy. Keine eigene Sicherung vor `0005_konnektor` nötig. Prüfung von außen folgt nach dem Update |
-| Datenschutzerklärung (019) | Claude-Text aus 019 ist vorbereitet und kommt direkt nach dem Update auf 0.5.0. Abschnitte 2 bis 4 sind seit dem Sync falsch, Korrektur in 021 |
+| Stand 2026-12-28 (023) | `kartei-app` läuft mit `0.5.0+6e32168`, Migration `0005_konnektor` ohne Fehler, Konnektor von außen geprüft |
+| Datenschutzerklärung (023) | Claude-Text aus 019 ist live, Stand 28.12.2026. Abschnitte 2 bis 4 sind seit dem Sync falsch, Korrektur in 024 |
 | Google-Anmeldung (2026-12-27) | live aus, `/api/auth/meta` meldet `google: false` |

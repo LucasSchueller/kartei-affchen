@@ -4,6 +4,7 @@ import { Icon } from '@kartei/ui';
 import { failureText } from '../account/errors';
 import { formatDate } from '../account/format';
 import { useAccount } from '../account/useAccount';
+import { HeaderBack } from '../HeaderBack';
 import { usePageTitle } from '../pageTitle';
 import type { ProposalSummary } from './api';
 import { useProposals } from './useProposals';
@@ -18,13 +19,7 @@ export function ProposalsPage() {
   const decided = (proposals ?? []).filter((p) => p.status !== 'open');
   return (
     <section className="flex flex-col gap-5">
-      <Link
-        to="/decks"
-        className="ka-link inline-flex min-h-11 items-center gap-1 self-start no-underline"
-      >
-        <Icon name="left" size={16} />
-        {t('common.back')}
-      </Link>
+      <HeaderBack to="/decks" label={t('common.back')} />
       <div className="flex flex-col gap-2">
         <h2 className="text-2xl font-semibold">{t('connector.proposals.title')}</h2>
         <p className="text-secondary">{t('connector.proposals.intro')}</p>

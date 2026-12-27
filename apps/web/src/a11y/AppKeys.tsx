@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { activatesItself, inOpenMenu, isTyping, step } from './keys';
+import { openSearch } from '../browser/openSearch';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { shortcutsStore } from './shortcutsStore';
 
@@ -110,9 +111,7 @@ export function AppKeys({ studying }: { studying: boolean }) {
         chordAt.current = Date.now();
       } else if (key === '/') {
         e.preventDefault();
-        void navigate({ to: '/karten' }).then(() =>
-          document.querySelector<HTMLElement>('main input[type="search"]')?.focus(),
-        );
+        openSearch(navigate, window.location.pathname);
       } else if (/^[a-z]$/.test(key)) {
         const target = shortcutTarget(key);
         if (!target) return;

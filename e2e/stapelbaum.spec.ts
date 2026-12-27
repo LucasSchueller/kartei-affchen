@@ -47,6 +47,26 @@ test('create decks, nest them and keep the tree after a reload (offline-first)',
   await expect(rows.nth(2)).toContainText('Pharmakologie');
   await expect(rows.nth(2)).toHaveAttribute('data-depth', '1');
 
+  // Collapsed sub-decks stay hidden after a reload; a deck dropped inside goes behind them.
+  await page.getByRole('button', { name: 'Unterstapel von Anatomie' }).click();
+  await expect(rows).toHaveCount(1);
+  await page.reload();
+  await expect(rows).toHaveCount(1);
+  await createDeck(page, 'Zelle');
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+  const handle = page.getByRole('button', { name: 'Zelle verschieben' });
+  await handle.scrollIntoViewIfNeeded();
+  const box = (await handle.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y, { steps: 6 });
+  await expect(rows.nth(1)).toHaveAttribute('data-depth', '1');
+  await page.mouse.up();
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(3)).toContainText('Zelle');
+  await expect(rows.nth(3)).toHaveAttribute('data-depth', '1');
+
   expect(errors).toEqual([]);
 });
 

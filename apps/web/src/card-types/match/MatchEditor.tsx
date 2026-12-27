@@ -1,12 +1,11 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { MatchFields, MatchPair } from '@kartei/card-types';
 import { newId } from '@kartei/core';
-import { MarkdownField } from '../free-text/shared';
-import { Issues, RowList } from '../shared/RowList';
+import { RowList } from '../shared/RowList';
 import type { EditorProps } from '../types';
-import './match.css';
+import { CardText } from '../writing/CardText';
 
 const base = 'cardTypes.match';
 
@@ -17,17 +16,9 @@ export function MatchEditor({ fields, onChange, issues }: EditorProps<MatchField
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const inputs = () => [
-    ...(box.current?.querySelectorAll<HTMLTextAreaElement>('[data-pair-field]') ?? []),
+    ...(box.current?.querySelectorAll<HTMLTextAreaElement>('[data-testid="editor-row"] textarea') ??
+      []),
   ];
-
-  // Browsers without `field-sizing` need the height set by hand.
-  useLayoutEffect(() => {
-    if (window.CSS?.supports?.('field-sizing', 'content')) return;
-    for (const input of inputs()) {
-      input.style.height = 'auto';
-      input.style.height = `${input.scrollHeight + 2}px`;
-    }
-  }, [fields.pairs]);
 
   // Enter goes on to the next field, so a list of pairs can be typed in one go. Shift and Enter
   // still breaks the line.
@@ -44,13 +35,14 @@ export function MatchEditor({ fields, onChange, issues }: EditorProps<MatchField
   }
 
   return (
-    <div ref={box} className="flex flex-col gap-4">
-      <MarkdownField
-        name="prompt"
-        i18nBase={base}
+    <div ref={box} className="ka-write-faces">
+      <CardText
+        label={t(`${base}.prompt`)}
         value={fields.prompt}
         onValue={(prompt) => onChange({ ...fields, prompt })}
         issues={issues}
+        path="prompt"
+        look="question"
       />
       <RowList
         rows={fields.pairs}
@@ -61,24 +53,19 @@ export function MatchEditor({ fields, onChange, issues }: EditorProps<MatchField
         path="pairs"
       >
         {(pair, index, patch) => (
-          <div className="grid gap-2 sm:grid-cols-[2fr_3fr]">
+          <div className="ka-write-pair">
             {(['left', 'right'] as const).map((side) => (
-              <div key={side} className="flex min-w-0 flex-col gap-1">
-                <textarea
-                  rows={1}
-                  value={pair[side]}
-                  data-pair-field=""
-                  aria-label={t(`${base}.${side}Text`, { n: index + 1 })}
-                  placeholder={t(`${base}.${side}Placeholder`)}
-                  aria-invalid={
-                    issues.some((i) => i.path === `pairs.${index}.${side}`) || undefined
-                  }
-                  onChange={(e) => patch({ [side]: e.target.value })}
-                  onKeyDown={onKeyDown}
-                  className={`ka-input ka-match-input ${side === 'left' ? 'font-semibold' : ''}`}
-                />
-                <Issues issues={issues} path={`pairs.${index}.${side}`} />
-              </div>
+              <CardText
+                key={side}
+                label={t(`${base}.${side}Text`, { n: index + 1 })}
+                placeholder={t(`${base}.${side}Placeholder`)}
+                value={pair[side]}
+                onValue={(value) => patch({ [side]: value })}
+                issues={issues}
+                path={`pairs.${index}.${side}`}
+                look={side === 'left' ? 'strong' : 'answer'}
+                onKeyDown={onKeyDown}
+              />
             ))}
           </div>
         )}

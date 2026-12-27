@@ -34,6 +34,8 @@ Die schwebende Tab-Leiste (`TabBar`) sitzt in der App-Shell (`apps/web/src/route
 
 Einstellungen: siehe Abschnitt „Einstellungen“. Die Stapelseite zeigt oben eine Begrüßung mit Äffchen und die Zahl der heute fälligen Karten. Stapelzeilen sind kompakt (Farbfläche, Name, „x fällig · y neu“, Lernen). Im Bearbeitungsmodus („Bearbeiten“ im Kopf) hat jede Zeile nur den Ziehgriff und „…“. Dahinter klappt `DeckOptions` in der Karte auf, mit Symbol und Text je Zeile: Name, Farbe und Symbol, Lerneinstellungen, Unterstapel, Verschieben, Archivieren und zuletzt Löschen. Es ist immer nur ein Stapel aufgeklappt.
 
+Stapel mit Unterstapeln haben in beiden Modi einen Pfeil, der die Unterstapel ein- und ausklappt. Anfangs ist alles ausgeklappt. Die Wahl liegt nur lokal (`localStorage`, `kartei.collapsedDecks`, Logik in `apps/web/src/decks/collapsed.ts`). Die Zahlen eines Stapels enthalten seine Unterstapel immer, auch eingeklappt. Wer einen Stapel in einen eingeklappten verschiebt dort einen Unterstapel anlegt oder aus dem Archiv holt, klappt ihn damit aus.
+
 Icons kommen aus `lucide-react` (ISC-Lizenz, tree-shakeable), gekapselt in der Komponente `Icon` in `packages/ui` (Namen wie `stacks`, `edit`, `trash`; Aufrufer importieren Lucide nie direkt). Einheitlich Strichstärke 2, abgerundet, Größen 16, 24 oder 32. Icons sind rein dekorativ (`aria-hidden`), der Knopf trägt den zugänglichen Namen. Nie Zeichen wie ✎ oder 🗑.
 
 Entscheidung (ADR-Stil): Die zuerst selbst gezeichneten Icons wirkten uneinheitlich. Lucide liefert ein durchgängiges, modernes Set bei kleinem Bundle (nur genutzte Icons). Folge: eine zusätzliche Abhängigkeit in `packages/ui`; der Wrapper hält die Aufrufer stabil, ein späterer Wechsel betrifft nur eine Datei.
@@ -60,6 +62,7 @@ Die Lösung sieht bei jedem Kartentyp gleich aus: Grün, immer mit Wort oder Hä
 
 * Ein eigener Lösungstext steht in `AnswerPanel` (`card-types/shared/AnswerPanel.tsx`, Stil `ka-answer`): grüner Rahmen, Kopfzeile mit Häkchen und „Antwort“, „Musterlösung“ oder „Richtige Reihenfolge“. Der Text steht auf der festen Fläche, damit farbige Markierungen lesbar bleiben. Die Vorschau einer verknüpften Karte benutzt dasselbe Feld.
 * Einzelne Lösungen in einer Zeile (Tabelle, Merkwort) tragen `ka-solution`, aufgedeckte Lücken `cloze-revealed`, aufgedeckte Bildfelder `io-field--answer`. Bei „Eins raten“ steht die Antwort zusätzlich unter dem Bild.
+* Bildverdeckung: Verdeckte Felder sind Sticker ohne Rand, die einen Kasten des Bildes in Form und Farbe genau ausfüllen, denn die Farbe hat dort oft eine Bedeutung. Zustände stehen deshalb nie nur in der Farbe: gefragt ist ein Ring mit „?“, nicht gewusst ein Kreuz, beim letzten Mal nicht gewusst ein Punkt.
 * Zuordnen verbindet zwei feste Spalten mit Linien in den Farben `pair.1` bis `pair.6` (Kontrast mindestens 4,5:1 zur Fläche). Beim Zuordnen und beim Prüfen ändert nichts seinen Platz, darum steht die Lösung unter den Linien.
 * Ein Lückentext wird nach dem Aufdecken nicht noch einmal darunter wiederholt, die Antwort steht in der Lücke.
 * Was die lernende Person selbst geschrieben oder gesagt hat, steht ruhig davor (`ka-own-answer`). Nicht gewählte falsche Optionen treten zurück.
@@ -70,7 +73,7 @@ Die Lösung sieht bei jedem Kartentyp gleich aus: Grün, immer mit Wort oder Hä
 Alles ist ohne Maus erreichbar. `?` öffnet überall die Übersicht (`a11y/ShortcutsDialog.tsx`), sie steht auch in den Einstellungen. Ein neues Kürzel gehört dort hinein.
 
 * **Beim Lernen** (`study/StudyPage.tsx`, `study/cardKeys.ts`): Leertaste oder Enter deckt auf, Ziffern bewerten, Pfeil links und rechts wählen eine Bewertung und Enter bestätigt, Pfeil hoch und runter gehen durch die Teile der Karte (Optionen, Zeilen, Lücken, Bildfelder, Textfeld). `Z` nimmt zurück, `E` bearbeitet, `M` markiert, `S` setzt aus, `B` stellt zurück. Strg+Enter deckt auch aus dem Textfeld auf, Esc verlässt es. Eine gehaltene Taste läuft nie zur nächsten Karte weiter.
-* **Überall sonst** (`a11y/AppKeys.tsx`): `G` und dann `S`, `P`, `T` oder `E` wechselt den Bereich, `/` öffnet die Kartensuche. Seiten machen über Attribute mit, nicht über eigene Listener: `data-nav-item` (Eintrag einer Liste, Pfeil hoch und runter), `data-shortcut="l"` (Element für eine Taste, zuerst in der fokussierten Zeile, sonst nur wenn es genau eines gibt) und `data-enter` (Hauptaktion, wenn nichts fokussiert ist).
+* **Überall sonst** (`a11y/AppKeys.tsx`): `G` und dann `S`, `P`, `T` oder `E` wechselt den Bereich, `/` öffnet die Kartensuche, auf einer Stapelseite zuerst nur für diesen Stapel. Seiten machen über Attribute mit, nicht über eigene Listener: `data-nav-item` (Eintrag einer Liste, Pfeil hoch und runter), `data-shortcut="l"` (Element für eine Taste, zuerst in der fokussierten Zeile, sonst nur wenn es genau eines gibt) und `data-enter` (Hauptaktion, wenn nichts fokussiert ist).
 * Auf Seiten mit offenem Formular, beim Import und in der Probeklausur wechseln Einzeltasten nie die Seite (`mayLeave`), sonst ginge Ungespeichertes verloren.
 * Einzeltasten hören am `window`, prüfen `isTyping` (`a11y/keys.ts`) und ruhen, solange ein `ModalScrim` offen ist.
 * Der Fokusring gilt für alles Fokussierbare (`styles.css`). Tastenkappen (`ka-key`) und Hinweise (`ka-keyboard-only`) erscheinen nur mit Maus oder Trackpad und ab 640 px Breite.
@@ -130,6 +133,12 @@ Die Liste zeigt jeden registrierten Kartentyp, die Unterseite (`/einstellungen/k
 * Neue Felder brauchen `presets.field.<key>.hint` oder je Option `presets.optionHint.<key>.<option>`. Der Text sagt, was beim Lernen passiert, ohne Fachwörter wie FSRS.
 * In der Oberfläche heißt ein Preset „Vorlage“ oder „Lernvorlage“. Code und Datenmodell bleiben bei `preset`.
 
+## Kopf einer Seite
+
+* Der Rückweg ist auf jeder Unterseite ein Pfeil in einer Zeile mit „Kartei-Äffchen“. Seiten setzen ihn mit `HeaderBack`, der Name des Ziels steht im `aria-label` und als Hinweis beim Darüberfahren. Am Ende der Zeile steht die Lupe (`browser/SearchButton.tsx`). Sie fehlt beim Lernen, Ansehen und Bearbeiten, in der Probeklausur und in der Suche selbst.
+* Auf der Stapelseite öffnet das Stapelsymbol den Dialog für Name, Farbe und Symbol, ein kleiner Stift zeigt das an. Sortieren ist ein Symbol neben den Reitern.
+* Symbole ohne Text haben immer `aria-label` und `title`.
+
 ## Kartenliste eines Stapels
 
 * Die ganze Zeile öffnet die Ansicht der Karte (`ka-open-row`), nichts wird beim Darüberfahren unterstrichen. Rechts stehen Lernen und „…“, dahinter klappen Bearbeiten, Verschieben und Löschen auf (`decks/NoteOptions.tsx`).
@@ -150,9 +159,13 @@ Modale Dialoge liegen in `ModalScrim` (`apps/web/src/a11y/ModalScrim.tsx`): abge
 
 ## Karten-Editor
 
-Unter jedem Textfeld steht eine Werkzeugleiste (`ka-toolbar` mit `ka-tool`): Symbol mit kurzer Beschriftung darunter, der volle Name steht im `aria-label`. Neue Kartentypen bekommen sie über `MarkdownField` oder `MarkdownImageInput`. Die Vorschau am Feld erscheint nur bei formatiertem Text oder Bildern, sonst würde sie das Feld wiederholen. „Vorschau“ in der festen Leiste unten zeigt die ganze Karte wie beim Lernen, auch ungespeichert. Tags und Ebene, Zusatzinfo, Belege und Verknüpfungen sind zugeklappte Zeilen unter „Weitere Angaben“. Nach dem Speichern geht es dorthin zurück, wo der Editor geöffnet wurde.
+Der Editor sieht aus wie die Karte beim Lernen (ADR 0036). Oben stehen nur Schließen, Kartentyp und „Speichern“, unten eine ruhige Zeile „Mehr“.
 
-Der Knopf „Markieren“ (`HighlightTool`) öffnet die sieben Markierungsfarben. Er färbt die Auswahl, ändert eine vorhandene Markierung oder entfernt sie. Farben stehen als `mark.*` in `tokens.ts`, der Kontrast zur Schrift ist mindestens 7:1 (Test in `packages/ui`).
+* **Texte** kommen aus `CardText` (`card-types/writing/`): in Ruhe der fertige Text, beim Schreiben der Quelltext mit blassen Zeichen. Größen `question`, `answer`, `strong` und `small`, `plain` für Texte ohne Formatierung. Kein Rahmen, keine sichtbare Beschriftung, der Name steht als Platzhalter im leeren Feld und im `aria-label`.
+* **Werkzeuge** erscheinen erst beim Schreiben, an der Stelle von „Mehr“. Sie sind nur Symbole, der volle Name steht im `aria-label` und als Hinweis beim Darüberfahren. Auf dem Handy bleiben sie über der Bildschirmtastatur. Mit der Tastatur führt Alt+F10 vom Text zu ihnen und Esc zurück, Strg+B macht fett.
+* **Zeilen** (Antworten, Schritte, Paare, Merkmale) kommen aus `RowList`. Verschieben und Löschen zeigt nur die Zeile, an der gerade gearbeitet wird.
+* **„Mehr“** öffnet ein Blatt (`a11y/Sheet.tsx`, auf dem Handy von unten): zuerst die Optionen des Kartentyps (`EditorOptions`), dann Tags und Ebene, Zusatzinfo, Belege und Verknüpfungen als zugeklappte Zeilen, zuletzt Kartenzahl und Vorschau. Die Zeile „Mehr“ nennt, was eingetragen ist.
+* Nach dem Speichern geht es dorthin zurück, wo der Editor geöffnet wurde. Vorher fragt jeder andere Weg nach, wenn etwas ungespeichert ist (`LeaveQuestion`).
 
 ## Schrift und Lizenz
 

@@ -43,7 +43,7 @@ function FreeTextReviewInner({
 
   return (
     <div className="flex flex-col gap-4" data-testid="free-text-card">
-      <section aria-label={t('study.front')} className="text-[26px] leading-snug font-semibold">
+      <section aria-label={t('study.front')} className="text-[1.625rem] leading-snug font-semibold">
         <Markdown source={fields.prompt} resolveMedia={resolveMedia} />
       </section>
       {!revealed ? (

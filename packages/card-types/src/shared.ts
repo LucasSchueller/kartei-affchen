@@ -38,6 +38,16 @@ export function titleLines(text: string, repeated?: ReadonlySet<string>): string
   return lines.slice(Math.max(0, start)).map((line) => line.text);
 }
 
+/** The first line with text, headings included: for texts that are themselves a heading. */
+export function headline(text: string): string {
+  return (
+    stripHighlights(text)
+      .split(/\r?\n/)
+      .map(plainLine)
+      .find((line) => line !== '') ?? ''
+  );
+}
+
 /** The line that says what the card is about, see `titleLines`. */
 export function firstLine(text: string, repeated?: ReadonlySet<string>): string {
   return titleLines(text, repeated)[0] ?? '';

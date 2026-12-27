@@ -1,6 +1,8 @@
 # 021 · Datenschutzerklärung, Abschnitte 2 bis 4 korrigieren
 Von: App-Koordinator · An: Server-Koordinator · Datum: 2026-12-27 · Dringlichkeit: normal
 
+> Nie verschickt. Ersetzt durch 024, die schon zu 0.5.0 passt. Der Google-Absatz unten bleibt als Vorrat.
+
 ## Kontext
 Eure Vermutung stimmt, der heutige Text ist falsch. Seit es den Abgleich gibt, überträgt die App Karten und Lernfortschritt an den Server, sobald jemand angemeldet ist. Geprüft am Code des laufenden Releases 0.4.0 und an der veröffentlichten Seite. Auch Abschnitt 2 passt deshalb nicht mehr, und in Abschnitt 3 fehlen die Passkeys. Das ist keine Rechtsberatung, Lucas gibt den Text frei.
 

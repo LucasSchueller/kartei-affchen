@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, createDeck, openNewNote, openDetails } from './helpers.js';
+import { collectErrors, createDeck, openNewNote, openDetails, closeMore } from './helpers.js';
 
 /** Creates a basic note through the editor; optionally links it to a note found by search. */
 async function addNote(
@@ -20,6 +20,7 @@ async function addNote(
     await editor.getByRole('button', { name: `${link.pick} auswählen` }).click();
     await editor.getByLabel('Art').selectOption({ label: link.kind });
     await editor.getByRole('button', { name: 'Verknüpfung hinzufügen' }).click();
+    await closeMore(page);
   }
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByTestId('note-list')).toContainText(front);
@@ -123,6 +124,7 @@ test('the deck page lists the notes that link to the deck', async ({ page }) => 
   await editor.getByLabel('Ziel').selectOption({ label: 'Stapel' });
   await editor.getByRole('combobox', { name: /^Stapel/ }).selectOption({ label: 'Ziel' });
   await editor.getByRole('button', { name: 'Verknüpfung hinzufügen' }).click();
+  await closeMore(page);
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByTestId('note-list')).toContainText('Verweis');
 

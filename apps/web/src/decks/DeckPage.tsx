@@ -1,3 +1,4 @@
+import { HeaderBack } from '../HeaderBack';
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +24,8 @@ import { cardTypeRegistry } from '../card-types/registry';
 import { deckPaths } from '../browser/rows';
 import { moveNotes } from '../browser/actions';
 import { MoveNoteDialog } from './MoveNoteDialog';
+import { DeckEditor, type DeckEditorValue } from './DeckEditor';
+import { deckPatch } from './deckPatch';
 import { DeckToday } from './DeckToday';
 import { NoteList, type NoteItem } from './NoteList';
 import { useStore } from '../store/StoreProvider';
@@ -42,6 +45,17 @@ export function summaryOf(note: Note, repeated?: ReadonlySet<string>): string | 
   if (!def) return undefined;
   try {
     return def.summary(parseFields(def, note.fields, note.typeVersion), repeated);
+  } catch {
+    return undefined;
+  }
+}
+
+/** What a search looks through, if the card type says so (see `searchTexts`). */
+export function searchTextsOf(note: Note): string[] | undefined {
+  const def = cardTypeRegistry.get(note.type);
+  if (!def?.searchTexts) return undefined;
+  try {
+    return def.searchTexts(parseFields(def, note.fields, note.typeVersion));
   } catch {
     return undefined;
   }
@@ -103,6 +117,8 @@ export function DeckPage() {
   const { tab } = useSearch({ from: '/decks/$deckId' });
   const [sorting, setSorting] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const edit = useAction('decks');
   const [withChildren, setWithChildren] = useState(true);
   const [deleting, setDeleting] = useState<Note | null>(null);
   const { error, run } = useAction('decks');
@@ -154,6 +170,12 @@ export function DeckPage() {
   );
   const count = counts.status === 'ready' ? counts.value.today : undefined;
   const marked = counts.status === 'ready' ? counts.value.marked : 0;
+
+  /** The editor stays open until the deck is stored, so a failure never costs the input. */
+  async function saveDeck(value: DeckEditorValue) {
+    const done = await edit.runOnce(() => store.decks.update(deckId, deckPatch(data?.deck, value)));
+    if (done) setEditing(false);
+  }
 
   async function confirmDelete() {
     const note = deleting;
@@ -212,20 +234,32 @@ export function DeckPage() {
 
   return (
     <section className="flex flex-col gap-5">
-      <Link to="/decks" className="ka-link">
-        {t('common.back')}
-      </Link>
+      <HeaderBack to="/decks" label={t('common.back')} />
       {data && !data.deck && <p>{t('deck.notFound')}</p>}
       {data?.deck && (
         <>
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className={`ka-deck-dot flex size-12 items-center justify-center ${data.deck.color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
-              style={data.deck.color ? deckStyleVars(data.deck.color) : undefined}
+          <div className="flex items-start gap-4">
+            <button
+              type="button"
+              aria-label={t('deck.editNamed', { name: data.deck.name })}
+              title={t('deck.editTitle')}
+              onClick={() => {
+                edit.clear();
+                setEditing(true);
+              }}
+              className="ka-deck-edit ka-focusable"
             >
-              <DeckIcon value={data.deck.icon} />
-            </span>
+              <span
+                aria-hidden="true"
+                className={`ka-deck-dot flex size-12 items-center justify-center ${data.deck.color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
+                style={data.deck.color ? deckStyleVars(data.deck.color) : undefined}
+              >
+                <DeckIcon value={data.deck.icon} />
+              </span>
+              <span className="ka-deck-edit__pen">
+                <Icon name="edit" size={16} />
+              </span>
+            </button>
             <div className="flex min-w-0 flex-1 flex-col">
               <h2 className="text-2xl font-semibold break-words">{data.deck.name}</h2>
               {count && (
@@ -233,11 +267,11 @@ export function DeckPage() {
                   {t('note.cardCount', { count: count.total })}
                 </p>
               )}
+              {count && count.total !== 0 && !data.archived && (
+                <DeckToday deckId={deckId} count={count} />
+              )}
             </div>
           </div>
-          {count && count.total !== 0 && !data.archived && (
-            <DeckToday deckId={deckId} count={count} />
-          )}
           <div className="flex flex-wrap gap-2">
             {canStudy && (
               <Link
@@ -283,22 +317,37 @@ export function DeckPage() {
               {t('mark.study', { count: marked })}
             </Link>
           )}
-          <nav aria-label={t('deck.tabs')} className="ka-tabs">
-            {/* Links, so the back button and a reload keep the view. */}
-            {TABS.map((item) => (
-              <Link
-                key={item.label}
-                to="/decks/$deckId"
-                params={{ deckId }}
-                search={item.tab ? { tab: item.tab } : {}}
-                activeOptions={{ exact: true, includeSearch: true }}
-                replace
-                className="ka-tab"
+          <div className="flex items-center gap-2">
+            <nav aria-label={t('deck.tabs')} className="ka-tabs min-w-0 flex-1">
+              {/* Links, so the back button and a reload keep the view. */}
+              {TABS.map((item) => (
+                <Link
+                  key={item.label}
+                  to="/decks/$deckId"
+                  params={{ deckId }}
+                  search={item.tab ? { tab: item.tab } : {}}
+                  activeOptions={{ exact: true, includeSearch: true }}
+                  replace
+                  className="ka-tab"
+                >
+                  {t(item.label)}
+                </Link>
+              ))}
+            </nav>
+            {tab !== 'einstellungen' && items.length !== 0 && (
+              <button
+                type="button"
+                aria-pressed={sorting}
+                aria-label={t(sorting ? 'note.sortDone' : 'note.sort')}
+                title={t(sorting ? 'note.sortDone' : 'note.sort')}
+                disabled={items.length === 1}
+                onClick={() => setSorting((v) => !v)}
+                className={`ka-btn ka-btn--icon ${sorting ? 'ka-btn--primary' : 'ka-btn--glass'}`}
               >
-                {t(item.label)}
-              </Link>
-            ))}
-          </nav>
+                <Icon name={sorting ? 'check' : 'sort'} />
+              </button>
+            )}
+          </div>
           {tab === 'einstellungen' ? (
             <DeckSettingsPanel deckId={deckId} />
           ) : (
@@ -328,16 +377,6 @@ export function DeckPage() {
                   <p className="text-sm text-muted">{t('note.emptyHint')}</p>
                 </div>
               )}
-              {items.length > 1 && (
-                <button
-                  type="button"
-                  aria-pressed={sorting}
-                  onClick={() => setSorting((v) => !v)}
-                  className="ka-link ka-btn-text self-end"
-                >
-                  {t(sorting ? 'note.sortDone' : 'note.sort')}
-                </button>
-              )}
               {items.length > 0 && (
                 <NoteList
                   items={items}
@@ -354,6 +393,22 @@ export function DeckPage() {
               )}
               <LinkedFrom deckId={deckId} />
             </>
+          )}
+          {editing && (
+            <ModalScrim onClose={() => setEditing(false)}>
+              <DeckEditor
+                mode="edit"
+                initial={{
+                  name: data.deck.name,
+                  color: data.deck.color,
+                  icon: data.deck.icon,
+                }}
+                busy={edit.busy}
+                notice={<ActionErrorNotice error={edit.error} lead={t('deck.error')} />}
+                onSubmit={(value) => void saveDeck(value)}
+                onCancel={() => setEditing(false)}
+              />
+            </ModalScrim>
           )}
           {sharing && (
             <ModalScrim onClose={() => setSharing(false)}>

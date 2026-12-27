@@ -154,6 +154,7 @@
     "newTitle": "Neuer Stapel",
     "newChildTitle": "Neuer Unterstapel",
     "editTitle": "Stapel bearbeiten",
+    "editNamed": "{{name}}: Name, Farbe und Symbol ändern",
     "empty": "Noch keine Stapel. Lege den ersten an.",
     "error": "Die Änderung konnte nicht gespeichert werden.",
     "name": "Name",
@@ -161,6 +162,7 @@
     "noColor": "Keine Farbe",
     "icon": "Symbol",
     "level": "Ebene {{level}}",
+    "subdecks": "Unterstapel von {{name}}",
     "drag": "{{name}} verschieben",
     "deleteTitle": "„{{name}}“ löschen?",
     "deleteBody": "Der Stapel, seine Unterstapel und alle Karten darin werden gelöscht.",
@@ -419,7 +421,8 @@
       "previewCard": "Vorschau Karte {{label}}",
       "validation": {
         "noCloze": "Der Text braucht mindestens eine Lücke, zum Beispiel {{c1::Antwort}}."
-      }
+      },
+      "start": "Markiere ein Wort und tippe auf „Lücke“."
     },
     "freeText": {
       "label": "Freitext",
@@ -463,23 +466,17 @@
     "choice": {
       "label": "Auswahl",
       "question": "Frage",
-      "preview": "Vorschau der Frage",
       "kind": "Art",
       "single": "Eine richtige Antwort",
       "multiple": "Mehrere richtige Antworten",
       "negated": "Verneinte Frage („trifft nicht zu“)",
       "shuffle": "Optionen mischen",
-      "options": "Antwortoptionen",
       "optionText": "Text der Option {{n}}",
       "optionExplanation": "Erklärung der Option {{n}}",
       "explanation": "Erklärung (erscheint nach dem Prüfen)",
-      "correct": "richtig",
-      "correctNegated": "trifft nicht zu",
+      "correct": "richtig {{n}}",
+      "correctNegated": "trifft nicht zu {{n}}",
       "pinned": "fester Platz",
-      "moveUp": "Option {{n}} nach oben",
-      "moveDown": "Option {{n}} nach unten",
-      "remove": "Option {{n}} entfernen",
-      "add": "Option hinzufügen",
       "negatedPill": "nicht",
       "hintSingle": "Wähle eine Antwort.",
       "hintMultiple": "Wähle alle zutreffenden Antworten.",
@@ -496,9 +493,18 @@
         "optionEmpty": "Der Text dieser Antwort darf nicht leer sein."
       },
       "guessHint": "Geraten? Dann zählt die Frage als nicht gewusst.",
+      "rows": {
+        "legend": "Antwortoptionen",
+        "add": "Option hinzufügen",
+        "moveUp": "Option {{n}} nach oben",
+        "moveDown": "Option {{n}} nach unten",
+        "remove": "Option {{n}} entfernen"
+      },
+      "options": "Antwortoptionen",
       "negatedNotice": "Gesucht ist, was nicht zutrifft."
     },
     "image-occlusion": {
+      "otherImage": "Anderes Bild",
       "review": {
         "fieldHidden": "Feld {{n}}, verdeckt",
         "fieldHiddenPrevious": "Feld {{n}}, verdeckt, beim letzten Mal nicht gewusst",
@@ -506,10 +512,13 @@
         "fieldFailed": "{{name}}, nicht gewusst",
         "imageMissing": "Das Bild fehlt. Die Felder lassen sich trotzdem abfragen.",
         "imageAlt": "Bild mit verdeckten Feldern",
-        "zoom": "Bildausschnitt",
-        "zoomIn": "Vergrößern",
-        "zoomOut": "Verkleinern",
-        "zoomReset": "Ganzes Bild"
+        "next": "Nächstes Feld",
+        "askMark": "?",
+        "zoomReset": "Ganzes Bild",
+        "openLarge": "Bild groß ansehen",
+        "closeLarge": "Große Ansicht schließen",
+        "large": "Bild in groß",
+        "words": "Eingetragene Antworten"
       },
       "label": "Bildverdeckung",
       "loading": "Editor wird geladen …",
@@ -528,6 +537,8 @@
       "multi": "Mehrfachauswahl",
       "group": "Felder gruppieren",
       "ungroup": "Gruppe lösen",
+      "keys": "Mit der Tastatur: Enter legt ein Feld an, Pfeiltasten verschieben es, mit Umschalt ändern sie die Größe, mit Strg in kleinen Schritten. Bild auf und Bild ab wechseln das Feld, Entf löscht es.",
+      "position": "Feld {{n}} von {{total}}: {{x}} Prozent von links, {{y}} Prozent von oben, {{w}} Prozent breit, {{h}} Prozent hoch",
       "polygonHint": "Tippe die Eckpunkte. Zum Schließen auf den ersten Punkt oder doppelt tippen, Esc bricht ab.",
       "look": "Darstellung",
       "noteStyle": "Standard für alle Felder dieser Notiz",
@@ -546,6 +557,12 @@
         "restart": "Neu starten"
       },
       "pickField": "Wähle ein Feld, um die Antwort einzutragen.",
+      "tapBox": "Tippe auf einen Kasten im Bild, um ihn zu verdecken.",
+      "coverAll": "Alle {{count}} Kästen verdecken",
+      "coverRest": "Die übrigen {{count}} Kästen verdecken",
+      "splitLines": "In {{count}} Zeilen teilen",
+      "order": "Reihenfolge ändern",
+      "orderHint": "Tippe die Felder in der Reihenfolge an, in der sie aufgedeckt werden.",
       "answer": "Antwort",
       "hint": "Hinweis",
       "mode": {
@@ -648,7 +665,9 @@
         "noLetters": "Mindestens ein Buchstabe ist nötig.",
         "letterEmpty": "Der Buchstabe darf nicht leer sein.",
         "meaningEmpty": "Die Bedeutung darf nicht leer sein."
-      }
+      },
+      "letterShort": "A",
+      "meaningShort": "Steht für …"
     },
     "match": {
       "label": "Zuordnen",
@@ -764,7 +783,6 @@
     "edit": "Bearbeiten",
     "study": "Diese Karte lernen",
     "content": "Inhalt",
-    "details": "Weitere Angaben",
     "detail": {
       "tags": "Tags und Ebene",
       "noTags": "Keine Tags",
@@ -773,7 +791,11 @@
       "sources_one": "{{count}} Beleg",
       "sources_other": "{{count}} Belege",
       "links_one": "{{count}} Verknüpfung",
-      "links_other": "{{count}} Verknüpfungen"
+      "links_other": "{{count}} Verknüpfungen",
+      "tagCount_one": "{{count}} Tag",
+      "tagCount_other": "{{count}} Tags",
+      "extraShort": "Zusatzinfo",
+      "annotationShort": "Anmerkung"
     },
     "preview": {
       "open": "Vorschau",
@@ -794,6 +816,24 @@
       "confirm": "Verschieben",
       "done": "„{{name}}“ liegt jetzt in „{{deck}}“.",
       "skipped": "Diese Karte lässt sich mit dieser App-Version nicht verschieben. Sie bleibt, wo sie ist."
+    },
+    "more": {
+      "open": "Mehr",
+      "title": "Mehr zu dieser Karte",
+      "done": "Fertig",
+      "none": "Tags, Zusatzinfo, Belege"
+    },
+    "leave": {
+      "title": "Änderungen verwerfen?",
+      "body": "Du hast etwas geändert, das noch nicht gespeichert ist.",
+      "stay": "Weiter bearbeiten",
+      "go": "Verwerfen"
+    },
+    "writing": "Werkzeuge für den Text",
+    "format": {
+      "label": "Text formatieren",
+      "bold": "Fett",
+      "list": "Liste"
     }
   },
   "presets": {
@@ -1080,6 +1120,7 @@
       "alt": "Alt",
       "ctrl": "Strg",
       "escape": "Esc",
+      "shift": "Umschalt",
       "backspace": "Rücktaste"
     },
     "study": {
@@ -1102,6 +1143,12 @@
       "unassign": "Letzte Zuordnung lösen",
       "sort": "Schritt verschieben",
       "check": "Freitext aufdecken"
+    },
+    "write": {
+      "title": "Beim Schreiben einer Karte",
+      "bold": "Markierten Text fett machen",
+      "gap": "Lücke aus der Markierung machen",
+      "tools": "Zu den Werkzeugen, Esc führt zurück"
     },
     "app": {
       "title": "Überall sonst",
@@ -2138,6 +2185,9 @@
     "pending_other": "{{count}} Änderungen warten auf den Abgleich.",
     "stuck_one": "{{count}} Änderung wird erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
     "stuck_other": "{{count}} Änderungen werden erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
+    "oversized_one": "Eine Notiz ist mit über 1 MB zu groß für den Abgleich. Sie bleibt nur auf diesem Gerät, bis du sie kürzt oder aufteilst.",
+    "oversized_other": "{{count}} Notizen sind mit über 1 MB zu groß für den Abgleich. Sie bleiben nur auf diesem Gerät, bis du sie kürzt oder aufteilst.",
+    "oversizedUntitled": "Notiz ohne Titel",
     "refused_one": "{{count}} Eintrag kann der Server nicht speichern, meist wegen eines unsichtbaren Sonderzeichens. Er bleibt auf diesem Gerät. Alles andere wird abgeglichen.",
     "refused_other": "{{count}} Einträge kann der Server nicht speichern, meist wegen unsichtbarer Sonderzeichen. Sie bleiben auf diesem Gerät. Alles andere wird abgeglichen.",
     "error": "Der letzte Abgleich ist fehlgeschlagen. Deine Daten auf diesem Gerät sind sicher.",
@@ -2568,6 +2618,12 @@
     }
   },
   "browser": {
+    "searchAll": "Karten suchen",
+    "searchDeck": "In diesem Stapel suchen",
+    "scope": {
+      "only": "Nur in „{{deck}}“",
+      "all": "Überall suchen"
+    },
     "open": "Alle Karten",
     "title": "Kartenbrowser",
     "search": "Suchen",

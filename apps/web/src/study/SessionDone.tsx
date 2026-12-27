@@ -95,7 +95,7 @@ export function SessionDone({
             className="ka-aeffchen--breathe"
           />
         )}
-        <h3 className="text-[32px] leading-tight font-semibold">
+        <h3 className="text-[2rem] leading-tight font-semibold">
           {t(studied ? 'study.doneTitle' : stopped ? 'study.stoppedTitle' : 'study.emptyTitle')}
         </h3>
         <p>

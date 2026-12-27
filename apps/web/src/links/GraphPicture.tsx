@@ -29,12 +29,12 @@ export function GraphPicture({
   onOpen: (noteId: string) => void;
 }) {
   const { t } = useTranslation();
-  const { frameRef, transform, zoomIn, zoomOut, maximize, handlers } = usePanZoom();
+  const { frameRef, transform, zoomIn, zoomOut, reset, handlers } = usePanZoom();
   const { positions, width, height } = view.layout;
   const controls = [
     { key: 'zoomIn', icon: 'plus', act: zoomIn },
     { key: 'zoomOut', icon: 'minus', act: zoomOut },
-    { key: 'fit', icon: 'maximize', act: maximize },
+    { key: 'fit', icon: 'maximize', act: reset },
   ] as const;
   const open = (node: ViewNode) => (event: KeyboardEvent) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
