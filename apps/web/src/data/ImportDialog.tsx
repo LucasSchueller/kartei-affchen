@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Deck } from '@kartei/core';
 import { logger } from '../errors/logger';
 import { ImportFailedError, type ImportClient } from '../import/client';
 import {
@@ -16,6 +17,7 @@ import { useStore } from '../store/StoreProvider';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
 import { createBackup } from './createBackup';
+import { ImportTarget, type ReplaceTarget } from './ImportTarget';
 import { ImportReportView, type CopyText } from './ImportReportView';
 
 type Step =
@@ -32,10 +34,12 @@ export interface ImportDialogProps {
   client: ImportClient;
   /** `restore`: from "Wiederherstellen", the file is expected to be a backup. */
   mode: 'import' | 'restore';
-  /** A file from another app: its analysis starts at once, without the file picker. */
-  initialFile?: File;
   /** The database holds decks: "Vorher sichern" is offered. */
   hasData: boolean;
+  /** Live decks: one of them can be replaced by the file. Without it only adding is offered. */
+  decks?: readonly Deck[];
+  /** Already chosen file (example deck, or handed over by another app): the dialog starts with its analysis. */
+  initialFile?: File;
   runExport: ExportRunner;
   shareEnv?: ShareEnv;
   copy?: CopyText;
@@ -64,8 +68,9 @@ function megabytes(bytes: number): string {
 export function ImportDialog({
   client,
   mode,
-  initialFile,
   hasData,
+  decks = [],
+  initialFile,
   runExport,
   shareEnv,
   copy,
@@ -74,7 +79,7 @@ export function ImportDialog({
 }: ImportDialogProps) {
   const { t } = useTranslation();
   const store = useStore();
-  const [state, setState] = useState<Step>({ step: 'pick' });
+  const [state, setState] = useState<Step>({ step: initialFile ? 'analysing' : 'pick' });
   const [options, setOptions] = useState<ImportOptions>(DEFAULT_IMPORT_OPTIONS);
   const abort = useRef<AbortController | null>(null);
   // closing the dialog any other way stops a running analysis or import after its block
@@ -84,27 +89,39 @@ export function ImportDialog({
     const ctl = new AbortController();
     abort.current = ctl;
     setState({ step: 'analysing' });
+    await analyseWith(file, ctl);
+  }
+
+  async function analyseWith(file: File, ctl: AbortController) {
+    // A newer analysis took over (React runs effects twice in development).
+    const outdated = () => abort.current !== ctl;
     try {
       const analysis = await client.analyse(file, { signal: ctl.signal });
+      if (outdated()) return;
       // A shared .lernpaket is a corrected version by default: the file wins (ADR 0016 section 5,
       // rule `always`, Konzept 4.12); Anki keeps local edits (`ifSourceChanged`).
       setOptions({ ...DEFAULT_IMPORT_OPTIONS, keepLocalChanges: analysis.format === 'anki' });
       setState({ step: 'analysed', file, analysis });
     } catch (e) {
+      if (outdated()) return;
       if (isAbort(e)) setState({ step: 'pick' });
       else {
         logger.error('import analysis failed', { err: e });
         setState({ step: 'error', code: toCode(e) });
       }
     } finally {
-      abort.current = null;
+      if (!outdated()) abort.current = null;
     }
   }
 
+  // Only on mount: the page opens a new dialog for every example.
   useEffect(() => {
-    if (initialFile) void analyse(initialFile);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per handed-over file
-  }, [initialFile]);
+    if (!initialFile) return;
+    const ctl = new AbortController();
+    abort.current = ctl;
+    void analyseWith(initialFile, ctl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function run(file: File) {
     const ctl = new AbortController();
@@ -222,6 +239,7 @@ export function ImportDialog({
         <AnalysisView
           analysis={state.analysis}
           mode={mode}
+          decks={decks}
           options={options}
           onOptions={setOptions}
           onStart={() => start(state.file, state.analysis)}
@@ -364,9 +382,20 @@ export function ImportDialog({
   );
 }
 
+const COUNT_KEYS = [
+  'decks',
+  'notes',
+  'cards',
+  'logs',
+  'media',
+  'sources',
+  'glossaryEntries',
+] as const;
+
 function AnalysisView({
   analysis,
   mode,
+  decks,
   options,
   onOptions,
   onStart,
@@ -374,6 +403,7 @@ function AnalysisView({
 }: {
   analysis: ImportAnalysis;
   mode: 'import' | 'restore';
+  decks: readonly Deck[];
   options: ImportOptions;
   onOptions: (o: ImportOptions) => void;
   onStart: () => void;
@@ -382,6 +412,10 @@ function AnalysisView({
   const { t } = useTranslation();
   const backup = analysis.format === 'lernpaket' && analysis.kind === 'backup';
   const { counts, space } = analysis;
+  // '' = replacing is chosen, but no deck yet
+  const [target, setTarget] = useState<ReplaceTarget | null>(null);
+  const canReplace = mode === 'import' && !backup && !!analysis.contents && decks.length > 0;
+  const replacing = canReplace && target !== null;
   const tight = space.availableBytes !== null && space.availableBytes < space.neededBytes;
   return (
     <>
@@ -393,7 +427,7 @@ function AnalysisView({
           </p>
         )}
         <ul className="flex flex-col gap-1 text-sm">
-          {(['decks', 'notes', 'cards', 'logs', 'media'] as const).map((key) => (
+          {COUNT_KEYS.filter((key) => counts[key] !== undefined).map((key) => (
             <li key={key} className="flex justify-between gap-3">
               <span>{t(`import.count.${key}`)}</span>
               <span className="tabular-nums" data-testid={`import-count-${key}`}>
@@ -418,7 +452,24 @@ function AnalysisView({
           </p>
         )}
       </div>
-      {!backup && (
+      {canReplace && analysis.contents && (
+        <ImportTarget
+          contents={analysis.contents}
+          decks={decks}
+          onChange={(next) => {
+            setTarget(next);
+            const { replaceDeckId: _deck, replaceSettings: _settings, ...rest } = options;
+            void _deck;
+            void _settings;
+            onOptions(
+              next && next.deckId !== ''
+                ? { ...rest, replaceDeckId: next.deckId, replaceSettings: next.settings }
+                : rest,
+            );
+          }}
+        />
+      )}
+      {!backup && !replacing && (
         <fieldset className="flex flex-col gap-2">
           <legend className="font-medium">{t('import.options')}</legend>
           {analysis.format === 'anki' && (
@@ -451,9 +502,14 @@ function AnalysisView({
           type="button"
           data-testid="import-start"
           className="ka-btn ka-btn--primary"
+          disabled={replacing && !target.ready}
           onClick={onStart}
         >
-          {backup ? t('import.startRestore') : t('import.start')}
+          {backup
+            ? t('import.startRestore')
+            : replacing
+              ? t('import.target.start')
+              : t('import.start')}
         </button>
       </div>
     </>

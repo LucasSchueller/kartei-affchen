@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import type { KarteiStore } from '@kartei/core';
@@ -12,6 +12,7 @@ import {
   type ImportHint,
   type ImportRunReport,
 } from '../import/protocol';
+import { incomingFile } from '../platform/incomingFile';
 import { StoreProvider } from '../store/StoreProvider';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
@@ -186,6 +187,23 @@ describe('import dialog: analysis', () => {
   });
 });
 
+describe('a file handed over by another app', () => {
+  it('starts its analysis at once, and a second file starts over with that one', async () => {
+    const client = fakeClient();
+    incomingFile.offer(new File(['a'], 'a.lernpaket'));
+    await renderPage(createMemoryStore(), { client });
+    await screen.findByTestId('import-analysis');
+    expect(client.analyse.mock.calls.at(-1)?.[0]).toMatchObject({ name: 'a.lernpaket' });
+    expect(incomingFile.get()).toBeNull();
+
+    act(() => incomingFile.offer(new File(['b'], 'b.apkg')));
+    await waitFor(() =>
+      expect(client.analyse.mock.calls.at(-1)?.[0]).toMatchObject({ name: 'b.apkg' }),
+    );
+    expect(screen.getAllByTestId('import-dialog')).toHaveLength(1);
+  });
+});
+
 describe('import dialog: errors', () => {
   it('shows a worker error code as translated text', async () => {
     const client = fakeClient({
@@ -277,6 +295,84 @@ describe('import dialog: backup first', () => {
       keepLocalChanges: false,
       fallbackGlossaryName: 'Importiert',
     });
+  });
+});
+
+describe('import dialog: replace a deck (ADR 0027)', () => {
+  it('shows what would be removed, needs a chosen deck and passes it to the run', async () => {
+    const store = createMemoryStore();
+    const deck = await store.decks.create({ parentId: null, name: 'Pharma' });
+    await store.decks.create({ parentId: null, name: 'Anderer' });
+    for (let i = 0; i < 2; i++)
+      await store.notes.create(
+        {
+          deckId: deck.id,
+          type: 'basic',
+          typeVersion: 1,
+          fields: { front: 'a', back: 'b' },
+          tags: [],
+          tier: 'kern',
+          sources: [],
+          externalId: `ext-${String(i)}`,
+        },
+        [{ ordinal: 1, key: 'fwd' }],
+      );
+    const root = '00000000-0000-4000-8000-000000000001';
+    const contents = {
+      decks: [{ ...deck, id: root, name: 'Unbekannt' }],
+      presets: [],
+      notes: [
+        { id: '00000000-0000-4000-8000-000000000002', deckId: root, externalId: 'ext-0' },
+        { id: '00000000-0000-4000-8000-000000000003', deckId: root },
+      ],
+    };
+    const client = fakeClient({ analyse: () => Promise.resolve(analysis({ contents })) });
+    await renderPage(store, { client });
+    await pick();
+    expect(await screen.findByTestId('import-target-add')).toBeChecked();
+    await userEvent.click(screen.getByTestId('import-target-replace'));
+    expect(screen.getByTestId('import-start')).toBeDisabled();
+    expect(screen.queryByTestId('import-option-keep')).toBeNull();
+    await userEvent.selectOptions(screen.getByTestId('import-replace-deck'), 'Pharma');
+    const preview = await screen.findByTestId('import-replace-preview');
+    expect(preview).toHaveTextContent('1 Notiz wird wiedererkannt');
+    expect(preview).toHaveTextContent('1 Notiz ist neu');
+    expect(preview).toHaveTextContent('1 Notiz fehlt in der Datei');
+    // the deck has another name than in the file: the user decides, the old settings are the default
+    expect(screen.getByTestId('import-replace-settings')).toHaveTextContent('hier: Name.');
+    expect(screen.getByTestId('import-settings-keep')).toBeChecked();
+    await userEvent.click(screen.getByTestId('import-settings-file'));
+    await userEvent.click(screen.getByRole('button', { name: 'Stapel überschreiben' }));
+    await userEvent.click(await screen.findByTestId('import-skip-backup'));
+    await screen.findByTestId('import-report');
+    expect(client.run.mock.calls[0]?.[1]).toMatchObject({
+      replaceDeckId: deck.id,
+      replaceSettings: 'file',
+    });
+  });
+
+  it('going back to adding drops the chosen deck', async () => {
+    const store = createMemoryStore();
+    const deck = await store.decks.create({ parentId: null, name: 'Pharma' });
+    const contents = {
+      decks: [deck],
+      presets: [],
+      notes: [{ id: '00000000-0000-4000-8000-000000000003', deckId: deck.id }],
+    };
+    const client = fakeClient({ analyse: () => Promise.resolve(analysis({ contents })) });
+    await renderPage(store, { client });
+    await pick();
+    await userEvent.click(await screen.findByTestId('import-target-replace'));
+    // the deck of the file is suggested
+    expect(screen.getByTestId('import-replace-deck')).toHaveValue(deck.id);
+    await screen.findByTestId('import-replace-preview');
+    // nothing differs, nothing to ask
+    expect(screen.queryByTestId('import-replace-settings')).toBeNull();
+    await userEvent.click(screen.getByTestId('import-target-add'));
+    await userEvent.click(screen.getByTestId('import-start'));
+    await userEvent.click(await screen.findByTestId('import-skip-backup'));
+    await screen.findByTestId('import-report');
+    expect(client.run.mock.calls[0]?.[1]).not.toHaveProperty('replaceDeckId');
   });
 });
 

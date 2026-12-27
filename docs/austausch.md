@@ -2,6 +2,17 @@
 
 Alles unter Einstellungen, „Import und Export“ (`/daten`), ohne Server. Sicherung und Wiederherstellen haben eine eigene Seite (`/einstellungen/sicherung`). Die Gründe für die Regeln stehen in ADR 0021, der Anki-Import in `anki-import.md`, das Lernpaket in ADR 0016.
 
+## Einen Stapel beim Import überschreiben
+
+„Datei importieren“, Datei wählen, dann „Einen Stapel überschreiben“ und den Stapel aussuchen. Standard bleibt „Hinzufügen“.
+
+- **Wiedererkannte Notizen** (gleiche externe ID oder ID) bekommen den Inhalt der Datei und behalten ihren Lernstand. Liegen sie in einem anderen Stapel, kommen sie von dort hierher. Waren sie gelöscht, kommen sie zurück.
+- **Notizen, die in der Datei fehlen,** werden aus dem Stapel und seinen Unterstapeln entfernt, ebenso Unterstapel, die es in der Datei nicht gibt. Alle anderen Stapel bleiben. Steht eine Notiz in der Datei, aber das Bild einer Bildkarte ist unbrauchbar, bleibt die vorhandene Fassung unverändert.
+- **Aufbau:** Hat die Datei einen obersten Stapel, wird er auf den gewählten gelegt. Hat sie mehrere, werden sie Unterstapel. Enthält die Datei den gewählten Stapel selbst und noch weitere, ersetzt sie nur diesen und fügt die weiteren wie gewohnt hinzu.
+- **Einstellungen:** Unterscheiden sich Name, Farbe, Symbol, Beschreibung oder Lerneinstellungen, fragt der Dialog, ob die bisherigen bleiben (Vorgabe) oder die neuen aus der Datei gelten. Was die Datei nicht angibt, bleibt immer. Nutzen andere Stapel dasselbe Preset, bekommt der überschriebene Stapel eine eigene Kopie, die anderen behalten ihre Lerneinstellungen.
+- **Vor dem Start** nennt der Dialog die Zahlen und bietet die Sicherung an. Wird nichts wiedererkannt, warnt er, dass der Lernstand des Stapels verloren geht.
+- Sicherungen lassen sich so nicht einspielen, sie werden immer zusammengeführt. Der CSV-Import hat diese Auswahl nicht.
+
 ## CSV importieren
 
 1. „CSV importieren“, Datei wählen. Es wird noch nichts gespeichert.
@@ -35,3 +46,12 @@ Zur Datensicherung dient weiter das Lernpaket. Nur es enthält alles.
 
 - **Export:** ZIP mit `<Stapel>/deck.json` und `<Stapel>/media/`. Entpackt ist das ein CrowdAnki-Ordner, den man in einem Git-Repository pflegen kann. Ohne Lernstand.
 - **Import:** den Ordner als ZIP packen und über „Datei importieren“ wählen. Es gelten die Regeln des Anki-Imports (`anki-import.md`). Lernstand vorhandener Karten bleibt.
+
+## Beispielstapel
+
+Liegen auf dem Server Pakete im Ordner aus `EXAMPLES_DIR`, bietet die Import-Seite sie angemeldeten Nutzern an. Ein Klick lädt die Datei und öffnet den normalen Import mit Prüfung und Vorschau. Von selbst wird nichts angelegt, neue Konten bleiben leer. Ohne Verbindung oder ohne Anmeldung fehlt das Angebot, alles andere geht wie gewohnt.
+
+- `GET /api/examples` liefert `{ "examples": [{ "file", "name", "size" }] }`.
+- `GET /api/examples/<file>` liefert das Paket. Beide antworten ohne Anmeldung mit 401, ein unbekannter Name mit 404.
+
+Zum Austauschen genügt es, die Datei zu ersetzen. Bleiben die IDs im Paket gleich, behalten Nutzer beim erneuten Import ihren Lernstand. Begründung in [ADR 0025](adr/0025-beispielstapel.md).

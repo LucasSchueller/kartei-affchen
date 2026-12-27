@@ -9,6 +9,7 @@ import type { AnkiExportRunner } from './ankiExportClient';
 import type { ShareEnv } from './backup';
 import { runExportInWorker, type ExportRunner } from './client';
 import { CsvImportDialog } from './CsvImportDialog';
+import { ExampleDecks } from './ExampleDecks';
 import { ExportDialog } from './ExportDialog';
 import { parseStoredReport } from './importReport';
 import { ImportDialog } from './ImportDialog';
@@ -35,14 +36,17 @@ export function DataPage({
 }: DataPageProps) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<Dialog>(null);
-  const offered = useSyncExternalStore(incomingFile.subscribe, incomingFile.get);
-  const [received, setReceived] = useState<File | null>(null);
+  const [example, setExample] = useState<File | null>(null);
+  // A file another app handed over; each one opens a dialog of its own.
+  const received = useSyncExternalStore(incomingFile.subscribe, incomingFile.get);
+  const [receivedCount, setReceivedCount] = useState(0);
   useEffect(() => {
-    if (!offered) return;
-    setReceived(offered);
+    if (!received) return;
+    setExample(received);
+    setReceivedCount((n) => n + 1);
     setDialog('import');
     incomingFile.clear();
-  }, [offered]);
+  }, [received]);
   // The import runs in a worker with its own connection. `onWritten` bumps `written`, so the
   // queries of this page re-run even if the change notice of Dexie does not cross contexts.
   const [written, setWritten] = useState(0);
@@ -64,8 +68,8 @@ export function DataPage({
     ...(copy ? { copy } : {}),
     onWritten: () => setWritten((n) => n + 1),
     onClose: () => {
-      setReceived(null);
       setDialog(null);
+      setExample(null);
     },
   };
 
@@ -74,21 +78,29 @@ export function DataPage({
       <SettingsCard icon="download" title={t('data.import.title')} hint={t('data.import.hint')}>
         {dialog === 'import' ? (
           <ImportDialog
-            // A new file from another app starts over; cleanup stops a running import after its block.
-            key={received ? `${received.name}-${String(received.lastModified)}` : 'pick'}
+            key={receivedCount}
             mode="import"
-            {...(received ? { initialFile: received } : {})}
+            decks={deckList}
             {...dialogProps}
+            {...(example ? { initialFile: example } : {})}
           />
         ) : (
-          <button
-            type="button"
-            data-testid="import-open"
-            className="ka-btn ka-btn--primary self-start"
-            onClick={() => setDialog('import')}
-          >
-            {t('data.import.open')}
-          </button>
+          <>
+            <button
+              type="button"
+              data-testid="import-open"
+              className="ka-btn ka-btn--primary self-start"
+              onClick={() => setDialog('import')}
+            >
+              {t('data.import.open')}
+            </button>
+            <ExampleDecks
+              onPick={(file) => {
+                setExample(file);
+                setDialog('import');
+              }}
+            />
+          </>
         )}
         {report && dialog !== 'import' && (
           <div className="flex flex-col gap-2" data-testid="import-last">

@@ -10,6 +10,7 @@ import { useLive } from '../store/useLive';
 import { EntryForm } from './EntryForm';
 import { EMPTY_ENTRY_FORM, entryMatches, entryPatch, formFromEntry } from './form';
 import { learnEntriesAsCards, type LearnAsCardsResult } from './learnAsCards';
+import { usePageTitle } from '../pageTitle';
 
 type Mode = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; entry: GlossaryEntry };
 
@@ -98,6 +99,7 @@ export function GlossaryPage() {
   const store = useStore();
   const { glossaryId } = useParams({ from: '/glossar/$glossaryId' });
   const glossary = useLive((s) => s.glossaries.get(glossaryId), [glossaryId], { critical: true });
+  usePageTitle(glossary.status === 'ready' ? glossary.value?.name : undefined);
   const entries = useLive((s) => s.glossaryEntries.listByGlossary(glossaryId), [glossaryId], {
     critical: true,
   });

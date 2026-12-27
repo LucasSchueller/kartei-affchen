@@ -248,6 +248,9 @@ importers:
       fake-indexeddb:
         specifier: ~6.2.9
         version: 6.2.9
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1(@noble/hashes@2.4.0)
@@ -458,6 +461,9 @@ importers:
       '@kartei/card-types':
         specifier: workspace:*
         version: link:../card-types
+      '@kartei/content':
+        specifier: workspace:*
+        version: link:../content
       '@kartei/core':
         specifier: workspace:*
         version: link:../core
@@ -515,6 +521,9 @@ importers:
 
   packages/search:
     dependencies:
+      '@kartei/content':
+        specifier: workspace:*
+        version: link:../content
       '@kartei/core':
         specifier: workspace:*
         version: link:../core

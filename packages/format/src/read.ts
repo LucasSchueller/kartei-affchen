@@ -603,7 +603,7 @@ export async function readLernpaket(
 
   const notes: BundleNote[] = [];
   let deletedNotes = 0;
-  let lostImageNotes = 0;
+  const lostNotes: NonNullable<ImportBundle['lostNotes']> = [];
   const noteLinks: Link[] = [];
   for (const n of content.notes) {
     if (n.deletedAt !== undefined && n.deletedAt !== null) {
@@ -626,7 +626,7 @@ export async function readLernpaket(
     const lostBefore = ctx.lostImages;
     const fields = rewrite({ ...defaults, ...n.fields }, ctx) as Record<string, unknown>;
     if (ctx.lostImages > lostBefore) {
-      lostImageNotes++;
+      lostNotes.push(defined({ id: localId('note', n.id), externalId: n.externalId }));
       continue;
     }
     const extra = rewrite(n.extra, ctx) as string | undefined;
@@ -676,7 +676,7 @@ export async function readLernpaket(
     });
   }
   count('deletedNotes', deletedNotes);
-  count('notesWithoutImage', lostImageNotes);
+  count('notesWithoutImage', lostNotes.length);
 
   // Glossary, links, exams, day plans (ADR 0019 section 9).
   const backup = manifest.kind === 'backup';
@@ -775,6 +775,7 @@ export async function readLernpaket(
     decks,
     structureUpdate: update === 'ifNewer' ? 'ifNewer' : update === 'always' ? 'always' : 'never',
     notes,
+    ...(lostNotes.length > 0 ? { lostNotes } : {}),
     glossaries,
     glossaryEntries,
     fallbackGlossaryName: o.fallbackGlossaryName ?? FALLBACK_GLOSSARY_NAME,

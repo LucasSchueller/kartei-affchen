@@ -5,6 +5,7 @@ export * from './migrate.js';
 export * from './parse.js';
 export * from './bundle.js';
 export * from './apply.js';
+export * from './replace.js';
 export * from './json-schema.js';
 export * from './schema/common.js';
 export * from './schema/manifest.js';

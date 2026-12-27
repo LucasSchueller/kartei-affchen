@@ -22,6 +22,8 @@ Anfragen mit `Origin: https://localhost` oder `capacitor://localhost` gelten als
 
 Der Reverse Proxy muss `OPTIONS` und den Header `Authorization` durchreichen und darf selbst keine CORS-Header setzen.
 
+Aufrufe an `/api` in der Web-App laufen immer über `serverFetch` (`apps/web/src/platform/serverFetch.ts`), nie über `fetch('/api/…')`. In der App liegt der Server unter einer anderen Adresse.
+
 ## Bauen
 
 Voraussetzungen: Node 24, Java 21, Android SDK (`platforms;android-37.0`, `build-tools;36.0.0`), `ANDROID_HOME`.

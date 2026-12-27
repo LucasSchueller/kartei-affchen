@@ -21,11 +21,23 @@ export function streakOf(history: readonly (boolean | null)[]): Streak {
   return { current, best };
 }
 
+/** What happened last; a card set aside is no step. Decides how the next card comes in. */
+export type LastStep = 'known' | 'missed' | 'undo' | null;
+
 /** Streak of the running session. Only in memory: it is a small cheer, not a statistic. */
 export function useStreak() {
   const [history, setHistory] = useState<readonly (boolean | null)[]>([]);
-  const add = useCallback((known: boolean | null) => setHistory((h) => [...h, known]), []);
-  const undo = useCallback(() => setHistory((h) => h.slice(0, -1)), []);
+  const [last, setLast] = useState<LastStep>(null);
+  const add = useCallback((known: boolean | null) => {
+    setHistory((h) => [...h, known]);
+    setLast(known === null ? null : known ? 'known' : 'missed');
+  }, []);
+  const undo = useCallback(() => {
+    setHistory((h) => h.slice(0, -1));
+    setLast('undo');
+  }, []);
   const streak = useMemo(() => streakOf(history), [history]);
-  return { streak, add, undo };
+  /** After a pause or a removed card the next one simply comes in, without a repeated cheer. */
+  const settle = useCallback(() => setLast(null), []);
+  return { streak, last, add, undo, settle };
 }

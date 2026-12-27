@@ -34,7 +34,7 @@ export type ClozeSegment = string | ClozeItem;
 type Range = readonly [number, number];
 
 /** Finds fenced code blocks and inline code spans (start inclusive, end exclusive), sorted. */
-function codeRanges(src: string): Range[] {
+export function codeRanges(src: string): Range[] {
   const ranges: Range[] = [];
   const inlineAreas: Range[] = [];
   let offset = 0;
@@ -311,8 +311,11 @@ export function markClozes(source: string, active: ClozeActive): MarkedSource {
   let text = '';
   for (const s of scanClozes(source)) {
     if (typeof s === 'string') text += s;
-    else if (!isActive(s.num, active)) text += s.answer;
-    else {
+    else if (!isActive(s.num, active)) {
+      // `a:{{c1:::rot[b]}}` without its cloze would be `a::rot[b]`, which is no highlight.
+      if (/^:[a-z]+\[/.test(s.answer) && /(?<!\\):$/.test(text)) text = `${text.slice(0, -1)}&#58;`;
+      text += s.answer;
+    } else {
       const idx = items.length;
       items.push(s);
       text += `${START}${idx}${TERM}${s.answer}${END}${idx}${TERM}`;

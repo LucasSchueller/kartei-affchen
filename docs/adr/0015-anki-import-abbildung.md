@@ -89,7 +89,7 @@ export function htmlToMarkdown(html: string, o: HtmlToMarkdownOptions): HtmlToMa
 
 - Kette ohne DOM, damit sie im Worker und in Node läuft: `rehype-parse` (Fragment) → `rehype-sanitize` mit eigener Erlaubnisliste → eigener Durchlauf für Medien, `<sub>`/`<sup>`, Zeilenumbrüche → `rehype-remark` → `remark-gfm` → `remark-stringify`. Das ist dieselbe unified-Familie, die `renderMarkdown` schon nutzt.
 - **Erlaubt** und abgebildet: Absätze, `div` (Absatz), `br` (harter Umbruch), `b`/`strong`, `i`/`em`, `s`/`del`, Überschriften, Listen, Tabellen (GFM), `code`/`pre`, `blockquote`, Links nur mit `http:`, `https:` oder `mailto:`, `img` nur mit auflösbarem Mediennamen.
-- **Entfernt, Inhalt bleibt:** `span`, `font`, Farben, Hervorhebung per `style`, `u` (Markdown hat keine Unterstreichung). Gezählt in `dropped`.
+- **Entfernt, Inhalt bleibt:** (Hintergrundfarben seit ADR 0026 als Markierung übernommen) `span`, `font`, Farben, Hervorhebung per `style`, `u` (Markdown hat keine Unterstreichung). Gezählt in `dropped`.
 - **Entfernt mit Inhalt:** `script`, `style`, `iframe`, `object`, `embed`, Formulare, Ereignis-Attribute, `javascript:`-Adressen, eingebettetes SVG.
 - `<sub>`/`<sup>` mit Ziffern, `+`, `-`, `=`, `(`, `)` werden zu Unicode-Hoch- und Tiefzeichen (CO₂, Na⁺). Andere Inhalte bleiben normaler Text.
 - **Geschützte Syntax:** Lücken `{{cN::…}}` und `{{cN::…::…}}`, MathJax `\(…\)` und `\[…\]` werden vor der Umwandlung durch Platzhalter aus dem Unicode-Bereich für private Nutzung ersetzt und danach wörtlich wieder eingesetzt, damit `remark-stringify` darin nichts maskiert. Anki-Inhalt, der zufällig unsere Erweiterungen bildet (`[[`, `:::`), wird maskiert, damit er Text bleibt.

@@ -57,14 +57,14 @@ describe('htmlToMarkdown: Anki patterns', () => {
     expect(md('<b><div>A</div><div>-</div></b>')).toBe('**A**\n\n**-**');
   });
 
-  it('drops color, font and underline but keeps the text and counts them', () => {
+  it('drops text colour, font and underline but keeps the text and counts them', () => {
     const r = htmlToMarkdown(
       '<span style="color: red">rot</span> <font color="#00f" face="x">blau</font> <u>unter</u> <span style="background-color:yellow">gelb</span> <foo>x</foo>',
       o,
     );
-    expect(r.markdown).toBe('rot blau unter gelb x');
+    expect(r.markdown).toBe('rot blau unter :gelb[gelb] x');
     expect(r.dropped).toEqual({
-      color: 3,
+      color: 2,
       font: 1,
       underline: 1,
       script: 0,

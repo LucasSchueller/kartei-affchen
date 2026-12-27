@@ -17,7 +17,15 @@ import {
   type KarteiStore,
   type PresetSettings,
 } from '@kartei/core';
-import { applyImport, type ImportBundle } from '@kartei/format';
+import {
+  applyImport,
+  countBundleCards,
+  noteRef,
+  planReplace,
+  remapBundle,
+  type ImportBundle,
+  type ReplacePlan,
+} from '@kartei/format';
 import { ImportFlowError } from './errors';
 import { readLernpaketBundle, type LernpaketMediaStats } from './lernpaket';
 import {
@@ -237,16 +245,34 @@ export async function analyseFile(file: Blob, name: string, env: FlowEnv): Promi
     ...(format === 'lernpaket' ? { kind: bundle.kind } : {}),
     counts: {
       notes: bundle.notes.length,
-      cards: anki
-        ? anki.cards.mapped
-        : bundle.notes.reduce((n, x) => n + (x.cards?.length ?? 0), 0),
+      cards: anki ? anki.cards.mapped : countBundleCards(bundle.notes, env.registry),
       logs: countLogs(bundle),
-      media: anki ? anki.media.resolved : (lernpaketMedia?.stored ?? 0),
+      media: anki
+        ? anki.media.resolved
+        : (lernpaketMedia?.stored ?? 0) + (lernpaketMedia?.pathsResolved ?? 0),
       decks: bundle.decks.length,
+      ...(format === 'lernpaket'
+        ? {
+            sources: bundle.sources.length,
+            glossaryEntries: bundle.glossaryEntries?.length ?? 0,
+          }
+        : {}),
     },
     hints: anki ? hintsOf(anki) : lernpaketHints(bundle, lernpaketMedia),
     ...(anki ? { anki } : {}),
     space,
+    ...(bundle.kind === 'share' || format === 'anki'
+      ? bundle.notes.length > 0
+        ? {
+            contents: {
+              decks: bundle.decks,
+              presets: bundle.presets,
+              notes: bundle.notes.map(noteRef),
+              ...(bundle.lostNotes ? { lostNotes: bundle.lostNotes } : {}),
+            },
+          }
+        : {}
+      : {}),
   };
 }
 
@@ -280,9 +306,15 @@ function settingsLookup(
 export async function runImport(
   file: Blob,
   name: string,
-  options: ImportOptions,
+  chosen: ImportOptions,
   env: FlowEnv,
 ): Promise<ImportRunReport> {
+  const replaceDeckId = chosen.replaceDeckId;
+  // replacing a deck means: the file wins, and its decks go nowhere else
+  const options: ImportOptions =
+    replaceDeckId === undefined
+      ? chosen
+      : { ...chosen, keepLocalChanges: false, underParentDeck: false };
   const store = env.store;
   if (!store) throw new ImportFlowError('storage_unavailable');
   detectFormat(name);
@@ -294,7 +326,7 @@ export async function runImport(
   const loaded = await load(file, name, env, { store, options });
   // Anki: "keep local changes" is the mapping's own rule `ifSourceChanged`; off means the file
   // always wins. A `.lernpaket` got its rule while reading.
-  const bundle: ImportBundle =
+  let bundle: ImportBundle =
     options.keepLocalChanges || loaded.format !== 'anki'
       ? loaded.bundle
       : { ...loaded.bundle, notes: loaded.bundle.notes.map((n) => ({ ...n, update: 'always' })) };
@@ -305,6 +337,21 @@ export async function runImport(
     store.decks.list(),
     store.presets.list(),
   ]);
+  let replace: ReplacePlan | null = null;
+  if (replaceDeckId !== undefined) {
+    // a backup is merged, never laid over a single deck (ADR 0016 section 6)
+    if (loaded.format === 'lernpaket' && bundle.kind === 'backup')
+      throw new ImportFlowError('validation');
+    const plan = planReplace(bundle.decks, decks, replaceDeckId);
+    if (!plan) throw new ImportFlowError('gone');
+    replace = { ...plan, settings: options.replaceSettings ?? 'keep' };
+    bundle = remapBundle(
+      bundle,
+      replace,
+      { decks, presets, defaultPresetId: user.defaultPresetId },
+      replaceDeckId,
+    );
+  }
   // settings of a backup only into an empty database (ADR 0016 section 6): no live decks and no notes
   const applySettings =
     bundle.kind === 'backup' &&
@@ -319,6 +366,7 @@ export async function runImport(
     settingsFor: settingsLookup({ decks, presets }, bundle, user.defaultPresetId),
     now,
     applySettings,
+    ...(replace ? { replace } : {}),
     ...(env.batchSize === undefined ? {} : { batchSize: env.batchSize }),
     ...(env.signal ? { signal: env.signal } : {}),
     onProgress: (p) => env.onProgress?.({ phase: 'notes', done: p.done, total: p.total }),

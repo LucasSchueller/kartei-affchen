@@ -13,10 +13,12 @@ import { clearDayKind, setDayKind } from './dayPlans';
 import { dayKindViews } from './dayKinds';
 import { MonthCalendar } from './MonthCalendar';
 import { LoadWarning } from './LoadWarning';
+import { usePageTitle } from '../pageTitle';
 
 /** Planning: month calendar with day kinds, the kinds and the default budget (ADR 0019 section 5). */
 export function PlanningPage() {
   const { t, i18n } = useTranslation();
+  usePageTitle(t('planning.title'));
   const store = useStore();
   const user = useLive((s) => s.settings.getUser(), [], { critical: true });
   const today = useMemo(() => {

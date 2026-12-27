@@ -14,6 +14,7 @@ import { useStore } from '../store/StoreProvider';
 import { Mascot } from '../theme/mascot';
 import { loadPairCards, pairStep, PAIR_START, swapRoles } from './pair';
 import { resolveCard } from './resolveCard';
+import { usePageTitle } from '../pageTitle';
 
 const SWAP_CHOICES = [0, 3, 5, 10];
 
@@ -196,6 +197,7 @@ export function PairPage() {
   }, [store, deckId, round]);
 
   const data = loaded.status === 'ready' ? loaded.data : null;
+  usePageTitle(data ? t('pair.title', { name: data.deckName }) : t('pair.menu'));
   return (
     <section className="flex flex-col gap-6">
       <div className="flex items-center gap-3">

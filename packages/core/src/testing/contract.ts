@@ -901,6 +901,23 @@ export function describeKarteiStoreContract(
         ).not.toContain('TOP-SECRET-TEXT');
       });
 
+      it('softDeleteNotes deletes notes with cards and outgoing links, listNotesByDecks sees only live ones', async () => {
+        const deck = await store.decks.create({ parentId: null, name: 'A' });
+        const make = () => store.notes.create(baseNote(deck.id), [{ ordinal: 1, key: 'fwd' }]);
+        const [gone, stays] = [await make(), await make()];
+        const out = await store.links.create({
+          fromNoteId: gone.note.id,
+          to: { noteId: stays.note.id },
+          kind: 'related',
+        });
+        const w = store.importWriter;
+        await w.softDeleteNotes([gone.note.id, newId()]);
+        expect((await w.listNotesByDecks([deck.id])).map((n) => n.id)).toEqual([stays.note.id]);
+        expect(await store.cards.listByNotes([gone.note.id])).toEqual([]);
+        expect(await store.cards.listByNotes([stays.note.id])).toHaveLength(1);
+        expect(await store.links.get(out.id)).toBeUndefined();
+      });
+
       it('exportReader pages notes and logs completely, each exactly once, in stable order', async () => {
         const deck = deckRec();
         const notes = Array.from({ length: 7 }, (_, i) =>

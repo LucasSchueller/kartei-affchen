@@ -5,10 +5,12 @@ import { useLive } from '../store/useLive';
 import { SyncSection } from '../sync/SyncSection';
 import { formatHour } from './hours';
 import { NavRow, RowGroup } from './rows';
+import { usePageTitle } from '../pageTitle';
 
 /** Overview of the settings. Rows with a stored value show it, so many visits end here. */
 export function SettingsPage() {
   const { t } = useTranslation();
+  usePageTitle(t('settings.title'));
   const user = useLive((s) => s.settings.getUser(), []);
   const lastBackup = useLive((s) => s.settings.getLastBackupAt(), []);
   const backupAt = lastBackup.status === 'ready' ? lastBackup.value : undefined;
