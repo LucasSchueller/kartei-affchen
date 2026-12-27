@@ -26,7 +26,7 @@ Neue Kartentypen, Kartenbrowser, Austausch mit Anki und neu geordnete Einstellun
 
 ### Bekannte Grenzen
 
-- Wer betroffene Anki-Notizen schon mit 0.2.0 importiert hat (Tag `Anki-Import::Prüfen`), bekommt sie beim erneuten Import zusätzlich in der richtigen Form. Die alten Karten lassen sich über den Tag im Kartenbrowser löschen.
+- Wer betroffene Anki-Notizen schon mit 0.2.0 importiert hat, bekommt sie beim erneuten Import zusätzlich in der richtigen Form, die alten Karten bleiben daneben stehen. Vor dem Aufräumen sichern und nur Karten löschen, deren neue Fassung sichtbar vorhanden ist, nie alle Treffer des Tags `Anki-Import::Prüfen`. Gelöschte Notizen holt ein erneuter Import nicht zurück, und in der App erworbener Lernstand der alten Karten geht verloren.
 
 ## 0.2.0 · 2026-12-20
 
