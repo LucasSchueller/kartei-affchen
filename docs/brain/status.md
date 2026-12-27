@@ -45,9 +45,10 @@ Stand für `0.5.0` ist zusammengeführt: PR 35 und 40 bis 49, Liste im `CHANGELO
 
 ## Wartet auf Server
 * 012, 014 und 015 sind erledigt (016). Von 013 fehlt der OAuth-Client für Google.
-* Wiederherstellungstest der Sicherung (offen).
-* Sicherung außer Haus (restic): zurückgestellt.
 * Nachricht 017 (Konnektor für Claude, Proxy-Pfade und Migration `0005_konnektor`): von Lucas weiterzugeben. Vor dem nächsten Release braucht es die Rückmeldung und den Absatz zu Claude in der Datenschutzerklärung.
+* Nachricht 020 (Probe der echten Sicherung, monatlicher Zeitplan, Ablage außer Haus): von Lucas weiterzugeben. Mit erfundenen Daten ist das Zurückspielen geübt (`docs/wiederherstellung.md`), mit einer echten Sicherung noch nicht.
+* Sicherung außer Haus: Skripte fertig, wartet auf Speicherort und Zugang von Lucas.
+* Noch keine echten Lerndaten (Lucas, 2026-12-27), deshalb vor dem nächsten Update keine eigene Sicherung, nur die nächtliche. Bevor Melli richtig zu lernen beginnt, müssen eine Sicherung vor jedem Update und die Ablage außer Haus stehen.
 
 ## Offene Fragen
 * Lucas: F1-Inventur lokal ausführen und Ausgabe schicken; Sicherung außer Haus vor M7 (Vorschlag nein); Tag `Anki-Import::Prüfen` für unbekannte Typen; Zeitpunkt Apple-Entwicklerkonto (spätestens M9).
