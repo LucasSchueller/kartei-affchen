@@ -1,4 +1,4 @@
-import { polygonBounds, type Box, type IoFields, type Mask } from './schema.js';
+import { polygonBounds, subItemIdOf, type Box, type IoFields, type Mask } from './schema.js';
 
 /** Smallest relative width/height of a rectangle or ellipse. */
 export const MIN_MASK_SIZE = 0.01;
@@ -7,14 +7,25 @@ export interface IoEditorState {
   fields: IoFields;
   /** Selected mask ids. */
   selected: readonly string[];
-  tool: 'select' | 'rect' | 'ellipse' | 'polygon' | 'pan';
+  tool: 'select' | 'rect' | 'ellipse' | 'polygon' | 'pan' | 'order';
   /** Polygon being drawn; not part of the fields until closed with >= 3 points. */
   draft: { points: Array<[number, number]> } | null;
+  /** Tool `order`: the fields (sub-item ids) tapped so far, which now come first. */
+  placed: readonly string[];
 }
+
+/** A field found in the picture, not yet part of the note. */
+export type NewField = Box & Pick<Mask, 'shape' | 'points'>;
 
 export type IoEditorAction =
   | { type: 'setTool'; tool: IoEditorState['tool'] }
   | { type: 'addShape'; shape: 'rect' | 'ellipse'; box: Box }
+  /** Adds fields found in the picture, in the given order; a single one is selected. */
+  | { type: 'addFields'; fields: readonly NewField[] }
+  /** Replaces a field by one per line. The first part keeps the id, so its history stays. */
+  | { type: 'split'; id: string; boxes: readonly Box[] }
+  /** Tool `order`: this field comes next. */
+  | { type: 'placeNext'; id: string }
   | { type: 'polygonPoint'; point: [number, number] }
   | { type: 'polygonClose' }
   | { type: 'polygonCancel' }
@@ -35,7 +46,7 @@ export type IoEditorAction =
 
 /** Fresh editor state for existing fields. */
 export function initialEditorState(fields: IoFields): IoEditorState {
-  return { fields, selected: [], tool: 'select', draft: null };
+  return { fields, selected: [], tool: 'select', draft: null, placed: [] };
 }
 
 function clamp01(n: number): number {
@@ -80,6 +91,18 @@ function expandGroups(s: IoEditorState): Set<string> {
   return ids;
 }
 
+/** One answer per line if the text has as many lines as there are parts, else all in the first. */
+function answersFor(answer: string | undefined, parts: number): Array<string | undefined> {
+  const lines = (answer ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*[-*•]\s+/, '').trim())
+    .filter((line) => line !== '');
+  // the heading of the box stays visible and is no part
+  if (lines.length === parts + 1) lines.shift();
+  if (lines.length === parts) return lines;
+  return Array.from({ length: parts }, (_, i) => (i === 0 ? answer : undefined));
+}
+
 /** Pure editor model. Mask and group ids come from `newId` and are never reassigned. */
 export function ioEditorReducer(
   s: IoEditorState,
@@ -88,11 +111,68 @@ export function ioEditorReducer(
 ): IoEditorState {
   switch (a.type) {
     case 'setTool':
-      return { ...s, tool: a.tool, draft: a.tool === 'polygon' ? s.draft : null };
+      return {
+        ...s,
+        tool: a.tool,
+        draft: a.tool === 'polygon' ? s.draft : null,
+        placed: [],
+        // the numbers are what counts while ordering
+        selected: a.tool === 'order' ? [] : s.selected,
+      };
     case 'addShape': {
       const id = newId();
       const mask: Mask = { id, shape: a.shape, ...clampBox(a.box) };
       return { ...withMasks(s, [...s.fields.masks, mask]), selected: [id] };
+    }
+    case 'addFields': {
+      const added = a.fields.map(({ shape, points, ...box }): Mask => {
+        const id = newId();
+        if (shape !== 'polygon' || !points) return { id, shape, ...clampBox(box) };
+        const inside = clampPoints(points);
+        return { id, shape, ...polygonBounds(inside), points: inside };
+      });
+      if (added.length === 0) return s;
+      return {
+        ...withMasks(s, [...s.fields.masks, ...added]),
+        selected: added.length === 1 ? added.map((m) => m.id) : [],
+      };
+    }
+    case 'split': {
+      const mask = s.fields.masks.find((m) => m.id === a.id);
+      if (!mask || a.boxes.length < 2) return s;
+      const answers = answersFor(mask.answer, a.boxes.length);
+      const parts = a.boxes.map((box, i): Mask => {
+        const rest = withoutGroup(mask);
+        delete rest.points;
+        delete rest.answer;
+        const answer = answers[i];
+        return {
+          ...rest,
+          id: i === 0 ? mask.id : newId(),
+          shape: 'rect',
+          ...clampBox(box),
+          ...(answer === undefined ? {} : { answer }),
+        };
+      });
+      return {
+        ...withMasks(
+          s,
+          s.fields.masks.flatMap((m) => (m.id === a.id ? parts : [m])),
+        ),
+        selected: parts.map((m) => m.id),
+      };
+    }
+    case 'placeNext': {
+      const known = s.fields.masks.some((m) => subItemIdOf(m) === a.id);
+      if (!known || s.placed.includes(a.id)) return s;
+      const placed = [...s.placed, a.id];
+      const rank = (m: Mask): number => {
+        const at = placed.indexOf(subItemIdOf(m));
+        return at < 0 ? placed.length : at;
+      };
+      // sorting is stable: the fields not tapped yet keep their order
+      const masks = [...s.fields.masks].sort((x, y) => rank(x) - rank(y));
+      return { ...withMasks(s, masks), placed };
     }
     case 'polygonPoint': {
       const point: [number, number] = [clamp01(a.point[0]), clamp01(a.point[1])];
