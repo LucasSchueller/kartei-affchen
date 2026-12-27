@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## Unveröffentlicht
+
+### Features
+
+- Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
+
 ## 0.4.0 · 2026-12-27
 
 Farbige Markierungen, verspieltere Oberfläche und ein besserer Import. Keine Datenbank-Migration, eine neue optionale Umgebungsvariable (`EXAMPLES_DIR`).
