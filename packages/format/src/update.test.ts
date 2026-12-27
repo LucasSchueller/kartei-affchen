@@ -25,7 +25,7 @@ import {
   type UpdateChoices,
 } from './index.js';
 
-// ADR 0036: a newer version of a package on top of an older one. All content is made up.
+// ADR 0037: a newer version of a package on top of an older one. All content is made up.
 
 const registry = createRegistry(builtinCardTypes());
 

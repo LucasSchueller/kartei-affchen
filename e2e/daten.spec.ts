@@ -113,7 +113,7 @@ test('scenario 7: a corrected package updates the text and keeps the learning st
   expect(errors).toEqual([]);
 });
 
-test('a newer version of a package shows what changes and lets the user decide (ADR 0036)', async ({
+test('a newer version of a package shows what changes and lets the user decide (ADR 0037)', async ({
   page,
 }) => {
   const errors: string[] = [];

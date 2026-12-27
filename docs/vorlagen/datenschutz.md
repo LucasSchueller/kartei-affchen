@@ -56,7 +56,7 @@ Die App setzt nur ein technisch notwendiges Sitzungs-Cookie. Es enthält das Sit
 * **Mailversand:** Ist der Mailversand eingerichtet, gehen Einladungen, Passwort-Links und Hinweise über einen SMTP-Dienst an [SMTP-ANBIETER] und dort an die E-Mail-Adresse des Kontos. Ohne Mailversand werden keine Mails verschickt, der Administrator gibt Links direkt weiter. [PRÜFEN: Auftragsverarbeitung und Drittlandtransfer.]
 * **Eigene Schriften und Skripte:** Die Oberfläche lädt Schriften, Skripte und Bilder nur vom eigenen Server. Es gibt keine Anbindung an fremde Dienste wie Analyse- oder Werbenetzwerke.
 
-* **Claude (Anthropic):** Nur wenn Sie Ihr Konto selbst mit Claude verbinden, ruft Claude auf Ihre Anfrage hin Texte Ihrer Karten, Stapelnamen und Ihren Lernstand ab. Diese Daten gehen an Anthropic und werden dort in Ihrem Claude-Konto nach den Bedingungen von Anthropic verarbeitet. Name, E-Mail-Adresse, eigene Anmerkungen und Bilder übermitteln wir nicht. Sie können die Verbindung jederzeit in den Einstellungen trennen. [PRÜFEN: Drittlandtransfer USA, Rechtsgrundlage, Rolle von Anthropic.]
+* **Claude (Anthropic):** Nur wenn Sie Ihr Konto selbst mit Claude verbinden, ruft Claude auf Ihre Anfrage hin Texte und Schlagworte Ihrer Karten, Stapelnamen und Ihren Lernstand ab. Diese Daten gehen an Anthropic und werden dort in Ihrem Claude-Konto nach den Bedingungen von Anthropic verarbeitet. Name, E-Mail-Adresse, eigene Anmerkungen und Bilder übermitteln wir nicht. Sie können die Verbindung jederzeit in den Einstellungen trennen. [PRÜFEN: Drittlandtransfer USA, Rechtsgrundlage, Rolle von Anthropic.]
 
 Es gibt keine weiteren Empfänger. Eine Übermittlung an Dritte findet nur statt, wenn es für den Betrieb nötig ist.
 

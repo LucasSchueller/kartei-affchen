@@ -145,7 +145,7 @@ describe('ADR 0017 section 13: MemorySyncServer', () => {
     t += 91 * 86_400_000;
     expect(s.purgeDeleted(90)).toBe(1);
     const p = s.pull(1, 100, B);
-    expect(p.purged).toEqual([{ t: 'notes', id: ID }]);
+    expect(p.purged).toEqual([{ t: 'notes', id: ID, h: h(1) }]);
     s.push({ deviceId: A, instanceId: inst, changes: [note(500, 'zombie')], logs: [] });
     expect(s.getRecord('notes', ID)).toEqual({ deletedAt: '2026-01-01T00:00:00Z' });
   });

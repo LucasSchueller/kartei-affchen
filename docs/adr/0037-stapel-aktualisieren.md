@@ -1,4 +1,4 @@
-# 0036 · Stapel mit neuen Fassungen aktualisieren
+# 0037 · Stapel mit neuen Fassungen aktualisieren
 
 Status: angenommen
 Datum: 2026-12-27

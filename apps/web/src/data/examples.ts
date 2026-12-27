@@ -17,7 +17,7 @@ const listSchema = z.object({
       file: z.string(),
       name: z.string(),
       size: z.number(),
-      // which package it is (ADR 0036); missing on an older server or for a damaged file
+      // which package it is (ADR 0037); missing on an older server or for a damaged file
       packageKey: z.string().optional().catch(undefined),
       rootDeckIds: z.array(z.string()).optional().catch(undefined),
       version: z.string().optional().catch(undefined),

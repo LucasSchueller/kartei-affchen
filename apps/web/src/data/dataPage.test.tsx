@@ -175,7 +175,7 @@ describe('import dialog: analysis', () => {
     expect(screen.queryByTestId('import-option-keep')).toBeNull();
   });
 
-  it('has no options for a shared package: it is compared instead (ADR 0036)', async () => {
+  it('has no options for a shared package: it is compared instead (ADR 0037)', async () => {
     const client = fakeClient({
       analyse: () => Promise.resolve(analysis({ format: 'lernpaket', kind: 'share' })),
     });

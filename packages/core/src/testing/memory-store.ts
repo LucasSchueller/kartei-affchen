@@ -2,8 +2,8 @@ import { SETTINGS_RECORD_ID, type SyncedTable } from '@kartei/sync-protocol';
 import { createMemorySync } from './memory-sync.js';
 import type { SyncRepository } from '../sync-ledger.js';
 import { KarteiError, toKarteiError } from '../errors.js';
-import { cardIdFor, newId, nowIso } from '../ids.js';
-import { parseImportBatch, parseImportReportRecord } from '../importBatch.js';
+import { cardIdFor, newId } from '../ids.js';
+import { contentTimeOf, parseImportBatch, parseImportReportRecord } from '../importBatch.js';
 import { deletedNote } from '../schema/entities.js';
 import { canMoveDeck, descendantIds, buildDeckTree } from '../tree.js';
 import { positionBetween } from '../positions.js';
@@ -79,7 +79,8 @@ export function createMemoryStore(
     uploads.set(hash, { hash, mediaId, state, attempts: 0, nextAttemptAt: 0 });
   };
   const fatal = new Set<(e: KarteiError) => void>();
-  let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: nowIso(clock) };
+  // Epoch like in the Dexie store: these settings were never saved.
+  let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: new Date(0).toISOString() };
   let deviceId: Id | undefined;
   let lastBackupAt: string | null = null;
   let lastImportReport: Record<string, unknown> | null = null;
@@ -121,8 +122,14 @@ export function createMemoryStore(
     appVersion: options.appVersion ?? 'memory',
   });
   /** Stores a record and stamps field clocks and outbox (ADR 0017 section 2). */
-  const put = <T extends object>(t: SyncedTable, m: Map<Id, T>, id: Id, v: T): void => {
-    ledger.stamp(t, m.get(id), v);
+  const put = <T extends object>(
+    t: SyncedTable,
+    m: Map<Id, T>,
+    id: Id,
+    v: T,
+    contentTime?: string | null,
+  ): void => {
+    ledger.stamp(t, m.get(id), v, contentTime);
     m.set(id, v);
   };
   const live = <T extends { deletedAt: string | null }>(m: Map<Id, T>): T[] =>
@@ -268,8 +275,6 @@ export function createMemoryStore(
       softDelete: (id) => {
         const ids = new Set(descendantIds(buildDeckTree(live(decks)), id));
         const t = now();
-        for (const d of live(decks))
-          if (ids.has(d.id)) put('decks', decks, d.id, { ...d, deletedAt: t, updatedAt: t });
         for (const n of live(notes)) {
           if (!ids.has(n.deckId)) continue;
           put('notes', notes, n.id, deletedNote(n, t));
@@ -281,6 +286,8 @@ export function createMemoryStore(
               put('links', links, l.id, { ...l, deletedAt: t, updatedAt: t });
           }
         }
+        for (const d of live(decks))
+          if (ids.has(d.id)) put('decks', decks, d.id, { ...d, deletedAt: t, updatedAt: t });
         changed();
         return Promise.resolve();
       },
@@ -720,17 +727,18 @@ export function createMemoryStore(
           return Promise.reject(toKarteiError(e));
         }
         // validated up front and map writes cannot fail: all or nothing
-        for (const p of parsed.presets ?? []) put('presets', presets, p.id, p);
-        for (const s of parsed.sources ?? []) put('sources', sources, s.id, s);
-        for (const d of parsed.decks ?? []) put('decks', decks, d.id, d);
-        for (const n of parsed.notes ?? []) put('notes', notes, n.id, n);
-        for (const c of parsed.cards ?? []) put('cards', cards, c.id, c);
-        for (const g of parsed.glossaries ?? []) put('glossaries', glossaries, g.id, g);
+        const time = (id: Id) => contentTimeOf(parsed, id);
+        for (const p of parsed.presets ?? []) put('presets', presets, p.id, p, time(p.id));
+        for (const s of parsed.sources ?? []) put('sources', sources, s.id, s, time(s.id));
+        for (const d of parsed.decks ?? []) put('decks', decks, d.id, d, time(d.id));
+        for (const n of parsed.notes ?? []) put('notes', notes, n.id, n, time(n.id));
+        for (const c of parsed.cards ?? []) put('cards', cards, c.id, c, time(c.id));
+        for (const g of parsed.glossaries ?? []) put('glossaries', glossaries, g.id, g, time(g.id));
         for (const e of parsed.glossaryEntries ?? [])
-          put('glossaryEntries', glossaryEntries, e.id, e);
-        for (const l of parsed.links ?? []) put('links', links, l.id, l);
-        for (const x of parsed.exams ?? []) put('exams', exams, x.id, x);
-        for (const d of parsed.dayPlans ?? []) put('dayPlans', dayPlans, d.id, d);
+          put('glossaryEntries', glossaryEntries, e.id, e, time(e.id));
+        for (const l of parsed.links ?? []) put('links', links, l.id, l, time(l.id));
+        for (const x of parsed.exams ?? []) put('exams', exams, x.id, x, time(x.id));
+        for (const d of parsed.dayPlans ?? []) put('dayPlans', dayPlans, d.id, d, time(d.id));
         let logsAdded = 0;
         let logsSkipped = 0;
         for (const l of parsed.logs ?? []) {
@@ -742,7 +750,7 @@ export function createMemoryStore(
           }
         }
         if (parsed.settings) {
-          ledger.stamp('settings', user, parsed.settings);
+          ledger.stamp('settings', user, parsed.settings, time(SETTINGS_RECORD_ID));
           user = parsed.settings;
         }
         changed();

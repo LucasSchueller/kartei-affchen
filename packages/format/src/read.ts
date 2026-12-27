@@ -527,6 +527,9 @@ export async function readLernpaket(
 
   // Bundle.
   const stampDefault: IsoDateTime = manifest.createdAt ?? now().toISOString();
+  const dating = manifest.createdAt
+    ? { madeAt: manifest.createdAt }
+    : { undatedStamp: stampDefault };
   const stamps = (x: {
     createdAt?: string | undefined;
     updatedAt?: string | undefined;
@@ -537,7 +540,7 @@ export async function readLernpaket(
   };
   const update: UpdateRule = o.update ?? (manifest.kind === 'backup' ? 'ifNewer' : 'always');
   const share = manifest.kind === 'share';
-  /** Marks of the sender's own imports say nothing here (ADR 0036). */
+  /** Marks of the sender's own imports say nothing here (ADR 0037). */
   const unmarked = <T extends object>(x: T): T => (share ? withoutMarks(x) : x);
   const unsupported: Record<string, number> = {};
   const count = (k: string, n: number): void => {
@@ -777,6 +780,7 @@ export async function readLernpaket(
     origin: 'lernpaket',
     kind: manifest.kind,
     ...(info ? { package: { ...info, markDecks: info.rootDeckIds } } : {}),
+    ...dating,
     presets,
     sources,
     decks,

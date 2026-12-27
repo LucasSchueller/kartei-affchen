@@ -22,7 +22,7 @@ export type UpdateRule =
   | 'always'
   | 'ifNewer'
   | 'ifSourceChanged'
-  /** Compares every part with what the file said last time (ADR 0036). */
+  /** Compares every part with what the file said last time (ADR 0037). */
   | 'merge';
 
 /** What happens to decks, presets, sources, glossaries and links that exist already. */
@@ -42,7 +42,7 @@ export interface NoteImportMeta {
    * file improve notes that are already there (ADR 0026).
    */
   converter?: number;
-  /** Key of the package the note came from (`PackageInfo.key`, ADR 0036). */
+  /** Key of the package the note came from (`PackageInfo.key`, ADR 0037). */
   package?: Id;
   /** On a deck that stands for another deck of the file: that one's id. */
   deck?: Id;
@@ -108,7 +108,7 @@ export interface ImportBundle {
   /**
    * What happens to decks, presets and sources that exist already: 'never' keeps them (default, Anki), 'always' takes
    * name, colour, icon, description and overrides (presets and sources: the whole record), 'ifNewer'
-   * only if the file's record is newer, 'merge' what only the file changed (ADR 0036). Parent and
+   * only if the file's record is newer, 'merge' what only the file changed (ADR 0037). Parent and
    * position of existing decks always stay.
    */
   structureUpdate?: StructureRule;
@@ -121,6 +121,10 @@ export interface ImportBundle {
    */
   lostNotes?: Pick<Note, 'id' | 'externalId'>[];
   settings?: Partial<UserSettings>;
+  /** When the file was made, if it says so. */
+  madeAt?: IsoDateTime;
+  /** `updatedAt` given to records the file does not date: it says nothing about their age. */
+  undatedStamp?: IsoDateTime;
   /**
    * Glossary, links, exams and day plans (ADR 0019 section 9). Records of the file, ids already
    * local; they follow `structureUpdate` like decks. Day plans and exams only come from backups.
@@ -153,7 +157,7 @@ export interface ImportReport {
     skippedInvalid: number;
     /** The note's deck was deleted locally and stays deleted. */
     skippedDeckDeleted: number;
-    /** Left out because the user chose so in an update (ADR 0036). */
+    /** Left out because the user chose so in an update (ADR 0037). */
     declined?: number;
     /** Both sides changed: the local version stays. */
     conflicts: number;

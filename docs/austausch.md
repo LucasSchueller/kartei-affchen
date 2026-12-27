@@ -84,13 +84,13 @@ Wer ein geteiltes Lernpaket noch einmal importiert, sieht vorher den Abgleich mi
 - Bei Stapeln, die vor dieser Funktion importiert wurden, ist die Fassung unbekannt. Der Abgleich läuft trotzdem. Ist nicht sicher, wer eine Notiz geändert hat, fragt die App nach.
 - Wurde das Paket auf einen eigenen Stapel gelegt, folgt der Abgleich dorthin.
 
-Regeln und Begründung in [ADR 0036](adr/0036-stapel-aktualisieren.md).
+Regeln und Begründung in [ADR 0037](adr/0037-stapel-aktualisieren.md).
 
 ## Beispielstapel
 
 Liegen auf dem Server Pakete im Ordner aus `EXAMPLES_DIR`, bietet die Import-Seite sie angemeldeten Nutzern an. Ein Klick lädt die Datei und öffnet den normalen Import mit Prüfung und Vorschau. Von selbst wird nichts angelegt, neue Konten bleiben leer. Ohne Verbindung oder ohne Anmeldung fehlt das Angebot, alles andere geht wie gewohnt.
 
-- `GET /api/examples` liefert `{ "examples": [{ "file", "name", "size", "packageKey", "rootDeckIds", "version", "createdAt" }] }`. Die letzten vier nennen Paket und Fassung (ADR 0036). Sie fehlen, wenn der Server sie nicht lesen kann.
+- `GET /api/examples` liefert `{ "examples": [{ "file", "name", "size", "packageKey", "rootDeckIds", "version", "createdAt" }] }`. Die letzten vier nennen Paket und Fassung (ADR 0037). Sie fehlen, wenn der Server sie nicht lesen kann.
 - `GET /api/examples/<file>` liefert das Paket. Beide antworten ohne Anmeldung mit 401, ein unbekannter Name mit 404.
 
 Zum Austauschen genügt es, die Datei zu ersetzen. Bleiben die IDs im Paket gleich, behalten Nutzer beim erneuten Import ihren Lernstand. Wer den Stapel schon hat, sieht auf der Startseite und auf der Import-Seite, dass es eine neue Fassung gibt. Übernommen wird sie nur auf Klick. Dafür muss `packageVersion` oder `createdAt` im Manifest steigen. Begründung in [ADR 0025](adr/0025-beispielstapel.md).

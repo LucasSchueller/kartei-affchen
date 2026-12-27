@@ -22,7 +22,7 @@ Stand für `0.5.0` ist zusammengeführt: PR 35 und 40 bis 49, Liste im `CHANGELO
 * Absatz zu Claude in den Datenschutztext, bevor der Konnektor für andere offen ist.
 * Test der Android-App auf einem echten Gerät, auch die Anmeldung über den Browser.
 
-Neue Fassungen von Lernpaketen abgleichen (ADR 0036) liegt als eigener PR nach `dev` bereit.
+Neue Fassungen von Lernpaketen abgleichen (ADR 0037) kommt mit PR 58.
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).

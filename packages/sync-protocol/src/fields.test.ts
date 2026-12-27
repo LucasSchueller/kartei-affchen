@@ -31,6 +31,15 @@ describe('ADR 0017 section 4: paths', () => {
     expect(fromPaths('notes', { fields: {} })).toEqual({ fields: {} });
   });
 
+  it('rebuilds a note with a large field map', () => {
+    const paths: Record<string, unknown> = {};
+    for (let i = 0; i < 20_000; i++) paths[`fields/f${i}`] = i;
+    const started = Date.now();
+    const { fields } = fromPaths('notes', paths) as { fields: object };
+    expect(Object.keys(fields)).toHaveLength(20_000);
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
   it('local-only schedule is not transferred', () => {
     expect(toPaths('cards', { id: 'c', schedule: { due: 1 } })).toEqual({ id: 'c' });
   });

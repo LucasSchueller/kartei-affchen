@@ -110,7 +110,7 @@ export function pathImagePackage(png: Buffer): Buffer {
   });
 }
 
-/** One version of a package with several notes in two decks (ADR 0036). Made-up contents. */
+/** One version of a package with several notes in two decks (ADR 0037). Made-up contents. */
 export function versionedPackage(
   packageVersion: string,
   notes: { id: string; front: string; back: string; tags?: string[] }[],

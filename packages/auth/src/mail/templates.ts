@@ -17,9 +17,10 @@ export const resetMail = (link: string): MailContent => ({
   text: fill(de.reset.text, link),
 });
 
-export type NoticeKind = 'passkeyAdded' | 'passkeyRemoved' | 'googleLinked' | 'googleUnlinked';
+export type NoticeKind =
+  'passkeyAdded' | 'passkeyRemoved' | 'googleLinked' | 'googleUnlinked' | 'connectorAdded';
 
-/** Notice mails about changed sign-in methods (ADR 0020 section 4); they carry no link. */
+/** Notice mails about changed ways into the account (ADR 0020 section 4, ADR 0029); they carry no link. */
 export const noticeMail = (kind: NoticeKind): MailContent => ({
   subject: de[kind].subject,
   text: de[kind].text,

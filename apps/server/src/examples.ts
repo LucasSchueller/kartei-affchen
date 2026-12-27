@@ -31,7 +31,7 @@ async function packageFiles(dir: string): Promise<string[]> {
 }
 
 /**
- * Tells which package a file is and its version (ADR 0036), so the web app can say that a newer one
+ * Tells which package a file is and its version (ADR 0037), so the web app can say that a newer one
  * is available. Reads a file again only after it was swapped.
  */
 function packageInfos(dir: string) {

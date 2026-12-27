@@ -7,9 +7,12 @@ import {
   detectDataLoss,
   fieldMapValues,
   fromPaths,
+  isDeleted,
   isRecordTooLarge,
+  outgrowsLimit,
   mergeFields,
   parseHlc,
+  revivesPurged,
   unescapeSegment,
   type ChangeRecord,
   type FieldMap,
@@ -92,11 +95,6 @@ function stripLocalOnly(ch: ChangeRecord): ChangeRecord {
   return { ...ch, f };
 }
 
-const isDeleted = (fm: FieldMap): boolean => {
-  const del = fm['deletedAt'];
-  return !!del && !del.del && del.v !== null && del.v !== undefined;
-};
-
 export function createSyncService(db: Db, now: () => number = Date.now): SyncService {
   return {
     hello: (userId, req) =>
@@ -141,7 +139,8 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
             rejected.push({ t: ch.t, id: ch.id, reason: 'clockAhead' });
             continue;
           }
-          await mergeChange(tx, userId, ch);
+          if ((await mergeChange(tx, userId, ch)) === 'tooLarge')
+            rejected.push({ t: ch.t, id: ch.id, reason: 'tooLarge' });
         }
         for (const log of req.logs) await insertLog(tx, userId, log);
         const seq = await maxSeq(tx, userId);
@@ -167,8 +166,10 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
         const purged: PullResponse['purged'] = [];
         for (const row of page) {
           if (row.kind === 'l') logs.push(row.data as ReviewLogWire);
-          else if (row.purged) purged.push({ t: row.tbl as SyncedTable, id: row.id });
-          else changes.push({ t: row.tbl as SyncedTable, id: row.id, f: row.field_hlc });
+          else if (row.purged) {
+            const h = row.field_hlc['deletedAt']?.h;
+            purged.push({ t: row.tbl as SyncedTable, id: row.id, ...(h ? { h } : {}) });
+          } else changes.push({ t: row.tbl as SyncedTable, id: row.id, f: row.field_hlc });
         }
         const last = page[page.length - 1];
         // An empty page must not raise the high-water mark to a client-supplied cursor: that
@@ -192,15 +193,22 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
     },
   };
 
-  async function mergeChange(tx: Tx, userId: string, ch: ChangeRecord): Promise<void> {
+  async function mergeChange(
+    tx: Tx,
+    userId: string,
+    ch: ChangeRecord,
+  ): Promise<'tooLarge' | undefined> {
     const cur = (
       await tx.execute<RecordRow>(sql`
         SELECT tbl, id, data, field_hlc, server_seq, deleted_since, purged FROM sync_record
         WHERE user_id = ${userId} AND tbl = ${ch.t} AND id = ${ch.id} FOR UPDATE`)
     ).rows[0];
-    if (cur?.purged) return;
+    if (cur?.purged && !revivesPurged(cur.field_hlc, ch.f)) return undefined;
     const { merged, changed } = mergeFields(cur?.field_hlc, ch.f);
-    if (cur && changed.length === 0) return;
+    if (cur && changed.length === 0) return undefined;
+    // The limit holds for the record as it is stored.
+    const before = cur && { t: ch.t, id: ch.id, f: cur.field_hlc };
+    if (outgrowsLimit(before, { t: ch.t, id: ch.id, f: merged })) return 'tooLarge';
     const data = { ...fromPaths(ch.t, fieldMapValues(merged)) };
     const deleted = isDeleted(merged);
     const since = deleted ? (cur?.deleted_since ?? new Date(now())) : null;
@@ -210,7 +218,9 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
               ${JSON.stringify(merged)}::jsonb, nextval('sync_seq'), ${since})
       ON CONFLICT (user_id, tbl, id) DO UPDATE
         SET data = excluded.data, field_hlc = excluded.field_hlc,
-            server_seq = excluded.server_seq, deleted_since = excluded.deleted_since`);
+            server_seq = excluded.server_seq, deleted_since = excluded.deleted_since,
+            purged = false`);
+    return undefined;
   }
 
   async function insertLog(tx: Tx, userId: string, log: ReviewLogWire): Promise<void> {

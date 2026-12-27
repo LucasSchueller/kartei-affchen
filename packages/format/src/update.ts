@@ -27,7 +27,7 @@ import { loadDeckStates, parentsToRevive } from './restore.js';
 import { stable } from './stable.js';
 
 /*
- * Updating a deck with a newer version of its package (ADR 0036): every part of a record is
+ * Updating a deck with a newer version of its package (ADR 0037): every part of a record is
  * compared three ways, what the file said last time, what is here, and what the file says now.
  * The preview and `applyImport` share these rules.
  */
@@ -126,7 +126,7 @@ export const isFromFile = (n: Note): boolean => {
   );
 };
 
-/** A note imported before ADR 0036 that was surely not written since: like in its file. */
+/** A note imported before ADR 0037 that was surely not written since: like in its file. */
 function untouched(local: Note, file: NoteInput, cards: readonly Card[]): boolean {
   const edited = lastEdit(local);
   // A note made here and coming back from someone else was never like a file.
@@ -290,7 +290,7 @@ export function compareRecord(ex: Stored, file: Stored): 'take' | 'keep' | 'mark
   const [mine, theirs, base] = [recordHash(ex), recordHash(file), baseOf(ex)];
   if (mine === theirs) return base === theirs ? 'keep' : 'mark';
   if (base !== undefined) return base === mine ? 'take' : 'keep';
-  // Imported before ADR 0036. Nobody asks about these records, so the later one counts.
+  // Imported before ADR 0037. Nobody asks about these records, so the later one counts.
   return ex.updatedAt === ex.createdAt || statedNewer(file, ex) ? 'take' : 'keep';
 }
 

@@ -209,7 +209,7 @@ export async function* exportLernpaket(
   const mtime = now();
   const abort = (): void => o.signal?.throwIfAborted();
 
-  /** What this app remembers about its own imports stays out of a shared file (ADR 0036). */
+  /** What this app remembers about its own imports stays out of a shared file (ADR 0037). */
   const own = <T extends object>(x: T): T => (backup ? x : withoutMarks(x));
 
   const chunks: Uint8Array[] = [];

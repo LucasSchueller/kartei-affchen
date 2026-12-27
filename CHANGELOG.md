@@ -23,7 +23,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Zuordnen braucht nur noch einen Tipp je Paar, auch in der Probeklausur.
 - Kleiderschrank fürs Äffchen, eigene Rekorde, mehr Sprüche und Animationen (ADR 0024).
 - Linkvorschau mit Bild, neue App-Symbole mit dem Äffchen, die App bleibt aus Suchmaschinen heraus.
-- Import: Eine neue Fassung eines Lernpakets wird mit dem eigenen Stapel abgeglichen. Der Dialog zeigt vorher, was neu, geändert, auf beiden Seiten geändert oder entfallen ist, jede Notiz alt gegen neu, mit einer Entscheidung je Gruppe. Eigene Änderungen bleiben (ADR 0036).
+- Import: Eine neue Fassung eines Lernpakets wird mit dem eigenen Stapel abgeglichen. Der Dialog zeigt vorher, was neu, geändert, auf beiden Seiten geändert oder entfallen ist, jede Notiz alt gegen neu, mit einer Entscheidung je Gruppe. Eigene Änderungen bleiben (ADR 0037).
 - Beispielstapel: Die App sagt auf der Startseite und auf der Import-Seite, wenn es eine neue Fassung gibt.
 - Lernpaket: `packageId` und `packageVersion` im Manifest benennen Paket und Fassung. Ältere Dateien funktionieren weiter.
 - Sicherung: Nach „Jetzt sichern“ sagt die App, wenn Bilder fehlen, weil sie noch nicht auf diesem Gerät geladen sind.
@@ -34,6 +34,16 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - „Server aus diesem Gerät wiederherstellen“ lädt auch Bilder sofort wieder hoch. Bisher fehlten sie dem Server und anderen Geräten bis zu einem Tag oder bis zum Neustart der App.
 - Import: „Sicherung wiederherstellen“ hing auf dem Entwicklungsstand vor dem Start fest, weil der Dialog endlos nach Gelöschtem suchte.
 - Import: Ein neuer Stapel landet nicht mehr auf oberster Ebene, wenn sein Elternstapel früher gelöscht wurde.
+- Sync: Beim Anmelden auf einem weiteren Gerät bleiben Tagesbeginn, Zeitzone und die übrigen Einstellungen des Kontos erhalten.
+- Sync: Wird die App während des Abgleichs geschlossen, holt sie die Termine der Karten beim nächsten Mal nach. Betroffene Karten werden einmalig neu berechnet.
+- Sync: Ein vor mehr als 90 Tagen gelöschter Stapel kommt nach einem neuen Import wieder auf allen Geräten an.
+- Import: Auf einem noch nicht abgeglichenen Gerät überschreibt ein Import keine neueren Änderungen aus dem Konto mehr.
+- Sync: Karten in einem Stapel, den ein anderes Gerät inzwischen gelöscht hat, bleiben erreichbar. Der Stapel kommt mit ihnen zurück.
+- Lernen: Eine Bewertung mit vorgehender Geräteuhr blockiert die Karte nicht mehr.
+- Handy: Lange Wörter und breite Tabellen schieben keine Knöpfe mehr aus dem Bild, im Querformat bleibt mehr Platz für die Karte.
+- Glossar: Vor dem Löschen eines Eintrags fragt die App nach.
+- Barrierefreiheit: Nach einem Seitenwechsel steht der Fokus auf der Überschrift, das Aufdecken wird angesagt.
+- Konto: Ein abgelaufener Link zum Zurücksetzen führt direkt zu einem neuen.
 
 ## 0.4.0 · 2026-12-27
 

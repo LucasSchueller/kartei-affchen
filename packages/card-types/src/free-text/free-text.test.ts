@@ -32,6 +32,13 @@ describe('free-text type', () => {
     });
   });
 
+  it('names the keywords the faces leave out', () => {
+    expect(freeTextType.hidden?.(make({ keywords: ['a', ' ', 'b'] }))).toEqual([
+      { labelKey: 'cardTypes.freeText.keywords', text: 'a, b' },
+    ]);
+    expect(freeTextType.hidden?.(make({ keywords: [' '] }))).toEqual([]);
+  });
+
   it('validate requires prompt and answer', () => {
     expect(freeTextType.validate(make())).toEqual([]);
     expect(freeTextType.validate(make({ prompt: ' ', answer: '' })).map((i) => i.path)).toEqual([

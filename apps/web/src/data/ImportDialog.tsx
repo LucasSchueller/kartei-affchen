@@ -16,6 +16,8 @@ import {
 } from '../import/protocol';
 import { IS_APP } from '../platform/shell';
 import { useStore } from '../store/StoreProvider';
+import { syncFirst } from '../sync/syncFirst';
+import { useSync } from '../sync/useSync';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
 import { createBackup } from './createBackup';
@@ -78,7 +80,7 @@ function megabytes(bytes: number): string {
 
 /**
  * The import dialog (ADR 0015 section 10, plan M4 F12): file, analysis, options, optional backup,
- * progress with cancel, report. Note content is only shown to compare a package (ADR 0036).
+ * progress with cancel, report. Note content is only shown to compare a package (ADR 0037).
  */
 export function ImportDialog({
   client,
@@ -94,6 +96,7 @@ export function ImportDialog({
 }: ImportDialogProps) {
   const { t } = useTranslation();
   const store = useStore();
+  const { engine } = useSync();
   const [state, setState] = useState<Step>({ step: initialFile ? 'analysing' : 'pick' });
   const [options, setOptions] = useState<ImportOptions>(DEFAULT_IMPORT_OPTIONS);
   const abort = useRef<AbortController | null>(null);
@@ -113,6 +116,9 @@ export function ImportDialog({
     // A newer analysis took over (React runs effects twice in development).
     const outdated = () => abort.current !== ctl;
     try {
+      // Before the analysis: it shows what is there and what was deleted.
+      await syncFirst(engine, ctl.signal);
+      if (outdated()) return;
       const analysis = await client.analyse(file, { signal: ctl.signal });
       if (outdated()) return;
       setOptions(DEFAULT_IMPORT_OPTIONS);

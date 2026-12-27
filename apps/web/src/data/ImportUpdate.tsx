@@ -46,7 +46,7 @@ function notesOf(p: UpdatePreview, group: Group): ComparedNote[] {
 
 /**
  * What a newer version of a package changes here, with one decision per group and every note old
- * against new (ADR 0036). Shows nothing if the package is not here yet. `ready` is false while the
+ * against new (ADR 0037). Shows nothing if the package is not here yet. `ready` is false while the
  * consequences are not on screen.
  */
 export function ImportUpdate({

@@ -17,7 +17,7 @@ import type { MediaResolverStats } from './mediaResolver';
 /*
  * Messages between the main thread and the import worker (ADR 0015 section 10, plan M4 F11).
  * Only numbers, codes and notetype names travel, no note content. The one exception are the notes
- * of a shared package in the analysis, which the user compares with their own (ADR 0036).
+ * of a shared package in the analysis, which the user compares with their own (ADR 0037).
  */
 
 /** Name of the parent deck for "put everything below one deck" (user data, like the tag `Anki-Import::Prüfen`). */
@@ -43,7 +43,7 @@ export interface ImportOptions {
   replaceSettings?: ReplaceSettings;
   /** Bring back what was deleted here (ADR 0032); missing: it stays deleted. */
   restoreDeleted?: RestoreChoice;
-  /** Shared packages: what happens to each group of notes (ADR 0036). Default: `DEFAULT_UPDATE`. */
+  /** Shared packages: what happens to each group of notes (ADR 0037). Default: `DEFAULT_UPDATE`. */
   update?: UpdateChoices;
 }
 

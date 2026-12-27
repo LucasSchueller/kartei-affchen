@@ -6,7 +6,7 @@ import { dismissUpdate, exampleStatus, isDismissed, type Example } from './examp
 
 /**
  * Quiet hint on the home page when the server offers a newer version of an example deck that is
- * here (ADR 0036). Nothing is imported by itself; "Später" hides it until the next version.
+ * here (ADR 0037). Nothing is imported by itself; "Später" hides it until the next version.
  */
 export function ExampleUpdates({
   examples,

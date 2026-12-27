@@ -10,6 +10,7 @@ import {
   type Deck,
   type Glossary,
   type Id,
+  type ImportBatch,
   type ImportWriter,
   type IsoDateTime,
   type Link,
@@ -18,6 +19,7 @@ import {
   type ReviewLog,
   DEFAULT_USER_SETTINGS,
   ExamSchema,
+  syncRecordId,
 } from '@kartei/core';
 import {
   compareLogs,
@@ -93,7 +95,7 @@ export interface ApplyImportOptions {
    */
   restore?: RestoreDeleted;
   /**
-   * For notes with the rule 'merge' (ADR 0036): what happens to each group. `scope`: the decks in
+   * For notes with the rule 'merge' (ADR 0037): what happens to each group. `scope`: the decks in
    * which notes of the package may have been dropped (`packageScope`). Default: `DEFAULT_UPDATE`.
    */
   update?: UpdateChoices & { scope: readonly Id[] };
@@ -317,7 +319,8 @@ export async function applyImport(
   );
   if (presets.length > 0) head.presets = presets;
   if (sources.length > 0) head.sources = sources;
-  if (Object.keys(head).length > 0) await w.commit(head);
+  if (Object.keys(head).length > 0)
+    await w.commit({ ...head, contentTimes: timesOf(bundle, head) });
 
   // New cards go behind the existing ones, in bundle order. Only new cards consume a position,
   // so an aborted and resumed run ends with the same positions as an uninterrupted one.
@@ -401,13 +404,14 @@ export async function applyImport(
 
     if (restore) block.links.push(...(await linksOfRevived(block.notes, found)));
     if (block.notes.length + block.cards.length + block.logs.length + block.decks.length > 0) {
-      await w.commit({
+      const records = {
         decks: block.decks,
         links: block.links,
         notes: block.notes,
         cards: block.cards,
         logs: block.logs,
-      });
+      };
+      await w.commit({ ...records, contentTimes: timesOf(bundle, records, slice) });
     }
     for (const k of [
       'created',
@@ -462,7 +466,7 @@ export async function applyImport(
     return out;
   }
 
-  /** The note with its package and what the file said (ADR 0036). */
+  /** The note with its package and what the file said (ADR 0037). */
   function marked(note: Note, base: NoteBase, created = false): Note {
     if (!pkg) return note;
     const meta = importMeta(note);
@@ -1079,6 +1083,50 @@ export async function applyImport(
   }
 }
 
+/**
+ * How old the file's content is, per record (see `ImportBatch.contentTimes`). Notes and their cards
+ * go by the note in the file: what gets stored may carry the time of the import instead.
+ */
+function timesOf(
+  bundle: ImportBundle,
+  batch: ImportBatch,
+  fromFile: readonly BundleNote[] = [],
+): Record<Id, IsoDateTime> {
+  const times: Record<Id, IsoDateTime> = {};
+  const set = (id: Id, at: IsoDateTime | undefined): void => {
+    if (at !== undefined && at !== bundle.undatedStamp) times[id] = at;
+  };
+  for (const list of [
+    batch.presets,
+    batch.sources,
+    batch.decks,
+    batch.glossaries,
+    batch.glossaryEntries,
+    batch.links,
+    batch.exams,
+    batch.dayPlans,
+  ])
+    for (const x of list ?? []) set(x.id, x.updatedAt);
+  const notes = new Map(fromFile.map((bn) => [bn.note.id, bn]));
+  const noteTime = (id: Id): IsoDateTime | undefined => {
+    const note = notes.get(id)?.note;
+    if (!note) return undefined;
+    const anki = importMeta(note)?.ankiModified;
+    if (anki !== undefined) {
+      const at = new Date(anki * 1000);
+      return Number.isNaN(at.getTime()) ? undefined : at.toISOString();
+    }
+    return note.updatedAt ?? note.createdAt ?? bundle.madeAt;
+  };
+  for (const n of batch.notes ?? []) set(n.id, noteTime(n.id));
+  for (const c of batch.cards ?? []) {
+    const own = notes.get(c.noteId)?.cards?.find((x) => x.updatedAt === c.updatedAt);
+    set(c.id, own?.updatedAt ?? noteTime(c.noteId));
+  }
+  if (batch.settings) set(syncRecordId('settings', batch.settings), bundle.madeAt);
+  return times;
+}
+
 /** Decks of the bundle: new ones as given, existing ones keep parent and position. */
 async function prepareDecks(
   bundle: ImportBundle,
@@ -1380,5 +1428,6 @@ async function applyExtras(
   for (const k of Object.keys(batch) as (keyof typeof batch)[]) {
     if ((batch[k] as unknown[]).length === 0) delete batch[k];
   }
-  if (Object.keys(batch).length > 0) await w.commit(batch);
+  if (Object.keys(batch).length > 0)
+    await w.commit({ ...batch, contentTimes: timesOf(bundle, batch) });
 }

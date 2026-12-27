@@ -8,7 +8,7 @@ import { useStore } from '../store/StoreProvider';
 type Contents = NonNullable<ImportAnalysis['contents']>;
 
 /**
- * The contents of the file laid onto the decks where the package lives here (ADR 0036), like the
+ * The contents of the file laid onto the decks where the package lives here (ADR 0037), like the
  * import does it. After a change of the decks the previous result stays until the next one is there
  * (`current` is false meanwhile), so that no choice of the user is lost.
  */

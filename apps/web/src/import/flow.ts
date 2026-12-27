@@ -362,7 +362,7 @@ export async function runImport(
   }
   let update: ApplyImportOptions['update'];
   if (loaded.format === 'lernpaket' && bundle.kind === 'share' && !replace) {
-    // a newer version of a package: what was changed here stays (ADR 0036)
+    // a newer version of a package: what was changed here stays (ADR 0037)
     if (bundle.package)
       bundle = relocateBundle(
         bundle,
