@@ -31,7 +31,7 @@ describe('ADR 0017 section 4: paths', () => {
     expect(fromPaths('notes', { fields: {} })).toEqual({ fields: {} });
   });
 
-  it('a record with very many sub-paths is rebuilt in linear time', () => {
+  it('rebuilds a note with a large field map', () => {
     const paths: Record<string, unknown> = {};
     for (let i = 0; i < 20_000; i++) paths[`fields/f${i}`] = i;
     const started = Date.now();

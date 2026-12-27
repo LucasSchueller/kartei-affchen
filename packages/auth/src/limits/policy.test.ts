@@ -30,7 +30,7 @@ describe('applyFailure', () => {
     expect(minutes).toEqual([10, 20, 40, 60, 60]);
   });
 
-  it('attempts already under way when the lock falls do not raise it further', () => {
+  it('keeps the level while a lock is running', () => {
     expect(failTimes(16)).toEqual({ ...failTimes(10), failures: 16 });
   });
 

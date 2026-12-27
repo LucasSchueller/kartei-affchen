@@ -397,7 +397,7 @@ describe('ADR 0017 sections 7, 13: isolation and tombstones', () => {
     expect((await found())?.f['front']?.v).toBe('back');
   });
 
-  it('many small pushes cannot grow one record past the size limit', async () => {
+  it('checks the size of the merged record', async () => {
     const part = (n: number) =>
       note(83, { [`fields/f${n}`]: { h: hlc(NOW, n), v: 'x'.repeat(600_000) } });
     expect((await push(alice.cookie, DEV_A, [part(1)])).json['rejected']).toEqual([]);

@@ -209,7 +209,7 @@ export function createSyncService(db: Db, now: () => number = Date.now): SyncSer
     if (cur?.purged && !revivesPurged(cur.field_hlc, ch.f)) return undefined;
     const { merged, changed } = mergeFields(cur?.field_hlc, ch.f);
     if (cur && changed.length === 0) return undefined;
-    // Many small pushes must not grow one record past the limit of a single one.
+    // The limit holds for the record as it is stored.
     if (isRecordTooLarge({ t: ch.t, id: ch.id, f: merged })) return 'tooLarge';
     const data = { ...fromPaths(ch.t, fieldMapValues(merged)) };
     const deleted = isDeleted(merged);

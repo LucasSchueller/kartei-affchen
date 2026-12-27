@@ -31,7 +31,7 @@ export const EMPTY_LOCK: LockState = {
 
 /** Pure: state after one more failed attempt at `now`. */
 export function applyFailure(s: LockState, now: Date, p: LockPolicy = LOCK_POLICY): LockState {
-  // Attempts already under way when the lock fell: they must not raise it to the next levels.
+  // A running lock is only counted against, its level changes after it has ended.
   if (lockRemaining(s, now) > 0) return { ...s, failures: s.failures + 1, lastFailureAt: now };
   const stale =
     s.lastFailureAt !== null &&
