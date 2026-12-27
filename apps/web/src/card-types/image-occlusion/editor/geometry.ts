@@ -1,3 +1,4 @@
+import type { Box } from '@kartei/card-types';
 import type { PanZoom } from '../panZoom';
 
 export interface Size {
@@ -57,4 +58,44 @@ export function groupColor(groupId: string): string {
   let hash = 0;
   for (const ch of groupId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return GROUP_COLORS[hash % GROUP_COLORS.length] as string;
+}
+
+/** A field added by keyboard starts in the middle, big enough to see and grab. */
+export const KEY_BOX: Box = { x: 0.4, y: 0.45, w: 0.2, h: 0.1 };
+const KEY_STEP = 0.02;
+const KEY_FINE_STEP = 0.005;
+const KEY_MIN_SIZE = 0.01;
+
+const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/**
+ * Box after an arrow key: moves it inside the picture, with `resize` changes its right and lower
+ * edge instead. Undefined for other keys.
+ */
+export function nudgeBox(
+  box: Box,
+  key: string,
+  { resize, fine }: { resize: boolean; fine: boolean },
+): Box | undefined {
+  const dir = ARROWS[key];
+  if (!dir) return undefined;
+  const by = fine ? KEY_FINE_STEP : KEY_STEP;
+  const within = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
+  if (resize) {
+    return {
+      ...box,
+      w: within(box.w + dir[0] * by, Math.min(KEY_MIN_SIZE, box.w), 1 - box.x),
+      h: within(box.h + dir[1] * by, Math.min(KEY_MIN_SIZE, box.h), 1 - box.y),
+    };
+  }
+  return {
+    ...box,
+    x: within(box.x + dir[0] * by, 0, 1 - box.w),
+    y: within(box.y + dir[1] * by, 0, 1 - box.h),
+  };
 }

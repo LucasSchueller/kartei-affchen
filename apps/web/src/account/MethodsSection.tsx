@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { logger } from '../errors/logger';
 import { Field } from './AccountShell';
 import type { ApiResult, MethodsView, PasskeyView } from './api';
 import { failureText, oauthErrorText } from './errors';
@@ -8,6 +9,8 @@ import { navigateTo } from './navigation';
 import { addPasskey, passkeysSupported } from './passkeys';
 import { useReauth } from './reauth';
 import type { ReauthRun } from './reauthRun';
+import { openInBrowser } from '../platform/browserLogin';
+import { IS_APP } from '../platform/shell';
 import { useAccountContext } from './useAccount';
 
 export type Notice = { ok: boolean; text: string } | null;
@@ -170,7 +173,8 @@ function PasskeyList({ methods, run, reload, setNotice, fail }: BoxProps) {
           {t('account.errors.LAST_METHOD')}
         </p>
       )}
-      {passkeysSupported() ? (
+      {IS_APP && <InBrowser setNotice={setNotice} />}
+      {!IS_APP && passkeysSupported() && (
         <div className="flex flex-col gap-3">
           <Field
             id="account-passkey-name"
@@ -191,9 +195,29 @@ function PasskeyList({ methods, run, reload, setNotice, fail }: BoxProps) {
             </button>
           </div>
         </div>
-      ) : (
+      )}
+      {!IS_APP && !passkeysSupported() && (
         <p className="text-sm text-muted">{t('account.settings.methods.passkeys.unsupported')}</p>
       )}
+    </div>
+  );
+}
+
+/** The packaged app leaves passkeys and Google to the web app in the browser (ADR 0033). */
+function InBrowser({ setNotice }: Pick<BoxProps, 'setNotice'>) {
+  const { t } = useTranslation();
+  const open = () => {
+    openInBrowser('/konto').catch((e: unknown) => {
+      logger.warn('opening the browser failed', { err: e });
+      setNotice({ ok: false, text: t('account.appLogin.noBrowser') });
+    });
+  };
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p className="text-sm text-muted">{t('account.appLogin.methodsHint')}</p>
+      <button type="button" className="ka-btn ka-btn--secondary" onClick={open}>
+        {t('account.appLogin.openAccount')}
+      </button>
     </div>
   );
 }

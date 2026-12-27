@@ -8,6 +8,7 @@ import { useDialogFocus } from '../a11y/useDialogFocus';
 import { cardTypeRegistry } from '../card-types/registry';
 import { logActionError } from '../errors/logAction';
 import { useMediaUrls } from '../media/urls';
+import { AnswerPanel } from '../card-types/shared/AnswerPanel';
 import { useLive } from '../store/useLive';
 
 function Html({ html }: { html: string }) {
@@ -110,13 +111,9 @@ export function NotePreview({ noteId, onClose }: { noteId: Id; onClose: () => vo
               <Html html={html.front} />
             </section>
             {html.back !== '' && (
-              <section
-                aria-label={t('links.preview.back')}
-                className="border-t border-line pt-3 text-secondary"
-                data-testid="note-preview-back"
-              >
+              <AnswerPanel data-testid="note-preview-back">
                 <Html html={html.back} />
-              </section>
+              </AnswerPanel>
             )}
           </div>
         )}

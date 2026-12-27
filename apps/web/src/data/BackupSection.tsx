@@ -15,8 +15,8 @@ import { ExportFailedError, exportError, runExportInWorker, type ExportRunner } 
 type State =
   | { status: 'idle' }
   | { status: 'running'; progress: ExportProgress | null }
-  | { status: 'ready'; blob: Blob; name: string }
-  | { status: 'done' }
+  | { status: 'ready'; blob: Blob; name: string; missing: number }
+  | { status: 'done'; missing: number }
   | { status: 'error'; error: unknown };
 
 export interface BackupSectionProps {
@@ -46,13 +46,13 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
   const { error: daysError, run } = useAction('backup');
   const abort = useRef<AbortController | null>(null);
 
-  async function handOver(blob: Blob, name: string) {
+  async function handOver(blob: Blob, name: string, missing: number) {
     const outcome = await shareOrDownload(blob, name, shareEnv);
     if (outcome === 'shared' || outcome === 'downloaded') {
       await rememberBackup(store);
-      setState({ status: 'done' });
+      setState({ status: 'done', missing });
     } else {
-      setState({ status: 'ready', blob, name });
+      setState({ status: 'ready', blob, name, missing });
     }
   }
 
@@ -61,12 +61,12 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
     abort.current = ctl;
     setState({ status: 'running', progress: null });
     try {
-      const { blob } = await runExport(
+      const { blob, counts } = await runExport(
         { kind: 'backup', includeProgress: true, createdBy: `Kartei-Äffchen ${__APP_VERSION__}` },
         (progress) => setState({ status: 'running', progress }),
         ctl.signal,
       );
-      await handOver(blob, backupFileName());
+      await handOver(blob, backupFileName(), counts.missingMedia ?? 0);
     } catch (e) {
       if (ctl.signal.aborted) {
         setState({ status: 'idle' });
@@ -82,9 +82,9 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
     }
   }
 
-  async function retryHandOver(blob: Blob, name: string) {
+  async function retryHandOver(blob: Blob, name: string, missing: number) {
     try {
-      await handOver(blob, name);
+      await handOver(blob, name, missing);
     } catch (e) {
       logger.error('handing over the backup failed', { err: e });
       setState({ status: 'error', error: exportError(e) });
@@ -127,7 +127,7 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
             <button
               type="button"
               className="ka-btn ka-btn--primary ka-btn--compact self-start"
-              onClick={() => void retryHandOver(state.blob, state.name)}
+              onClick={() => void retryHandOver(state.blob, state.name, state.missing)}
             >
               {t('backup.save')}
             </button>
@@ -150,6 +150,11 @@ export function BackupSection({ runExport = runExportInWorker, shareEnv }: Backu
               {t('backup.now')}
             </button>
           </div>
+        )}
+        {(state.status === 'ready' || state.status === 'done') && state.missing > 0 && (
+          <p role="alert" className="ka-notice ka-notice--warning text-sm">
+            {t('backup.missingMedia', { count: state.missing })}
+          </p>
         )}
         {user.status === 'ready' && (
           <div className="flex flex-col gap-1 border-t border-line-subtle pt-4">

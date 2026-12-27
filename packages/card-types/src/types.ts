@@ -40,6 +40,14 @@ export interface GradeResult {
   detail?: Readonly<Record<string, unknown>>;
 }
 
+/** Something a note contains that `CardTypeDefinition.faces` leaves out. */
+export interface HiddenContent {
+  /** i18n key of the name or statement. */
+  labelKey: string;
+  /** Content of the note, if the label alone does not say it. */
+  text?: string;
+}
+
 /** Pure definition of a card type. Views (editor, review) live in the web app. */
 export interface CardTypeDefinition<F> {
   id: string;
@@ -51,9 +59,20 @@ export interface CardTypeDefinition<F> {
   fieldsSchema: z.ZodType<F>;
   emptyFields(): F;
   generateCards(fields: F): CardSpec[];
-  summary(fields: F): string;
+  /**
+   * Short plain title for lists. `repeated` holds titles many notes share (a topic above every
+   * question): the title then comes from what follows, if there is anything.
+   */
+  summary(fields: F, repeated?: ReadonlySet<string>): string;
+  /**
+   * Texts a search looks through, as Markdown. Without it every string in the fields counts, also
+   * ids and settings, which only fits types whose fields hold nothing but text.
+   */
+  searchTexts?(fields: F): string[];
   /** Text faces of one card (list preview, default review view, later Anki export). */
   faces(fields: F, card: CardRef): CardFaces;
+  /** What the faces do not show, for places where a person approves a note by its faces. */
+  hidden?(fields: F): HiddenContent[];
   /** Semantic checks beyond the schema; an empty array means savable. */
   validate(fields: F): FieldIssue[];
   /** Media ids referenced by the note (default: `media:<id>` in all string fields). */

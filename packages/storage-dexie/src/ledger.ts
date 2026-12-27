@@ -24,14 +24,18 @@ import {
   deriveClocks,
   effectiveClocks,
   hasStaleClocks,
+  isUnsavedSettings,
+  keepsPurged,
   stampedUpdatedAtOf,
   mergeRemote,
   newId,
+  revivedDeck,
   stampRecord,
   syncRecordId,
   valuePaths,
   type FieldClocks,
   type Id,
+  type IsoDateTime,
   type OutboxMark,
   type OutboxTable,
   type ReviewLog,
@@ -82,7 +86,18 @@ export const OUTBOX_SEQ_KEY = 'sync.outboxSeq';
 export const RECOMPUTE_KEY = 'sync.recompute';
 /** Set once the reset logs an older app version stored without applying them are queued. */
 export const RESETS_APPLIED_KEY = 'sync.resetsApplied';
+/** Set once cards that kept a new schedule although they have logs are queued. */
+export const MISSED_RECOMPUTE_KEY = 'sync.missedRecompute';
 const DEVICE_KEY = 'deviceId';
+
+/** One written record; `contentTime` as in `stampRecord`. */
+export interface StampPair {
+  before: object | undefined;
+  after: object;
+  contentTime?: IsoDateTime | null | undefined;
+}
+
+const stampedDeleted = (record: object): boolean => typeof (record as Rec).deletedAt === 'string';
 
 interface TxCtx {
   clock: HlcClock;
@@ -112,10 +127,7 @@ export interface LedgerOptions {
  */
 export function createLedger(o: LedgerOptions): {
   stamp(t: SyncedTable, before: object | undefined, after: object): Promise<void>;
-  stampMany(
-    t: SyncedTable,
-    pairs: ReadonlyArray<{ before: object | undefined; after: object }>,
-  ): Promise<void>;
+  stampMany(t: SyncedTable, pairs: ReadonlyArray<StampPair>): Promise<void>;
   stampLogs(logs: readonly ReviewLog[]): Promise<void>;
   flush(): Promise<void>;
   /** Starts the reads `stamp` will need for one record, so they overlap with the caller's own reads. */
@@ -208,7 +220,13 @@ export function createLedger(o: LedgerOptions): {
 
   async function enqueue(
     c: TxCtx,
-    entries: ReadonlyArray<{ t: OutboxTable; id: Id; paths: readonly string[] }>,
+    entries: ReadonlyArray<{
+      t: OutboxTable;
+      id: Id;
+      paths: readonly string[];
+      /** Moves a waiting row to the end of the outbox. */
+      last?: boolean;
+    }>,
     prefetched?: Map<string, OutboxRow | undefined>,
   ): Promise<void> {
     if (entries.length === 0) return;
@@ -222,7 +240,12 @@ export function createLedger(o: LedgerOptions): {
       byKey.set(
         k,
         cur
-          ? { ...cur, paths: [...new Set([...cur.paths, ...e.paths])], rev: cur.rev + 1 }
+          ? {
+              ...cur,
+              paths: [...new Set([...cur.paths, ...e.paths])],
+              rev: cur.rev + 1,
+              seq: e.last ? ++c.seq : cur.seq,
+            }
           : { t: e.t, id: e.id, paths: [...new Set(e.paths)], seq: ++c.seq, rev: 1 },
       );
     });
@@ -239,10 +262,7 @@ export function createLedger(o: LedgerOptions): {
     return new Map(ids.map((id, i) => [`${t}/${id}`, rows[i]]));
   }
 
-  async function stampMany(
-    t: SyncedTable,
-    pairs: ReadonlyArray<{ before: object | undefined; after: object }>,
-  ): Promise<void> {
+  async function stampMany(t: SyncedTable, pairs: ReadonlyArray<StampPair>): Promise<void> {
     if (pairs.length === 0) return;
     const ids = pairs.map((p) => syncRecordId(t, p.after));
     // One round trip: the write transaction of a user edit must stay short (a page unload aborts
@@ -267,7 +287,7 @@ export function createLedger(o: LedgerOptions): {
     const written = new Map<Id, FieldClocks>();
     const afters = new Map<Id, object>();
     const touched = new Map<Id, NonNullable<(typeof rows)[number]>>();
-    const entries: Array<{ t: OutboxTable; id: Id; paths: string[] }> = [];
+    const entries: Array<{ t: OutboxTable; id: Id; paths: string[]; last: boolean }> = [];
     pairs.forEach((p, i) => {
       const id = ids[i]!;
       const res = stampRecord(
@@ -280,6 +300,7 @@ export function createLedger(o: LedgerOptions): {
           return c.clock.tick();
         },
         c.deviceId,
+        p.contentTime,
       );
       if (!res) {
         // updatedAt moved without a synced path changing: keep the clock row in step, but only
@@ -299,7 +320,9 @@ export function createLedger(o: LedgerOptions): {
       clocks.set(id, res.clocks);
       written.set(id, res.clocks);
       afters.set(id, p.after);
-      entries.push({ t, id, paths: res.paths });
+      // A deck goes out after the notes deleted with it, also if it was waiting already.
+      const last = t === 'decks' && stampedDeleted(p.after);
+      entries.push({ t, id, paths: res.paths, last });
     });
     if (written.size === 0) {
       if (touched.size > 0) await db.fieldClocks.bulkPut([...touched.values()]);
@@ -486,11 +509,23 @@ export function createLedger(o: LedgerOptions): {
           else if (r === 'added') recompute.add((raw as ReviewLog).cardId);
         }
         for (const p of purged) {
+          const rec = p.h === undefined ? undefined : await getRecord(p.t, p.id);
+          const cl = rec && (await clocksOf(p.t, rec, c.deviceId));
+          if (rec && cl && keepsPurged(rec, cl, p.h)) {
+            await enqueue(c, [{ t: p.t, id: p.id, paths: Object.keys(cl) }]);
+            continue;
+          }
           await table(p.t)?.delete(p.id);
           await db.fieldClocks.delete([p.t, p.id]);
           await db.outbox.delete([p.t, p.id]);
         }
         const present = (await db.cards.bulkGet([...recompute])).flatMap((x) => (x ? [x.id] : []));
+        // In the same transaction as the logs: an app closed before the recompute would otherwise
+        // find the logs known on the next pull and leave the card on its old schedule for good.
+        if (present.length > 0) {
+          const queued = await readQueue();
+          await db.meta.put({ key: RECOMPUTE_KEY, value: [...new Set([...queued, ...present])] });
+        }
         return { cardsToRecompute: present, quarantined };
       }),
     scanAll: (after, limit) =>
@@ -520,7 +555,8 @@ export function createLedger(o: LedgerOptions): {
           const t = TABLE_ORDER[r]!;
           if (t === 'settings') {
             if (afterId === null) {
-              items.push({ t, id: SETTINGS_RECORD_ID, rec: await o.readUser() });
+              const rec = await o.readUser();
+              if (!isUnsavedSettings(t, rec)) items.push({ t, id: SETTINGS_RECORD_ID, rec });
             }
             continue;
           }
@@ -646,7 +682,8 @@ export function createLedger(o: LedgerOptions): {
         const c = await ctx();
         let n = 0;
         for (const t of TABLE_ORDER) {
-          const recs: Rec[] = t === 'settings' ? [await o.readUser()] : await table(t)!.toArray();
+          const all: Rec[] = t === 'settings' ? [await o.readUser()] : await table(t)!.toArray();
+          const recs = all.filter((r) => !isUnsavedSettings(t, r));
           const ids = recs.map((r) => syncRecordId(t, r));
           const rows = await db.fieldClocks.bulkGet(ids.map((id) => [t, id]));
           const written: FieldClockRow[] = [];
@@ -670,6 +707,33 @@ export function createLedger(o: LedgerOptions): {
         }
         return n;
       }),
+    reviveDecksInUse: (goneName) =>
+      o.rw(async () => {
+        const used = (await db.notes.orderBy('deckId').uniqueKeys()) as Id[];
+        const decks = await db.decks.bulkGet(used);
+        // What waits for an app update may be a deletion of the note, or the missing deck itself.
+        const waiting = await db.syncQuarantine.filter((q) => q.t !== 'reviewLogs').toArray();
+        const unreadable = new Set(waiting.map((q) => q.id));
+        let n = 0;
+        for (const [i, id] of used.entries()) {
+          const before = decks[i];
+          if (before?.deletedAt === null) continue;
+          const inUse = await db.notes
+            .where('deckId')
+            .equals(id)
+            .filter((x) => x.deletedAt === null && !unreadable.has(x.id))
+            .count();
+          if (inUse === 0) continue;
+          if (!before && unreadable.has(id)) continue;
+          const live = await db.decks.filter((d) => d.deletedAt === null).toArray();
+          const at = new Date(o.nowMs()).toISOString();
+          const after = revivedDeck(id, before, live, goneName, at);
+          await db.decks.put(after);
+          await stampMany('decks', [{ before, after }]);
+          n++;
+        }
+        return n;
+      }),
     queueRecompute: (ids) =>
       o.rw(async () => {
         const cur = await readQueue();
@@ -685,6 +749,17 @@ export function createLedger(o: LedgerOptions): {
           cur = [...new Set([...cur, ...reset.map((l) => l.cardId)])];
           await db.meta.put({ key: RECOMPUTE_KEY, value: cur });
           await db.meta.put({ key: RESETS_APPLIED_KEY, value: true });
+        }
+        // Earlier app versions lost the recompute when they were closed during a pull. Once after
+        // the update, every card that has logs but still counts as never studied is recomputed.
+        if (!(await db.meta.get(MISSED_RECOMPUTE_KEY))) {
+          const fresh = await db.cards.filter((x) => x.schedule.reps === 0).primaryKeys();
+          const missed: Id[] = [];
+          for (const id of fresh)
+            if ((await db.reviewLogs.where('cardId').equals(id).count()) > 0) missed.push(id);
+          cur = [...new Set([...cur, ...missed])];
+          await db.meta.put({ key: RECOMPUTE_KEY, value: cur });
+          await db.meta.put({ key: MISSED_RECOMPUTE_KEY, value: true });
         }
         const present = (await db.cards.bulkGet(cur)).flatMap((x) => (x ? [x.id] : []));
         if (present.length !== cur.length)

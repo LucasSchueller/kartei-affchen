@@ -17,13 +17,17 @@ import { useStore } from '../store/StoreProvider';
 import { requestPersistenceOnce } from '../offline/persist';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
-import { loadStudyContext, deckCounts } from '@kartei/session';
+import { loadStudyContext, deckOverview } from '@kartei/session';
+import { ProposalsHint } from '../connector/ProposalsHint';
 import { useExamples } from '../data/examples';
 import { BackupReminder } from '../data/BackupReminder';
+import { ExampleUpdates } from '../data/ExampleUpdates';
 import { TodayPlan } from '../planning/TodayPlan';
+import { deckPatch } from './deckPatch';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
 import { Lookups } from './Lookups';
 import { DeckTree } from './DeckTree';
+import { setDeckCollapsed } from './collapsed';
 import { Greeting } from './Greeting';
 import {
   isNoopMove,
@@ -72,8 +76,8 @@ export function DecksPage() {
   // `live` re-runs the query after writes (cards, logs, decks). Passing time alone changes
   // what is due (learning steps, day change), so the query also re-runs every minute.
   const minute = useMinute();
-  const hasExamples = useExamples().length > 0;
-  const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [], {
+  const examples = useExamples();
+  const counts = useLive(async (s) => deckOverview(await loadStudyContext(s, new Date())), [], {
     refresh: minute,
   });
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -104,6 +108,8 @@ export function DecksPage() {
   function move(id: Id, plan: MovePlan) {
     if (isNoopMove(roots, id, plan)) return;
     const position = positionForPlan(roots, id, plan);
+    // Never let the moved deck vanish inside a collapsed one.
+    if (plan.parentId) setDeckCollapsed(plan.parentId, false);
     void run(() => store.decks.move(id, plan.parentId, position));
   }
 
@@ -128,16 +134,10 @@ export function DecksPage() {
         // The first data worth protecting exists: ask the browser not to evict it.
         void requestPersistenceOnce();
       });
+      if (done && current.parentId) setDeckCollapsed(current.parentId, false);
     } else {
       const deck = byId.get(current.id);
-      // Cleared color/icon are removed by writing undefined over the stored value.
-      done = await runOnce(() =>
-        store.decks.update(current.id, {
-          name: value.name,
-          ...(value.color || deck?.color ? { color: value.color } : {}),
-          ...(value.icon || deck?.icon ? { icon: value.icon } : {}),
-        }),
-      );
+      done = await runOnce(() => store.decks.update(current.id, deckPatch(deck, value)));
     }
     // Another dialog may have been opened meanwhile.
     if (done) setDialog((d) => (d === current ? null : d));
@@ -153,6 +153,8 @@ export function DecksPage() {
     <section className="flex flex-col gap-8">
       <Greeting due={counts.status === 'ready' ? todayText(t, today) : null} minute={minute} />
       <BackupReminder />
+      <ExampleUpdates examples={examples} decks={decks} />
+      <ProposalsHint />
       <TodayPlan />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xl font-semibold">{t('deck.title')}</h3>
@@ -175,6 +177,8 @@ export function DecksPage() {
           <button
             type="button"
             onClick={() => openDialog({ kind: 'create', parentId: null })}
+            data-shortcut="n"
+            aria-keyshortcuts="N"
             className={`ka-btn ka-btn--compact ${roots.length > 0 ? 'ka-btn--primary' : 'ka-btn--secondary'}`}
           >
             <Icon name="plus" size={16} />
@@ -198,7 +202,7 @@ export function DecksPage() {
             {t('deck.startFirst')}
           </button>
           <Link to="/daten" className="ka-link">
-            {t(hasExamples ? 'deck.importFirstOrExample' : 'deck.importFirst')}
+            {t(examples.length > 0 ? 'deck.importFirstOrExample' : 'deck.importFirst')}
           </Link>
         </div>
       )}
@@ -233,7 +237,10 @@ export function DecksPage() {
                 <button
                   type="button"
                   aria-label={t('deck.archive.restoreNamed', { name: deck.name })}
-                  onClick={() => void run(() => store.decks.update(deck.id, { archived: false }))}
+                  onClick={() => {
+                    void run(() => store.decks.update(deck.id, { archived: false }));
+                    if (deck.parentId) setDeckCollapsed(deck.parentId, false);
+                  }}
                   className="ka-btn ka-btn--secondary ka-btn--compact"
                 >
                   {t('deck.archive.restore')}

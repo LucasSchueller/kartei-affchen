@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./info": {
+      "types": "./dist/info.d.ts",
+      "default": "./dist/info.js"
     }
   },
   "files": [
@@ -28,7 +32,7 @@
     "@kartei/core": "workspace:*",
     "@kartei/glossary": "workspace:*",
     "@kartei/scheduler": "workspace:*",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "uuid": "^14.0.3",
     "zod": "^4.6.7"
   },

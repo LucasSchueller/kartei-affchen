@@ -15,11 +15,32 @@ import {
   type Device,
 } from './harness.test-util.js';
 import { newId } from '@kartei/core';
-import { createFakeTusServer, createGeneratedBlob, sha256Hex } from './testing.js';
-import { createMediaDownloader, createMediaUploader, mediaUploadQueueFromRepo } from './index.js';
+import {
+  ManualTimers,
+  createFakeTusServer,
+  createGeneratedBlob,
+  createMemoryTransport,
+  sha256Hex,
+} from './testing.js';
+import {
+  createMediaDownloader,
+  createMediaUploader,
+  createSyncEngine,
+  mediaUploadQueueFromRepo,
+  type SyncEngineDeps,
+} from './index.js';
 
 const specs = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ ordinal: i + 1, key: `c${i + 1}` }));
+
+const NOTE_INPUT = {
+  type: 'basic',
+  typeVersion: 1,
+  fields: { Vorderseite: 'v', Rückseite: 'r' },
+  tags: [],
+  tier: 'kern' as const,
+  sources: [],
+};
 
 async function ok(d: Device) {
   const o = await d.engine.syncNow();
@@ -396,6 +417,23 @@ describe('scenario 11 (ADR 0017 sections 9, 13): backup restored on the server',
     expect(JSON.stringify(server.snapshot().records)).toBe(before);
   });
 
+  it('restoring offers images again that were already uploaded, the media folder is old too', async () => {
+    const { server, b } = await setup();
+    const img = createGeneratedBlob(1024, 7);
+    const hash = await sha256Hex(img.bytes(0, img.size));
+    await b.store.media.put(
+      { id: newId(), mime: 'image/png', hash },
+      Object.assign(img, { arrayBuffer: () => img.slice(0, img.size).arrayBuffer() }),
+    );
+    await b.store.media.markUploaded([hash]);
+    expect(await b.store.media.listDueUploads(Number.MAX_SAFE_INTEGER, 10)).toEqual([]);
+    expect((await b.engine.syncNow()).kind).toBe('dataLoss');
+    expect((await b.engine.restoreServerFromDevice()).kind).toBe('ok');
+    expect(server.getLogs()).toHaveLength(2);
+    const due = await b.store.media.listDueUploads(Number.MAX_SAFE_INTEGER, 10);
+    expect(due.map((d) => d.hash)).toEqual([hash]);
+  });
+
   it('"ignore" pulls everything again and uploads nothing', async () => {
     const { server, b, bLog1 } = await setup();
     expect((await b.engine.syncNow()).kind).toBe('dataLoss');
@@ -418,5 +456,231 @@ describe('scenario 11 (ADR 0017 sections 9, 13): backup restored on the server',
     expect((await a2.engine.restoreServerFromDevice()).kind).toBe('ok');
     expect(fresh.getLogs()).toHaveLength(1);
     expect(fresh.getRecord('cards', cards[0]!.id)).toBeDefined();
+  });
+});
+
+describe('losses found in the audit of December 2026', () => {
+  it('signing in on a second device keeps the settings of the account', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    await a.store.settings.updateUser({ dayStartHour: 6, timezone: 'Europe/Berlin' });
+    await ok(a);
+    world.t += DAY;
+    const b = makeDevice(world, server);
+    // an unrelated setting changed before the sign-in must not drag the defaults along
+    await b.store.settings.updateUser({ backupReminderDays: 14 });
+    await ok(b);
+    world.t += MIN;
+    await ok(a);
+    for (const d of [a, b])
+      expect(await d.store.settings.getUser()).toMatchObject({
+        dayStartHour: 6,
+        timezone: 'Europe/Berlin',
+        backupReminderDays: 14,
+      });
+  });
+
+  it('an app closed between a pull and the recompute catches up with the next sync', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const { cards } = await seedDeck(a, 1);
+    const card = cards[0]!.id;
+    await review(a, card, 3, world.t);
+    await ok(a);
+    const b = makeDevice(world, server);
+    const engine = (recompute: SyncEngineDeps['recompute']) =>
+      createSyncEngine({
+        store: b.store,
+        transport: createMemoryTransport(server),
+        clock: b.clock,
+        recompute,
+        accountId: 'account-1',
+        timers: new ManualTimers(),
+        random: () => 0.5,
+      });
+    let reached!: () => void;
+    const started = new Promise<void>((r) => (reached = r));
+    void engine(() => {
+      reached();
+      return new Promise(() => undefined); // the app is gone
+    }).syncNow();
+    await started;
+    expect((await engine(recomputeSchedule).syncNow()).kind).toBe('ok');
+    expect((await b.store.cards.get(card))!.schedule).toEqual(await expectedSchedule(b, card));
+    expect((await b.store.cards.get(card))!.schedule.reps).toBe(1);
+  });
+
+  it('a rating given while the same card is recomputed counts', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const { cards } = await seedDeck(a, 1);
+    const card = cards[0]!.id;
+    await ok(a);
+    let during: (() => Promise<unknown>) | null = null;
+    const b = makeDevice(world, server, {
+      engine: {
+        recompute: async (id, logs) => {
+          const result = await recomputeSchedule(id, logs);
+          const act = during;
+          during = null;
+          await act?.();
+          return result;
+        },
+      },
+    });
+    await ok(b);
+    await review(a, card, 3, world.t);
+    await ok(a);
+    world.t += MIN;
+    during = () => review(b, card, 1, world.t);
+    await ok(b);
+    expect((await b.store.cards.get(card))!.schedule).toEqual(await expectedSchedule(b, card));
+    expect(await b.store.reviews.listByCard(card)).toHaveLength(2);
+  });
+
+  it.each([
+    ['still known as deleted', 0],
+    ['removed for good', 91],
+  ])('cards added to a deck another device deleted stay reachable (deck %s)', async (_n, days) => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server, { engine: { goneDeckName: 'Wiederhergestellt' } });
+    const { deck, note } = await seedDeck(a, 1);
+    await ok(a);
+    await ok(b);
+    // b is offline and adds a note while a deletes the deck
+    const added = await b.store.notes.create({ ...NOTE_INPUT, deckId: deck.id }, specs(1));
+    world.t += MIN;
+    await a.store.decks.softDelete(deck.id);
+    await ok(a);
+    world.t += days * DAY + MIN;
+    if (days > 0) expect(server.purgeDeleted(90)).toBeGreaterThan(0);
+    await ok(b);
+    await ok(a);
+    for (const d of [a, b]) {
+      expect((await d.store.decks.get(deck.id))?.name).toBe(days ? 'Wiederhergestellt' : 'Deck');
+      expect(await d.store.notes.get(added.note.id)).toBeDefined();
+      // what the other device deleted knowingly stays deleted
+      expect(await d.store.notes.get(note.id)).toBeUndefined();
+    }
+  });
+
+  it('a deleted deck stays deleted while its notes arrive in several packets', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server, { engine: { batchSize: 2 } });
+    const b = makeDevice(world, server);
+    const { deck } = await seedDeck(a, 1);
+    for (let i = 0; i < 4; i++)
+      await a.store.notes.create({ ...NOTE_INPUT, deckId: deck.id }, specs(1));
+    await ok(a);
+    await ok(b);
+    await a.store.decks.softDelete(deck.id);
+    const marks = await a.store.sync.outboxMarks();
+    expect(marks.at(-1)).toMatchObject({ t: 'decks', id: deck.id });
+    await ok(a);
+    await ok(b);
+    expect(await b.store.decks.get(deck.id)).toBeUndefined();
+    expect(await b.store.sync.outboxSize()).toBe(0);
+  });
+
+  it('a deck restored on one device after the final removal comes back everywhere', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server);
+    const { deck, note } = await seedDeck(a, 1);
+    const [kept] = await a.store.importWriter.findNotes({ externalIds: [], ids: [note.id] });
+    await ok(a);
+    await ok(b);
+    await a.store.decks.softDelete(deck.id);
+    await ok(a);
+    await ok(b);
+    world.t += 91 * DAY;
+    expect(server.purgeDeleted(90)).toBeGreaterThan(0);
+    // `a` has not heard of the removal yet and brings deck and note back, like an import does
+    const at = new Date(world.t).toISOString();
+    await a.store.importWriter.commit({
+      decks: [{ ...deck, deletedAt: null, updatedAt: at }],
+      notes: [{ ...kept!, deletedAt: null, updatedAt: at }],
+    });
+    await ok(a);
+    world.t += MIN;
+    await ok(a);
+    await ok(b);
+    for (const d of [a, b]) {
+      expect(await d.store.decks.get(deck.id)).toMatchObject({ name: 'Deck' });
+      expect((await d.store.notes.get(note.id))?.fields).toEqual(note.fields);
+    }
+  });
+
+  it('a note that is too big waits, and arrives completely once it is shortened', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server);
+    const { note } = await seedDeck(a, 1);
+    await ok(a);
+    const long = { Vorderseite: 'x'.repeat(1_100_000), Rückseite: 'r1' };
+    await a.store.notes.update(note.id, { fields: long, tags: ['neu'] }, specs(1));
+    const fresh = await a.store.notes.create(
+      { ...NOTE_INPUT, deckId: note.deckId, fields: long },
+      [],
+    );
+    await ok(a);
+    expect(a.engine.getStatus()).toMatchObject({ refused: 2, pending: 2 });
+    for (const id of [note.id, fresh.note.id])
+      await a.store.notes.update(id, { fields: { ...long, Vorderseite: 'kurz' } }, []);
+    await ok(a);
+    await ok(b);
+    expect(a.engine.getStatus()).toMatchObject({ refused: 0, pending: 0 });
+    expect(await b.store.notes.get(note.id)).toMatchObject({
+      tags: ['neu'],
+      fields: { Vorderseite: 'kurz', Rückseite: 'r1' },
+    });
+    expect(await b.store.notes.get(fresh.note.id)).toBeDefined();
+  });
+
+  it('many notes that are too big neither hold up the others nor get uploaded', async () => {
+    const world = new World();
+    const a = makeDevice(world, newServer(world), { engine: { batchSize: 10 } });
+    const { deck } = await seedDeck(a, 1);
+    await ok(a);
+    const fields = { Vorderseite: 'x'.repeat(1_100_000), Rückseite: 'r' };
+    for (let i = 0; i < 25; i++)
+      await a.store.notes.create({ ...NOTE_INPUT, deckId: deck.id, fields }, []);
+    for (let i = 0; i < 30; i++) await a.store.notes.create({ ...NOTE_INPUT, deckId: deck.id }, []);
+    a.calls.length = 0;
+    await ok(a);
+    expect(a.engine.getStatus()).toMatchObject({ refused: 25, pending: 25 });
+    const pushes = a.calls.filter((c) => c.method === 'push');
+    expect(pushes.reduce((n, c) => n + c.items, 0)).toBe(30);
+  });
+
+  it('deleting a note that grew too big offline still reaches the other devices', async () => {
+    const world = new World();
+    const server = newServer(world);
+    const a = makeDevice(world, server);
+    const b = makeDevice(world, server);
+    const { deck, note } = await seedDeck(a, 1);
+    await ok(a);
+    await ok(b);
+    const fields = { Vorderseite: 'x'.repeat(1_100_000), Rückseite: 'r' };
+    await a.store.notes.update(note.id, { fields }, specs(1));
+    // never known to the server: nothing to delete there either
+    await a.store.notes.create({ ...NOTE_INPUT, deckId: deck.id, fields }, []);
+    await a.store.decks.softDelete(deck.id);
+    await ok(a);
+    await ok(b);
+    await ok(a);
+    expect(a.engine.getStatus()).toMatchObject({ refused: 0, pending: 0 });
+    for (const d of [a, b]) {
+      expect(await d.store.notes.get(note.id)).toBeUndefined();
+      expect(await d.store.decks.get(deck.id)).toBeUndefined();
+    }
   });
 });

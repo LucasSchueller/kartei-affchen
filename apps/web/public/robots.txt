@@ -1,0 +1,4 @@
+# The app is private. Pages say "noindex" themselves, so crawlers must be able to read them:
+# blocking "/" here would also break link previews in messengers.
+User-agent: *
+Disallow: /api/

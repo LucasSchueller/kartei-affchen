@@ -6,12 +6,15 @@ import {
   orderRights,
   orderSteps,
   type ChoiceFields,
+  type MatchAssignment,
   type MatchFields,
   type SequenceFields,
 } from '@kartei/card-types';
 import { createRng } from '@kartei/session';
 import { Icon, Pill } from '@kartei/ui';
 import { Markdown } from '../card-types/free-text/shared';
+import { MatchPicker } from '../card-types/match/MatchPicker';
+import { MatchStatus } from '../card-types/match/MatchStatus';
 import { useMediaUrls } from '../media/urls';
 import type { MockResponse } from './mockKinds';
 import type { MockQuestion } from './useMockExam';
@@ -159,42 +162,23 @@ function OrderInput({ question, response, onAnswer, resolveMedia }: InputProps) 
 }
 
 function AssignInput({ question, response, onAnswer, resolveMedia }: InputProps) {
-  const { t } = useTranslation();
   const fields = question.fields as MatchFields;
   const rights = useMemo(
     () => orderRights(fields, createRng(question.seed)),
     [fields, question.seed],
   );
-  const pairs = (response?.['pairs'] as Readonly<Record<string, string>> | undefined) ?? {};
-  const choose = (left: string, right: string) => {
-    // A right side belongs to one left side at a time.
-    const rest = Object.entries(pairs).filter(([l, r]) => l !== left && r !== right);
-    onAnswer({ pairs: Object.fromEntries(right === '' ? rest : [...rest, [left, right]]) });
-  };
+  const assigned = (response?.['pairs'] as MatchAssignment | undefined) ?? {};
   return (
-    <ul className="flex flex-col gap-3">
-      {fields.pairs.map((pair) => (
-        <li key={pair.id} className="flex flex-col gap-1">
-          <label className="flex flex-col gap-1">
-            <span className="text-lg">
-              <Markdown source={pair.left} resolveMedia={resolveMedia} />
-            </span>
-            <select
-              value={pairs[pair.id] ?? ''}
-              onChange={(e) => choose(pair.id, e.target.value)}
-              className="ka-input"
-            >
-              <option value="">{t('mockExam.run.choose')}</option>
-              {rights.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.right}
-                </option>
-              ))}
-            </select>
-          </label>
-        </li>
-      ))}
-    </ul>
+    <>
+      <MatchStatus fields={fields} assigned={assigned} exam />
+      <MatchPicker
+        fields={fields}
+        rights={rights}
+        assigned={assigned}
+        onAssigned={(pairs) => onAnswer({ pairs })}
+        resolveMedia={resolveMedia}
+      />
+    </>
   );
 }
 
@@ -206,7 +190,7 @@ export function MockQuestionView(props: Omit<InputProps, 'resolveMedia'>) {
   const Input = INPUTS[props.question.kind.input];
   return (
     <div className="flex flex-col gap-4" data-testid="mock-question">
-      <div className="text-[22px] leading-snug font-semibold">
+      <div className="text-[1.375rem] leading-snug font-semibold">
         <Markdown
           source={props.question.kind.prompt(props.question.fields)}
           resolveMedia={resolveMedia}

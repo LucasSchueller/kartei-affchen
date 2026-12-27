@@ -1,8 +1,8 @@
+import { HeaderBack } from '../HeaderBack';
 import type { CSSProperties } from 'react';
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { Rewards } from '@kartei/stats';
-import { Banana, Icon } from '@kartei/ui';
+import { Banana } from '@kartei/ui';
 import { useLive } from '../store/useLive';
 import { usePageTitle } from '../pageTitle';
 import { Mascot } from '../theme/mascot';
@@ -10,6 +10,8 @@ import { BadgeTile } from './BadgeTile';
 import { CountUp } from './CountUp';
 import { loadRewards } from './data';
 import { LevelBar } from './LevelBar';
+import { Records } from './Records';
+import { Wardrobe } from './Wardrobe';
 
 function weekday(day: string, language: string): { short: string; long: string } {
   // Noon UTC of the calendar day, so no time zone moves it to a neighbour.
@@ -57,13 +59,7 @@ export function RewardsPage() {
   const live = useLive((s) => loadRewards(s, new Date()), []);
   return (
     <section className="flex flex-col gap-5">
-      <Link
-        to="/decks"
-        className="ka-link inline-flex min-h-11 items-center gap-1 self-start no-underline"
-      >
-        <Icon name="left" size={16} />
-        {t('rewards.back')}
-      </Link>
+      <HeaderBack to="/decks" label={t('rewards.back')} />
       <h2 className="text-2xl font-semibold">{t('rewards.title')}</h2>
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
       {live.status === 'error' && (
@@ -89,9 +85,13 @@ export function RewardsPage() {
                 </span>
               </p>
               <LevelBar level={live.value.level} />
+              <p className="text-sm text-secondary">
+                {t(`rewards.levelText.${live.value.level.level}`)}
+              </p>
             </div>
           </div>
-          <Week week={live.value.week} />
+          <Wardrobe level={live.value.level.level} />
+          <Records records={live.value.records} />
           <section className="flex flex-col gap-3">
             <h3 className="text-lg font-semibold">{t('rewards.badges')}</h3>
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -100,6 +100,7 @@ export function RewardsPage() {
               ))}
             </ul>
           </section>
+          <Week week={live.value.week} />
           <p className="text-sm text-muted">{t('rewards.explain')}</p>
         </>
       )}

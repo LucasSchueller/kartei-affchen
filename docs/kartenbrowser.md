@@ -1,6 +1,6 @@
 # Kartenbrowser
 
-Unter `/karten` (Stapelseite, „Alle Karten“): alle Karten durchsuchen, filtern, auswählen und gemeinsam ändern (Konzept 4.1). Funktioniert vollständig offline.
+Unter `/karten` (Stapelseite, „Alle Karten“): alle Karten durchsuchen, filtern, auswählen und gemeinsam ändern (Konzept 4.1). Funktioniert vollständig offline. Ein Klick öffnet die Ansicht der Karte (ADR 0031), Bearbeiten ist ein eigener Knopf. Der Suchparameter `liste` merkt sich die Suche für den Rückweg.
 
 ## Suchsyntax
 
@@ -18,7 +18,9 @@ Alle Begriffe müssen zutreffen. Groß- und Kleinschreibung ist egal. Umsetzung:
 | `quelle:NS` | Kürzel der Quelle |
 | `fällig:heute` (`faellig:`) | im aktuellen Lerntag fällig oder überfällig; ohne neue, ausgesetzte und zurückgestellte Karten |
 | `ist:neu`, `lernen`, `wiederholung` | Lernstand |
-| `ist:ausgesetzt`, `zurückgestellt`, `problemkarte`, `prüfen` | ausgesetzt, zurückgestellt, mindestens 8-mal vergessen, als „zu prüfen“ markiert |
+| `ist:ausgesetzt`, `zurückgestellt`, `problemkarte`, `prüfen`, `markiert` | ausgesetzt, zurückgestellt, mindestens 8-mal vergessen, „zu prüfen“, selbst markiert (auch Anki-Fähnchen) |
+
+Durchsucht wird, was lesbar ist. Ein Kartentyp nennt seine Texte mit `searchTexts` (Bildverdeckung: Überschrift, Antworten, Hinweise), sonst zählt jeder Text in den Feldern. Zeilenumbrüche und Fettschrift trennen keine Wortfolge. Steht das gesuchte Wort nicht im Titel, zeigt die Trefferliste darunter die Fundstelle (`findSnippet`).
 
 Fehlerhafte Begriffe werden gemeldet und nicht zum Filtern benutzt. Suchtext und Filter stehen in der URL (`q`, `stapel`, `typ`, `ebene`, `status`).
 
@@ -27,7 +29,7 @@ Fehlerhafte Begriffe werden gemeldet und nicht zum Filtern benutzt. Suchtext und
 Aktionen wirken nur auf ausgewählte Karten, die zum aktuellen Ergebnis gehören.
 
 * **Je Notiz** (also auch für deren übrige Karten): Verschieben, Tag hinzufügen/entfernen, Löschen (mit Rückfrage). Beim Verschieben und Taggen werden Notizen mit unbekanntem Typ, neuerer Typversion oder unlesbaren Feldern übersprungen, damit keine Karten verloren gehen.
-* **Je Karte:** Aussetzen/Wieder aufnehmen, bis morgen zurückstellen, „zu prüfen“ setzen/entfernen (`card.flags`, Wert `review-needed`), Lernstand zurücksetzen (mit Rückfrage).
+* **Je Karte:** Aussetzen/Wieder aufnehmen, bis morgen zurückstellen, markieren/Markierung entfernen (auch über das Fähnchen an jeder Zeile), „zu prüfen“ setzen/entfernen (`card.flags`, Wert `review-needed`), Lernstand zurücksetzen (mit Rückfrage).
 
 Bricht eine Aktion ab, bleiben die bereits gespeicherten Änderungen erhalten, die Meldung nennt ihre Zahl.
 

@@ -23,13 +23,31 @@
     "deniedHint": "Der Browser darf deine Karten bei Platzmangel löschen. Füge die App zum Startbildschirm hinzu und sichere regelmäßig.",
     "unsupported": "Nicht verfügbar",
     "unsupportedHint": "Dieser Browser kann den Speicher nicht schützen. Sichere deshalb regelmäßig.",
-    "ask": "Schutz anfragen"
+    "ask": "Schutz anfragen",
+    "appHint": "Deine Karten liegen im Speicher der App und bleiben, bis du sie deinstallierst oder ihre Daten löschst. Mit einem Konto sind sie zusätzlich auf dem Server."
+  },
+  "shell": {
+    "fileFailed": "Die Datei konnte nicht übernommen werden. Speichere sie auf dem Gerät und wähle sie beim Import aus."
+  },
+  "reminder": {
+    "title": "Lernerinnerung",
+    "intro": "Einmal am Tag ans Lernen erinnern.",
+    "switch": "Täglich erinnern",
+    "switchHint": "Hast du an dem Tag schon gelernt, bleibt die Erinnerung aus.",
+    "time": "Uhrzeit",
+    "timeHint": "Die Erinnerung kann einige Minuten später kommen.",
+    "denied": "Mitteilungen sind für die App ausgeschaltet. Erlaube sie in den Einstellungen deines Geräts.",
+    "notification": {
+      "title": "Zeit für deine Karten",
+      "body": "Ein paar Minuten reichen schon."
+    }
   },
   "common": {
     "cancel": "Abbrechen",
     "save": "Speichern",
     "back": "Zurück zu den Stapeln",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "close": "Schließen"
   },
   "store": {
     "loading": "Wird geladen …",
@@ -111,7 +129,8 @@
     "copy": "Kopieren",
     "download": "Herunterladen",
     "copied": "Bericht kopiert.",
-    "copyFailed": "Kopieren war nicht möglich. Markiere den Text oder lade den Bericht herunter."
+    "copyFailed": "Kopieren war nicht möglich. Markiere den Text oder lade den Bericht herunter.",
+    "saveFailed": "Speichern war nicht möglich. Kopiere den Bericht stattdessen."
   },
   "color": {
     "amber": "Bernstein",
@@ -135,6 +154,7 @@
     "newTitle": "Neuer Stapel",
     "newChildTitle": "Neuer Unterstapel",
     "editTitle": "Stapel bearbeiten",
+    "editNamed": "{{name}}: Name, Farbe und Symbol ändern",
     "empty": "Noch keine Stapel. Lege den ersten an.",
     "error": "Die Änderung konnte nicht gespeichert werden.",
     "name": "Name",
@@ -142,6 +162,7 @@
     "noColor": "Keine Farbe",
     "icon": "Symbol",
     "level": "Ebene {{level}}",
+    "subdecks": "Unterstapel von {{name}}",
     "drag": "{{name}} verschieben",
     "deleteTitle": "„{{name}}“ löschen?",
     "deleteBody": "Der Stapel, seine Unterstapel und alle Karten darin werden gelöscht.",
@@ -173,6 +194,16 @@
     "tabSettings": "Lerneinstellungen",
     "share": "Teilen",
     "customColor": "Eigene Farbe",
+    "today": {
+      "label": "Heute dran:",
+      "waiting_one": "{{count}} weitere Karte wartet auf die nächsten Tage, damit es nicht zu viel wird.",
+      "waiting_other": "{{count}} weitere Karten warten auf die nächsten Tage, damit es nicht zu viel wird.",
+      "limit": "Tageslimit ändern",
+      "all_one": "„Lernen“ zeigt die eine Karte, egal ob sie heute fällig ist.",
+      "all_other": "„Lernen“ zeigt alle {{count}} Karten, egal was heute fällig ist.",
+      "some_one": "„Lernen“ zeigt {{count}} von {{total}} Karten, egal was heute fällig ist.",
+      "some_other": "„Lernen“ zeigt {{count}} von {{total}} Karten, egal was heute fällig ist."
+    },
     "options": {
       "open": "Optionen für {{name}}",
       "label": "{{name}} bearbeiten",
@@ -236,19 +267,25 @@
   "study": {
     "title": "Lernen: {{name}}",
     "front": "Vorderseite",
-    "back": "Rückseite",
+    "answer": "Antwort",
     "reveal": "Aufdecken",
+    "revealed": "Aufgedeckt",
     "doneTitle": "Geschafft!",
     "doneBody_one": "{{count}} Karte gelernt.",
     "doneBody_other": "{{count}} Karten gelernt.",
     "nextCard": "Nächste Karte in {{interval}}",
     "nothingDue": "Gerade ist nichts fällig.",
+    "nothingMarked": "In diesem Stapel gibt es gerade keine markierten Karten zum Lernen.",
     "unsupported": "Dieser Kartentyp kann noch nicht gelernt werden.",
     "error": "Die Lernkarten konnten nicht geladen werden.",
     "saveFailed": "Das konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
     "start": "Lernen",
     "startDeck": "{{name}} lernen",
     "counts": "{{due}} fällig · {{new}} neu",
+    "countsSession_one": "{{count}} zum Lernen",
+    "countsSession_other": "{{count}} zum Lernen",
+    "countsTotal_one": " · {{count}} Karte",
+    "countsTotal_other": " · {{count}} Karten",
     "interval": {
       "minutes": "{{count}} Min.",
       "hours": "{{count}} Std.",
@@ -302,9 +339,9 @@
       "label": "Auswahl",
       "preset": "Nach Einstellungen",
       "all": "Ganzer Stapel",
-      "mistakes": "Nur Fehler"
+      "mistakes": "Nur Fehler",
+      "marked": "Nur markierte"
     },
-    "shortcuts": "Tastatur: Leertaste deckt auf, Ziffern bewerten, Z nimmt zurück, S setzt aus, B stellt bis morgen zurück.",
     "extras": {
       "label": "Zusatzinformationen zur Karte"
     },
@@ -355,12 +392,7 @@
     "streak": "{{count}} in Folge gewusst",
     "bestStreak": "Deine beste Serie: {{count}} in Folge",
     "stoppedTitle": "Bis zum nächsten Mal",
-    "stoppedBody": "Deine Karten warten hier auf dich.",
-    "cheer": {
-      "good": "Stark!",
-      "big": "Wahnsinn!",
-      "huge": "Unglaublich!"
-    }
+    "stoppedBody": "Deine Karten warten hier auf dich."
   },
   "cardTypes": {
     "basic": {
@@ -382,13 +414,15 @@
         "single": "Alle Lücken in einer Karte"
       },
       "allCard": "Alle Lücken",
+      "hints": "Hinweise",
       "review": {
         "hiddenGap": "Verdeckte Lücke, antippen zum Aufdecken"
       },
       "previewCard": "Vorschau Karte {{label}}",
       "validation": {
         "noCloze": "Der Text braucht mindestens eine Lücke, zum Beispiel {{c1::Antwort}}."
-      }
+      },
+      "start": "Markiere ein Wort und tippe auf „Lücke“."
     },
     "freeText": {
       "label": "Freitext",
@@ -399,6 +433,7 @@
       "keywordsHint": "Ein Stichwort pro Zeile. Groß- und Kleinschreibung und Umlaute spielen keine Rolle, ein Wortteil genügt. Ohne Stichworte gibt es keine Empfehlung.",
       "preview": "Vorschau {{field}}",
       "yourAnswer": "Deine Antwort",
+      "keyHint": "Strg + Enter deckt auf, Esc verlässt das Textfeld.",
       "modelAnswer": "Musterlösung",
       "noAnswer": "Nichts eingegeben.",
       "found": "gefunden",
@@ -431,23 +466,17 @@
     "choice": {
       "label": "Auswahl",
       "question": "Frage",
-      "preview": "Vorschau der Frage",
       "kind": "Art",
       "single": "Eine richtige Antwort",
       "multiple": "Mehrere richtige Antworten",
       "negated": "Verneinte Frage („trifft nicht zu“)",
       "shuffle": "Optionen mischen",
-      "options": "Antwortoptionen",
       "optionText": "Text der Option {{n}}",
       "optionExplanation": "Erklärung der Option {{n}}",
       "explanation": "Erklärung (erscheint nach dem Prüfen)",
-      "correct": "richtig",
-      "correctNegated": "trifft nicht zu",
+      "correct": "richtig {{n}}",
+      "correctNegated": "trifft nicht zu {{n}}",
       "pinned": "fester Platz",
-      "moveUp": "Option {{n}} nach oben",
-      "moveDown": "Option {{n}} nach unten",
-      "remove": "Option {{n}} entfernen",
-      "add": "Option hinzufügen",
       "negatedPill": "nicht",
       "hintSingle": "Wähle eine Antwort.",
       "hintMultiple": "Wähle alle zutreffenden Antworten.",
@@ -463,9 +492,19 @@
         "singleNeedsOne": "Bei einer Frage mit einer Antwort darf genau eine Antwort richtig sein.",
         "optionEmpty": "Der Text dieser Antwort darf nicht leer sein."
       },
-      "guessHint": "Geraten? Dann zählt die Frage als nicht gewusst."
+      "guessHint": "Geraten? Dann zählt die Frage als nicht gewusst.",
+      "rows": {
+        "legend": "Antwortoptionen",
+        "add": "Option hinzufügen",
+        "moveUp": "Option {{n}} nach oben",
+        "moveDown": "Option {{n}} nach unten",
+        "remove": "Option {{n}} entfernen"
+      },
+      "options": "Antwortoptionen",
+      "negatedNotice": "Gesucht ist, was nicht zutrifft."
     },
     "image-occlusion": {
+      "otherImage": "Anderes Bild",
       "review": {
         "fieldHidden": "Feld {{n}}, verdeckt",
         "fieldHiddenPrevious": "Feld {{n}}, verdeckt, beim letzten Mal nicht gewusst",
@@ -473,10 +512,13 @@
         "fieldFailed": "{{name}}, nicht gewusst",
         "imageMissing": "Das Bild fehlt. Die Felder lassen sich trotzdem abfragen.",
         "imageAlt": "Bild mit verdeckten Feldern",
-        "zoom": "Bildausschnitt",
-        "zoomIn": "Vergrößern",
-        "zoomOut": "Verkleinern",
-        "zoomReset": "Ganzes Bild"
+        "next": "Nächstes Feld",
+        "askMark": "?",
+        "zoomReset": "Ganzes Bild",
+        "openLarge": "Bild groß ansehen",
+        "closeLarge": "Große Ansicht schließen",
+        "large": "Bild in groß",
+        "words": "Eingetragene Antworten"
       },
       "label": "Bildverdeckung",
       "loading": "Editor wird geladen …",
@@ -495,6 +537,8 @@
       "multi": "Mehrfachauswahl",
       "group": "Felder gruppieren",
       "ungroup": "Gruppe lösen",
+      "keys": "Mit der Tastatur: Enter legt ein Feld an, Pfeiltasten verschieben es, mit Umschalt ändern sie die Größe, mit Strg in kleinen Schritten. Bild auf und Bild ab wechseln das Feld, Entf löscht es.",
+      "position": "Feld {{n}} von {{total}}: {{x}} Prozent von links, {{y}} Prozent von oben, {{w}} Prozent breit, {{h}} Prozent hoch",
       "polygonHint": "Tippe die Eckpunkte. Zum Schließen auf den ersten Punkt oder doppelt tippen, Esc bricht ab.",
       "look": "Darstellung",
       "noteStyle": "Standard für alle Felder dieser Notiz",
@@ -513,6 +557,12 @@
         "restart": "Neu starten"
       },
       "pickField": "Wähle ein Feld, um die Antwort einzutragen.",
+      "tapBox": "Tippe auf einen Kasten im Bild, um ihn zu verdecken.",
+      "coverAll": "Alle {{count}} Kästen verdecken",
+      "coverRest": "Die übrigen {{count}} Kästen verdecken",
+      "splitLines": "In {{count}} Zeilen teilen",
+      "order": "Reihenfolge ändern",
+      "orderHint": "Tippe die Felder in der Reihenfolge an, in der sie aufgedeckt werden.",
       "answer": "Antwort",
       "hint": "Hinweis",
       "mode": {
@@ -615,7 +665,9 @@
         "noLetters": "Mindestens ein Buchstabe ist nötig.",
         "letterEmpty": "Der Buchstabe darf nicht leer sein.",
         "meaningEmpty": "Die Bedeutung darf nicht leer sein."
-      }
+      },
+      "letterShort": "A",
+      "meaningShort": "Steht für …"
     },
     "match": {
       "label": "Zuordnen",
@@ -632,15 +684,20 @@
       "rightText": "Rechts in Paar {{n}}",
       "leftPlaceholder": "Begriff",
       "rightPlaceholder": "gehört dazu",
-      "hint": "Tippe links einen Eintrag an, dann rechts den passenden.",
+      "keysHint": "Enter springt zum nächsten Feld und legt am Ende ein neues Paar an.",
+      "hint": "Tippe auf die passende Antwort oder zieh eine Linie dorthin.",
+      "progress_one": "{{count}} von {{total}} verbunden. Tippe auf einen Begriff, um ihn zu lösen.",
+      "progress_other": "{{count}} von {{total}} verbunden. Tippe auf einen Begriff, um ihn zu lösen.",
+      "complete": "Alles verbunden. Prüfe jetzt oder löse einen Begriff durch Antippen.",
       "left": "Begriffe",
       "rightColumn": "Antworten",
-      "unassign": "Zuordnung {{n}} lösen",
-      "assignedTo": "zugeordnet zu ",
+      "joinedWith": "Verbunden mit",
+      "allRight": "Alle Paare richtig!",
+      "someRight_one": "{{count}} von {{total}} Paaren richtig",
+      "someRight_other": "{{count}} von {{total}} Paaren richtig",
       "right": "Richtig",
       "wrong": "Falsch",
-      "none": "Nicht zugeordnet",
-      "solution": "Richtig wäre:",
+      "solution": "So gehört es zusammen",
       "validation": {
         "promptEmpty": "Die Aufgabe darf nicht leer sein.",
         "tooFewPairs": "Mindestens zwei Paare sind nötig.",
@@ -654,11 +711,13 @@
     "newTitle": "Neue Karte",
     "editTitle": "Karte bearbeiten",
     "backToDeck": "Zurück zum Stapel",
+    "editNamed": "{{name}} bearbeiten",
+    "backToCard": "Zurück zur Karte",
+    "backToBrowser": "Zurück zu allen Karten",
     "withChildren": "Unterstapel einbeziehen",
     "empty": "In diesem Stapel gibt es noch keine Karten.",
     "noSummary": "(ohne Text)",
     "unknownType": "Unbekannter Kartentyp „{{type}}“. Die Daten bleiben erhalten.",
-    "tierLabel": "Ebene: {{tier}}",
     "tier": "Ebene",
     "tier_kern": "Kern",
     "tier_vertiefung": "Vertiefung",
@@ -698,7 +757,6 @@
       "maskOutOfRange": "Ein Feld liegt außerhalb des Bildes.",
       "polygonPoints": "Ein Vieleck braucht mindestens drei Punkte."
     },
-    "more": "Mehr",
     "generates_one": "Erzeugt {{count}} Karte",
     "generates_other": "Erzeugt {{count}} Karten",
     "newerVersion": "Diese Karte wurde in einer neueren App-Version angelegt und lässt sich hier nur ansehen. Bitte die App aktualisieren, um sie zu bearbeiten.",
@@ -721,7 +779,62 @@
     },
     "emptyHint": "Lege die erste Karte an oder importiere fertige Karten.",
     "sort": "Sortieren",
-    "sortDone": "Fertig"
+    "sortDone": "Fertig",
+    "edit": "Bearbeiten",
+    "study": "Diese Karte lernen",
+    "content": "Inhalt",
+    "detail": {
+      "tags": "Tags und Ebene",
+      "noTags": "Keine Tags",
+      "extra": "Zusatzinfo und Anmerkung",
+      "none": "Keine",
+      "sources_one": "{{count}} Beleg",
+      "sources_other": "{{count}} Belege",
+      "links_one": "{{count}} Verknüpfung",
+      "links_other": "{{count}} Verknüpfungen",
+      "tagCount_one": "{{count}} Tag",
+      "tagCount_other": "{{count}} Tags",
+      "extraShort": "Zusatzinfo",
+      "annotationShort": "Anmerkung"
+    },
+    "preview": {
+      "open": "Vorschau",
+      "title": "So sieht die Karte beim Lernen aus",
+      "close": "Schließen"
+    },
+    "options": {
+      "open": "Optionen für {{name}}",
+      "label": "{{name}}: Optionen",
+      "move": "Karte verschieben",
+      "changeDeck": "Anderer Stapel",
+      "delete": "Karte löschen"
+    },
+    "move": {
+      "title": "In anderen Stapel verschieben",
+      "target": "Zielstapel",
+      "hint": "Der Lernstand bleibt erhalten.",
+      "confirm": "Verschieben",
+      "done": "„{{name}}“ liegt jetzt in „{{deck}}“.",
+      "skipped": "Diese Karte lässt sich mit dieser App-Version nicht verschieben. Sie bleibt, wo sie ist."
+    },
+    "more": {
+      "open": "Mehr",
+      "title": "Mehr zu dieser Karte",
+      "done": "Fertig",
+      "none": "Tags, Zusatzinfo, Belege"
+    },
+    "leave": {
+      "title": "Änderungen verwerfen?",
+      "body": "Du hast etwas geändert, das noch nicht gespeichert ist.",
+      "stay": "Weiter bearbeiten",
+      "go": "Verwerfen"
+    },
+    "writing": "Werkzeuge für den Text",
+    "format": {
+      "label": "Text formatieren",
+      "bold": "Fett",
+      "list": "Liste"
+    }
   },
   "presets": {
     "title": "Lernvorlagen",
@@ -997,12 +1110,156 @@
     "more": "Weitere Einstellungen",
     "deckSettingsHint": "Änderungen werden sofort gespeichert und gelten auch für Unterstapel ohne eigene Vorlage."
   },
+  "shortcuts": {
+    "title": "Tastenkürzel",
+    "show": "Alle Tastenkürzel",
+    "rowHint": "Lernen und Blättern ohne Maus",
+    "key": {
+      "space": "Leertaste",
+      "enter": "Enter",
+      "alt": "Alt",
+      "ctrl": "Strg",
+      "escape": "Esc",
+      "shift": "Umschalt",
+      "backspace": "Rücktaste"
+    },
+    "study": {
+      "title": "Beim Lernen",
+      "reveal": "Antwort aufdecken",
+      "rate": "Antwort bewerten",
+      "choose": "Bewertung auswählen, Enter bestätigt",
+      "accept": "Empfohlene Bewertung übernehmen",
+      "undo": "Letzte Bewertung zurücknehmen",
+      "edit": "Karte bearbeiten",
+      "mark": "Karte markieren oder Markierung entfernen",
+      "suspend": "Karte aussetzen",
+      "bury": "Karte bis morgen zurückstellen"
+    },
+    "parts": {
+      "title": "Karten mit mehreren Teilen",
+      "move": "Zum nächsten oder vorigen Teil",
+      "open": "Teil aufdecken oder zuordnen",
+      "option": "Antwort ankreuzen oder zuordnen",
+      "unassign": "Letzte Zuordnung lösen",
+      "sort": "Schritt verschieben",
+      "check": "Freitext aufdecken"
+    },
+    "write": {
+      "title": "Beim Schreiben einer Karte",
+      "bold": "Markierten Text fett machen",
+      "gap": "Lücke aus der Markierung machen",
+      "tools": "Zu den Werkzeugen, Esc führt zurück"
+    },
+    "app": {
+      "title": "Überall sonst",
+      "decks": "Zu den Stapeln",
+      "planning": "Zur Planung",
+      "stats": "Zur Statistik",
+      "settings": "Zu den Einstellungen",
+      "search": "Karten suchen",
+      "list": "Durch die Stapel gehen",
+      "learn": "Stapel lernen",
+      "new": "Neuer Stapel oder neue Karte",
+      "close": "Dialog oder Menü schließen",
+      "help": "Diese Übersicht"
+    }
+  },
   "nav": {
     "label": "Hauptnavigation",
     "decks": "Stapel",
     "settings": "Einstellungen",
     "stats": "Statistik",
     "planning": "Planung"
+  },
+  "demo": {
+    "title": "Kartentypen mit Beispielen",
+    "rowHint": "Was es gibt, wofür es taugt und wie es sich anfühlt",
+    "intro": "Tippe auf einen Kartentyp und probiere ihn aus. Dein Lernstand und deine Statistik bleiben dabei unverändert.",
+    "back": "Alle Kartentypen",
+    "unknown": "Diesen Kartentyp gibt es nicht.",
+    "example": "Beispiel zum Ausprobieren",
+    "variant": "Variante",
+    "card": "Karte {{n}} von {{total}}",
+    "cardsFromNote": "Aus dieser einen Eingabe entstehen {{total}} Karten.",
+    "again": "Nochmal ausprobieren",
+    "next": "Nächste Karte",
+    "after": {
+      "pass": "Beim Lernen würde die App dir jetzt „gewusst“ empfehlen. Die Bewertung wählst du selbst.",
+      "fail": "Beim Lernen würde die App dir jetzt „nicht gewusst“ empfehlen. Die Bewertung wählst du selbst.",
+      "none": "Beim Lernen bewertest du jetzt selbst, wie gut du es wusstest."
+    },
+    "goodFor": "Gut geeignet für",
+    "tip": "Tipp",
+    "create": {
+      "title": "Eigene Karte anlegen",
+      "deck": "Stapel",
+      "action": "Karte anlegen",
+      "noDeck": "Dafür brauchst du zuerst einen Stapel.",
+      "toDecks": "Zu den Stapeln"
+    },
+    "more": "Weitere Kartentypen",
+    "types": {
+      "basic": {
+        "short": "Vorne die Frage, hinten die Antwort",
+        "what": "Die klassische Karteikarte. Du liest die Vorderseite, überlegst dir die Antwort und deckst dann auf.",
+        "goodFor": "Vokabeln, Begriffe, Zahlen und kurze Fakten.",
+        "tip": "Mit „Umkehrkarte“ entsteht eine zweite Karte, die in die andere Richtung fragt. Das lohnt sich vor allem bei Vokabeln."
+      },
+      "choice": {
+        "short": "Antworten zum Ankreuzen",
+        "what": "Du wählst aus mehreren Antworten. Nach dem Prüfen siehst du, was richtig war, und die Erklärung, falls es eine gibt.",
+        "goodFor": "Die Vorbereitung auf Prüfungen mit Ankreuzfragen und Dinge, die man leicht verwechselt.",
+        "tip": "Schreib auch zu den falschen Antworten eine kurze Erklärung. So lernst du aus Fehlern gleich mit."
+      },
+      "free-text": {
+        "short": "Antwort eintippen und vergleichen",
+        "what": "Du schreibst deine Antwort auf und vergleichst sie mit der Musterlösung. Hinterlegte Stichworte sucht die App in deinem Text.",
+        "goodFor": "Offene Prüfungsfragen, Definitionen und Begründungen.",
+        "tip": "Wähle kurze Stichworte, ein Wortteil genügt. Dein Text wird nicht gespeichert."
+      },
+      "explain": {
+        "short": "Laut erklären, dann vergleichen",
+        "what": "Du erklärst ein Thema laut mit eigenen Worten und vergleichst dich danach mit der Musterlösung. Wenn du magst, nimmst du dich dabei auf.",
+        "goodFor": "Zusammenhänge verstehen und mündliche Prüfungen üben.",
+        "tip": "Stell dir vor, du erklärst es jemandem, der noch nie davon gehört hat. Die Aufnahme wird nie gespeichert."
+      },
+      "image-occlusion": {
+        "short": "Verdeckte Stellen in einem Bild",
+        "what": "Auf einem Bild sind Stellen verdeckt. Beim Erkunden deckst du sie der Reihe nach auf, bei „Eins raten“ fragt jede Karte nach genau einer Stelle.",
+        "goodFor": "Beschriftete Abbildungen, Karten, Schemata und Geräte.",
+        "tip": "Tippe beim Erkunden ein offenes Feld noch einmal an, wenn du es nicht wusstest. Beim nächsten Lernen ist es dann hervorgehoben."
+      },
+      "cloze": {
+        "short": "Fehlende Wörter im Satz ergänzen",
+        "what": "In einem Satz fehlen Wörter, die du ergänzt. Entweder fragt jede Karte nach einer Lücke oder alle Lücken stehen auf einer Karte.",
+        "goodFor": "Merksätze, Regeln, Grenzwerte und Aufzählungen im Zusammenhang.",
+        "tip": "Lass nur das Wichtige weg. Zu viele Lücken machen den Satz unverständlich."
+      },
+      "sequence": {
+        "short": "Schritte in die richtige Reihenfolge bringen",
+        "what": "Die Schritte stehen durcheinander und du sortierst sie. Danach siehst du, welche an der richtigen Stelle stehen.",
+        "goodFor": "Abläufe, Entwicklungen und alles, bei dem die Reihenfolge zählt.",
+        "tip": "Halte jeden Schritt kurz. Lange Abläufe teilst du besser auf mehrere Karten auf."
+      },
+      "table": {
+        "short": "Merkmale zu einem Thema aufdecken",
+        "what": "Zu einem Thema gibt es mehrere Merkmale mit ihren Werten. Du deckst sie einzeln auf oder wirst Zeile für Zeile gefragt.",
+        "goodFor": "Tiere, Länder, Stoffe oder Personen, zu denen du immer dieselben Angaben brauchst.",
+        "tip": "Fällt dir nur eine Zeile schwer, nimm „Eine Karte je Zeile“. Dann wiederholst du nur, was noch nicht sitzt."
+      },
+      "mnemonic": {
+        "short": "Buchstabe für Buchstabe erinnern",
+        "what": "Jeder Buchstabe eines Merkworts steht für etwas. Du deckst die Bedeutungen einzeln auf und markierst, was dir gefehlt hat.",
+        "goodFor": "Abkürzungen, Eselsbrücken und Merksätze.",
+        "tip": "Tippe eine offene Zeile noch einmal an, wenn du sie nicht wusstest."
+      },
+      "match": {
+        "short": "Zusammengehörige Paare finden",
+        "what": "Du verbindest Begriffe mit dem, was zu ihnen gehört. Danach siehst du, welche Paare stimmen.",
+        "goodFor": "Länder und Hauptstädte, Fachwörter und Bedeutungen, Ursachen und Folgen.",
+        "tip": "Vier bis sechs Paare sind ein gutes Maß. Ähnliche Begriffe auf einer Karte schärfen den Blick für Unterschiede."
+      }
+    }
   },
   "settings": {
     "title": "Einstellungen",
@@ -1083,6 +1340,22 @@
       "google": "Mit Google anmelden",
       "passkeyBusy": "Passkey wird geprüft …"
     },
+    "appLogin": {
+      "title": "In der App anmelden",
+      "start": "Mit Google oder Passkey anmelden",
+      "confirm": "Du bist hier als {{name}} ({{email}}) angemeldet. Soll die App dieses Konto verwenden?",
+      "warning": "Bestätige nur, wenn du die Anmeldung gerade selbst in der App gestartet hast.",
+      "submit": "Ja, in der App anmelden",
+      "otherAccount": "Anderes Konto verwenden",
+      "opened": "Die App sollte sich jetzt öffnen.",
+      "openApp": "App öffnen",
+      "startInApp": "Starte die Anmeldung bitte in der App. Sie öffnet diese Seite dann von selbst.",
+      "expired": "Die Anmeldung aus dem Browser ist abgelaufen. Bitte starte sie noch einmal.",
+      "noBrowser": "Der Browser konnte nicht geöffnet werden.",
+      "confirmInBrowser": "Im Browser bestätigen",
+      "methodsHint": "Passkeys und Google richtest du im Browser ein. Anmelden kannst du dich damit auch in der App.",
+      "openAccount": "Konto im Browser öffnen"
+    },
     "invitation": {
       "title": "Einladung annehmen",
       "checking": "Einladung wird geprüft …",
@@ -1108,6 +1381,7 @@
     "reset": {
       "title": "Neues Passwort festlegen",
       "submit": "Passwort speichern",
+      "requestNew": "Neuen Link anfordern",
       "done": "Dein Passwort ist geändert. Alle Geräte sind abgemeldet, melde dich neu an."
     },
     "errors": {
@@ -1125,6 +1399,7 @@
       "passwordTooShort": "Das Passwort braucht mindestens {{min}} Zeichen.",
       "weak_password": "Das Passwort ist zu schwach. Nimm mindestens 7 Zeichen.",
       "token_invalid": "Dieser Link ist nicht mehr gültig. Bitte fordere einen neuen an.",
+      "account_mismatch": "Im Browser ist ein anderes Konto angemeldet als in der App. Melde dich dort mit demselben Konto an.",
       "mail_unavailable": "Die Nachricht konnte nicht verschickt werden.",
       "auth_unconfigured": "Konten sind auf diesem Server noch nicht eingerichtet.",
       "validation": "Bitte prüfe deine Eingaben.",
@@ -1152,7 +1427,8 @@
         "state_mismatch": "Die Anmeldung bei Google ist abgelaufen. Bitte starte sie noch einmal.",
         "please_restart_the_process": "Die Anmeldung bei Google ist abgelaufen. Bitte starte sie noch einmal.",
         "unknown": "Die Anmeldung mit Google hat nicht geklappt. Bitte versuche es noch einmal."
-      }
+      },
+      "accountMismatch": "In diesem Browser ist inzwischen ein anderes Konto angemeldet. Lade die Seite neu."
     },
     "manage": "Konto verwalten",
     "manageHint": "Name, Passwort, angemeldete Geräte, Konto löschen",
@@ -1169,7 +1445,7 @@
         "title": "Passwort ändern",
         "current": "Aktuelles Passwort",
         "submit": "Passwort ändern",
-        "done": "Passwort geändert. Auf allen anderen Geräten wurdest du abgemeldet."
+        "done": "Passwort geändert. Auf allen anderen Geräten wurdest du abgemeldet, Verbindungen mit Claude sind getrennt."
       },
       "sessions": {
         "title": "Geräte",
@@ -1263,13 +1539,7 @@
   "mascot": {
     "poke": "Äffchen anstupsen",
     "show": "Äffchen anzeigen",
-    "hint": "Begleitet dich auf der Startseite und beim Lernen",
-    "says": {
-      "swing": "Huiii!",
-      "curious": "Was lernst du heute?",
-      "proud": "Du machst das gut!",
-      "banana": "Banane gefällig?"
-    }
+    "hint": "Begleitet dich auf der Startseite und beim Lernen"
   },
   "theme": {
     "title": "Hell oder dunkel",
@@ -1404,7 +1674,10 @@
       "listLabel": "Einträge",
       "select": "{{term}} auswählen",
       "edit": "Eintrag {{term}} bearbeiten",
-      "delete": "Eintrag {{term}} löschen"
+      "delete": "Eintrag {{term}} löschen",
+      "deleteTitle": "„{{term}}“ löschen?",
+      "deleteBody": "Der Eintrag verschwindet aus dem Glossar und lässt sich hier nicht zurückholen. Karten, die daraus entstanden sind, bleiben.",
+      "deleteConfirm": "Löschen"
     },
     "learn": {
       "open": "Als Karten lernen",
@@ -1525,6 +1798,8 @@
     "ready": "Die Sicherungsdatei ist fertig.",
     "save": "Datei sichern",
     "done": "Sicherung erstellt.",
+    "missingMedia_one": "{{count}} Bild fehlt in der Sicherung, weil es noch nicht auf diesem Gerät geladen ist. Öffne die App mit Internet, warte den Abgleich ab und sichere dann noch einmal.",
+    "missingMedia_other": "{{count}} Bilder fehlen in der Sicherung, weil sie noch nicht auf diesem Gerät geladen sind. Öffne die App mit Internet, warte den Abgleich ab und sichere dann noch einmal.",
     "failed": "Die Sicherung ist fehlgeschlagen. Bitte noch einmal versuchen.",
     "reminder": {
       "text": "Seit der letzten Sicherung hast du gelernt. Sichere deine Daten, damit nichts verloren geht.",
@@ -1599,7 +1874,7 @@
     "target": {
       "title": "Wohin mit den Karten?",
       "add": "Hinzufügen",
-      "addHint": "Neue Karten kommen dazu, vorhandene werden aktualisiert. Es wird nichts entfernt.",
+      "addHint": "Neue Karten kommen dazu, vorhandene werden aktualisiert. Entfernt wird nur, was du ausdrücklich wählst.",
       "replace": "Einen Stapel überschreiben",
       "replaceHint": "Der gewählte Stapel enthält danach genau das, was in der Datei steht. Bei wiedererkannten Karten bleibt der Lernstand.",
       "deck": "Welcher Stapel?",
@@ -1630,6 +1905,28 @@
       "settingsKeep": "Bisherige behalten",
       "settingsFile": "Neue aus der Datei übernehmen",
       "start": "Stapel überschreiben"
+    },
+    "deleted": {
+      "title": "Früher gelöscht",
+      "notes_one": "{{count}} Notiz aus der Datei würde fehlen, weil du sie oder ihren Stapel früher gelöscht hast.",
+      "notes_other": "{{count}} Notizen aus der Datei würden fehlen, weil du sie oder ihre Stapel früher gelöscht hast.",
+      "decks_one": "Betroffen ist der Stapel {{list}}.",
+      "decks_other": "Betroffen sind die Stapel {{list}}.",
+      "name": "„{{name}}“",
+      "more_one": "und {{count}} weiterer",
+      "more_other": "und {{count}} weitere",
+      "restore": "Zurückholen",
+      "keep": "Mit altem Lernstand zurückholen",
+      "keepHint_one": "{{count}} gelernte Karte macht da weiter, wo du aufgehört hast.",
+      "keepHint_other": "{{count}} gelernte Karten machen da weiter, wo du aufgehört hast.",
+      "discard": "Zurückholen und neu anfangen",
+      "discardHint_one": "Der alte Lernstand von {{count}} Karte geht verloren und lässt sich nicht zurückholen. Karten, die du nicht gelöscht hast, behalten ihren Lernstand.",
+      "discardHint_other": "Der alte Lernstand von {{count}} Karten geht verloren und lässt sich nicht zurückholen. Karten, die du nicht gelöscht hast, behalten ihren Lernstand.",
+      "leave": "Gelöscht lassen",
+      "parents_one": "Der gelöschte Stapel {{list}} kommt ohne seine alten Karten zurück, damit neue Unterstapel ihren Platz behalten.",
+      "parents_other": "Die gelöschten Stapel {{list}} kommen ohne ihre alten Karten zurück, damit neue Unterstapel ihren Platz behalten.",
+      "counting": "Es wird geprüft, ob du etwas davon früher gelöscht hast …",
+      "failed": "Es konnte nicht geprüft werden, ob du etwas aus der Datei früher gelöscht hast. Gelöschtes bleibt gelöscht."
     },
     "start": "Importieren",
     "startRestore": "Wiederherstellen",
@@ -1673,12 +1970,14 @@
       "notesSkippedDeckDeleted": "Notizen übersprungen, Stapel gelöscht",
       "cardsCreated": "Karten neu",
       "cardsRestored": "Karten wiederhergestellt",
+      "cardsReset": "Karten ohne alten Lernstand zurückgeholt",
       "cardsRemoved": "Karten entfernt",
       "logsAdded": "Bewertungen neu",
       "logsExisting": "Bewertungen schon vorhanden",
       "logsDiscarded": "Bewertungen verworfen",
       "decksCreated": "Stapel neu",
       "decksUpdated": "Stapel aktualisiert",
+      "decksRestored": "Stapel zurückgeholt",
       "decksRemoved": "Unterstapel entfernt, nicht in der Datei",
       "glossariesCreated": "Glossare neu",
       "glossariesUpdated": "Glossare aktualisiert",
@@ -1701,7 +2000,8 @@
         "notesWithoutImage": "Notizen ohne Bild nicht übernommen",
         "exams": "Prüfungen aus geteiltem Paket nicht übernommen",
         "dayPlans": "Dienstplan aus geteiltem Paket nicht übernommen"
-      }
+      },
+      "notesDeclined": "Notizen mit Änderungen, auf deinen Wunsch nicht übernommen"
     },
     "hint": {
       "unknownNotetype_one": "{{count}} Notiz mit unbekanntem Notiztyp",
@@ -1728,6 +2028,69 @@
       "mediaDiscarded_other": "{{count}} Medien werden verworfen",
       "unsupportedContent_one": "{{count}} Eintrag wird nicht unterstützt und ausgelassen",
       "unsupportedContent_other": "{{count}} Einträge werden nicht unterstützt und ausgelassen"
+    },
+    "update": {
+      "title": "Abgleich mit deinem Stapel",
+      "comparing": "Die Datei wird mit deinen Karten verglichen …",
+      "failed": "Die Datei konnte nicht mit deinen Karten verglichen werden. Bitte noch einmal öffnen.",
+      "here": "Bei dir: {{release}}",
+      "file": "In der Datei: {{release}}",
+      "unknown": "unbekannte Fassung",
+      "ofDate": "Fassung vom {{date}}",
+      "versionOfDate": "{{version}} vom {{date}}",
+      "older": "Die Datei ist älter als der Stand auf diesem Gerät. Deshalb ist überall vorgewählt, dass alles bleibt, wie es ist.",
+      "nothing": "Alle Karten sind schon auf dem Stand der Datei.",
+      "unchanged_one": "{{count}} Notiz bleibt gleich. Dein Lernstand, deine Anmerkungen und Markierungen bleiben immer erhalten.",
+      "unchanged_other": "{{count}} Notizen bleiben gleich. Dein Lernstand, deine Anmerkungen und Markierungen bleiben immer erhalten.",
+      "look_one": "{{count}} Notiz ansehen",
+      "look_other": "{{count}} Notizen ansehen",
+      "more_one": "{{count}} weitere zeigen",
+      "more_other": "{{count}} weitere zeigen",
+      "moreCards_one": "und {{count}} weitere Karte dieser Notiz",
+      "moreCards_other": "und {{count}} weitere Karten dieser Notiz",
+      "untitled": "Notiz ohne Text",
+      "unreadable": "Diese Notiz lässt sich hier nicht anzeigen.",
+      "sameText": "Der Text ist gleich. Geändert haben sich Einstellungen der Karte, zum Beispiel die Lage einer Verdeckung.",
+      "sourcesChanged": "Die Quellenangaben sind anders.",
+      "empty": "leer",
+      "newImage": "Neues Bild, nach dem Import zu sehen",
+      "before": "Bei dir",
+      "after": "In der Datei",
+      "part": {
+        "tags": "Tags",
+        "tier": "Ebene",
+        "sources": "Quellen",
+        "extra": "Zusatzinfo",
+        "license": "Lizenz"
+      },
+      "created": {
+        "title_one": "{{count}} neue Notiz",
+        "title_other": "{{count}} neue Notizen",
+        "take": "Übernehmen",
+        "skip": "Auslassen"
+      },
+      "changed": {
+        "title_one": "{{count}} geänderte Notiz",
+        "title_other": "{{count}} geänderte Notizen",
+        "take": "Neue Fassung übernehmen",
+        "keep": "Bisherige Fassung behalten"
+      },
+      "conflicts": {
+        "title_one": "{{count}} Notiz, die auch du geändert hast",
+        "title_other": "{{count}} Notizen, die auch du geändert hast",
+        "hint": "Du und die Datei haben dieselbe Stelle geändert.",
+        "unsure": "Der Stapel wurde importiert, bevor die App sich Fassungen gemerkt hat. Bei diesen Notizen lässt sich nicht sicher sagen, ob du sie selbst geändert hast.",
+        "mine": "Meine Fassung behalten",
+        "file": "Fassung aus der Datei übernehmen"
+      },
+      "dropped": {
+        "title_one": "{{count}} Notiz fehlt in der Datei",
+        "title_other": "{{count}} Notizen fehlen in der Datei",
+        "learned_one": "{{count}} Karte davon hast du schon gelernt.",
+        "learned_other": "{{count}} Karten davon hast du schon gelernt.",
+        "keep": "Behalten",
+        "remove": "Aus dem Stapel entfernen"
+      }
     }
   },
   "data": {
@@ -1743,7 +2106,14 @@
       "hint": "Zum Ausprobieren. Es wird erst etwas gespeichert, wenn du den Import startest.",
       "open": "„{{name}}“ importieren",
       "loading": "Wird geladen …",
-      "failed": "Der Beispielstapel konnte nicht geladen werden. Bitte noch einmal versuchen."
+      "failed": "Der Beispielstapel konnte nicht geladen werden. Bitte noch einmal versuchen.",
+      "update": "„{{name}}“ aktualisieren",
+      "newer": "Neue Fassung verfügbar. Du hast {{here}}, neu ist {{file}}.",
+      "current": "Du hast die aktuelle Fassung ({{release}}).",
+      "compare": "Dieser Stapel ist schon bei dir. Beim Öffnen siehst du, was sich unterscheidet.",
+      "hintNew": "Für „{{name}}“ gibt es eine neue Fassung.",
+      "hintLook": "Ansehen",
+      "hintDismiss": "Später"
     },
     "export": {
       "title": "Stapel weitergeben",
@@ -1757,6 +2127,21 @@
     },
     "intro": "Karten hereinholen oder weitergeben."
   },
+  "claudeSkill": {
+    "title": "Mit Claude erstellen",
+    "hint": "Claude macht aus einem Thema, Text oder Skript fertige Karten. Dafür gibt es einen Skill zum Herunterladen.",
+    "download": "Skill herunterladen",
+    "done": "Skill gespeichert (Fassung {{edition}}).",
+    "failed": "Der Skill konnte nicht erstellt werden. Bitte noch einmal versuchen.",
+    "steps": "So richtest du ihn ein",
+    "stepEnable": "Schalte in Claude unter „Einstellungen“, „Funktionen“ die Option „Code-Ausführung und Dateierstellung“ ein. Je nach Ansicht heißt sie „Dateien erstellen und bearbeiten“.",
+    "stepUpload": "Öffne in Claude „Plugins“, tippe auf „Hinzufügen“ und „Plugin hochladen“ und wähle die heruntergeladene ZIP-Datei.",
+    "openClaude": "Plugins in Claude öffnen",
+    "stepAsk": "Schreib in einem neuen Chat zum Beispiel „Erstelle mir ein Lernpaket für Kartei-Äffchen zum Thema Photosynthese“. Die fertige Datei liest du hier über „Datei importieren“ ein.",
+    "oldLayout": "Steht in der Seitenleiste noch „Anpassen“, geht es über „Anpassen“, „Skills“, das Plus, „Skill erstellen“ und „Skill hochladen“.",
+    "account": "Du brauchst ein eigenes Claude-Konto, das kostenlose reicht. Lade nur Inhalte hoch, bei denen du das darfst.",
+    "update": "Kommen in der App neue Kartentypen dazu, lade den Skill erneut herunter und ersetze den alten in Claude."
+  },
   "export": {
     "title": "Lernpaket erstellen",
     "scope": "Was soll hinein?",
@@ -1764,6 +2149,10 @@
     "scopeDeck": "Ein Stapel",
     "deck": "Stapel",
     "deckHint": "Unterstapel, Einstellungen und die passenden Glossar-Einträge kommen mit.",
+    "withMarkNotes_one": "{{count}} Notiz zu einer markierten Karte mitgeben",
+    "withMarkNotes_other": "{{count}} Notizen zu markierten Karten mitgeben",
+    "withMarkNotesHint": "Wer die Datei bekommt, kann deine Fragen und gefundenen Fehler lesen.",
+    "withoutMarkNotesHint": "Deine Notizen bleiben bei dir.",
     "withProgress": "Mit Lernstand",
     "withProgressHint": "Der Lernstand der Karten wird mitgegeben. Gut für ein eigenes zweites Gerät.",
     "withoutProgressHint": "Nur Inhalte. Die Person, die das Paket bekommt, fängt neu an.",
@@ -1778,6 +2167,7 @@
   },
   "sync": {
     "title": "Abgleich zwischen Geräten",
+    "goneDeckName": "Wiederhergestellt",
     "status": {
       "idle": "Bereit.",
       "syncing": "Gleicht gerade ab …",
@@ -1795,6 +2185,9 @@
     "pending_other": "{{count}} Änderungen warten auf den Abgleich.",
     "stuck_one": "{{count}} Änderung wird erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
     "stuck_other": "{{count}} Änderungen werden erst später übertragen, weil die Uhr dieses Geräts vorgeht.",
+    "oversized_one": "Eine Notiz ist mit über 1 MB zu groß für den Abgleich. Sie bleibt nur auf diesem Gerät, bis du sie kürzt oder aufteilst.",
+    "oversized_other": "{{count}} Notizen sind mit über 1 MB zu groß für den Abgleich. Sie bleiben nur auf diesem Gerät, bis du sie kürzt oder aufteilst.",
+    "oversizedUntitled": "Notiz ohne Titel",
     "refused_one": "{{count}} Eintrag kann der Server nicht speichern, meist wegen eines unsichtbaren Sonderzeichens. Er bleibt auf diesem Gerät. Alles andere wird abgeglichen.",
     "refused_other": "{{count}} Einträge kann der Server nicht speichern, meist wegen unsichtbarer Sonderzeichen. Sie bleiben auf diesem Gerät. Alles andere wird abgeglichen.",
     "error": "Der letzte Abgleich ist fehlgeschlagen. Deine Daten auf diesem Gerät sind sicher.",
@@ -2022,6 +2415,9 @@
   },
   "planning": {
     "title": "Planung",
+    "tabs": "Ansichten der Planung",
+    "tabPlan": "Lernplan",
+    "tabCalendar": "Kalender",
     "intro": "Sag dem Äffchen, wie viel Zeit du an welchem Tag hast. Es passt die neuen Karten daran an, ohne etwas zu verschieben.",
     "toExams": "Prüfungen",
     "error": "Das konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
@@ -2074,6 +2470,66 @@
     },
     "toStudyDay": "Tagesarten und Lernzeit anpassen",
     "toStudyDayHint": "Minuten je Tagesart, Standard und Tagesbeginn"
+  },
+  "plan": {
+    "error": "Der Lernplan konnte nicht berechnet werden. Deine Karten sind davon nicht betroffen.",
+    "empty": "Gerade steht nichts an. Sobald du Karten hast, siehst du hier, was an welchem Tag drankommt.",
+    "idle": "In den nächsten Wochen steht nichts an. Genieß die freie Zeit.",
+    "toDecks": "Zu den Stapeln",
+    "daysTitle": "Deine nächsten Tage",
+    "daysHint": "Tipp auf einen Tag, um zu sehen, was drankommt und was passiert, wenn er ausfällt.",
+    "reviewsKey": "Wiederholungen",
+    "newKey": "Neue Karten",
+    "thisWeek": "Diese Woche",
+    "nextWeek": "Nächste Woche",
+    "weekOf": "Woche ab {{date}}",
+    "today": "Heute",
+    "minutes_one": "{{count}} Min.",
+    "minutes_other": "{{count}} Min.",
+    "reviews_one": "{{count}} wiederholen",
+    "reviews_other": "{{count}} wiederholen",
+    "newCards_one": "{{count}} neu",
+    "newCards_other": "{{count}} neu",
+    "nothing": "Nichts geplant",
+    "nothingToday": "Für heute ist nichts mehr offen",
+    "dayOff": "Kein Lernen geplant",
+    "examDay": "Prüfung {{name}}",
+    "waiting_one": "{{count}} weitere Karte wartet auf den nächsten Tag.",
+    "waiting_other": "{{count}} weitere Karten warten auf den nächsten Tag.",
+    "more": "Weitere Tage zeigen",
+    "note": "Eine Schätzung aus deinem bisherigen Tempo und deinen Tagesarten. Der Plan passt sich jeden Tag an, und du kannst jederzeit davon abweichen.",
+    "topics_one": "{{count}} Thema",
+    "topics_other": "{{count}} Themen",
+    "otherCards": "Weitere Karten",
+    "topicProgress": "Fortschritt bei {{name}}",
+    "topicNumbers": "{{learned}} von {{total}} Karten gelernt, {{consolidated}} davon gefestigt",
+    "off": {
+      "title": "Wenn dieser Tag ausfällt",
+      "nothing": "Nichts geht verloren, an diesem Tag ist ohnehin nichts geplant.",
+      "moved_one": "Kein Problem, {{count}} Karte wartet dann auf die nächsten Tage.",
+      "moved_other": "Kein Problem, {{count}} Karten warten dann auf die nächsten Tage.",
+      "busiest_one": "Am meisten kommt am {{weekday}} dazu, der dann etwa {{count}} Minute dauert.",
+      "busiest_other": "Am meisten kommt am {{weekday}} dazu, der dann etwa {{count}} Minuten dauert.",
+      "exam": "{{name}}:",
+      "fewer": "Dann kommen bis dahin etwa {{after}} statt {{before}} neue Karten dran.",
+      "stillEnough": "Es reicht trotzdem.",
+      "same": "Daran ändert sich nichts."
+    },
+    "exam": {
+      "none": "Mit einem Prüfungstermin siehst du hier auch, ob die Zeit bis dahin reicht.",
+      "add": "Prüfung eintragen",
+      "noCards": "Zu dieser Prüfung gehören noch keine Karten.",
+      "beyond": "Bis dahin ist noch viel Zeit. Ein Jahr vorher rechnet das Äffchen den Plan aus.",
+      "enough": "Das reicht.",
+      "allSeen": "Alle Karten waren schon einmal dran, jetzt wiederholst du nur noch.",
+      "doneOn": "Voraussichtlich kommt bis zum {{date}} jede Karte einmal dran.",
+      "someNew": "Bis dahin kommen etwa {{introduced}} von {{total}} neuen Karten dran.",
+      "openReviews_one": "Am Tag davor ist voraussichtlich noch {{count}} Wiederholung offen.",
+      "openReviews_other": "Am Tag davor sind voraussichtlich noch {{count}} Wiederholungen offen.",
+      "extra_one": "Mit etwa {{count}} Minute mehr pro Lerntag passt alles.",
+      "extra_other": "Mit etwa {{count}} Minuten mehr pro Lerntag passt alles.",
+      "noExtra": "Such dir am besten die wichtigsten Themen aus, jede Karte davon hilft."
+    }
   },
   "exams": {
     "title": "Prüfungen",
@@ -2145,7 +2601,29 @@
       "continue": "Weiter lernen"
     }
   },
+  "mark": {
+    "card": "Karte markieren",
+    "named": "{{name}} markieren",
+    "marked": "Markiert",
+    "study_one": "{{count}} markierte Karte lernen",
+    "study_other": "{{count}} markierte Karten lernen",
+    "failed": "Die Markierung konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+    "note": {
+      "add": "Notiz ergänzen",
+      "show": "Notiz ansehen",
+      "edit": "Notiz bearbeiten",
+      "label": "Frage oder Fehler zu dieser Karte",
+      "done": "Fertig",
+      "failed": "Die Notiz konnte nicht gespeichert werden. Bitte noch einmal versuchen."
+    }
+  },
   "browser": {
+    "searchAll": "Karten suchen",
+    "searchDeck": "In diesem Stapel suchen",
+    "scope": {
+      "only": "Nur in „{{deck}}“",
+      "all": "Überall suchen"
+    },
     "open": "Alle Karten",
     "title": "Kartenbrowser",
     "search": "Suchen",
@@ -2160,7 +2638,7 @@
       "deck": "stapel:Name (mit Unterstapeln), bei Leerzeichen stapel:\"Innere Medizin\"",
       "source": "quelle:Kürzel",
       "due": "fällig:heute",
-      "state": "ist:neu, lernen, wiederholung, ausgesetzt, zurückgestellt, problemkarte, prüfen"
+      "state": "ist:neu, lernen, wiederholung, ausgesetzt, zurückgestellt, problemkarte, prüfen, markiert"
     },
     "problem": {
       "unknownKey": "„{{token}}“: Diesen Suchbegriff gibt es nicht.",
@@ -2185,7 +2663,8 @@
       "suspended": "Ausgesetzt",
       "buried": "Zurückgestellt",
       "leech": "Problemkarte",
-      "flagged": "Zu prüfen"
+      "flagged": "Zu prüfen",
+      "marked": "Markiert"
     },
     "due": {
       "none": "noch nicht gelernt",
@@ -2218,8 +2697,10 @@
       "suspend": "Aussetzen",
       "resume": "Wieder aufnehmen",
       "bury": "Bis morgen zurückstellen",
-      "flag": "Als „zu prüfen“ markieren",
-      "unflag": "Markierung entfernen",
+      "mark": "Markieren",
+      "unmark": "Markierung entfernen",
+      "flag": "Auf „zu prüfen“ setzen",
+      "unflag": "„Zu prüfen“ entfernen",
       "reset": "Lernstand zurücksetzen",
       "delete": "Löschen"
     },
@@ -2385,7 +2866,6 @@
       "previous": "Zurück",
       "next": "Weiter",
       "submit": "Abgeben",
-      "choose": "Bitte wählen",
       "openTitle_one": "Noch {{count}} Frage offen",
       "openTitle_other": "Noch {{count}} Fragen offen",
       "openBody": "Du kannst noch einmal hineinschauen oder so abgeben.",
@@ -2533,6 +3013,337 @@
       "count_one": "An {{count}} Tag gelernt. Pausen gehören dazu.",
       "count_other": "An {{count}} Tagen gelernt. Pausen gehören dazu."
     },
-    "explain": "Für jede gewusste Karte gibt es eine Banane. Bananen, Level und Abzeichen verfallen nie. Aus Anki übernommene Antworten zählen nicht mit."
+    "explain": "Für jede gewusste Karte gibt es eine Banane. Bananen, Level und Abzeichen verfallen nie. Aus Anki übernommene Antworten zählen nicht mit.",
+    "levelText": {
+      "1": "Aller Anfang ist wolkig.",
+      "2": "Der erste Ast ist erklommen.",
+      "3": "Mit Schwung zur nächsten Liane.",
+      "4": "Du riechst Bananen aus der Ferne.",
+      "5": "Kopfüber lernt es sich auch gut.",
+      "6": "Die Aussicht wird immer besser.",
+      "7": "Du kennst hier jeden Baum.",
+      "8": "Du findest den Weg auch im Dunkeln.",
+      "9": "Bananen fragen dich um Rat.",
+      "10": "Die Wolken hören auf dein Kommando.",
+      "11": "Man erzählt sich Geschichten über dich.",
+      "12": "Der Dschungel verneigt sich."
+    },
+    "outfits": {
+      "title": "Kleiderschrank",
+      "hint": "Jedes neue Level bringt etwas zum Anziehen.",
+      "none": "Ohne",
+      "locked": "{{name}}, ab Level {{level}}",
+      "from": "Level {{level}}",
+      "new": "Neu im Kleiderschrank: {{name}}",
+      "wear": "Anziehen",
+      "worn": "Steht ihm gut!",
+      "name": {
+        "flower": "Blüte",
+        "leaf": "Blättchen",
+        "headband": "Stirnband",
+        "bow": "Fliege",
+        "straw": "Strohhut",
+        "explorer": "Entdeckerhut",
+        "glasses": "Brille",
+        "banana": "Bananenhut",
+        "shades": "Sonnenbrille",
+        "wreath": "Blumenkranz",
+        "crown": "Krone"
+      }
+    },
+    "records": {
+      "title": "Deine Rekorde",
+      "hint": "Nur für dich, ganz ohne Vergleich.",
+      "empty": "Kommt mit der Zeit von allein",
+      "new": "Neuer Rekord",
+      "reached": "am {{date}}",
+      "name": {
+        "run": "Längste Serie",
+        "memory": "Längste Erinnerung",
+        "nut": "Härteste Nuss",
+        "day": "Vollster Bananenkorb"
+      },
+      "value": {
+        "run_one": "{{count}} Karte in Folge gewusst",
+        "run_other": "{{count}} Karten in Folge gewusst",
+        "memory_one": "nach {{count}} Tag noch gewusst",
+        "memory_other": "nach {{count}} Tagen noch gewusst",
+        "nut_one": "nach {{count}} Fehlversuch geknackt",
+        "nut_other": "nach {{count}} Fehlversuchen geknackt",
+        "day_one": "{{count}} Banane an einem Tag",
+        "day_other": "{{count}} Bananen an einem Tag"
+      }
+    }
+  },
+  "sayings": {
+    "greetMorning": [
+      "Guten Morgen!",
+      "Schön, dass du da bist!",
+      "Na, schon wach?",
+      "Der frühe Affe fängt die Banane.",
+      "Morgen! Kaffee steht bereit, oder?",
+      "Ein neuer Tag auf der Wolke!"
+    ],
+    "greetDay": [
+      "Hallo!",
+      "Hey, da bist du ja!",
+      "Schön, dich zu sehen!",
+      "Bereit für ein paar Karten?",
+      "Hallo! Ich habe den Ast schon angewärmt.",
+      "Na, Lust auf Bananen?"
+    ],
+    "greetEvening": [
+      "Guten Abend!",
+      "Feierabend oder Kartenabend?",
+      "Schön, dass du noch vorbeischaust!",
+      "Noch ein Ründchen vor dem Sofa?",
+      "Hallo! Gemütlich hier oben.",
+      "Ein ruhiger Abend auf der Wolke."
+    ],
+    "greetNight": [
+      "Du bist ja noch wach!",
+      "Leise, die Wolke schläft schon.",
+      "Nachtschicht? Ich leiste dir Gesellschaft.",
+      "Hallo, Nachteule!",
+      "Ein paar Karten reichen jetzt auch."
+    ],
+    "poke": [
+      "Huiii!",
+      "Hihi, das kitzelt!",
+      "Nochmal!",
+      "Banane gefällig?",
+      "Ich hänge hier nur so rum.",
+      "Du machst das gut!",
+      "Uh uh ah ah!",
+      "Was lernst du heute?",
+      "Vorsicht, hier wird geschaukelt!",
+      "Hast du heute schon getrunken?",
+      "Kurz mal strecken?",
+      "Meine Wolke ist deine Wolke.",
+      "Ich glaube an dich!",
+      "Psst, ich zähle gerade Bananen.",
+      "Schwungvoll!",
+      "Heute siehst du klug aus.",
+      "Ich habe geübt. Schau mal!",
+      "Wer hat die letzte Banane?",
+      "Ein Klopfer, ein Freund.",
+      "Pause ist auch erlaubt.",
+      "Ganz ruhig, eins nach dem anderen.",
+      "Du hast mich gefunden!",
+      "Affenstark, dass du da bist.",
+      "Noch ein Trick? Na gut!"
+    ],
+    "doneClean": [
+      "Alles gewusst. Ich bin sprachlos!",
+      "Kein einziger Ausrutscher!",
+      "Das saß wie angegossen.",
+      "Von Ast zu Ast ohne Wackeln.",
+      "Einmal quer durch den Stapel, sauber!",
+      "Dafür gibt es einen Purzelbaum.",
+      "Das sah richtig leicht aus.",
+      "So sieht sicheres Wissen aus.",
+      "Affenstarke Runde!",
+      "Da staunt sogar die Wolke."
+    ],
+    "doneMixed": [
+      "Schöne Runde!",
+      "Wieder ein Stück höher geklettert.",
+      "Das bleibt hängen.",
+      "Stück für Stück wird das richtig rund.",
+      "Gut gemacht, jetzt darf es sich setzen.",
+      "Dein Gedächtnis sagt danke.",
+      "Der Stapel kennt dich jetzt.",
+      "Solide geklettert!",
+      "Dranbleiben zahlt sich aus.",
+      "Das war Zeit, die sich lohnt."
+    ],
+    "doneTough": [
+      "Das waren harte Nüsse. Gut, dass du drangeblieben bist.",
+      "Schwere Karten zeigen, wo es sich lohnt.",
+      "Fehler heute, Wissen morgen.",
+      "Jeder Versuch macht die Spur im Kopf tiefer.",
+      "Zäh, aber geschafft. Stark von dir.",
+      "Beim nächsten Mal sitzt schon mehr davon.",
+      "Auch Kletterprofis rutschen mal ab.",
+      "Genau so lernt man das."
+    ],
+    "doneShort": [
+      "Kurz und gut!",
+      "Auch kleine Runden zählen.",
+      "Ein Häppchen Wissen, lecker.",
+      "Kleine Runde, großer Schritt.",
+      "Schnell mal eben schlauer geworden.",
+      "Zwischendurch ist auch gelernt."
+    ],
+    "empty": [
+      "Zeit für die Hängematte.",
+      "Alles im grünen Bereich.",
+      "Dein Gedächtnis arbeitet gerade allein weiter.",
+      "Freie Zeit, frei nach Affenart.",
+      "Nichts zu tun ist auch mal schön.",
+      "Ich halte solange die Wolke warm."
+    ],
+    "wait": [
+      "Kurz durchatmen.",
+      "Einmal Schultern kreisen lassen.",
+      "Ein Schluck Wasser wäre jetzt nett.",
+      "Augen zu, Wolke an.",
+      "Das Wissen setzt sich gerade.",
+      "Schau mal kurz aus dem Fenster.",
+      "Kleine Pause, großer Effekt.",
+      "Ich schaukle so lange."
+    ],
+    "round": [
+      "Du bist gut dabei.",
+      "Die nächste Runde wird leichter.",
+      "Beim zweiten Mal sitzt es oft schon.",
+      "Eins nach dem anderen.",
+      "Kurz sammeln, dann weiter.",
+      "Ich komme mit!",
+      "Das kriegen wir hin.",
+      "Die kennst du jetzt schon ein bisschen.",
+      "Locker bleiben, weiterklettern.",
+      "Jede Runde macht den Ast stabiler."
+    ],
+    "cheerGood": [
+      "Stark!",
+      "Läuft!",
+      "Prima!",
+      "Weiter so!",
+      "Schwungvoll!",
+      "Sauber!",
+      "Klasse!",
+      "Sitzt!"
+    ],
+    "cheerBig": [
+      "Wahnsinn!",
+      "Affenstark!",
+      "Was für ein Lauf!",
+      "Richtig stark!",
+      "Du fliegst ja!",
+      "Bärenstark, äh, affenstark!",
+      "Hut ab!",
+      "Grandios!"
+    ],
+    "cheerHuge": [
+      "Unglaublich!",
+      "Legendär!",
+      "Die Wolke wackelt!",
+      "Der Dschungel tobt!",
+      "Nicht zu bremsen!",
+      "Sagenhaft!",
+      "Bananenregen!",
+      "Weltklasse!"
+    ]
+  },
+  "connector": {
+    "rights": {
+      "read": {
+        "title": "Karten und Lernstand lesen",
+        "hint": "Claude sieht deine Stapel und Karten und welche dir schwerfallen. Name, E-Mail-Adresse, eigene Anmerkungen und Bilder gibt Kartei-Äffchen nicht weiter.",
+        "short": "Lesen"
+      },
+      "propose": {
+        "title": "Neue Karten vorschlagen",
+        "hint": "Claude legt Vorschläge an. Erst wenn du sie annimmst, werden daraus Karten.",
+        "short": "Karten vorschlagen"
+      }
+    },
+    "connect": {
+      "title": "Mit Claude verbinden",
+      "intro": "{{client}} ({{host}}) möchte sich mit deinen Karteikarten verbinden. Du entscheidest, was erlaubt ist.",
+      "account": "Angemeldet als {{email}}",
+      "rights": "Erlaubnisse",
+      "privacy": "Was Claude liest, wird an den Anbieter Anthropic übertragen und dort in deinem Claude-Konto verarbeitet. Vorhandene Karten und dein Lernstand können dabei nicht verändert werden. Du kannst die Verbindung jederzeit in den Einstellungen trennen.",
+      "approve": "Verbinden",
+      "deny": "Ablehnen",
+      "signInFirst": "Claude möchte sich mit deinen Karteikarten verbinden. Melde dich dafür zuerst mit deinem Konto an.",
+      "nothing": "Hier gibt es gerade nichts zu bestätigen. Starte die Verbindung in Claude noch einmal.",
+      "invalid": "Diese Anfrage ist ungültig oder kommt nicht von Claude. Es wurde nichts verbunden. Starte die Verbindung in Claude noch einmal."
+    },
+    "settings": {
+      "title": "Claude",
+      "rowHint": "Karten von Claude vorschlagen lassen",
+      "intro": "Verbinde Claude mit deinen Karteikarten. Dann kannst du dort zum Beispiel schreiben „Mach mir Karten aus diesem Text“ oder „Womit tue ich mich gerade schwer?“.",
+      "off": "Dieser Server bietet die Verbindung mit Claude nicht an.",
+      "needsAccount": "Dafür brauchst du ein Konto.",
+      "connections": "Verbunden",
+      "since": "Verbunden seit {{date}}.",
+      "lastUsed": "Zuletzt genutzt am {{date}}.",
+      "neverUsed": "Noch nicht genutzt.",
+      "disconnect": "Trennen",
+      "disconnected": "Die Verbindung ist getrennt. Claude hat keinen Zugriff mehr.",
+      "toProposals": "Vorschläge von Claude ansehen",
+      "setup": "So verbindest du Claude",
+      "setupHint": "Du brauchst ein eigenes Claude-Konto. Im kostenlosen Tarif ist ein eigener Konnektor möglich.",
+      "address": "Adresse für den Konnektor",
+      "copy": "Kopieren",
+      "copied": "Die Adresse ist kopiert.",
+      "copyFailed": "Kopieren ging nicht. Markiere die Adresse und kopiere sie von Hand.",
+      "openClaude": "Konnektoren in Claude öffnen",
+      "steps": {
+        "open": "Öffne in Claude die Einstellungen und dort den Bereich Konnektoren.",
+        "add": "Wähle „Hinzufügen“ und dann „Eigenen Konnektor hinzufügen“. Füge die Adresse von oben ein.",
+        "signIn": "Verbinde den Konnektor. Kartei-Äffchen öffnet sich, du meldest dich an und stimmst zu.",
+        "ask": "Schalte Kartei-Äffchen im Chat über das Plus ein und frag los."
+      },
+      "safety": "Was Claude darf",
+      "safetyHint": "Claude liest nur, was dein Konto abgeglichen hat, und kann neue Karten vorschlagen. Ändern oder löschen kann es nichts. Wenn du dein Passwort änderst oder dich auf allen Geräten abmeldest, endet auch diese Verbindung."
+    },
+    "hint": {
+      "one": "Claude schlägt dir neue Karten vor: {{title}}",
+      "many_one": "Claude hat {{count}} Vorschlag für dich.",
+      "many_other": "Claude hat {{count}} Vorschläge für dich.",
+      "action": "Ansehen"
+    },
+    "proposals": {
+      "title": "Vorschläge von Claude",
+      "intro": "Neue Karten kommen erst in deine Stapel, wenn du sie annimmst.",
+      "none": "Gerade wartet kein Vorschlag auf dich.",
+      "decided": "Erledigt",
+      "waiting_one": "{{count}} Notiz, vorgeschlagen am {{date}}",
+      "waiting_other": "{{count}} Notizen, vorgeschlagen am {{date}}",
+      "accepted": "Angenommen, {{count}} von {{total}} übernommen",
+      "rejected": "Abgelehnt"
+    },
+    "proposal": {
+      "back": "Zurück zu den Vorschlägen",
+      "intro": "Schau die Karten durch. Was du nicht möchtest, wählst du ab. Claude kann sich irren, prüfe wichtige Angaben.",
+      "gone": "Diesen Vorschlag gibt es nicht mehr.",
+      "unreadable": "Dieser Vorschlag braucht eine neuere Version der App. Lade die App neu.",
+      "deck": "Stapel",
+      "pickDeck": "Stapel wählen",
+      "newDeck": "Neuer Stapel „{{name}}“",
+      "accept_one": "{{count}} Notiz übernehmen",
+      "accept_other": "{{count}} Notizen übernehmen",
+      "reject": "Vorschlag ablehnen",
+      "take": "Notiz {{number}} übernehmen",
+      "cards_one": "{{count}} Karte",
+      "cards_other": "{{count}} Karten",
+      "extra": "Vertiefung",
+      "added_one": "{{count}} Notiz ist jetzt in deinem Stapel.",
+      "added_other": "{{count}} Notizen sind jetzt in deinem Stapel.",
+      "addedNotTold": "Die Karten sind auf diesem Gerät gespeichert. Der Server war gerade nicht erreichbar, deshalb steht der Vorschlag noch als offen in der Liste. Du kannst ihn später noch einmal annehmen, doppelt angelegt wird nichts.",
+      "toDeck": "Zum Stapel",
+      "failed": "Die Karten konnten nicht übernommen werden.",
+      "mismatch": "Auf diesem Gerät liegen noch Daten eines anderen Kontos. Kläre das zuerst in den Einstellungen.",
+      "unsupported_one": "{{count}} Notiz braucht eine neuere Version der App und fehlt hier.",
+      "unsupported_other": "{{count}} Notizen brauchen eine neuere Version der App und fehlen hier.",
+      "already": {
+        "accepted": "Diesen Vorschlag hast du angenommen.",
+        "rejected": "Diesen Vorschlag hast du abgelehnt."
+      },
+      "deleted_one": "{{count}} hattest du schon gelöscht, sie bleibt gelöscht.",
+      "deleted_other": "{{count}} hattest du schon gelöscht, sie bleiben gelöscht."
+    }
+  },
+  "cardView": {
+    "title": "Karten ansehen: {{name}}",
+    "hint": "Nur ansehen. Dein Lernstand ändert sich nicht.",
+    "again": "Verdecken",
+    "next": "Nächste Karte",
+    "skip": "Weiterblättern",
+    "previous": "Vorherige Karte",
+    "shortcuts": "Tasten: Leertaste aufdecken und weiter, Pfeiltasten blättern"
   }
 }

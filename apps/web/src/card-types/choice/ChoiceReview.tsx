@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isTyping } from '../../a11y/keys';
 import { renderMarkdown } from '@kartei/content';
 import { choiceType, orderOptions, type ChoiceFields } from '@kartei/card-types';
 import { createRng } from '@kartei/session';
@@ -70,7 +71,7 @@ function ChoiceReviewInner({
     if (revealed) return;
     function onKey(e: KeyboardEvent) {
       const target = e.target;
-      if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (isTyping(target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (!/^[1-9]$/.test(e.key)) return;
       const option = options[Number(e.key) - 1];
@@ -93,7 +94,7 @@ function ChoiceReviewInner({
             <Pill data-testid="choice-negated">{t('cardTypes.choice.negatedPill')}</Pill>
           </div>
         )}
-        <div className="text-[26px] leading-snug font-semibold">
+        <div className="text-[1.625rem] leading-snug font-semibold">
           <Markdown source={fields.question} resolveMedia={resolveMedia} />
         </div>
         {!revealed && (
@@ -122,7 +123,7 @@ function ChoiceReviewInner({
               ? 'border-success bg-success-soft'
               : checked
                 ? 'border-danger bg-danger-soft'
-                : 'border-line-subtle'
+                : 'border-line-subtle text-muted'
             : checked
               ? 'border-primary bg-primary-soft'
               : 'border-line';
@@ -131,7 +132,7 @@ function ChoiceReviewInner({
               key={option.id}
               data-testid="choice-option"
               data-state={revealed ? (option.correct ? 'right' : 'wrong') : undefined}
-              className={`flex min-h-[56px] cursor-pointer items-start gap-3 rounded-[var(--ka-radius-m)] border-2 px-4 py-3 ${tone}`}
+              className={`ka-option flex min-h-[56px] cursor-pointer items-start gap-3 rounded-[var(--ka-radius-m)] border-2 px-4 py-3 ${tone}`}
             >
               <input
                 type={multiple ? 'checkbox' : 'radio'}
@@ -144,7 +145,7 @@ function ChoiceReviewInner({
                 {...(index < 9 ? { 'aria-keyshortcuts': String(index + 1) } : {})}
               />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="text-lg">
+                <span className={`text-lg ${revealed && option.correct ? 'font-semibold' : ''}`}>
                   {index < 9 && !revealed && (
                     <span aria-hidden="true" className="mr-2 text-muted">
                       {index + 1}

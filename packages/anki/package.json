@@ -28,7 +28,7 @@
     "@kartei/content": "workspace:*",
     "@kartei/core": "workspace:*",
     "@kartei/format": "workspace:*",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "fzstd": "^0.1.1",
     "sql.js": "^1.17.0",
     "uuid": "^14.0.3"

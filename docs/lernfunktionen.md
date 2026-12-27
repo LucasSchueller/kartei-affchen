@@ -31,6 +31,15 @@
 * **Sanftes Ende:** Ist das Budget erreicht, wird einmal angeboten aufzuhören. Weiterlernen bleibt möglich.
 * **Vorarbeiten:** Sind die nächsten 3 Tage knapper als ihre Last, bietet ein freier Tag Karten an, die dann fällig werden (`offSchedule`, zählt für FSRS nach Preset).
 
+## Lernplan
+
+Startansicht unter „Planung“ (`/planung`), der Kalender liegt daneben (`?tab=kalender`). Grundlage ist [ADR 0034](adr/0034-lernplan-ansicht.md), Logik in `packages/scheduler/src/study-plan.ts`.
+
+* **Prüfungen:** Je Prüfung steht da, ob es reicht, sonst wie viele neue Karten drankommen und mit wie vielen Minuten mehr je Lerntag es passt. Aufgeklappt zeigen die Themen (Stapel der Prüfung oder Unterstapel) ihren Fortschritt.
+* **Tage:** Wiederholungen, neue Karten, Minuten, Tagesart und Prüfungen, zuerst 14 Tage.
+* **Ein Tag aufgeklappt:** die Stapel des Tages, was passiert, wenn er ausfällt, und die Wahl der Tagesart.
+* Der Plan ist eine Vorschau. Er wird nicht gespeichert und **verschiebt keine Fälligkeit**.
+
 ## Prüfungen
 
 * **Bereitschaft:** Mittelwert der vorhergesagten Abrufwahrscheinlichkeit am Prüfungstag (`forgettingCurve` aus `ts-fsrs`), neue Karten zählen 0. Umfang: Stapel (mit Unterstapeln) oder Tags.
@@ -70,12 +79,18 @@ Konzept 4.1 und 4.8.
 * **Problemkarten:** ab 8 Fehlschlägen (`LEECH_LAPSES`) erscheint nach dem Aufdecken ein Hinweis mit Link zum Bearbeiten. Es wird nichts automatisch ausgesetzt.
 * **Archivieren** („Bearbeiten“, dann „…“ am Stapel): Der Stapel samt Unterstapeln fehlt in Übersicht, Zählern, Sitzungen, Planung, Prüfungen und allem Vorausschauenden der Statistik (Prognose, Fortschritt, Schwachstellen). Heatmap und Behaltensquote zeigen die Vergangenheit weiter vollständig. Unten auf der Stapelseite lässt er sich unter „Archiviert“ wieder hervorholen.
 
+## Karten ansehen und einzeln lernen
+
+* Ein Klick in der Kartenliste öffnet `/decks/<id>/ansehen?karte=<ID>`: aufdecken und durchblättern, ohne dass sich der Lernstand ändert.
+* **Lernen** an einer Zeile startet eine Sitzung nur mit den Karten dieser Notiz (`?list=note:<ID>`). Sie zählt normal.
+* Regeln und Zahlen im Stapel: ADR 0031.
+
 ## Probeklausur
 
 Unter `/probeklausur` (Einstieg auf der Prüfungsseite, mit `?pruefung=<id>` vorbelegt). Logik in `packages/session/src/mockExam.ts`, Oberfläche in `apps/web/src/exams/`.
 
 * **Umfang:** ein Stapel mit Unterstapeln oder eine Prüfung. Archivierte Stapel und ausgesetzte Karten bleiben draußen, zurückgestellte gehören dazu.
-* **Fragenarten:** Kartentypen mit `grade` und eigener Eingabe (`mockKinds.ts`). Vorausgewählt sind Single/Multiple Choice und Freitext, Reihenfolge und Zuordnen sind zuwählbar. Die Lernansichten werden nicht benutzt, weil sie Lösungen zeigen.
+* **Fragenarten:** Kartentypen mit `grade` und eigener Eingabe (`mockKinds.ts`). Vorausgewählt sind Single/Multiple Choice und Freitext, Reihenfolge und Zuordnen sind zuwählbar. Die Lernansichten werden nicht benutzt, weil sie Lösungen zeigen. Zuordnen teilt sich mit der Lernansicht nur die Auswahl (`MatchPicker`), die nie sagt, ob ein Paar stimmt.
 * **Durchführung:** Vor und zurück, keine Auflösung. Die Restzeit läuft nach der Uhr und gibt bei Ablauf selbst ab. Verlassen fragt nach. Ein Neuladen verwirft die laufende Klausur, sie wird nicht gespeichert.
 * **Auswertung:** `grade` bewertet, Freitext schätzt der Mensch neben der Musterlösung ein. Unbeantwortete Fragen gelten im Ergebnis als nicht richtig.
 * **Protokolle:** geschrieben erst mit der Auswertung (bei Freitext nach der Selbsteinschätzung), Modus `exam`, richtig = 3, falsch = 1, je Karte einmal. Unbeantwortete Fragen werden nicht protokolliert. „Zählt für die Planung“ (Standard aus) rechnet wie eine Sitzung, sonst `countedForFsrs: false` und unveränderter Zustand. Getippter Text wird nie gespeichert. Die Log-IDs stehen beim Start fest, „Erneut speichern“ erzeugt keine Dubletten.
@@ -88,6 +103,10 @@ Zeichenfläche unter der Karte (`apps/web/src/study/ScratchPad.tsx`), per Stift-
 ## Abfragen zu zweit
 
 Unter `/zu-zweit/<deckId>`, Einstieg im Auswahlmenü der Lernansicht. Eine Person hält das Gerät und sieht Frage und Lösung zugleich, die andere antwortet mündlich. Alle Karten des Stapels mit Unterstapeln in zufälliger Reihenfolge (`selection: 'all'`, ohne ausgesetzte Karten und archivierte Stapel). „Gewusst“, „Nicht gewusst“, „Weiter“ (Tasten 2, 1, Pfeil rechts), Hinweis auf Rollentausch alle 3, 5 oder 10 Karten, Ergebnis am Ende. Es wird **nichts** geschrieben, weder Protokolle noch Lernstand. Gezeigt werden die Textseiten des Typs; Bildverdeckung nutzt ihre eigene Ansicht (`solutionNeedsReview`), damit die gefragte Stelle erkennbar ist.
+
+## Karten markieren
+
+Das Fähnchen oben in der Lernansicht (Taste M) und an jeder Zeile im Kartenbrowser markiert eine einzelne Karte (`card.flags`, Wert `marked`, ADR 0030). Fähnchen aus Anki gelten ebenfalls als Markierung. Wiederfinden: Kartenbrowser mit Status „Markiert“ oder `ist:markiert`. Lernen: auf der Stapelseite „… markierte Karten lernen“ oder im Auswahlmenü der Lernansicht „Nur markierte“, jeweils mit Unterstapeln und auch, wenn nichts fällig ist. An einer markierten Karte lässt sich eine Frage oder ein gefundener Fehler notieren („Notiz ergänzen“, `card.markNote`). Beim Teilen eines Lernpakets gehen diese Notizen auf Wunsch mit, damit sie in den Stapel eingearbeitet werden können. Markieren ändert den Lernstand nicht und hat mit „zu prüfen“ nichts zu tun.
 
 ## Neue Version einer Quelle
 
@@ -105,4 +124,4 @@ Konzept 4.8. „So viel kommt auf dich zu“ (Statistik) zeigt die geschätzten 
 
 ## Belohnungen
 
-Bananen, Level und Abzeichen unter `/sammlung`, berechnet aus den Lernprotokollen (`packages/stats/src/rewards.ts`, ADR 0024). Nichts verfällt, importierte Anki-Antworten zählen nicht, abschaltbar unter „Aussehen“.
+Bananen, Level und Abzeichen unter `/sammlung`, berechnet aus den Lernprotokollen (`packages/stats/src/rewards.ts`, ADR 0024). Nichts verfällt, importierte Anki-Antworten zählen nicht, abschaltbar unter „Aussehen“. Dazu gehören eigene Rekorde (`records`) und ein Kleiderschrank für das Äffchen, der mit den Leveln wächst.

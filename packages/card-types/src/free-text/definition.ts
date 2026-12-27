@@ -45,11 +45,11 @@ export const freeTextType: CardTypeDefinition<FreeTextFields> = {
   id: 'free-text',
   version: 1,
   labelKey: 'cardTypes.freeText.label',
-  icon: 'textCursor',
+  icon: 'penLine',
   fieldsSchema: freeTextFieldsSchema,
   emptyFields: () => ({ prompt: '', answer: '', keywords: [], extra: '' }),
   generateCards: () => [{ ordinal: 1, key: 'q' }],
-  summary: (fields) => firstLine(fields.prompt),
+  summary: (fields, repeated) => firstLine(fields.prompt, repeated),
   faces: (fields) => {
     const extra = fields.extra.trim();
     return {
@@ -57,6 +57,15 @@ export const freeTextType: CardTypeDefinition<FreeTextFields> = {
       back: extra === '' ? fields.answer : `${fields.answer}\n\n${extra}`,
     };
   },
+  hidden: (fields) =>
+    hasKeywords(fields)
+      ? [
+          {
+            labelKey: 'cardTypes.freeText.keywords',
+            text: fields.keywords.filter((k) => k.trim() !== '').join(', '),
+          },
+        ]
+      : [],
   validate: (fields) => {
     const issues: FieldIssue[] = [];
     if (fields.prompt.trim() === '') {

@@ -1,6 +1,10 @@
 import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { noteTitle } from '../links/summary';
 import { IconTile } from '../settings/rows';
+import { useLive } from '../store/useLive';
+import { oversizedNotes } from './oversized';
 import { useSync } from './useSync';
 
 const STATUS_KEY = {
@@ -29,12 +33,19 @@ const ERROR_KEY = {
   unknown: 'sync.error',
 } as const;
 
+/** Notes named at once; the others show up when these are done. */
+const MAX_LISTED = 5;
+
 /** Sync status in the settings: state, last success, open changes, error, manual sync. */
 export function SyncSection() {
   const { t, i18n } = useTranslation();
   const { engine, view, mediaIssue } = useSync();
   const [busy, setBusy] = useState(false);
+  const active = engine !== null;
+  const big = useLive((s) => (active ? oversizedNotes(s) : Promise.resolve([])), [active]);
   if (!engine || !view) return null;
+  const oversized = big.status === 'ready' ? big.value : [];
+  const refused = Math.max(0, view.refused - oversized.length);
 
   const last = view.lastSuccessAt
     ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(
@@ -71,9 +82,23 @@ export function SyncSection() {
       {view.stuck > 0 && (
         <p className="text-sm text-muted">{t('sync.stuck', { count: view.stuck })}</p>
       )}
-      {view.refused > 0 && (
+      {oversized.length > 0 && (
+        <div role="alert" className="text-sm text-danger" data-testid="sync-oversized">
+          <p>{t('sync.oversized', { count: oversized.length })}</p>
+          <ul className="list-disc pl-5">
+            {oversized.slice(0, MAX_LISTED).map((note) => (
+              <li key={note.id}>
+                <Link to="/notes/$noteId" params={{ noteId: note.id }} className="ka-link">
+                  {noteTitle(note)?.slice(0, 80) ?? t('sync.oversizedUntitled')}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {refused > 0 && (
         <p role="alert" className="text-sm text-danger">
-          {t('sync.refused', { count: view.refused })}
+          {t('sync.refused', { count: refused })}
         </p>
       )}
       {view.lastError && view.failures > 0 && (

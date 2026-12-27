@@ -2,9 +2,55 @@ import { stripHighlights } from '@kartei/content';
 
 /** Small pure helpers shared by several card types. */
 
-/** First line for lists, without highlight syntax (it would be noise in plain text). */
-export function firstLine(text: string): string {
-  return stripHighlights(text).trim().split(/\r?\n/, 1)[0] ?? '';
+/** One line of Markdown as plain text; a line that is only an image becomes empty. */
+function plainLine(line: string): string {
+  return line
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[\[[a-z]:[^\]|]*\|([^\]]*)\]\]/g, '$1')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(?:#{1,6}\s+|>\s?|[-*+]\s+)/, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/(?<![\w*])\*([^\s*](?:[^*]*[^\s*])?)\*(?![\w*])/g, '$1')
+    .replace(/(?<![\w_])_([^\s_](?:[^_]*[^\s_])?)_(?![\w_])/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .trim();
+}
+
+/** A line that is only a heading: `# …` or bold as a whole, and not a sentence or question. */
+function isHeading(line: string): boolean {
+  const text = line.trim();
+  if (!/^#{1,6}\s/.test(text) && !/^\*\*(?:(?!\*\*).)+\*\*$/.test(text)) return false;
+  return !/[?.!:…]$/.test(plainLine(text));
+}
+
+/**
+ * Lines of a text for lists: plain, without empty ones and without headings at the start, which
+ * often name the topic and not the card. `repeated` are more lines to leave out at the start. If
+ * nothing else is left, the headings stay.
+ */
+export function titleLines(text: string, repeated?: ReadonlySet<string>): string[] {
+  const lines = stripHighlights(text)
+    .split(/\r?\n/)
+    .map((raw) => ({ heading: isHeading(raw), text: plainLine(raw) }))
+    .filter((line) => line.text !== '');
+  const start = lines.findIndex((line) => !line.heading && !repeated?.has(line.text));
+  return lines.slice(Math.max(0, start)).map((line) => line.text);
+}
+
+/** The first line with text, headings included: for texts that are themselves a heading. */
+export function headline(text: string): string {
+  return (
+    stripHighlights(text)
+      .split(/\r?\n/)
+      .map(plainLine)
+      .find((line) => line !== '') ?? ''
+  );
+}
+
+/** The line that says what the card is about, see `titleLines`. */
+export function firstLine(text: string, repeated?: ReadonlySet<string>): string {
+  return titleLines(text, repeated)[0] ?? '';
 }
 
 /** Markdown list item; further lines stay inside the item. */

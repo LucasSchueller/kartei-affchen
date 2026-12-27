@@ -162,6 +162,64 @@ export const authPasskey = pgTable(
   ],
 );
 
+// Connector for Claude (ADR 0029): our own OAuth tables, not used by Better Auth. Codes and tokens
+// are stored as SHA-256 only. Ending a connection deletes its grant; everything else cascades.
+
+/** One consent of a user: an active connection of a client with its rights. */
+export const authConnectorGrant = pgTable(
+  'auth_connector_grant',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUser.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').notNull(),
+    /** Granted rights, separated by spaces (OAuth `scope`). */
+    scope: text('scope').notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: tstz('last_used_at'),
+  },
+  (t) => [index('auth_connector_grant_user_id_idx').on(t.userId)],
+);
+
+export const authConnectorCode = pgTable(
+  'auth_connector_code',
+  {
+    codeHash: text('code_hash').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUser.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').notNull(),
+    redirectUri: text('redirect_uri').notNull(),
+    scope: text('scope').notNull(),
+    /** PKCE `S256` challenge. */
+    challenge: text('challenge').notNull(),
+    expiresAt: tstz('expires_at').notNull(),
+    /** Set once the code was redeemed; a second attempt then ends this connection. */
+    grantId: uuid('grant_id').references(() => authConnectorGrant.id, { onDelete: 'cascade' }),
+  },
+  (t) => [index('auth_connector_code_user_id_idx').on(t.userId)],
+);
+
+export const authConnectorToken = pgTable(
+  'auth_connector_token',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    grantId: uuid('grant_id')
+      .notNull()
+      .references(() => authConnectorGrant.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['access', 'refresh'] }).notNull(),
+    createdAt: createdAt(),
+    expiresAt: tstz('expires_at').notNull(),
+    /** Refresh tokens only: when a newer one was issued for it. */
+    replacedAt: tstz('replaced_at'),
+  },
+  (t) => [
+    index('auth_connector_token_grant_id_idx').on(t.grantId),
+    check('auth_connector_token_kind', sql`${t.kind} IN ('access', 'refresh')`),
+  ],
+);
+
 /** Tables for Better Auth's drizzleAdapter. */
 export const authSchema = {
   user: authUser,

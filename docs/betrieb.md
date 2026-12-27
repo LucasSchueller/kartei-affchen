@@ -48,13 +48,14 @@ Jede Variable mit Geheimnis kann auch als `<NAME>_FILE` mit Pfad zu einer Datei 
 | Variable | Pflicht | Standard | Bedeutung |
 |---|---|---|---|
 | `PORT` | nein | `3000` | interner HTTP-Port |
-| `BASE_URL` | Stufe 2 (siehe unten) | | öffentliche Adresse, z. B. `https://kartei.amoplex.de` |
+| `BASE_URL` | Stufe 2 (siehe unten) | | öffentliche Adresse, z. B. `https://kartei.amoplex.de`. Der Server setzt sie auch vor das Bild der Linkvorschau |
 | `DATABASE_URL` | ja | | Laufzeit-Rolle `kartei_app` (Name fest), ohne Superuser und ohne `BYPASSRLS` |
 | `DATABASE_MIGRATION_URL` | ja | | Eigentümer-Rolle, nur für Migrationen beim Start |
 | `AUTH_SECRET` | Stufe 2 | | Geheimnis (auch `AUTH_SECRET_FILE`), mindestens 32 zufällige Zeichen. Signiert die Sitzungs-Cookies und liefert den Schlüssel für Zähler und Sperren, siehe Abschnitt „Konten“ |
 | `TRUSTED_PROXIES` | ja | | IPs oder CIDR-Netze, kommagetrennt, deren `X-Forwarded-For` vertraut wird. Auf dem Server nur die IP des Proxys |
 | `LOG_LEVEL` | nein | `info` | `debug`, `info`, `warn` oder `error`; ungültige Werte verhindern den Start. Mit `warn` entfallen die Zugriffszeilen |
 | `ACCOUNTS_ENABLED` | nein | `false` | `true` schaltet Konten ein, aber nur zusammen mit `BASE_URL`, `AUTH_SECRET` und `ADMIN_EMAILS`. Sonst antworten `/api/auth/*` und `/api/admin/*` mit 503 `auth_unconfigured`, und `/gesund` meldet `accounts: false`. Kein Geheimnis. Siehe [Konten](konten.md) |
+| `CONNECTOR_ENABLED` | nein | `true` | `false` schaltet den [Konnektor für Claude](konnektor.md) ab: `/mcp`, `/oauth/*` und die Metadaten unter `/.well-known/` antworten mit 404. Wirkt nur bei aktiven Konten. Kein Geheimnis |
 | `REGISTRATION_MODE` | nein | `invite` | `invite` oder `open` |
 | `ADMIN_EMAILS` | Stufe 2 | | kommagetrennte Mailadressen mit Admin-Rechten |
 | `MEDIA_DIR` | nein | `/data/media` | Ablage der Mediendateien, `/gesund` meldet den freien Platz dort |
@@ -86,6 +87,12 @@ Ausführlich in [Konten](konten.md), Entscheidungen in [ADR 0012](adr/0012-konte
 * **Sicherungen enthalten jetzt Passwort-Hashes (Argon2id) und Sitzungen.** Sie sind wie die Datenbank selbst zu schützen: unverschlüsselt nur im selben Rechenzentrum (siehe Sicherung). Wer eine Sicherung zurückspielt, stellt auch den damaligen Stand der Konten und Sitzungen wieder her: nach dem Löschen eines Kontos würde eine ältere Sicherung es zurückbringen.
 * **Rechtstexte.** Impressum und Datenschutzerklärung liegen als Dateien nur auf dem Server (`LEGAL_IMPRINT_FILE`, `LEGAL_PRIVACY_FILE`). Vorlagen unter `docs/vorlagen/`.
 * **Prüfung vor jedem Release.** Der Smoke-Test (`pnpm smoke`, in CI im Workflow) startet das Image mit `ACCOUNTS_ENABLED=true`, legt den ersten Admin per `docker exec … cli.js invite` an und spielt im Browser den ganzen Ablauf durch (Einladung, Registrierung, Abmelden, Sitzungsliste, Konto löschen), ohne Konsolenfehler und ohne Verletzung der Content-Security-Policy. Danach startet er das vorige Release gegen dieselbe Datenbank (Rollback-Prüfung, ADR 0004 Nachtrag).
+
+## Konnektor für Claude
+
+* **Proxy.** `/mcp`, `/oauth/*` und `/.well-known/oauth-*` gehören ohne Zusatzanmeldung und ohne Zwischenspeichern zur App. `Authorization` und `WWW-Authenticate` bleiben unverändert, der Body auf `/mcp` darf 1 MB groß sein. Die Anfragen kommen von Anthropic aus `160.79.104.0/21`, nicht vom Gerät der Person.
+* **Abschalten.** `CONNECTOR_ENABLED=false` und Container neu erstellen. Verbindungen und offene Vorschläge bleiben gespeichert.
+* **Protokoll.** Gescheiterte Werkzeugaufrufe stehen als `connector.tool_failed` im Log, ohne Inhalte und Tokens.
 
 ## Sicherheit der Schnittstelle
 
@@ -131,9 +138,10 @@ Der Server schreibt JSON-Zeilen nach stdout (`docker logs kartei-app`), eine pro
 
 * **Sichern:** zuerst `pg_dump` der Datenbank, danach den Medienordner kopieren. Mediendateien sind unveränderlich und nach ihrem SHA-256 benannt, deshalb ist diese Reihenfolge immer konsistent. Überzählige Dateien schaden nicht.
 * **Auf dem Server:** täglich um 03:40 erst `pg_dump` der Datenbank `kartei` im Custom-Format, dann ein tar des Volumes `media`. Aufbewahrung 14 Tage in der App-VM. Zusätzlich das nächtliche VM-Backup des Hosts (3 Stände).
-* **Noch nicht außer Haus:** Die Sicherungen liegen nur im selben Rechenzentrum und sind unverschlüsselt. Verschlüsselung und Ablage außer Haus folgen mit der Sicherung für den ganzen Server.
-* **Offen:** Ein vollständiger Wiederherstellungstest steht noch aus. Der erste Dump ist lesbar (`pg_restore --list`, 2026-12-05).
-* **Zurückspielen:** zuerst Medien, dann Datenbank. Danach erkennen die Geräte über `instance_id` und Server-Nummer einen älteren Stand und bieten die Wiederherstellung vom Gerät an (Konzept 9.5).
+* **Zurückspielen, im Ernstfall:** [Wiederherstellung](wiederherstellung.md), Schritt für Schritt. Nie nur `pg_restore` in einen leeren Server laufen lassen: Ohne die Rolle `kartei_app` fehlen danach alle Rechte und Regeln, und `/gesund` meldet trotzdem `ok`.
+* **Skripte** in `docker/backup/` ([ADR 0035](adr/0035-sicherung-ausser-haus.md)): `backup.sh` sichert verschlüsselt außer Haus, `restore.sh` spielt zurück, `verify.sh` probiert eine Sicherung in Wegwerf-Containern aus. Einstellungen in `backup.env` (Vorlage `backup.env.example`).
+* **Außer Haus:** vorbereitet und getestet, es fehlen Speicherort und Zugang. Bis dahin liegen alle Sicherungen unverschlüsselt im selben Rechenzentrum.
+* **Übung:** `pnpm drill` baut einen Server auf, sichert, zerstört ihn, spielt zurück und prüft Anmeldung und Abgleich mit zwei Browsern. Läuft in `pnpm verify` mit, in GitHub Actions nicht. Mit echten Sicherungen vom Server ist noch nichts geprobt (Nachricht 020).
 
 ## Ausfälle
 

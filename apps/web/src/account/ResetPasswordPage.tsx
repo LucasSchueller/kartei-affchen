@@ -67,6 +67,13 @@ export function ResetPasswordPage() {
               {message}
             </p>
           )}
+          {token === null && (
+            <div>
+              <Link to="/passwort-vergessen" className="ka-btn ka-btn--primary no-underline">
+                {t('account.reset.requestNew')}
+              </Link>
+            </div>
+          )}
           {token !== null && (
             <div>
               <button type="submit" className="ka-btn ka-btn--primary" disabled={busy}>

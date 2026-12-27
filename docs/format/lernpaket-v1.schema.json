@@ -31,6 +31,16 @@
         "createdBy": {
           "type": "string"
         },
+        "packageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "packageVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
         "includesProgress": {
           "default": false,
           "type": "boolean"
@@ -1930,6 +1940,37 @@
             "additionalProperties": {}
           }
         },
+        "feedback": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "noteId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "cardId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "cardKey": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "noteId",
+              "cardId",
+              "text"
+            ],
+            "additionalProperties": {}
+          }
+        },
         "settings": {
           "type": "object",
           "properties": {
@@ -2150,6 +2191,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "markNote": {
+          "type": "string"
         },
         "createdAt": {
           "type": "string",

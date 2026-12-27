@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { clampTransform, MAX_SCALE, zoomAt, type FrameSize, type PanZoom } from './panZoom';
+import {
+  clampTransform,
+  fitInto,
+  focusTransform,
+  MAX_SCALE,
+  zoomAt,
+  type FrameSize,
+  type PanZoom,
+} from './panZoom';
 
 /** Small deterministic generator, so a failure can be reproduced. */
 function random(seed: number): () => number {
@@ -57,5 +65,37 @@ describe('pan and zoom math', () => {
         expect(after.y + before.v * after.scale).toBeCloseTo(cy, 6);
       }
     }
+  });
+});
+
+describe('bringing a field closer', () => {
+  const frame = { width: 390, height: 600 };
+
+  it('puts the field in the middle, readable, with its surroundings', () => {
+    const content = fitInto(frame, 0.7);
+    const box = { x: 0.4, y: 0.5, w: 0.2, h: 0.04 };
+    const t = focusTransform(box, frame, content);
+    expect(t.scale).toBeGreaterThan(1.5);
+    expect(t.x + 0.5 * content.width * t.scale).toBeCloseTo(195, 0);
+    expect(t.y + 0.52 * content.height * t.scale).toBeCloseTo(300, 0);
+    expect(box.w * content.width * t.scale).toBeLessThanOrEqual(frame.width / 2 + 1);
+  });
+
+  it('stays inside the picture at a corner and never shrinks for a large field', () => {
+    const content = fitInto(frame, 0.7);
+    const corner = focusTransform({ x: 0, y: 0, w: 0.1, h: 0.05 }, frame, content);
+    expect(corner.x).toBe(0);
+    expect(corner.y).toBe(0);
+    expect(focusTransform({ x: 0, y: 0, w: 1, h: 1 }, frame, content).scale).toBe(1);
+  });
+
+  it('centres a picture that is smaller than the frame', () => {
+    const content = fitInto(frame, 2);
+    expect(content).toEqual({ width: 390, height: 195 });
+    expect(clampTransform({ scale: 1, x: 50, y: 0 }, frame, content)).toEqual({
+      scale: 1,
+      x: 0,
+      y: 202.5,
+    });
   });
 });

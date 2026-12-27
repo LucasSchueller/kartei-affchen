@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
   DndContext,
@@ -27,6 +28,7 @@ import {
 import { createRng } from '@kartei/session';
 import { Icon } from '@kartei/ui';
 import { Markdown } from '../free-text/shared';
+import { AnswerPanel } from '../shared/AnswerPanel';
 import { useInstanceKey, useRevealSignal } from '../shared/reviewHooks';
 import type { ReviewProps } from '../types';
 
@@ -76,6 +78,16 @@ function SortableRow({ step, position, count, arrows, onMove, resolveMedia }: Ro
           className="ka-btn ka-btn--secondary ka-btn--icon cursor-grab touch-none"
           {...attributes}
           {...listeners}
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          onKeyDown={(e) => {
+            if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+              e.preventDefault();
+              const handle = e.currentTarget;
+              // Moving the row in the document drops its focus.
+              flushSync(() => onMove(e.key === 'ArrowUp' ? -1 : 1));
+              handle.focus();
+            } else listeners?.['onKeyDown']?.(e);
+          }}
           aria-label={t(`${base}.drag`, { n })}
         >
           <Icon name="grip" size={16} />
@@ -148,7 +160,7 @@ function SequenceReviewInner({
 
   return (
     <div className="flex flex-col gap-4" data-testid="sequence-card">
-      <section aria-label={t('study.front')} className="text-[26px] leading-snug font-semibold">
+      <section aria-label={t('study.front')} className="text-[1.625rem] leading-snug font-semibold">
         <Markdown source={fields.prompt} resolveMedia={resolveMedia} />
       </section>
       {!revealed ? (
@@ -213,8 +225,7 @@ function SequenceReviewInner({
             })}
           </ol>
           {wrong.length > 0 && (
-            <section data-testid="sequence-solution" className="ka-notice p-3">
-              <h3 className="mb-1 font-medium">{t(`${base}.solution`)}</h3>
+            <AnswerPanel label={t(`${base}.solution`)} data-testid="sequence-solution">
               <ol aria-label={t(`${base}.solution`)} className="list-decimal pl-6">
                 {fields.steps.map((step) => (
                   <li key={step.id}>
@@ -222,7 +233,7 @@ function SequenceReviewInner({
                   </li>
                 ))}
               </ol>
-            </section>
+            </AnswerPanel>
           )}
         </>
       )}

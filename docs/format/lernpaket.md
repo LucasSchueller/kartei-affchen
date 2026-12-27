@@ -10,7 +10,7 @@ ZIP mit `manifest.json` (zuerst gelesen), `content.json`, optional `progress/car
 
 Die Reihenfolge der Einträge im ZIP ist nicht festgelegt. Leser finden die Einträge über das zentrale Verzeichnis. Die App schreibt `manifest.json` als letzten Eintrag, weil erst dann die Zahlen in `counts` feststehen (siehe Export).
 
-* **Manifest:** `format: "lernpaket"`, `version: 1`, `kind` (`share`, Standard, oder `backup`), `includesProgress` (Standard `false`), optional `createdAt`, `createdBy`, `counts`, `cardTypes`.
+* **Manifest:** `format: "lernpaket"`, `version: 1`, `kind` (`share`, Standard, oder `backup`), `includesProgress` (Standard `false`), optional `createdAt`, `createdBy`, `counts`, `cardTypes`, `packageId`, `packageVersion`. Die letzten beiden benennen Paket und Fassung (ADR 0037). Ein unbrauchbarer Wert gilt als nicht angegeben und macht die Datei nie ungültig.
 * **Inhalt:** `sources`, `presets`, `decks`, `notes`, `media`, `glossaries`, `glossary` (Einträge), `links`, bei Sicherungen zusätzlich `exams`, `dayPlans` und `settings`. Alle Listen sind optional.
   * `glossaries`: `id`, `name`, optional `description`, `defaultSourceId`. `glossary`: `id`, `term`, optional `glossaryId`, `synonyms`, `latin`, `short`, `long`, `sources`, `image` (Medien-ID). Ein Eintrag ohne `glossaryId` oder mit unbekanntem Glossar kommt in ein Glossar „Import“ (feste ID, wird nur einmal angelegt).
   * `links`: `id`, `fromNoteId`, `to` (`noteId`, `deckId` oder `tag`), `kind`, optional `note`. Zusätzlich dürfen Notizen ein eigenes `links`-Feld ohne ID tragen, die ID wird dann aus Notiz, Art und Ziel abgeleitet.
@@ -25,7 +25,7 @@ Die Reihenfolge der Einträge im ZIP ist nicht festgelegt. Leser finden die Eint
 * **`fields`** werden gegen das Schema des Kartentyps geprüft. Ein unbekannter Typ ist gültig, die Felder bleiben unverändert erhalten.
 * **Medien:** kanonisch `![](media:<id>)` und `image: { mediaId, width, height }`. Beim Einlesen sind auch Pfade erlaubt (`![](media/herz.webp)`, `image: "media/herz.webp"`).
 * **Unbekannte Felder** bleiben in allen Datensätzen erhalten (neue optionale Felder erhöhen die Version nicht).
-* **Glossar und Verknüpfungen** werden importiert (ADR 0019 Abschnitt 9), idempotent über die ID und nach der Aktualisierungsregel der Datei (`ifNewer` bei Sicherungen, `always` beim Teilen). Lokal gelöschte Datensätze bleiben gelöscht, ein Eintrag eines lokal gelöschten Glossars wird übersprungen. Eine Verknüpfung, deren Quellnotiz nach dem Import nicht lokal existiert, wird verworfen und im Bericht gezählt. Ziele dürfen fehlen. Dienstplan: ein Datensatz je Datum, ein vorhandener lokaler Tag wird ersetzt statt verdoppelt.
+* **Glossar und Verknüpfungen** werden importiert (ADR 0019 Abschnitt 9), idempotent über die ID und nach der Aktualisierungsregel der Datei (`ifNewer` bei Sicherungen, `merge` beim Hinzufügen und `always` beim Überschreiben eines geteilten Pakets). Lokal gelöschte Datensätze bleiben gelöscht, ein Eintrag eines lokal gelöschten Glossars wird übersprungen. Eine Verknüpfung, deren Quellnotiz nach dem Import nicht lokal existiert, wird verworfen und im Bericht gezählt. Ziele dürfen fehlen. Dienstplan: ein Datensatz je Datum, ein vorhandener lokaler Tag wird ersetzt statt verdoppelt.
 
 ## Versionen
 
@@ -37,13 +37,14 @@ Die Reihenfolge der Einträge im ZIP ist nicht festgelegt. Leser finden die Eint
 
 ## Export der App
 
-`exportLernpaket(store, { kind, deckIds, includeProgress, createdBy })` in `packages/format/src/export.ts` liefert die Datei als Folge von ZIP-Stücken (`AsyncGenerator<Uint8Array>`). Notizen und Protokolle werden seitenweise gelesen (höchstens 5.000 je Abruf) und sofort geschrieben, die App hält nie alle auf einmal. JSON wird mit `deflate` gepackt, Medien werden unverändert durchgereicht. MIME `application/vnd.kartei-affchen.lernpaket+zip` (`LERNPAKET_MIME`).
+`exportLernpaket(store, { kind, deckIds, includeProgress, includeMarkNotes, createdBy })` in `packages/format/src/export.ts` liefert die Datei als Folge von ZIP-Stücken (`AsyncGenerator<Uint8Array>`). Notizen und Protokolle werden seitenweise gelesen (höchstens 5.000 je Abruf) und sofort geschrieben, die App hält nie alle auf einmal. JSON wird mit `deflate` gepackt, Medien werden unverändert durchgereicht. MIME `application/vnd.kartei-affchen.lernpaket+zip` (`LERNPAKET_MIME`).
 
 | | Teilen (`share`) | Sicherung (`backup`) |
 | --- | --- | --- |
 | Stapel | gewählte Stapel mit allen Unterstapeln, sonst alle lebenden. Ein gewählter Unterstapel wird im Paket zur Wurzel (`parentId: null`). | alle lebenden, archivierte eingeschlossen |
 | Notizen | lebende Notizen dieser Stapel | alle lebenden Notizen |
 | Karten und Protokolle | nur mit `includeProgress`: lebende Karten und deren Protokolle | immer: alle Karten lebender Notizen einschließlich weich gelöschter, alle Protokolle dieser Karten (alle Arten, `undo` eingeschlossen) |
+| Notizen zu markierten Karten | nur mit `includeMarkNotes`, als `feedback` in `content.json` (`noteId`, `cardId`, `cardKey`, `text`), nie in `progress/cards.jsonl` | an der Karte (`markNote`) |
 | Einstellungen | wirksam wie beim Absender, siehe unten | wörtlich wie gespeichert |
 | Presets | die von den Stapeln genutzten, geerbte und das Standard-Preset eingeschlossen | alle lebenden |
 | Glossar | bei gewählten Stapeln nur die Einträge, die deren Karten zeigen, und deren Glossare, bei allen Stapeln vollständig | vollständig |
@@ -73,7 +74,7 @@ Reihenfolge der Prüfungen:
 5. **Medien** (siehe unten).
 6. **Pfadverweise** über `ingestPath` (als letzter Schritt).
 
-Umsetzung ins Bundle: Stapel werden Eltern vor Kindern sortiert, `position` fehlend wird nach Reihenfolge im Array vergeben, `settings` wird zu `overrides`. Notizen mit `deletedAt` werden nicht übernommen, sondern in `unsupported` gezählt (`deletedNotes`), ebenso Karten und Protokolle ohne zugehörige Notiz bzw. Karte (`orphanCards`, `orphanLogs`). Regel zum Aktualisieren: Sicherung `ifNewer`, Teilen `always`, mit `update` überschreibbar. Die Regel für Stapel, Presets und Quellen folgt (`ifNewer` bleibt, `always` bleibt, `ifSourceChanged` wird `never`).
+Umsetzung ins Bundle: Stapel werden Eltern vor Kindern sortiert, `position` fehlend wird nach Reihenfolge im Array vergeben, `settings` wird zu `overrides`. Notizen mit `deletedAt` werden nicht übernommen, sondern in `unsupported` gezählt (`deletedNotes`), ebenso Karten und Protokolle ohne zugehörige Notiz bzw. Karte (`orphanCards`, `orphanLogs`). Regel zum Aktualisieren: Sicherung `ifNewer`, Teilen `always`, mit `update` überschreibbar. Die Regel für Stapel, Presets und Quellen folgt (`ifNewer`, `always` und `merge` bleiben, `ifSourceChanged` wird `never`). Die App stellt geteilte Pakete beim Hinzufügen auf `merge` um. Bei geteilten Paketen steht in `package`, welches Paket und welche Fassung es ist.
 
 ### Medienregeln
 
@@ -84,10 +85,12 @@ Umsetzung ins Bundle: Stapel werden Eltern vor Kindern sortiert, `position` fehl
 
 ## Wiederherstellen und Teilen in der App
 
-Beide Wege laufen auf der Seite „Daten“ (`/daten`) und benutzen denselben Import-Kern (`applyImport`). Bei jedem Import gilt: Nichts Lokales wird gelöscht, Protokolle werden vereinigt, Kartenstände werden aus den Protokollen neu berechnet.
+Beide Wege laufen auf der Seite „Daten“ (`/daten`) und benutzen denselben Import-Kern (`applyImport`). Bei jedem Import gilt: Nichts Lokales wird gelöscht, Protokolle werden vereinigt, Kartenstände werden aus den Protokollen neu berechnet. Was lokal gelöscht wurde, bleibt gelöscht, außer der Dialog soll es zurückholen (ADR 0032).
 
 * **Wiederherstellen** nimmt nur Dateien mit `kind: "backup"`. Andere lehnt die App ab („Diese Datei ist keine Sicherung“). Die Regel ist `ifNewer`: Eine Notiz der Datei ersetzt die lokale nur, wenn sie neuer ist. Weich gelöschte Karten kommen mit ihrem Lernstand zurück. `settings` werden nur in eine leere Datenbank oder nach Zustimmung übernommen. In eine nicht leere Datenbank bietet die App zuerst „Vorher sichern“ an.
-* **Teilen-Regel „Datei gewinnt, abschaltbar“:** Ein geteiltes `.lernpaket` (`kind: "share"`) gilt als verbesserte Fassung. Standard ist deshalb `always`: Die Datei überschreibt gleiche Notizen, gefunden über `externalId` oder `id`. Die Option „Lokale Änderungen behalten“ in der Importansicht schaltet das ab, dann gilt `ifNewer`. Die eigene Anmerkung (`annotation`) einer Notiz überschreibt der Import nie. Bei Anki-Dateien ist die Option dagegen standardmäßig an (`ifSourceChanged`), siehe `docs/anki-import.md`.
+* **Teilen, neue Fassung abgleichen (ADR 0037):** Ein geteiltes `.lernpaket` (`kind: "share"`) wird mit der Regel `merge` hinzugefügt. Je Notiz und Teil (Inhalt, Tags, Ebene, Quellen, Zusatz, Lizenz) vergleicht die App, was die Datei beim letzten Mal enthielt, was hier steht und was die Datei jetzt enthält. Hat nur der Autor geändert, kommt die Datei, hat nur der Lernende geändert, bleibt seine Fassung. Haben beide geändert, ist es ein Konflikt, und die eigene Fassung bleibt, solange nichts anderes gewählt wird. Notizen werden über `externalId` oder `id` gefunden. Anmerkung (`annotation`), Markierungen samt Notiz (`markNote`) und Lernstand überschreibt der Import nie. `feedback` liest er nicht ein (ADR 0030).
+* **Was die App sich dafür merkt:** am obersten Stapel `packages[<Kennung>]` (`version`, `createdAt`, `importedAt`), an Notizen `import.package` und `import.base`, an Stapeln, Quellen, Presets, Glossar und Verknüpfungen `import.base`. Beim Teilen lässt der Export diese Angaben weg, und der Leser übergeht sie in geteilten Dateien. Sicherungen enthalten sie.
+* **Anki-Dateien** haben stattdessen die Option „Lokale Änderungen behalten“ (`ifSourceChanged`, standardmäßig an), siehe `docs/anki-import.md`.
 * **Sicherungserinnerung:** Die Einstellung `backupReminderDays` (ganze Zahl 0 bis 365, Standard 3, 0 = aus) steuert den Hinweis auf der Startseite. Er erscheint, wenn es Bewertungen gibt, die noch in keiner Sicherung stehen, und die letzte Sicherung (oder bei noch keiner die älteste ungesicherte Bewertung) mindestens so viele Tage zurückliegt. Bearbeitungen von Notizen zählen nicht. Der Wert steht in den Einstellungen der Seite „Daten“ und in der Sicherung selbst (`settings`). Das Datum der letzten Sicherung (`lastBackupAt`) bleibt gerätelokal und steht nicht in der Datei.
 * **Dateiname der Sicherung:** `kartei-affchen-sicherung-JJJJ-MM-TT.lernpaket`.
 

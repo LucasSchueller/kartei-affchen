@@ -23,6 +23,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { DeckTreeNode, Id } from '@kartei/core';
+import type { DeckOverview } from '@kartei/session';
 import {
   flattenTree,
   projectDrag,
@@ -32,6 +33,7 @@ import {
   type MovePlan,
 } from '@kartei/core';
 import { DeckOptions } from './DeckOptions';
+import { setDeckCollapsed, useCollapsedDecks } from './collapsed';
 
 export const INDENT_WIDTH = 24;
 
@@ -47,8 +49,8 @@ export interface DeckTreeProps {
   onDelete: (id: Id) => void;
   /** Edit mode shows the handle and the options of each deck; otherwise only learning. */
   editMode: boolean;
-  /** Due and new cards per deck (subtree); hidden while missing. */
-  counts?: ReadonlyMap<Id, { due: number; new: number }>;
+  /** What is up per deck (subtree); hidden while missing. */
+  counts?: ReadonlyMap<Id, DeckOverview>;
 }
 
 const buttonClass = 'ka-btn ka-btn--secondary ka-btn--compact ka-btn--icon';
@@ -63,9 +65,15 @@ export function DeckTree(props: DeckTreeProps) {
   const [openId, setOpenId] = useState<Id | null>(null);
 
   const flat = useMemo(() => flattenTree(roots), [roots]);
+  const parentIds = useMemo(() => new Set(flat.map((i) => i.parentId)), [flat]);
+  const collapsed = useCollapsedDecks();
+  const visible = useMemo(
+    () => [...collapsed].reduce<readonly FlatItem[]>(withoutDescendants, flat),
+    [flat, collapsed],
+  );
   const items = useMemo(
-    () => (activeId ? withoutDescendants(flat, activeId) : flat),
-    [flat, activeId],
+    () => (activeId ? withoutDescendants(visible, activeId) : visible),
+    [visible, activeId],
   );
   const projected =
     activeId && overId ? projectDrag(items, activeId, overId, offsetX, INDENT_WIDTH) : null;
@@ -97,7 +105,14 @@ export function DeckTree(props: DeckTreeProps) {
       ? projectDrag(items, String(active.id), String(over.id), offsetX, INDENT_WIDTH)
       : null;
     reset();
-    if (plan) onMove(String(active.id), { parentId: plan.parentId, index: plan.index });
+    if (!plan) return;
+    const { parentId } = plan;
+    // The children of a collapsed deck are not in the list: drop behind them, not in front.
+    const index =
+      parentId !== null && collapsed.has(parentId)
+        ? flat.filter((i) => i.parentId === parentId && i.id !== active.id).length
+        : plan.index;
+    onMove(String(active.id), { parentId, index });
   }
 
   return (
@@ -131,6 +146,7 @@ export function DeckTree(props: DeckTreeProps) {
               item={item}
               depth={item.id === activeId && projected ? projected.depth : item.depth}
               open={item.id === openId}
+              expanded={parentIds.has(item.id) ? !collapsed.has(item.id) : undefined}
               onToggle={() => setOpenId((id) => (id === item.id ? null : item.id))}
               {...props}
             />
@@ -148,6 +164,8 @@ interface DeckRowProps extends DeckTreeProps {
   depth: number;
   /** The options of this deck are shown. */
   open: boolean;
+  /** Whether the sub-decks are shown; undefined without sub-decks. */
+  expanded: boolean | undefined;
   onToggle: () => void;
 }
 
@@ -156,6 +174,7 @@ function DeckRow({
   index,
   depth,
   open,
+  expanded,
   onToggle,
   editMode,
   onKeyboardMove,
@@ -191,7 +210,7 @@ function DeckRow({
         opacity: isDragging ? 0.6 : 1,
         ...({ '--ka-i': index } as CSSProperties),
       }}
-      className="ka-card ka-list-in flex flex-wrap items-center gap-4 px-4 py-4"
+      className="ka-card ka-open-row ka-list-in flex flex-wrap items-center gap-x-2 gap-y-4 px-4 py-4 sm:gap-x-4"
     >
       {editMode && (
         <button
@@ -216,21 +235,44 @@ function DeckRow({
         <Link
           to="/decks/$deckId"
           params={{ deckId: item.id }}
-          className="truncate font-medium hover:underline"
+          data-nav-item=""
+          className="ka-open-row__link truncate font-medium"
         >
           {name}
         </Link>
         <span className="sr-only">{t('deck.level', { level: depth + 1 })}</span>
         {count && (
           <span className="text-sm text-muted" data-testid="deck-counts">
-            {t('study.counts', { due: count.due, new: count.new })}
+            {count.session === undefined
+              ? t('study.counts', { due: count.due, new: count.new })
+              : t('study.countsSession', { count: count.session })}
+            <span className="whitespace-nowrap">
+              {t('study.countsTotal', { count: count.total })}
+            </span>
           </span>
         )}
       </div>
+      {expanded !== undefined && (
+        <button
+          type="button"
+          className="ka-btn ka-btn--icon -mx-2 text-secondary sm:-mx-3"
+          aria-expanded={expanded}
+          aria-label={t('deck.subdecks', { name })}
+          onClick={() => setDeckCollapsed(item.id, expanded)}
+        >
+          <Icon
+            name="chevron"
+            size={20}
+            className={`transition-transform motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
+          />
+        </button>
+      )}
       {!editMode && (
         <Link
           to="/study/$deckId"
           params={{ deckId: item.id }}
+          data-shortcut="l"
+          aria-keyshortcuts="L"
           className="ka-btn ka-btn--glass ka-btn--icon"
           aria-label={t('study.startDeck', { name })}
         >

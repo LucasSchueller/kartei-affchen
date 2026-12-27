@@ -15,9 +15,18 @@ import type {
   Source,
   UserSettings,
 } from '@kartei/core';
+import type { PackageInfo } from './release.js';
 
 /** How an existing note is treated when the file has another version (ADR 0016 section 5). */
-export type UpdateRule = 'always' | 'ifNewer' | 'ifSourceChanged';
+export type UpdateRule =
+  | 'always'
+  | 'ifNewer'
+  | 'ifSourceChanged'
+  /** Compares every part with what the file said last time (ADR 0037). */
+  | 'merge';
+
+/** What happens to decks, presets, sources, glossaries and links that exist already. */
+export type StructureRule = 'never' | 'always' | 'ifNewer' | 'merge';
 
 /**
  * Origin data kept in the loose `import` field of a note. `importedAt` is stamped by
@@ -33,6 +42,12 @@ export interface NoteImportMeta {
    * file improve notes that are already there (ADR 0026).
    */
   converter?: number;
+  /** Key of the package the note came from (`PackageInfo.key`, ADR 0037). */
+  package?: Id;
+  /** On a deck that stands for another deck of the file: that one's id. */
+  deck?: Id;
+  /** Hashes of what the file said last time, per part of the note (`NotePart`). */
+  base?: Record<string, string>;
 }
 
 /** Note as translated from a file: timestamps optional, never deleted, local id already assigned. */
@@ -54,6 +69,7 @@ export interface BundleCard {
   suspended?: boolean;
   buriedUntil?: IsoDateTime;
   flags?: string[];
+  markNote?: string;
   createdAt?: IsoDateTime;
   updatedAt?: IsoDateTime;
   /**
@@ -92,9 +108,12 @@ export interface ImportBundle {
   /**
    * What happens to decks, presets and sources that exist already: 'never' keeps them (default, Anki), 'always' takes
    * name, colour, icon, description and overrides (presets and sources: the whole record), 'ifNewer'
-   * only if the file's record is newer. Parent and position of existing decks always stay.
+   * only if the file's record is newer, 'merge' what only the file changed (ADR 0037). Parent and
+   * position of existing decks always stay.
    */
-  structureUpdate?: 'never' | 'always' | 'ifNewer';
+  structureUpdate?: StructureRule;
+  /** Shared `.lernpaket` only: which package this is. `markDecks`: decks that remember it. */
+  package?: PackageInfo & { markDecks: Id[] };
   notes: BundleNote[];
   /**
    * Notes the file has but that cannot be imported (their image is unusable). Replacing a deck
@@ -102,6 +121,10 @@ export interface ImportBundle {
    */
   lostNotes?: Pick<Note, 'id' | 'externalId'>[];
   settings?: Partial<UserSettings>;
+  /** When the file was made, if it says so. */
+  madeAt?: IsoDateTime;
+  /** `updatedAt` given to records the file does not date: it says nothing about their age. */
+  undatedStamp?: IsoDateTime;
   /**
    * Glossary, links, exams and day plans (ADR 0019 section 9). Records of the file, ids already
    * local; they follow `structureUpdate` like decks. Day plans and exams only come from backups.
@@ -134,21 +157,32 @@ export interface ImportReport {
     skippedInvalid: number;
     /** The note's deck was deleted locally and stays deleted. */
     skippedDeckDeleted: number;
+    /** Left out because the user chose so in an update (ADR 0037). */
+    declined?: number;
     /** Both sides changed: the local version stays. */
     conflicts: number;
-    /** The next three only when a deck was replaced (ADR 0027). Deleted here, back again. */
+    /** Deleted here, back again: when a deck was replaced (ADR 0027) or on request (ADR 0032). */
     restored?: number;
-    /** Same content, moved into the replaced deck. */
+    /** Same content, moved into the replaced deck (this and the next only when one was). */
     moved?: number;
-    /** In the replaced deck, but not in the file: soft-deleted. */
+    /** In the replaced deck or from the package, but not in the file: soft-deleted. */
     removed?: number;
   };
-  cards: { created: number; restored: number; removed: number };
+  cards: {
+    created: number;
+    restored: number;
+    removed: number;
+    /** Brought back without their learning state (ADR 0032). */
+    reset?: number;
+  };
   logs: { added: number; existing: number; discarded: number };
   decks: {
     created: number;
     updated: number;
-    /** Only when a deck was replaced. */ removed?: number;
+    /** Only when a deck was replaced. */
+    removed?: number;
+    /** Deleted here, back again: on request, or to hold a new deck (ADR 0032). */
+    restored?: number;
   };
   /** The sections below are missing in reports stored by versions before ADR 0019 section 9. */
   glossaries?: { created: number; updated: number };

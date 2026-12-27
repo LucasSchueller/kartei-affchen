@@ -34,6 +34,7 @@ Wir verarbeiten personenbezogene Daten nur, soweit es für den Betrieb des Konto
 | Sicherheit und Fehlersuche (Server-Protokolle) | Meldungen zu Anmeldeversuchen mit gekürzten Prüfwerten, keine Klartext-Adressen, Passwörter, Tokens oder IP-Adressen | [PRÜFEN: Art. 6 Abs. 1 lit. f DSGVO] | [ANGABE: Aufbewahrung der Server-Protokolle] |
 | Konto löschen | Löschvermerk mit Konto-Kennung und Zeitpunkt, bis alle Daten des Kontos entfernt sind | [PRÜFEN: Rechtsgrundlage] | Vermerk wird nach Entfernen der Medien gelöscht |
 | Medien (Bilder, Audio) des Kontos | Dateien, die einem Konto zugeordnet sind | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zur Löschung durch den Nutzer oder das Konto |
+| Verbindung mit Claude (nur wenn Sie sie selbst einrichten) | Erteilte Rechte, Zeitpunkt der Verbindung und letzten Nutzung, Tokens nur als Prüfwert, von Claude vorgeschlagene Karten | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zum Trennen, spätestens 60 Tage nach der letzten Nutzung. Entschiedene Vorschläge 30 Tage |
 
 [ERGÄNZEN: Lernfortschritt, Karten und Medien auf dem Server, sobald der Sync ausgeliefert ist. Zweck, Rechtsgrundlage und Speicherdauer eintragen.]
 
@@ -54,6 +55,8 @@ Die App setzt nur ein technisch notwendiges Sitzungs-Cookie. Es enthält das Sit
 * **Hosting:** Der Server läuft auf [HOSTING-STANDORT, z. B. Land und Rechenzentrum] unter Verantwortung des Betreibers. [PRÜFEN: Falls ein externer Hoster die Infrastruktur stellt, ist ein Auftragsverarbeitungsvertrag nötig. Name des Anbieters nennen.]
 * **Mailversand:** Ist der Mailversand eingerichtet, gehen Einladungen, Passwort-Links und Hinweise über einen SMTP-Dienst an [SMTP-ANBIETER] und dort an die E-Mail-Adresse des Kontos. Ohne Mailversand werden keine Mails verschickt, der Administrator gibt Links direkt weiter. [PRÜFEN: Auftragsverarbeitung und Drittlandtransfer.]
 * **Eigene Schriften und Skripte:** Die Oberfläche lädt Schriften, Skripte und Bilder nur vom eigenen Server. Es gibt keine Anbindung an fremde Dienste wie Analyse- oder Werbenetzwerke.
+
+* **Claude (Anthropic):** Nur wenn Sie Ihr Konto selbst mit Claude verbinden, ruft Claude auf Ihre Anfrage hin Texte und Schlagworte Ihrer Karten, Stapelnamen und Ihren Lernstand ab. Diese Daten gehen an Anthropic und werden dort in Ihrem Claude-Konto nach den Bedingungen von Anthropic verarbeitet. Name, E-Mail-Adresse, eigene Anmerkungen und Bilder übermitteln wir nicht. Sie können die Verbindung jederzeit in den Einstellungen trennen. [PRÜFEN: Drittlandtransfer USA, Rechtsgrundlage, Rolle von Anthropic.]
 
 Es gibt keine weiteren Empfänger. Eine Übermittlung an Dritte findet nur statt, wenn es für den Betrieb nötig ist.
 

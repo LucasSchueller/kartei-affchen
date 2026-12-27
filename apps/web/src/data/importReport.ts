@@ -12,6 +12,7 @@ export function reportLines(run: ImportRunReport): ReportLine[] {
   const lines: ReportLine[] = [
     { key: 'notesCreated', count: r.notes.created },
     { key: 'notesUpdated', count: r.notes.updated },
+    { key: 'notesDeclined', count: r.notes.declined ?? 0 },
     { key: 'notesUnchanged', count: r.notes.unchanged },
     { key: 'notesConflicts', count: r.notes.conflicts },
     { key: 'notesRestored', count: r.notes.restored ?? 0 },
@@ -22,12 +23,14 @@ export function reportLines(run: ImportRunReport): ReportLine[] {
     { key: 'notesSkippedDeckDeleted', count: r.notes.skippedDeckDeleted },
     { key: 'cardsCreated', count: r.cards.created },
     { key: 'cardsRestored', count: r.cards.restored },
+    { key: 'cardsReset', count: r.cards.reset ?? 0 },
     { key: 'cardsRemoved', count: r.cards.removed },
     { key: 'logsAdded', count: r.logs.added },
     { key: 'logsExisting', count: r.logs.existing },
     { key: 'logsDiscarded', count: r.logs.discarded },
     { key: 'decksCreated', count: r.decks.created },
     { key: 'decksUpdated', count: r.decks.updated },
+    { key: 'decksRestored', count: r.decks.restored ?? 0 },
     { key: 'decksRemoved', count: r.decks.removed ?? 0 },
     // Reports stored by older versions lack these sections (ADR 0019 section 9).
     { key: 'glossariesCreated', count: r.glossaries?.created ?? 0 },

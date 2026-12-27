@@ -13,7 +13,7 @@ export const mnemonicType: CardTypeDefinition<MnemonicFields> = {
   fieldsSchema: mnemonicFieldsSchema,
   emptyFields: () => ({ word: '', prompt: '', letters: [{ id: 'a', letter: '', meaning: '' }] }),
   generateCards: () => [{ ordinal: 1, key: 'all' }],
-  summary: (fields) => firstLine(fields.word),
+  summary: (fields, repeated) => firstLine(fields.word, repeated),
   faces: (fields) => ({
     front: [head(fields), '', ...fields.letters.map((l) => listItem(l.letter))].join('\n'),
     back: fields.letters.map((l) => listItem(`**${l.letter}:** ${l.meaning}`)).join('\n'),

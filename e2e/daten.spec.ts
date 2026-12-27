@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildFixtures } from '../packages/anki/src/testing/fixtures.js';
 import { collectErrors, makeImage } from './helpers.js';
-import { pathImagePackage, sharePackage } from './fixtures/lernpaket.js';
+import { pathImagePackage, sharePackage, versionedPackage } from './fixtures/lernpaket.js';
 
 // Plan M4 F12: the data page through the real UI and the real import worker. Concept 12, scenario
 // 7 (idempotent re-import), the Anki import without a reload, and the backup reminder.
@@ -110,6 +110,54 @@ test('scenario 7: a corrected package updates the text and keeps the learning st
   await page.goto(`/decks/${notes[0]!.deckId!}`);
   await expect(page.getByText('Wie heißt Frage eins, korrigiert?')).toBeVisible();
   await expect(page.getByText('Wie heißt Frage 1?')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a newer version of a package shows what changes and lets the user decide (ADR 0037)', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  const leaf = { id: 'n1', front: 'Wozu dienen Spaltöffnungen?' };
+  const vein = { id: 'n2', front: 'Was leiten Blattadern?', back: 'Wasser und Zucker.' };
+  const old = { id: 'n3', front: 'Was ist ein Blattstiel?', back: 'Der Stiel des Blattes.' };
+  const fresh = { id: 'n4', front: 'Was ist Chlorophyll?', back: 'Der grüne Farbstoff.' };
+  await page.goto('/daten');
+  await importFile(
+    page,
+    'pflanzen.lernpaket',
+    versionedPackage('1.0.0', [{ ...leaf, back: 'Sie lassen Luft hinein.' }, vein, old]),
+  );
+  await closeImport(page);
+
+  await page.getByTestId('import-open').click();
+  await page.getByTestId('import-file').setInputFiles({
+    name: 'pflanzen-neu.lernpaket',
+    mimeType: 'application/zip',
+    buffer: versionedPackage('1.1.0', [
+      { ...leaf, back: 'Sie lassen Luft hinein und Wasserdampf hinaus.', tags: ['atmung'] },
+      vein,
+      fresh,
+    ]),
+  });
+  await expect(page.getByTestId('import-update-release')).toContainText('Bei dir: 1.0.0');
+  await expect(page.getByTestId('import-update-created')).toContainText('1 neue Notiz');
+  await expect(page.getByTestId('import-update-conflicts')).toHaveCount(0);
+  const changed = page.getByTestId('import-update-changed');
+  await changed.getByTestId('import-update-changed-list').click();
+  await changed.getByText(leaf.front).click();
+  await expect(changed.getByTestId('note-change-before').first()).toContainText('Luft hinein.');
+  await expect(changed.getByTestId('note-change-after').first()).toContainText('Wasserdampf');
+  await page.getByTestId('import-update-dropped-remove').check();
+  await page.getByTestId('import-start').click();
+  await page.getByTestId('import-skip-backup').click();
+  await expect(page.getByTestId('import-report')).toBeVisible();
+
+  const live = (await readTable(page, 'notes')).filter((n) => !n.deletedAt);
+  expect(live.map((n) => n.fields?.front).sort()).toEqual(
+    [leaf.front, vein.front, fresh.front].sort(),
+  );
+  expect(await readTable(page, 'decks')).toHaveLength(2);
   expect(errors).toEqual([]);
 });
 
@@ -231,6 +279,53 @@ test('a file replaces one deck: the preview names what goes, other decks stay (A
   // its sub-deck is gone, and the root deck of the file did not become a deck of its own
   await expect(page.getByRole('link', { name: 'Zelle', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Paketstapel', exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a package whose deck was deleted comes back with its learning state (ADR 0032)', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  const buffer = sharePackage({
+    front: 'Alte Frage',
+    back: 'Alte Antwort',
+    updatedAt: '2030-01-01T00:00:00.000Z',
+  });
+  await page.goto('/daten');
+  await importFile(page, 'pruefung.lernpaket', buffer);
+  await closeImport(page);
+  await studyOneCard(page, 'Paketstapel', 'Alte Frage');
+  const learned = (await readTable(page, 'cards'))[0]?.schedule;
+  expect(learned).toMatchObject({ reps: 1 });
+
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+  await page.getByRole('button', { name: 'Optionen für Paketstapel' }).click();
+  await page.getByRole('button', { name: 'Stapel löschen' }).click();
+  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Paketstapel', exact: true })).toHaveCount(0);
+
+  await page.goto('/daten');
+  await page.getByTestId('import-open').click();
+  await page
+    .getByTestId('import-file')
+    .setInputFiles({ name: 'pruefung.lernpaket', mimeType: 'application/zip', buffer });
+  await expect(page.getByTestId('import-deleted')).toContainText('„Paketstapel“');
+  await expect(page.getByTestId('import-deleted-keep')).toBeChecked();
+  await page.getByTestId('import-start').click();
+  const skip = page.getByTestId('import-skip-backup');
+  const report = page.getByTestId('import-report');
+  await expect(skip.or(report)).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+  await expect(report).toContainText('Stapel zurückgeholt');
+  await closeImport(page);
+
+  const cards = await readTable(page, 'cards');
+  expect(cards).toHaveLength(1);
+  expect(cards[0]).toMatchObject({ deletedAt: null, schedule: learned });
+  await page.goto('/decks');
+  await expect(page.getByRole('link', { name: 'Paketstapel', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

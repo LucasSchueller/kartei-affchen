@@ -63,6 +63,13 @@ describe('choice.grade', () => {
     expect(r.suggested).toBe(correct ? 'pass' : 'fail');
   });
 
+  it('names the negation the faces leave out', () => {
+    expect(choiceType.hidden?.(make({ negated: true }))).toEqual([
+      { labelKey: 'cardTypes.choice.negatedNotice' },
+    ]);
+    expect(choiceType.hidden?.(make())).toEqual([]);
+  });
+
   it('negation does not change grading', () => {
     expect(grade(make({ negated: true }), { selected: ['a', 'c'] }).correct).toBe(true);
     expect(grade(make({ negated: true }), { selected: ['b'] }).correct).toBe(false);
@@ -108,7 +115,7 @@ describe('orderOptions', () => {
 describe('choice definition', () => {
   it('has one stable key q', () => {
     expect(choiceType.generateCards(make())).toEqual([{ ordinal: 1, key: 'q' }]);
-    expect(cardRefFor(choiceType as never, make(), 2)).toBeUndefined();
+    expect(cardRefFor(choiceType, make(), 2)).toBeUndefined();
   });
   it('faces: question with options, back marks correct and explanations', () => {
     const f = choiceType.faces(single, REF);

@@ -49,6 +49,26 @@ describe('initialSchedule / snapshotFromSettings', () => {
   });
 });
 
+describe('a last review from a clock that ran ahead', () => {
+  it('counts as done now, so the card can still be rated and comes back in time', async () => {
+    const review = (before: ReturnType<typeof initialSchedule>, at: string) => ({
+      cardId: CARD,
+      before,
+      at,
+      snapshot: base,
+    });
+    const ahead = await applyReview({
+      ...review(initialSchedule(), '2027-06-01T08:00:00.000Z'),
+      grade: 4,
+    });
+    const now = '2026-06-01T08:00:00.000Z';
+    const next = await applyReview({ ...review(ahead, now), grade: 3 });
+    expect(next.lastReview).toBe(now);
+    expect(Date.parse(next.due)).toBeLessThan(Date.parse('2026-09-01T00:00:00.000Z'));
+    expect((await previewReview(review(ahead, now)))[3]).toEqual(next);
+  });
+});
+
 describe('recomputeSchedule', () => {
   it('returns initialSchedule without logs', async () => {
     expect(await recomputeSchedule(CARD, [])).toEqual(initialSchedule());

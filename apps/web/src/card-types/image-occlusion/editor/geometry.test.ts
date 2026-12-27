@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { imageOcclusionType, initialEditorState, ioEditorReducer } from '@kartei/card-types';
 import { IDENTITY, panBy, zoomAt } from '../panZoom';
-import { polygonTap, toRelative } from './geometry';
+import { nudgeBox, polygonTap, toRelative } from './geometry';
 
 const size = { width: 800, height: 600 };
 let n = 0;
@@ -69,5 +69,28 @@ describe('zoom and pan', () => {
       newId,
     );
     expect(s.fields.masks[0]).toMatchObject({ x: 0.5, y: 0.5 });
+  });
+});
+
+describe('arrow keys on a field', () => {
+  const box = { x: 0.4, y: 0.45, w: 0.2, h: 0.1 };
+  const move = { resize: false, fine: false };
+
+  it('moves and resizes, in small steps on request', () => {
+    expect(nudgeBox(box, 'ArrowLeft', move)?.x).toBeCloseTo(0.38);
+    expect(nudgeBox(box, 'ArrowDown', { ...move, fine: true })?.y).toBeCloseTo(0.455);
+    expect(nudgeBox(box, 'ArrowRight', { ...move, resize: true })).toMatchObject({ x: 0.4 });
+    expect(nudgeBox(box, 'ArrowRight', { ...move, resize: true })?.w).toBeCloseTo(0.22);
+    expect(nudgeBox(box, 'a', move)).toBeUndefined();
+  });
+
+  it('keeps the field inside the picture and visible', () => {
+    expect(nudgeBox({ ...box, x: 0.79 }, 'ArrowRight', move)?.x).toBeCloseTo(0.8);
+    expect(nudgeBox({ ...box, w: 0.6 }, 'ArrowRight', { ...move, resize: true })?.w).toBeCloseTo(
+      0.6,
+    );
+    expect(nudgeBox({ ...box, h: 0.02 }, 'ArrowUp', { ...move, resize: true })?.h).toBeCloseTo(
+      0.01,
+    );
   });
 });

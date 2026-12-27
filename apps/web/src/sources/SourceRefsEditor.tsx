@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
@@ -32,13 +32,17 @@ export function SourceRefsEditor({ value, onChange }: SourceRefsEditorProps) {
     setSection('');
   }
 
+  // Closing without the button must not lose a page or section that was already typed.
+  const pending = useRef<(() => void) | undefined>(undefined);
+  pending.current = page.trim() || section.trim() ? add : undefined;
+  useEffect(() => () => pending.current?.(), []);
+
   return (
     <section
       data-slot="sources"
       aria-label={t('note.sources.title')}
       className="flex flex-col gap-3"
     >
-      <h3 className="font-medium">{t('note.sources.title')}</h3>
       {value.length > 0 && (
         <ul className="flex flex-col gap-1" aria-label={t('note.sources.listLabel')}>
           {value.map((ref, index) => {

@@ -43,9 +43,28 @@
   --shadow-ka-2: var(--ka-shadow-2);
 }
 
+/* Phone held sideways: while studying every line of height belongs to the card. Unlayered, so it
+   wins over the utility classes of the shell. */
+@media (max-height: 480px) {
+  :root[data-focus='study'] .ka-app {
+    gap: var(--ka-space-2);
+    padding-top: var(--ka-space-2);
+  }
+  :root[data-focus='study'] .ka-study-card {
+    padding-block: var(--ka-space-4);
+  }
+}
+
 @layer base {
   html {
     background: var(--ka-bg-bottom);
+    /* Needed besides the clip of the body: a turned card would widen the page on a phone. */
+    overflow-x: clip;
+    /* What gets the focus must not end up behind the tab bar or the study dock. */
+    scroll-padding-block: 24px 112px;
+  }
+  html[data-focus='study'] {
+    scroll-padding-bottom: 200px;
   }
   body {
     min-height: 100vh;
@@ -55,8 +74,10 @@
     background: var(--ka-bg-gradient) fixed;
     color: var(--ka-text);
     font-family: var(--ka-font-family);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.5;
+    /* Long German words must not push buttons off a phone screen. */
+    overflow-wrap: anywhere;
   }
   h1,
   h2,
@@ -64,8 +85,47 @@
     font-weight: 600;
     line-height: 1.2;
   }
+  /* Everything that can hold the focus shows it; components may refine the ring. */
+  :focus-visible {
+    outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+    outline-offset: var(--ka-focus-offset);
+  }
+  [tabindex='-1']:focus-visible {
+    outline: none;
+  }
+  /* Tables on cards: words stay whole, a wide table scrolls inside the card. */
+  .markdown table {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: var(--ka-space-2) 0;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+  .markdown :is(th, td) {
+    padding: 6px 10px;
+    border: 1px solid var(--ka-border-subtle);
+    overflow-wrap: normal;
+    text-align: left;
+    vertical-align: top;
+  }
   .markdown {
     overflow-wrap: anywhere;
+  }
+  /* The CSS reset removes bullets and paragraph gaps; card text needs both. */
+  .markdown > * + * {
+    margin-top: 0.5em;
+  }
+  .markdown ul {
+    list-style: disc;
+    padding-left: 1.4em;
+  }
+  .markdown ol {
+    list-style: decimal;
+    padding-left: 1.6em;
+  }
+  .markdown li::marker {
+    color: var(--ka-text-muted);
   }
   /* Glossary terms in card text (ADR 0019 section 2): quiet dotted underline, tap target. */
   .ka-glossary[data-glossary-entry] {

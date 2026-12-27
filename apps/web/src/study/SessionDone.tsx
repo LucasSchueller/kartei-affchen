@@ -6,6 +6,8 @@ import { Icon } from '@kartei/ui';
 import { SessionReward } from '../rewards/SessionReward';
 import { useRewardsEnabled } from '../rewards/enabled';
 import { Mascot } from '../theme/mascot';
+import { MonkeySaying } from '../theme/Saying';
+import type { SayingPool } from '../theme/sayings';
 import { STREAK_FROM } from './streak';
 
 const CONFETTI = Array.from({ length: 28 }, (_, i) => ({
@@ -39,9 +41,21 @@ export interface SessionDoneProps {
   selection: 'all' | 'mistakes' | undefined;
   /** Exam or prework cards: the quick choices would study something else, so they are left out. */
   cardList: boolean;
+  /** The marked cards of the deck; without any, the end screen says so. */
+  markedOnly: boolean;
+  /** Only the cards of one note, started from the card list: the way back leads there. */
+  singleNote?: boolean;
   /** Notices and save errors of the session. */
   children?: ReactNode;
   undo: ReactNode;
+}
+
+/** Words that fit the session: kind after a hard one, never teasing about misses. */
+export function donePool(rated: number, failed: number): SayingPool {
+  if (rated === 0) return 'empty';
+  if (failed * 3 >= rated) return 'doneTough';
+  if (rated < 5) return 'doneShort';
+  return failed === 0 ? 'doneClean' : 'doneMixed';
 }
 
 /** End of a session: a short celebration and a clear next step. */
@@ -54,6 +68,8 @@ export function SessionDone({
   since,
   selection,
   cardList,
+  markedOnly,
+  singleNote = false,
   children,
   undo,
 }: SessionDoneProps) {
@@ -79,14 +95,21 @@ export function SessionDone({
             className="ka-aeffchen--breathe"
           />
         )}
-        <h3 className="text-[32px] leading-tight font-semibold">
+        <h3 className="text-[2rem] leading-tight font-semibold">
           {t(studied ? 'study.doneTitle' : stopped ? 'study.stoppedTitle' : 'study.emptyTitle')}
         </h3>
         <p>
           {studied
             ? t('study.doneBody', { count: rated })
-            : t(stopped ? 'study.stoppedBody' : 'study.nothingDue')}
+            : t(
+                stopped
+                  ? 'study.stoppedBody'
+                  : markedOnly
+                    ? 'study.nothingMarked'
+                    : 'study.nothingDue',
+              )}
         </p>
+        {!stopped && <MonkeySaying pool={donePool(rated, failed)} />}
         {failed > 0 && <p>{t('study.failedCount', { count: failed })}</p>}
         {bestStreak >= STREAK_FROM && (
           <p className="ka-pill gap-1" data-testid="best-streak">
@@ -98,8 +121,12 @@ export function SessionDone({
       {studied && rewards && <SessionReward since={since} />}
       {children}
       <div className="flex flex-wrap justify-center gap-2">
-        <Link to="/decks" className="ka-btn ka-btn--primary">
-          {t('study.backToDecks')}
+        <Link
+          {...(singleNote ? { to: '/decks/$deckId', params: { deckId } } : { to: '/decks' })}
+          data-enter=""
+          className="ka-btn ka-btn--primary"
+        >
+          {t(singleNote ? 'note.backToDeck' : 'study.backToDecks')}
         </Link>
         {failed > 0 && !cardList && selection !== 'mistakes' && (
           <Link

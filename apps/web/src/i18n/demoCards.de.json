@@ -1,0 +1,362 @@
+{
+  "basic": [
+    {
+      "label": "Frage und Antwort",
+      "fields": {
+        "front": "Wie heißt die Hauptstadt von Australien?",
+        "back": "**Canberra**\n\nViele tippen auf Sydney, das ist aber nur die größte Stadt.",
+        "reverse": false
+      }
+    },
+    {
+      "label": "Mit Umkehrkarte",
+      "fields": {
+        "front": "der Schmetterling",
+        "back": "the butterfly",
+        "reverse": true
+      }
+    }
+  ],
+  "choice": [
+    {
+      "label": "Eine Antwort",
+      "fields": {
+        "question": "Welcher Planet ist der Sonne am nächsten?",
+        "kind": "single",
+        "negated": false,
+        "shuffle": true,
+        "options": [
+          {
+            "id": "merkur",
+            "text": "Merkur",
+            "correct": true,
+            "explanation": "Er umrundet die Sonne in nur 88 Tagen."
+          },
+          {
+            "id": "venus",
+            "text": "Venus",
+            "correct": false,
+            "explanation": "Sie ist der zweite Planet und trotzdem der heißeste."
+          },
+          {
+            "id": "erde",
+            "text": "Erde",
+            "correct": false
+          },
+          {
+            "id": "mars",
+            "text": "Mars",
+            "correct": false
+          }
+        ]
+      }
+    },
+    {
+      "label": "Mehrere Antworten",
+      "fields": {
+        "question": "Welche dieser Tiere sind Säugetiere?",
+        "kind": "multiple",
+        "negated": false,
+        "shuffle": true,
+        "options": [
+          {
+            "id": "delfin",
+            "text": "Delfin",
+            "correct": true,
+            "explanation": "Delfine atmen Luft und säugen ihre Jungen."
+          },
+          {
+            "id": "fledermaus",
+            "text": "Fledermaus",
+            "correct": true,
+            "explanation": "Fledertiere sind die einzigen Säugetiere, die aktiv fliegen."
+          },
+          {
+            "id": "pinguin",
+            "text": "Pinguin",
+            "correct": false,
+            "explanation": "Pinguine sind Vögel und legen Eier."
+          },
+          {
+            "id": "hai",
+            "text": "Hai",
+            "correct": false,
+            "explanation": "Haie sind Fische."
+          }
+        ]
+      }
+    }
+  ],
+  "free-text": [
+    {
+      "fields": {
+        "prompt": "Wie entsteht ein Regenbogen?",
+        "answer": "Sonnenlicht trifft auf Regentropfen. Jeder Tropfen bricht das Licht, spiegelt es zurück und zerlegt es dabei in seine Farben.",
+        "keywords": ["Licht", "Tropfen", "Farben"],
+        "extra": ""
+      }
+    }
+  ],
+  "explain": [
+    {
+      "fields": {
+        "prompt": "Erkläre einem Kind, warum es Tag und Nacht gibt.",
+        "answer": "- Die Erde dreht sich wie ein Kreisel um sich selbst.\n- Auf der Seite, die zur Sonne zeigt, ist Tag.\n- Auf der anderen Seite ist gleichzeitig Nacht.\n- Eine Umdrehung dauert rund 24 Stunden.",
+        "extra": ""
+      }
+    }
+  ],
+  "image-occlusion": [
+    {
+      "label": "Erkunden",
+      "fields": {
+        "image": {
+          "mediaId": "demo-flower",
+          "width": 800,
+          "height": 600
+        },
+        "mode": "explore",
+        "header": "Wie heißen die Teile der Pflanze?",
+        "masks": [
+          {
+            "id": "bluete",
+            "shape": "rect",
+            "x": 0.675,
+            "y": 0.19167,
+            "w": 0.275,
+            "h": 0.11667,
+            "answer": "Blüte"
+          },
+          {
+            "id": "blatt",
+            "shape": "rect",
+            "x": 0.675,
+            "y": 0.415,
+            "w": 0.275,
+            "h": 0.11667,
+            "answer": "Blatt"
+          },
+          {
+            "id": "staengel",
+            "shape": "rect",
+            "x": 0.675,
+            "y": 0.59167,
+            "w": 0.275,
+            "h": 0.11667,
+            "answer": "Stängel"
+          },
+          {
+            "id": "wurzel",
+            "shape": "rect",
+            "x": 0.675,
+            "y": 0.80833,
+            "w": 0.275,
+            "h": 0.11667,
+            "answer": "Wurzel"
+          }
+        ]
+      }
+    },
+    {
+      "label": "Eins raten",
+      "fields": {
+        "image": {
+          "mediaId": "demo-flower",
+          "width": 800,
+          "height": 600
+        },
+        "mode": "guessOneHideAll",
+        "header": "Wie heißt dieser Teil der Pflanze?",
+        "masks": [
+          {
+            "id": "bluete",
+            "shape": "rect",
+            "x": 0.675,
+            "y": 0.19167,
+            "w": 0.275,
+            "h": 0.11667,
+            "answer": "Blüte"
+          },
+          {
+            "id": "blatt",
+            "shape": "rect",
+            "x": 0.675,
+            "y": 0.415,
+            "w": 0.275,
+            "h": 0.11667,
+            "answer": "Blatt"
+          },
+          {
+            "id": "staengel",
+            "shape": "rect",
+            "x": 0.675,
+            "y": 0.59167,
+            "w": 0.275,
+            "h": 0.11667,
+            "answer": "Stängel"
+          },
+          {
+            "id": "wurzel",
+            "shape": "rect",
+            "x": 0.675,
+            "y": 0.80833,
+            "w": 0.275,
+            "h": 0.11667,
+            "answer": "Wurzel"
+          }
+        ]
+      }
+    }
+  ],
+  "cloze": [
+    {
+      "label": "Eine Karte pro Lücke",
+      "fields": {
+        "text": "Wasser gefriert bei {{c1::0}} Grad Celsius und kocht auf Meereshöhe bei {{c2::100}} Grad Celsius.",
+        "mode": "perCloze"
+      }
+    },
+    {
+      "label": "Alle Lücken zusammen",
+      "fields": {
+        "text": "Auf den {{c1::Frühling}} folgt der {{c2::Sommer}}, dann kommt der {{c3::Herbst}} und zuletzt der {{c4::Winter}}.",
+        "mode": "single"
+      }
+    }
+  ],
+  "sequence": [
+    {
+      "fields": {
+        "prompt": "Wie wird aus einem Ei ein Schmetterling?",
+        "arrows": true,
+        "steps": [
+          {
+            "id": "ei",
+            "text": "Ei"
+          },
+          {
+            "id": "raupe",
+            "text": "Raupe"
+          },
+          {
+            "id": "puppe",
+            "text": "Puppe"
+          },
+          {
+            "id": "falter",
+            "text": "Schmetterling"
+          }
+        ]
+      }
+    }
+  ],
+  "table": [
+    {
+      "label": "Alles in einer Karte",
+      "fields": {
+        "title": "Igel",
+        "rows": [
+          {
+            "id": "nahrung",
+            "label": "Nahrung",
+            "value": "Käfer, Regenwürmer und Larven"
+          },
+          {
+            "id": "aktiv",
+            "label": "Aktiv",
+            "value": "In der Dämmerung und nachts"
+          },
+          {
+            "id": "winter",
+            "label": "Winter",
+            "value": "Hält Winterschlaf"
+          }
+        ],
+        "mode": "explore"
+      }
+    },
+    {
+      "label": "Eine Karte je Zeile",
+      "fields": {
+        "title": "Igel",
+        "rows": [
+          {
+            "id": "nahrung",
+            "label": "Nahrung",
+            "value": "Käfer, Regenwürmer und Larven"
+          },
+          {
+            "id": "aktiv",
+            "label": "Aktiv",
+            "value": "In der Dämmerung und nachts"
+          },
+          {
+            "id": "winter",
+            "label": "Winter",
+            "value": "Hält Winterschlaf"
+          }
+        ],
+        "mode": "perRow"
+      }
+    }
+  ],
+  "mnemonic": [
+    {
+      "fields": {
+        "word": "NOSW",
+        "prompt": "Himmelsrichtungen im Uhrzeigersinn, „Nie ohne Seife waschen“",
+        "letters": [
+          {
+            "id": "n",
+            "letter": "N",
+            "meaning": "Norden"
+          },
+          {
+            "id": "o",
+            "letter": "O",
+            "meaning": "Osten"
+          },
+          {
+            "id": "s",
+            "letter": "S",
+            "meaning": "Süden"
+          },
+          {
+            "id": "w",
+            "letter": "W",
+            "meaning": "Westen"
+          }
+        ]
+      }
+    }
+  ],
+  "match": [
+    {
+      "fields": {
+        "prompt": "Welche Hauptstadt gehört zu welchem Land?",
+        "pairs": [
+          {
+            "id": "es",
+            "left": "Spanien",
+            "right": "Madrid"
+          },
+          {
+            "id": "it",
+            "left": "Italien",
+            "right": "Rom"
+          },
+          {
+            "id": "pl",
+            "left": "Polen",
+            "right": "Warschau"
+          },
+          {
+            "id": "at",
+            "left": "Österreich",
+            "right": "Wien"
+          }
+        ]
+      }
+    }
+  ]
+}

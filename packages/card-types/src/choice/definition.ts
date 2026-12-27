@@ -52,7 +52,7 @@ export const choiceType: CardTypeDefinition<ChoiceFields> = {
     ],
   }),
   generateCards: () => [{ ordinal: 1, key: 'q' }],
-  summary: (fields) => firstLine(fields.question),
+  summary: (fields, repeated) => firstLine(fields.question, repeated),
   faces: (fields) => {
     const front = [fields.question, '', ...fields.options.map((o) => `- ${o.text}`)].join('\n');
     const back = fields.options
@@ -64,6 +64,7 @@ export const choiceType: CardTypeDefinition<ChoiceFields> = {
       .join('\n');
     return { front, back };
   },
+  hidden: (fields) => (fields.negated ? [{ labelKey: 'cardTypes.choice.negatedNotice' }] : []),
   validate: (fields) => {
     const issues: FieldIssue[] = [];
     if (fields.question.trim() === '') {

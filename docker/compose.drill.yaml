@@ -1,0 +1,65 @@
+# Übungs-Server für scripts/restore-drill.sh: wie docker/compose.example.yaml, aber mit Wegwerf-Geheimnissen
+# und eigenen Containernamen. Anders als compose.ci.yaml mit echten Volumes, damit der Verlust geübt werden kann.
+name: kartei-drill
+
+services:
+  app:
+    image: ${APP_IMAGE:-kartei-affchen:local}
+    container_name: kartei-drill-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      BASE_URL: "http://localhost:3000"
+      LOG_LEVEL: "warn"
+      TRUSTED_PROXIES: "127.0.0.1"
+      ACCOUNTS_ENABLED: "true"
+      ADMIN_EMAILS: "admin@example.test"
+      DATABASE_URL_FILE: /run/secrets/database_url
+      DATABASE_MIGRATION_URL_FILE: /run/secrets/database_migration_url
+      AUTH_SECRET_FILE: /run/secrets/auth_secret
+    secrets:
+      - database_url
+      - database_migration_url
+      - auth_secret
+    volumes:
+      - media:/data/media
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "dist/healthcheck.js"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  db:
+    image: postgres:18
+    container_name: kartei-drill-db
+    environment:
+      POSTGRES_DB: kartei
+      POSTGRES_USER: kartei_owner
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # Über TCP, der vorläufige Server beim ersten Start lauscht nur auf dem Socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U kartei_owner -d kartei"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  media:
+  pgdata:
+
+secrets:
+  database_url:
+    file: ${DRILL_DIR:?set by scripts/restore-drill.sh}/server/secrets/database_url
+  database_migration_url:
+    file: ${DRILL_DIR}/server/secrets/database_migration_url
+  auth_secret:
+    file: ${DRILL_DIR}/server/secrets/auth_secret
+  postgres_password:
+    file: ${DRILL_DIR}/server/secrets/postgres_password

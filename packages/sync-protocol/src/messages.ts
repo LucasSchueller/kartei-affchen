@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { FieldValueSchema } from './merge.js';
+import { FieldValueSchema, isDeleted } from './merge.js';
 import { SyncedTableSchema } from './fields.js';
+import { HlcSchema } from './hlc.js';
 
 export const SYNC_PROTOCOL_VERSION = 1;
 export const SYNC_PROTOCOL_HEADER = 'X-Sync-Protocol';
@@ -76,7 +77,8 @@ export const PullResponseSchema = z
     hasMore: z.boolean(),
     changes: z.array(ChangeRecordSchema),
     logs: z.array(ReviewLogWireSchema),
-    purged: z.array(z.object({ t: SyncedTableSchema, id: z.uuid() })),
+    /** `h` is the clock of the deletion, so a device can tell a later restore from an old copy. */
+    purged: z.array(z.object({ t: SyncedTableSchema, id: z.uuid(), h: HlcSchema.optional() })),
   })
   .refine((r) => r.changes.length + r.logs.length <= PULL_MAX_ITEMS, {
     message: `at most ${PULL_MAX_ITEMS} entries per pull`,
@@ -106,8 +108,37 @@ export function checkProtocolVersion(
 
 /** True if a serialized record exceeds {@link MAX_RECORD_BYTES}. */
 export function isRecordTooLarge(rec: ChangeRecord): boolean {
-  return utf8Length(JSON.stringify(rec)) > MAX_RECORD_BYTES;
+  return recordBytes(rec) > MAX_RECORD_BYTES;
 }
+
+/** Room for the few fields a deletion adds to a record. */
+const DELETION_BYTES = 1024;
+
+/**
+ * True if storing `next` instead of `cur` would exceed the size limit. Records that are already
+ * bigger may still shrink or be deleted, otherwise a deletion would never reach the server.
+ */
+export function outgrowsLimit(cur: ChangeRecord | undefined, next: ChangeRecord): boolean {
+  const size = recordBytes(next);
+  if (size <= MAX_RECORD_BYTES) return false;
+  if (!cur) return true;
+  const deletes = !isDeleted(cur.f) && isDeleted(next.f);
+  return size > recordBytes(cur) + (deletes ? DELETION_BYTES : 0);
+}
+
+const DELETION_FIELDS: readonly string[] = ['deletedAt', 'updatedAt', 'updatedBeforeDelete'];
+
+/**
+ * What remains of a refused change that also deletes the record: only the deletion, so it does not
+ * get lost together with content that is too big. Undefined if the change deletes nothing.
+ */
+export function deletionOnly(ch: ChangeRecord): ChangeRecord | undefined {
+  if (!isDeleted(ch.f)) return undefined;
+  const f = Object.fromEntries(Object.entries(ch.f).filter(([p]) => DELETION_FIELDS.includes(p)));
+  return { t: ch.t, id: ch.id, f };
+}
+
+const recordBytes = (rec: ChangeRecord): number => utf8Length(JSON.stringify(rec));
 
 function utf8Length(s: string): number {
   let n = 0;

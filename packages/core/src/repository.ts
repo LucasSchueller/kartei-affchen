@@ -339,6 +339,13 @@ export interface ImportBatch {
   links?: Link[];
   exams?: Exam[];
   dayPlans?: DayPlan[];
+  /**
+   * When the file's content of a record was last changed, by record id (settings: their fixed id).
+   * If given, records new to this device get field clocks of that time, or of the oldest possible
+   * one for ids that are missing here, so an import never overwrites newer changes made on another
+   * device. Without it everything counts as changed now.
+   */
+  contentTimes?: Readonly<Record<Id, IsoDateTime>>;
 }
 
 /**
@@ -356,6 +363,8 @@ export interface ImportWriter {
   findGlossaries(ids: readonly Id[]): Promise<Glossary[]>;
   findGlossaryEntries(ids: readonly Id[]): Promise<GlossaryEntry[]>;
   findLinks(ids: readonly Id[]): Promise<Link[]>;
+  /** Outgoing links of these notes, including soft-deleted ones. */
+  listLinksByNotes(noteIds: readonly Id[]): Promise<Link[]>;
   findExams(ids: readonly Id[]): Promise<Exam[]>;
   /** All day plan records (soft-deleted included) of these dates (YYYY-MM-DD). */
   findDayPlans(dates: readonly string[]): Promise<DayPlan[]>;

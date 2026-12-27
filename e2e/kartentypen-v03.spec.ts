@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, createDeck, openNewNote, readLogs } from './helpers.js';
+import {
+  collectErrors,
+  createDeck,
+  openNewNote,
+  readLogs,
+  openMore,
+  closeMore,
+} from './helpers.js';
 
 /** Saves the open note and waits for the deck page. */
 async function saveNote(page: Page): Promise<void> {
@@ -77,10 +84,12 @@ test('table: explore rows and mark one; per row makes one card per row', async (
     await page.getByRole('button', { name: 'Zeile hinzufügen' }).click();
     await page.getByLabel('Merkmal in Zeile 2').fill('Monde');
     await page.getByLabel('Wert in Zeile 2').fill('zwei');
+    await openMore(page);
     if (perRow) await page.getByLabel('Eine Karte je Zeile').check();
     await expect(page.getByTestId('card-count')).toHaveText(
       perRow ? 'Erzeugt 2 Karten' : 'Erzeugt 1 Karte',
     );
+    await closeMore(page);
     await saveNote(page);
   }
 
@@ -152,15 +161,32 @@ test('match: assign left to right and check', async ({ page }) => {
 
   await study(page, deckId);
   const card = page.getByTestId('match-card');
-  for (const [animal, sound] of [
-    ['Katze', 'miau'],
-    ['Hund', 'wuff'],
-  ] as const) {
-    await card.getByRole('button', { name: new RegExp(`\\d\\s*${animal}`) }).click();
-    await card.getByTestId('match-right').filter({ hasText: sound }).click();
-  }
-  await page.getByRole('button', { name: 'Prüfen' }).click();
-  await expect(card.locator('[data-testid="match-result"][data-state="right"]')).toHaveCount(2);
+  // Drawn by hand, taken back, then joined with one tap per pair.
+  const at = async (id: string, text: string) => {
+    const spot = (await card.getByTestId(id).filter({ hasText: text }).boundingBox())!;
+    return { x: spot.x + spot.width / 2, y: spot.y + spot.height / 2 };
+  };
+  // Waits until the card has come in.
+  await card.getByTestId('match-left').first().hover();
+  const from = await at('match-left', 'Hund');
+  const to = await at('match-right', 'miau');
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+  await expect(card.getByTestId('match-line')).toHaveCount(1);
+  await expect(card.locator('[data-testid="match-left"][data-state="joined"]')).toHaveText('Hund');
+  await card.getByTestId('match-left').filter({ hasText: 'Hund' }).click();
+  await expect(card.getByTestId('match-line')).toHaveCount(0);
+  await card.getByTestId('match-right').filter({ hasText: 'wuff' }).click();
+  await card.getByTestId('match-right').filter({ hasText: 'miau' }).click();
+  await expect(card.getByTestId('match-line')).toHaveCount(2);
+  // Checking colours the board, nothing changes its place.
+  expect(await at('match-right', 'miau')).toEqual(to);
+  // The last tap keeps no focus, so the key on the button works.
+  await page.keyboard.press('Space');
+  await expect(card.locator('[data-testid="match-left"][data-state="right"]')).toHaveCount(2);
+  expect(await at('match-right', 'miau')).toEqual(to);
   await page.keyboard.press('2');
   await rated(page).toBe(1);
   expect(errors).toEqual([]);

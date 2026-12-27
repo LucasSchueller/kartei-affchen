@@ -10,7 +10,7 @@ import {
 } from '@kartei/core';
 import { createMemoryStore } from '@kartei/core/testing';
 import { applyReview, snapshotFromSettings } from '@kartei/scheduler';
-import { unzipSync, zipSync } from 'fflate';
+import { strFromU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it, vi } from 'vitest';
 import {
   applyImport,
@@ -334,6 +334,52 @@ describe('exportLernpaket (ADR 0016 sections 1 and 6)', () => {
     expect(p.logs).toHaveLength(3); // c1 review + undo, c2 review
   });
 
+  it('share carries notes on marked cards only on request; importing it again keeps the own note', async () => {
+    const s = await seeded();
+    const store = s.store;
+    const [marked, unmarked] = (await store.cards.listByNotes([s.cloze])).sort(
+      (x, y) => x.ordinal - y.ordinal,
+    );
+    await store.cards.update(marked!.id, { flags: ['marked'], markNote: 'Stimmt die Zahl?' });
+    await store.cards.update(unmarked!.id, { flags: [], markNote: 'Erledigt' });
+    const o = { ...base, kind: 'share', includeProgress: true } as const;
+
+    const without = await run(store, o);
+    for (const file of ['content.json', 'progress/cards.jsonl'])
+      expect(strFromU8(without[file]!)).not.toMatch(/Stimmt die Zahl|Erledigt|markNote/);
+
+    const files = await run(store, { ...o, includeMarkNotes: true });
+    const content = JSON.parse(strFromU8(files['content.json']!)) as Record<string, unknown>;
+    expect(content['feedback']).toEqual([
+      { noteId: s.cloze, cardId: marked!.id, cardKey: 'c1', text: 'Stimmt die Zahl?' },
+    ]);
+    expect(strFromU8(files['progress/cards.jsonl']!)).not.toContain('markNote');
+
+    const read = await readLernpaket(zipSync(files), { registry: importOpts.registry });
+    await applyImport(read, store.importWriter, importOpts);
+    expect(await store.cards.get(marked!.id)).toMatchObject({
+      flags: ['marked'],
+      markNote: 'Stimmt die Zahl?',
+    });
+    const other = createMemoryStore(() => NOW);
+    await applyImport(read, other.importWriter, importOpts);
+    expect((await other.cards.get(marked!.id))?.markNote).toBeUndefined();
+  });
+
+  it('backup restores the notes on marked cards', async () => {
+    const s = await seeded();
+    const [card] = await s.store.cards.listByNotes([s.cloze]);
+    await s.store.cards.update(card!.id, { flags: ['marked'], markNote: 'Stimmt die Zahl?' });
+    const files = await run(s.store, { ...base, kind: 'backup', includeProgress: true });
+    const target = createMemoryStore(() => NOW);
+    const read = await readLernpaket(zipSync(files), { registry: importOpts.registry });
+    await applyImport(read, target.importWriter, importOpts);
+    expect(await target.cards.get(card!.id)).toMatchObject({
+      flags: ['marked'],
+      markNote: 'Stimmt die Zahl?',
+    });
+  });
+
   it('backup holds everything to restore: archived decks, soft-deleted cards of live notes, undo logs, presets, settings', async () => {
     const s = await seeded();
     const files = await run(s.store, { ...base, kind: 'backup', includeProgress: false });
@@ -391,6 +437,8 @@ describe('exportLernpaket (ADR 0016 sections 1 and 6)', () => {
     const p = parsed(await run(s.store, { ...base, kind: 'backup', includeProgress: true }));
     expect(p.content.media.map((m) => m.id)).toEqual([M_A1]);
     expect(p.manifest.counts?.media).toBe(1);
+    // the backup view tells the person, the file alone would look complete
+    expect(p.manifest.counts).toMatchObject({ missingMedia: 1 });
   });
 
   it('stops with the abort reason and reads nothing more', async () => {

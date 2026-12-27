@@ -229,6 +229,23 @@ describe('image occlusion definition', () => {
     expect(one.back).not.toContain('- A1');
   });
 
+  it('is named after its heading, unless many pictures share it', () => {
+    const fields = {
+      ...fieldsOf([rect('1', 0), rect('2', 0.2)]),
+      header: '**Welke Blätter**\n\nTippe die Felder an.',
+    };
+    expect(def.summary(fields)).toBe('Welke Blätter');
+    expect(def.summary(fields, new Set(['Welke Blätter']))).toBe('A1, A2');
+  });
+
+  it('lets the search see heading, answers and hints, but no ids or settings', () => {
+    const fields = {
+      ...fieldsOf([{ ...rect('1', 0), hint: 'Tipp', color: '#ffcc00' }]),
+      header: 'Welke Blätter',
+    };
+    expect(def.searchTexts?.(fields)).toEqual(['Welke Blätter', 'A1', 'Tipp']);
+  });
+
   it('keeps the optional header from Anki: shown above the image, its media counted', () => {
     const header = 'Zelle ![](media:0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2c)';
     const fields = parseFields(def, { ...fieldsOf([rect('1', 0)]), header }, 1);
@@ -236,10 +253,7 @@ describe('image occlusion definition', () => {
     expect(def.faces(fields, { key: 'all', ordinal: 1 }).front).toBe(
       `${header}\n\n![](media:${MEDIA})`,
     );
-    expect(collectMediaIds(def as never, fields)).toEqual([
-      MEDIA,
-      '0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2c',
-    ]);
+    expect(collectMediaIds(def, fields)).toEqual([MEDIA, '0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2c']);
   });
 
   it('validate: image, at least one mask, range, polygon', () => {
@@ -551,6 +565,87 @@ describe('ioEditorReducer', () => {
     expect(s.fields.mode).toBe('guessOneShowRest');
     expect(s.fields.image).toEqual({ mediaId: MEDIA, width: 10, height: 20 });
     expect(s.fields.masks).toHaveLength(1);
+  });
+
+  it('adds found fields in the given order with their shape', () => {
+    const points: Array<[number, number]> = [
+      [0.1, 0.1],
+      [0.3, 0.1],
+      [0.2, 0.2],
+    ];
+    const s = apply(start([rect('a', 0)]), {
+      type: 'addFields',
+      fields: [
+        { shape: 'polygon', x: 0, y: 0, w: 1, h: 1, points },
+        { shape: 'ellipse', x: 0.4, y: 0.4, w: 0.1, h: 0.1 },
+      ],
+    });
+    expect(s.fields.masks.map((m) => m.shape)).toEqual(['rect', 'polygon', 'ellipse']);
+    expect(s.fields.masks[1]).toMatchObject({ x: 0.1, y: 0.1, points });
+    expect(s.selected).toEqual([]);
+    expect(ioFieldsSchema.safeParse(s.fields).success).toBe(true);
+
+    const one = apply(s, {
+      type: 'addFields',
+      fields: [{ shape: 'rect', x: 0.7, y: 0.7, w: 0.1, h: 0.1 }],
+    });
+    expect(one.selected).toEqual([one.fields.masks.at(-1)?.id]);
+    expect(apply(s, { type: 'addFields', fields: [] })).toBe(s);
+  });
+
+  it('splits a field into lines, with one answer each if they fit', () => {
+    const boxes = [0.1, 0.2, 0.3].map((y) => ({ x: 0.1, y, w: 0.3, h: 0.08 }));
+    const split = (answer: string) =>
+      apply(start([{ ...rect('a', 0), answer, group: 'g' }, rect('b', 0.5)]), {
+        type: 'split',
+        id: 'a',
+        boxes,
+      }).fields.masks;
+    const masks = split('Topf\n- Loch\n- Erde\n- Stand');
+    expect(masks.map((m) => m.answer)).toEqual(['Loch', 'Erde', 'Stand', 'Ab']);
+    expect(masks[0]?.id).toBe('a');
+    expect(masks[3]?.id).toBe('b');
+    expect(new Set(masks.map((m) => m.id)).size).toBe(4);
+    // each line opens on its own, and the card of the former field stays
+    expect(subItemsOf(fieldsOf(masks)).map((i) => i.id)).toEqual([
+      'g',
+      masks[1]?.id,
+      masks[2]?.id,
+      'b',
+    ]);
+    const shared = apply(
+      start([
+        { ...rect('a', 0), group: 'g' },
+        { ...rect('b', 0.5), group: 'g' },
+      ]),
+      { type: 'split', id: 'a', boxes },
+    ).fields.masks;
+    expect(shared.map((m) => m.group)).toEqual([undefined, undefined, undefined, 'g']);
+    expect(split('Loch und Erde').map((m) => m.answer)).toEqual([
+      'Loch und Erde',
+      undefined,
+      undefined,
+      'Ab',
+    ]);
+  });
+
+  it('orders by tapping one field after the other; a group moves as a whole', () => {
+    const s = apply(
+      start([
+        rect('a', 0),
+        { ...rect('b', 0.1), group: 'g' },
+        rect('c', 0.2),
+        { ...rect('d', 0.3), group: 'g' },
+      ]),
+      { type: 'setTool', tool: 'order' },
+      { type: 'placeNext', id: 'c' },
+      { type: 'placeNext', id: 'g' },
+      { type: 'placeNext', id: 'c' },
+      { type: 'placeNext', id: 'unknown' },
+    );
+    expect(s.fields.masks.map((m) => m.id)).toEqual(['c', 'b', 'd', 'a']);
+    expect(s.placed).toEqual(['c', 'g']);
+    expect(apply(s, { type: 'setTool', tool: 'select' }).placed).toEqual([]);
   });
 
   it('does not mutate its input state', () => {

@@ -6,10 +6,15 @@ node_modules
 **/node_modules
 dist
 **/dist
+**/dist-app
+apps/mobile/android
+apps/mobile/ios
 coverage
 playwright-report
 test-results
 docs
+# Quelle des Claude-Skills, wird in die Web-App eingebaut
+!docs/format/stapel-erstellen.md
 private
 secrets
 **/.env

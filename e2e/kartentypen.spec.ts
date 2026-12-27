@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, createDeck, openNewNote } from './helpers.js';
+import {
+  collectErrors,
+  createDeck,
+  openNewNote,
+  openDetails,
+  openMore,
+  closeMore,
+} from './helpers.js';
 
 /** Saves the open note and waits for the deck page. */
 async function saveNote(page: Page): Promise<void> {
@@ -15,8 +22,9 @@ test('cloze with two gaps makes two cards and each shows the right gap', async (
   await page
     .getByLabel('Text mit Lücken')
     .fill('Das {{c1::Herz}} liegt im {{c2::Mediastinum::Raum}}.');
+  await openMore(page);
   await expect(page.getByTestId('card-count')).toHaveText('Erzeugt 2 Karten');
-  await expect(page.getByTestId('cloze-previews').getByRole('group')).toHaveCount(2);
+  await closeMore(page);
   await saveNote(page);
   await expect(page.getByTestId('note-list')).toContainText('2 Karten');
 
@@ -47,8 +55,10 @@ test('cloze with all gaps in one card: every gap opens on its own tap', async ({
   const deckId = await createDeck(page, 'Alle');
   await openNewNote(page, deckId, 'Lückentext');
   await page.getByLabel('Text mit Lücken').fill('{{c1::Vorhof}} und {{c2::Kammer}}');
+  await openMore(page);
   await page.getByLabel('Alle Lücken in einer Karte').check();
   await expect(page.getByTestId('card-count')).toHaveText('Erzeugt 1 Karte');
+  await closeMore(page);
   await saveNote(page);
 
   await page.goto(`/study/${deckId}?selection=all`);
@@ -84,6 +94,7 @@ test('choice: check, explanation and recommendation, right answer reminds of gue
       await page.getByLabel(`Text der Option ${i + 1}`).fill(text);
     }
     // Option 1 is the right one (default). The explanation belongs to it.
+    await page.getByLabel('Text der Option 1').click();
     await page.getByLabel('Erklärung der Option 1').fill(explanation);
     await saveNote(page);
   }
@@ -158,13 +169,14 @@ test('source: create it, cite it in a card and see the evidence after revealing'
   await openNewNote(page, deckId, 'Basis');
   await page.getByLabel('Vorderseite', { exact: true }).fill('Wo liegt das Herz?');
   await page.getByLabel('Rückseite', { exact: true }).fill('Im Mediastinum [LB 12]');
-  await page.getByText('Mehr', { exact: true }).click();
+  await openDetails(page, 'Belege');
   const slot = page.locator('[data-slot="sources"]');
   await slot.getByLabel('Seite').fill('529');
   await slot.getByRole('button', { name: 'Beleg hinzufügen' }).click();
   await expect(slot.getByRole('list', { name: 'Belege dieser Karte' })).toContainText(
     'LB · S. 529',
   );
+  await closeMore(page);
   await saveNote(page);
 
   await page.goto(`/study/${deckId}?selection=all`);
@@ -177,4 +189,18 @@ test('source: create it, cite it in a card and see the evidence after revealing'
   await expect(inline).toHaveText('LB 12');
   await expect(inline).toHaveAttribute('title', /Lehrbuch Anatomie/);
   expect(errors).toEqual([]);
+});
+
+test('the right answer can be ticked while another option is being written', async ({ page }) => {
+  const deckId = await createDeck(page, 'Fragen');
+  await openNewNote(page, deckId, 'Auswahl');
+  // The first row closes and gets lower as soon as the second one is used.
+  await page.getByLabel('Text der Option 1').fill('Blüte');
+  const second = page.getByRole('checkbox', { name: 'richtig 2' });
+  const box = (await second.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  await expect(second).toBeChecked();
 });

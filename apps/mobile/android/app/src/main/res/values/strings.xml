@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kartei-Äffchen</string>
+    <string name="title_activity_main">Kartei-Äffchen</string>
+    <string name="package_name">de.amoplex.kartei</string>
+    <string name="custom_url_scheme">de.amoplex.kartei</string>
+    <string name="import_deck">Stapel importieren</string>
+</resources>

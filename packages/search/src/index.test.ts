@@ -1,7 +1,7 @@
-import { LEECH_LAPSES, REVIEW_NEEDED_FLAG, type Card, type Note } from '@kartei/core';
+import { LEECH_LAPSES, MARKED_FLAG, REVIEW_NEEDED_FLAG, type Card, type Note } from '@kartei/core';
 import { initialSchedule } from '@kartei/scheduler';
 import { describe, expect, it } from 'vitest';
-import { matchCard, parseQuery, searchText, type SearchContext } from './index.js';
+import { findSnippet, matchCard, parseQuery, searchText, type SearchContext } from './index.js';
 
 const stamps = {
   createdAt: '2026-12-01T00:00:00.000Z',
@@ -82,6 +82,48 @@ describe('free text', () => {
   });
 });
 
+describe('texts of a picture', () => {
+  const n = note({
+    type: 'image-occlusion',
+    fields: { mode: 'explore', masks: [{ id: 'abcdef', shape: 'rect', answer: 'Boden\nfeucht?' }] },
+  });
+  const texts = [
+    '# **Welke** Blätter',
+    '- Boden\n- feucht?',
+    'Der alte Topf ohne Loch, das Wasser steht unten',
+  ];
+
+  it('looks only through the texts the card type names', () => {
+    expect(searchText(n, texts)).toContain('boden feucht?');
+    expect(searchText(n, texts)).not.toMatch(/rect|explore|abcdef/);
+  });
+
+  it('finds a phrase across a line break and across bold text', () => {
+    expect(searchText(n, texts)).toContain('welke blätter');
+  });
+
+  it('shows the place that was found, unless the title has it', () => {
+    const find = (q: string, title = 'Welke Blätter') =>
+      findSnippet(parseQuery(q), n, title, texts);
+    expect(find('FEUCHT')).toEqual({ before: 'Boden ', match: 'feucht', after: '?' });
+    expect(find('welke wasser')).toEqual({
+      before: '…alte Topf ohne Loch, das ',
+      match: 'Wasser',
+      after: ' steht unten',
+    });
+    expect(find('welke')).toBeUndefined();
+    expect(find('-wasser')).toBeUndefined();
+    expect(find('ebene:kern')).toBeUndefined();
+  });
+
+  it('shortens long texts at a space', () => {
+    const long = `Anfang ${'wort '.repeat(40)}`.trim();
+    const hit = findSnippet(parseQuery('anfang'), n, '', [long]);
+    expect(hit?.after).toMatch(/ wort…$/);
+    expect((hit?.after ?? '').length).toBeLessThanOrEqual(82);
+  });
+});
+
 describe('filters', () => {
   it('matches tags including sub-tags only', () => {
     expect(matches('tag:kardio')).toBe(true);
@@ -134,6 +176,10 @@ describe('filters', () => {
     expect(matches('ist:problemkarte', lapses(LEECH_LAPSES - 1))).toBe(false);
     expect(matches('ist:prüfen', card({ flags: [REVIEW_NEEDED_FLAG] }))).toBe(true);
     expect(matches('ist:prüfen')).toBe(false);
+    expect(matches('ist:markiert', card({ flags: [MARKED_FLAG] }))).toBe(true);
+    expect(matches('ist:markiert', card({ flags: ['anki:green'] }))).toBe(true);
+    expect(matches('ist:markiert', card({ flags: [REVIEW_NEEDED_FLAG] }))).toBe(false);
+    expect(matches('ist:prüfen', card({ flags: [MARKED_FLAG] }))).toBe(false);
   });
 });
 

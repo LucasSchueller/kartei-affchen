@@ -6,6 +6,7 @@ export const STATES = [
   'buried',
   'leech',
   'flagged',
+  'marked',
 ] as const;
 export type CardStateFilter = (typeof STATES)[number];
 
@@ -68,6 +69,7 @@ const STATE_ALIASES = new Map<string, CardStateFilter>([
   ['problemkarte', 'leech'],
   ['prüfen', 'flagged'],
   ['pruefen', 'flagged'],
+  ['markiert', 'marked'],
 ]);
 
 /** Comparison form of all searched strings. */
@@ -95,7 +97,9 @@ export function parseQuery(text: string): Query {
     pos = TOKEN.lastIndex;
     const [token, minus, key, quoted, closing, bare] = m;
     const negated = minus !== undefined;
-    const value = normalizeText(quoted ?? bare ?? '').trim();
+    const value = normalizeText(quoted ?? bare ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
     const problem = (reason: ProblemReason): void => void problems.push({ token, reason });
     if (quoted !== undefined && closing === '') problem('unterminatedQuote');
     if (key === undefined) {
