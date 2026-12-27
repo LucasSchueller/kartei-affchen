@@ -339,6 +339,13 @@ export interface ImportBatch {
   links?: Link[];
   exams?: Exam[];
   dayPlans?: DayPlan[];
+  /**
+   * When the file's content of a record was last changed, by record id (settings: their fixed id).
+   * If given, records new to this device get field clocks of that time, or of the oldest possible
+   * one for ids that are missing here, so an import never overwrites newer changes made on another
+   * device. Without it everything counts as changed now.
+   */
+  contentTimes?: Readonly<Record<Id, IsoDateTime>>;
 }
 
 /**

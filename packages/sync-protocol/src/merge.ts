@@ -70,6 +70,20 @@ export function mergeFields(
 }
 
 /**
+ * True if `change` brings a purged record back (ADR 0017 section 7): the record was restored or
+ * created again after its deletion (`deletedAt` empty with a newer clock) and the change carries
+ * the whole record. Only whole records contain the path `id`, it never changes afterwards. Partial
+ * changes would revive a record with missing fields.
+ */
+export function revivesPurged(tombstone: FieldMap, change: FieldMap): boolean {
+  const del = change['deletedAt'];
+  if (!del || (!del.del && del.v !== null && del.v !== undefined)) return false;
+  if (!Object.hasOwn(change, 'id')) return false;
+  const old = tombstone['deletedAt'];
+  return !old || compareHlc(del.h, old.h) > 0;
+}
+
+/**
  * Record (path -> value) from a field map, skipping removed fields.
  *
  * Whole value and sub-paths side by side (`fields` and `fields/x`): the
@@ -90,4 +104,10 @@ export function fieldMapValues(fm: FieldMap): Record<Path, unknown> {
     setOwn(out, p, f.v);
   }
   return out;
+}
+
+/** True if the merged record is soft-deleted. */
+export function isDeleted(fields: FieldMap): boolean {
+  const d = fields['deletedAt'];
+  return !!d && !d.del && d.v !== null && d.v !== undefined;
 }

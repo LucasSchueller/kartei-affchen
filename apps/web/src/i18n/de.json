@@ -268,6 +268,7 @@
     "front": "Vorderseite",
     "answer": "Antwort",
     "reveal": "Aufdecken",
+    "revealed": "Aufgedeckt",
     "doneTitle": "Geschafft!",
     "doneBody_one": "{{count}} Karte gelernt.",
     "doneBody_other": "{{count}} Karten gelernt.",
@@ -1368,6 +1369,7 @@
     "reset": {
       "title": "Neues Passwort festlegen",
       "submit": "Passwort speichern",
+      "requestNew": "Neuen Link anfordern",
       "done": "Dein Passwort ist geändert. Alle Geräte sind abgemeldet, melde dich neu an."
     },
     "errors": {
@@ -1660,7 +1662,10 @@
       "listLabel": "Einträge",
       "select": "{{term}} auswählen",
       "edit": "Eintrag {{term}} bearbeiten",
-      "delete": "Eintrag {{term}} löschen"
+      "delete": "Eintrag {{term}} löschen",
+      "deleteTitle": "„{{term}}“ löschen?",
+      "deleteBody": "Der Eintrag verschwindet aus dem Glossar und lässt sich hier nicht zurückholen. Karten, die daraus entstanden sind, bleiben.",
+      "deleteConfirm": "Löschen"
     },
     "learn": {
       "open": "Als Karten lernen",
@@ -2079,6 +2084,7 @@
   },
   "sync": {
     "title": "Abgleich zwischen Geräten",
+    "goneDeckName": "Wiederhergestellt",
     "status": {
       "idle": "Bereit.",
       "syncing": "Gleicht gerade ab …",

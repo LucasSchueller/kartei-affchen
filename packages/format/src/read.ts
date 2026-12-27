@@ -525,6 +525,9 @@ export async function readLernpaket(
 
   // Bundle.
   const stampDefault: IsoDateTime = manifest.createdAt ?? now().toISOString();
+  const dating = manifest.createdAt
+    ? { madeAt: manifest.createdAt }
+    : { undatedStamp: stampDefault };
   const stamps = (x: {
     createdAt?: string | undefined;
     updatedAt?: string | undefined;
@@ -770,6 +773,7 @@ export async function readLernpaket(
   return {
     origin: 'lernpaket',
     kind: manifest.kind,
+    ...dating,
     presets,
     sources,
     decks,

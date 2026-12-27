@@ -23,6 +23,11 @@ function focusables(root: ParentNode, selector: string): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(selector)];
 }
 
+/** Nothing is in use: no focus, or only the heading that got it after a page change. */
+function isIdle(active: Element | null): boolean {
+  return !active || active === document.body || active.matches('main h2[tabindex="-1"]');
+}
+
 /** Arrow keys inside an open `.ka-menu`, or from its button into it. */
 function moveInMenu(active: Element, by: 1 | -1): void {
   const menu = active.closest('.ka-menu') ?? active.nextElementSibling;
@@ -41,7 +46,7 @@ function moveInList(active: Element | null, by: 1 | -1): boolean {
   const row = active?.closest('li');
   const current = items.find((item) => item === active || (row && item.closest('li') === row));
   // From another control the arrows keep their usual meaning (scrolling).
-  if (!current && active && active !== document.body) return false;
+  if (!current && !isIdle(active)) return false;
   const next = step(items, current, by);
   next?.focus();
   return next !== undefined;
