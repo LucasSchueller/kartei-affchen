@@ -174,7 +174,8 @@ test('match: assign left to right and check', async ({ page }) => {
   await expect(card.getByTestId('match-line')).toHaveCount(2);
   // Checking colours the board, nothing changes its place.
   expect(await at('match-right', 'miau')).toEqual(to);
-  await page.getByRole('button', { name: 'Prüfen' }).click();
+  // The last tap keeps no focus, so the key on the button works.
+  await page.keyboard.press('Space');
   await expect(card.locator('[data-testid="match-left"][data-state="right"]')).toHaveCount(2);
   expect(await at('match-right', 'miau')).toEqual(to);
   await page.keyboard.press('2');

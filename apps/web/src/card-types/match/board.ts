@@ -1,3 +1,4 @@
+import { stripHighlights } from '@kartei/content';
 import type { MatchAssignment, MatchPair } from '@kartei/card-types';
 
 export interface Point {
@@ -46,4 +47,12 @@ export function columnShare(pairs: readonly MatchPair[]): number {
   const left = Math.sqrt(longest('left'));
   const share = left / (left + Math.sqrt(longest('right')));
   return Math.round(Math.min(0.6, Math.max(0.4, share)) * 100) / 100;
+}
+
+/** Markdown as plain words for a screen reader: no emphasis marks, links and pictures by name. */
+export function spokenText(markdown: string): string {
+  return stripHighlights(markdown)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`]/g, '')
+    .trim();
 }

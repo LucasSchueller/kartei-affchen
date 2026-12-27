@@ -14,7 +14,7 @@ import { inOpenMenu, isTyping } from '../../a11y/keys';
 import { Markdown } from '../free-text/shared';
 import { Tappable } from '../shared/Tappable';
 import type { ReviewProps } from '../types';
-import { columnShare, curve, nextOpen, withPair, without, type Point } from './board';
+import { columnShare, curve, nextOpen, spokenText, withPair, without, type Point } from './board';
 import './match.css';
 
 const base = 'cardTypes.match';
@@ -92,6 +92,11 @@ export function MatchPicker({
     if (assigned[leftId] !== undefined) onAssigned?.(without(assigned, leftId));
     setActive(leftId);
   }
+  /** After mouse or finger no part keeps the focus, so Enter and Space check instead of tapping it. */
+  function rest() {
+    if (box.current?.contains(document.activeElement))
+      (document.activeElement as HTMLElement).blur();
+  }
   function tap(end: End, byKeyboard: boolean) {
     if (end.side === 'left') release(end.id);
     else if (active !== undefined) join(active, end.id);
@@ -100,6 +105,7 @@ export function MatchPicker({
       if (owner !== undefined) release(owner);
     }
     if (byKeyboard) moveFocus.current = true;
+    else rest();
   }
 
   // With the keyboard the focus goes to the next free answer. Once all are joined it rests, so
@@ -188,6 +194,11 @@ export function MatchPicker({
     const start = press.current;
     const board = box.current;
     if (!start || !board || e.pointerId !== start.id) return;
+    // Checked by a key while drawing, or released outside before the line had begun.
+    if (done || e.buttons === 0) {
+      onPointerCancel(e);
+      return;
+    }
     if (!dragged.current) {
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < DRAG_FROM) return;
       dragged.current = true;
@@ -201,14 +212,17 @@ export function MatchPicker({
       over: over && over.side !== start.from.side ? over.id : undefined,
     });
   }
-  function onPointerUp() {
-    press.current = undefined;
-    setDrag(undefined);
-    if (!drag || drag.over === undefined) return;
+  function onPointerUp(e: ReactPointerEvent<HTMLDivElement>) {
+    if (e.pointerId !== press.current?.id) return;
+    onPointerCancel(e);
+    if (done || !drag) return;
+    rest();
+    if (drag.over === undefined) return;
     if (drag.from.side === 'left') join(drag.from.id, drag.over);
     else join(drag.over, drag.from.id);
   }
-  function onPointerCancel() {
+  function onPointerCancel(e: ReactPointerEvent<HTMLDivElement>) {
+    if (e.pointerId !== press.current?.id) return;
     press.current = undefined;
     setDrag(undefined);
   }
@@ -259,6 +273,11 @@ export function MatchPicker({
         )}
       </>
     );
+    const partnerPair = fields.pairs.find((p) => p.id === (end.side === 'left' ? rightId : leftId));
+    const partnerText =
+      joined && partnerPair
+        ? spokenText(end.side === 'left' ? partnerPair.right : partnerPair.left)
+        : undefined;
     const describedBy = partner && `${uid}-joined ${partner}`;
     return (
       <li
@@ -275,8 +294,11 @@ export function MatchPicker({
         }}
       >
         {done ? (
-          <div className="ka-match-face" aria-describedby={describedBy}>
+          <div className="ka-match-face">
             {content}
+            {partnerText !== undefined && (
+              <span className="sr-only">{`${t(`${base}.joinedWith`)} ${partnerText}`}</span>
+            )}
           </div>
         ) : (
           <Tappable
@@ -349,7 +371,7 @@ export function MatchPicker({
             style={{ '--ka-pair': line.color } as CSSProperties}
           />
         ))}
-        {drag && dragStart && (
+        {drag && dragStart && !done && (
           <path
             data-state="drag"
             d={drag.from.side === 'left' ? curve(dragStart, drag.to) : curve(drag.to, dragStart)}

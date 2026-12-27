@@ -63,6 +63,17 @@ describe('match review', () => {
     expect(screen.getByTestId('match-solution')).toHaveTextContent(/Katze.*miau.*Hund.*wuff/);
   });
 
+  it('leaves the focus nowhere after the mouse, so Space checks instead of loosening', async () => {
+    const { user } = await renderReview(matchView, fields);
+    await user.click(tap('right', 'miau'));
+    await user.click(tap('right', 'wuff'));
+    expect(document.body).toHaveFocus();
+    await user.keyboard(' ');
+    expect(states()).toEqual(['joined', 'joined']);
+    await user.click(check());
+    expect(item('left', 'Katze')).toHaveTextContent('Verbunden mit miau');
+  });
+
   it('works by digits and Enter, Backspace takes back the last line', async () => {
     const { user } = await renderReview(matchView, fields);
     await user.keyboard('1');

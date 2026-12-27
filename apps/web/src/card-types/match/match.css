@@ -55,7 +55,7 @@
   cursor: pointer;
   user-select: none;
   /* Sideways draws a line, up and down scrolls the page. */
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .ka-match-face img {
   -webkit-user-drag: none;
