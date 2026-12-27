@@ -179,6 +179,7 @@ test('a flow chart: cover the boxes, split the list, change the order, learn, fi
   await expect(page.getByTestId('io-canvas')).toBeVisible();
 
   // One tap makes a field of the box, the button takes the others.
+  await expect(page.getByRole('button', { name: 'Alle 5 Kästen verdecken' })).toBeVisible();
   await tapAt(page, touch, await canvasPoint(page, 0.3, 0.125));
   await page.getByLabel('Antwort', { exact: true }).fill('Welke Blätter');
   await tapAt(page, touch, await canvasPoint(page, 0.8, 0.3));
