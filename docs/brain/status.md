@@ -1,28 +1,29 @@
 # Status
 
-Stand: 2026-12-27 · Live ist `v0.2.0` (M4, M7, M8). Release `v0.3.0` ist auf `dev` vorbereitet (Kartentypen, Kartenbrowser, Anki-Austausch, Symbolauswahl, neue Einstellungen) und wartet auf den Merge nach `main`.
+Stand: 2026-12-27 · Live ist `v0.3.0` (Kartentypen, Kartenbrowser, Anki-Austausch, Symbolauswahl, neue Einstellungen), am selben Tag unter `/gesund` bestätigt.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
 * M1 · Lokaler Kern: **abgeschlossen**, released als `v0.0.2`.
 * M2 · Sitzungs-Engine: **abgeschlossen**, released als `v0.0.3`.
 * M3 · Kartentypen: **abgeschlossen**, released als `v0.0.4`.
-* M4 · Anki und PWA: **released mit `v0.2.0`**. Abnahme mit Mellis Datei (F13) steht aus.
+* M4 · Anki und PWA: **released mit `v0.2.0`**. Abnahmetest mit einer echten Sammlung grün (PR 23), Fehlerbehebungen daraus in `v0.3.0`.
 * M5 · Konten: **abgeschlossen**, released als `v0.0.5`.
 * M7 · Sync: **released mit `v0.2.0`**. Manueller Test mit zwei Geräten steht aus (`docs/plan/m7.md` Abschnitt 8).
 * M8 · Lernfunktionen: **released mit `v0.2.0`**. Manueller Test nach `docs/plan/m8.md`, Doku `docs/lernfunktionen.md`.
 
-* M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind im PR vorgezogen. Offen bleiben iOS-App, Abo-Stapel, Lernplan-Ansicht und KI.
+* M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind vorgezogen und mit `v0.3.0` released. Offen bleiben iOS-App, Abo-Stapel, Lernplan-Ansicht und KI.
 
 ## Als Nächstes
-0. Lucas: PR nach `dev` durchsehen und freigeben, danach Release planen (Docker-Smoke-Test läuft erst dort).
-1. Lucas: Tag `v0.2.0` auf `9fd56c5` setzen und `/gesund` auf Version 0.2.0 prüfen.
+1. Lucas: Tag `v0.3.0` auf `0a46eca` setzen.
+   Außerdem einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).
 2. Lucas: Nachrichten 012, 013 und 014 an den Server-Koordinator weitergeben (Proxy für tus/Medien, Google-Secrets, Migration).
 3. Manuelle Tests M7 (zwei Geräte, Flugmodus) und M8 (Passkeys, Google, Planung, Prüfungen).
 4. Offene M8-Fragen in `offene-fragen.md` beantworten lassen.
 5. Kleinere Reste: Fokus im GentleEnd-Dialog, `exams.discarded` im Web-Bericht anzeigen.
 
 ## Release
+* `v0.3.0`: `main` auf `0a46eca`, PR 25, ein Workflow-Lauf, grün (52109253279) inkl. Previous-Image-Schritt. Keine Migration, darum keine Ankündigung beim Server.
 * `v0.2.0`: `main` auf `9fd56c5`. Dritter Workflow-Lauf grün (50687996482) inkl. Previous-Image-Schritt. Lauf 1 scheiterte an einem Offset-Wettlauf im Medien-Integrationstest (Fix PR 14/15), Lauf 2 am Rate-Limit für `/auth/me` im Smoke-Test und einem mehrdeutigen Anmelde-Knopf (Fix PR 16/17, neue Regel `auth_read_ip` 600/min). Keine eigene Sicherung vor der Migration angekündigt.
 * `v0.0.5`: Merge `966463c`, PR LucasSchueller/kartei-affchen#6, Tag von Lucas gesetzt.
 
