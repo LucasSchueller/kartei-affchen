@@ -41,3 +41,10 @@ export function formatDate(date: string, locale: string, opts: Intl.DateTimeForm
     new Date(Date.UTC(y, m - 1, d)),
   );
 }
+
+/** Monday of the week a day belongs to. */
+export function weekStart(date: string): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const lead = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  return new Date(Date.UTC(y, m - 1, d - lead)).toISOString().slice(0, 10);
+}

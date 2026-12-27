@@ -31,6 +31,15 @@
 * **Sanftes Ende:** Ist das Budget erreicht, wird einmal angeboten aufzuhören. Weiterlernen bleibt möglich.
 * **Vorarbeiten:** Sind die nächsten 3 Tage knapper als ihre Last, bietet ein freier Tag Karten an, die dann fällig werden (`offSchedule`, zählt für FSRS nach Preset).
 
+## Lernplan
+
+Startansicht unter „Planung“ (`/planung`), der Kalender liegt daneben (`?tab=kalender`). Grundlage ist [ADR 0032](adr/0032-lernplan-ansicht.md), Logik in `packages/scheduler/src/study-plan.ts`.
+
+* **Prüfungen:** Je Prüfung steht da, ob es reicht, sonst wie viele neue Karten drankommen und mit wie vielen Minuten mehr je Lerntag es passt. Aufgeklappt zeigen die Themen (Stapel der Prüfung oder Unterstapel) ihren Fortschritt.
+* **Tage:** Wiederholungen, neue Karten, Minuten, Tagesart und Prüfungen, zuerst 14 Tage.
+* **Ein Tag aufgeklappt:** die Stapel des Tages, was passiert, wenn er ausfällt, und die Wahl der Tagesart.
+* Der Plan ist eine Vorschau. Er wird nicht gespeichert und **verschiebt keine Fälligkeit**.
+
 ## Prüfungen
 
 * **Bereitschaft:** Mittelwert der vorhergesagten Abrufwahrscheinlichkeit am Prüfungstag (`forgettingCurve` aus `ts-fsrs`), neue Karten zählen 0. Umfang: Stapel (mit Unterstapeln) oder Tags.

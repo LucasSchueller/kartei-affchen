@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { Exam } from '@kartei/core';
+import type { ExamOutlook } from '@kartei/scheduler';
 import { Icon, Progress } from '@kartei/ui';
 import { ModalScrim } from '../a11y/ModalScrim';
 import { Mascot } from '../theme/mascot';
@@ -11,6 +12,7 @@ import { useAction } from '../errors/useAction';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { formatDate } from '../planning/calendar';
+import { useStudyPlan } from '../planning/studyPlan';
 import { loadExamOverviews, type ExamOverview } from './examData';
 import { ExamForm, type ExamDraft } from './ExamForm';
 import { usePageTitle } from '../pageTitle';
@@ -31,10 +33,13 @@ function whenText(t: TFunction, daysToExam: number): string {
 
 function ExamCardView({
   overview,
+  outlook,
   onEdit,
   onDelete,
 }: {
   overview: ExamOverview;
+  /** From the study plan, so both pages always say the same (ADR 0032). */
+  outlook: ExamOutlook | undefined;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -85,17 +90,17 @@ function ExamCardView({
           {t('exams.learned', { learned: readiness.learned, total: readiness.total })}
         </p>
       </div>
-      {!plan.passed && plan.newTotal > 0 && (
+      {outlook && !outlook.beyond && outlook.newTotal > 0 && (
         <p className="text-sm" data-testid="exam-feasible">
-          {plan.feasible.achievable >= plan.feasible.total
-            ? t('exams.feasible.all', { total: plan.feasible.total })
+          {outlook.introduced >= outlook.newTotal
+            ? t('exams.feasible.all', { total: outlook.newTotal })
             : t('exams.feasible.some', {
-                achievable: plan.feasible.achievable,
-                total: plan.feasible.total,
+                achievable: outlook.introduced,
+                total: outlook.newTotal,
               })}
         </p>
       )}
-      {!plan.passed && plan.feasible.achievable < plan.feasible.total && (
+      {outlook && !outlook.beyond && outlook.introduced < outlook.newTotal && (
         <p className="text-sm text-muted">{t('exams.feasible.hint')}</p>
       )}
       {plan.passed && <p className="text-sm text-muted">{t('exams.passedHint')}</p>}
@@ -137,6 +142,8 @@ export function ExamsPage() {
     [t],
     { critical: true, refresh: minute },
   );
+  const studyPlan = useStudyPlan();
+  const outlooks = studyPlan.status === 'ready' ? studyPlan.value.plan.exams : [];
   const [dialog, setDialog] = useState<ExamDialog | null>(null);
   const { error, run, runOnce, busy, clear } = useAction('exams');
 
@@ -205,6 +212,7 @@ export function ExamsPage() {
             <ExamCardView
               key={o.exam.id}
               overview={o}
+              outlook={outlooks.find((x) => x.id === o.exam.id)}
               onEdit={() => openDialog({ kind: 'edit', exam: o.exam })}
               onDelete={() => openDialog({ kind: 'delete', exam: o.exam })}
             />

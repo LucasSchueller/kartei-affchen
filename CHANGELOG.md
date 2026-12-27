@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ### Features
 
+- Lernplan unter „Planung“: was an welchem Tag ansteht, ob es bis zur Prüfung reicht und was sich ändert, wenn ein Tag ausfällt (ADR 0032). Die Prüfungsseite rechnet jetzt Wiederholungen mit ein.
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
 
 ## 0.4.0 · 2026-12-27

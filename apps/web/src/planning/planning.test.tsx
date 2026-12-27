@@ -48,7 +48,7 @@ async function renderAt(path: string) {
 
 describe('planning calendar', () => {
   it('sets and changes the day kind of a tapped day, one record per date', async () => {
-    await renderAt('/planung');
+    await renderAt('/planung?tab=kalender');
     const user = userEvent.setup();
     expect(await screen.findByRole('heading', { name: 'Dezember 2026' })).toBeInTheDocument();
 
@@ -81,7 +81,7 @@ describe('planning calendar', () => {
   });
 
   it('moves between months', async () => {
-    await renderAt('/planung');
+    await renderAt('/planung?tab=kalender');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Nächster Monat' }));
     expect(await screen.findByRole('heading', { name: 'Januar 2027' })).toBeInTheDocument();
