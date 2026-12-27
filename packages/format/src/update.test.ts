@@ -532,7 +532,7 @@ describe('own content stays own', () => {
     const row = await find(s, 'n2');
     await s.importWriter.commit({
       notes: [
-        { ...own, import: { origin: 'anki', ankiModified: 1 } } as typeof own,
+        { ...own, import: { origin: 'anki', ankiModified: 1 } },
         { ...row, externalId: 'csv:1' },
       ],
     });
