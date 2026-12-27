@@ -116,6 +116,22 @@ function specsFor(
 }
 
 /**
+ * Cards the notes of a bundle have after an import into an empty database, for a preview. A shared
+ * package carries no cards of its own, its card types create them (same rule as `applyImport`).
+ */
+export function countBundleCards(notes: readonly BundleNote[], registry: CardTypeRegistry): number {
+  return notes.reduce(
+    (n, { note, cards }) =>
+      n +
+      (
+        specsFor(registry, { ...note, typeVersion: note.typeVersion ?? 1 }, cards) ??
+        (cards ?? []).filter((c) => !c.deletedAt)
+      ).length,
+    0,
+  );
+}
+
+/**
  * Fills `scheduler`, `fsrsBefore` and `fsrsAfter` of new logs that lack them. Without 'undo'
  * logs the state is carried along; with them each log is computed from its prefix, so a
  * withdrawn review still gets the state it had when it was written.

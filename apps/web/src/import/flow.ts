@@ -17,7 +17,7 @@ import {
   type KarteiStore,
   type PresetSettings,
 } from '@kartei/core';
-import { applyImport, type ImportBundle } from '@kartei/format';
+import { applyImport, countBundleCards, type ImportBundle } from '@kartei/format';
 import { ImportFlowError } from './errors';
 import { readLernpaketBundle, type LernpaketMediaStats } from './lernpaket';
 import {
@@ -237,12 +237,18 @@ export async function analyseFile(file: Blob, name: string, env: FlowEnv): Promi
     ...(format === 'lernpaket' ? { kind: bundle.kind } : {}),
     counts: {
       notes: bundle.notes.length,
-      cards: anki
-        ? anki.cards.mapped
-        : bundle.notes.reduce((n, x) => n + (x.cards?.length ?? 0), 0),
+      cards: anki ? anki.cards.mapped : countBundleCards(bundle.notes, env.registry),
       logs: countLogs(bundle),
-      media: anki ? anki.media.resolved : (lernpaketMedia?.stored ?? 0),
+      media: anki
+        ? anki.media.resolved
+        : (lernpaketMedia?.stored ?? 0) + (lernpaketMedia?.pathsResolved ?? 0),
       decks: bundle.decks.length,
+      ...(format === 'lernpaket'
+        ? {
+            sources: bundle.sources.length,
+            glossaryEntries: bundle.glossaryEntries?.length ?? 0,
+          }
+        : {}),
     },
     hints: anki ? hintsOf(anki) : lernpaketHints(bundle, lernpaketMedia),
     ...(anki ? { anki } : {}),

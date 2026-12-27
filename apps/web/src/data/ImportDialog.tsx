@@ -352,6 +352,16 @@ export function ImportDialog({
   );
 }
 
+const COUNT_KEYS = [
+  'decks',
+  'notes',
+  'cards',
+  'logs',
+  'media',
+  'sources',
+  'glossaryEntries',
+] as const;
+
 function AnalysisView({
   analysis,
   mode,
@@ -381,7 +391,7 @@ function AnalysisView({
           </p>
         )}
         <ul className="flex flex-col gap-1 text-sm">
-          {(['decks', 'notes', 'cards', 'logs', 'media'] as const).map((key) => (
+          {COUNT_KEYS.filter((key) => counts[key] !== undefined).map((key) => (
             <li key={key} className="flex justify-between gap-3">
               <span>{t(`import.count.${key}`)}</span>
               <span className="tabular-nums" data-testid={`import-count-${key}`}>

@@ -66,7 +66,16 @@ export interface ImportAnalysis {
   format: ImportFormat;
   /** `.lernpaket` only: a full backup (restore) or a shared package. */
   kind?: 'share' | 'backup';
-  counts: { notes: number; cards: number; logs: number; media: number; decks: number };
+  counts: {
+    notes: number;
+    cards: number;
+    logs: number;
+    media: number;
+    decks: number;
+    /** `.lernpaket` only; Anki files know neither sources nor a glossary. */
+    sources?: number;
+    glossaryEntries?: number;
+  };
   hints: ImportHint[];
   /** Mapping numbers of an Anki file (notetype names only as keys of `fallbackByNotetype`). */
   anki?: AnkiMappingStats;
