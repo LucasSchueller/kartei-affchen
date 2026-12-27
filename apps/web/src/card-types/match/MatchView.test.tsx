@@ -12,43 +12,61 @@ const fields: MatchFields = {
   ],
 };
 
-const left = (name: string) => screen.getByRole('button', { name: new RegExp(`\\d\\s*${name}`) });
-const right = (name: string) =>
+const term = (name: string) =>
+  screen.getByRole('button', { name: new RegExp(`^Zuordn.*: ?${name}`) });
+const answer = (name: string) =>
   screen.getAllByTestId('match-right').find((el) => el.textContent?.includes(name))!;
+const states = () => screen.getAllByTestId('match-left').map((el) => el.dataset['state']);
+const check = () => screen.getByRole('button', { name: 'dock' });
 
 describe('match review', () => {
-  it('assigns by tapping left then right, by keyboard too, and recommends pass', async () => {
+  it('needs one tap per pair and recommends pass', async () => {
     const { onDetail, user } = await renderReview(matchView, fields);
-    await user.click(left('Katze'));
-    await user.click(right('miau'));
-    left('Hund').focus();
-    await user.keyboard('{Enter}');
-    right('wuff').focus();
-    await user.keyboard(' ');
-    await user.click(screen.getByRole('button', { name: 'dock' }));
+    expect(states()).toEqual(['open', 'idle']);
+    await user.click(answer('miau'));
+    expect(states()).toEqual(['joined', 'open']);
+    expect(screen.getAllByTestId('match-right')).toHaveLength(1);
+    await user.click(answer('wuff'));
+    expect(states()).toEqual(['joined', 'joined']);
+    await user.click(check());
     expect(onDetail).toHaveBeenCalledWith({
       suggested: 'pass',
       response: { pairs: { k: 'k', h: 'h' } },
     });
+    expect(screen.getByTestId('match-summary')).toHaveTextContent('Alle Paare richtig!');
     expect(screen.queryByTestId('match-solution')).not.toBeInTheDocument();
   });
 
-  it('unassigns again, moves a used right side and shows the solution', async () => {
+  it('starts with any term, takes a pair apart by tapping it and shows what was wrong', async () => {
     const { onDetail, user } = await renderReview(matchView, fields);
-    await user.click(left('Katze'));
-    await user.click(right('wuff'));
-    await user.click(screen.getByRole('button', { name: 'Zuordnung 1 lösen' }));
-    expect(screen.queryByTestId('match-assigned')).not.toBeInTheDocument();
-    await user.click(left('Katze'));
-    await user.click(right('wuff'));
-    await user.click(left('Hund'));
-    await user.click(right('wuff'));
-    expect(screen.getAllByTestId('match-assigned')).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'dock' }));
-    expect(onDetail).toHaveBeenCalledWith({ suggested: 'fail', response: { pairs: { h: 'h' } } });
+    await user.click(term('Hund'));
+    await user.click(answer('miau'));
+    expect(states()).toEqual(['open', 'joined']);
+    await user.click(term('Hund'));
+    expect(states()).toEqual(['idle', 'open']);
+    await user.click(answer('miau'));
+    await user.click(check());
+    expect(onDetail).toHaveBeenCalledWith({ suggested: 'fail', response: { pairs: { h: 'k' } } });
+    expect(screen.getByTestId('match-summary')).toHaveTextContent('0 von 2 Paaren richtig');
     const results = screen.getAllByTestId('match-result');
-    expect(results.map((r) => r.getAttribute('data-state'))).toEqual(['wrong', 'right']);
-    expect(within(results[0]!).getByTestId('match-solution')).toHaveTextContent('miau');
+    expect(results.map((r) => r.dataset['state'])).toEqual(['wrong', 'wrong']);
+    expect(results[0]).toHaveTextContent('Du hast nichts zugeordnet.');
+    expect(within(results[1]!).getByTestId('match-solution')).toHaveTextContent('wuff');
+    expect(within(results[1]!).getByTestId('match-own')).toHaveTextContent('miau');
+  });
+
+  it('works by digits and Enter, Backspace takes back the last pair', async () => {
+    const { user } = await renderReview(matchView, fields);
+    const first = screen.getAllByTestId('match-right')[0]!.textContent;
+    await user.keyboard('1');
+    expect(screen.getByTestId('match-assigned').textContent).toBe(first!.replace(/^1/, ''));
+    expect(answer('')).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(states()).toEqual(['joined', 'joined']);
+    // Nothing is focused now, so Enter reaches the study view and checks the card.
+    expect(document.body).toHaveFocus();
+    await user.keyboard('{Backspace}');
+    expect(states()).toEqual(['joined', 'open']);
   });
 });
 
@@ -60,5 +78,16 @@ describe('match editor', () => {
     await user.type(screen.getByLabelText('Rechts in Paar 3'), 'muh');
     expect(last().pairs[2]).toMatchObject({ left: 'Kuh', right: 'muh' });
     expect(['k', 'h']).not.toContain(last().pairs[2]!.id);
+  });
+
+  it('goes on with Enter and adds a pair after the last field', async () => {
+    const { last, user } = await renderEditor(matchView, fields);
+    await user.click(screen.getByLabelText('Links in Paar 2'));
+    await user.keyboard('{Enter}');
+    expect(screen.getByLabelText('Rechts in Paar 2')).toHaveFocus();
+    await user.keyboard('{Enter}Kuh{Enter}muh');
+    expect(last().pairs).toHaveLength(3);
+    expect(last().pairs[1]).toMatchObject({ left: 'Hund', right: 'wuff' });
+    expect(last().pairs[2]).toMatchObject({ left: 'Kuh', right: 'muh' });
   });
 });

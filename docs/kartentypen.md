@@ -114,7 +114,9 @@ Symbol: `caseSensitive`.
 
 Felder (Version 1): `{ prompt: string; pairs: [{ id, left, right }] }`. Genau eine Karte mit dem Schlüssel `q`. Paar-IDs werden nie neu vergeben.
 
-* `orderRights(fields, rng)`: Reihenfolge der rechten Spalte, nie deckungsgleich mit der linken, sobald die rechten Texte verschieden sind. Zugeordnet wird durch Antippen links, dann rechts (auch per Tastatur); jede Zuordnung lässt sich lösen, eine schon vergebene Antwort wandert mit.
+* `orderRights(fields, rng)`: Reihenfolge der rechten Spalte, nie deckungsgleich mit der linken, sobald die rechten Texte verschieden sind.
+* Lernansicht: Immer ein Begriff ist offen und zeigt die freien Antworten direkt unter sich. Ein Tipp verbindet das Paar und öffnet den nächsten Begriff. Antippen eines anderen Begriffs öffnet diesen, Antippen eines Paars löst es. Ziffern wählen eine Antwort, Rücktaste löst das letzte Paar, danach prüft Enter. Nach dem Prüfen steht oben die Zahl der richtigen Paare, bei falschen Paaren zuerst die Lösung und darunter die eigene Zuordnung.
+* Editor: Die Felder wachsen mit dem Text. Enter springt zum nächsten Feld und legt nach dem letzten ein neues Paar an, Umschalt+Enter macht einen Zeilenumbruch.
 * `grade`: `response` ist `{ pairs: { <Paar-ID links>: <Paar-ID der gewählten rechten Seite> } }`. `pass` nur, wenn alle Paare stimmen; gleiche rechte Texte sind austauschbar. `detail` enthält `wrong` (linke Paar-IDs, auch nicht zugeordnete) und `invalid`.
 * `faces`: vorne Aufgabe, linke Einträge und die rechten sortiert, hinten die Paare.
 * `validate` (`cardTypes.match.validation.*`): `promptEmpty`, `tooFewPairs` (weniger als zwei), `leftEmpty`, `rightEmpty` (Pfade `pairs.<i>.left` bzw. `right`).

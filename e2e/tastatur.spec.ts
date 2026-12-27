@@ -70,16 +70,19 @@ test('match by keyboard: the focus moves on by itself, Enter checks at the end',
   await page.goto(`/study/${deckId}?selection=all`);
   await expect(page.getByTestId('match-card')).toBeVisible();
 
+  // Italien is open: arrows go through its answers, Enter takes one.
   await page.keyboard.press('ArrowDown');
-  await expect(focused(page)).toContainText('Italien');
-  await page.keyboard.press('Enter');
   if (!(await focused(page).innerText()).includes('Rom')) await page.keyboard.press('ArrowDown');
   await expect(focused(page)).toContainText('Rom');
   await page.keyboard.press('Enter');
-  await expect(focused(page)).toContainText('Spanien');
-  await page.keyboard.press('Enter');
   await expect(focused(page)).toContainText('Madrid');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Backspace');
+  await expect(page.getByTestId('match-assigned')).toHaveCount(0);
+  const rome = page.getByTestId('match-right').filter({ hasText: 'Rom' });
+  await page.keyboard.press((await rome.getAttribute('aria-keyshortcuts'))!);
+  await expect(page.getByTestId('match-assigned')).toContainText('Rom');
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('match-assigned')).toHaveCount(2);
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-testid="match-result"][data-state="right"]')).toHaveCount(2);
 });
