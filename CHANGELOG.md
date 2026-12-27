@@ -24,9 +24,13 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Zuordnen braucht nur noch einen Tipp je Paar, auch in der Probeklausur.
 - Kleiderschrank fürs Äffchen, eigene Rekorde, mehr Sprüche und Animationen (ADR 0024).
 - Linkvorschau mit Bild, neue App-Symbole mit dem Äffchen, die App bleibt aus Suchmaschinen heraus.
+- Sicherung: Nach „Jetzt sichern“ sagt die App, wenn Bilder fehlen, weil sie noch nicht auf diesem Gerät geladen sind.
+- Betrieb: Skripte für eine verschlüsselte Sicherung außer Haus, das Zurückspielen und eine regelmäßige Probe (`docker/backup/`, ADR 0035), Anleitung in `docs/wiederherstellung.md`.
 
 ### Fixes
 
+- „Server aus diesem Gerät wiederherstellen“ lädt auch Bilder sofort wieder hoch. Bisher fehlten sie dem Server und anderen Geräten bis zu einem Tag oder bis zum Neustart der App.
+- Import: „Sicherung wiederherstellen“ hing auf dem Entwicklungsstand vor dem Start fest, weil der Dialog endlos nach Gelöschtem suchte.
 - Import: Ein neuer Stapel landet nicht mehr auf oberster Ebene, wenn sein Elternstapel früher gelöscht wurde.
 
 ## 0.4.0 · 2026-12-27
