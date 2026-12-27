@@ -44,6 +44,8 @@ export interface NoteImportMeta {
   converter?: number;
   /** Key of the package the note came from (`PackageInfo.key`, ADR 0032). */
   package?: Id;
+  /** On a deck that stands for another deck of the file: that one's id. */
+  deck?: Id;
   /** Hashes of what the file said last time, per part of the note (`NotePart`). */
   base?: Record<string, string>;
 }

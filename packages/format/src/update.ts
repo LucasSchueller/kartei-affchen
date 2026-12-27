@@ -11,6 +11,7 @@ import {
 import { v5 as uuidv5, version as uuidVersion } from 'uuid';
 import type { ImportBundle, NoteImportMeta, NoteInput } from './bundle.js';
 import { LERNPAKET_NAMESPACE } from './ids.js';
+import { standsFor } from './marks.js';
 import {
   compareReleases,
   deckPackages,
@@ -111,10 +112,14 @@ export function lastEdit(n: Note): IsoDateTime | undefined {
   return n.updatedAt === n.deletedAt ? n.updatedBeforeDelete : undefined;
 }
 
+/** Made from an id text of a file; the app itself never makes such ids. */
+export const isDerivedId = (id: Id): boolean => uuidVersion(id) === 5;
+
 /** A note imported before ADR 0032 that was surely not written since: like in its file. */
 function untouched(local: Note, file: NoteInput, cards: readonly Card[]): boolean {
   const edited = lastEdit(local);
-  if (edited === undefined) return false;
+  // A note made here and coming back from someone else was never like a file.
+  if (edited === undefined || !isDerivedId(local.id)) return false;
   // The import makes the first card right after the note, an edit comes later.
   const firstCard = cards.map((c) => c.createdAt).sort()[0];
   return (
@@ -172,10 +177,11 @@ export function planNoteUpdate(
   const old = importMeta(local)?.base;
   const mine = noteHashes(local);
   for (const p of cmp.changed) if (!take.has(p)) base[p] = old?.[p] ?? mine[p];
-  // Declined altogether (an older file): what was in conflict stays as it was.
+  // Declined altogether (an older file): what the last file said stays the measure. Otherwise a
+  // text changed back to an old wording would no longer count as an own change.
   if (choices.changed === 'keep')
-    for (const p of cmp.conflicts)
-      if (!take.has(p)) {
+    for (const p of NOTE_PARTS)
+      if (!take.has(p) && !cmp.changed.includes(p)) {
         if (old?.[p] === undefined) delete base[p];
         else base[p] = old[p];
       }
@@ -202,26 +208,33 @@ export function mergedContent(
   };
 }
 
-/** Made from an id text of a file; the app itself never makes such ids. */
-const isDerivedId = (id: Id): boolean => uuidVersion(id) === 5;
-
 const partsOf = (d: Deck): Record<string, string> =>
   Object.fromEntries(DECK_PARTS.map((p) => [p, hash(d[p])]));
 
 const baseOf = (x: object): unknown => importMeta(x)?.base;
 
 /** The deck with a note of what the file says about it, so the next update can compare. */
-export const markDeck = (deck: Deck, file: Deck): Deck => ({
-  ...deck,
-  import: { ...importMeta(deck), base: partsOf(file) },
-});
+export function markDeck(deck: Deck, file: Deck): Deck {
+  const { deck: _old, ...meta } = importMeta(deck) ?? {};
+  void _old;
+  const from = importMeta(file)?.deck;
+  return {
+    ...deck,
+    import: { ...meta, ...(from !== undefined ? { deck: from } : {}), base: partsOf(file) },
+  };
+}
+
+/** Did the file change this after the last edit here? Files without own times never say so. */
+const statedNewer = (file: Stored, ex: Stored): boolean =>
+  file.updatedAt !== file.createdAt && file.updatedAt > ex.updatedAt;
 
 /** Name, look and settings: what was changed here stays, the rest follows the file. */
 export function mergeDeck(ex: Deck, file: Deck, t: IsoDateTime): Deck {
   const [mine, theirs] = [partsOf(ex), partsOf(file)];
   const base = (baseOf(ex) ?? {}) as Record<string, string | undefined>;
   // An own deck the package was laid onto was never like the file.
-  const untouchedDeck = ex.updatedAt === ex.createdAt && isDerivedId(ex.id);
+  const untouchedDeck =
+    isDerivedId(ex.id) && (ex.updatedAt === ex.createdAt || statedNewer(file, ex));
   let next: Record<string, unknown> = ex;
   for (const p of DECK_PARTS) {
     if (mine[p] === theirs[p]) continue;
@@ -231,8 +244,8 @@ export function mergeDeck(ex: Deck, file: Deck, t: IsoDateTime): Deck {
     void _old;
     next = file[p] === undefined ? rest : { ...rest, [p]: file[p] };
   }
-  if (next === ex && stable(baseOf(ex)) === stable(theirs)) return ex;
-  return markDeck({ ...(next as Deck), ...(next === ex ? {} : { updatedAt: t }) }, file);
+  const marked = markDeck({ ...(next as Deck), ...(next === ex ? {} : { updatedAt: t }) }, file);
+  return stable(marked) === stable(ex) ? ex : marked;
 }
 
 type Stored = { id: Id; createdAt: IsoDateTime; updatedAt: IsoDateTime };
@@ -256,7 +269,9 @@ export const markRecord = <T extends Stored>(x: T): T => ({
 export function compareRecord(ex: Stored, file: Stored): 'take' | 'keep' | 'mark' {
   const [mine, theirs, base] = [recordHash(ex), recordHash(file), baseOf(ex)];
   if (mine === theirs) return base === theirs ? 'keep' : 'mark';
-  return base === mine || (base === undefined && ex.updatedAt === ex.createdAt) ? 'take' : 'keep';
+  if (base !== undefined) return base === mine ? 'take' : 'keep';
+  // Imported before ADR 0032. Nobody asks about these records, so the later one counts.
+  return ex.updatedAt === ex.createdAt || statedNewer(file, ex) ? 'take' : 'keep';
 }
 
 /** The live decks of a package with everything below them; there notes can have been dropped. */
@@ -295,48 +310,130 @@ export async function droppedNotes(
   });
 }
 
+/** Where the live notes of a file are: deck of the file to local deck, with their number. */
+export type NoteHomes = ReadonlyMap<Id, ReadonlyMap<Id, number>>;
+
+export async function noteHomes(
+  notes: readonly NoteRef[],
+  w: Pick<ImportWriter, 'findNotes'>,
+): Promise<NoteHomes> {
+  const out = new Map<Id, Map<Id, number>>();
+  for await (const { ref, hit } of matchNotes(notes, w)) {
+    if (!hit || hit.deletedAt !== null) continue;
+    const homes = out.get(ref.deckId) ?? new Map<Id, number>();
+    homes.set(hit.deckId, (homes.get(hit.deckId) ?? 0) + 1);
+    out.set(ref.deckId, homes);
+  }
+  return out;
+}
+
+/** The live deck that remembers the latest import of the package. */
+function latestRoot(info: PackageInfo, live: readonly Deck[]): Deck | undefined {
+  const keys = packageKeys(info);
+  const imported = (d: Deck): string =>
+    Object.entries(deckPackages(d))
+      .flatMap(([k, r]) => (keys.has(k) ? [r.importedAt] : []))
+      .sort()
+      .at(-1) ?? '';
+  return live
+    .filter((d) => imported(d) !== '')
+    .sort((a, b) => (imported(a) < imported(b) ? 1 : -1))[0];
+}
+
 /**
- * Where the package lives if its root deck is not here: it was laid onto another deck (ADR 0027),
- * or its sub-decks were moved together. Maps the decks of the file onto the local ones; null if
- * the file fits as it is. `fileDecks`: parents before children.
+ * Where the package lives here if that is not where the file has it: it was laid onto another deck
+ * (ADR 0027), or its decks were moved. Maps the decks of the file onto the local ones; null if the
+ * file fits as it is. `fileDecks`: parents before children.
  */
 export function followPackage(
   fileDecks: readonly DeckRef[],
   info: PackageInfo,
   live: readonly Deck[],
+  homes: NoteHomes,
 ): Map<Id, Id> | null {
-  const roots = rootsOf(fileDecks);
-  const root = roots[0];
   const byId = new Map(live.map((d) => [d.id, d]));
-  if (roots.length !== 1 || !root || byId.has(root.id)) return null;
   const inFile = new Set(fileDecks.map((d) => d.id));
-  const keys = [...packageKeys(info)];
-  let target = live.find(
-    (d) => !inFile.has(d.id) && keys.some((k) => Object.hasOwn(deckPackages(d), k)),
-  )?.id;
-  if (target === undefined) {
-    const children = fileDecks.filter((d) => d.parentId === root.id);
-    const here = children.flatMap((d) => byId.get(d.id) ?? []);
-    const parents = new Set(here.map((d) => d.parentId));
-    const [parent] = parents;
-    if (here.length >= 2 && here.length * 2 > children.length && parents.size === 1 && parent)
-      target = inFile.has(parent) || !byId.has(parent) ? undefined : parent;
+  const map = new Map<Id, Id>();
+  const used = new Set<Id>();
+  const put = (from: Id, to: Id): void => {
+    map.set(from, to);
+    used.add(to);
+  };
+
+  // 1. What the last import noted: which deck stands for which deck of the file.
+  const top = latestRoot(info, live);
+  if (top) {
+    const below = new Set(descendantIds(buildDeckTree(live), top.id));
+    for (const d of live) {
+      const from = below.has(d.id) ? importMeta(d)?.deck : undefined;
+      if (from !== undefined && inFile.has(from) && !map.has(from)) put(from, d.id);
+    }
+    // The import left these where they are; notes moved elsewhere were moved by the user.
+    for (const d of fileDecks) if (below.has(d.id) && !map.has(d.id)) put(d.id, d.id);
+    const roots = rootsOf(fileDecks);
+    const root = roots.length === 1 ? roots[0] : undefined;
+    if (root && !map.has(root.id) && !inFile.has(top.id)) put(root.id, top.id);
   }
-  if (target === undefined) return null;
-  const map = new Map<Id, Id>([[root.id, target]]);
-  const used = new Set<Id>([target]);
+
+  // 2. Where the notes are, if none is left in the deck itself. The most notes win a deck.
+  const moved = fileDecks
+    .flatMap((d) => {
+      const at = homes.get(d.id);
+      if (map.has(d.id) || !at || (byId.has(d.id) && at.has(d.id))) return [];
+      const [only, ...others] = at;
+      if (!only || others.length > 0 || inFile.has(only[0]) || !byId.has(only[0])) return [];
+      const [to, count] = only;
+      return [{ from: d.id, to, count, named: byId.get(to)?.name === d.name }];
+    })
+    .sort((a, b) => Number(b.named) - Number(a.named) || b.count - a.count);
+  for (const m of moved) if (!used.has(m.to)) put(m.from, m.to);
+
+  // 3. A deck above others is where those are. Children come first here.
+  for (const d of [...fileDecks].reverse()) {
+    if (map.has(d.id) || homes.get(d.id)?.has(d.id)) continue;
+    const kids = fileDecks.filter((k) => k.parentId === d.id);
+    const parentOf = (id: Id): Id | null | undefined => byId.get(map.get(id) ?? id)?.parentId;
+    const here = kids.filter((k) => byId.has(map.get(k.id) ?? k.id));
+    // empty decks may have been left behind, decks with notes were not
+    const inPlace = (k: DeckRef): boolean =>
+      parentOf(k.id) === d.id && (map.get(k.id) ?? k.id) === k.id;
+    if (here.some((k) => inPlace(k) && homes.get(k.id)?.has(k.id))) continue;
+    const relocated = new Set(
+      kids.filter((k) => (map.get(k.id) ?? k.id) !== k.id).map((k) => parentOf(k.id)),
+    );
+    const parents = relocated.size > 0 ? relocated : new Set(here.map((k) => parentOf(k.id)));
+    const [parent] = parents;
+    // a single deck that was moved away alone says nothing about the one above it
+    const sure =
+      relocated.size > 0 || (!byId.has(d.id) && here.length >= 2 && here.length * 2 > kids.length);
+    if (!sure || parents.size !== 1 || !parent) continue;
+    if (byId.has(parent) && !inFile.has(parent) && !used.has(parent)) put(d.id, parent);
+  }
+  if ([...map].every(([from, to]) => from === to)) return null;
+
+  // 4. The rest by name below its parent, as when replacing a deck.
   for (const d of fileDecks) {
     if (map.has(d.id)) continue;
     const parent = map.get(d.parentId ?? '');
-    const same = byId.has(d.id)
-      ? d.id
-      : live.find(
-          (x) => x.parentId === parent && x.name === d.name && !used.has(x.id) && !inFile.has(x.id),
-        )?.id;
-    map.set(d.id, same ?? d.id);
-    used.add(same ?? d.id);
+    const same =
+      byId.has(d.id) || parent === undefined
+        ? undefined
+        : live.find(
+            (x) =>
+              x.parentId === parent && x.name === d.name && !used.has(x.id) && !inFile.has(x.id),
+          )?.id;
+    put(d.id, same ?? d.id);
   }
   return map;
+}
+
+/** `followPackage` with the notes looked up. */
+export async function locatePackage(
+  file: { decks: readonly DeckRef[]; notes: readonly NoteRef[]; package: PackageInfo },
+  live: readonly Deck[],
+  w: Pick<ImportWriter, 'findNotes'>,
+): Promise<Map<Id, Id> | null> {
+  return followPackage(file.decks, file.package, live, await noteHomes(file.notes, w));
 }
 
 /** Decks and the deck ids of notes, laid onto the decks of `followPackage`. */
@@ -365,7 +462,10 @@ export function relocateBundle(
 ): ImportBundle {
   if (!map) return bundle;
   const to = (id: Id): Id => map.get(id) ?? id;
-  const { decks } = relocate({ decks: bundle.decks, notes: [] }, map);
+  const { decks } = relocate(
+    { decks: bundle.decks.map((d) => ({ ...standsFor(d, to(d.id)), id: d.id })), notes: [] },
+    map,
+  );
   return {
     ...bundle,
     decks,

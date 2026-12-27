@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Deck } from '@kartei/core';
-import { followPackage, relocate, type UpdateChoices } from '@kartei/format';
+import type { UpdateChoices } from '@kartei/format';
 import { logger } from '../errors/logger';
 import { ImportFailedError, type ImportClient } from '../import/client';
 import {
@@ -22,6 +22,7 @@ import { ImportDeleted } from './ImportDeleted';
 import { ImportTarget, type ReplaceTarget } from './ImportTarget';
 import { ImportReportView, type CopyText } from './ImportReportView';
 import { ImportUpdate } from './ImportUpdate';
+import { useLocalContents } from './useLocalContents';
 
 type Step =
   | { step: 'pick' }
@@ -438,18 +439,7 @@ function AnalysisView({
   // false until it is on screen what was deleted here before
   const [deletedReady, setDeletedReady] = useState(!analysis.contents);
   const [updateReady, setUpdateReady] = useState(!analysis.contents?.offer);
-  // where the package lives here, if the user moved it (ADR 0032)
-  const contents = useMemo(() => {
-    const original = analysis.contents;
-    if (!original?.offer) return original;
-    const { offer, decks: fileDecks } = original;
-    const map = followPackage(fileDecks, offer.package, decks);
-    if (!map) return original;
-    return {
-      ...relocate(original, map),
-      offer: { ...offer, ...relocate({ decks: fileDecks, notes: offer.notes }, map) },
-    };
-  }, [analysis, decks]);
+  const contents = useLocalContents(analysis, decks);
   const tight = space.availableBytes !== null && space.availableBytes < space.neededBytes;
   return (
     <>

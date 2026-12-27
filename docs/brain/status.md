@@ -12,7 +12,7 @@ Stand: 2026-12-27 · Live ist `v0.4.0` (farbige Markierungen, verspielte Oberfl�
 * M7 · Sync: **released mit `v0.2.0`**. Manueller Test mit zwei Geräten steht aus (`docs/plan/m7.md` Abschnitt 8).
 * M8 · Lernfunktionen: **released mit `v0.2.0`**. Manueller Test nach `docs/plan/m8.md`, Doku `docs/lernfunktionen.md`.
 
-* Neue Fassungen von Lernpaketen abgleichen (ADR 0032, 0033) liegt als PR nach `dev` bereit, baut auf PR 45 auf.
+* Neue Fassungen von Lernpaketen abgleichen (ADR 0032) liegt als PR nach `dev` bereit, baut auf PR 45 auf.
 * M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind vorgezogen und mit `v0.3.0` released. Offen bleiben iOS-App, Abo-Stapel, Lernplan-Ansicht und KI.
 
 ## Als Nächstes

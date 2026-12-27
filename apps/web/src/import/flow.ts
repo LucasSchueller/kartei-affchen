@@ -21,7 +21,7 @@ import {
   applyImport,
   countBundleCards,
   DEFAULT_UPDATE,
-  followPackage,
+  locatePackage,
   noteRef,
   packageScope,
   planReplace,
@@ -364,7 +364,14 @@ export async function runImport(
   if (loaded.format === 'lernpaket' && bundle.kind === 'share' && !replace) {
     // a newer version of a package: what was changed here stays (ADR 0032)
     if (bundle.package)
-      bundle = relocateBundle(bundle, followPackage(bundle.decks, bundle.package, decks));
+      bundle = relocateBundle(
+        bundle,
+        await locatePackage(
+          { decks: bundle.decks, notes: bundle.notes.map(noteRef), package: bundle.package },
+          decks,
+          store.importWriter,
+        ),
+      );
     bundle = {
       ...bundle,
       structureUpdate: 'merge',

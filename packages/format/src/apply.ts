@@ -61,6 +61,7 @@ import {
   markDeck,
   markRecord,
   mergedContent,
+  isDerivedId,
   mergeDeck,
   noteHashes,
   planNoteUpdate,
@@ -306,11 +307,13 @@ export async function applyImport(
     nothingNew ? [] : bundle.presets,
     await w.findPresets(bundle.presets.map((p) => p.id)),
     o.replace ? (o.replace.settings === 'file' ? 'always' : 'never') : rule,
+    pkg !== undefined,
   );
   const sources = takeNew(
     nothingNew ? [] : bundle.sources,
     await w.findSources(bundle.sources.map((p) => p.id)),
     rule,
+    pkg !== undefined,
   );
   if (presets.length > 0) head.presets = presets;
   if (sources.length > 0) head.sources = sources;
@@ -442,7 +445,7 @@ export async function applyImport(
   if (!report.aborted) await rememberRelease();
   return report;
 
-  /** Logs that exist for the cards the new notes will get (ADR 0033). */
+  /** Logs that exist for the cards the new notes will get. */
   async function logsOfNewCards(
     slice: readonly BundleNote[],
     found: readonly Note[],
@@ -460,16 +463,19 @@ export async function applyImport(
   }
 
   /** The note with its package and what the file said (ADR 0032). */
-  function marked(note: Note, base: NoteBase): Note {
+  function marked(note: Note, base: NoteBase, created = false): Note {
     if (!pkg) return note;
     const meta = importMeta(note);
-    const next = { ...meta, package: pkg.key, base };
+    // An own note that comes back from someone else stays an own one: it can never be dropped.
+    const theirs = meta?.package !== undefined || isDerivedId(note.id) || created;
+    const next = { ...meta, ...(theirs ? { package: pkg.key } : {}), base };
     return stable(next) === stable(meta) ? note : { ...note, import: next };
   }
 
   /** Last of all: the root decks remember which version is here now. */
   async function rememberRelease(): Promise<void> {
-    if (!pkg) return;
+    // everything new was left out: it is still to come
+    if (!pkg || (nothingNew && !replace && (report.notes.declined ?? 0) > 0)) return;
     const keys = packageKeys(pkg);
     const decks = (await w.findDecks(pkg.markDecks)).filter((d) => d.deletedAt === null);
     const out = decks.flatMap((d) => {
@@ -499,7 +505,8 @@ export async function applyImport(
     for (const n of dropped)
       for (let id: Id | null = n.deckId; id !== null && !emptied.has(id);) {
         // own decks stay, even if only notes of the package were in them
-        if (!byId.has(id) || importMeta(byId.get(id) as Deck)?.base === undefined) break;
+        const from = byId.has(id) ? importMeta(byId.get(id) as Deck)?.package : undefined;
+        if (from === undefined || !packageKeys(pkg).has(from)) break;
         emptied.add(id);
         id = byId.get(id)?.parentId ?? null;
       }
@@ -665,7 +672,7 @@ export async function applyImport(
         updatedAt: stampsImport(bn) ? t : (input.updatedAt ?? input.createdAt ?? t),
         deletedAt: null,
       };
-      const note = marked(created, noteHashes(created));
+      const note = marked(created, noteHashes(created), true);
       ctx.block.notes.push(note);
       c.notes.created++;
       keep(note.id, inside);
@@ -952,7 +959,7 @@ export async function applyImport(
           noteId,
           ordinal,
           position: ctx.nextPosition(fc?.position),
-          // Other devices compute it from the logs as well (ADR 0033).
+          // Other devices compute it from the logs as well.
           schedule:
             history.length > 0
               ? await recomputeSchedule(id, history)
@@ -1089,12 +1096,18 @@ async function prepareDecks(
   const fileDecks = skipNew ? bundle.decks.filter((d) => existing.has(d.id)) : bundle.decks;
   // A new deck never ends up at the top because the decks above it were deleted (ADR 0028).
   const parents = new Map(parentsToRevive(fileDecks, existing).map((r) => [r.id, r]));
-  const mark = (deck: Deck, file: Deck): Deck => (bundle.package ? markDeck(deck, file) : deck);
+  const pkg = bundle.package;
+  const mark = (deck: Deck, file: Deck): Deck => (pkg ? markDeck(deck, file) : deck);
+  /** Only a deck the package brought along may go with it. */
+  const create = (deck: Deck, file: Deck): Deck => {
+    const marked = mark(deck, file);
+    return pkg ? { ...marked, import: { ...importMeta(marked), package: pkg.key } } : marked;
+  };
   const out: Deck[] = [];
   for (const d of fileDecks) {
     const ex = existing.get(d.id);
     if (!ex) {
-      out.push(mark(d, d));
+      out.push(create(d, d));
       report.decks.created++;
       continue;
     }
@@ -1165,16 +1178,18 @@ function takeNew<T extends Stored>(
   fromFile: readonly T[],
   local: readonly T[],
   rule: StructureRule,
+  marks: boolean,
 ): T[] {
-  if (rule === 'merge') return plan(fromFile, local, rule).write;
+  if (rule === 'merge') return plan(fromFile, local, rule, marks).write;
   const byId = new Map(local.map((x) => [x.id, x]));
-  return fromFile.filter((x) => {
+  const taken = fromFile.filter((x) => {
     const ex = byId.get(x.id);
     if (!ex) return true;
     if (ex.deletedAt !== null || rule === 'never') return false;
     if (stable(ex) === stable(x)) return false;
     return rule === 'always' || x.updatedAt > ex.updatedAt;
   });
+  return marks ? taken.map(markRecord) : taken;
 }
 
 type Stored = {
@@ -1196,25 +1211,27 @@ function plan<T extends Stored>(
   fromFile: readonly T[],
   local: readonly T[],
   rule: StructureRule,
+  marks: boolean,
 ): Plan<T> {
+  const mark = (x: T): T => (marks ? markRecord(x) : x);
   const byId = new Map(local.map((x) => [x.id, x]));
   const out: Plan<T> = { write: [], created: 0, updated: 0, unchanged: 0, stayed: [] };
   for (const x of fromFile) {
     const ex = byId.get(x.id);
     if (!ex) {
-      out.write.push(rule === 'merge' ? markRecord(x) : x);
+      out.write.push(mark(x));
       out.created++;
     } else if (ex.deletedAt !== null) {
       out.stayed.push(x);
     } else if (rule === 'merge') {
       const what = compareRecord(ex, x);
-      if (what === 'take') out.write.push(markRecord(x));
-      else if (what === 'mark') out.write.push(markRecord(ex));
+      if (what === 'take') out.write.push(mark(x));
+      else if (what === 'mark' && marks) out.write.push(mark(ex));
       out[what === 'take' ? 'updated' : 'unchanged']++;
     } else if (rule === 'never' || sameContent(ex, x)) {
       out.unchanged++;
     } else if (rule === 'always' || x.updatedAt > ex.updatedAt) {
-      out.write.push(x);
+      out.write.push(mark(x));
       out.updated++;
     } else {
       out.unchanged++;
@@ -1257,14 +1274,19 @@ async function applyExtras(
         deletedAt: null,
       });
     }
-    const gp = plan(fileGlossaries, localG, rule);
+    const gp = plan(fileGlossaries, localG, rule, !!bundle.package);
     const deletedG = new Set(localG.filter((g) => g.deletedAt !== null).map((g) => g.id));
     batch.glossaries = [...gp.write, ...made];
     report.glossaries.created += gp.created + made.length;
     report.glossaries.updated += gp.updated;
     const live = entries.filter((e) => !deletedG.has(e.glossaryId));
     report.glossaryEntries.skippedDeleted += entries.length - live.length;
-    const ep = plan(live, await w.findGlossaryEntries(live.map((e) => e.id)), rule);
+    const ep = plan(
+      live,
+      await w.findGlossaryEntries(live.map((e) => e.id)),
+      rule,
+      !!bundle.package,
+    );
     batch.glossaryEntries = ep.write;
     report.glossaryEntries.created += ep.created;
     report.glossaryEntries.updated += ep.updated;
@@ -1297,7 +1319,7 @@ async function applyExtras(
     const known = (await w.findLinks(usable.map((l) => l.id))).filter(
       (l) => l.deletedAt === null || !replacedNotes.has(l.fromNoteId),
     );
-    const lp = plan(usable, known, rule);
+    const lp = plan(usable, known, rule, !!bundle.package);
     batch.links = lp.write;
     report.links.created += lp.created;
     report.links.updated += lp.updated;
@@ -1309,7 +1331,7 @@ async function applyExtras(
   const exams = allExams.filter((x) => ExamSchema.safeParse(x).success);
   report.exams.discarded += allExams.length - exams.length;
   if (exams.length > 0) {
-    const xp = plan(exams, await w.findExams(exams.map((x) => x.id)), rule);
+    const xp = plan(exams, await w.findExams(exams.map((x) => x.id)), rule, false);
     batch.exams = xp.write;
     report.exams.created += xp.created;
     report.exams.updated += xp.updated;
@@ -1338,7 +1360,7 @@ async function applyExtras(
         mine.push(p);
       }
     }
-    const dp = plan(mine, resolved, rule);
+    const dp = plan(mine, resolved, rule, false);
     batch.dayPlans = dp.write;
     report.dayPlans.created += dp.created;
     report.dayPlans.updated += dp.updated;

@@ -14,7 +14,6 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ### Fehlerbehebungen
 
-- Sync: Was der Server nach 90 Tagen endgültig entfernt hat, erreicht nach einem erneuten Import wieder alle Geräte (ADR 0033).
 - Import: Ein neuer Stapel landet nicht mehr auf oberster Ebene, wenn sein Elternstapel früher gelöscht wurde.
 
 ## 0.4.0 · 2026-12-27

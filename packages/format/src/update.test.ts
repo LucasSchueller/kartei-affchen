@@ -1,5 +1,5 @@
 import { builtinCardTypes, createRegistry } from '@kartei/card-types';
-import { DEFAULT_SETTINGS, type Deck, type Id, type KarteiStore } from '@kartei/core';
+import { DEFAULT_SETTINGS, type Deck, type Id, type KarteiStore, type Source } from '@kartei/core';
 import { createMemoryStore } from '@kartei/core/testing';
 import { initialSchedule } from '@kartei/scheduler';
 import { strToU8, zipSync } from 'fflate';
@@ -10,7 +10,7 @@ import {
   compareReleases,
   DEFAULT_UPDATE,
   exportLernpaket,
-  followPackage,
+  locatePackage,
   installedRelease,
   KEEP_ALL,
   noteRef,
@@ -107,7 +107,13 @@ const file = (notes: FileNote[], o: FileOver = {}) => read(fileBytes(notes, o));
 /** Like the app: follow the package, compare, apply. */
 async function laid(s: KarteiStore, b: ImportBundle) {
   const live = await s.decks.list();
-  const map = b.package ? followPackage(b.decks, b.package, live) : null;
+  const map = b.package
+    ? await locatePackage(
+        { decks: b.decks, notes: b.notes.map(noteRef), package: b.package },
+        live,
+        s.importWriter,
+      )
+    : null;
   return { live, bundle: relocateBundle(b, map) };
 }
 
@@ -489,6 +495,87 @@ describe('updating to a newer version', () => {
   });
 });
 
+describe('own content stays own', () => {
+  it('a deck that comes back from someone else: my notes are asked about and never dropped', async () => {
+    const s = newStore();
+    const deck = await s.decks.create({ name: 'Mein Stapel', parentId: null });
+    const { note } = await s.notes.create(
+      {
+        deckId: deck.id,
+        type: 'basic',
+        typeVersion: 1,
+        fields: { front: 'Meine Frage', back: 'Meins', reverse: false },
+        tags: [],
+        tier: 'kern',
+        sources: [],
+      },
+      SPECS,
+    );
+    const back = (notes: FileNote[], version: string) =>
+      file(notes, { version, decks: [{ id: deck.id, name: 'Mein Stapel' }] });
+    const theirs = { id: note.id, deckId: deck.id, front: 'Meine Frage', back: 'Anders' };
+    const first = await back([theirs, { id: 'x', deckId: deck.id }], '1');
+    expect(await preview(s, first)).toMatchObject({ conflicts: ['Meine Frage'], unsure: true });
+    await run(s, first);
+    const second = await back([], '2');
+    expect((await preview(s, second)).dropped).toEqual(['Frage x']);
+    await run(s, second, { dropped: 'remove' });
+    expect((await s.notes.get(note.id))?.fields).toMatchObject({ back: 'Meins' });
+    expect(await s.decks.get(deck.id)).toBeDefined();
+  });
+
+  it('an older file that changes nothing does not turn an own edit into an old text', async () => {
+    const s = newStore();
+    await run(s, await V1());
+    const v2 = await file([{ id: 'n1', back: 'Neu' }], { version: '2' });
+    await run(s, v2);
+    await edit(s, 'n1', { back: 'Antwort' });
+    await run(s, await V1(), KEEP_ALL);
+    expect(await preview(s, v2)).toMatchObject({ changed: [], conflicts: [] });
+    await run(s, v2);
+    expect((await content(s))['Blätter']).toContain('Frage n1|Antwort');
+  });
+
+  it('a newer version left out completely is still to come', async () => {
+    const s = newStore();
+    await run(s, await V1());
+    const v2 = await file([{ id: 'n1', back: 'Neu' }], { version: '2' });
+    await run(s, v2, KEEP_ALL);
+    expect(await preview(s, v2)).toMatchObject({ relation: 'newer', changed: ['Frage n1'] });
+  });
+});
+
+it('sources with times of their own keep following the file, also without marks', async () => {
+  const s = newStore();
+  const source = (title: string, day: number) =>
+    file([], {
+      content: {
+        sources: [
+          {
+            id: 's',
+            short: 'PB',
+            title,
+            createdAt: '2030-01-01T00:00:00.000Z',
+            updatedAt: `2030-01-0${String(day)}T00:00:00.000Z`,
+          },
+        ],
+      },
+    });
+  const title = async () => (await s.sources.list())[0]?.title;
+  await run(s, await source('Eins', 2));
+  const [{ import: _marks, ...plain }] = (await s.sources.list()) as [Source & { import?: object }];
+  void _marks;
+  await s.importWriter.commit({ sources: [plain] });
+  await run(s, await source('Zwei', 3));
+  expect(await title()).toBe('Zwei');
+  await run(s, await source('Drei', 4));
+  expect(await title()).toBe('Drei');
+  // left out changes do not cut later ones off
+  await run(s, await source('Vier', 5), { changed: 'keep' });
+  await run(s, await source('Fünf', 6));
+  expect(await title()).toBe('Fünf');
+});
+
 describe('older files', () => {
   it('are recognised; keeping everything leaves the mark', async () => {
     const s = newStore();
@@ -556,9 +643,9 @@ describe('decks imported before the app remembered versions', () => {
 });
 
 describe('a package that was laid onto another deck', () => {
-  async function replaced(s: KarteiStore) {
+  async function replaced(s: KarteiStore, v1?: ImportBundle) {
+    v1 ??= await V1();
     const own = await s.decks.create({ name: 'Mein Stapel', parentId: null });
-    const v1 = await V1();
     const live = await s.decks.list();
     const plan = planReplace(v1.decks, live, own.id)!;
     const setup = { decks: live, presets: [], defaultPresetId: null };
@@ -598,17 +685,58 @@ describe('a package that was laid onto another deck', () => {
     expect(installedRelease(v2.package!, await s.decks.list())).toMatchObject({ version: '2' });
   });
 
+  it.each([
+    ['with', false, false],
+    ['without', true, false],
+    ['with the old tree still there, with', false, true],
+    ['with the old tree still there, without', true, true],
+  ])('leftover decks do not attract it, %s marks', async (_name, forget, keepRoot) => {
+    const s = newStore();
+    await run(s, await V1());
+    const stray = await deckNamed(s, 'Blätter');
+    if (!keepRoot) {
+      await s.decks.move(stray.id, null, 'a9');
+      await s.decks.softDelete((await deckNamed(s, 'Pflanzen')).id);
+    }
+    const own = await replaced(s);
+    if (forget) await forgetMarks(s);
+    expect(await s.notes.listByDecks([stray.id])).toEqual([]);
+    const v3 = await file([{ id: 'n1' }, { id: 'n6' }], { version: '3' });
+    expect(await preview(s, v3)).toMatchObject({
+      created: ['Frage n6'],
+      dropped: ['Frage n2', 'Frage n3'],
+    });
+    await run(s, v3);
+    expect(await s.notes.listByDecks([stray.id])).toEqual([]);
+    const target = (await s.decks.list()).find((d) => d.parentId === own && d.name === 'Blätter');
+    expect(await s.notes.listByDecks([target!.id])).toHaveLength(4);
+    // and once more, now that the decks are marked
+    const v4 = await file([{ id: 'n1' }, { id: 'n6' }, { id: 'n7' }], { version: '4' });
+    await run(s, v4);
+    expect(await s.notes.listByDecks([target!.id])).toHaveLength(5);
+  });
+
+  it('notes the user moved elsewhere do not move the package', async () => {
+    const s = newStore();
+    await run(s, await V1());
+    const mine = await s.decks.create({ name: 'Schwer', parentId: null });
+    for (const id of ['n1', 'n2', 'n3'])
+      await s.importWriter.commit({ notes: [{ ...(await find(s, id)), deckId: mine.id }] });
+    await run(s, await file([{ id: 'n1' }, { id: 'n8' }], { version: '2' }));
+    expect((await content(s))['Blätter']).toEqual(['Frage n8|Antwort']);
+  });
+
   it('leaves a file alone whose decks are where they belong', async () => {
     const s = newStore();
     const v1 = await V1();
     await run(s, v1);
-    expect(followPackage(v1.decks, v1.package!, await s.decks.list())).toBeNull();
+    expect((await laid(s, v1)).bundle).toBe(v1);
     const same = { decks: v1.decks, notes: [] };
     expect(relocate(same, null)).toBe(same);
   });
 });
 
-it('a note that was purged comes back with the state its reviews give (ADR 0033)', async () => {
+it('a note that was purged comes back with the state its reviews give', async () => {
   const s = newStore();
   const v1 = await V1();
   await run(s, v1);

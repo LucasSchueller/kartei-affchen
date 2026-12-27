@@ -712,27 +712,6 @@ export function describeSyncContract(
       expect((await sync().scanAll(null, 100)).changes.some((c) => c.id === d.id)).toBe(false);
     });
 
-    it('a record brought back after the purged deletion stays and is sent as a whole', async () => {
-      const kept = await getStore().decks.create({ parentId: null, name: 'zurück' });
-      const gone = await getStore().decks.create({ parentId: null, name: 'weg' });
-      await drain();
-      const h = (ms: number) => formatHlc({ ms, counter: 0, node: newId() });
-      await sync().applyRemote(
-        [],
-        [],
-        [
-          { t: 'decks', id: kept.id, h: h(0) },
-          { t: 'decks', id: gone.id, h: h(Date.parse(gone.createdAt) + 60_000) },
-        ],
-      );
-      expect((await getStore().decks.list()).map((d) => d.id)).toEqual([kept.id]);
-      const { changes } = await sync().pending(10);
-      expect(changes.map((c) => c.id)).toEqual([kept.id]);
-      expect(Object.keys(changes[0]!.f)).toEqual(
-        expect.arrayContaining(['createdAt', 'deletedAt', 'name', 'position']),
-      );
-    });
-
     it('scanAll pages over all records and logs exactly once', async () => {
       const s = getStore();
       const deck = await s.decks.create({ parentId: null, name: 'A' });

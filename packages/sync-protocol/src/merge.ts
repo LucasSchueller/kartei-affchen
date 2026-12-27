@@ -70,20 +70,6 @@ export function mergeFields(
 }
 
 /**
- * May this change bring back a purged record (ADR 0033)? It must be a restore newer than the
- * deletion, and a complete record: `createdAt` never changes, so only those carry it. A device
- * that was offline for long must not revive a part of a record.
- */
-export function revivesTombstone(tombstone: FieldMap, change: FieldMap): boolean {
-  const restored = change['deletedAt'];
-  const created = change['createdAt'];
-  if (!restored || restored.del || restored.v !== null) return false;
-  if (!created || created.del || created.v === undefined) return false;
-  const gone = tombstone['deletedAt'];
-  return !gone || compareHlc(restored.h, gone.h) > 0;
-}
-
-/**
  * Record (path -> value) from a field map, skipping removed fields.
  *
  * Whole value and sub-paths side by side (`fields` and `fields/x`): the

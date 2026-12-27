@@ -22,7 +22,7 @@ Ein geteiltes Lernpaket überschrieb beim erneuten Import alles, was abwich, auc
 Alles steht in optionalen Feldern der vorhandenen Datensätze. Es gibt keine Migration, der Sync überträgt sie mit.
 
 - Am obersten Stapel `packages[<Kennung>]` mit `version`, `createdAt` und `importedAt`. Geschrieben wird erst am Ende eines vollständigen Laufs.
-- An jeder Notiz `import.package` und `import.base`, je ein kurzer Hash für Inhalt (Typ und Felder), Tags, Ebene, Quellen, Zusatz und Lizenz, so wie die Datei sie zuletzt geliefert hat. Stapel haben denselben Vergleichsstand je Angabe, Quellen, Presets, Glossare, Glossareinträge und Verknüpfungen einen für den ganzen Datensatz.
+- An jeder Notiz `import.base` und, wenn sie aus dem Paket stammt, `import.package`. `base` ist je ein kurzer Hash für Inhalt (Typ und Felder), Tags, Ebene, Quellen, Zusatz und Lizenz, so wie die Datei sie zuletzt geliefert hat. Stapel haben denselben Vergleichsstand je Angabe, Quellen, Presets, Glossare, Glossareinträge und Verknüpfungen einen für den ganzen Datensatz.
 - Beim Teilen gehen diese Angaben nicht mit, in Sicherungen schon.
 
 ### Abgleich (Regel `merge`, Standard für geteilte Lernpakete)
@@ -55,7 +55,9 @@ Anmerkung, Markierungen und Lernstand fasst der Abgleich nie an.
 - Jede Notiz lässt sich aufklappen und zeigt alt gegen neu. Dafür gibt der Import-Worker die Notizen eines geteilten Pakets an den Hauptthread. Sie werden weder gespeichert noch protokolliert.
 - „Lokale Änderungen behalten“ entfällt bei Lernpaketen, der Abgleich ersetzt es. Bei Anki-Dateien bleibt es.
 - **Überschreiben** (ADR 0027) bleibt der Weg für „genau wie in der Datei“ und merkt sich den Stand ebenfalls.
-- **Umgehängte Pakete:** Wurde der oberste Stapel des Pakets auf einen eigenen gelegt oder gelöscht und liegen seine Unterstapel gemeinsam unter einem anderen, folgt der Abgleich dorthin, statt einen zweiten obersten Stapel anzulegen.
+- **Umgehängte Pakete:** Wurde das Paket auf einen eigenen Stapel gelegt, folgt der Abgleich dorthin, auch wenn der alte Stapel leer daneben stehen blieb. Jeder Stapel merkt sich dafür in `import.deck`, für welchen Stapel der Datei er steht. Fehlt das, zählt, wo die Notizen des Pakets liegen, und darüber, wo seine Unterstapel gemeinsam hängen.
+- **Eigene Notizen bleiben eigene**, auch wenn sie mit einem geteilten Stapel von jemand anderem zurückkommen. Weicht der Text ab, fragt die App nach, und entfallen können sie nie. Eigene Stapel werden nie mit entfernt.
+- **Alles ausgelassen:** Dann bleibt die gemerkte Fassung stehen, die neue wird weiter gemeldet.
 
 ### Neue Fassungen melden
 
@@ -74,4 +76,7 @@ Anmerkung, Markierungen und Lernstand fasst der Abgleich nie an.
 - Der erste Abgleich nach dem Update schreibt den Stand einmal an jede Notiz des Pakets und überträgt ihn beim Sync.
 - `packageId` darf sich nie ändern. Teilen sich zwei Pakete ohne `packageId` einen obersten Stapel, gelten sie als eines.
 - Verschiebt der Autor Notizen in andere Stapel, bleiben vorhandene weiter, wo sie sind.
+- Quellen, Presets, Glossar und Verknüpfungen haben keine eigene Rückfrage. Eigene Änderungen daran bleiben still erhalten. Bei Datensätzen von vor dieser Fassung zählt einmal, was später geändert wurde.
+- Bearbeitet ein Gerät eine Notiz, während ein anderes die neue Fassung übernimmt, bleibt nach dem Sync die Bearbeitung. Die Änderung des Autors wird dann erst mit der nächsten Fassung wieder angeboten.
+- Eine neu angelegte Karte, zu der es noch Bewertungen gibt, bekommt ihren Lernstand daraus. Das betrifft Notizen, die der Server nach 90 Tagen endgültig entfernt hat. Dass sie danach wieder alle Geräte erreichen, regelt der Sync (Nachtrag in ADR 0017, PR 52).
 - Entfallene Glossareinträge, Quellen und Verknüpfungen bleiben und werden nicht gemeldet.

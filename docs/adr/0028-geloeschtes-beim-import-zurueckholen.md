@@ -27,7 +27,7 @@ Lokal Gelöschtes bleibt beim normalen Import gelöscht. Das ist richtig für ei
 
 ## Folgen
 
-- Der Server entfernt Gelöschtes nach 90 Tagen endgültig (ADR 0017). Danach gibt es nichts zurückzuholen, der Import legt die Notizen neu an. Damit sie auch andere Geräte erreichen, nimmt der Server sie seit ADR 0033 wieder an.
+- Der Server entfernt Gelöschtes nach 90 Tagen endgültig (ADR 0017). Danach gibt es nichts zurückzuholen, der Import legt die Notizen neu an. **Offen:** Der Server ignoriert Änderungen an endgültig entfernten IDs (`apps/server/src/sync/service.ts`). So neu angelegte Notizen mit gleicher ID bleiben deshalb auf dem Gerät und erreichen andere Geräte nicht. Das bestand schon vorher und braucht eine eigene Lösung im Sync.
 - Gelöschte Glossare, Glossareinträge und Quellen bleiben gelöscht. Der Bericht zählt übersprungene Glossareinträge wie bisher.
 - Beim Überschreiben kommen gelöschte Elternstapel neuer Stapel außerhalb des Ziels ebenfalls zurück, der Bericht zählt sie.
 - Der CSV-Import hat die Auswahl nicht.

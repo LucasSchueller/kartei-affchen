@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import type { Deck, KarteiStore } from '@kartei/core';
+import type { KarteiStore } from '@kartei/core';
 import { createMemoryStore } from '@kartei/core/testing';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createAuthApi } from '../account/api';

@@ -23,7 +23,6 @@ import {
   hasStaleClocks,
   stampedUpdatedAtOf,
   mergeRemote,
-  outlivesPurge,
   resetLastIfAhead,
   stampRecord,
   syncRecordId,
@@ -261,12 +260,6 @@ export function createMemorySync(host: MemorySyncHost): {
         else if (r === 'added') recompute.add((raw as ReviewLog).cardId);
       }
       for (const p of purged) {
-        const mine = host.get(p.t, p.id);
-        const own = mine && recordClocks(p.t, mine);
-        if (mine && own && outlivesPurge(mine, own, p)) {
-          enqueue(p.t, p.id, Object.keys(own));
-          continue;
-        }
         host.remove(p.t, p.id);
         clocks.delete(key(p.t, p.id));
         stamped.delete(key(p.t, p.id));
