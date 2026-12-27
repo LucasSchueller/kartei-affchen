@@ -71,8 +71,9 @@ class KarteiFilesPlugin: CAPPlugin, CAPBridgedPlugin {
             var failure: Error?
             NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &coordination) { url in
                 do {
-                    let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                    guard size <= Self.maxBytes else { throw FileError.tooLarge }
+                    // No size: a folder or something else that is not a plain file.
+                    guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                          size <= Self.maxBytes else { throw FileError.tooLarge }
                     try files.copyItem(at: url, to: target)
                 } catch { failure = error }
             }

@@ -20,6 +20,10 @@ export default function BrowserLoginReturn({ onSignedIn }: { onSignedIn: () => v
     tried.current.add(login.code);
     const result = await api.appSession(login.code, login.verifier, login.account);
     if (!result.ok) {
+      // Without an answer from the server the code still counts: opening the app again retries.
+      if (result.kind !== 'http' || result.error !== 'token_invalid') {
+        tried.current.delete(login.code);
+      }
       // A foreign code that lost against the right one is nothing to report.
       if (!isWaitingFor(login)) return;
       setMessage(

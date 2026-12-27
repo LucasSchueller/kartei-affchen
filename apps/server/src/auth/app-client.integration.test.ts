@@ -225,6 +225,7 @@ describe('account sessions of the packaged app (ADR 0028)', () => {
         await signOut.query('COMMIT');
         expect((await pending).status).toBe(410);
       } finally {
+        await signOut.query('ROLLBACK'); // no effect after the commit, frees the rows otherwise
         signOut.release();
       }
       const { rows } = await h.owner.pool.query('SELECT 1 FROM auth_session WHERE user_id = $1', [

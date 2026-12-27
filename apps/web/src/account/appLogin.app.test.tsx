@@ -43,10 +43,12 @@ it('offers the browser for Google and passkeys and signs in with what it brings 
   const onSignedIn = vi.fn();
   const redeemed: unknown[] = [];
   let status = 410;
+  let offline = false;
   const fetchFn = (path: string, init?: RequestInit): Promise<Response> => {
     if (path === '/gesund') return Promise.resolve(json(200, { accounts: true }));
     if (path === '/api/auth/me') return Promise.resolve(json(200, { user: null, server }));
     redeemed.push([path, JSON.parse(init?.body as string)]);
+    if (offline) return Promise.reject(new TypeError('network down'));
     return Promise.resolve(
       status === 200 ? json(200, { user: mira }) : json(status, { error: 'token_invalid' }),
     );
@@ -75,9 +77,19 @@ it('offers the browser for Google and passkeys and signs in with what it brings 
   expect(await screen.findByText(/aus dem Browser ist abgelaufen/)).toBeInTheDocument();
   expect(onSignedIn).not.toHaveBeenCalled();
 
+  // The right code without a connection: tapping "App öffnen" again retries, a double delivery not.
+  offline = true;
+  native.onUrl(RETURN);
+  await waitFor(() => expect(redeemed).toHaveLength(2));
+  await waitFor(() =>
+    expect(screen.queryByText(/aus dem Browser ist abgelaufen/)).not.toBeInTheDocument(),
+  );
+  offline = false;
   status = 200;
   native.onUrl(RETURN); // the same sign-in goes on
+  native.onUrl(RETURN);
   await waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce());
+  expect(redeemed).toHaveLength(3);
   expect(redeemed.at(-1)).toMatchObject(['/api/auth/app/session', { code: 'abc' }]);
   expect(screen.queryByText(/aus dem Browser ist abgelaufen/)).not.toBeInTheDocument();
   expect(await screen.findByText('Angemeldet als Mira')).toBeInTheDocument();
