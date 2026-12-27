@@ -16,7 +16,7 @@ Stand: 2026-12-27 · Live ist `v0.4.0` (farbige Markierungen, verspielte Oberfl�
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).
-2. Lucas: Nachrichten 012, 013 und 014 an den Server-Koordinator weitergeben (Proxy für tus/Medien, Google-Secrets, Migration).
+2. Lucas: OAuth-Client für Google anlegen und ID und Secret direkt an den Server-Koordinator geben (013).
 3. Manuelle Tests M7 (zwei Geräte, Flugmodus) und M8 (Passkeys, Google, Planung, Prüfungen).
 4. Offene M8-Fragen in `offene-fragen.md` beantworten lassen.
 5. Kleinere Reste: Fokus im GentleEnd-Dialog, `exams.discarded` im Web-Bericht anzeigen.
@@ -36,10 +36,10 @@ Stand: 2026-12-27 · Live ist `v0.4.0` (farbige Markierungen, verspielte Oberfl�
 * Cloud-Sitzung kann nicht direkt nach `main` pushen und keine Tags setzen (Proxy 403). Releases laufen über Freigabe durch Lucas (`docs/arbeitsweise.md`, Abschnitt 4).
 
 ## Wartet auf Server
-* Nachricht 015 (Ordner für Beispielstapel, `EXAMPLES_DIR`): von Lucas mit der Stapeldatei weiterzugeben.
-* Nachrichten 012 (Sync/Medien), 013 (Google-Secrets, Redirect-URI) und 014 (Release v0.2.0): von Lucas weiterzugeben.
+* 012, 014 und 015 sind erledigt (016). Von 013 fehlt der OAuth-Client für Google.
 * Wiederherstellungstest der Sicherung (offen).
 * Sicherung außer Haus (restic): zurückgestellt.
+* Nachricht 017 (Konnektor für Claude, Proxy-Pfade und Migration `0005_konnektor`): von Lucas weiterzugeben. Vor dem nächsten Release braucht es die Rückmeldung und den Absatz zu Claude in der Datenschutzerklärung.
 
 ## Offene Fragen
 * Lucas: F1-Inventur lokal ausführen und Ausgabe schicken; Sicherung außer Haus vor M7 (Vorschlag nein); Tag `Anki-Import::Prüfen` für unbekannte Typen; Zeitpunkt Apple-Entwicklerkonto (spätestens M9).

@@ -11,6 +11,8 @@ export interface AuthRoutesOptions {
   registrationMode: 'invite' | 'open';
   /** True if a mail provider is configured (`SMTP_URL`). */
   mail: boolean;
+  /** True if the connector for Claude is on (`CONNECTOR_ENABLED`); the app then offers it. */
+  connector?: boolean;
 }
 
 /** What the web app may learn before signing in (`GET /api/auth/meta`, ADR 0020 section 1). */
@@ -20,6 +22,7 @@ function serverInfo(auth: AuthService, options: AuthRoutesOptions) {
     mail: options.mail,
     google: auth.googleEnabled,
     passkeys: true,
+    connector: options.connector ?? false,
   };
 }
 

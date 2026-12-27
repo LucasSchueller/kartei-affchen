@@ -13,6 +13,7 @@ import {
   type CeremonyResult,
 } from './passkeys';
 import { useAccountContext } from './useAccount';
+import { hasConnectRequest } from '../connector/pending';
 
 /** Sign-in form under the settings. Never a gate: learning works without an account. */
 export function SignInPage() {
@@ -27,6 +28,8 @@ export function SignInPage() {
   const [returned] = useState(() => takeOAuthError(window.location, window.history));
   const [conditional, setConditional] = useState(false);
   const live = useRef(true);
+  // Claude sent the person here to connect: go on with that instead of the settings.
+  const next = hasConnectRequest() ? '/verbinden' : '/einstellungen';
 
   const signedOut = state.status === 'signedOut';
   const server = state.status === 'signedOut' ? state.server : null;
@@ -44,7 +47,7 @@ export function SignInPage() {
     if (!live.current) return;
     if (result.ok) {
       adopt(result.data);
-      void navigate({ to: '/einstellungen' });
+      void navigate({ to: next });
     } else if (result.reason === 'server') {
       setMessage(failureText(t, result.failure));
     } else if (result.reason === 'browser' || result.reason === 'unsupported') {
@@ -81,7 +84,7 @@ export function SignInPage() {
   const withGoogle = async () => {
     setBusy(true);
     setMessage(null);
-    const result = await api.googleStart({ mode: 'signIn', returnTo: '/einstellungen' });
+    const result = await api.googleStart({ mode: 'signIn', returnTo: next });
     if (result.ok) {
       navigateTo(result.data.url);
       return;
@@ -118,7 +121,7 @@ export function SignInPage() {
     setBusy(false);
     if (result.ok) {
       adopt(result.data.user);
-      void navigate({ to: '/einstellungen' });
+      void navigate({ to: next });
     } else {
       setMessage(failureText(t, result));
     }

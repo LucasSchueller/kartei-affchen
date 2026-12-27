@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ### Features
 
+- Konnektor für Claude: Claude schlägt Karten vor, die du in der App annimmst oder ablehnst, und liest auf Wunsch Karten und Lernstand. Einrichten unter Einstellungen, „Claude“ (ADR 0029, `docs/konnektor.md`). Migration `0005_konnektor`, neue Variable `CONNECTOR_ENABLED`.
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
 
 ## 0.4.0 · 2026-12-27

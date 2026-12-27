@@ -18,6 +18,7 @@ import { requestPersistenceOnce } from '../offline/persist';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
 import { loadStudyContext, deckCounts } from '@kartei/session';
+import { ProposalsHint } from '../connector/ProposalsHint';
 import { useExamples } from '../data/examples';
 import { BackupReminder } from '../data/BackupReminder';
 import { TodayPlan } from '../planning/TodayPlan';
@@ -153,6 +154,7 @@ export function DecksPage() {
     <section className="flex flex-col gap-8">
       <Greeting due={counts.status === 'ready' ? todayText(t, today) : null} minute={minute} />
       <BackupReminder />
+      <ProposalsHint />
       <TodayPlan />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xl font-semibold">{t('deck.title')}</h3>

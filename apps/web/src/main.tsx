@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import type { KarteiError } from '@kartei/core';
 import { AccountProvider } from './account/AccountProvider';
+import { captureConnectRequest } from './connector/pending';
 import { App } from './App';
 import { ErrorBoundary } from './errors/ErrorBoundary';
 import { installGlobalHandlers } from './errors/globalHandlers';
@@ -25,6 +26,8 @@ initReading();
 initMotion();
 ignoreSkippedTransitions();
 installGlobalHandlers();
+// Before the router reads the address: it would rewrite values such as a purely numeric `state`.
+captureConnectRequest(window.location, window.history);
 const router = createAppRouter();
 
 function Root({ i18n }: { i18n: Awaited<ReturnType<typeof initI18n>> }) {

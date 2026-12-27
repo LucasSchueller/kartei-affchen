@@ -60,7 +60,13 @@ describe('/api/auth routes on Postgres', () => {
     expect(res.status).toBe(200);
     expect(res.json).toEqual({
       user: null,
-      server: { registrationMode: 'open', mail: false, google: false, passkeys: true },
+      server: {
+        registrationMode: 'open',
+        mail: false,
+        google: false,
+        passkeys: true,
+        connector: false,
+      },
     });
     expect((await h.call('GET', '/gesund')).json['accounts']).toBe(true);
   });

@@ -43,6 +43,10 @@ import { InvitationPage } from './account/InvitationPage';
 import { ResetPasswordPage } from './account/ResetPasswordPage';
 import { guarded } from './account/guard';
 import { SignInPage } from './account/SignInPage';
+import { ClaudeSettingsPage } from './connector/ClaudeSettingsPage';
+import { ConnectPage } from './connector/ConnectPage';
+import { ProposalPage } from './connector/ProposalPage';
+import { ProposalsPage } from './connector/ProposalsPage';
 import { AccountSettings } from './account/AccountSettings';
 import { AdminPage } from './admin/AdminPage';
 import { LegalPage } from './legal/LegalPage';
@@ -68,9 +72,10 @@ const bounded = {
 };
 
 /** Pages that belong to an area but do not live below its path; the tab bar marks the area. */
-const DECK_PAGES = /^\/(karten|notes|glossar|quellen|verknuepfungen|sammlung)(\/|$)/;
+const DECK_PAGES = /^\/(karten|notes|glossar|quellen|verknuepfungen|vorschlaege|sammlung)(\/|$)/;
 const PLANNING_PAGES = /^\/(pruefungen|probeklausur)(\/|$)/;
-const SETTINGS_PAGES = /^\/(presets|daten|konto|admin|fehlerbericht|impressum|datenschutz)(\/|$)/;
+const SETTINGS_PAGES =
+  /^\/(presets|daten|konto|admin|verbinden|fehlerbericht|impressum|datenschutz)(\/|$)/;
 
 /** Floating navigation to the areas that exist; the active one is marked with aria-current. */
 function RootLayout() {
@@ -199,6 +204,30 @@ const settingsPages = [
     getParentRoute: () => rootRoute,
     path: '/einstellungen/verknuepfungsarten',
     component: withBoundary('settings', LinkKindsPage),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/einstellungen/claude',
+    component: withBoundary('connector', guarded(ClaudeSettingsPage)),
+  }),
+] as const;
+
+// Connector for Claude (ADR 0029). `/verbinden` is the OAuth authorization endpoint.
+const connectorRoutes = [
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/verbinden',
+    component: withBoundary('connector', guarded(ConnectPage)),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/vorschlaege',
+    component: withBoundary('connector', guarded(ProposalsPage)),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/vorschlaege/$proposalId',
+    component: withBoundary('connector', guarded(ProposalPage)),
   }),
 ] as const;
 
@@ -340,6 +369,7 @@ const routeTree = rootRoute.addChildren([
   studyRoute,
   settingsRoute,
   ...settingsPages,
+  ...connectorRoutes,
   statsRoute,
   rewardsRoute,
   dataRoute,
