@@ -446,7 +446,9 @@ export function BrowserPage() {
                       )}
                     </span>
                     {isMarked(card) && (
-                      <MarkNote cardId={card.id} note={markNoteOf(card)} showText />
+                      <div className="relative z-1 self-start">
+                        <MarkNote cardId={card.id} note={markNoteOf(card)} showText />
+                      </div>
                     )}
                   </div>
                   <MarkButton

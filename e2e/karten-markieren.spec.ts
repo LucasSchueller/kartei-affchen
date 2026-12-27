@@ -32,6 +32,13 @@ test('mark a card while studying, find it again and study only marked cards', as
   await expect(page.getByTestId('browser-count')).toHaveText('1 Karte');
   await expect(page.getByTestId('browser-list')).toContainText('Frage A');
   await expect(page.getByTestId('mark-note')).toHaveText('Stimmt das noch?');
+  // The whole row opens the card, but its note still has to be reachable on its own.
+  await page.getByRole('button', { name: 'Notiz bearbeiten' }).click();
+  await expect(page.getByLabel('Frage oder Fehler zu dieser Karte')).toHaveValue(
+    'Stimmt das noch?',
+  );
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await expect(page).toHaveURL(/\/karten\?q=/);
 
   await page.goto(`/decks/${deckId}`);
   await page.getByRole('button', { name: 'Teilen' }).click();
