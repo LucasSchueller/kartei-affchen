@@ -253,6 +253,13 @@ export function clozeNumbers(source: string): number[] {
   return [...set].sort((a, b) => a - b);
 }
 
+/** Hints of all clozes in source order. */
+export function clozeHints(source: string): string[] {
+  return scanClozes(source).flatMap((s) =>
+    typeof s !== 'string' && s.hint !== undefined && s.hint.trim() !== '' ? [s.hint.trim()] : [],
+  );
+}
+
 /**
  * Plain-text form for summaries and export: hidden clozes become `[hint]` or
  * `[…]`, everything else keeps its text (Markdown is not interpreted).

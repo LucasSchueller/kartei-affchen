@@ -376,6 +376,30 @@ describe('tokens', () => {
     expect(mails[0]).toEqual({ to: 'alice@example.org', subject: 'Claude verbunden' });
   });
 
+  it('ends the connection when a displaced token turns up, so a copy cannot take over', async () => {
+    const first = await connect(alice.cookie);
+    const real = await refresh(first.refresh);
+    const copy = await refresh(first.refresh);
+    expect(copy.status).toBe(200);
+    expect((await refresh(real.json['refresh_token'] as string)).json).toEqual({
+      error: 'invalid_grant',
+    });
+    expect((await rawMcp(copy.json['access_token'] as string)).status).toBe(401);
+    expect((await refresh(copy.json['refresh_token'] as string)).status).toBe(400);
+  });
+
+  it('answers simultaneous renewals with the old and the new token without a deadlock', async () => {
+    for (let i = 0; i < 15; i++) {
+      const first = await connect(alice.cookie);
+      const second = await refresh(first.refresh);
+      const res = await Promise.all([
+        refresh(first.refresh),
+        refresh(second.json['refresh_token'] as string),
+      ]);
+      for (const r of res) expect([200, 400]).toContain(r.status);
+    }
+  });
+
   it('changes the refresh token on every use, forgives a lost answer, punishes a copy', async () => {
     const first = await connect(alice.cookie);
     const second = await refresh(first.refresh);
@@ -386,7 +410,6 @@ describe('tokens', () => {
     expect(again.status).toBe(200);
     // Only one pair lives on, otherwise a copy could be used unnoticed next to the real one.
     expect((await rawMcp(second.json['access_token'] as string)).status).toBe(401);
-    expect((await refresh(second.json['refresh_token'] as string)).status).toBe(400);
     expect((await rawMcp(again.json['access_token'] as string)).status).toBe(200);
     h.clock.offsetMs = (REFRESH_GRACE_SECONDS + 1) * 1000;
     expect((await refresh(first.refresh)).json).toEqual({ error: 'invalid_grant' });

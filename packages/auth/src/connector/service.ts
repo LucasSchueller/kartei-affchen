@@ -265,12 +265,18 @@ export function createConnectorService(o: {
     return db.transaction(async (tx): Promise<TokenResult> => {
       const tokens = schema.authConnectorToken;
       const grants = schema.authConnectorGrant;
-      const [row] = await tx
-        .select({ token: tokens, grant: grants })
-        .from(tokens)
-        .innerJoin(grants, eq(grants.id, tokens.grantId))
-        .where(and(eq(tokens.tokenHash, sha256(token)), eq(tokens.kind, 'refresh')))
+      const presented = and(eq(tokens.tokenHash, sha256(token)), eq(tokens.kind, 'refresh'));
+      const [found] = await tx.select({ grantId: tokens.grantId }).from(tokens).where(presented);
+      if (!found) return { ok: false, error: 'invalid_grant' };
+      // Always the connection first: requests with different tokens of it queue up here instead
+      // of blocking each other. The token is read afterwards, its state may have changed.
+      const [grant] = await tx
+        .select()
+        .from(grants)
+        .where(eq(grants.id, found.grantId))
         .for('update');
+      const [current] = await tx.select().from(tokens).where(presented);
+      const row = grant && current ? { grant, token: current } : undefined;
       const t = now().getTime();
       if (!row || row.grant.clientId !== client.id || row.token.expiresAt.getTime() <= t) {
         return { ok: false, error: 'invalid_grant' };
@@ -288,11 +294,18 @@ export function createConnectorService(o: {
           .set({ replacedAt: now() })
           .where(eq(tokens.tokenHash, row.token.tokenHash));
       } else {
-        // The first answer got lost, or someone else has it: only the newest pair stays valid, so
-        // a copied token can never live on next to the real one.
+        // The first answer got lost, or someone else has it: only the newest pair stays valid.
+        // Displaced refresh tokens are kept as replaced long ago. If one still turns up, two
+        // parties hold tokens, and its use ends the connection for both.
+        const others = and(
+          eq(tokens.grantId, row.grant.id),
+          ne(tokens.tokenHash, row.token.tokenHash),
+        );
+        await tx.delete(tokens).where(and(others, eq(tokens.kind, 'access')));
         await tx
-          .delete(tokens)
-          .where(and(eq(tokens.grantId, row.grant.id), ne(tokens.tokenHash, row.token.tokenHash)));
+          .update(tokens)
+          .set({ replacedAt: new Date(0) })
+          .where(and(others, eq(tokens.kind, 'refresh')));
       }
       await tx
         .delete(tokens)

@@ -1,4 +1,4 @@
-import { clozeNumbers, clozeToPlain, stripHighlights } from '@kartei/content';
+import { clozeHints, clozeNumbers, clozeToPlain, stripHighlights } from '@kartei/content';
 import type { CardSpec, CardTypeDefinition, FieldIssue } from '../types.js';
 import { clozeFieldsSchema, type ClozeFields } from './schema.js';
 
@@ -33,6 +33,10 @@ export const clozeType: CardTypeDefinition<ClozeFields> = {
     const known = generate(fields).some((s) => s.key === card.key);
     const active = m && known ? [Number(m[1])] : ('all' as const);
     return { front: fields.text, back: fields.text, cloze: { active } };
+  },
+  hidden: (fields) => {
+    const hints = clozeHints(fields.text);
+    return hints.length > 0 ? [{ labelKey: 'cardTypes.cloze.hints', text: hints.join(', ') }] : [];
   },
   validate: (fields) => {
     const issues: FieldIssue[] = [];

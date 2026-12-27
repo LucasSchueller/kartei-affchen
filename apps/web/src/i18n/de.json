@@ -382,6 +382,7 @@
         "single": "Alle Lücken in einer Karte"
       },
       "allCard": "Alle Lücken",
+      "hints": "Hinweise",
       "review": {
         "hiddenGap": "Verdeckte Lücke, antippen zum Aufdecken"
       },
