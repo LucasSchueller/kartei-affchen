@@ -237,7 +237,10 @@ export function DecksPage() {
                 <button
                   type="button"
                   aria-label={t('deck.archive.restoreNamed', { name: deck.name })}
-                  onClick={() => void run(() => store.decks.update(deck.id, { archived: false }))}
+                  onClick={() => {
+                    void run(() => store.decks.update(deck.id, { archived: false }));
+                    if (deck.parentId) setDeckCollapsed(deck.parentId, false);
+                  }}
                   className="ka-btn ka-btn--secondary ka-btn--compact"
                 >
                   {t('deck.archive.restore')}
