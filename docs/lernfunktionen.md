@@ -75,7 +75,7 @@ Konzept 4.1 und 4.8.
 Unter `/probeklausur` (Einstieg auf der Prüfungsseite, mit `?pruefung=<id>` vorbelegt). Logik in `packages/session/src/mockExam.ts`, Oberfläche in `apps/web/src/exams/`.
 
 * **Umfang:** ein Stapel mit Unterstapeln oder eine Prüfung. Archivierte Stapel und ausgesetzte Karten bleiben draußen, zurückgestellte gehören dazu.
-* **Fragenarten:** Kartentypen mit `grade` und eigener Eingabe (`mockKinds.ts`). Vorausgewählt sind Single/Multiple Choice und Freitext, Reihenfolge und Zuordnen sind zuwählbar. Die Lernansichten werden nicht benutzt, weil sie Lösungen zeigen.
+* **Fragenarten:** Kartentypen mit `grade` und eigener Eingabe (`mockKinds.ts`). Vorausgewählt sind Single/Multiple Choice und Freitext, Reihenfolge und Zuordnen sind zuwählbar. Die Lernansichten werden nicht benutzt, weil sie Lösungen zeigen. Zuordnen teilt sich mit der Lernansicht nur die Auswahl (`MatchPicker`), die nie sagt, ob ein Paar stimmt.
 * **Durchführung:** Vor und zurück, keine Auflösung. Die Restzeit läuft nach der Uhr und gibt bei Ablauf selbst ab. Verlassen fragt nach. Ein Neuladen verwirft die laufende Klausur, sie wird nicht gespeichert.
 * **Auswertung:** `grade` bewertet, Freitext schätzt der Mensch neben der Musterlösung ein. Unbeantwortete Fragen gelten im Ergebnis als nicht richtig.
 * **Protokolle:** geschrieben erst mit der Auswertung (bei Freitext nach der Selbsteinschätzung), Modus `exam`, richtig = 3, falsch = 1, je Karte einmal. Unbeantwortete Fragen werden nicht protokolliert. „Zählt für die Planung“ (Standard aus) rechnet wie eine Sitzung, sonst `countedForFsrs: false` und unveränderter Zustand. Getippter Text wird nie gespeichert. Die Log-IDs stehen beim Start fest, „Erneut speichern“ erzeugt keine Dubletten.

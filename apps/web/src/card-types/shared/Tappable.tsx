@@ -23,7 +23,8 @@ export function Tappable({ onTap, disabled, children, ...rest }: TappableProps) 
       tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled || undefined}
       onClick={(e) => {
-        if (!disabled && own(e)) onTap(false);
+        // Screen readers activate with a click that has no pointer behind it (detail 0).
+        if (!disabled && own(e)) onTap(e.detail === 0);
       }}
       onKeyDown={(e) => {
         if (disabled || !own(e) || (e.key !== 'Enter' && e.key !== ' ')) return;
