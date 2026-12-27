@@ -183,7 +183,7 @@ Der Kartenzustand wird **nicht** aus Ankis Karten übernommen, sondern wie über
 - **Gefilterte Stapel** werden nicht angelegt. Ihre Karten gehen in den Ursprungsstapel (`originalDeckId`).
 - **Kartenreihenfolge** (`position`, feste Reihenfolge, Szenario 1): nach Anki-Notiz-ID (Anlagezeit), dann `ord`.
 - **Aussetzen:** `queue = -1` wird `suspended: true`. Zurückgestellt (`-2`, `-3`) wird nicht übernommen, das gilt in Anki ohnehin nur bis zum nächsten Tag.
-- **Flaggen** 1..7 werden `flags: ['anki:red' | 'anki:orange' | 'anki:green' | 'anki:blue' | 'anki:pink' | 'anki:turquoise' | 'anki:purple']`. Die Oberfläche nutzt `flags` noch nicht, die Information bleibt erhalten.
+- **Flaggen** 1..7 werden `flags: ['anki:red' | 'anki:orange' | 'anki:green' | 'anki:blue' | 'anki:pink' | 'anki:turquoise' | 'anki:purple']`. Die Oberfläche zeigt sie als Markierung (ADR 0030).
 - **Presets:** Ohne Zusatzpaket bekommen importierte Stapel kein eigenes Preset (Vererbung vom Standard). Das optionale Paket F13 liest Ankis Stapel-Optionen (neu/Tag, Wiederholungen/Tag, Behaltensquote auf 0,7..0,97 begrenzt, Lernschritte) und legt je benutztem Anki-Preset ein Preset „Anki: <Name>“ an, dazu die Tagesgrenze (`rollover`) als Vorschlag im Dialog. Die Protokoll-Snapshots nutzen dann diese Werte.
 
 ### 9 · Idempotenz und erneuter Import

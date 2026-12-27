@@ -1,4 +1,4 @@
-import { LEECH_LAPSES, REVIEW_NEEDED_FLAG, type Card, type Note } from '@kartei/core';
+import { LEECH_LAPSES, MARKED_FLAG, REVIEW_NEEDED_FLAG, type Card, type Note } from '@kartei/core';
 import { initialSchedule } from '@kartei/scheduler';
 import { describe, expect, it } from 'vitest';
 import { matchCard, parseQuery, searchText, type SearchContext } from './index.js';
@@ -134,6 +134,10 @@ describe('filters', () => {
     expect(matches('ist:problemkarte', lapses(LEECH_LAPSES - 1))).toBe(false);
     expect(matches('ist:prüfen', card({ flags: [REVIEW_NEEDED_FLAG] }))).toBe(true);
     expect(matches('ist:prüfen')).toBe(false);
+    expect(matches('ist:markiert', card({ flags: [MARKED_FLAG] }))).toBe(true);
+    expect(matches('ist:markiert', card({ flags: ['anki:green'] }))).toBe(true);
+    expect(matches('ist:markiert', card({ flags: [REVIEW_NEEDED_FLAG] }))).toBe(false);
+    expect(matches('ist:prüfen', card({ flags: [MARKED_FLAG] }))).toBe(false);
   });
 });
 

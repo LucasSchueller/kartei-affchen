@@ -1,70 +1,68 @@
-// Generates the placeholder PNG icons (flat monkey face, own artwork) without dependencies.
-// Usage: node scripts/make-icons.mjs
-import { deflateSync } from 'node:zlib';
-import { writeFileSync } from 'node:fs';
+// Generates every picture of the app outside the app itself from the monkey in @kartei/ui:
+// favicon, home screen icons and the link preview. The drawing lives only in
+// packages/ui/src/aeffchenArt.ts, so never edit the files in public/ by hand.
+// Usage: pnpm --filter @kartei/ui build && node scripts/make-icons.mjs
+// Needs the Chromium of Playwright (or PLAYWRIGHT_CHROMIUM_PATH).
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
+import { colors, MONKEY_HEAD } from '@kartei/ui';
 
-const crcTable = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-const crc = (buf) => {
-  let c = 0xffffffff;
-  for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-};
-const chunk = (type, data) => {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length);
-  const body = Buffer.concat([Buffer.from(type), data]);
-  const sum = Buffer.alloc(4);
-  sum.writeUInt32BE(crc(body));
-  return Buffer.concat([len, body, sum]);
-};
+const file = (path) => new URL(`../${path}`, import.meta.url);
+const sky = [colors.light['track.current'], colors.light['bg.top']];
 
-// Shapes on a 512 grid, drawn back to front (same artwork as public/favicon.svg).
-const BG = [0xb4, 0x53, 0x09];
-const shapes = [
-  ['c', 110, 250, 56, [0x78, 0x35, 0x0f]],
-  ['c', 402, 250, 56, [0x78, 0x35, 0x0f]],
-  ['c', 256, 270, 150, [0x92, 0x40, 0x0e]],
-  ['e', 256, 320, 96, 76, [0xfd, 0xe6, 0x8a]],
-  ['c', 210, 240, 20, [0xff, 0xfb, 0xeb]],
-  ['c', 302, 240, 20, [0xff, 0xfb, 0xeb]],
-  ['c', 210, 244, 9, [0x45, 0x1a, 0x03]],
-  ['c', 302, 244, 9, [0x45, 0x1a, 0x03]],
-];
+// The head alone: with body and cloud the face would be unreadable in a browser tab.
+const { art, x, y, width, height } = MONKEY_HEAD;
 
-function png(size) {
-  const stride = size * 3 + 1;
-  const raw = Buffer.alloc(size * stride);
-  const scale = 512 / size;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const px = (x + 0.5) * scale;
-      const py = (y + 0.5) * scale;
-      let colour = BG;
-      for (const s of shapes) {
-        if (s[0] === 'c') {
-          if ((px - s[1]) ** 2 + (py - s[2]) ** 2 <= s[3] ** 2) colour = s[4];
-        } else if (((px - s[1]) / s[3]) ** 2 + ((py - s[2]) / s[4]) ** 2 <= 1) colour = s[5];
-      }
-      raw.set(colour, y * stride + 1 + x * 3);
-    }
-  }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 2;
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
+/** Head centred on a 512 square, `head` units wide. `radius` null leaves out the background. */
+function icon(head, radius) {
+  const scale = Number((head / width).toFixed(4));
+  const background =
+    radius === null
+      ? ''
+      : `<linearGradient id="sky" x2="0" y2="1"><stop stop-color="${sky[0]}"/>` +
+        `<stop offset="1" stop-color="${sky[1]}"/></linearGradient>` +
+        `<rect width="512" height="512" rx="${radius}" fill="url(#sky)"/>`;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${background}` +
+    `<g transform="translate(256 256) scale(${scale}) translate(${-(x + width / 2)} ${-(y + height / 2)})">` +
+    `${art}</g></svg>`
+  );
 }
 
-for (const size of [192, 512]) {
-  writeFileSync(new URL(`../public/icon-${size}.png`, import.meta.url), png(size));
+const rounded = icon(400, 112);
+const font = readFileSync(
+  file('node_modules/@fontsource-variable/lexend/files/lexend-latin-wght-normal.woff2'),
+).toString('base64');
+const preview = `<style>
+  @font-face { font-family: Lexend; font-weight: 100 900; src: url(data:font/woff2;base64,${font}); }
+  body { display: flex; align-items: center; gap: 64px; padding: 0 88px; box-sizing: border-box;
+    font-family: Lexend; color: ${colors.light.text}; background: ${colors.light['bg.gradient']}; }
+  svg { width: 300px; height: 300px; flex: none; }
+  h1 { margin: 0 0 20px; font-size: 80px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
+  p { margin: 0; font-size: 36px; }
+</style>${rounded}<div><h1>Kartei-Äffchen</h1><p>Karteikarten lernen, auch ohne Netz.</p></div>`;
+
+const executablePath = process.env['PLAYWRIGHT_CHROMIUM_PATH'];
+const browser = await chromium.launch(executablePath ? { executablePath } : {});
+const page = await browser.newPage();
+
+async function shoot(name, w, h, body) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.setContent(
+    `<!doctype html><meta charset="utf-8"><style>body { margin: 0; width: ${w}px; height: ${h}px; }
+     svg { display: block; width: 100%; height: 100%; }</style>${body}`,
+  );
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: fileURLToPath(file(`public/${name}`)), omitBackground: true });
 }
+
+// A tab is tiny, so the favicon is the head without a background and fills the square.
+writeFileSync(file('public/favicon.svg'), `${icon(504, null)}\n`);
+await shoot('aeffchen-192.png', 192, 192, rounded);
+await shoot('aeffchen-512.png', 512, 512, rounded);
+// Android cuts its own shape and keeps only the middle circle (80 %), iOS rounds the corners.
+await shoot('aeffchen-randlos-512.png', 512, 512, icon(330, 0));
+await shoot('apple-touch-icon.png', 180, 180, icon(400, 0));
+await shoot('vorschau.png', 1200, 630, preview);
+await browser.close();

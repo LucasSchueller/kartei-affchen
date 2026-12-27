@@ -37,13 +37,14 @@ Die Reihenfolge der Einträge im ZIP ist nicht festgelegt. Leser finden die Eint
 
 ## Export der App
 
-`exportLernpaket(store, { kind, deckIds, includeProgress, createdBy })` in `packages/format/src/export.ts` liefert die Datei als Folge von ZIP-Stücken (`AsyncGenerator<Uint8Array>`). Notizen und Protokolle werden seitenweise gelesen (höchstens 5.000 je Abruf) und sofort geschrieben, die App hält nie alle auf einmal. JSON wird mit `deflate` gepackt, Medien werden unverändert durchgereicht. MIME `application/vnd.kartei-affchen.lernpaket+zip` (`LERNPAKET_MIME`).
+`exportLernpaket(store, { kind, deckIds, includeProgress, includeMarkNotes, createdBy })` in `packages/format/src/export.ts` liefert die Datei als Folge von ZIP-Stücken (`AsyncGenerator<Uint8Array>`). Notizen und Protokolle werden seitenweise gelesen (höchstens 5.000 je Abruf) und sofort geschrieben, die App hält nie alle auf einmal. JSON wird mit `deflate` gepackt, Medien werden unverändert durchgereicht. MIME `application/vnd.kartei-affchen.lernpaket+zip` (`LERNPAKET_MIME`).
 
 | | Teilen (`share`) | Sicherung (`backup`) |
 | --- | --- | --- |
 | Stapel | gewählte Stapel mit allen Unterstapeln, sonst alle lebenden. Ein gewählter Unterstapel wird im Paket zur Wurzel (`parentId: null`). | alle lebenden, archivierte eingeschlossen |
 | Notizen | lebende Notizen dieser Stapel | alle lebenden Notizen |
 | Karten und Protokolle | nur mit `includeProgress`: lebende Karten und deren Protokolle | immer: alle Karten lebender Notizen einschließlich weich gelöschter, alle Protokolle dieser Karten (alle Arten, `undo` eingeschlossen) |
+| Notizen zu markierten Karten | nur mit `includeMarkNotes`, als `feedback` in `content.json` (`noteId`, `cardId`, `cardKey`, `text`), nie in `progress/cards.jsonl` | an der Karte (`markNote`) |
 | Einstellungen | wirksam wie beim Absender, siehe unten | wörtlich wie gespeichert |
 | Presets | die von den Stapeln genutzten, geerbte und das Standard-Preset eingeschlossen | alle lebenden |
 | Glossar | bei gewählten Stapeln nur die Einträge, die deren Karten zeigen, und deren Glossare, bei allen Stapeln vollständig | vollständig |
@@ -84,10 +85,10 @@ Umsetzung ins Bundle: Stapel werden Eltern vor Kindern sortiert, `position` fehl
 
 ## Wiederherstellen und Teilen in der App
 
-Beide Wege laufen auf der Seite „Daten“ (`/daten`) und benutzen denselben Import-Kern (`applyImport`). Bei jedem Import gilt: Nichts Lokales wird gelöscht, Protokolle werden vereinigt, Kartenstände werden aus den Protokollen neu berechnet.
+Beide Wege laufen auf der Seite „Daten“ (`/daten`) und benutzen denselben Import-Kern (`applyImport`). Bei jedem Import gilt: Nichts Lokales wird gelöscht, Protokolle werden vereinigt, Kartenstände werden aus den Protokollen neu berechnet. Was lokal gelöscht wurde, bleibt gelöscht, außer der Dialog soll es zurückholen (ADR 0032).
 
 * **Wiederherstellen** nimmt nur Dateien mit `kind: "backup"`. Andere lehnt die App ab („Diese Datei ist keine Sicherung“). Die Regel ist `ifNewer`: Eine Notiz der Datei ersetzt die lokale nur, wenn sie neuer ist. Weich gelöschte Karten kommen mit ihrem Lernstand zurück. `settings` werden nur in eine leere Datenbank oder nach Zustimmung übernommen. In eine nicht leere Datenbank bietet die App zuerst „Vorher sichern“ an.
-* **Teilen-Regel „Datei gewinnt, abschaltbar“:** Ein geteiltes `.lernpaket` (`kind: "share"`) gilt als verbesserte Fassung. Standard ist deshalb `always`: Die Datei überschreibt gleiche Notizen, gefunden über `externalId` oder `id`. Die Option „Lokale Änderungen behalten“ in der Importansicht schaltet das ab, dann gilt `ifNewer`. Die eigene Anmerkung (`annotation`) einer Notiz überschreibt der Import nie. Bei Anki-Dateien ist die Option dagegen standardmäßig an (`ifSourceChanged`), siehe `docs/anki-import.md`.
+* **Teilen-Regel „Datei gewinnt, abschaltbar“:** Ein geteiltes `.lernpaket` (`kind: "share"`) gilt als verbesserte Fassung. Standard ist deshalb `always`: Die Datei überschreibt gleiche Notizen, gefunden über `externalId` oder `id`. Die Option „Lokale Änderungen behalten“ in der Importansicht schaltet das ab, dann gilt `ifNewer`. Die eigene Anmerkung (`annotation`) einer Notiz und die Notiz zur Markierung (`markNote`) einer Karte überschreibt der Import nie. `feedback` liest er nicht ein (ADR 0030). Bei Anki-Dateien ist die Option dagegen standardmäßig an (`ifSourceChanged`), siehe `docs/anki-import.md`.
 * **Sicherungserinnerung:** Die Einstellung `backupReminderDays` (ganze Zahl 0 bis 365, Standard 3, 0 = aus) steuert den Hinweis auf der Startseite. Er erscheint, wenn es Bewertungen gibt, die noch in keiner Sicherung stehen, und die letzte Sicherung (oder bei noch keiner die älteste ungesicherte Bewertung) mindestens so viele Tage zurückliegt. Bearbeitungen von Notizen zählen nicht. Der Wert steht in den Einstellungen der Seite „Daten“ und in der Sicherung selbst (`settings`). Das Datum der letzten Sicherung (`lastBackupAt`) bleibt gerätelokal und steht nicht in der Datei.
 * **Dateiname der Sicherung:** `kartei-affchen-sicherung-JJJJ-MM-TT.lernpaket`.
 

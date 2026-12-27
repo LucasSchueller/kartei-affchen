@@ -51,7 +51,7 @@ Die App übernimmt jede einzelne Bewertung aus dem Anki-Verlauf. Den Kartenstand
 
 * **Ausgesetzt** in Anki bleibt ausgesetzt.
 * **Zurückgestellt** wird nicht übernommen. In Anki gilt das nur bis zum nächsten Tag.
-* **Flaggen** bleiben als Information an der Karte erhalten. Die Oberfläche zeigt sie noch nicht.
+* **Fähnchen** gelten als Markierung der Karte, egal in welcher Farbe (ADR 0030). Das Anki-Tag `marked` bleibt ein Tag.
 
 ### Gefilterte Stapel
 
@@ -103,7 +103,7 @@ Du kannst dieselbe Datei beliebig oft importieren. Es entstehen keine Doppelten.
 * Kann eine neue App-Version mehr aus der Datei übernehmen (zum Beispiel Farben), aktualisiert sie vorhandene Notizen, die du nicht bearbeitet hast.
 * Hast du eine Notiz nur in Anki geändert, übernimmt die App die Änderung.
 * Hast du sie in Anki und in der App geändert, bleibt die App-Fassung. Der Bericht zählt einen Konflikt.
-* Lokal gelöschte Notizen bleiben gelöscht.
+* Lokal gelöschte Notizen bleiben gelöscht, außer du holst sie im Dialog zurück (`austausch.md`, „Früher Gelöschtes beim Import“).
 * Stapel behalten ihren Namen und ihre Reihenfolge, auch wenn du sie umsortiert hast.
 * Schaltest du „Lokale Änderungen behalten“ aus, gewinnt die Datei bei jeder Notiz. Deine eigenen Anmerkungen an einer Notiz überschreibt das nie.
 

@@ -1,4 +1,5 @@
 import { builtinCardTypes, createRegistry } from '@kartei/card-types';
+import { ICON_NAMES, type IconName } from '@kartei/ui';
 import { basicView } from './basic/BasicView';
 import { clozeView } from './cloze/ClozeView';
 import { choiceView } from './choice/ChoiceView';
@@ -14,6 +15,11 @@ import type { CardTypeView } from './types';
 export type { CardTypeView, ReviewProps, RevealDetail } from './types';
 
 export const cardTypeRegistry = createRegistry(builtinCardTypes());
+
+/** Icon of a card type; definitions name it as a plain string. */
+export function cardTypeIcon(name: string): IconName {
+  return (ICON_NAMES as readonly string[]).includes(name) ? (name as IconName) : 'fileText';
+}
 
 const views = new Map<string, CardTypeView<unknown>>([
   ['basic', basicView as unknown as CardTypeView<unknown>],

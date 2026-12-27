@@ -71,6 +71,11 @@ export interface SessionControllerOptions {
    */
   cardList?: readonly Id[];
   /**
+   * Kind of the card list. Lists with a kind keep their own stored session, so an interrupted
+   * one is never offered to another list of the same root deck.
+   */
+  cardListKind?: string;
+  /**
    * Linked cards of a card (ADR 0019 section 3), best first. Only used when the preset has
    * `studyLinkedOnFail`. Without it nothing changes. A failing lookup is ignored.
    */
@@ -285,7 +290,8 @@ export function createSessionController(o: SessionControllerOptions): SessionCon
   const { store, rootDeckId } = o;
   // Card-list sessions get their own record so they never replace the resumable normal session
   // of the same root deck (and vice versa). Derived, so it is stable across reloads.
-  const storeKey: Id = o.cardList ? cardIdFor(rootDeckId, 'session:card-list') : rootDeckId;
+  const listKey = o.cardListKind ? `session:card-list:${o.cardListKind}` : 'session:card-list';
+  const storeKey: Id = o.cardList ? cardIdFor(rootDeckId, listKey) : rootDeckId;
   const clock = o.clock ?? (() => new Date());
   const random = o.random ?? Math.random;
   const log = o.logger ?? NOOP_LOGGER;

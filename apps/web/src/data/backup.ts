@@ -61,8 +61,11 @@ export function browserShareEnv(): ShareEnv {
 export async function shareOrDownload(
   blob: Blob,
   name: string,
-  env: ShareEnv = browserShareEnv(),
+  given?: ShareEnv,
 ): Promise<ShareOutcome> {
+  const env =
+    given ??
+    (__APP_SHELL__ ? (await import('../platform/native')).nativeShareEnv : browserShareEnv());
   if (env.prefersShare && env.share && env.canShare) {
     const file = new File([blob], name, { type: blob.type });
     const data: ShareData = { files: [file] };

@@ -257,6 +257,39 @@ export function lostIn(
   return (n) => ids.has(n.id) || (n.externalId !== undefined && externalIds.has(n.externalId));
 }
 
+/** The notes of a file with the local note `applyImport` would match, deleted ones included. */
+export async function* matchNotes(
+  refs: readonly NoteRef[],
+  w: Pick<ImportWriter, 'findNotes'>,
+): AsyncGenerator<{ ref: NoteRef; hit: Note | undefined }> {
+  for (let i = 0; i < refs.length; i += LOOKUP) {
+    const slice = refs.slice(i, i + LOOKUP);
+    const found = await w.findNotes({
+      externalIds: slice.flatMap((n) => (n.externalId === undefined ? [] : [n.externalId])),
+      ids: slice.flatMap((n) => (n.partOf === undefined ? [n.id] : [n.id, n.partOf])),
+    });
+    const byId = new Map(found.map((n) => [n.id, n]));
+    const byExt = new Map(
+      // a live note wins over a deleted one with the same external id
+      [...found]
+        .sort((a, b) => Number(a.deletedAt === null) - Number(b.deletedAt === null))
+        .flatMap((n) => (n.externalId === undefined ? [] : [[n.externalId, n] as const])),
+    );
+    for (const ref of slice) {
+      const original = ref.partOf === undefined ? undefined : byId.get(ref.partOf);
+      // the first part took the id of the original (see `applyImport`)
+      const isPart =
+        original?.externalId !== undefined &&
+        !!ref.externalId?.startsWith(`${original.externalId}~`);
+      const whole = isPart ? undefined : original;
+      const ext = ref.externalId === undefined ? undefined : byExt.get(ref.externalId);
+      const candidates = [ext, byId.get(ref.id)].filter((x) => x !== undefined);
+      const hit = whole ?? candidates.find((x) => x.deletedAt === null) ?? candidates[0];
+      yield { ref, hit };
+    }
+  }
+}
+
 /** Counts what `applyImport` with `replace` would do. Reads only. */
 export async function previewReplace(
   file: {
@@ -273,41 +306,18 @@ export async function previewReplace(
   const inside = new Set(plan.subtree);
   const out: ReplacePreview = { kept: 0, created: 0, moved: 0, restored: 0, removed: 0 };
   const kept = new Set<Id>();
-  for (let i = 0; i < file.notes.length; i += LOOKUP) {
-    const slice = file.notes.slice(i, i + LOOKUP);
-    const found = await w.findNotes({
-      externalIds: slice.flatMap((n) => (n.externalId === undefined ? [] : [n.externalId])),
-      ids: slice.flatMap((n) => (n.partOf === undefined ? [n.id] : [n.id, n.partOf])),
-    });
-    const byId = new Map(found.map((n) => [n.id, n]));
-    const byExt = new Map(
-      // a live note wins over a deleted one with the same external id
-      [...found]
-        .sort((a, b) => Number(a.deletedAt === null) - Number(b.deletedAt === null))
-        .flatMap((n) => (n.externalId === undefined ? [] : [[n.externalId, n] as const])),
-    );
-    for (const n of slice) {
-      const original = n.partOf === undefined ? undefined : byId.get(n.partOf);
-      // the first part took the id of the original (see `applyImport`)
-      const isPart =
-        original?.externalId !== undefined && !!n.externalId?.startsWith(`${original.externalId}~`);
-      const whole = isPart ? undefined : original;
-      const ext = n.externalId === undefined ? undefined : byExt.get(n.externalId);
-      const own = byId.get(n.id);
-      const candidates = [whole, ext, own].filter((x) => x !== undefined);
-      const hit = whole ?? candidates.find((x) => x.deletedAt === null) ?? candidates[0];
-      const replacing = plan.deckMap.has(n.deckId);
-      if (!hit) {
-        if (replacing) out.created++;
-        continue;
-      }
-      if (kept.has(hit.id)) continue;
-      kept.add(hit.id);
-      if (!replacing) continue;
-      out.kept++;
-      if (hit.deletedAt !== null) out.restored++;
-      else if (!inside.has(hit.deckId)) out.moved++;
+  for await (const { ref, hit } of matchNotes(file.notes, w)) {
+    const replacing = plan.deckMap.has(ref.deckId);
+    if (!hit) {
+      if (replacing) out.created++;
+      continue;
     }
+    if (kept.has(hit.id)) continue;
+    kept.add(hit.id);
+    if (!replacing) continue;
+    out.kept++;
+    if (hit.deletedAt !== null) out.restored++;
+    else if (!inside.has(hit.deckId)) out.moved++;
   }
   // a file that brings nothing into the deck does not empty it either
   if (out.kept + out.created === 0) return out;

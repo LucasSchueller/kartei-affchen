@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { AccountSection } from '../account/AccountSection';
+import { ClaudeRow } from '../connector/ClaudeRow';
+import { IS_APP } from '../platform/shell';
 import { useLive } from '../store/useLive';
 import { SyncSection } from '../sync/SyncSection';
 import { formatHour } from './hours';
@@ -36,11 +38,25 @@ export function SettingsPage() {
               : t('settings.studyDay.intro')
           }
         />
+        {IS_APP && (
+          <NavRow
+            to="/einstellungen/erinnerung"
+            icon="clock"
+            title={t('reminder.title')}
+            hint={t('reminder.intro')}
+          />
+        )}
         <NavRow
           to="/einstellungen/verknuepfungsarten"
           icon="link"
           title={t('links.kinds.title')}
           hint={t('settings.linkKindsHint')}
+        />
+        <NavRow
+          to="/einstellungen/kartentypen"
+          icon="sparkles"
+          title={t('demo.title')}
+          hint={t('demo.rowHint')}
         />
       </RowGroup>
       <RowGroup title={t('settings.group.app')}>
@@ -68,6 +84,7 @@ export function SettingsPage() {
           title={t('data.title')}
           hint={t('settings.dataHint')}
         />
+        <ClaudeRow />
       </RowGroup>
       <RowGroup title={t('settings.group.help')}>
         <button

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { editFromList } from './helpers.js';
 
 test('create a card, edit it and see it in the list (offline-first, survives reload)', async ({
   page,
@@ -27,11 +28,14 @@ test('create a card, edit it and see it in the list (offline-first, survives rel
   await expect(list).toContainText('Wo liegt der Sinusknoten?');
   await expect(list).toContainText('2 Karten');
 
-  await list.getByRole('link', { name: 'Wo liegt der Sinusknoten?' }).click();
+  await editFromList(page, 'Wo liegt der Sinusknoten?');
   await page.getByLabel('Vorderseite', { exact: true }).fill('Wo sitzt der Sinusknoten?');
   await page.getByLabel(/Umkehrkarte/).uncheck();
   await page.getByRole('button', { name: 'Speichern' }).click();
 
+  // Back where the editor was opened: at the card, and from there at the list.
+  await expect(page.getByTestId('card-view')).toContainText('Wo sitzt der Sinusknoten?');
+  await page.getByRole('link', { name: 'Zurück zum Stapel' }).click();
   await expect(list).toContainText('Wo sitzt der Sinusknoten?');
   await expect(list).toContainText('1 Karte');
 

@@ -12,6 +12,7 @@ const GROUPS = [
       ['accept', ['enter']],
       ['undo', ['Z']],
       ['edit', ['E']],
+      ['mark', ['M']],
       ['suspend', ['S']],
       ['bury', ['B']],
     ],
@@ -22,6 +23,7 @@ const GROUPS = [
       ['move', ['↑', '↓']],
       ['open', ['enter']],
       ['option', ['1', '2', '3']],
+      ['unassign', ['backspace']],
       ['sort', ['alt', '↑', '↓']],
       ['check', ['ctrl', 'enter']],
     ],
@@ -43,7 +45,7 @@ const GROUPS = [
   },
 ] as const;
 
-const NAMED = new Set(['space', 'enter', 'alt', 'ctrl', 'escape']);
+const NAMED = new Set(['space', 'enter', 'alt', 'ctrl', 'escape', 'backspace']);
 
 /** Overview of all keyboard shortcuts, opened with `?`. */
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {

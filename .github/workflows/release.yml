@@ -1,4 +1,4 @@
-# Einziger Workflow (ADR 0004, Konzept 9.8). Nur Push auf main und manuell.
+# Einziger Workflow für den Server (ADR 0004, Konzept 9.8). Nur Push auf main und manuell.
 name: release
 
 on:

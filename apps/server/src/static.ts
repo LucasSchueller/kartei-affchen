@@ -83,6 +83,7 @@ async function fileResponse(
   path: string,
   size: number,
   cacheControl: string,
+  transform?: (content: Buffer) => Buffer,
 ): Promise<Response> {
   const headers: Record<string, string> = {
     'Content-Type': MIME[extname(path).toLowerCase()] ?? 'application/octet-stream',
@@ -90,7 +91,8 @@ async function fileResponse(
   };
   if (cacheControl === REVALIDATE) {
     // Small, always-revalidated files get a content ETag so browsers can use 304.
-    const content = await readFile(path);
+    const file = await readFile(path);
+    const content = transform ? transform(file) : file;
     const tag = `"${createHash('sha1').update(content).digest('base64url')}"`;
     headers['ETag'] = tag;
     const match = c.req.header('if-none-match');
@@ -109,11 +111,26 @@ async function fileResponse(
 const NO_FALLBACK_PREFIXES = ['/api/', '/assets/', '/.well-known/'];
 
 /**
+ * Link previews need an absolute image address, but only the server knows `BASE_URL`. Every
+ * address gets the same head, so a preview never says which deck a link points to.
+ */
+function absolutePreviewImage(baseUrl: string): (html: Buffer) => Buffer {
+  const origin = new URL(baseUrl).origin;
+  return (html) =>
+    Buffer.from(
+      html
+        .toString('utf8')
+        .replace(/(<meta property="og:image" content=")(?=\/)/, (tag) => tag + origin),
+    );
+}
+
+/**
  * Serves the built web app from `root` per ADR 0003: existing files, SPA fallback
  * for extension-less GET/HEAD paths, 404 for everything else.
  */
-export function staticHandler(root: string): Handler {
+export function staticHandler(root: string, baseUrl?: string): Handler {
   const absRoot = resolve(root);
+  const shell = baseUrl === undefined ? undefined : absolutePreviewImage(baseUrl);
   return async (c) => {
     const realRoot = await realpath(absRoot).catch(() => null);
     if (realRoot === null) return c.json({ error: 'not_found' }, 404);
@@ -130,8 +147,16 @@ export function staticHandler(root: string): Handler {
 
     if (segments.length > 0) {
       const info = await fileInfo(target, realRoot);
-      if (info)
-        return await fileResponse(c, target, info.size, cacheControlFor('/' + segments.join('/')));
+      if (info) {
+        const path = '/' + segments.join('/');
+        return await fileResponse(
+          c,
+          target,
+          info.size,
+          cacheControlFor(path),
+          path === '/index.html' ? shell : undefined,
+        );
+      }
     }
 
     const last = segments[segments.length - 1] ?? '';
@@ -145,6 +170,6 @@ export function staticHandler(root: string): Handler {
     const indexPath = join(absRoot, 'index.html');
     const index = await fileInfo(indexPath, realRoot);
     if (!index) return c.json({ error: 'not_found' }, 404);
-    return await fileResponse(c, indexPath, index.size, REVALIDATE);
+    return await fileResponse(c, indexPath, index.size, REVALIDATE, shell);
   };
 }

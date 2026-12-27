@@ -4,7 +4,7 @@ import { renderMarkdown } from '@kartei/content';
 import type { FieldIssue } from '@kartei/card-types';
 import { MarkdownImageInput } from '../../media/MarkdownImageInput';
 import { useResolveSource } from '../../sources/inline';
-import { MarkdownPreview } from '../MarkdownPreview';
+import { FieldPreview } from '../FieldPreview';
 
 export function Markdown({
   source,
@@ -61,15 +61,10 @@ export function MarkdownField({
           </p>
         ))}
       <MarkdownImageInput textareaRef={ref} value={value} onValue={onValue} />
-      {value.trim() !== '' && (
-        <div
-          role="group"
-          aria-label={t(`${i18nBase}.preview`, { field: t(`${i18nBase}.${name}`) })}
-          className="ka-notice p-2"
-        >
-          <MarkdownPreview source={value} />
-        </div>
-      )}
+      <FieldPreview
+        source={value}
+        label={t(`${i18nBase}.preview`, { field: t(`${i18nBase}.${name}`) })}
+      />
     </div>
   );
 }
