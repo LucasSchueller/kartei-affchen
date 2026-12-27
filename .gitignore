@@ -40,3 +40,6 @@ private/
 # Claude Code lokal
 .claude/settings.local.json
 .claude/worktrees/
+
+# Einstellungen der Sicherung, nur auf dem Server
+/docker/backup/backup.env

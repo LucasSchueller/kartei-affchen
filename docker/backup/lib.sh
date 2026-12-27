@@ -56,22 +56,50 @@ in_work_stdin() { docker run --rm -i --network none -v "$WORK_VOLUME:/work" "$PO
 
 remove_work() { docker volume rm -f "$WORK_VOLUME" >/dev/null 2>&1 || true; }
 
+# Immer nur ein Skript zur Zeit. Danach dürfen Reste eines abgebrochenen Laufs weg, sie enthalten
+# unverschlüsselte Kopien der echten Daten.
+start_exclusive() {
+  local rest
+  exec 9>"${TMPDIR:-/tmp}/kartei-backup.lock"
+  flock -n 9 || die "Eine Sicherung, Probe oder Wiederherstellung läuft schon."
+  rest="$(docker ps -aq --filter name=^kartei-probe-)"
+  # shellcheck disable=SC2086
+  [ -z "$rest" ] || docker rm -f -v $rest >/dev/null
+  rest="$(docker volume ls -q --filter name=^kartei-backup-work-)"
+  # shellcheck disable=SC2086
+  [ -z "$rest" ] || docker volume rm $rest >/dev/null
+}
+
+# need_space <Bytes>: bricht ab, bevor die Platte voll läuft, sie trägt auch die laufende Datenbank.
+need_space() {
+  local free
+  free="$(in_work df -B1 --output=avail /work | tail -n 1 | tr -d ' ')"
+  [ "$free" -gt "$(($1 + 1073741824))" ] ||
+    die "Zu wenig Platz: gebraucht werden $(($1 / 1048576)) MB plus 1 GB Reserve, frei sind $((free / 1048576)) MB."
+}
+
 # Legt eine Sicherung als /work/db.dump und /work/media im Arbeits-Volume bereit.
 #   fetch_backup restic <Snapshot>          aus der Ablage außer Haus
 #   fetch_backup files <Dump> <Medien-tar>  aus der täglichen Sicherung in der App-VM
 fetch_backup() {
   docker volume create "$WORK_VOLUME" >/dev/null
+  # Platz für zwei Kopien: hier und beim Zurückspielen im Ziel.
   if [ "$1" = restic ]; then
+    local size
+    size="$(restic_run -- stats "$2" --tag kartei --mode restore-size --no-lock --json | grep -o '"total_size":[0-9]*' | cut -d: -f2)"
+    [ -n "$size" ] || die "Sicherung $2 gibt es in der Ablage nicht."
+    need_space "$((size * 2))"
     say "Hole Sicherung $2 aus der Ablage"
-    restic_run -v "$WORK_VOLUME:/work" -- restore "$2" --tag kartei --target /work/raw --quiet
+    # --no-lock: eine liegen gebliebene Sperre darf den Ernstfall nicht aufhalten.
+    restic_run -v "$WORK_VOLUME:/work" -- restore "$2" --tag kartei --target /work/raw --no-lock --quiet
   else
     [ -s "$2" ] || die "Dump $2 fehlt oder ist leer."
     [ -s "$3" ] || die "Medien-Archiv $3 fehlt oder ist leer."
+    need_space "$((($(stat -c %s "$2") + $(stat -c %s "$3")) * 2))"
     say "Entpacke $2 und $3"
-    in_work mkdir -p /work/raw/media
-    in_work_stdin sh -c 'cat > /work/raw/db.dump' < "$2"
-    # tar im Container erkennt die Kompression bei einer Datei selbst, nicht bei stdin.
-    in_work_stdin sh -c 'cat > /work/media.tar && tar -xf /work/media.tar -C /work/raw/media --no-same-owner && rm /work/media.tar' < "$3"
+    docker run --rm --network none -v "$WORK_VOLUME:/work" -v "$(realpath "$2"):/in/db.dump:ro" \
+      -v "$(realpath "$3"):/in/media.tar:ro" "$POSTGRES_IMAGE" sh -c \
+      'mkdir -p /work/raw/media && cp /in/db.dump /work/raw/ && tar -xf /in/media.tar -C /work/raw/media --no-same-owner'
   fi
   # Der Medienordner ist der, in dem die Ordner je Nutzer (UUID) liegen, egal wie tief er im Archiv steckt.
   in_work bash -euo pipefail -c '
@@ -112,8 +140,11 @@ check_database() {
       WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relrowsecurity
         AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid)
     UNION ALL
-    SELECT 'kein Leserecht für kartei_app: ' || t FROM unnest(ARRAY['auth_user','sync_record','sync_review_log','sync_device','sync_server','media_blobs']) t
-      WHERE to_regclass(t) IS NULL OR NOT has_table_privilege('kartei_app', to_regclass(t), 'SELECT')
+    SELECT 'kein Leserecht für kartei_app: ' || c.relname FROM pg_class c
+      WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+        AND NOT has_table_privilege('kartei_app', c.oid, 'SELECT')
+    UNION ALL
+    SELECT 'Tabelle fehlt: ' || t FROM unnest(ARRAY['auth_user','sync_server']) t WHERE to_regclass(t) IS NULL
     UNION ALL
     SELECT 'Zeilenschutz fehlt: ' || t FROM unnest(ARRAY['sync_record','sync_review_log','sync_device','media_blobs']) t
       WHERE NOT coalesce((SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass(t)), false)
@@ -131,15 +162,17 @@ $bad"
     coalesce((SELECT to_char(max(last_seen), 'YYYY-MM-DD HH24:MI') FROM sync_device), 'nie'))"
 }
 
-# Vergleicht jede Bilddatei in /work/media mit Größe und SHA-256 aus der Datenbank.
+# Vergleicht jede Bilddatei aus der Datenbank mit ihrer SHA-256: check_media <Container> <Ordner> <Docker-Argumente…>
 check_media() {
-  db_sql "$1" "$DB_NAME" "SELECT hash || '  ' || user_id || '/' || hash FROM media_blobs" |
-    in_work_stdin bash -c '
-      cd /work/media && cat > /work/expected.txt
-      [ -s /work/expected.txt ] || { echo "Bilder: keine in der Datenbank"; exit 0; }
-      if sha256sum --check --quiet /work/expected.txt >/work/bad.txt 2>/dev/null; then
-        echo "Bilder: alle $(wc -l < /work/expected.txt) vorhanden und unverändert"
+  local db="$1" dir="$2"
+  shift 2
+  db_sql "$db" "$DB_NAME" "SELECT hash || '  ' || user_id || '/' || hash FROM media_blobs" |
+    docker run --rm -i --network none "$@" "$POSTGRES_IMAGE" bash -c '
+      cd "$1" && cat > /tmp/expected.txt
+      [ -s /tmp/expected.txt ] || { echo "Bilder: keine in der Datenbank"; exit 0; }
+      if sha256sum --check --quiet /tmp/expected.txt >/tmp/bad.txt 2>/dev/null; then
+        echo "Bilder: alle $(wc -l < /tmp/expected.txt) vorhanden und unverändert"
       else
-        echo "Bilder: $(wc -l < /work/bad.txt) von $(wc -l < /work/expected.txt) fehlen oder sind beschädigt"; exit 1
-      fi'
+        echo "Bilder: $(wc -l < /tmp/bad.txt) von $(wc -l < /tmp/expected.txt) fehlen oder sind beschädigt"; exit 1
+      fi' _ "$dir"
 }

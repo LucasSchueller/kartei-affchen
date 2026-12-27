@@ -10,6 +10,7 @@ Für den Ernstfall. Alle Befehle laufen auf der App-VM als root im Compose-Ordne
 |---|---|
 | App startet nach einem Update nicht, Daten sind in Ordnung | kein Zurückspielen, älteres Image setzen ([Betrieb](betrieb.md), Rollback) |
 | Datenbank oder Bilder beschädigt, VM läuft | Abschnitt 3 |
+| Postgres startet nicht mehr | Abschnitt 3, dort „Datenbank startet nicht“ beachten |
 | VM oder Volumes weg | Abschnitt 2, dann 3 |
 | Server und alle Sicherungen weg | Abschnitt 5 |
 
@@ -17,20 +18,23 @@ Für den Ernstfall. Alle Befehle laufen auf der App-VM als root im Compose-Ordne
 
 Gebraucht werden der **Schlüssel der Sicherung** (Passwortmanager) und der Zugang zur Ablage.
 
-1. Docker installieren, den Ordner `docker/backup` aus dem Repo nach `./backup` kopieren, `backup.env` nach der Vorlage anlegen und den Schlüssel in die Datei aus `RESTIC_PASSWORD_FILE` schreiben. `CONFIG_DIR` darf dabei schon gesetzt sein.
-2. Compose-Datei und Geheimnisse holen: `./backup/restore.sh --config ./gefunden`. Den Inhalt von `./gefunden/config` in den Compose-Ordner verschieben und die internen Adressen anpassen, falls die neue VM andere hat (Port, `TRUSTED_PROXIES`).
+1. Docker installieren, den Ordner `docker/backup` aus dem Repo nach `./backup` kopieren, `backup.env` nach der Vorlage anlegen und den Schlüssel in die Datei aus `RESTIC_PASSWORD_FILE` schreiben. `CONFIG_DIR` vorerst leer lassen. Der alte SSH-Schlüssel zur Ablage liegt nur auf der alten VM und in der Ablage selbst, also ein neues Schlüsselpaar anlegen und über die Verwaltung des Anbieters hinterlegen (Abschnitt 7, Schritt 2).
+2. Compose-Datei und Geheimnisse holen: `./backup/restore.sh --config ./gefunden`. Compose-Datei und `secrets/` aus `./gefunden/config` in den Compose-Ordner verschieben, einen dort mitgesicherten Ordner `backup` nicht. Danach `CONFIG_DIR` setzen und die internen Adressen anpassen, falls die neue VM andere hat (Port, `TRUSTED_PROXIES`).
 3. Fehlen die Geheimnisse, neue erzeugen. Das Passwort in `database_url` und `database_migration_url` darf neu sein. Mit neuem `auth_secret` müssen sich alle neu anmelden, Passwörter und Daten bleiben.
 4. Watchtower noch nicht starten.
 
 ## 3 · Zurückspielen
 
-1. App anhalten und Datenbank starten. Auf einem neuen Server legt der zweite Befehl den App-Container nur an, **die App vorher nicht starten**.
+1. Watchtower und App anhalten, Datenbank starten. Auf einem neuen Server legt der dritte Befehl den App-Container nur an, **die App vorher nicht starten**.
 
    ```bash
+   docker stop <Watchtower-Container>
    docker compose stop app
    docker compose up --no-start app
    docker compose up -d --wait db
    ```
+
+   **Datenbank startet nicht:** Das kaputte Volume behalten, nicht löschen. In der Compose-Datei bei `volumes:` und beim Dienst `db` den Namen `pgdata` durch `pgdata_neu` ersetzen und die Befehle wiederholen, dann entsteht eine leere Datenbank.
 
 2. Zurückspielen, entweder aus der Ablage außer Haus oder aus der täglichen Sicherung in der App-VM:
 
@@ -39,7 +43,7 @@ Gebraucht werden der **Schlüssel der Sicherung** (Passwortmanager) und der Zuga
    ./backup/restore.sh --files <Datenbank.dump> <Medien.tar>
    ```
 
-   Das Skript holt und prüft die Sicherung, fragt nach und ändert erst nach „ja“ etwas. Eine vorhandene Datenbank bleibt als `kartei_vor_<Datum>` stehen. Am Ende stehen Zahlen zu Konten, Datensätzen und Bildern und „Zurückgespielt“.
+   Das Skript holt und prüft die Sicherung, fragt nach und ändert erst nach „ja“ etwas. Eine vorhandene Datenbank bleibt als `kartei_vor_<Datum>` stehen. Am Ende stehen Zahlen zu Konten, Datensätzen und Bildern und „Zurückgespielt“. Beschädigte Bilder entfernt das Skript, damit die Geräte sie neu hochladen.
 3. App starten: `docker compose up -d --wait app`. Ist das Image neuer als die Sicherung, laufen die fehlenden Migrationen dabei von selbst.
 4. Prüfen: `/gesund` meldet `"database":"ok"` und `"accounts":true`, eine Person kann sich anmelden, ein Bild wird angezeigt. `/gesund` allein reicht nicht.
 5. Watchtower wieder starten, `./backup/backup.sh` einmal von Hand laufen lassen.
@@ -59,7 +63,7 @@ Eine ältere Sicherung wählen: Alle Stände zeigt `bash -c '. ./backup/lib.sh; 
 
 Bei der Meldung immer **„Server aus diesem Gerät wiederherstellen“** wählen, auf jedem Gerät, das sie zeigt. Das führt zusammen und überschreibt nichts Neueres, auch mehrere Geräte nacheinander sind in Ordnung. „Ignorieren“ lässt die Änderungen seit der Sicherung nur auf diesem Gerät, der Server und die anderen Geräte bekommen sie nicht.
 
-Was sonst wieder auf dem alten Stand ist: Seit der Sicherung angelegte Konten fehlen (neu einladen, siehe Abschnitt 5), gelöschte Konten sind wieder da (**erneut löschen**), geänderte Passwörter und Passkeys gelten wie am Tag der Sicherung, beendete Sitzungen können wieder gültig sein. Wurde der Server übernommen, deshalb ein neues `auth_secret` setzen, dann sind alle Sitzungen ungültig.
+Was sonst wieder auf dem alten Stand ist: Seit der Sicherung angelegte Konten fehlen (neu einladen, siehe Abschnitt 5), gelöschte Konten sind wieder da (**erneut löschen**), geänderte Passwörter und Passkeys gelten wie am Tag der Sicherung, beendete Sitzungen und getrennte Claude-Verbindungen können wieder gültig sein. Wurde der Server übernommen, deshalb ein neues `auth_secret` setzen, dann sind alle Sitzungen ungültig. Die Claude-Verbindungen hängen nicht daran, sie trennt `docker exec kartei-db psql -U kartei_owner -d kartei -c 'DELETE FROM auth_connector_grant'`.
 
 ## 5 · Ohne Sicherung
 
@@ -69,11 +73,11 @@ Die Daten liegen noch auf den Geräten. Einen leeren Server starten, alle Person
 
 * **Vor jedem Release:** `pnpm verify` enthält die Übung mit erfundenen Daten (`pnpm drill`, etwa eine Minute).
 * **Monatlich auf dem Server:** `./backup/verify.sh --restic` oder, solange es keine Ablage gibt, `./backup/verify.sh --files <Dump> <Medien.tar>`. Das spielt die Sicherung in Wegwerf-Container ein, vergleicht jede Bilddatei mit ihrer Prüfsumme und startet die App damit. Der laufende Betrieb bleibt unberührt, ausgegeben werden nur Zahlen. Endet es nicht mit „Probe bestanden“ und Code 0, muss jemand eine Nachricht bekommen.
-* Kurzzeitig braucht die Probe bis zu 1 GB RAM und Platz für eine Kopie von Datenbank und Bildern.
+* Kurzzeitig braucht die Probe bis zu 1 GB RAM und Platz für zwei Kopien von Datenbank und Bildern, sonst bricht sie vorher ab.
 
 ## 7 · Ablage außer Haus einrichten
 
-Entscheidung, Empfehlung und Kosten stehen in [ADR 0032](adr/0032-sicherung-ausser-haus.md).
+Entscheidung, Empfehlung und Kosten stehen in [ADR 0035](adr/0035-sicherung-ausser-haus.md).
 
 1. Speicher anlegen und SFTP einschalten. Bei einer Hetzner Storage Box auch automatische Snapshots.
 2. Auf der App-VM ein eigenes Schlüsselpaar in einem eigenen Ordner erzeugen und den öffentlichen Teil in der Ablage hinterlegen. In denselben Ordner kommt `known_hosts` (Fingerabdruck mit der Angabe des Anbieters vergleichen) und eine `config`:

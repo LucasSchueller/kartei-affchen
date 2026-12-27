@@ -17,12 +17,14 @@ cleanup() {
   docker network rm "$probe" >/dev/null 2>&1 || true
   remove_work
 }
+start_exclusive
 trap cleanup EXIT
 
 case "${1:-}" in
   --restic)
     snapshot="${2:-latest}"
     say "Prüfe die Ablage (Struktur und ein Zehntel der Daten)"
+    restic_run -- unlock --quiet
     restic_run -- check --read-data-subset=10% --quiet
     if [ "$snapshot" = latest ]; then
       taken="$(restic_run -- snapshots --tag kartei --latest 1 --json | grep -o '"time":"[^"]*"' | tail -n 1 | cut -d'"' -f4)"
@@ -53,7 +55,7 @@ for _ in $(seq 60); do
 done
 load_dump "$probe-db"
 check_database "$probe-db"
-check_media "$probe-db"
+check_media "$probe-db" /work/media -v "$WORK_VOLUME:/work:ro"
 
 say "Starte die App gegen die Wegwerf-Datenbank"
 docker run -d --name "$probe-app" --network "$probe" --memory 512m \

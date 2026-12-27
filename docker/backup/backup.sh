@@ -7,8 +7,7 @@ set -euo pipefail
 # shellcheck source=docker/backup/lib.sh
 . "$(dirname "$0")/lib.sh"
 
-exec 9>"${TMPDIR:-/tmp}/kartei-backup.lock"
-flock -n 9 || die "Eine Sicherung läuft schon."
+start_exclusive
 trap remove_work EXIT
 need_container "$APP_CONTAINER"
 need_container "$DB_CONTAINER"
@@ -26,6 +25,8 @@ docker exec "$DB_CONTAINER" pg_dump -U "$DB_OWNER" -d "$DB_NAME" --format=custom
   in_work_stdin sh -c 'cat > /work/db.dump && pg_restore --list /work/db.dump >/dev/null'
 
 say "Übertrage verschlüsselt"
+# Entfernt nur verwaiste Sperren, etwa nach einem Absturz beim Aufräumen.
+restic_run -- unlock --quiet
 paths=(/work/db.dump "$MEDIA_PATH")
 mounts=(-v "$WORK_VOLUME:/work:ro" --volumes-from "$APP_CONTAINER:ro")
 if [ -n "$CONFIG_DIR" ]; then

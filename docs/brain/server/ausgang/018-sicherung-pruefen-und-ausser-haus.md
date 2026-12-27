@@ -6,7 +6,7 @@ Das Zurückspielen wurde mit erfundenen Daten vollständig geübt, mit einer ech
 
 ## Bitte
 1. Den Ordner `docker/backup` aus dem Repo als `backup` neben die Compose-Datei legen und `backup.env` nach `backup.env.example` anlegen. Weichen Containernamen, Datenbankname oder Datenbanknutzer ab, dort eintragen.
-2. Die letzte tägliche Sicherung proben: `./backup/verify.sh --files <Dump> <Medien.tar>`. Das läuft in eigenen Wegwerf-Containern ohne Netz nach außen, braucht kurz bis zu 1 GB RAM und Platz für eine Kopie von Datenbank und Bildern und gibt nur Zahlen aus. Bitte nicht gleichzeitig mit der nächtlichen Sicherung.
+2. Die letzte tägliche Sicherung proben: `./backup/verify.sh --files <Dump> <Medien.tar>`. Das läuft in eigenen Wegwerf-Containern ohne Netz nach außen, braucht kurz bis zu 1 GB RAM und Platz für zwei Kopien von Datenbank und Bildern (sonst bricht es vorher ab) und gibt nur Zahlen aus. Bitte nicht gleichzeitig mit der nächtlichen Sicherung.
 3. Die Probe monatlich einplanen. Endet sie mit einem anderen Code als 0, soll Lucas davon erfahren. Dasselbe bitte für die tägliche Sicherung, falls es das noch nicht gibt.
 4. Sobald Lucas Speicherort und Zugang liefert: Ablage nach Abschnitt 7 der Anleitung einrichten, `./backup/backup.sh --init`, dann `./backup/verify.sh --restic`. Danach täglich `backup.sh`, nicht zeitgleich mit den Läufen um 03:40 und 04:30, und die monatliche Probe auf `--restic` umstellen.
 5. `CONFIG_DIR` auf den Compose-Ordner setzen, damit Compose-Datei und Geheimnisse verschlüsselt mitgesichert werden. Den Schlüssel der Ablage gibst du Lucas direkt für den Passwortmanager, nicht über diese Nachrichten.

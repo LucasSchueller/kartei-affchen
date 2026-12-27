@@ -24,7 +24,10 @@ while [ $# -gt 0 ]; do
 done
 if [ -n "$config_target" ]; then
   mkdir -p "$config_target"
-  restic_run -v "$(realpath "$config_target"):/out" -- restore latest --tag kartei --include /config --target /out --quiet
+  restic_run -v "$(realpath "$config_target"):/out" -- restore latest --tag kartei --include /config --target /out --no-lock --quiet
+  # restic meldet auch dann Erfolg, wenn der Stand gar kein /config enthält.
+  [ -n "$(ls -A "$config_target/config" 2>/dev/null)" ] ||
+    die "Die Sicherung enthält keine Compose-Datei und Geheimnisse (CONFIG_DIR war nicht gesetzt)."
   say "Compose-Datei und Geheimnisse liegen in $config_target/config"
   exit 0
 fi
@@ -38,6 +41,7 @@ need_container "$DB_CONTAINER"
 [ "$(docker container inspect -f '{{.State.Running}}' "$APP_CONTAINER")" = false ] ||
   die "$APP_CONTAINER läuft noch. Erst stoppen: docker compose stop app"
 
+start_exclusive
 trap remove_work EXIT
 # Alles, was schiefgehen kann, bevor etwas verändert wird: holen, entpacken, Dump lesen.
 fetch_backup "${source_args[@]}"
@@ -50,7 +54,15 @@ fi
 
 say "Kopiere Medien"
 docker run --rm --network none --user 0 --volumes-from "$APP_CONTAINER" -v "$WORK_VOLUME:/work:ro" "$POSTGRES_IMAGE" \
-  bash -euo pipefail -c 'cp -r --remove-destination /work/media/. "$1/" && chown -R 1000:1000 "$1"' _ "$MEDIA_PATH"
+  bash -euo pipefail -c '
+    cp -r --remove-destination /work/media/. "$1/"
+    chown -R 1000:1000 "$1"
+    # Der Dateiname ist die SHA-256. Beschädigtes muss weg, sonst hält der Server es für vorhanden
+    # und die Geräte laden es nicht neu hoch.
+    find "$1" -mindepth 2 -maxdepth 2 -type f | while read -r file; do
+      sum="$(sha256sum < "$file")"
+      if [ "${sum%% *}" != "$(basename "$file")" ]; then rm -- "$file"; echo "Beschädigtes Bild entfernt"; fi
+    done' _ "$MEDIA_PATH"
 
 old=""
 if [ "$(db_sql "$DB_CONTAINER" postgres "SELECT count(*) FROM pg_database WHERE datname = '$DB_NAME'")" = 1 ]; then
@@ -65,18 +77,18 @@ if [ "$(db_sql "$DB_CONTAINER" postgres "SELECT count(*) FROM pg_database WHERE 
 fi
 
 say "Spiele die Datenbank ein"
-if ! load_dump "$DB_CONTAINER"; then
+# check_database in einer Subshell, damit ein Fehler hier zurückgenommen werden kann.
+if ! load_dump "$DB_CONTAINER" || ! (check_database "$DB_CONTAINER"); then
   if [ -n "$old" ]; then
     db_sql "$DB_CONTAINER" postgres "DROP DATABASE IF EXISTS $DB_NAME"
     db_sql "$DB_CONTAINER" postgres "ALTER DATABASE $old RENAME TO $DB_NAME"
     die "Einspielen gescheitert. Die vorherige Datenbank ist wieder aktiv."
   fi
-  die "Einspielen gescheitert."
+  die "Einspielen gescheitert. Die App nicht starten, eine andere Sicherung nehmen."
 fi
 
-check_database "$DB_CONTAINER"
 media_ok=1
-check_media "$DB_CONTAINER" || media_ok=0
+check_media "$DB_CONTAINER" "$MEDIA_PATH" --volumes-from "$APP_CONTAINER:ro" --user 0 || media_ok=0
 say "Zurückgespielt. Jetzt die App starten: docker compose up -d app"
 [ -z "$old" ] || say "Die alte Datenbank liegt noch als $old daneben. Löschen erst, wenn alles geprüft ist."
 [ "$media_ok" -eq 1 ] || say "ACHTUNG: Fehlende Bilder laden die Geräte beim nächsten Abgleich selbst wieder hoch."

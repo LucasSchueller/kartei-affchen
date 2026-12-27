@@ -15,7 +15,7 @@
 * 2026-12-19 · Lucas · (M7) Manueller Test mit zwei Geräten und Flugmodus (Ablauf in `docs/plan/m7.md` Abschnitt 8) durchführen und Ergebnis schicken.
 * 2026-12-05 · Lucas · Mailanbieter (Kriterien in Konzept 9.4), wird später entschieden.
 * 2026-12-05 · Lucas · Zeitpunkt für das Apple-Entwicklerkonto (spätestens M9).
-* 2026-12-27 · Lucas · Speicherort für die Sicherung außer Haus? Empfehlung: Hetzner Storage Box BX11 (ADR 0032). Vorhandener zweiter Speicherort mit SFTP oder S3 geht genauso.
+* 2026-12-27 · Lucas · Speicherort für die Sicherung außer Haus? Empfehlung: Hetzner Storage Box BX11 (ADR 0035). Vorhandener zweiter Speicherort mit SFTP oder S3 geht genauso.
 
 ## Beantwortet
 
