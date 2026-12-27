@@ -41,7 +41,6 @@ import type {
   ImportBundle,
   ImportProgress,
   ImportReport,
-  NoteInput,
   StructureRule,
 } from './bundle.js';
 import { lostIn, statedSettings, type ReplaceScope } from './replace.js';
@@ -55,6 +54,7 @@ import {
 import { compareReleases, deckPackages, packageKeys } from './release.js';
 import { sameContent, stable } from './stable.js';
 import {
+  type CardsWith,
   compareNote,
   compareRecord,
   DEFAULT_UPDATE,
@@ -184,10 +184,10 @@ function specsFor(
   return keyed.length > 0 ? keyed.map((c) => ({ ordinal: c.ordinal, key: c.key as string })) : null;
 }
 
-/** For `previewUpdate`: the cards a note has once it takes the content of the file. */
+/** For `compareNote`: the cards a note has once it takes the content of the file. */
 export const cardsWithContent =
-  (registry: CardTypeRegistry) =>
-  (noteId: Id, file: NoteInput): ReadonlySet<Id> | null => {
+  (registry: CardTypeRegistry): CardsWith =>
+  (noteId, file) => {
     const specs = specsFor(registry, { ...file, typeVersion: file.typeVersion ?? 1 }, undefined);
     return specs && new Set(specs.map((s) => cardIdFor(noteId, s.key)));
   };
@@ -718,7 +718,12 @@ export async function applyImport(
       // must never replace the original: its structure and its cards would be lost.
       conflict = true;
     } else if (bn.update === 'merge') {
-      const comparison = compareNote(local, input, ctx.cardsByNote.get(local.id) ?? []);
+      const comparison = compareNote(
+        local,
+        input,
+        ctx.cardsByNote.get(local.id) ?? [],
+        cardsWithContent(o.registry),
+      );
       update = planNoteUpdate(local, input, comparison, choices);
       contentChanged = update.take.size > 0;
       conflict = comparison.conflicts.some((p) => !update?.take.has(p));

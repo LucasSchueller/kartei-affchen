@@ -42,7 +42,7 @@ function notesOf(p: UpdatePreview, group: Group): ComparedNote[] {
     id: c.local.id,
     before: c.local,
     after: c.file,
-    lost: c.lost,
+    lost: c.comparison.lost,
     parts: [...c.comparison.conflicts, ...c.comparison.changed],
   }));
 }
@@ -202,14 +202,17 @@ function GroupHint({ group, preview }: { group: Group; preview: UpdatePreview })
         : t('import.update.conflicts.hint'),
     );
   if (group === 'changed' || group === 'conflicts') {
-    const lost = sum(preview[group].map((c) => c.lost));
+    const lost = sum(preview[group].map((c) => c.comparison.lost));
     if (lost !== 0) hints.push(t('import.update.lost', { count: lost }));
   }
   if (group === 'dropped') {
     const learned = sum(preview.dropped.map((d) => d.learned));
-    const edited = preview.dropped.filter((d) => d.edited).length;
+    const edited = (how: 'yes' | 'maybe') => preview.dropped.filter((d) => d.edited === how).length;
     if (learned !== 0) hints.push(t('import.update.dropped.learned', { count: learned }));
-    if (edited !== 0) hints.push(t('import.update.dropped.edited', { count: edited }));
+    if (edited('yes') !== 0)
+      hints.push(t('import.update.dropped.edited', { count: edited('yes') }));
+    if (edited('maybe') !== 0)
+      hints.push(t('import.update.dropped.maybeEdited', { count: edited('maybe') }));
   }
   return hints.map((text) => (
     <p key={text} className="text-sm text-muted">

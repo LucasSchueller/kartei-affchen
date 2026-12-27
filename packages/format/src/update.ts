@@ -140,17 +140,20 @@ function untouched(local: Note, file: NoteInput | undefined, cards: readonly Car
   );
 }
 
-/** Whether a note of the package was changed here, or may have been: nobody knows for old imports. */
-function editedHere(local: Note, cards: readonly Card[]): boolean {
+/** Whether the user worked on a note of the package. `maybe`: imported before the app remembered. */
+function editedHere(local: Note, cards: readonly Card[]): 'yes' | 'maybe' | 'no' {
   const base = importMeta(local)?.base;
   const mine = noteHashes(local);
-  if (NOTE_PARTS.some((p) => base?.[p] !== undefined && base[p] !== mine[p])) return true;
-  return (
-    NOTE_PARTS.some((p) => base?.[p] === undefined) &&
-    isFromFile(local) &&
-    !untouched(local, undefined, cards)
-  );
+  if (local.annotation?.trim()) return 'yes';
+  if (NOTE_PARTS.some((p) => base?.[p] !== undefined && base[p] !== mine[p])) return 'yes';
+  const unknown = NOTE_PARTS.some((p) => base?.[p] === undefined);
+  return unknown && isFromFile(local) && !untouched(local, undefined, cards) ? 'maybe' : 'no';
 }
+
+/** Ids of the cards a local note has with the content of the file; null if unknown. */
+export type CardsWith = (noteId: Id, file: NoteInput) => ReadonlySet<Id> | null;
+
+const isLearned = (c: Card): boolean => c.deletedAt === null && c.schedule.reps > 0;
 
 export interface NoteComparison {
   /** Changed by the file, not here. */
@@ -159,12 +162,23 @@ export interface NoteComparison {
   conflicts: NotePart[];
   /** The note was imported before the app remembered what the file said. */
   unsure: boolean;
+  /** Cards with a learning state that the content of the file does not have any more. */
+  lost: number;
 }
 
-export function compareNote(local: Note, file: NoteInput, cards: readonly Card[]): NoteComparison {
+/**
+ * `cards`: those of the local note. If the note is in conflict anyway, new content that would cost
+ * learned cards is part of it, so keeping the own version never loses a learning state.
+ */
+export function compareNote(
+  local: Note,
+  file: NoteInput,
+  cards: readonly Card[],
+  cardsWith?: CardsWith,
+): NoteComparison {
   const base = importMeta(local)?.base;
   const [mine, theirs] = [noteHashes(local), noteHashes(file)];
-  const out: NoteComparison = { changed: [], conflicts: [], unsure: false };
+  const out: NoteComparison = { changed: [], conflicts: [], unsure: false, lost: 0 };
   const differing = NOTE_PARTS.filter((p) => mine[p] !== theirs[p]);
   const clean = differing.some((p) => base?.[p] === undefined) && untouched(local, file, cards);
   for (const p of differing) {
@@ -174,6 +188,14 @@ export function compareNote(local: Note, file: NoteInput, cards: readonly Card[]
       out.conflicts.push(p);
       if (last === undefined) out.unsure = true;
     }
+  }
+  if (![...out.changed, ...out.conflicts].includes('content')) return out;
+  const learned = cards.filter(isLearned);
+  const wanted = learned.length > 0 ? cardsWith?.(local.id, file) : undefined;
+  if (wanted) out.lost = learned.filter((c) => !wanted.has(c.id)).length;
+  if (out.lost > 0 && out.conflicts.length > 0 && out.changed.includes('content')) {
+    out.changed = out.changed.filter((p) => p !== 'content');
+    out.conflicts.unshift('content');
   }
   return out;
 }
@@ -517,8 +539,6 @@ export interface ChangedNote {
   local: Note;
   file: NoteInput;
   comparison: NoteComparison;
-  /** Cards with a learning state that the version of the file does not have any more. */
-  lost: number;
 }
 
 /** What importing the file as an update would do. Holds note content: never store or log it. */
@@ -532,8 +552,8 @@ export interface UpdatePreview {
   created: NoteInput[];
   changed: ChangedNote[];
   conflicts: ChangedNote[];
-  /** With the number of cards that have a learning state, and whether the note was changed here. */
-  dropped: { note: Note; learned: number; edited: boolean }[];
+  /** With the number of cards that have a learning state, and whether the user worked on it. */
+  dropped: { note: Note; learned: number; edited: 'yes' | 'maybe' | 'no' }[];
   unchanged: number;
 }
 
@@ -550,8 +570,7 @@ export async function previewUpdate(
   },
   live: readonly Deck[],
   w: Pick<ImportWriter, 'findNotes' | 'findDecks' | 'listCardsByNotes' | 'listNotesByDecks'>,
-  /** Ids of the cards a local note has with the content of the file; null if unknown. */
-  cardsWith: (noteId: Id, file: NoteInput) => ReadonlySet<Id> | null = () => null,
+  cardsWith?: CardsWith,
 ): Promise<UpdatePreview> {
   const states = await loadDeckStates(
     file.decks.map((d) => d.id),
@@ -586,23 +605,21 @@ export async function previewUpdate(
       return NOTE_PARTS.some((p) => base?.[p] === undefined) ? [local.id] : [];
     }),
   );
-  const learned = (c: Card): boolean => c.deletedAt === null && c.schedule.reps > 0;
+  const compare = ({ local, file: note }: (typeof hits)[number]): NoteComparison =>
+    compareNote(local, note, cards.get(local.id) ?? [], cardsWith);
+  // new content may cost learned cards
+  await load(
+    hits.flatMap((h) => {
+      const { changed: c, conflicts: d } = compare(h);
+      return [...c, ...d].includes('content') ? [h.local.id] : [];
+    }),
+  );
   const changed: ChangedNote[] = [];
   const conflicts: ChangedNote[] = [];
-  for (const { local, file: note } of hits) {
-    const comparison = compareNote(local, note, cards.get(local.id) ?? []);
-    const found = { local, file: note, comparison, lost: 0 };
-    if (comparison.conflicts.length > 0) conflicts.push(found);
-    else if (comparison.changed.length > 0) changed.push(found);
-  }
-  const rewritten = [...changed, ...conflicts].filter(({ comparison: c }) =>
-    [...c.changed, ...c.conflicts].includes('content'),
-  );
-  await load(rewritten.map((c) => c.local.id));
-  for (const c of rewritten) {
-    const wanted = cardsWith(c.local.id, c.file);
-    if (wanted)
-      c.lost = (cards.get(c.local.id) ?? []).filter((x) => learned(x) && !wanted.has(x.id)).length;
+  for (const h of hits) {
+    const comparison = compare(h);
+    if (comparison.conflicts.length > 0) conflicts.push({ ...h, comparison });
+    else if (comparison.changed.length > 0) changed.push({ ...h, comparison });
   }
   const dropped = await droppedNotes(file, matched, packageScope(file.decks, live), w);
   await load(dropped.map((n) => n.id));
@@ -618,7 +635,7 @@ export async function previewUpdate(
     conflicts,
     dropped: dropped.map((note) => ({
       note,
-      learned: (cards.get(note.id) ?? []).filter(learned).length,
+      learned: (cards.get(note.id) ?? []).filter(isLearned).length,
       edited: editedHere(note, cards.get(note.id) ?? []),
     })),
     unchanged: hits.length - changed.length - conflicts.length,

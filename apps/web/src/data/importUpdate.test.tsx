@@ -237,10 +237,10 @@ it('names learned cards the new version does not have and own changes in what is
   expect(changed).toHaveTextContent('1 Karte, die du schon gelernt hast, gibt es');
   await userEvent.click(within(changed).getByTestId('import-update-changed-list'));
   expect(within(changed).getByTestId('note-change-mark')).toHaveTextContent(
-    '1 gelernte Karte fällt weg',
+    '1 gelernte Karte fiele mit der Fassung der Datei weg',
   );
   const dropped = screen.getByTestId('import-update-dropped');
-  expect(dropped).toHaveTextContent('1 Notiz davon hast du selbst geändert.');
+  expect(dropped).toHaveTextContent('1 Notiz davon hast du selbst bearbeitet.');
   await userEvent.click(within(dropped).getByTestId('import-update-dropped-list'));
-  expect(within(dropped).getByTestId('note-change-mark')).toHaveTextContent('Von dir geändert');
+  expect(within(dropped).getByTestId('note-change-mark')).toHaveTextContent('Von dir bearbeitet');
 });

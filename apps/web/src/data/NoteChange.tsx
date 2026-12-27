@@ -16,8 +16,8 @@ export interface ComparedNote {
   parts?: readonly NotePart[];
   /** Cards with a learning state that would go with the version of the file. */
   lost?: number;
-  /** Not in the file any more, but changed here. */
-  edited?: boolean;
+  /** Not in the file any more: whether the user worked on it. */
+  edited?: 'yes' | 'maybe' | 'no';
 }
 
 type Content = Pick<Note, 'type' | 'typeVersion' | 'fields'>;
@@ -76,7 +76,8 @@ export function NoteChange({ note }: { note: ComparedNote }) {
     >
       <summary className="cursor-pointer text-sm break-words">
         {(any && summaryOf(any)) ?? t('import.update.untitled')}
-        {note.edited && <Mark>{t('import.update.edited')}</Mark>}
+        {note.edited === 'yes' && <Mark>{t('import.update.edited')}</Mark>}
+        {note.edited === 'maybe' && <Mark>{t('import.update.maybeEdited')}</Mark>}
         {!!note.lost && <Mark>{t('import.update.lostHere', { count: note.lost })}</Mark>}
       </summary>
       {open && <Comparison note={note} />}

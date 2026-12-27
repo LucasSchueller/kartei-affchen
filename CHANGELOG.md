@@ -6,7 +6,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ### Features
 
-- Stapel-Update: Der Abgleich sagt vorher, wenn eine neue Fassung schon gelernte Karten wegnimmt, und kennzeichnet entfallene Notizen, die du selbst geändert hast (ADR 0037).
+- Stapel-Update: Der Abgleich sagt vorher, wenn eine neue Fassung schon gelernte Karten wegnimmt, und kennzeichnet entfallene Notizen, die du selbst bearbeitet hast. Behältst du bei einem Konflikt deine Fassung, bleiben auch die gelernten Karten (ADR 0037).
 
 ## 0.5.0 · 2026-12-27
 
