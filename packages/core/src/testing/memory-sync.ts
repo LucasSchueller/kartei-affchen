@@ -21,6 +21,8 @@ import {
   deriveClocks,
   effectiveClocks,
   hasStaleClocks,
+  isUnsavedSettings,
+  keepsPurged,
   stampedUpdatedAtOf,
   mergeRemote,
   resetLastIfAhead,
@@ -260,21 +262,27 @@ export function createMemorySync(host: MemorySyncHost): {
         else if (r === 'added') recompute.add((raw as ReviewLog).cardId);
       }
       for (const p of purged) {
+        const rec = host.get(p.t, p.id);
+        const cl = rec && recordClocks(p.t, rec);
+        if (rec && cl && keepsPurged(rec, cl, p.h)) {
+          enqueue(p.t, p.id, Object.keys(cl));
+          continue;
+        }
         host.remove(p.t, p.id);
         clocks.delete(key(p.t, p.id));
         stamped.delete(key(p.t, p.id));
         outbox.delete(key(p.t, p.id));
       }
       host.changed();
-      return Promise.resolve({
-        cardsToRecompute: [...recompute].filter((id) => host.get('cards', id)),
-        quarantined,
-      });
+      const present = [...recompute].filter((id) => host.get('cards', id));
+      for (const id of present) recomputeQueue.add(id);
+      return Promise.resolve({ cardsToRecompute: present, quarantined });
     },
     scanAll: (after, limit) => {
       const items: ScanCursor[] = [];
       for (const t of TABLE_ORDER)
-        for (const r of host.all(t)) items.push({ t, id: syncRecordId(t, r) });
+        for (const r of host.all(t))
+          if (!isUnsavedSettings(t, r)) items.push({ t, id: syncRecordId(t, r) });
       items.sort((a, b) => {
         const ta = TABLE_ORDER.indexOf(a.t as SyncedTable);
         const tb = TABLE_ORDER.indexOf(b.t as SyncedTable);
@@ -397,6 +405,7 @@ export function createMemorySync(host: MemorySyncHost): {
       let n = 0;
       for (const t of TABLE_ORDER)
         for (const rec of host.all(t)) {
+          if (isUnsavedSettings(t, rec)) continue;
           const id = syncRecordId(t, rec);
           const stored = clocks.get(key(t, id));
           if (stored && !hasStaleClocks(rec, stamped.get(key(t, id)))) continue;

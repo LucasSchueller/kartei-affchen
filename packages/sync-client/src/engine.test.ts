@@ -68,7 +68,7 @@ describe('push and pull batching (ADR 0017 sections 6, 12)', () => {
     expect((await a2.engine.restoreServerFromDevice()).kind).toBe('ok');
     const sizes = a2.calls.filter((c) => c.method === 'push').map((c) => c.items);
     expect(Math.max(...sizes)).toBeLessThanOrEqual(500);
-    expect(sizes.reduce((x, y) => x + y, 0)).toBeGreaterThanOrEqual(701); // 700 decks + settings
+    expect(sizes.reduce((x, y) => x + y, 0)).toBe(700);
   });
 });
 
@@ -260,10 +260,9 @@ describe('cycle control (ADR 0017 section 12)', () => {
         })),
       });
     const out = await a.engine.syncNow();
-    // the deck and the settings record (no outbox row before the full upload) are both refused
-    // and now stay queued instead of being dropped
-    expect(out).toMatchObject({ kind: 'ok', stuck: 2 });
-    expect(await a.store.sync.outboxSize()).toBe(2);
+    // the refused deck stays queued instead of being dropped
+    expect(out).toMatchObject({ kind: 'ok', stuck: 1 });
+    expect(await a.store.sync.outboxSize()).toBe(1);
     // full upload, outbox, one restamped retry, then it gives up
     expect(a.calls.filter((c) => c.method === 'push')).toHaveLength(3);
   });

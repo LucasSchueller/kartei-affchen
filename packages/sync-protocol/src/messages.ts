@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { FieldValueSchema } from './merge.js';
 import { SyncedTableSchema } from './fields.js';
+import { HlcSchema } from './hlc.js';
 
 export const SYNC_PROTOCOL_VERSION = 1;
 export const SYNC_PROTOCOL_HEADER = 'X-Sync-Protocol';
@@ -76,7 +77,8 @@ export const PullResponseSchema = z
     hasMore: z.boolean(),
     changes: z.array(ChangeRecordSchema),
     logs: z.array(ReviewLogWireSchema),
-    purged: z.array(z.object({ t: SyncedTableSchema, id: z.uuid() })),
+    /** `h` is the clock of the deletion, so a device can tell a later restore from an old copy. */
+    purged: z.array(z.object({ t: SyncedTableSchema, id: z.uuid(), h: HlcSchema.optional() })),
   })
   .refine((r) => r.changes.length + r.logs.length <= PULL_MAX_ITEMS, {
     message: `at most ${PULL_MAX_ITEMS} entries per pull`,

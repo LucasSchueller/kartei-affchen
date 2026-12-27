@@ -822,8 +822,14 @@ export class SyncEngine {
     let firstError: unknown;
     for (const id of ids) {
       try {
-        const logs = await this.deps.store.reviews.listByCard(id);
-        await this.deps.store.cards.setSchedule(id, await this.deps.recompute(id, logs));
+        let logs = await this.deps.store.reviews.listByCard(id);
+        // A rating given meanwhile adds a log; the schedule must not fall back behind it.
+        for (;;) {
+          await this.deps.store.cards.setSchedule(id, await this.deps.recompute(id, logs));
+          const now = await this.deps.store.reviews.listByCard(id);
+          if (now.length === logs.length) break;
+          logs = now;
+        }
         ok.push(id);
       } catch (e) {
         firstError ??= e;

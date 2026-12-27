@@ -372,11 +372,38 @@ describe('ADR 0017 sections 7, 13: isolation and tombstones', () => {
     const n = await createSyncService(h.runtime.db).purgeDeleted(90);
     expect(n).toBe(1);
     const p = await pull(alice.cookie, DEV_B, cursor);
-    expect(p.body.purged).toEqual([{ t: 'notes', id: id(81) }]);
+    expect(p.body.purged).toEqual([{ t: 'notes', id: id(81), h: hlc(NOW, 1) }]);
     // A late push onto the tombstone is ignored.
     await push(alice.cookie, DEV_B, [note(81, { front: { h: hlc(NOW, 99), v: 'zombie' } })]);
     const after = await pull(alice.cookie, DEV_B, cursor);
     expect(after.body.changes.find((c) => c.id === id(81))).toBeUndefined();
+
+    // Restored later: a partial record or an older clock stays out, the whole record comes back.
+    const back = (n: number) => ({ h: hlc(NOW, n), v: null });
+    const found = async () =>
+      (await pull(alice.cookie, DEV_B, cursor)).body.changes.find((c) => c.id === id(81));
+    await push(alice.cookie, DEV_B, [note(81, { deletedAt: back(100) })]);
+    await push(alice.cookie, DEV_B, [
+      note(81, { id: { h: hlc(NOW, 100), v: id(81) }, deletedAt: back(0) }),
+    ]);
+    expect(await found()).toBeUndefined();
+    await push(alice.cookie, DEV_B, [
+      note(81, {
+        id: { h: hlc(NOW, 100), v: id(81) },
+        front: { h: hlc(NOW, 100), v: 'back' },
+        deletedAt: back(100),
+      }),
+    ]);
+    expect((await found())?.f['front']?.v).toBe('back');
+  });
+
+  it('many small pushes cannot grow one record past the size limit', async () => {
+    const part = (n: number) =>
+      note(83, { [`fields/f${n}`]: { h: hlc(NOW, n), v: 'x'.repeat(600_000) } });
+    expect((await push(alice.cookie, DEV_A, [part(1)])).json['rejected']).toEqual([]);
+    expect((await push(alice.cookie, DEV_A, [part(2)])).json['rejected']).toEqual([
+      { t: 'notes', id: id(83), reason: 'tooLarge' },
+    ]);
   });
 
   it('deleting the account cascades to all sync data', async () => {

@@ -709,11 +709,44 @@ export function describeSyncContract(
       expect((await sync().scanAll(null, 100)).changes.some((c) => c.id === d.id)).toBe(false);
     });
 
+    it('a purged record restored here after that deletion stays and is queued whole', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A' });
+      await drain();
+      await sync().applyRemote([], [], [{ t: 'decks', id: d.id, h: OLD() }]);
+      expect(await getStore().decks.get(d.id)).toBeDefined();
+      const { changes } = await sync().pending(10);
+      expect(changes.find((c) => c.id === d.id)?.f).toMatchObject({
+        id: { v: d.id },
+        name: { v: 'A' },
+        deletedAt: { v: null },
+      });
+      await sync().applyRemote([], [], [{ t: 'decks', id: d.id, h: NEWER() }]);
+      expect(await getStore().decks.get(d.id)).toBeUndefined();
+    });
+
+    it('cards with pulled logs wait in the recompute queue until they are done', async () => {
+      const deck = await getStore().decks.create({ parentId: null, name: 'A' });
+      const { cards } = await getStore().notes.create(note(deck.id), [{ ordinal: 1, key: 'f' }]);
+      await sync().applyRemote([], [logRec(cards[0]!.id)], []);
+      expect(await sync().recomputeQueue()).toEqual([cards[0]!.id]);
+      await sync().clearRecompute([cards[0]!.id]);
+      expect(await sync().recomputeQueue()).toEqual([]);
+    });
+
+    it('settings that were never saved are not queued as if they were an edit', async () => {
+      await sync().repairStaleClocks();
+      const queued = () => sync().outboxMarks();
+      expect((await queued()).some((m) => m.t === 'settings')).toBe(false);
+      await getStore().settings.updateUser({ dayStartHour: 6 });
+      expect((await queued()).some((m) => m.t === 'settings')).toBe(true);
+    });
+
     it('scanAll pages over all records and logs exactly once', async () => {
       const s = getStore();
       const deck = await s.decks.create({ parentId: null, name: 'A' });
       const { cards } = await s.notes.create(note(deck.id), [{ ordinal: 1, key: 'fwd' }]);
       await s.reviews.record(logRec(cards[0]!.id), { ...SCHEDULE, reps: 1 }, SCHEDULE);
+      await s.settings.updateUser({ dayStartHour: 6 });
       const seen: string[] = [];
       let cursor = null as Awaited<ReturnType<SyncRepository['scanAll']>>['next'];
       let pages = 0;

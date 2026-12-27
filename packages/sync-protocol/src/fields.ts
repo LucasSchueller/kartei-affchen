@@ -87,11 +87,17 @@ export function fromPaths(_t: SyncedTable, paths: Record<Path, unknown>): Record
     else if (parts.length === 2)
       subs.push([unescapeSegment(parts[0]!), unescapeSegment(parts[1]!), value]);
   }
+  // Copied once per top-level key: a copy per sub-path would cost quadratic time on big records.
+  const copies = new Map<string, Record<string, unknown>>();
   for (const [top, key, value] of subs) {
-    const base = out[top];
-    const obj: Record<string, unknown> = isPlainObject(base) ? { ...base } : {};
+    let obj = copies.get(top);
+    if (!obj) {
+      const base = Object.hasOwn(out, top) ? out[top] : undefined;
+      obj = isPlainObject(base) ? { ...base } : {};
+      copies.set(top, obj);
+      setOwn(out, top, obj);
+    }
     setOwn(obj, key, value);
-    setOwn(out, top, obj);
   }
   return out;
 }

@@ -386,3 +386,10 @@ Das Protokoll ist wie beschrieben umgesetzt. Dieser Nachtrag hält fest, was bei
 * **Kontobindung.** Header `X-Sync-Account` an allen Sync- und Medienrouten: 409 `accountMismatch` bei Abweichung, 400 `accountHeaderRequired`, wenn er fehlt. `stop()` und ein Kontowechsel brechen laufende Zyklen ab. Eine Kontoabweichung verwendet im Client den Status `unauthorized`. Der Hinweis vor der Erstbindung erscheint derzeit nur passiv in den Einstellungen, ein eigener Dialog fehlt noch.
 * **Server.** Das DELETE-Recht auf `sync_record` und `sync_review_log` ist entzogen, gelöscht wird nur über Purge. Der Purge wartet mindestens 30 Tage. Beim Push entfernt der Server `LOCAL_ONLY_FIELDS` aus den Feldern.
 * **Beschreibung für Entwickler.** `docs/sync.md`.
+
+## Nachtrag 2026-12-27 (Prüfung der ganzen App)
+
+* **Grabsteine lassen sich aufheben.** Abschnitt 7 ließ jeden Push auf einen Grabstein ins Leere laufen. Wer einen vor über 90 Tagen gelöschten Stapel neu importierte, hatte ihn deshalb nur auf einem Gerät. Jetzt nimmt der Server einen vollständigen Datensatz an, dessen leeres `deletedAt` eine neuere Uhr trägt als die Löschung (`revivesPurged`). Teiländerungen und ältere Uhren bleiben ausgeschlossen. `purged` nennt dafür zusätzlich die Uhr der Löschung (`h`, optional, ältere Clients ignorieren sie). Hat ein Gerät den Datensatz nach dieser Löschung zurückgeholt, behält es ihn und schickt ihn vollständig (`keepsPurged`).
+* **Nie gespeicherte Einstellungen sind keine Änderung.** `repairStaleClocks` und `scanAll` übergehen die Vorgaben eines neuen Geräts. Vorher bekamen sie eine frische Uhr und setzten beim Anmelden Tagesbeginn und Zeitzone des Kontos zurück.
+* **Neuberechnung im selben Schritt vormerken.** `applyRemote` trägt betroffene Karten in derselben Transaktion in die Warteschlange ein. Karten, die durch die alte Lücke noch als neu galten, werden einmalig nachgeholt (`sync.missedRecompute`). Kommt während der Neuberechnung eine Bewertung dazu, rechnet die Engine noch einmal.
+* **Größengrenze** gilt auch für den zusammengeführten Datensatz, nicht nur für die einzelne Änderung.

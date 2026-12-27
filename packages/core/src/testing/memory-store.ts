@@ -2,7 +2,7 @@ import { SETTINGS_RECORD_ID, type SyncedTable } from '@kartei/sync-protocol';
 import { createMemorySync } from './memory-sync.js';
 import type { SyncRepository } from '../sync-ledger.js';
 import { KarteiError, toKarteiError } from '../errors.js';
-import { cardIdFor, newId, nowIso } from '../ids.js';
+import { cardIdFor, newId } from '../ids.js';
 import { parseImportBatch, parseImportReportRecord } from '../importBatch.js';
 import { canMoveDeck, descendantIds, buildDeckTree } from '../tree.js';
 import { positionBetween } from '../positions.js';
@@ -78,7 +78,8 @@ export function createMemoryStore(
     uploads.set(hash, { hash, mediaId, state, attempts: 0, nextAttemptAt: 0 });
   };
   const fatal = new Set<(e: KarteiError) => void>();
-  let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: nowIso(clock) };
+  // Epoch like in the Dexie store: these settings were never saved.
+  let user: UserSettings = { ...DEFAULT_USER_SETTINGS, updatedAt: new Date(0).toISOString() };
   let deviceId: Id | undefined;
   let lastBackupAt: string | null = null;
   let lastImportReport: Record<string, unknown> | null = null;

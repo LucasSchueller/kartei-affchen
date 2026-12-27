@@ -1,7 +1,7 @@
 import { detectDataLoss } from '../data-loss.js';
 import { MAX_DRIFT_MS, parseHlc } from '../hlc.js';
 import { fromPaths, type SyncedTable } from '../fields.js';
-import { fieldMapValues, mergeFields, type FieldMap } from '../merge.js';
+import { fieldMapValues, mergeFields, revivesPurged, type FieldMap } from '../merge.js';
 import {
   PULL_MAX_ITEMS,
   PUSH_MAX_ITEMS,
@@ -96,9 +96,13 @@ export class MemorySyncServer {
       }
       const key = `${ch.t}:${ch.id}`;
       const cur = this.records.get(key);
-      if (cur?.purged) continue;
+      if (cur?.purged && !revivesPurged(cur.fields, ch.f)) continue;
       const { merged, changed } = mergeFields(cur?.fields, ch.f);
       if (cur && changed.length === 0) continue;
+      if (isRecordTooLarge({ t: ch.t, id: ch.id, f: merged })) {
+        rejected.push({ t: ch.t, id: ch.id, reason: 'tooLarge' });
+        continue;
+      }
       const rec: StoredRecord = cur ?? {
         t: ch.t,
         id: ch.id,
@@ -108,6 +112,7 @@ export class MemorySyncServer {
         purged: false,
       };
       rec.fields = merged;
+      rec.purged = false;
       rec.seq = ++this.seq;
       const del = merged['deletedAt'];
       const isDeleted = !!del && !del.del && del.v !== null && del.v !== undefined;
@@ -140,8 +145,10 @@ export class MemorySyncServer {
     const purged: PullResponse['purged'] = [];
     for (const r of page) {
       if (r.log) logs.push(r.log.data);
-      else if (r.rec!.purged) purged.push({ t: r.rec!.t, id: r.rec!.id });
-      else changes.push({ t: r.rec!.t, id: r.rec!.id, f: r.rec!.fields });
+      else if (r.rec!.purged) {
+        const h = r.rec!.fields['deletedAt']?.h;
+        purged.push({ t: r.rec!.t, id: r.rec!.id, ...(h ? { h } : {}) });
+      } else changes.push({ t: r.rec!.t, id: r.rec!.id, f: r.rec!.fields });
     }
     const next = page.length > 0 ? page[page.length - 1]!.seq : cursor;
     this.touch(deviceId, next);

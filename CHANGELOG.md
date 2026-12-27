@@ -8,6 +8,17 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
 
+### Fixes
+
+- Sync: Beim Anmelden auf einem weiteren Gerät bleiben Tagesbeginn, Zeitzone und die übrigen Einstellungen des Kontos erhalten.
+- Sync: Wird die App während des Abgleichs geschlossen, holt sie die Termine der Karten beim nächsten Mal nach. Betroffene Karten werden einmalig neu berechnet.
+- Sync: Ein vor mehr als 90 Tagen gelöschter Stapel kommt nach einem neuen Import wieder auf allen Geräten an.
+- Lernen: Eine Bewertung mit vorgehender Geräteuhr blockiert die Karte nicht mehr.
+- Handy: Lange Wörter und breite Tabellen schieben keine Knöpfe mehr aus dem Bild, im Querformat bleibt mehr Platz für die Karte.
+- Glossar: Vor dem Löschen eines Eintrags fragt die App nach.
+- Barrierefreiheit: Nach einem Seitenwechsel steht der Fokus auf der Überschrift, das Aufdecken wird angesagt.
+- Konto: Ein abgelaufener Link zum Zurücksetzen führt direkt zu einem neuen.
+
 ## 0.4.0 · 2026-12-27
 
 Farbige Markierungen, verspieltere Oberfläche und ein besserer Import. Keine Datenbank-Migration, eine neue optionale Umgebungsvariable (`EXAMPLES_DIR`).

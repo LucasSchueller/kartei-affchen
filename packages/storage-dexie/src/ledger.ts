@@ -24,6 +24,8 @@ import {
   deriveClocks,
   effectiveClocks,
   hasStaleClocks,
+  isUnsavedSettings,
+  keepsPurged,
   stampedUpdatedAtOf,
   mergeRemote,
   newId,
@@ -82,6 +84,8 @@ export const OUTBOX_SEQ_KEY = 'sync.outboxSeq';
 export const RECOMPUTE_KEY = 'sync.recompute';
 /** Set once the reset logs an older app version stored without applying them are queued. */
 export const RESETS_APPLIED_KEY = 'sync.resetsApplied';
+/** Set once cards that kept a new schedule although they have logs are queued. */
+export const MISSED_RECOMPUTE_KEY = 'sync.missedRecompute';
 const DEVICE_KEY = 'deviceId';
 
 interface TxCtx {
@@ -486,11 +490,23 @@ export function createLedger(o: LedgerOptions): {
           else if (r === 'added') recompute.add((raw as ReviewLog).cardId);
         }
         for (const p of purged) {
+          const rec = p.h === undefined ? undefined : await getRecord(p.t, p.id);
+          const cl = rec && (await clocksOf(p.t, rec, c.deviceId));
+          if (rec && cl && keepsPurged(rec, cl, p.h)) {
+            await enqueue(c, [{ t: p.t, id: p.id, paths: Object.keys(cl) }]);
+            continue;
+          }
           await table(p.t)?.delete(p.id);
           await db.fieldClocks.delete([p.t, p.id]);
           await db.outbox.delete([p.t, p.id]);
         }
         const present = (await db.cards.bulkGet([...recompute])).flatMap((x) => (x ? [x.id] : []));
+        // In the same transaction as the logs: an app closed before the recompute would otherwise
+        // find the logs known on the next pull and leave the card on its old schedule for good.
+        if (present.length > 0) {
+          const queued = await readQueue();
+          await db.meta.put({ key: RECOMPUTE_KEY, value: [...new Set([...queued, ...present])] });
+        }
         return { cardsToRecompute: present, quarantined };
       }),
     scanAll: (after, limit) =>
@@ -520,7 +536,8 @@ export function createLedger(o: LedgerOptions): {
           const t = TABLE_ORDER[r]!;
           if (t === 'settings') {
             if (afterId === null) {
-              items.push({ t, id: SETTINGS_RECORD_ID, rec: await o.readUser() });
+              const rec = await o.readUser();
+              if (!isUnsavedSettings(t, rec)) items.push({ t, id: SETTINGS_RECORD_ID, rec });
             }
             continue;
           }
@@ -646,7 +663,8 @@ export function createLedger(o: LedgerOptions): {
         const c = await ctx();
         let n = 0;
         for (const t of TABLE_ORDER) {
-          const recs: Rec[] = t === 'settings' ? [await o.readUser()] : await table(t)!.toArray();
+          const all: Rec[] = t === 'settings' ? [await o.readUser()] : await table(t)!.toArray();
+          const recs = all.filter((r) => !isUnsavedSettings(t, r));
           const ids = recs.map((r) => syncRecordId(t, r));
           const rows = await db.fieldClocks.bulkGet(ids.map((id) => [t, id]));
           const written: FieldClockRow[] = [];
@@ -685,6 +703,17 @@ export function createLedger(o: LedgerOptions): {
           cur = [...new Set([...cur, ...reset.map((l) => l.cardId)])];
           await db.meta.put({ key: RECOMPUTE_KEY, value: cur });
           await db.meta.put({ key: RESETS_APPLIED_KEY, value: true });
+        }
+        // Earlier app versions lost the recompute when they were closed during a pull. Once after
+        // the update, every card that has logs but still counts as never studied is recomputed.
+        if (!(await db.meta.get(MISSED_RECOMPUTE_KEY))) {
+          const fresh = await db.cards.filter((x) => x.schedule.reps === 0).primaryKeys();
+          const missed: Id[] = [];
+          for (const id of fresh)
+            if ((await db.reviewLogs.where('cardId').equals(id).count()) > 0) missed.push(id);
+          cur = [...new Set([...cur, ...missed])];
+          await db.meta.put({ key: RECOMPUTE_KEY, value: cur });
+          await db.meta.put({ key: MISSED_RECOMPUTE_KEY, value: true });
         }
         const present = (await db.cards.bulkGet(cur)).flatMap((x) => (x ? [x.id] : []));
         if (present.length !== cur.length)

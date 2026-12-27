@@ -53,6 +53,11 @@ export interface RecordKey {
   id: Id;
 }
 
+/** A record the server removed for good; `h` is the clock of its deletion (newer servers). */
+export interface PurgedKey extends RecordKey {
+  h?: Hlc | undefined;
+}
+
 /** Position of `scanAll`: the last item of the previous page. */
 export interface ScanCursor {
   t: OutboxTable;
@@ -82,12 +87,16 @@ export interface SyncRepository {
   /**
    * Merges foreign changes without outbox entries and without re-stamping; observes every
    * remote HLC. `cardsToRecompute` lists locally present cards with new logs or newly arrived;
-   * the caller recomputes `schedule` and writes it with `cards.setSchedule`.
+   * the caller recomputes `schedule` and writes it with `cards.setSchedule`. They are also put
+   * into the recompute queue in the same transaction, so an app killed in between catches up.
+   *
+   * A purged record goes away, unless this device restored it after that deletion (see
+   * `keepsPurged`): then it stays and is queued whole, which brings it back on the server.
    */
   applyRemote(
     changes: readonly ChangeRecord[],
     logs: readonly unknown[],
-    purged: readonly RecordKey[],
+    purged: readonly PurgedKey[],
   ): Promise<{ cardsToRecompute: Id[]; quarantined: number }>;
   /** All records with clocks, then all logs, in pages (initial and restore upload). */
   scanAll(
@@ -151,7 +160,8 @@ export function deriveClocks(
   const ms = iso === undefined ? Number.NaN : Date.parse(iso);
   // `offsetMs` moves raw device time to server time, so a skewed device does not stamp the future
   const h = hlcFromIso(
-    Number.isNaN(ms) ? new Date(0).toISOString() : new Date(ms + offsetMs).toISOString(),
+    // never before the epoch, an HLC has no negative time
+    new Date(Number.isNaN(ms) ? 0 : Math.max(0, ms + offsetMs)).toISOString(),
     deviceId,
   );
   const out: FieldClocks = {};
@@ -294,6 +304,22 @@ export function effectiveClocks(
   const out: FieldClocks = { ...stored };
   for (const p of Object.keys(toPaths(t, record as Record<string, unknown>))) out[p] = h;
   return out;
+}
+
+/** True if the local record was restored (or created again) after the purged deletion `h`. */
+export function keepsPurged(record: object, clocks: FieldClocks, h: Hlc | undefined): boolean {
+  const deletedAt = (record as Record<string, unknown>).deletedAt;
+  const mine = clocks.deletedAt;
+  return h !== undefined && deletedAt === null && mine !== undefined && mine > h;
+}
+
+/**
+ * True for the defaults of a device whose settings were never saved. They must not get a fresh
+ * clock, or signing in on a new device would reset the settings of the account.
+ */
+export function isUnsavedSettings(t: SyncedTable, record: object): boolean {
+  const iso = (record as Record<string, unknown>).updatedAt;
+  return t === 'settings' && typeof iso === 'string' && Date.parse(iso) === 0;
 }
 
 /** Paths of a record that carry a value (what `repairStaleClocks` stamps and queues). */
