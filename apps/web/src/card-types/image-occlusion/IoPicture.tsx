@@ -156,7 +156,7 @@ export function IoPicture({
   const explore = views.every((v) => !v.neutral && !v.target);
   const openNext = () => {
     const mask = maskOf(next?.item.maskIds[0] ?? '');
-    if (!next || !mask) return;
+    if (!ready || !next || !mask) return;
     activate(next, mask.id);
     if (large || zoomed) focusOn(bounds(mask));
   };
@@ -167,6 +167,8 @@ export function IoPicture({
   };
 
   const onFrameClick = (e: MouseEvent<HTMLDivElement>) => {
+    // Until the picture is examined nothing is visible that could be tapped on purpose.
+    if (!ready) return;
     if (e.target instanceof Element && e.target.closest('[data-field]')) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const id = maskNear({ x: e.clientX - rect.left, y: e.clientY - rect.top });

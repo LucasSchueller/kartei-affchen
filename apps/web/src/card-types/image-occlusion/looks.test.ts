@@ -44,6 +44,20 @@ describe('looksOf', () => {
     expect(look({ x: 0.55 })?.writing).toBe(true);
   });
 
+  it('keeps the answer text on a numbered dot', () => {
+    const fields: IoFields = {
+      image: { mediaId: 'm', width: W, height: H },
+      mode: 'explore',
+      masks: [{ id: 'a', shape: 'ellipse', x: 0.15, y: 0.2, w: 0.2, h: 0.4, answer: 'Blatt' }],
+    };
+    const { pixels, boxes } = picture();
+    const dot = { ...boxes[0]!, shape: 'ellipse', x: 0.15, w: 0.2 } as const;
+    expect(looksOf(fields, { pixels, boxes: [dot] }).get('a')).toEqual({
+      writing: false,
+      color: '#ffdc50',
+    });
+  });
+
   it('knows no colour and no writing without a picture', () => {
     const fields: IoFields = {
       image: { mediaId: 'm', width: W, height: H },

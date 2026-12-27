@@ -12,6 +12,8 @@ import { logger } from '../../errors/logger';
 /** Long side of the copy the picture is examined in: enough for letters, quick on a phone. */
 const EXAMINE_MAX = 1200;
 const KEEP = 6;
+/** A box narrower than this (width by height) may be a numbered dot instead of a line of text. */
+const LINE_RATIO = 1.3;
 
 export interface Picture {
   pixels: Pixels;
@@ -44,7 +46,7 @@ async function examine(url: string): Promise<Picture | null> {
 /** Looks for the boxes in a worker, so the app stays smooth on a slow phone. */
 function boxesOf(pixels: Pixels): Promise<FoundBox[]> {
   if (typeof Worker === 'undefined') return Promise.resolve(findBoxes(pixels));
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./boxes.worker.ts', import.meta.url), { type: 'module' });
     const finish = (boxes: FoundBox[]) => {
       worker.terminate();
@@ -52,7 +54,14 @@ function boxesOf(pixels: Pixels): Promise<FoundBox[]> {
     };
     worker.onmessage = (e: MessageEvent<FoundBox[]>) => finish(e.data);
     // Without a worker (old browser, chunk not in the cache) it is done here.
-    worker.onerror = () => finish(findBoxes(pixels));
+    worker.onerror = () => {
+      try {
+        finish(findBoxes(pixels));
+      } catch (error) {
+        worker.terminate();
+        reject(error instanceof Error ? error : new Error('findBoxes failed'));
+      }
+    };
     worker.postMessage(pixels);
   });
 }
@@ -110,7 +119,11 @@ export function looksOf(fields: IoFields, picture: Picture | null): Map<string, 
       // A mask much larger than the box hides more than the box.
       const onBox = box && mask.w * mask.h <= box.w * box.h * 1.4 ? box : undefined;
       const color = mask.color ?? fields.style?.color ?? onBox?.color;
-      const sure = onBox !== undefined || (mask.answer ?? '').trim() === '';
+      const line =
+        picture !== null &&
+        onBox !== undefined &&
+        onBox.w * picture.pixels.width >= onBox.h * picture.pixels.height * LINE_RATIO;
+      const sure = line || (mask.answer ?? '').trim() === '';
       const writing = picture && sure ? (groundOf(picture.pixels, mask)?.writing ?? false) : false;
       return [mask.id, { writing, ...(color === undefined ? {} : { color }) }];
     }),
