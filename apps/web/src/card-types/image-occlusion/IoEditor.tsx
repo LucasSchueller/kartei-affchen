@@ -12,6 +12,7 @@ import { Icon, type IconName } from '@kartei/ui';
 import { ImageInput } from '../../media/ImageInput';
 import { useMediaUrls } from '../../media/urls';
 import type { EditorProps } from '../types';
+import { EditorOptions } from '../writing/EditorOptions';
 import { IoCanvas } from './editor/IoCanvas';
 import { IoReview } from './IoReview';
 
@@ -120,7 +121,7 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
       title={t(`cardTypes.image-occlusion.${key}`)}
       disabled={opts.disabled ?? false}
       {...(opts.pressed === undefined ? {} : { 'aria-pressed': opts.pressed })}
-      className={`ka-btn ka-btn--icon ${opts.pressed ? 'ka-btn--primary' : 'ka-btn--secondary'}`}
+      className="ka-row-tool"
       onClick={onClick}
     >
       <Icon name={icon} size={24} />
@@ -147,13 +148,22 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
           {t(i.messageKey, i.params ?? {})}
         </p>
       ))}
-      <ImageInput onImage={onImage} />
+      {hasImage ? (
+        <EditorOptions>
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">{t('cardTypes.image-occlusion.otherImage')}</p>
+            <ImageInput onImage={onImage} />
+          </div>
+        </EditorOptions>
+      ) : (
+        <ImageInput onImage={onImage} />
+      )}
       {hasImage ? (
         <>
           <div
             role="toolbar"
             aria-label={t('cardTypes.image-occlusion.tools.label')}
-            className="flex flex-wrap items-center gap-2"
+            className="flex flex-wrap items-center"
           >
             {preview
               ? null
@@ -164,14 +174,17 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
                     aria-pressed={state.tool === tool}
                     aria-label={t(`cardTypes.image-occlusion.tools.${key}`)}
                     title={t(`cardTypes.image-occlusion.tools.${key}`)}
-                    className={`ka-btn ka-btn--icon ${state.tool === tool ? 'ka-btn--primary' : 'ka-btn--secondary'}`}
+                    className="ka-row-tool"
                     onClick={() => dispatch({ type: 'setTool', tool })}
                   >
                     <Icon name={icon} size={24} />
                   </button>
                 ))}
             {preview ? null : (
-              <>
+              // Only of use once there are fields; in a row of their own.
+              <span
+                className={state.fields.masks.length === 0 ? 'hidden' : 'order-1 flex basis-full'}
+              >
                 {iconButton('multi', 'check', () => setMulti((v) => !v), { pressed: multi })}
                 {iconButton('group', 'group', () => dispatch({ type: 'group' }), {
                   disabled: state.selected.length < 2,
@@ -182,13 +195,15 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
                 {iconButton('delete', 'trash', () => dispatch({ type: 'delete' }), {
                   disabled: state.selected.length === 0,
                 })}
-              </>
+              </span>
             )}
             <button
               type="button"
               aria-pressed={preview}
               disabled={previewCard === undefined}
-              className={`ka-btn ${preview ? 'ka-btn--primary' : 'ka-btn--secondary'} ml-auto`}
+              aria-label={t('cardTypes.image-occlusion.preview.toggle')}
+              title={t('cardTypes.image-occlusion.preview.toggle')}
+              className="ka-row-tool ml-auto"
               onClick={() => {
                 setPreview((v) => !v);
                 setRevealed(false);
@@ -196,7 +211,6 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
               }}
             >
               <Icon name={preview ? 'eyeOff' : 'eye'} size={24} />
-              {t('cardTypes.image-occlusion.preview.toggle')}
             </button>
           </div>
           {preview && previewCard ? (
@@ -337,54 +351,58 @@ export default function IoEditor({ fields, onChange, issues }: EditorProps<IoFie
               </div>
             </div>
           )}
-          {preview ? null : (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="font-medium">{t('cardTypes.image-occlusion.noteStyle')}</legend>
-              <label htmlFor={`${id}-note-color`}>{t('cardTypes.image-occlusion.color')}</label>
-              <input
-                id={`${id}-note-color`}
-                type="color"
-                value={styleDefaults?.color ?? DEFAULT_COLOR}
-                onChange={(e) => dispatch({ type: 'setStyle', style: { color: e.target.value } })}
-              />
-              <label htmlFor={`${id}-note-opacity`}>{t('cardTypes.image-occlusion.opacity')}</label>
-              <input
-                id={`${id}-note-opacity`}
-                type="range"
-                min={0.1}
-                max={1}
-                step={0.05}
-                value={styleDefaults?.opacity ?? DEFAULT_OPACITY}
+          <EditorOptions>
+            {preview ? null : (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="font-medium">{t('cardTypes.image-occlusion.noteStyle')}</legend>
+                <label htmlFor={`${id}-note-color`}>{t('cardTypes.image-occlusion.color')}</label>
+                <input
+                  id={`${id}-note-color`}
+                  type="color"
+                  value={styleDefaults?.color ?? DEFAULT_COLOR}
+                  onChange={(e) => dispatch({ type: 'setStyle', style: { color: e.target.value } })}
+                />
+                <label htmlFor={`${id}-note-opacity`}>
+                  {t('cardTypes.image-occlusion.opacity')}
+                </label>
+                <input
+                  id={`${id}-note-opacity`}
+                  type="range"
+                  min={0.1}
+                  max={1}
+                  step={0.05}
+                  value={styleDefaults?.opacity ?? DEFAULT_OPACITY}
+                  onChange={(e) =>
+                    dispatch({ type: 'setStyle', style: { opacity: Number(e.target.value) } })
+                  }
+                />
+              </fieldset>
+            )}
+            <div className="flex flex-col gap-2">
+              <label htmlFor={`${id}-mode`} className="font-medium">
+                {t('cardTypes.image-occlusion.mode.label')}
+              </label>
+              <select
+                id={`${id}-mode`}
+                className="ka-input"
+                value={state.fields.mode}
                 onChange={(e) =>
-                  dispatch({ type: 'setStyle', style: { opacity: Number(e.target.value) } })
+                  dispatch({ type: 'setMode', mode: e.target.value as IoFields['mode'] })
                 }
-              />
-            </fieldset>
-          )}
-          <div className="flex flex-col gap-2">
-            <label htmlFor={`${id}-mode`} className="font-medium">
-              {t('cardTypes.image-occlusion.mode.label')}
-            </label>
-            <select
-              id={`${id}-mode`}
-              className="ka-input"
-              value={state.fields.mode}
-              onChange={(e) =>
-                dispatch({ type: 'setMode', mode: e.target.value as IoFields['mode'] })
-              }
-            >
-              {MODES.map((mode) => (
-                <option key={mode} value={mode}>
-                  {t(`cardTypes.image-occlusion.mode.${mode}`)}
-                </option>
-              ))}
-            </select>
-            {modeChanged ? (
-              <p role="status" className="ka-notice ka-notice--warning p-2">
-                {t('cardTypes.image-occlusion.modeWarning')}
-              </p>
-            ) : null}
-          </div>
+              >
+                {MODES.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {t(`cardTypes.image-occlusion.mode.${mode}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </EditorOptions>
+          {modeChanged ? (
+            <p role="status" className="ka-notice ka-notice--warning p-2">
+              {t('cardTypes.image-occlusion.modeWarning')}
+            </p>
+          ) : null}
         </>
       ) : (
         <p className="text-secondary">{t('cardTypes.image-occlusion.noImage')}</p>

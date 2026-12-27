@@ -29,6 +29,14 @@ const GROUPS = [
     ],
   },
   {
+    id: 'write',
+    rows: [
+      ['bold', ['ctrl', 'B']],
+      ['gap', ['ctrl', 'shift', 'C']],
+      ['tools', ['alt', 'F10']],
+    ],
+  },
+  {
     id: 'app',
     rows: [
       ['decks', ['G', 'S']],
@@ -45,7 +53,7 @@ const GROUPS = [
   },
 ] as const;
 
-const NAMED = new Set(['space', 'enter', 'alt', 'ctrl', 'escape', 'backspace']);
+const NAMED = new Set(['space', 'enter', 'alt', 'ctrl', 'shift', 'escape', 'backspace']);
 
 /** Overview of all keyboard shortcuts, opened with `?`. */
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {

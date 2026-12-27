@@ -57,3 +57,41 @@ test('look at cards offline, study a single one, move it to another deck', async
   await expect(list.getByRole('listitem')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('the editor asks before unsaved text is lost, also for the back button', async ({ page }) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  const deckId = await createDeck(page, 'Pflanzen');
+  await openNewNote(page, deckId, 'Basis');
+  const front = page.getByLabel('Vorderseite', { exact: true });
+  await front.fill('Fast verloren');
+  await page.goBack();
+  const question = page.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+  await question.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(front).toHaveValue('Fast verloren');
+  await page.goBack();
+  await question.getByRole('button', { name: 'Verwerfen' }).click();
+  await expect(page).toHaveURL(new RegExp(`/decks/${deckId}$`));
+  await expect(page.getByText('In diesem Stapel gibt es noch keine Karten.')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the text field and the text drawn below it break their lines alike', async ({ page }) => {
+  const deckId = await createDeck(page, 'Pflanzen');
+  await openNewNote(page, deckId, 'Basis');
+  const long =
+    'Die **Fotosynthese** läuft in den *Chloroplasten* ab, dort wird aus Licht, Wasser und ' +
+    ':gelb[Kohlendioxid] Zucker.\n\n- Donaudampfschifffahrtsgesellschaftskapitänsmütze\n- zwei';
+  for (const label of ['Vorderseite', 'Rückseite']) {
+    const field = page.getByLabel(label, { exact: true });
+    await field.fill(long);
+    const size = await field.evaluate((el: HTMLTextAreaElement) => {
+      const box = el.clientHeight;
+      el.style.height = '0';
+      const needed = el.scrollHeight;
+      el.style.height = '';
+      return { box, needed };
+    });
+    expect(Math.abs(size.box - size.needed)).toBeLessThan(3);
+  }
+});

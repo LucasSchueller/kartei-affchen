@@ -154,6 +154,7 @@
     "newTitle": "Neuer Stapel",
     "newChildTitle": "Neuer Unterstapel",
     "editTitle": "Stapel bearbeiten",
+    "editNamed": "{{name}}: Name, Farbe und Symbol ändern",
     "empty": "Noch keine Stapel. Lege den ersten an.",
     "error": "Die Änderung konnte nicht gespeichert werden.",
     "name": "Name",
@@ -419,7 +420,8 @@
       "previewCard": "Vorschau Karte {{label}}",
       "validation": {
         "noCloze": "Der Text braucht mindestens eine Lücke, zum Beispiel {{c1::Antwort}}."
-      }
+      },
+      "start": "Markiere ein Wort und tippe auf „Lücke“."
     },
     "freeText": {
       "label": "Freitext",
@@ -463,23 +465,17 @@
     "choice": {
       "label": "Auswahl",
       "question": "Frage",
-      "preview": "Vorschau der Frage",
       "kind": "Art",
       "single": "Eine richtige Antwort",
       "multiple": "Mehrere richtige Antworten",
       "negated": "Verneinte Frage („trifft nicht zu“)",
       "shuffle": "Optionen mischen",
-      "options": "Antwortoptionen",
       "optionText": "Text der Option {{n}}",
       "optionExplanation": "Erklärung der Option {{n}}",
       "explanation": "Erklärung (erscheint nach dem Prüfen)",
-      "correct": "richtig",
-      "correctNegated": "trifft nicht zu",
+      "correct": "richtig {{n}}",
+      "correctNegated": "trifft nicht zu {{n}}",
       "pinned": "fester Platz",
-      "moveUp": "Option {{n}} nach oben",
-      "moveDown": "Option {{n}} nach unten",
-      "remove": "Option {{n}} entfernen",
-      "add": "Option hinzufügen",
       "negatedPill": "nicht",
       "hintSingle": "Wähle eine Antwort.",
       "hintMultiple": "Wähle alle zutreffenden Antworten.",
@@ -496,9 +492,18 @@
         "optionEmpty": "Der Text dieser Antwort darf nicht leer sein."
       },
       "guessHint": "Geraten? Dann zählt die Frage als nicht gewusst.",
+      "rows": {
+        "legend": "Antwortoptionen",
+        "add": "Option hinzufügen",
+        "moveUp": "Option {{n}} nach oben",
+        "moveDown": "Option {{n}} nach unten",
+        "remove": "Option {{n}} entfernen"
+      },
+      "options": "Antwortoptionen",
       "negatedNotice": "Gesucht ist, was nicht zutrifft."
     },
     "image-occlusion": {
+      "otherImage": "Anderes Bild",
       "review": {
         "fieldHidden": "Feld {{n}}, verdeckt",
         "fieldHiddenPrevious": "Feld {{n}}, verdeckt, beim letzten Mal nicht gewusst",
@@ -648,7 +653,9 @@
         "noLetters": "Mindestens ein Buchstabe ist nötig.",
         "letterEmpty": "Der Buchstabe darf nicht leer sein.",
         "meaningEmpty": "Die Bedeutung darf nicht leer sein."
-      }
+      },
+      "letterShort": "A",
+      "meaningShort": "Steht für …"
     },
     "match": {
       "label": "Zuordnen",
@@ -764,7 +771,6 @@
     "edit": "Bearbeiten",
     "study": "Diese Karte lernen",
     "content": "Inhalt",
-    "details": "Weitere Angaben",
     "detail": {
       "tags": "Tags und Ebene",
       "noTags": "Keine Tags",
@@ -773,7 +779,11 @@
       "sources_one": "{{count}} Beleg",
       "sources_other": "{{count}} Belege",
       "links_one": "{{count}} Verknüpfung",
-      "links_other": "{{count}} Verknüpfungen"
+      "links_other": "{{count}} Verknüpfungen",
+      "tagCount_one": "{{count}} Tag",
+      "tagCount_other": "{{count}} Tags",
+      "extraShort": "Zusatzinfo",
+      "annotationShort": "Anmerkung"
     },
     "preview": {
       "open": "Vorschau",
@@ -794,6 +804,24 @@
       "confirm": "Verschieben",
       "done": "„{{name}}“ liegt jetzt in „{{deck}}“.",
       "skipped": "Diese Karte lässt sich mit dieser App-Version nicht verschieben. Sie bleibt, wo sie ist."
+    },
+    "more": {
+      "open": "Mehr",
+      "title": "Mehr zu dieser Karte",
+      "done": "Fertig",
+      "none": "Tags, Zusatzinfo, Belege"
+    },
+    "leave": {
+      "title": "Änderungen verwerfen?",
+      "body": "Du hast etwas geändert, das noch nicht gespeichert ist.",
+      "stay": "Weiter bearbeiten",
+      "go": "Verwerfen"
+    },
+    "writing": "Werkzeuge für den Text",
+    "format": {
+      "label": "Text formatieren",
+      "bold": "Fett",
+      "list": "Liste"
     }
   },
   "presets": {
@@ -1080,6 +1108,7 @@
       "alt": "Alt",
       "ctrl": "Strg",
       "escape": "Esc",
+      "shift": "Umschalt",
       "backspace": "Rücktaste"
     },
     "study": {
@@ -1102,6 +1131,12 @@
       "unassign": "Letzte Zuordnung lösen",
       "sort": "Schritt verschieben",
       "check": "Freitext aufdecken"
+    },
+    "write": {
+      "title": "Beim Schreiben einer Karte",
+      "bold": "Markierten Text fett machen",
+      "gap": "Lücke aus der Markierung machen",
+      "tools": "Zu den Werkzeugen, Esc führt zurück"
     },
     "app": {
       "title": "Überall sonst",
@@ -2568,6 +2603,12 @@
     }
   },
   "browser": {
+    "searchAll": "Karten suchen",
+    "searchDeck": "In diesem Stapel suchen",
+    "scope": {
+      "only": "Nur in „{{deck}}“",
+      "all": "Überall suchen"
+    },
     "open": "Alle Karten",
     "title": "Kartenbrowser",
     "search": "Suchen",

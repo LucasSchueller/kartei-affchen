@@ -25,17 +25,17 @@ test('insert an image into a card, show it again offline, reject SVG', async ({
   await front.fill('Vor dem Bild: ');
   await page
     .getByTestId('image-file-input')
-    .first()
     .setInputFiles({ name: 'herz.png', mimeType: 'image/png', buffer: PNG });
   await expect(front).toHaveValue(/^Vor dem Bild: !\[\]\(media:[0-9a-f-]{36}\)$/);
+  await page.getByRole('button', { name: 'Fertig' }).click();
   const image = page.getByTestId('preview-front').locator('img');
   await expect(image).toBeVisible();
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(2);
 
   // SVG is rejected with a visible message and nothing is inserted
+  await page.getByLabel('Rückseite', { exact: true }).click();
   await page
     .getByTestId('image-file-input')
-    .nth(1)
     .setInputFiles({ name: 'x.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
   await expect(page.getByRole('alert')).toContainText('nicht unterstützt');
 

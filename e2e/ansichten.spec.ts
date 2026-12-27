@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, createDeck, openNewNote, openDetails } from './helpers.js';
+import { collectErrors, createDeck, openNewNote, openDetails, closeMore } from './helpers.js';
 
 /** Creates a basic note through the editor, optionally with a source and a link. */
 async function addNote(
@@ -15,6 +15,7 @@ async function addNote(
     await openDetails(page, 'Belege');
     await page.getByLabel('Seite', { exact: true }).fill('12');
     await page.getByRole('button', { name: 'Beleg hinzufügen' }).click();
+    await closeMore(page);
   }
   if (options.link) {
     await openDetails(page, 'Verknüpfungen');
@@ -23,6 +24,7 @@ async function addNote(
     await editor.getByLabel('Notiz suchen').fill(options.link);
     await editor.getByRole('button', { name: `${options.link} auswählen` }).click();
     await editor.getByRole('button', { name: 'Verknüpfung hinzufügen' }).click();
+    await closeMore(page);
   }
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page).toHaveURL(new RegExp(`/decks/${deckId}$`));

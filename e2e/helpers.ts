@@ -27,12 +27,33 @@ export async function createDeck(page: Page, name: string): Promise<string> {
 export async function openNewNote(page: Page, deckId: string, typeLabel: string): Promise<void> {
   await page.goto(`/decks/${deckId}`);
   await page.getByRole('link', { name: 'Neue Karte' }).click();
-  await page.getByRole('radio', { name: typeLabel }).click();
+  await page.getByRole('button', { name: /^Kartentyp/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Kartentyp' })
+    .getByRole('button', { name: typeLabel, exact: true })
+    .click();
 }
 
-/** Opens one of the closed rows ("Belege", "Verknüpfungen", …) in the editor of a note. */
+const moreSheet = (page: Page) => page.getByRole('dialog', { name: 'Mehr zu dieser Karte' });
+
+/** Opens "Mehr" in the editor of a note; ends the writing first if a text is still active. */
+export async function openMore(page: Page): Promise<void> {
+  const done = page.getByRole('toolbar').getByRole('button', { name: 'Fertig' });
+  if (await done.isVisible()) await done.click();
+  await page.getByRole('button', { name: /^Mehr\b(?!f)/ }).click();
+  await expect(moreSheet(page)).toBeVisible();
+}
+
+/** Back from "Mehr" to the card. */
+export async function closeMore(page: Page): Promise<void> {
+  await moreSheet(page).getByRole('button', { name: 'Fertig' }).click();
+  await expect(moreSheet(page)).toHaveCount(0);
+}
+
+/** Opens one of the closed rows ("Belege", "Verknüpfungen", …) behind "Mehr". */
 export async function openDetails(page: Page, title: string): Promise<void> {
-  await page.locator('summary').filter({ hasText: title }).click();
+  if (!(await moreSheet(page).isVisible())) await openMore(page);
+  await moreSheet(page).locator('summary').filter({ hasText: title }).click();
 }
 
 /** Opens the editor of a note from the card list of its deck. */

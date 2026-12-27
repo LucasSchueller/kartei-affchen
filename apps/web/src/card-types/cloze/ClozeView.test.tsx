@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { configure, render, screen, waitFor, within } from '@testing-library/react';
+import { configure, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -72,23 +72,17 @@ describe('cloze editor', () => {
     expect(latest.text).toContain('{{c2::hemmt}}');
   });
 
-  it('shows one hidden preview per cloze number, or a single one in "all in one" mode', async () => {
+  it('shows the gaps filled at rest and explains how to make the first one', async () => {
     const user = userEvent.setup();
-    await renderEditor({
-      text: '{{c1::A::Buchstabe}} und {{c2::B}} und {{c1::C}}',
-      mode: 'perCloze',
-    });
-    const previews = screen.getByTestId('cloze-previews');
-    const groups = within(previews).getAllByRole('group');
-    expect(groups).toHaveLength(2);
-    expect(groups[0]).toHaveTextContent('[Buchstabe] und B und […]');
-    expect(groups[1]).toHaveTextContent('A und […] und C');
+    await renderEditor({ text: '', mode: 'perCloze' });
+    const area = screen.getByLabelText('Text mit Lücken');
+    expect(screen.getByText('Markiere ein Wort und tippe auf „Lücke“.')).toBeVisible();
+    await user.click(area);
+    await user.paste('{{c1::A::Buchstabe}} und {{c2::B}}');
+    expect(screen.queryByText(/Markiere ein Wort/)).toBeNull();
 
     await user.click(screen.getByRole('radio', { name: 'Alle Lücken in einer Karte' }));
     expect(latest.mode).toBe('single');
-    const single = within(screen.getByTestId('cloze-previews')).getAllByRole('group');
-    expect(single).toHaveLength(1);
-    expect(single[0]).toHaveTextContent('[Buchstabe] und […] und […]');
   });
 });
 

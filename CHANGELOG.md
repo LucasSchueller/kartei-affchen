@@ -13,7 +13,9 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Lernplan unter „Planung“: was an welchem Tag ansteht, ob es bis zur Prüfung reicht und was sich ändert, wenn ein Tag ausfällt (ADR 0034). Die Prüfungsseite rechnet jetzt Wiederholungen mit ein.
 - Import und Export: „Mit Claude erstellen“ bietet einen Claude-Skill zum Herunterladen an, der Lernpakete schreibt, mit Anleitung zum Einrichten.
 - Karten im Stapel und in „Alle Karten“ ansehen: Ein Klick zeigt die Karte wie beim Lernen, mit Aufdecken und Durchblättern, ohne den Lernstand zu ändern. Einzelne Karten lassen sich direkt lernen, bearbeiten und in einen anderen Stapel verschieben (ADR 0031).
-- Der Karten-Editor ist aufgeräumt: Inhalt zuerst, Seltenes zugeklappt, Vorschau der ganzen Karte vor dem Speichern.
+- Ruhigere Stapelansicht: Der Rückweg ist auf allen Unterseiten ein Pfeil neben dem App-Namen, ein Tipp auf das Stapelsymbol ändert Name, Farbe und Symbol, Sortieren ist ein Symbol neben den Reitern.
+- Neuer Karten-Editor für alle Kartentypen: Du schreibst direkt auf der Karte. Werkzeuge erscheinen nur beim Schreiben, alles Weitere liegt hinter „Mehr“. Vor dem Verlassen fragt er nach, wenn etwas ungespeichert ist (ADR 0036).
+- Suche: Eine Lupe oben rechts öffnet die Kartensuche. In einem Stapel sucht sie zuerst dort und mit einem Tipp überall.
 - Die Kartenliste zeigt die eigentliche Frage statt der wiederholten Überschrift. Der Kartentyp steht mit eigenem Symbol darüber, auch in „Alle Karten“, in der Ansicht und in der Vorschau.
 - Stapel zeigen die Gesamtzahl der Karten, was heute dran ist und was wegen des Tageslimits noch wartet.
 - Import: Der Dialog zeigt vorher, was wegen früheren Löschens fehlen würde, und holt es auf Wunsch zurück, mit altem Lernstand oder als neue Karten (ADR 0032).
