@@ -22,7 +22,24 @@
     "deniedHint": "Der Browser darf deine Karten bei Platzmangel löschen. Füge die App zum Startbildschirm hinzu und sichere regelmäßig.",
     "unsupported": "Nicht verfügbar",
     "unsupportedHint": "Dieser Browser kann den Speicher nicht schützen. Sichere deshalb regelmäßig.",
-    "ask": "Schutz anfragen"
+    "ask": "Schutz anfragen",
+    "appHint": "Deine Karten liegen im Speicher der App und bleiben, bis du sie deinstallierst oder ihre Daten löschst. Mit einem Konto sind sie zusätzlich auf dem Server."
+  },
+  "shell": {
+    "fileFailed": "Die Datei konnte nicht übernommen werden. Speichere sie auf dem Gerät und wähle sie beim Import aus."
+  },
+  "reminder": {
+    "title": "Lernerinnerung",
+    "intro": "Einmal am Tag ans Lernen erinnern.",
+    "switch": "Täglich erinnern",
+    "switchHint": "Hast du an dem Tag schon gelernt, bleibt die Erinnerung aus.",
+    "time": "Uhrzeit",
+    "timeHint": "Die Erinnerung kann einige Minuten später kommen.",
+    "denied": "Mitteilungen sind für die App ausgeschaltet. Erlaube sie in den Einstellungen deines Geräts.",
+    "notification": {
+      "title": "Zeit für deine Karten",
+      "body": "Ein paar Minuten reichen schon."
+    }
   },
   "common": {
     "cancel": "Abbrechen",
@@ -109,7 +126,8 @@
     "copy": "Kopieren",
     "download": "Herunterladen",
     "copied": "Bericht kopiert.",
-    "copyFailed": "Kopieren war nicht möglich. Markiere den Text oder lade den Bericht herunter."
+    "copyFailed": "Kopieren war nicht möglich. Markiere den Text oder lade den Bericht herunter.",
+    "saveFailed": "Speichern war nicht möglich. Kopiere den Bericht stattdessen."
   },
   "color": {
     "amber": "Bernstein",

@@ -1,0 +1,8 @@
+{
+  "appId": "de.amoplex.kartei",
+  "appName": "Kartei-Äffchen",
+  "webDir": "../web/dist-app",
+  "loggingBehavior": "debug",
+  "server": { "androidScheme": "https", "hostname": "localhost" },
+  "android": { "allowMixedContent": false }
+}

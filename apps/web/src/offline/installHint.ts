@@ -1,3 +1,5 @@
+import { IS_APP } from '../platform/shell';
+
 /** Local key: the user closed the "add to home screen" hint (device-local, never synced). */
 export const INSTALL_HINT_KEY = 'kartei.installHint.dismissed';
 
@@ -39,8 +41,9 @@ export function readPlatform(): PlatformInfo {
     maxTouchPoints: nav.maxTouchPoints,
     iosStandalone: nav.standalone,
     displayModeStandalone:
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(display-mode: standalone)').matches,
+      IS_APP ||
+      (typeof window.matchMedia === 'function' &&
+        window.matchMedia('(display-mode: standalone)').matches),
   };
 }
 

@@ -11,6 +11,7 @@ import {
   type ImportProgressMessage,
   type ImportRunReport,
 } from '../import/protocol';
+import { IS_APP } from '../platform/shell';
 import { useStore } from '../store/StoreProvider';
 import type { ShareEnv } from './backup';
 import type { ExportRunner } from './client';
@@ -31,6 +32,8 @@ export interface ImportDialogProps {
   client: ImportClient;
   /** `restore`: from "Wiederherstellen", the file is expected to be a backup. */
   mode: 'import' | 'restore';
+  /** A file from another app: its analysis starts at once, without the file picker. */
+  initialFile?: File;
   /** The database holds decks: "Vorher sichern" is offered. */
   hasData: boolean;
   runExport: ExportRunner;
@@ -61,6 +64,7 @@ function megabytes(bytes: number): string {
 export function ImportDialog({
   client,
   mode,
+  initialFile,
   hasData,
   runExport,
   shareEnv,
@@ -96,6 +100,11 @@ export function ImportDialog({
       abort.current = null;
     }
   }
+
+  useEffect(() => {
+    if (initialFile) void analyse(initialFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per handed-over file
+  }, [initialFile]);
 
   async function run(file: File) {
     const ctl = new AbortController();
@@ -175,7 +184,10 @@ export function ImportDialog({
             <input
               type="file"
               data-testid="import-file"
-              accept={mode === 'restore' ? '.lernpaket' : '.apkg,.colpkg,.zip,.lernpaket'}
+              // Android knows no type for these endings and would grey the files out.
+              {...(IS_APP
+                ? {}
+                : { accept: mode === 'restore' ? '.lernpaket' : '.apkg,.colpkg,.zip,.lernpaket' })}
               className="ka-input"
               onChange={(e) => {
                 const file = e.target.files?.[0];

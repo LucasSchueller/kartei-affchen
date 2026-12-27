@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { shareOrDownload } from '../data/backup';
+import { IS_APP } from '../platform/shell';
 import { BackLink } from '../settings/BackLink';
 import type { ErrorReport } from '@kartei/log';
+import { logger } from './logger';
 import { createReport, reportFileName } from './report';
 
-type Notice = 'copied' | 'copyFailed' | null;
+type Notice = 'copied' | 'copyFailed' | 'saveFailed' | null;
 
 /** Shows the complete local error report with copy and download (nothing is sent). */
 export function ErrorReportView({ error }: { error?: unknown }) {
@@ -43,7 +46,15 @@ export function ErrorReportView({ error }: { error?: unknown }) {
 
   const download = (): void => {
     if (json === null) return;
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const blob = new Blob([json], { type: 'application/json' });
+    if (IS_APP) {
+      shareOrDownload(blob, reportFileName()).catch((e: unknown) => {
+        logger.warn('saving the error report failed', { err: e });
+        setNotice('saveFailed');
+      });
+      return;
+    }
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = reportFileName();

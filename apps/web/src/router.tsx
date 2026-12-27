@@ -19,6 +19,7 @@ import { BackupPage } from './settings/BackupPage';
 import { DataSettingsPage } from './settings/DataSettingsPage';
 import { LinkKindsPage } from './settings/LinkKindsPage';
 import { StudyDayPage } from './settings/StudyDayPage';
+import { ReminderPage } from './settings/ReminderPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { DeckPage } from './decks/DeckPage';
 import { ErrorPanel } from './errors/ErrorPanel';
@@ -185,6 +186,11 @@ const settingsPages = [
     getParentRoute: () => rootRoute,
     path: '/einstellungen/lerntag',
     component: withBoundary('settings', StudyDayPage),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/einstellungen/erinnerung',
+    component: withBoundary('settings', ReminderPage),
   }),
   createRoute({
     getParentRoute: () => rootRoute,

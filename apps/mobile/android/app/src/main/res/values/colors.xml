@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#B45309</color>
+    <!-- Behind the system bars and until the web app is drawn. -->
+    <color name="window">#FFFBEB</color>
+</resources>

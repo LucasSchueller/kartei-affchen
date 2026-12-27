@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { incomingFile } from '../platform/incomingFile';
 import { importClient, type ImportClient } from '../import/client';
 import { SettingsCard } from '../settings/rows';
 import { useLive } from '../store/useLive';
@@ -34,6 +35,14 @@ export function DataPage({
 }: DataPageProps) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<Dialog>(null);
+  const offered = useSyncExternalStore(incomingFile.subscribe, incomingFile.get);
+  const [received, setReceived] = useState<File | null>(null);
+  useEffect(() => {
+    if (!offered) return;
+    setReceived(offered);
+    setDialog('import');
+    incomingFile.clear();
+  }, [offered]);
   // The import runs in a worker with its own connection. `onWritten` bumps `written`, so the
   // queries of this page re-run even if the change notice of Dexie does not cross contexts.
   const [written, setWritten] = useState(0);
@@ -54,14 +63,23 @@ export function DataPage({
     ...(shareEnv ? { shareEnv } : {}),
     ...(copy ? { copy } : {}),
     onWritten: () => setWritten((n) => n + 1),
-    onClose: () => setDialog(null),
+    onClose: () => {
+      setReceived(null);
+      setDialog(null);
+    },
   };
 
   return (
     <section className="flex flex-col gap-5" data-testid="data-page">
       <SettingsCard icon="download" title={t('data.import.title')} hint={t('data.import.hint')}>
         {dialog === 'import' ? (
-          <ImportDialog mode="import" {...dialogProps} />
+          <ImportDialog
+            // A new file from another app starts over; cleanup stops a running import after its block.
+            key={received ? `${received.name}-${String(received.lastModified)}` : 'pick'}
+            mode="import"
+            {...(received ? { initialFile: received } : {})}
+            {...dialogProps}
+          />
         ) : (
           <button
             type="button"

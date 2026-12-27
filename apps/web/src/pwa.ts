@@ -1,4 +1,5 @@
 import { logger } from './errors/logger';
+import { IS_APP } from './platform/shell';
 import { registerSW } from 'virtual:pwa-register';
 
 export interface PwaHandle {
@@ -16,6 +17,8 @@ const TAKEOVER_MS = 3_000;
  * `onNeedRefresh` fires when a new version is waiting.
  */
 export function setupPwa(onNeedRefresh: () => void): PwaHandle {
+  // The packaged app brings its files along; a new version comes as a new app.
+  if (IS_APP) return { reload: () => window.location.reload(), checkForUpdate: () => undefined };
   let registration: ServiceWorkerRegistration | undefined;
   const update = registerSW({
     onNeedRefresh,

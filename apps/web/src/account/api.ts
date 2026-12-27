@@ -1,4 +1,6 @@
 import { logger } from '../errors/logger';
+import { serverFetch } from '../platform/serverFetch';
+import { IS_APP } from '../platform/shell';
 /** Typed fetch client for `/api/auth/*` (contract: docs/plan/m5.md, ADR 0012 section 8). */
 
 export interface AuthUser {
@@ -230,11 +232,24 @@ export interface AuthApi {
   legal(page: LegalPage): Promise<ApiResult<{ markdown: string | null }>>;
 }
 
+/** Google and passkeys need a browser on the server's own origin, not the packaged app (ADR 0028). */
+const offered = (server: ServerInfo): ServerInfo =>
+  IS_APP ? { ...server, google: false, passkeys: false } : server;
+
 /** Builds the client; `fetchFn` is injectable so tests run against a stub instead of a server. */
-export function createAuthApi(fetchFn: FetchLike = (i, init) => fetch(i, init)): AuthApi {
+export function createAuthApi(fetchFn: FetchLike = serverFetch): AuthApi {
   return {
     health: () => call(fetchFn, 'GET', '/gesund', undefined, true),
-    me: () => call(fetchFn, 'GET', '/api/auth/me', undefined, true),
+    me: async () => {
+      const r = await call<{ user: AuthUser | null; server: ServerInfo }>(
+        fetchFn,
+        'GET',
+        '/api/auth/me',
+        undefined,
+        true,
+      );
+      return r.ok ? { ok: true, data: { ...r.data, server: offered(r.data.server) } } : r;
+    },
     signIn: (email, password) =>
       call(fetchFn, 'POST', '/api/auth/sign-in', { email, password }, true),
     signOut: () => call(fetchFn, 'POST', '/api/auth/sign-out'),
@@ -253,7 +268,10 @@ export function createAuthApi(fetchFn: FetchLike = (i, init) => fetch(i, init)):
       call(fetchFn, 'POST', '/api/auth/password/change', { currentPassword, newPassword }),
     updateProfile: (name) => call(fetchFn, 'PATCH', '/api/auth/profile', { name }, true),
     deleteAccount: (password) => call(fetchFn, 'POST', '/api/auth/delete-account', { password }),
-    meta: () => call(fetchFn, 'GET', '/api/auth/meta', undefined, true),
+    meta: async () => {
+      const r = await call<ServerInfo>(fetchFn, 'GET', '/api/auth/meta', undefined, true);
+      return r.ok ? { ok: true, data: offered(r.data) } : r;
+    },
     methods: () => call(fetchFn, 'GET', '/api/auth/methods', undefined, true),
     renamePasskey: (id, name) => call(fetchFn, 'POST', '/api/auth/passkeys/rename', { id, name }),
     deletePasskey: (id) => call(fetchFn, 'POST', '/api/auth/passkeys/delete', { id }),
