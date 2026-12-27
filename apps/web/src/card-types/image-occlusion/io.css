@@ -81,7 +81,7 @@
 }
 .io-tools .ka-btn {
   color: var(--ka-text-secondary);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 /* Keeps its place when there is nothing left to open, so nothing moves. */
 .io-next:disabled {
@@ -306,8 +306,25 @@
 .io-bubble__crop {
   display: block;
   max-width: 100%;
+  overflow: hidden;
   border-radius: var(--ka-radius-s);
   background-repeat: no-repeat;
+}
+.io-bubble__crop svg {
+  display: block;
+  /* As large as the crop, cut off with it on a narrow screen. */
+  max-width: none;
+}
+.io-bubble__crop .io-field,
+.io-bubble__crop .io-shape {
+  pointer-events: none;
+}
+/* After everything is open: entered answers that the picture itself does not spell out. */
+.io-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ka-space-1);
+  color: var(--ka-text-secondary);
 }
 .io-placeholder {
   display: flex;

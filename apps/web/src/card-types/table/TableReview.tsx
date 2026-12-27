@@ -16,7 +16,7 @@ function Title({
 }: Pick<ReviewProps<TableFields>, 'fields' | 'resolveMedia'>) {
   const { t } = useTranslation();
   return (
-    <section aria-label={t('study.front')} className="text-[26px] leading-snug font-semibold">
+    <section aria-label={t('study.front')} className="text-[1.625rem] leading-snug font-semibold">
       <Markdown source={fields.title} resolveMedia={resolveMedia} />
     </section>
   );

@@ -190,7 +190,7 @@ export function MockQuestionView(props: Omit<InputProps, 'resolveMedia'>) {
   const Input = INPUTS[props.question.kind.input];
   return (
     <div className="flex flex-col gap-4" data-testid="mock-question">
-      <div className="text-[22px] leading-snug font-semibold">
+      <div className="text-[1.375rem] leading-snug font-semibold">
         <Markdown
           source={props.question.kind.prompt(props.question.fields)}
           resolveMedia={resolveMedia}

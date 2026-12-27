@@ -99,7 +99,7 @@ export function ClozeAllReview({
 
   return (
     <div className="flex flex-col gap-4" data-testid="cloze-all-card">
-      <section aria-label={t('study.front')} className="text-[26px] leading-snug font-semibold">
+      <section aria-label={t('study.front')} className="text-[1.625rem] leading-snug font-semibold">
         {/* renderMarkdown sanitizes its output, so injecting it is safe here. */}
         <div
           ref={box}

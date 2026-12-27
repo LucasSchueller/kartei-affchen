@@ -166,6 +166,41 @@ test('a polygon and a group: grouped fields open together when learning', async 
   expect(errors).toEqual([]);
 });
 
+test('fields can be drawn, moved, resized and deleted with the keyboard alone', async ({
+  page,
+}) => {
+  const deckId = await createDeck(page, 'Tastatur');
+  await openNewNote(page, deckId, 'Bildverdeckung');
+  await uploadImage(page);
+  const canvas = page.getByTestId('io-canvas');
+  await expect(canvas.locator('canvas').first()).toBeVisible();
+  const position = page.getByRole('status').filter({ hasText: 'Feld' });
+  await canvas.focus();
+  await page.keyboard.press('Enter');
+  await expect(position).toHaveText(/Feld 1 von 1: 40 Prozent von links, 45 Prozent von oben/);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(position).toHaveText(/42 Prozent von links, .* 20 Prozent breit, 12 Prozent hoch/);
+  await page.keyboard.press('Enter');
+  await expect(position).toHaveText(/Feld 2 von 2/);
+  await page.keyboard.press('PageUp');
+  await expect(position).toHaveText(/Feld 1 von 2: 42/);
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('PageDown');
+  await expect(position).toHaveText(/Feld 1 von 1/);
+  await page.getByLabel('Antwort', { exact: true }).fill('Aorta');
+  await canvas.focus();
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Antwort', { exact: true }).fill('Vene');
+  await page.getByRole('button', { name: 'Reihenfolge ändern' }).click();
+  await canvas.focus();
+  await page.keyboard.press('PageUp');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByTestId('note-list')).toContainText('Vene, Aorta');
+});
+
 test('a flow chart: cover the boxes, split the list, change the order, learn, find by text', async ({
   page,
 }, testInfo) => {
@@ -212,3 +247,50 @@ test('a flow chart: cover the boxes, split the list, change the order, learn, fi
   await expect(page.getByTestId('browser-count')).toHaveText('1 Karte');
   expect(errors).toEqual([]);
 });
+
+test('an answer that differs from the box is said, a covered field stays covered in the bubble', async ({
+  page,
+}, testInfo) => {
+  const touch = isTouch(testInfo);
+  const deckId = await createDeck(page, 'Pflanzen');
+  await openNewNote(page, deckId, 'Bildverdeckung');
+  await uploadImage(page, await makePath(page));
+  await expect(page.getByRole('button', { name: 'Alle 5 Kästen verdecken' })).toBeVisible();
+  // Field 1 differs from the writing in its box; field 2 has no answer text and is partly
+  // covered by field 3.
+  await tapAt(page, touch, await canvasPoint(page, 0.3, 0.125));
+  await page.getByLabel('Antwort', { exact: true }).fill('Zu wenig Wasser');
+  await tapAt(page, touch, await canvasPoint(page, 0.3, 0.45));
+  await page.getByRole('button', { name: 'Rechteck' }).click();
+  await drag(page, touch, await canvasPoint(page, 0.3, 0.42), await canvasPoint(page, 0.55, 0.53));
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByTestId('note-list')).toContainText('Zu wenig Wasser');
+
+  await page.goto(`/study/${deckId}`);
+  const fields = page.locator('.io-stage g[data-field]');
+  await expect(fields).toHaveCount(3);
+  await tap(fields.first(), touch);
+  const bubble = page.getByTestId('io-bubble');
+  await expect(bubble).toHaveText('Zu wenig Wasser');
+
+  // Beside the open field: nothing is marked. A touch browser moves such a tap onto the field by
+  // itself, so this only holds for the mouse.
+  if (!touch) {
+    const open = (await fields.first().boundingBox())!;
+    await tapAt(page, touch, { x: open.x - 6, y: open.y + open.height / 2 });
+    await expect(bubble).toHaveText('Zu wenig Wasser');
+    await expect(page.getByTestId('io-mark')).toHaveCount(0);
+  }
+
+  await tapAt(page, touch, await pointIn(page, 0.2, 0.45));
+  await expect(bubble.locator('.io-field--hidden')).toHaveCount(1);
+
+  await tap(page.getByRole('button', { name: 'Alle aufdecken' }), touch);
+  await expect(page.getByTestId('io-words')).toHaveText('Zu wenig Wasser');
+});
+
+/** A point of the picture on the study card. */
+async function pointIn(page: Page, rx: number, ry: number): Promise<{ x: number; y: number }> {
+  const box = (await page.getByTestId('io-stage').boundingBox())!;
+  return { x: box.x + rx * box.width, y: box.y + ry * box.height };
+}

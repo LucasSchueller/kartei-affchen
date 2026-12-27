@@ -15,7 +15,7 @@ function MnemonicReviewInner(props: ReviewProps<MnemonicFields>) {
   return (
     <div className="flex flex-col gap-4" data-testid="mnemonic-card">
       <section aria-label={t('study.front')} className="flex flex-col gap-2">
-        <p className="text-[32px] leading-snug font-semibold tracking-widest break-words">
+        <p className="text-[2rem] leading-snug font-semibold tracking-widest break-words">
           {fields.word}
         </p>
         {fields.prompt.trim() !== '' && (

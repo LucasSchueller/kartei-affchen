@@ -72,3 +72,26 @@ test('a glossary entry is only deleted after a question', async ({ page }) => {
   await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen' }).click();
   await expect(page.getByText('In diesem Glossar gibt es noch keine Einträge.')).toBeVisible();
 });
+
+test('the text size of the browser changes the text of the app', async ({ page }) => {
+  const deckId = await createDeck(page, 'Schriftgröße');
+  await saveBasic(page, deckId, 'Frage', 'Antwort');
+  const sizes = () =>
+    page.evaluate(() =>
+      ['body', '.ka-btn'].map((s) =>
+        parseFloat(getComputedStyle(document.querySelector(s)!).fontSize),
+      ),
+    );
+  const before = await sizes();
+  // What a browser does with a bigger default font: rem follows, px does not.
+  await page.addStyleTag({ content: 'html { font-size: 150% }' });
+  expect(await sizes()).toEqual(before.map((n) => n * 1.5));
+  expect(await overflow(page)).toBe(0);
+
+  await openNewNote(page, deckId, 'Basis');
+  await page.addStyleTag({ content: 'html { font-size: 150% }' });
+  const save = await page.getByRole('button', { name: 'Speichern' }).boundingBox();
+  // one line of text: the word does not break
+  expect(save!.height).toBeLessThan(50);
+  expect(await overflow(page)).toBe(0);
+});

@@ -102,7 +102,11 @@ export function CardMenu({
         {t('study.cardMenu.label')}
       </button>
       {open && (
-        <div role="group" aria-label={t('study.cardMenu.label')} className="ka-menu min-w-64">
+        <div
+          role="group"
+          aria-label={t('study.cardMenu.label')}
+          className="ka-menu min-w-[min(16rem,90vw)]"
+        >
           <MenuItem
             icon="eyeOff"
             label={t('study.cardMenu.suspend')}

@@ -87,7 +87,11 @@ describe('texts of a picture', () => {
     type: 'image-occlusion',
     fields: { mode: 'explore', masks: [{ id: 'abcdef', shape: 'rect', answer: 'Boden\nfeucht?' }] },
   });
-  const texts = ['# **Welke** Blätter', '- Boden\n- feucht?', 'Der alte Topf ohne Loch, das Wasser steht unten'];
+  const texts = [
+    '# **Welke** Blätter',
+    '- Boden\n- feucht?',
+    'Der alte Topf ohne Loch, das Wasser steht unten',
+  ];
 
   it('looks only through the texts the card type names', () => {
     expect(searchText(n, texts)).toContain('boden feucht?');

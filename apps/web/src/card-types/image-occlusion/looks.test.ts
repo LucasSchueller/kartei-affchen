@@ -1,6 +1,6 @@
 import type { IoFields, Mask } from '@kartei/card-types';
-import { describe, expect, it } from 'vitest';
-import { looksOf, type Picture } from './looks';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { boxesOf, looksOf, SEARCH_LIMIT_MS, type Picture } from './looks';
 
 const W = 200;
 const H = 100;
@@ -65,5 +65,28 @@ describe('looksOf', () => {
       masks: [{ id: 'a', shape: 'rect', x: 0, y: 0, w: 1, h: 1 }],
     };
     expect(looksOf(fields, null).get('a')).toEqual({ writing: false });
+  });
+});
+
+describe('boxesOf', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('gives up on a worker that never answers', async () => {
+    vi.useFakeTimers();
+    const terminate = vi.fn();
+    vi.stubGlobal(
+      'Worker',
+      class {
+        postMessage = vi.fn();
+        terminate = terminate;
+      },
+    );
+    const found = boxesOf(picture().pixels);
+    await vi.advanceTimersByTimeAsync(SEARCH_LIMIT_MS);
+    await expect(found).resolves.toEqual([]);
+    expect(terminate).toHaveBeenCalledOnce();
   });
 });

@@ -6,6 +6,7 @@ import {
   fromPaths,
   formatHlc,
   hlcFromIso,
+  isRecordTooLarge,
   MAX_DRIFT_MS,
   parseHlc,
   mergeFields,
@@ -242,6 +243,12 @@ export function buildChange(
     f[p] = p in values ? { h, v: values[p] } : { h, del: true };
   }
   return { t, id: syncRecordId(t, record), f };
+}
+
+/** True if the server cannot take the record because of its size: it stays on this device. */
+export function isTooLargeToSync(t: SyncedTable, record: object): boolean {
+  const clocks = deriveClocks(t, record, '00000000-0000-4000-8000-000000000000');
+  return isRecordTooLarge(buildChange(t, record, clocks));
 }
 
 /**

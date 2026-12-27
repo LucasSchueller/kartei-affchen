@@ -25,6 +25,11 @@ export function fitFont(text: string, width: number, height: number): number | u
   return Math.min(MAX_FONT, Math.max(oneLine, wrapped));
 }
 
+/** Whether two boxes share some area; touching edges do not count. */
+export function overlaps(a: Box, b: Box): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
 /** The mask under a frame point, or the closest one within `reach` px. */
 export function nearestMask(
   masks: readonly { id: string; box: Box }[],
