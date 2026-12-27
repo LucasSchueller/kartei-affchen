@@ -31,6 +31,16 @@
         "createdBy": {
           "type": "string"
         },
+        "packageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "packageVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
         "includesProgress": {
           "default": false,
           "type": "boolean"

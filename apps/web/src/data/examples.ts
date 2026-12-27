@@ -1,9 +1,28 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
+import type { Deck } from '@kartei/core';
+import {
+  compareReleases,
+  installedRelease,
+  type InstalledRelease,
+  type ReleaseRelation,
+} from '@kartei/format';
+import { logger } from '../errors/logger';
 import { useAccount } from '../account/useAccount';
 
 const listSchema = z.object({
-  examples: z.array(z.object({ file: z.string(), name: z.string(), size: z.number() })),
+  examples: z.array(
+    z.object({
+      file: z.string(),
+      name: z.string(),
+      size: z.number(),
+      // which package it is (ADR 0032); missing on an older server or for a damaged file
+      packageKey: z.string().optional().catch(undefined),
+      rootDeckIds: z.array(z.string()).optional().catch(undefined),
+      version: z.string().optional().catch(undefined),
+      createdAt: z.string().optional().catch(undefined),
+    }),
+  ),
 });
 
 export type Example = z.infer<typeof listSchema>['examples'][number];
@@ -43,4 +62,45 @@ export function useExamples(): readonly Example[] {
     return () => ctl.abort();
   }, [userId]);
   return found !== null && found.userId === userId ? found.examples : NONE;
+}
+
+/** How an example relates to the decks that are here; null if it is not here. */
+export function exampleStatus(
+  example: Example,
+  decks: readonly Deck[],
+): { relation: ReleaseRelation; here: InstalledRelease | null } | null {
+  const { packageKey: key, rootDeckIds = [] } = example;
+  if (key === undefined) return null;
+  const here = installedRelease({ key, rootDeckIds }, decks);
+  if (here === null) return null;
+  if (here === 'unmarked') return { relation: 'unknown', here: null };
+  return { relation: compareReleases(example, here), here };
+}
+
+const DISMISSED = 'kartei.exampleUpdates';
+
+/** Names a version of an example on this device. */
+const versionKey = (e: Example): string => [e.packageKey, e.version, e.createdAt].join('|');
+
+function dismissed(): string[] {
+  try {
+    const list: unknown = JSON.parse(window.localStorage.getItem(DISMISSED) ?? '[]');
+    return Array.isArray(list) ? list.filter((x) => typeof x === 'string') : [];
+  } catch (err) {
+    logger.warn('dismissed example updates not readable', { err });
+    return [];
+  }
+}
+
+export const isDismissed = (example: Example): boolean => dismissed().includes(versionKey(example));
+
+/** Not mentioned again on the home page until the next version. */
+export function dismissUpdate(example: Example): void {
+  try {
+    const others = dismissed().filter((k) => !k.startsWith(`${example.packageKey ?? ''}|`));
+    window.localStorage.setItem(DISMISSED, JSON.stringify([...others, versionKey(example)]));
+  } catch (err) {
+    // Without storage the hint comes back; that is harmless.
+    logger.warn('dismissed example update not saved', { err });
+  }
 }

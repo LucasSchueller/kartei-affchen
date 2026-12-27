@@ -20,6 +20,7 @@ import { useAction } from '../errors/useAction';
 import { loadStudyContext, deckCounts } from '@kartei/session';
 import { useExamples } from '../data/examples';
 import { BackupReminder } from '../data/BackupReminder';
+import { ExampleUpdates } from '../data/ExampleUpdates';
 import { TodayPlan } from '../planning/TodayPlan';
 import { DeckEditor, type DeckEditorValue } from './DeckEditor';
 import { Lookups } from './Lookups';
@@ -72,7 +73,7 @@ export function DecksPage() {
   // `live` re-runs the query after writes (cards, logs, decks). Passing time alone changes
   // what is due (learning steps, day change), so the query also re-runs every minute.
   const minute = useMinute();
-  const hasExamples = useExamples().length > 0;
+  const examples = useExamples();
   const counts = useLive(async (s) => deckCounts(await loadStudyContext(s, new Date())), [], {
     refresh: minute,
   });
@@ -153,6 +154,7 @@ export function DecksPage() {
     <section className="flex flex-col gap-8">
       <Greeting due={counts.status === 'ready' ? todayText(t, today) : null} minute={minute} />
       <BackupReminder />
+      <ExampleUpdates examples={examples} decks={decks} />
       <TodayPlan />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xl font-semibold">{t('deck.title')}</h3>
@@ -198,7 +200,7 @@ export function DecksPage() {
             {t('deck.startFirst')}
           </button>
           <Link to="/daten" className="ka-link">
-            {t(hasExamples ? 'deck.importFirstOrExample' : 'deck.importFirst')}
+            {t(examples.length > 0 ? 'deck.importFirstOrExample' : 'deck.importFirst')}
           </Link>
         </div>
       )}

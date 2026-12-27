@@ -39,7 +39,7 @@ import type {
   ImportBundle,
   ImportProgress,
   ImportReport,
-  NoteImportMeta,
+  StructureRule,
 } from './bundle.js';
 import { lostIn, statedSettings, type ReplaceScope } from './replace.js';
 import {
@@ -49,7 +49,25 @@ import {
   parentsToRevive,
   type RestoreDeleted,
 } from './restore.js';
+import { compareReleases, deckPackages, packageKeys } from './release.js';
 import { sameContent, stable } from './stable.js';
+import {
+  compareNote,
+  compareRecord,
+  DEFAULT_UPDATE,
+  droppedNotes,
+  importMeta,
+  lastEdit,
+  markDeck,
+  markRecord,
+  mergedContent,
+  mergeDeck,
+  noteHashes,
+  planNoteUpdate,
+  type NoteBase,
+  type NoteUpdate,
+  type UpdateChoices,
+} from './update.js';
 
 export interface ApplyImportOptions {
   signal?: AbortSignal;
@@ -73,6 +91,11 @@ export interface ApplyImportOptions {
    * Has no effect together with `replace`, which has its own rules.
    */
   restore?: RestoreDeleted;
+  /**
+   * For notes with the rule 'merge' (ADR 0032): what happens to each group. `scope`: the decks in
+   * which notes of the package may have been dropped (`packageScope`). Default: `DEFAULT_UPDATE`.
+   */
+  update?: UpdateChoices & { scope: readonly Id[] };
 }
 
 interface Block {
@@ -87,6 +110,8 @@ interface Ctx {
   found: Note[];
   localNotes: Note[];
   cardsByNote: Map<Id, Card[]>;
+  /** Logs whose card is gone for good; a card made again under the same id continues them. */
+  orphanLogs: Map<Id, ReviewLog[]>;
   decks: Map<Id, Deck>;
   block: Block;
   counters: Counters;
@@ -102,16 +127,6 @@ type NoteLike = Pick<Note, 'type' | 'typeVersion' | 'fields' | 'tags' | 'tier' |
   extra?: string | undefined;
 };
 
-/**
- * When the note was last edited. Deleting overwrites `updatedAt`, `updatedBeforeDelete` keeps it.
- * Undefined if that is unknown: deleted by an older version, or edited on another device after
- * the deletion. Then the local content stays, and the report says so.
- */
-function lastEdit(n: Note): IsoDateTime | undefined {
-  if (n.deletedAt === null) return n.updatedAt;
-  return n.updatedAt === n.deletedAt ? n.updatedBeforeDelete : undefined;
-}
-
 /** The deleted note alive again in this deck. */
 function alive(n: Note, deckId: Id): Note {
   const { updatedBeforeDelete: _edited, ...rest } = n;
@@ -122,11 +137,6 @@ function alive(n: Note, deckId: Id): Note {
 /** Content a re-import may replace. `annotation` is the user's own and never overwritten. */
 function contentKey(n: NoteLike): string {
   return stable([n.type, n.typeVersion, n.fields, n.tags, n.tier, n.sources, n.license, n.extra]);
-}
-
-function importMeta(n: object): NoteImportMeta | undefined {
-  const m = (n as { import?: unknown }).import;
-  return m && typeof m === 'object' ? m : undefined;
 }
 
 /** `local` with the highlights of `incoming` in every string whose text is the same. */
@@ -276,7 +286,15 @@ export async function applyImport(
 
   // Presets, sources, decks first: idempotent, and notes need their decks.
   if (o.signal?.aborted) return { ...report, aborted: true };
-  const head = await prepareDecks(bundle, w, stamp, report, o.replace);
+  const choices: UpdateChoices = o.update ?? DEFAULT_UPDATE;
+  const pkg = bundle.package;
+  const nothingNew =
+    choices.created === 'skip' && choices.changed === 'keep' && choices.conflicts === 'mine';
+  const rule: StructureRule =
+    bundle.structureUpdate === 'merge' && choices.changed === 'keep'
+      ? 'never'
+      : (bundle.structureUpdate ?? 'never');
+  const head = await prepareDecks(bundle, w, stamp, report, o.replace, rule, choices);
   if (o.applySettings && bundle.settings) {
     head.settings = {
       ...DEFAULT_USER_SETTINGS,
@@ -284,14 +302,13 @@ export async function applyImport(
       updatedAt: stamp(),
     };
   }
-  const rule = bundle.structureUpdate ?? 'never';
   const presets = takeNew(
-    bundle.presets,
+    nothingNew ? [] : bundle.presets,
     await w.findPresets(bundle.presets.map((p) => p.id)),
     o.replace ? (o.replace.settings === 'file' ? 'always' : 'never') : rule,
   );
   const sources = takeNew(
-    bundle.sources,
+    nothingNew ? [] : bundle.sources,
     await w.findSources(bundle.sources.map((p) => p.id)),
     rule,
   );
@@ -317,7 +334,7 @@ export async function applyImport(
   const fileDecks = new Map(bundle.decks.map((d) => [d.id, d]));
   /** Notes brought back in this run; the parts of a split note share one. */
   const revivedNotes = new Set<Id>();
-  /** Local ids of all notes the file knows; only filled when a deck is replaced. */
+  /** Local ids of all notes the file knows; only filled when notes may be removed. */
   const keptNotes = new Set<Id>();
   /** Kept notes that ended up in the replaced decks. */
   const keptInside = new Set<Id>();
@@ -360,6 +377,7 @@ export async function applyImport(
     for (const c of await w.listCardsByNotes(withCards.map((n) => n.id))) {
       cardsByNote.set(c.noteId, [...(cardsByNote.get(c.noteId) ?? []), c]);
     }
+    const orphanLogs = await logsOfNewCards(slice, found);
     const deckIds = slice.map((b) => b.note.deckId);
     const decks = restore
       ? await loadDeckStates([...fileDecks.keys(), ...deckIds, ...found.map((n) => n.deckId)], w)
@@ -370,6 +388,7 @@ export async function applyImport(
         found,
         localNotes,
         cardsByNote,
+        orphanLogs,
         decks,
         block,
         counters,
@@ -402,6 +421,8 @@ export async function applyImport(
       for (const k of ['restored', 'moved'] as const)
         report.notes[k] = (report.notes[k] ?? 0) + (counters.notes[k] ?? 0);
     }
+    if (counters.notes.declined)
+      report.notes.declined = (report.notes.declined ?? 0) + counters.notes.declined;
     if (counters.cards.reset) report.cards.reset = (report.cards.reset ?? 0) + counters.cards.reset;
     if (counters.decksRestored > 0)
       report.decks.restored = (report.decks.restored ?? 0) + counters.decksRestored;
@@ -412,32 +433,116 @@ export async function applyImport(
     o.onProgress?.({ phase: 'notes', done: Math.min(start + batchSize, total), total });
   }
   if (o.signal?.aborted) return { ...report, aborted: true };
-  await applyExtras(bundle, w, stamp, report, noteIdMap, keptInside);
+  if (!nothingNew) await applyExtras(bundle, w, stamp, report, noteIdMap, keptInside, rule);
   // Last, so that an aborted or failed run never removes anything. A file that brought nothing
   // usable into the deck does not empty it either.
   if (replace && keptInside.size > 0) await removeRest(replace);
+  if (!replace && pkg && o.update?.dropped === 'remove' && keptNotes.size > 0)
+    await removeDropped(o.update.scope);
+  if (!report.aborted) await rememberRelease();
   return report;
+
+  /** Logs that exist for the cards the new notes will get (ADR 0033). */
+  async function logsOfNewCards(
+    slice: readonly BundleNote[],
+    found: readonly Note[],
+  ): Promise<Map<Id, ReviewLog[]>> {
+    const ids = new Set(found.map((n) => n.id));
+    const cardIds = slice.flatMap((b) =>
+      ids.has(b.note.id)
+        ? []
+        : (specsFor(o.registry, b.note, b.cards) ?? []).map((x) => cardIdFor(b.note.id, x.key)),
+    );
+    const out = new Map<Id, ReviewLog[]>();
+    for (const l of cardIds.length > 0 ? await w.listLogsByCards(cardIds) : [])
+      out.set(l.cardId, [...(out.get(l.cardId) ?? []), l]);
+    return out;
+  }
+
+  /** The note with its package and what the file said (ADR 0032). */
+  function marked(note: Note, base: NoteBase): Note {
+    if (!pkg) return note;
+    const meta = importMeta(note);
+    const next = { ...meta, package: pkg.key, base };
+    return stable(next) === stable(meta) ? note : { ...note, import: next };
+  }
+
+  /** Last of all: the root decks remember which version is here now. */
+  async function rememberRelease(): Promise<void> {
+    if (!pkg) return;
+    const keys = packageKeys(pkg);
+    const decks = (await w.findDecks(pkg.markDecks)).filter((d) => d.deletedAt === null);
+    const out = decks.flatMap((d) => {
+      const marks = deckPackages(d);
+      const mine = Object.entries(marks).filter(([k]) => keys.has(k));
+      const older = mine.some(([, here]) => compareReleases(pkg, here) === 'older');
+      if (older && !replace && choices.changed === 'keep') return [];
+      const others = Object.fromEntries(Object.entries(marks).filter(([k]) => !keys.has(k)));
+      const release = {
+        ...(pkg.version !== undefined ? { version: pkg.version } : {}),
+        ...(pkg.createdAt !== undefined ? { createdAt: pkg.createdAt } : {}),
+        importedAt: stamp(),
+      };
+      return [{ ...d, packages: { ...others, [pkg.key]: release } }];
+    });
+    if (out.length > 0) await w.commit({ decks: out });
+  }
+
+  /** Removes what the package does not have any more, and its decks that are empty then. */
+  async function removeDropped(scope: readonly Id[]): Promise<void> {
+    if (!pkg) return;
+    const dropped = await droppedNotes({ ...bundle, package: pkg }, keptNotes, scope, w);
+    if (!(await removeNotes(dropped.map((n) => n.id)))) return;
+    const candidates = (await w.findDecks(scope)).filter((d) => d.deletedAt === null);
+    const byId = new Map(candidates.map((d) => [d.id, d]));
+    const emptied = new Set<Id>();
+    for (const n of dropped)
+      for (let id: Id | null = n.deckId; id !== null && !emptied.has(id);) {
+        // own decks stay, even if only notes of the package were in them
+        if (!byId.has(id) || importMeta(byId.get(id) as Deck)?.base === undefined) break;
+        emptied.add(id);
+        id = byId.get(id)?.parentId ?? null;
+      }
+    await removeDecks(candidates, scope, fileDecks.keys(), (d) => emptied.has(d.id));
+  }
 
   async function removeRest(scope: ReplaceScope): Promise<void> {
     const isLost = lostIn(bundle.lostNotes);
     const rest = (await w.listNotesByDecks(scope.subtree))
       .filter((n) => !keptNotes.has(n.id) && !isLost(n))
       .map((n) => n.id);
+    if (!(await removeNotes(rest))) return;
+    // Sub-decks the file lacks, unless they still hold something (notes the file keeps elsewhere).
+    const candidates = (await w.findDecks(scope.subtree)).filter((d) => d.deletedAt === null);
+    await removeDecks(candidates, scope.subtree, scope.deckIds, () => true);
+  }
+
+  /** False if the run was aborted in between. */
+  async function removeNotes(all: readonly Id[]): Promise<boolean> {
     report.notes.removed = 0;
-    for (let i = 0; i < rest.length; i += batchSize) {
+    for (let i = 0; i < all.length; i += batchSize) {
       if (o.signal?.aborted) {
         report.aborted = true;
-        return;
+        return false;
       }
-      const ids = rest.slice(i, i + batchSize);
+      const ids = all.slice(i, i + batchSize);
       await w.softDeleteNotes(ids);
       report.notes.removed += ids.length;
     }
-    // Sub-decks the file lacks, unless they still hold something (notes the file keeps elsewhere).
-    const candidates = (await w.findDecks(scope.subtree)).filter((d) => d.deletedAt === null);
+    return true;
+  }
+
+  /** Removes the candidates that are neither needed nor above something needed. */
+  async function removeDecks(
+    candidates: readonly Deck[],
+    scope: readonly Id[],
+    keepIds: Iterable<Id>,
+    may: (d: Deck) => boolean,
+  ): Promise<void> {
     const needed = new Set<Id>([
-      ...scope.deckIds,
-      ...(await w.listNotesByDecks(scope.subtree)).map((n) => n.deckId),
+      ...keepIds,
+      ...(await w.listNotesByDecks(scope)).map((n) => n.deckId),
+      ...candidates.filter((d) => !may(d)).map((d) => d.id),
     ]);
     const byId = new Map(candidates.map((d) => [d.id, d]));
     for (const id of [...needed]) {
@@ -475,7 +580,7 @@ export async function applyImport(
         ctx.decks.get(r.id) as Deck,
         fileDecks.get(r.id) as Deck,
         r.parentId,
-        bundle.structureUpdate ?? 'never',
+        rule,
         stamp(),
       );
       ctx.decks.set(deck.id, deck);
@@ -485,7 +590,6 @@ export async function applyImport(
   }
 
   function keep(id: Id, inside: boolean): void {
-    if (!replace) return;
     keptNotes.add(id);
     if (inside) keptInside.add(id);
   }
@@ -538,6 +642,10 @@ export async function applyImport(
         c.notes.skippedInvalid++;
         return;
       }
+      if (bn.update === 'merge' && choices.created === 'skip') {
+        c.notes.declined = (c.notes.declined ?? 0) + 1;
+        return;
+      }
       if (restore) reviveDeck(input.deckId, ctx);
       const deck = ctx.decks.get(input.deckId);
       if (!deck) {
@@ -550,13 +658,14 @@ export async function applyImport(
       }
       const t = stamp();
       const meta = importMeta(input);
-      const note: Note = {
+      const created: Note = {
         ...input,
         ...(stampsImport(bn) ? { import: { ...meta, importedAt: t } } : {}),
         createdAt: stampsImport(bn) ? t : (input.createdAt ?? t),
         updatedAt: stampsImport(bn) ? t : (input.updatedAt ?? input.createdAt ?? t),
         deletedAt: null,
       };
+      const note = marked(created, noteHashes(created));
       ctx.block.notes.push(note);
       c.notes.created++;
       keep(note.id, inside);
@@ -572,6 +681,9 @@ export async function applyImport(
     let conflict = false;
     /** Edited locally: only highlights are added, everything else stays. */
     let adopted: Pick<Note, 'fields' | 'extra'> | undefined;
+    /** Rule 'merge': the parts to take, and what to remember about the file. */
+    let update: NoteUpdate | undefined;
+    let declined = false;
     /** Remembers the conversion that was compared, so the same file never offers it again. */
     let seenOnly = false;
     const sameContent = contentKey(local) === contentKey(input);
@@ -583,6 +695,12 @@ export async function applyImport(
       // Our own export writes most card types as plain cards (ADR 0021). Coming back, such a copy
       // must never replace the original: its structure and its cards would be lost.
       conflict = true;
+    } else if (bn.update === 'merge') {
+      const comparison = compareNote(local, input, ctx.cardsByNote.get(local.id) ?? []);
+      update = planNoteUpdate(local, input, comparison, choices);
+      contentChanged = update.take.size > 0;
+      conflict = comparison.conflicts.some((p) => !update?.take.has(p));
+      declined = comparison.changed.some((p) => !update?.take.has(p));
     } else if (bn.update === 'always') {
       contentChanged = !sameContent;
     } else if (bn.update === 'ifNewer') {
@@ -618,22 +736,23 @@ export async function applyImport(
     }
     if (contentChanged) {
       const t = stamp();
+      const source = update ? mergedContent(local, input, update.take) : input;
       const { license, extra, ...rest } = local as Note & { license?: string; extra?: string };
       void license;
       void extra;
       next = {
         ...rest,
-        type: input.type,
-        typeVersion: input.typeVersion,
-        fields: input.fields,
-        tags: input.tags,
-        tier: input.tier,
-        sources: input.sources,
-        ...(input.license !== undefined ? { license: input.license } : {}),
-        ...(input.extra !== undefined ? { extra: input.extra } : {}),
+        type: source.type,
+        typeVersion: source.typeVersion,
+        fields: source.fields,
+        tags: source.tags,
+        tier: source.tier,
+        sources: source.sources,
+        ...(source.license !== undefined ? { license: source.license } : {}),
+        ...(source.extra !== undefined ? { extra: source.extra } : {}),
         ...(stampsImport(bn)
           ? { import: { ...importMeta(input), importedAt: t } }
-          : importMeta(input)
+          : importMeta(input) && !update
             ? { import: importMeta(input) }
             : {}),
         updatedAt: bn.update === 'ifNewer' ? inputUpdated : t,
@@ -650,6 +769,9 @@ export async function applyImport(
       };
       if (adopted) c.updatedNoteIds.push(local.id);
     }
+    if (update) next = marked(next, update.base);
+    // After "replace a deck" the note is as in the file, unless the original had to stay.
+    else if (bn.update === 'always' && !conflict) next = marked(next, noteHashes(input));
     const placed = place(next, input.deckId, inside, ctx);
     const revived = local.deletedAt !== null;
     const moved = placed.deckId !== local.deckId;
@@ -675,6 +797,7 @@ export async function applyImport(
     if (revived) c.notes.restored = (c.notes.restored ?? 0) + 1;
     else if (conflict) c.notes.conflicts++;
     else if (contentChanged || adopted) c.notes.updated++;
+    else if (declined) c.notes.declined = (c.notes.declined ?? 0) + 1;
     else if (moved) c.notes.moved = (c.notes.moved ?? 0) + 1;
     else c.notes.unchanged++;
     keep(local.id, inside);
@@ -797,6 +920,12 @@ export async function applyImport(
         : [],
     );
 
+    // A new note was looked up with its block; an old one rarely gets a card it never had.
+    const missing = existing ? [...wanted].filter((id) => !byId.has(id) && !incoming.has(id)) : [];
+    const orphans = new Map(existing ? [] : ctx.orphanLogs);
+    for (const l of missing.length > 0 ? await w.listLogsByCards(missing) : [])
+      orphans.set(l.cardId, [...(orphans.get(l.cardId) ?? []), l]);
+
     const deckId = note.deckId;
     const entries = [
       ...specs.map((spec) => {
@@ -817,12 +946,17 @@ export async function applyImport(
       const keepStamps = restoreFile && !ex && fc?.updatedAt !== undefined;
       if (!ex) {
         const t = stamp();
+        const history = incoming.has(id) ? [] : (orphans.get(id) ?? []);
         card = {
           id,
           noteId,
           ordinal,
           position: ctx.nextPosition(fc?.position),
-          schedule: fc?.schedule ?? initialSchedule(),
+          // Other devices compute it from the logs as well (ADR 0033).
+          schedule:
+            history.length > 0
+              ? await recomputeSchedule(id, history)
+              : (fc?.schedule ?? initialSchedule()),
           suspended: fc?.suspended ?? false,
           ...(fc?.buriedUntil !== undefined ? { buriedUntil: fc.buriedUntil } : {}),
           ...(fc?.flags !== undefined ? { flags: fc.flags } : {}),
@@ -941,6 +1075,8 @@ async function prepareDecks(
   stamp: () => IsoDateTime,
   report: ImportReport,
   replace: ReplaceScope | undefined,
+  rule: StructureRule,
+  choices: UpdateChoices,
 ): Promise<NonNullable<Parameters<ImportWriter['commit']>[0]>> {
   const head: NonNullable<Parameters<ImportWriter['commit']>[0]> = {};
   if (bundle.decks.length === 0) return head;
@@ -948,27 +1084,31 @@ async function prepareDecks(
     bundle.decks.map((d) => d.id),
     w,
   );
+  // Without new notes there is nothing for new decks to hold.
+  const skipNew = bundle.structureUpdate === 'merge' && choices.created === 'skip';
+  const fileDecks = skipNew ? bundle.decks.filter((d) => existing.has(d.id)) : bundle.decks;
   // A new deck never ends up at the top because the decks above it were deleted (ADR 0028).
-  const parents = new Map(parentsToRevive(bundle.decks, existing).map((r) => [r.id, r]));
-  const rule = bundle.structureUpdate ?? 'never';
+  const parents = new Map(parentsToRevive(fileDecks, existing).map((r) => [r.id, r]));
+  const mark = (deck: Deck, file: Deck): Deck => (bundle.package ? markDeck(deck, file) : deck);
   const out: Deck[] = [];
-  for (const d of bundle.decks) {
+  for (const d of fileDecks) {
     const ex = existing.get(d.id);
     if (!ex) {
-      out.push(d);
+      out.push(mark(d, d));
       report.decks.created++;
       continue;
     }
     if (ex.deletedAt !== null && replace?.deckIds.has(d.id)) {
-      out.push({ ...d, createdAt: ex.createdAt, updatedAt: stamp(), deletedAt: null });
+      out.push(mark({ ...d, createdAt: ex.createdAt, updatedAt: stamp(), deletedAt: null }, d));
       report.decks.created++;
       continue;
     }
     if (replace?.deckIds.has(d.id)) {
       const next: Deck = { ...ex, ...statedSettings(d) };
-      if (replace.settings !== 'file' || stable(next) === stable(ex)) continue;
-      out.push({ ...next, updatedAt: stamp() });
-      report.decks.updated++;
+      const same = replace.settings !== 'file' || stable(next) === stable(ex);
+      const marked = mark(same ? ex : { ...next, updatedAt: stamp() }, d);
+      if (stable(marked) !== stable(ex)) out.push(marked);
+      if (!same) report.decks.updated++;
       continue;
     }
     const parent = parents.get(d.id);
@@ -981,7 +1121,8 @@ async function prepareDecks(
     const next = updatedDeck(ex, d, rule, stamp);
     if (next === ex) continue;
     out.push(next);
-    report.decks.updated++;
+    // otherwise only the comparison basis was missing
+    if (next.updatedAt !== ex.updatedAt) report.decks.updated++;
   }
   if (out.length > 0) head.decks = out;
   return head;
@@ -992,19 +1133,15 @@ function revivedDeck(
   ex: Deck,
   d: Deck,
   parentId: Id | null,
-  rule: 'never' | 'always' | 'ifNewer',
+  rule: StructureRule,
   t: IsoDateTime,
 ): Deck {
   return { ...updatedDeck(ex, d, rule, () => t), parentId, deletedAt: null, updatedAt: t };
 }
 
 /** An existing deck with name, look and settings of the file, as far as the rule allows it. */
-function updatedDeck(
-  ex: Deck,
-  d: Deck,
-  rule: 'never' | 'always' | 'ifNewer',
-  stamp: () => IsoDateTime,
-): Deck {
+function updatedDeck(ex: Deck, d: Deck, rule: StructureRule, stamp: () => IsoDateTime): Deck {
+  if (rule === 'merge') return mergeDeck(ex, d, stamp());
   if (rule === 'never' || (rule === 'ifNewer' && !(d.updatedAt > ex.updatedAt))) return ex;
   const { color, icon, description, overrides, ...rest } = ex;
   void color;
@@ -1024,11 +1161,12 @@ function updatedDeck(
 }
 
 /** Presets or sources to write: new ones, and existing live ones per rule; local ones otherwise stay. */
-function takeNew<T extends { id: Id; updatedAt: IsoDateTime; deletedAt: IsoDateTime | null }>(
+function takeNew<T extends Stored>(
   fromFile: readonly T[],
   local: readonly T[],
-  rule: 'never' | 'always' | 'ifNewer',
+  rule: StructureRule,
 ): T[] {
+  if (rule === 'merge') return plan(fromFile, local, rule).write;
   const byId = new Map(local.map((x) => [x.id, x]));
   return fromFile.filter((x) => {
     const ex = byId.get(x.id);
@@ -1039,28 +1177,40 @@ function takeNew<T extends { id: Id; updatedAt: IsoDateTime; deletedAt: IsoDateT
   });
 }
 
+type Stored = {
+  id: Id;
+  createdAt: IsoDateTime;
+  updatedAt: IsoDateTime;
+  deletedAt: IsoDateTime | null;
+};
 type Plan<T> = { write: T[]; created: number; updated: number; unchanged: number; stayed: T[] };
 
 /**
  * Per-record decision for glossaries, entries, links and exams (ADR 0016 section 5, ADR 0019
  * section 9): new records are written, live local records follow the rule ('never' keeps them,
- * 'always' replaces changed ones, 'ifNewer' replaces if the file's record is newer), locally
+ * 'always' replaces changed ones, 'ifNewer' replaces if the file's record is newer, 'merge' if it
+ * was not changed here), locally
  * deleted records stay deleted. `stayed` are the locally deleted ones.
  */
-function plan<T extends { id: Id; updatedAt: IsoDateTime; deletedAt: IsoDateTime | null }>(
+function plan<T extends Stored>(
   fromFile: readonly T[],
   local: readonly T[],
-  rule: 'never' | 'always' | 'ifNewer',
+  rule: StructureRule,
 ): Plan<T> {
   const byId = new Map(local.map((x) => [x.id, x]));
   const out: Plan<T> = { write: [], created: 0, updated: 0, unchanged: 0, stayed: [] };
   for (const x of fromFile) {
     const ex = byId.get(x.id);
     if (!ex) {
-      out.write.push(x);
+      out.write.push(rule === 'merge' ? markRecord(x) : x);
       out.created++;
     } else if (ex.deletedAt !== null) {
       out.stayed.push(x);
+    } else if (rule === 'merge') {
+      const what = compareRecord(ex, x);
+      if (what === 'take') out.write.push(markRecord(x));
+      else if (what === 'mark') out.write.push(markRecord(ex));
+      out[what === 'take' ? 'updated' : 'unchanged']++;
     } else if (rule === 'never' || sameContent(ex, x)) {
       out.unchanged++;
     } else if (rule === 'always' || x.updatedAt > ex.updatedAt) {
@@ -1081,8 +1231,8 @@ async function applyExtras(
   report: Required<ImportReport>,
   noteIdMap: ReadonlyMap<Id, Id>,
   replacedNotes: ReadonlySet<Id>,
+  rule: StructureRule,
 ): Promise<void> {
-  const rule = bundle.structureUpdate ?? 'never';
   const batch: NonNullable<Parameters<ImportWriter['commit']>[0]> = {};
 
   // Glossaries: entries whose glossary is in neither the file nor the store get a new one.

@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { I18nextProvider } from 'react-i18next';
+import type { Deck, KarteiStore } from '@kartei/core';
 import { createMemoryStore } from '@kartei/core/testing';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createAuthApi } from '../account/api';
@@ -10,6 +11,7 @@ import { initI18n } from '../i18n';
 import type { ImportClient } from '../import/client';
 import { StoreProvider } from '../store/StoreProvider';
 import { DataPage } from './DataPage';
+import { dismissUpdate, exampleStatus, isDismissed, type Example } from './examples';
 
 const SIGNED_IN: AccountState = {
   status: 'signedIn',
@@ -21,9 +23,13 @@ const LIST = { examples: [{ file: 'Erste Hilfe.lernpaket', name: 'Erste Hilfe', 
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function renderPage(state: AccountState, download: () => Response) {
+async function renderPage(
+  state: AccountState,
+  download: () => Response,
+  { list = LIST, store = createMemoryStore() }: { list?: object; store?: KarteiStore } = {},
+) {
   const fetchFn = vi.fn((url: string) =>
-    Promise.resolve(url === '/api/examples' ? Response.json(LIST) : download()),
+    Promise.resolve(url === '/api/examples' ? Response.json(list) : download()),
   );
   vi.stubGlobal('fetch', fetchFn);
   const client = {
@@ -51,7 +57,7 @@ async function renderPage(state: AccountState, download: () => Response) {
   render(
     <StrictMode>
       <I18nextProvider i18n={i18n}>
-        <StoreProvider store={createMemoryStore()}>
+        <StoreProvider store={store}>
           <AccountContext.Provider value={value}>
             <DataPage client={client} />
           </AccountContext.Provider>
@@ -87,4 +93,40 @@ it('asks for examples only when signed in and online', async () => {
   await waitFor(() => expect(screen.getByTestId('import-open')).toBeInTheDocument());
   expect(fetchFn).not.toHaveBeenCalled();
   expect(screen.queryByTestId('examples')).toBeNull();
+});
+
+/** The example deck as imported with this version; `null`: before the app remembered versions. */
+async function withDeck(version: string | null) {
+  const store = createMemoryStore();
+  const deck = await store.decks.create({ parentId: null, name: 'Erste Hilfe' });
+  const packages = { [deck.id]: { version, importedAt: '2030-01-01T00:00:00.000Z' } };
+  if (version !== null) await store.importWriter.commit({ decks: [{ ...deck, packages } as Deck] });
+  const example: Example = {
+    ...LIST.examples[0]!,
+    packageKey: deck.id,
+    rootDeckIds: [deck.id],
+    version: '1.1.0',
+  };
+  return { store, example };
+}
+
+it.each([
+  ['1.0.0', '„Erste Hilfe“ aktualisieren', 'Neue Fassung verfügbar. Du hast 1.0.0, neu ist 1.1.0.'],
+  ['1.1.0', '„Erste Hilfe“ importieren', 'Du hast die aktuelle Fassung (1.1.0).'],
+  [null, '„Erste Hilfe“ importieren', 'Dieser Stapel ist schon bei dir.'],
+])('says how the example relates to version %s that is here', async (version, button, text) => {
+  const { store, example } = await withDeck(version);
+  await renderPage(SIGNED_IN, () => new Response('PK'), { list: { examples: [example] }, store });
+  expect(await screen.findByRole('button', { name: button })).toBeInTheDocument();
+  expect(await screen.findByTestId('example-status')).toHaveTextContent(text);
+});
+
+it('hides the hint for one version only', async () => {
+  const { store, example } = await withDeck('1.0.0');
+  expect(exampleStatus(example, await store.decks.list())?.relation).toBe('newer');
+  expect(isDismissed(example)).toBe(false);
+  dismissUpdate(example);
+  expect(isDismissed(example)).toBe(true);
+  expect(isDismissed({ ...example, version: '1.2.0' })).toBe(false);
+  window.localStorage.clear();
 });

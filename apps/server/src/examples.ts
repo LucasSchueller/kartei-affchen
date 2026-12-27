@@ -3,6 +3,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { AuthService } from '@kartei/auth';
 import { dbErrorCode } from '@kartei/db';
+import { readPackageInfo, type PackageInfo } from '@kartei/format/info';
 import { Hono } from 'hono';
 import type { AppEnv } from './app.js';
 import { requireUser, type AuthVariables } from './auth/require-user.js';
@@ -30,19 +31,49 @@ async function packageFiles(dir: string): Promise<string[]> {
 }
 
 /**
+ * Tells which package a file is and its version (ADR 0032), so the web app can say that a newer one
+ * is available. Reads a file again only after it was swapped.
+ */
+function packageInfos(dir: string) {
+  const known = new Map<string, { stamp: string; info: PackageInfo | null }>();
+  return async (file: string, stats: { size: number; mtimeMs: number }) => {
+    const stamp = `${String(stats.size)}:${String(stats.mtimeMs)}`;
+    const cached = known.get(file);
+    if (cached?.stamp === stamp) return cached.info;
+    const info = readPackageInfo(new Uint8Array(await readFile(path.join(dir, file))));
+    known.set(file, { stamp, info });
+    return info;
+  };
+}
+
+/**
  * `GET /api/examples` and `GET /api/examples/:file`: example decks from `EXAMPLES_DIR`, only for
  * signed-in users (ADR 0025). Nothing is imported by itself, the web app offers them for import.
  */
 export function exampleRoutes(auth: Pick<AuthService, 'me'>, dir: string | null): Hono<Env> {
   const app = new Hono<Env>().basePath('/api/examples');
   app.use('*', requireUser(auth));
+  const infoOf = dir === null ? null : packageInfos(dir);
 
   app.get('/', async (c) => {
-    if (dir === null) return c.json({ examples: [] });
+    if (dir === null || infoOf === null) return c.json({ examples: [] });
     const examples = [];
     for (const file of await packageFiles(dir)) {
-      const { size } = await stat(path.join(dir, file));
-      examples.push({ file, name: file.slice(0, -EXTENSION.length), size });
+      const stats = await stat(path.join(dir, file));
+      const info = await infoOf(file, stats);
+      examples.push({
+        file,
+        name: file.slice(0, -EXTENSION.length),
+        size: stats.size,
+        ...(info
+          ? {
+              packageKey: info.key,
+              rootDeckIds: info.rootDeckIds,
+              version: info.version,
+              createdAt: info.createdAt,
+            }
+          : {}),
+      });
     }
     return c.json({ examples });
   });

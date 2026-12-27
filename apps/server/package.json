@@ -26,6 +26,7 @@
     "@kartei/auth": "workspace:*",
     "@kartei/core": "workspace:*",
     "@kartei/db": "workspace:*",
+    "@kartei/format": "workspace:*",
     "@kartei/log": "workspace:*",
     "@kartei/sync-protocol": "workspace:*",
     "drizzle-orm": "^0.45.4",
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "@kartei/sync-client": "workspace:*",
-    "@types/node": "^22.20.7"
+    "@types/node": "^22.20.7",
+    "fflate": "^0.8.3"
   }
 }

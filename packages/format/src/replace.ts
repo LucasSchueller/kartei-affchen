@@ -151,6 +151,9 @@ export function remapBundle(
       presetsFor.has(p.id),
     ),
     notes: bundle.notes.map((n) => ({ ...n, note: { ...n.note, deckId: to(n.note.deckId) } })),
+    ...(bundle.package
+      ? { package: { ...bundle.package, markDecks: bundle.package.markDecks.map(to) } }
+      : {}),
     ...(bundle.links
       ? {
           links: bundle.links.map((l) =>

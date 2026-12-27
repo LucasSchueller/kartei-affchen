@@ -28,8 +28,10 @@ import type {
 } from './bundle.js';
 import { FormatError } from './errors.js';
 import { localId } from './ids.js';
+import { withoutMarks } from './marks.js';
 import { checkManifestVersion } from './migrate.js';
 import { checkNoteFields, parsePackage } from './parse.js';
+import { packageInfo } from './release.js';
 import type { PackageNote } from './schema/content.js';
 import type { Manifest } from './schema/manifest.js';
 
@@ -534,6 +536,9 @@ export async function readLernpaket(
     return { createdAt, updatedAt: x.updatedAt ?? createdAt, deletedAt: x.deletedAt ?? null };
   };
   const update: UpdateRule = o.update ?? (manifest.kind === 'backup' ? 'ifNewer' : 'always');
+  const share = manifest.kind === 'share';
+  /** Marks of the sender's own imports say nothing here (ADR 0032). */
+  const unmarked = <T extends object>(x: T): T => (share ? withoutMarks(x) : x);
   const unsupported: Record<string, number> = {};
   const count = (k: string, n: number): void => {
     if (n > 0) unsupported[k] = (unsupported[k] ?? 0) + n;
@@ -541,21 +546,21 @@ export async function readLernpaket(
 
   const presetIds = new Set(content.presets.map((p) => p.id));
   const presets: Preset[] = content.presets.map((p) => ({
-    ...(p as object),
+    ...(unmarked(p) as object),
     id: localId('preset', p.id),
     name: p.name,
     settings: p.settings,
     ...stamps(p),
   }));
   const sources: Source[] = content.sources.map((s) => ({
-    ...(s as object),
+    ...(unmarked(s) as object),
     id: localId('source', s.id),
     ...stamps(s),
   })) as Source[];
 
   const lastPosition = new Map<string | null, string>();
   const decks: Deck[] = orderedDecks.map((d) => {
-    const { settings, parentId, presetId, position: filePosition, ...rest } = d;
+    const { settings, parentId, presetId, position: filePosition, ...rest } = unmarked(d);
     const parent = parentId === null ? null : localId('deck', parentId);
     const position = filePosition ?? positionBetween(lastPosition.get(parent) ?? null, null);
     lastPosition.set(parent, position);
@@ -611,7 +616,7 @@ export async function readLernpaket(
       continue;
     }
     const def = typeOf(n);
-    const { links: _links, deletedAt: _deleted, sources: refs, ...rest } = n;
+    const { links: _links, deletedAt: _deleted, sources: refs, ...rest } = unmarked(n);
     void _links;
     void _deleted;
     // Flags, lists and objects the file leaves out take the type's default (like `checkNoteFields`).
@@ -686,7 +691,7 @@ export async function readLernpaket(
     const id = localId('glossary', g.id);
     if ((g.deletedAt !== undefined && g.deletedAt !== null) || seenGlossaries.has(id)) continue;
     seenGlossaries.add(id);
-    const { defaultSourceId, ...rest } = g;
+    const { defaultSourceId, ...rest } = unmarked(g);
     glossaries.push({
       ...(rest as object),
       id,
@@ -705,7 +710,7 @@ export async function readLernpaket(
     const id = localId('glossaryEntry', e.id);
     if ((e.deletedAt !== undefined && e.deletedAt !== null) || seenEntries.has(id)) continue;
     seenEntries.add(id);
-    const { glossaryId, synonyms, short, sources: refs, image, ...rest } = e;
+    const { glossaryId, synonyms, short, sources: refs, image, ...rest } = unmarked(e);
     const imageId =
       image === undefined ? undefined : (mediaIds.get(image) ?? localId('media', image));
     glossaryEntries.push({
@@ -767,13 +772,15 @@ export async function readLernpaket(
     count('dayPlans', content.dayPlans.length);
   }
 
+  const info = share ? packageInfo(manifest, orderedDecks) : null;
   return {
     origin: 'lernpaket',
     kind: manifest.kind,
+    ...(info ? { package: { ...info, markDecks: info.rootDeckIds } } : {}),
     presets,
     sources,
     decks,
-    structureUpdate: update === 'ifNewer' ? 'ifNewer' : update === 'always' ? 'always' : 'never',
+    structureUpdate: update === 'ifSourceChanged' ? 'never' : update,
     notes,
     ...(lostNotes.length > 0 ? { lostNotes } : {}),
     glossaries,

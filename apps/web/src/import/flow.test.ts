@@ -431,3 +431,65 @@ describe('a shared .lernpaket with images by path', () => {
     expect(run.lernpaketMedia).toMatchObject({ pathsResolved: 2, pathsDiscarded: 0 });
   });
 });
+
+type ImportOptions = Parameters<typeof runImport>[2];
+
+describe('a newer version of a shared package (ADR 0032)', () => {
+  const pack = (packageVersion: string, back: string, extra: object[] = []): File => {
+    const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
+    const note = { id: 'n1', deckId: 'd', type: 'basic', fields: { front: 'Frage', back } };
+    const zip = zipSync({
+      'manifest.json': json({
+        format: 'lernpaket',
+        version: 1,
+        kind: 'share',
+        createdBy: 'test',
+        packageVersion,
+      }),
+      'content.json': json({ decks: [{ id: 'd', name: 'Pflanzen' }], notes: [note, ...extra] }),
+    });
+    return new File([zip], 'pflanzen.lernpaket');
+  };
+  const run = (file: File, over: Partial<ImportOptions> = {}) =>
+    runImport(file, file.name, { ...OPTIONS, ...over }, env());
+  const only = async () => (await store.exportReader.pageNotes(null, 10))[0]!;
+
+  it('keeps own changes and takes the rest, whatever "keep local changes" says', async () => {
+    await run(pack('1.0.0', 'eins'));
+    const report = await run(pack('1.1.0', 'zwei'), { keepLocalChanges: true });
+    expect(report.report.notes.updated).toBe(1);
+    const note = await only();
+    expect(note.fields).toMatchObject({ back: 'zwei' });
+    await store.importWriter.commit({
+      notes: [{ ...note, fields: { ...(note.fields as object), back: 'meins' } }],
+    });
+    const kept = await run(pack('1.2.0', 'drei'), { keepLocalChanges: false });
+    expect(kept.report.notes).toMatchObject({ updated: 0, conflicts: 1 });
+    expect((await only()).fields).toMatchObject({ back: 'meins' });
+  });
+
+  it('hands the choices on, and the analysis has what the preview needs', async () => {
+    const extra = { id: 'n2', deckId: 'd', type: 'basic', fields: { front: 'F2', back: 'A2' } };
+    await run(pack('1.0.0', 'eins', [extra]));
+    const next = pack('1.1.0', 'zwei');
+    const { contents } = await analyseFile(next, next.name, env({ store: undefined }));
+    expect(contents?.offer?.package).toMatchObject({ version: '1.1.0' });
+    expect(contents?.offer?.notes[0]?.note.fields).toMatchObject({ back: 'zwei' });
+    const { report } = await run(next, {
+      update: { created: 'take', changed: 'keep', conflicts: 'mine', dropped: 'remove' },
+    });
+    expect(report.notes).toMatchObject({ updated: 0, declined: 1, removed: 1 });
+    expect((await only()).fields).toMatchObject({ back: 'eins' });
+  });
+
+  it('replacing a deck still makes it exactly like the file', async () => {
+    await run(pack('1.0.0', 'eins'));
+    const note = await only();
+    await store.importWriter.commit({
+      notes: [{ ...note, fields: { ...(note.fields as object), back: 'meins' } }],
+    });
+    const [deck] = await store.decks.list();
+    await run(pack('1.1.0', 'zwei'), { replaceDeckId: deck!.id });
+    expect((await only()).fields).toMatchObject({ back: 'zwei' });
+  });
+});

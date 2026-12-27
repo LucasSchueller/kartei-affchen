@@ -13,6 +13,7 @@ import type {
   UserSettings,
 } from '@kartei/core';
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
+import { withoutMarks } from './marks.js';
 import { CURRENT_VERSION } from './migrate.js';
 import { glossaryCollector, withInheritedSettings } from './share.js';
 
@@ -198,6 +199,9 @@ export async function* exportLernpaket(
   const mtime = now();
   const abort = (): void => o.signal?.throwIfAborted();
 
+  /** What this app remembers about its own imports stays out of a shared file (ADR 0032). */
+  const own = <T extends object>(x: T): T => (backup ? x : withoutMarks(x));
+
   const chunks: Uint8Array[] = [];
   let failure: Error | null = null;
   const zip = new Zip((err, chunk) => {
@@ -310,7 +314,7 @@ export async function* exportLernpaket(
     const parts: string[] = [];
     for (const n of page) {
       if (!wanted.has(n.id) || n.deletedAt !== null) continue;
-      parts.push((notesDone === 0 && parts.length === 0 ? '' : ',') + JSON.stringify(n));
+      parts.push((notesDone === 0 && parts.length === 0 ? '' : ',') + JSON.stringify(own(n)));
     }
     if (parts.length > 0) {
       notesDone += parts.length;
@@ -329,13 +333,13 @@ export async function* exportLernpaket(
   const livePresetIds = new Set(presets.map((p) => p.id));
   const sources: Source[] = backup ? sourcesAll : sourcesAll.filter((s) => sourceRefs.has(s.id));
   const tail: Record<string, unknown> = {
-    sources,
-    presets,
-    decks: decks.map((d) => packageDeck(d, deckIds, livePresetIds)),
+    sources: sources.map(own),
+    presets: presets.map(own),
+    decks: decks.map((d) => packageDeck(own(d), deckIds, livePresetIds)),
     media: mediaOut,
-    glossaries,
-    glossary: glossaryEntries,
-    links,
+    glossaries: glossaries.map(own),
+    glossary: glossaryEntries.map(own),
+    links: links.map(own),
   };
   if (backup) {
     tail['exams'] = await store.exams.list();
