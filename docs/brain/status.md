@@ -24,9 +24,10 @@ PR 35, 40 bis 60, 63 und 65, Freigabe von Lucas am 27.12.2026. Seit dem Update o
 
 ## Release 0.6.0
 PR 61, 62, 64, 68, 69 und 70, Freigabe von Lucas am 28.12.2026. Keine Migration, keine neue Umgebungsvariable. Danach offen:
-* Tag `v0.6.0` setzt Lucas.
 * Neue Gestaltung auf einem iPhone (Safari) ansehen, geprüft ist sie nur in Chromium.
-* Zurück-Geste des Browsers verwirft Eingaben im Bearbeiten-Blatt ohne Nachfrage (`EditSheet.tsx`, schon vorher so).
+
+## Seit 0.6.0 in dev
+* Zurück-Geste und Zurück-Taste fragen im Bearbeiten-Blatt nach, bevor Eingaben verloren gehen (`LeaveQuestion.tsx`). In Chromium und WebKitGTK geprüft, die echte Wischgeste auf dem iPhone noch nicht.
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).
