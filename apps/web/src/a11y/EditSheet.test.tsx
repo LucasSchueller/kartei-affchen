@@ -136,6 +136,21 @@ it('keeps asking when someone swipes back again instead of answering', async () 
   expect(await screen.findByText('Anfang')).toBeVisible();
 });
 
+it('stops asking when someone swipes forward again, and still asks the next time', async () => {
+  const { user } = await open();
+  await user.type(screen.getByLabelText('Name'), 'Neu');
+  window.history.back();
+  await screen.findByRole('alertdialog');
+  window.history.forward();
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(window.location.pathname).toBe('/quellen');
+  expect(screen.getByLabelText('Name')).toHaveValue('Neu');
+  window.history.back();
+  await user.click(await screen.findByRole('button', { name: 'Weiter bearbeiten' }));
+  await waitFor(() => expect(window.location.pathname).toBe('/quellen'));
+  expect(screen.getByLabelText('Name')).toHaveValue('Neu');
+});
+
 it('goes back without an answer when saving finishes while it asks', async () => {
   let saved = () => {};
   function Page() {
