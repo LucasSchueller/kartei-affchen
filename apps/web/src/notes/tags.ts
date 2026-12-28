@@ -31,11 +31,10 @@ export interface TagGroup {
 }
 
 /**
- * Tags by their category, in the order of the note. Those without one come first: behind a category
- * they would read as part of it.
+ * Tags by their category, in the order of the note. Those without one come last.
  */
 export function groupTags(tags: readonly string[]): TagGroup[] {
-  const groups = new Map<string, string[]>([['', []]]);
+  const groups = new Map<string, string[]>();
   for (const tag of tags) {
     const parts = levels(tag);
     const category = pathText(parts.slice(0, -1));
@@ -43,6 +42,12 @@ export function groupTags(tags: readonly string[]): TagGroup[] {
     groups.set(category, [...(groups.get(category) ?? []), name]);
   }
   return [...groups]
-    .filter(([, names]) => names.length > 0)
-    .map(([category, names]) => ({ category, names }));
+    .map(([category, names]) => ({ category, names }))
+    .sort((a, b) => Number(a.category === '') - Number(b.category === ''));
 }
+
+/** Tags in this category say what kind of card it is, not what it is about (docs/design.md). */
+const CARD_KIND = 'kartenart';
+
+export const isCardKind = (group: TagGroup): boolean =>
+  group.category.toLocaleLowerCase('de') === CARD_KIND;

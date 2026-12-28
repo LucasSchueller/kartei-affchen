@@ -70,9 +70,12 @@ describe('notes', () => {
     await user.click(screen.getByRole('link', { name: 'Neue Karte' }));
     await fillNote(user, 'Herzminutenvolumen\nzweite Zeile', 'HZV = HF x SV');
     await openMore(user, 'Tags und Ebene');
-    await user.type(screen.getByLabelText('Tags'), 'kreislauf, Thema::Physiologie');
+    await user.type(
+      screen.getByLabelText('Tags'),
+      'kreislauf, Thema::Physiologie, Kartenart::Ablauf',
+    );
     await closeMore(user);
-    expect(screen.getByRole('button', { name: /^Mehr\b/ })).toHaveTextContent('2 Tags');
+    expect(screen.getByRole('button', { name: /^Mehr\b/ })).toHaveTextContent('3 Tags');
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
 
     const list = await screen.findByTestId('note-list');
@@ -87,7 +90,8 @@ describe('notes', () => {
     await user.click(row);
     const tags = within(within(item).getByRole('list', { name: 'Tags' })).getAllByRole('listitem');
     // The category stands before its tag, without the notation it is stored in.
-    expect(tags.map((tag) => tag.textContent)).toEqual(['kreislauf', 'ThemaPhysiologie']);
+    expect(tags.map((tag) => tag.textContent)).toEqual(['Thema › Physiologie', 'kreislauf']);
+    expect(within(item).getByRole('list', { name: 'Kartenart' })).toHaveTextContent(/^Ablauf$/);
     // Tapping the row again folds the options away, and nothing in them can be reached.
     await user.click(row);
     expect(row).toHaveAttribute('aria-expanded', 'false');
@@ -96,7 +100,10 @@ describe('notes', () => {
 
     const notes = await store.notes.listByDecks([deck.id]);
     expect(notes).toHaveLength(1);
-    expect(notes[0]).toMatchObject({ type: 'basic', tags: ['kreislauf', 'Thema::Physiologie'] });
+    expect(notes[0]).toMatchObject({
+      type: 'basic',
+      tags: ['kreislauf', 'Thema::Physiologie', 'Kartenart::Ablauf'],
+    });
     expect(await store.cards.listByNotes([notes[0]!.id])).toHaveLength(1);
   });
 

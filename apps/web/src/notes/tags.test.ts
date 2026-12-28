@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { groupTags, tagText } from './tags';
 
 describe('tags with a category', () => {
-  it('puts tags of the same category together, plain tags first', () => {
+  it('puts tags of the same category together, plain tags last', () => {
     expect(
       groupTags(['BPR::Instabile Tachykardie', 'Notfall', 'Kartenart::Ablauf', 'BPR::Schock']),
     ).toEqual([
-      { category: '', names: ['Notfall'] },
       { category: 'BPR', names: ['Instabile Tachykardie', 'Schock'] },
       { category: 'Kartenart', names: ['Ablauf'] },
+      { category: '', names: ['Notfall'] },
     ]);
   });
 
