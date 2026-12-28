@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import type { Id } from '@kartei/core';
+import { tagText } from '../notes/tags';
 import { useLive } from '../store/useLive';
 import { loadLinkItems, type LinkItem } from './data';
 import { GraphEntry } from './GraphEntry';
@@ -20,7 +21,7 @@ function Row({ item, custom }: { item: LinkItem; custom: Parameters<typeof kindL
   } else if (target.type === 'deck') {
     title = t('links.targetDeck', { name: target.deckName });
   } else {
-    title = t('links.targetTag', { tag: target.tag });
+    title = t('links.targetTag', { tag: tagText(target.tag) });
   }
   const body = (
     <>

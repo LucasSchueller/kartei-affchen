@@ -28,7 +28,8 @@ test('look at cards offline, study a single one, move it to another deck', async
   await context.setOffline(true);
   const list = page.getByTestId('note-list');
   // Listed by its question, not by the heading above it.
-  await list.getByRole('link', { name: 'Was macht die Wurzel?', exact: true }).click();
+  await list.getByRole('button', { name: 'Optionen für Was macht die Wurzel?' }).click();
+  await list.getByRole('link', { name: 'Ansehen' }).click();
   const view = page.getByTestId('card-view');
   await expect(view).toContainText('Was macht die Wurzel?');
   await expect(view).not.toContainText('Sie nimmt Wasser auf.');
@@ -41,7 +42,6 @@ test('look at cards offline, study a single one, move it to another deck', async
   await page.goto(`/decks/${deckId}`);
   await expect(page.getByTestId('deck-today')).toContainText('0 fällig · 2 neu');
 
-  await list.getByRole('button', { name: 'Optionen für Was macht das Blatt?' }).click();
   await list.getByRole('link', { name: 'Was macht das Blatt? lernen' }).click();
   await expect(page.getByTestId('study-progress')).toHaveText('Karte 1 von 1');
   // Tapping the card itself turns it over.

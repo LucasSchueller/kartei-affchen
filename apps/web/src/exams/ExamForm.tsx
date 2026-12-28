@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { tagText } from '../notes/tags';
 import { EditSheet } from '../a11y/EditSheet';
 import { Disclosure } from '../settings/Disclosure';
 import { RowText } from '../settings/rows';
@@ -152,7 +153,7 @@ export function ExamForm({
           summary={[
             ...(shortTerm ? [t('exams.form.shortTerm')] : []),
             t('exams.form.moreSummary', { percent }),
-            ...splitTags(tags),
+            ...splitTags(tags).map(tagText),
           ].join(' · ')}
           openFor={invalid === 'retention' && attempts}
         >

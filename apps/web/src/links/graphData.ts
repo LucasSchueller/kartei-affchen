@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { tagText } from '../notes/tags';
 import {
   archivedDeckIds,
   buildDeckTree,
@@ -69,7 +70,7 @@ export function graphView(
   const decks = new Map(data.decks.map((d) => [d.id, d.name]));
   const label = (node: GraphNode): string => {
     if (node.type === 'deck') return t('links.targetDeck', { name: decks.get(node.ref) ?? '' });
-    if (node.type === 'tag') return t('links.targetTag', { tag: node.ref });
+    if (node.type === 'tag') return t('links.targetTag', { tag: tagText(node.ref) });
     const note = notes.get(node.ref);
     return (note && noteTitle(note)) ?? t('note.noSummary');
   };

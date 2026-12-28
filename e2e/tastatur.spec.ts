@@ -51,6 +51,38 @@ test('from the deck list to a rated card without a mouse', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('the space bar folds the options of a card open and shut', async ({ page }) => {
+  const deckId = await createDeck(page, 'Zoologie');
+  await openNewNote(page, deckId, 'Basis');
+  await page.getByLabel('Vorderseite', { exact: true }).fill('Größtes Landtier?');
+  await page.getByLabel('Rückseite', { exact: true }).fill('Elefant');
+  await save(page);
+  const row = page.getByRole('button', { name: 'Optionen für Größtes Landtier?' });
+  const view = page.getByRole('link', { name: 'Ansehen' });
+  await row.focus();
+  await page.keyboard.press('Space');
+  await expect(view).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(view).toHaveCount(0);
+  // Opened with the mouse, and from a link inside the options.
+  await row.click();
+  await page.keyboard.press('Space');
+  await expect(view).toHaveCount(0);
+  await row.click();
+  await view.focus();
+  await page.keyboard.press('Space');
+  await expect(view).toHaveCount(0);
+  await expect(row).toBeFocused();
+  // Without motion the full height is there at once, so the page can scroll to the options.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const height = await row.evaluate(async (button) => {
+    (button as HTMLElement).click();
+    await new Promise((done) => requestAnimationFrame(done));
+    return document.querySelector('.ka-unfold')!.getBoundingClientRect().height;
+  });
+  expect(height).toBeGreaterThan(150);
+});
+
 test('single keys never leave a half-filled form', async ({ page }) => {
   const deckId = await createDeck(page, 'Entwurf');
   await openNewNote(page, deckId, 'Basis');

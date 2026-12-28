@@ -1,5 +1,6 @@
 import type { ComponentType, SVGAttributes } from 'react';
 import {
+  Tag,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -120,6 +121,7 @@ const ICONS = {
   undo: Undo2,
   check: Check,
   chevron: ChevronRight,
+  tag: Tag,
   play: Play,
   sliders: SlidersHorizontal,
   close: X,

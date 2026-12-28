@@ -16,6 +16,10 @@ Lucas fand die Oberfläche zu voll und zu uneinheitlich. Ein Vergleich aller Ans
 
 Die Regeln stehen in `docs/design.md` unter „Listen“ und „Bearbeiten im Blatt“.
 
+## Nachtrag vom 28.12.2026
+
+Auf Wunsch von Lucas klappt ein Klick auf eine Karte in der Liste ihre Optionen auf und wieder zu, mit Animation. Statt „…“ steht rechts ein Play-Knopf, der die einzelne Karte lernt. Die Ansicht der Karte liegt als „Ansehen“ in den Optionen. In „Alle Karten“ öffnet der Klick weiter die Ansicht. Punkt 4 gilt damit für einzelne Karten nicht mehr.
+
 ## Folgen
 
 * Löschen und einzelne Karten lernen brauchen einen Tipp mehr.
