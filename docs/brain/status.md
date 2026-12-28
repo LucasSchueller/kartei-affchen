@@ -22,8 +22,11 @@ PR 35, 40 bis 60, 63 und 65, Freigabe von Lucas am 27.12.2026. Seit dem Update o
 * Android-App auf einem echten Gerät testen, auch die Anmeldung über den Browser.
 * Konnektor mit dem echten Claude verbinden, das ging vorher nicht.
 
-## Seit 0.5.0 in Arbeit
-* Ruhigere Gestaltung der ganzen App (ADR 0039), PR nach `dev` von `claude/project-thread-ncfqt9`.
+## Release 0.6.0
+PR 61, 62, 64, 68, 69 und 70, Freigabe von Lucas am 28.12.2026. Keine Migration, keine neue Umgebungsvariable. Danach offen:
+* Tag `v0.6.0` setzt Lucas.
+* Neue Gestaltung auf einem iPhone (Safari) ansehen, geprüft ist sie nur in Chromium.
+* Zurück-Geste des Browsers verwirft Eingaben im Bearbeiten-Blatt ohne Nachfrage (`EditSheet.tsx`, schon vorher so).
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).

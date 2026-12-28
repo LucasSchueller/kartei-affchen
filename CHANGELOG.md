@@ -2,7 +2,9 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
-## Unveröffentlicht
+## 0.6.0 · 2026-12-28
+
+Ruhigere Gestaltung in der ganzen App, Karten per Tipp aufdecken und genauere Hinweise beim Stapel-Update. Keine Datenbank-Migration, keine neue Umgebungsvariable.
 
 ### Features
 
