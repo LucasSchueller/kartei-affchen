@@ -15,7 +15,7 @@ Grundlage ist ADR 0040. Farbe gibt Orientierung, die ruhige Struktur bleibt.
 * **Bereiche:** Stapel blau, Planung violett, Statistik türkis, Einstellungen orange (`areas` in `tokens.ts`). `data-area` am Wurzelelement tauscht Hintergrund, Primärfarbe, Rahmen, Spur und Fokusring. Text und Flächen ändern sich nie. Der Router setzt es aus der angezeigten Seite (`areaName` in `theme/transitions.ts`), eine neue Route gehört dort in `AREAS`.
 * **Farbtöne:** `hue.blue`, `teal`, `green`, `amber`, `orange`, `pink`, `violet`, jeweils mit einer zarten Fläche (`.soft`). Symbole in Kacheln (`IconTile`) bekommen ihren Ton über `iconHue` (`packages/ui/src/hues.ts`), dasselbe Symbol also überall denselben. Ein neues Symbol, das nicht blau sein soll, gehört dort hinein.
 * **Stapel ohne gewählte Farbe** tragen einen zarten Ton, der fest aus ihrer Kennung folgt (`hueOf`, `icons/DeckTile.tsx`). Eine gewählte Farbe erscheint voll.
-* **Diagramme:** neue Karten grün (`hue-green`), Wiederholungen blau (`hue-blue`), in jedem Bereich gleich. Nie `--ka-primary` für eine Datenreihe.
+* **Diagramme:** neue Karten grün (`hue-green`), Wiederholungen blau (`hue-blue`), in jedem Bereich gleich. Nie `--ka-primary` für eine dieser Reihen. Das Lernjahr hat nur eine Reihe und folgt der Farbe des Bereichs.
 * Neue Farbpaare brauchen mindestens 4,5:1, `packages/ui/src/index.test.ts` prüft alle Töne und Bereiche.
 
 ## Dunkelmodus

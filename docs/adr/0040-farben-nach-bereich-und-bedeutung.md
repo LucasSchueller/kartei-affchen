@@ -8,7 +8,7 @@ Die ruhigere Gestaltung (ADR 0039) kam gut an, wirkte aber sehr blau. Lucas wün
 
 ## Entscheidung
 
-1. **Jeder Bereich der Tab-Leiste hat eine Farbe.** Stapel blau, Planung violett, Statistik türkis, Einstellungen orange. Hintergrund, Hauptknopf, Links und Fokusring wechseln mit, Text und Flächen bleiben gleich. Beim Lernen bleibt alles blau.
+1. **Jeder Bereich der Tab-Leiste hat eine Farbe.** Stapel blau, Planung violett, Statistik türkis, Einstellungen orange. Hintergrund, Hauptknopf, Links und Fokusring wechseln mit, Text und Flächen bleiben gleich. Die Lernansicht behält das Blau der Stapel, die Probeklausur gehört zur Planung.
 2. **Sieben Farbtöne für Symbole.** Dasselbe Symbol hat überall denselben Ton (`iconHue`).
 3. **Stapel ohne gewählte Farbe bekommen einen zarten Ton**, der fest aus ihrer Kennung folgt (`hueOf`). Eine gewählte Farbe bleibt kräftig. Gespeichert wird nichts.
 4. **Diagramme haben feste Bedeutungen**, unabhängig vom Bereich: neue Karten grün, Wiederholungen blau.
