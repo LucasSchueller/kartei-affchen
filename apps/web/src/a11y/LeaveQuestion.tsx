@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import { DiscardQuestion } from './DiscardQuestion';
 
@@ -21,8 +21,13 @@ export function LeaveQuestion({
     withResolver: true,
   });
   // Saving can finish while the question is open. Nothing is unsaved then, and without an answer
-  // the address would stay on the other page while this one is still shown.
-  useEffect(() => proceed, [proceed]);
+  // the address would stay on the other page while this one is still shown. Only when this
+  // disappears: swiping back again replaces `proceed`, and that is no answer.
+  const pending = useRef(proceed);
+  useEffect(() => {
+    pending.current = proceed;
+  }, [proceed]);
+  useEffect(() => () => pending.current?.(), []);
   if (status !== 'blocked') return children;
   return (
     <DiscardQuestion

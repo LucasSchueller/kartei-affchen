@@ -13,18 +13,22 @@ import { expect, it, vi } from 'vitest';
 import { initI18n } from '../i18n';
 import { EditSheet } from './EditSheet';
 
-/** Shows `sheet` on /quellen, with /start one step back in the history. */
+/** Shows `sheet` on /quellen, with /start and before it /anfang back in the history. */
 async function renderPage(sheet: ReactNode) {
   const i18n = await initI18n();
-  window.history.replaceState(null, '', '/start');
+  window.history.replaceState(null, '', '/anfang');
   const root = createRootRoute();
   const router = createRouter({
     history: createBrowserHistory(),
     routeTree: root.addChildren([
+      createRoute({ getParentRoute: () => root, path: '/anfang', component: () => 'Anfang' }),
       createRoute({ getParentRoute: () => root, path: '/start', component: () => 'Start' }),
       createRoute({ getParentRoute: () => root, path: '/quellen', component: () => sheet }),
     ]),
   });
+  await router.load();
+  // Not one of the app's own addresses, so not through the typed `navigate`.
+  router.history.push('/start');
   await router.load();
   await router.navigate({ to: '/quellen' });
   render(
@@ -110,6 +114,26 @@ it('asks before going back in the history, once, also over its own question', as
   await user.click(await screen.findByRole('button', { name: 'Verwerfen' }));
   expect(await screen.findByText('Start')).toBeVisible();
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it('keeps asking when someone swipes back again instead of answering', async () => {
+  const { user } = await open();
+  await user.type(screen.getByLabelText('Name'), 'Neu');
+  const backTwice = async () => {
+    window.history.back();
+    await screen.findByRole('alertdialog');
+    window.history.back();
+    await waitFor(() => expect(window.location.pathname).toBe('/anfang'));
+    // Lets the router react to the second step.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  };
+  await backTwice();
+  await user.click(screen.getByRole('button', { name: 'Weiter bearbeiten' }));
+  await waitFor(() => expect(window.location.pathname).toBe('/quellen'));
+  expect(screen.getByLabelText('Name')).toHaveValue('Neu');
+  await backTwice();
+  await user.click(screen.getByRole('button', { name: 'Verwerfen' }));
+  expect(await screen.findByText('Anfang')).toBeVisible();
 });
 
 it('goes back without an answer when saving finishes while it asks', async () => {
