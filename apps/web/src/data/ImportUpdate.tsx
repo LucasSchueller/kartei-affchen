@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Deck, Note } from '@kartei/core';
 import {
+  cardsWithContent,
   DEFAULT_UPDATE,
   KEEP_ALL,
   previewUpdate,
@@ -9,6 +10,7 @@ import {
   type UpdateChoices,
   type UpdatePreview,
 } from '@kartei/format';
+import { cardTypeRegistry } from '../card-types/registry';
 import { logger } from '../errors/logger';
 import type { ImportAnalysis } from '../import/protocol';
 import { useStore } from '../store/StoreProvider';
@@ -35,11 +37,12 @@ const gone = (before: Note): ComparedNote => ({ id: before.id, before });
 
 function notesOf(p: UpdatePreview, group: Group): ComparedNote[] {
   if (group === 'created') return p.created.map(added);
-  if (group === 'dropped') return p.dropped.map((d) => gone(d.note));
+  if (group === 'dropped') return p.dropped.map((d) => ({ ...gone(d.note), edited: d.edited }));
   return p[group].map((c) => ({
     id: c.local.id,
     before: c.local,
     after: c.file,
+    lost: c.comparison.lost,
     parts: [...c.comparison.conflicts, ...c.comparison.changed],
   }));
 }
@@ -84,6 +87,7 @@ export function ImportUpdate({
       },
       decks,
       store.importWriter,
+      cardsWithContent(cardTypeRegistry),
     ).then(
       (next) => {
         if (stale) return;
@@ -169,7 +173,6 @@ export function ImportUpdate({
             <label key={value} className="flex items-start gap-2">
               <input
                 type="radio"
-                className="mt-1.5 shrink-0"
                 name={`import-update-${group}`}
                 data-testid={`import-update-${group}-${value}`}
                 checked={choices[group] === value}
@@ -185,22 +188,36 @@ export function ImportUpdate({
   );
 }
 
+const sum = (counts: readonly number[]): number => counts.reduce((a, b) => a + b, 0);
+
+/** What to know before deciding: why it is a conflict, and which learning state or text would go. */
 function GroupHint({ group, preview }: { group: Group; preview: UpdatePreview }) {
   const { t } = useTranslation();
+  const hints: string[] = [];
   if (group === 'conflicts')
-    return (
-      <p className="text-sm text-muted">
-        {preview.conflicts.some((c) => c.comparison.unsure)
-          ? t('import.update.conflicts.unsure')
-          : t('import.update.conflicts.hint')}
-      </p>
+    hints.push(
+      preview.conflicts.some((c) => c.comparison.unsure)
+        ? t('import.update.conflicts.unsure')
+        : t('import.update.conflicts.hint'),
     );
-  const learned = preview.dropped.reduce((n, d) => n + d.learned, 0);
-  if (group === 'dropped' && learned !== 0)
-    return (
-      <p className="text-sm text-muted">{t('import.update.dropped.learned', { count: learned })}</p>
-    );
-  return null;
+  if (group === 'changed' || group === 'conflicts') {
+    const lost = sum(preview[group].map((c) => c.comparison.lost));
+    if (lost !== 0) hints.push(t('import.update.lost', { count: lost }));
+  }
+  if (group === 'dropped') {
+    const learned = sum(preview.dropped.map((d) => d.learned));
+    const edited = (how: 'yes' | 'maybe') => preview.dropped.filter((d) => d.edited === how).length;
+    if (learned !== 0) hints.push(t('import.update.dropped.learned', { count: learned }));
+    if (edited('yes') !== 0)
+      hints.push(t('import.update.dropped.edited', { count: edited('yes') }));
+    if (edited('maybe') !== 0)
+      hints.push(t('import.update.dropped.maybeEdited', { count: edited('maybe') }));
+  }
+  return hints.map((text) => (
+    <p key={text} className="text-sm text-muted">
+      {text}
+    </p>
+  ));
 }
 
 function Notes({ group, notes }: { group: Group; notes: readonly ComparedNote[] }) {

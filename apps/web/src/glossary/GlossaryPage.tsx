@@ -2,7 +2,6 @@ import { HeaderBack } from '../HeaderBack';
 import { useMemo, useState } from 'react';
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@kartei/ui';
 import type { GlossaryEntry } from '@kartei/core';
 import { ConfirmDialog } from '../browser/ConfirmDialog';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
@@ -12,6 +11,7 @@ import { useLive } from '../store/useLive';
 import { EntryForm } from './EntryForm';
 import { EMPTY_ENTRY_FORM, entryMatches, entryPatch, formFromEntry } from './form';
 import { learnEntriesAsCards, type LearnAsCardsResult } from './learnAsCards';
+import { PageTitle, QuietAction } from '../PageTitle';
 import { usePageTitle } from '../pageTitle';
 
 type Mode = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; entry: GlossaryEntry };
@@ -144,33 +144,23 @@ export function GlossaryPage() {
   return (
     <section className="flex flex-col gap-4">
       <HeaderBack to="/glossar" label={t('glossary.back')} />
-      <h2 className="text-2xl font-semibold">
-        {glossary.status === 'ready' ? glossary.value?.name : ''}
-      </h2>
+      <PageTitle title={glossary.status === 'ready' ? glossary.value?.name : ''}>
+        {all.length > 0 && (
+          <QuietAction
+            icon="stacks"
+            label={t('glossary.learn.open')}
+            disabled={learning}
+            onClick={() => setLearning(true)}
+          />
+        )}
+        <QuietAction
+          icon="plus"
+          size={24}
+          label={t('glossary.entries.create')}
+          onClick={() => setMode({ kind: 'create' })}
+        />
+      </PageTitle>
       <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
-      {mode.kind === 'idle' && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setMode({ kind: 'create' })}
-            className="ka-btn ka-btn--primary gap-2"
-          >
-            <Icon name="plus" size={18} />
-            {t('glossary.entries.create')}
-          </button>
-          {all.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setLearning(true)}
-              disabled={learning}
-              className="ka-btn ka-btn--secondary gap-2"
-            >
-              <Icon name="stacks" size={18} />
-              {t('glossary.learn.open')}
-            </button>
-          )}
-        </div>
-      )}
       {mode.kind === 'create' && (
         <EntryForm
           key="create"
@@ -186,6 +176,9 @@ export function GlossaryPage() {
         <EntryForm
           key={mode.entry.id}
           initial={formFromEntry(mode.entry)}
+          onDelete={() => {
+            setDeleting(mode.entry);
+          }}
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
             await store.glossaryEntries.update(mode.entry.id, entryPatch(value));
@@ -197,56 +190,44 @@ export function GlossaryPage() {
         <LearnPanel entries={chosen.length > 0 ? chosen : all} onClose={() => setLearning(false)} />
       )}
       {all.length > 0 && (
-        <label className="flex flex-col gap-1">
-          {t('glossary.entries.search')}
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="ka-input"
-          />
-        </label>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label={t('glossary.entries.search')}
+          placeholder={t('glossary.entries.search')}
+          className="ka-input"
+        />
       )}
       {entries.status === 'ready' && all.length === 0 && mode.kind === 'idle' && (
         <p>{t('glossary.entries.empty')}</p>
       )}
       {all.length > 0 && shown.length === 0 && <p>{t('glossary.entries.noMatch')}</p>}
       {shown.length > 0 && (
-        <ul className="flex flex-col gap-2" aria-label={t('glossary.entries.listLabel')}>
+        <ul className="ka-card ka-list" aria-label={t('glossary.entries.listLabel')}>
           {shown.map((e) => (
-            <li key={e.id} className="ka-card flex items-center gap-3 p-3">
-              <input
-                type="checkbox"
-                checked={selected.has(e.id)}
-                onChange={(ev) => toggle(e.id, ev.target.checked)}
-                aria-label={t('glossary.entries.select', { term: e.term })}
-                className="h-5 w-5"
-              />
+            <li key={e.id} className="ka-open-row ka-line px-4">
+              {/* Picking entries only matters while turning them into cards. */}
+              {learning && (
+                <input
+                  type="checkbox"
+                  checked={selected.has(e.id)}
+                  onChange={(ev) => toggle(e.id, ev.target.checked)}
+                  aria-label={t('glossary.entries.select', { term: e.term })}
+                  className="relative z-1"
+                />
+              )}
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium">
+                <button
+                  type="button"
+                  onClick={() => setMode({ kind: 'edit', entry: e })}
+                  aria-label={t('glossary.entries.edit', { term: e.term })}
+                  className="ka-open-row__link text-left font-medium"
+                >
                   {e.term}
-                  {e.latin && (
-                    <span className="font-normal text-secondary italic">{` · ${e.latin}`}</span>
-                  )}
-                </span>
+                </button>
                 {e.short && <span className="text-sm text-muted">{e.short}</span>}
               </span>
-              <button
-                type="button"
-                onClick={() => setMode({ kind: 'edit', entry: e })}
-                aria-label={t('glossary.entries.edit', { term: e.term })}
-                className="ka-btn ka-btn--secondary ka-btn--compact"
-              >
-                <Icon name="edit" size={18} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeleting(e)}
-                aria-label={t('glossary.entries.delete', { term: e.term })}
-                className="ka-btn ka-btn--secondary ka-btn--compact"
-              >
-                <Icon name="trash" size={18} />
-              </button>
             </li>
           ))}
         </ul>
@@ -259,6 +240,7 @@ export function GlossaryPage() {
           onCancel={() => setDeleting(null)}
           onConfirm={() => {
             setDeleting(null);
+            setMode({ kind: 'idle' });
             void remove(deleting);
           }}
         />

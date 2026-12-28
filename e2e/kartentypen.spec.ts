@@ -158,7 +158,7 @@ test('source: create it, cite it in a card and see the evidence after revealing'
   collectErrors(page, errors);
   await page.goto('/quellen');
   await page.getByRole('button', { name: 'Neue Quelle' }).click();
-  const form = page.getByRole('form', { name: 'Quelle' });
+  const form = page.getByRole('dialog', { name: 'Neue Quelle' });
   await form.getByLabel('Kürzel').fill('LB');
   await form.getByLabel('Titel').fill('Lehrbuch Anatomie');
   await form.getByLabel('Auflage').fill('3');

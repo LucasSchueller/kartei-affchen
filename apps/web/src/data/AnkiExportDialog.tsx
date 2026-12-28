@@ -120,7 +120,7 @@ export function AnkiExportDialog({
       aria-modal="true"
       aria-labelledby="anki-export-title"
       data-testid="anki-export-dialog"
-      className="ka-dialog max-w-none"
+      className="ka-dialog ka-sheet"
     >
       <h2 id="anki-export-title" className="text-lg font-semibold">
         {t('ankiExport.title')}

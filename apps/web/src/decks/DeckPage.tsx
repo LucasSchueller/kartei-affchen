@@ -238,7 +238,7 @@ export function DeckPage() {
       {data && !data.deck && <p>{t('deck.notFound')}</p>}
       {data?.deck && (
         <>
-          <div className="flex items-start gap-4">
+          <div className="flex items-center gap-4">
             <button
               type="button"
               aria-label={t('deck.editNamed', { name: data.deck.name })}
@@ -267,19 +267,19 @@ export function DeckPage() {
                   {t('note.cardCount', { count: count.total })}
                 </p>
               )}
-              {count && count.total !== 0 && !data.archived && (
+              {count && count.total !== 0 && count.session !== count.total && !data.archived && (
                 <DeckToday deckId={deckId} count={count} />
               )}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center gap-1">
             {canStudy && (
               <Link
                 to="/study/$deckId"
                 params={{ deckId }}
                 data-shortcut="l"
                 aria-keyshortcuts="L"
-                className="ka-btn ka-btn--primary"
+                className="ka-btn ka-btn--primary mr-2 flex-1 sm:flex-none sm:px-10"
               >
                 <Icon name="play" size={16} />
                 {t('study.start')}
@@ -290,20 +290,21 @@ export function DeckPage() {
               params={{ deckId }}
               data-shortcut="n"
               aria-keyshortcuts="N"
-              className={`ka-btn ${items.length > 0 ? 'ka-btn--secondary' : 'ka-btn--primary'}`}
+              aria-label={t('note.new')}
+              title={t('note.new')}
+              className={`ka-btn ${items.length > 0 ? 'ka-btn--quiet ka-btn--icon' : 'ka-btn--primary'}`}
             >
-              <Icon name="plus" size={16} />
-              {t('note.new')}
+              <Icon name="plus" />
+              {items.length === 0 && t('note.new')}
             </Link>
             <button
               type="button"
               aria-label={t('deck.share')}
-              className="ka-btn ka-btn--secondary px-3 sm:px-5"
+              title={t('deck.share')}
+              className="ka-btn ka-btn--quiet ka-btn--icon"
               onClick={() => setSharing(true)}
             >
-              <Icon name="share" size={16} />
-              {/* Icon only on phones, so all three actions fit in one row. */}
-              <span className="hidden sm:inline">{t('deck.share')}</span>
+              <Icon name="share" size={20} />
             </button>
           </div>
           {marked > 0 && (
@@ -342,7 +343,7 @@ export function DeckPage() {
                 title={t(sorting ? 'note.sortDone' : 'note.sort')}
                 disabled={items.length === 1}
                 onClick={() => setSorting((v) => !v)}
-                className={`ka-btn ka-btn--icon ${sorting ? 'ka-btn--primary' : 'ka-btn--glass'}`}
+                className={`ka-btn ka-btn--icon ${sorting ? 'ka-btn--primary' : 'ka-btn--quiet'}`}
               >
                 <Icon name={sorting ? 'check' : 'sort'} />
               </button>
@@ -359,7 +360,6 @@ export function DeckPage() {
                     type="checkbox"
                     checked={withChildren}
                     onChange={(e) => setWithChildren(e.target.checked)}
-                    className="size-5 accent-[var(--ka-primary)]"
                   />
                   {t('note.withChildren')}
                 </label>
@@ -395,20 +395,18 @@ export function DeckPage() {
             </>
           )}
           {editing && (
-            <ModalScrim onClose={() => setEditing(false)}>
-              <DeckEditor
-                mode="edit"
-                initial={{
-                  name: data.deck.name,
-                  color: data.deck.color,
-                  icon: data.deck.icon,
-                }}
-                busy={edit.busy}
-                notice={<ActionErrorNotice error={edit.error} lead={t('deck.error')} />}
-                onSubmit={(value) => void saveDeck(value)}
-                onCancel={() => setEditing(false)}
-              />
-            </ModalScrim>
+            <DeckEditor
+              mode="edit"
+              initial={{
+                name: data.deck.name,
+                color: data.deck.color,
+                icon: data.deck.icon,
+              }}
+              busy={edit.busy}
+              notice={<ActionErrorNotice error={edit.error} lead={t('deck.error')} />}
+              onSubmit={(value) => void saveDeck(value)}
+              onCancel={() => setEditing(false)}
+            />
           )}
           {sharing && (
             <ModalScrim onClose={() => setSharing(false)}>

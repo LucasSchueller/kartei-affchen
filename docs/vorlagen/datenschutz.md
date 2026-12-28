@@ -19,7 +19,7 @@ E-Mail: [KONTAKT-EMAIL]
 
 ## 2. Überblick
 
-Kartei-Äffchen ist eine Karteikarten-App. Sie läuft im Browser, kann offline genutzt werden und wird auf einem Server des Betreibers gehostet. Ein Konto ist für das Lernen nicht nötig. Ein Konto dient der Anmeldung am Server. [ERGÄNZEN: Stand des Sync, sobald er ausgeliefert ist.]
+Kartei-Äffchen ist eine Karteikarten-App. Sie läuft im Browser, kann offline genutzt werden und wird auf einem Server des Betreibers gehostet. Ein Konto ist für das Lernen nicht nötig, dann bleiben die Lerndaten auf dem Gerät. Mit einem Konto gleicht die App die Lerndaten über den Server zwischen Ihren Geräten ab.
 
 Wir verarbeiten personenbezogene Daten nur, soweit es für den Betrieb des Kontos, die Sicherheit und die Funktionen der App nötig ist.
 
@@ -33,18 +33,26 @@ Wir verarbeiten personenbezogene Daten nur, soweit es für den Betrieb des Konto
 | Schutz vor Passwort-Raten | Zähler pro IP-Adresse und pro Konto, jeweils nur als Prüfwert (HMAC) gespeichert, Zeitpunkt der Sperre | [PRÜFEN: Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an der Sicherheit] | Zähler 1 Tag, Sperrzeilen 24 Stunden ohne Fehlversuch |
 | Sicherheit und Fehlersuche (Server-Protokolle) | Meldungen zu Anmeldeversuchen mit gekürzten Prüfwerten, keine Klartext-Adressen, Passwörter, Tokens oder IP-Adressen | [PRÜFEN: Art. 6 Abs. 1 lit. f DSGVO] | [ANGABE: Aufbewahrung der Server-Protokolle] |
 | Konto löschen | Löschvermerk mit Konto-Kennung und Zeitpunkt, bis alle Daten des Kontos entfernt sind | [PRÜFEN: Rechtsgrundlage] | Vermerk wird nach Entfernen der Medien gelöscht |
-| Medien (Bilder, Audio) des Kontos | Dateien, die einem Konto zugeordnet sind | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zur Löschung durch den Nutzer oder das Konto |
-| Verbindung mit Claude (nur wenn Sie sie selbst einrichten) | Erteilte Rechte, Zeitpunkt der Verbindung und letzten Nutzung, Tokens nur als Prüfwert, von Claude vorgeschlagene Karten | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zum Trennen, spätestens 60 Tage nach der letzten Nutzung. Entschiedene Vorschläge 30 Tage |
+| Passkey (nur wenn Sie ihn einrichten) | Name, öffentlicher Schlüssel, technische Angaben zur Art des Passkeys, nie Fingerabdruck oder Gesichtsdaten | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zum Entfernen oder bis zur Löschung des Kontos |
+| Lerninhalte abgleichen (nur angemeldet) | Stapel, Karten mit Schlagworten, Quellen, eigenen Anmerkungen, Notizen zu markierten Karten und Verknüpfungen, Glossar, Prüfungstermine, Tagesplan, Lerneinstellungen | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zur Löschung durch den Nutzer oder das Konto. Gelöschtes wird nach etwa 90 Tagen endgültig entfernt, danach bleiben Kennung und Löschzeitpunkt bis zur Löschung des Kontos |
+| Lernfortschritt abgleichen (nur angemeldet) | Je Antwort Karte, Zeitpunkt, Bewertung, Dauer, Lernart, Lernstand, Gerätekennung, je nach Kartentyp Auswahl und falsche Teile. Keine frei eingetippten Antworten | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zur Löschung des Kontos, auch wenn einzelne Karten gelöscht werden |
+| Medien (Bilder, Audio) abgleichen (nur angemeldet) | Dateien der Karten, Dateiname, technische Angaben | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Etwa ein bis zwei Monate, nachdem sie in keiner Karte mehr vorkommen, sonst bis zur Löschung des Kontos |
+| Abgleich zwischen Geräten | Zufällige Kennung je Gerät, Stand und Zeitpunkt des letzten Abgleichs, Zeitpunkte von Änderungen | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zur Löschung des Kontos |
+| Verbindung mit Claude (nur wenn Sie sie selbst einrichten) | Erteilte Rechte, Zeitpunkt der Verbindung und letzten Nutzung, Tokens nur als Prüfwert, von Claude vorgeschlagene Karten | [PRÜFEN: Art. 6 Abs. 1 lit. b DSGVO] | Bis zum Trennen, sonst etwa 60 Tage nach der letzten Nutzung. Entschiedene Vorschläge etwa 30 Tage, offene bis zur Entscheidung oder Löschung des Kontos |
 
-[ERGÄNZEN: Lernfortschritt, Karten und Medien auf dem Server, sobald der Sync ausgeliefert ist. Zweck, Rechtsgrundlage und Speicherdauer eintragen.]
+## 4. Speicherung auf dem Gerät und Abgleich
 
-## 4. Lokale Speicherung auf dem Gerät
+Lernkarten, Lernfortschritt, Medien und Einstellungen liegen im Browser des Geräts, damit Sie auch offline lernen können.
 
-Lernkarten, Lernfortschritt und Einstellungen liegen im Browser des Geräts (IndexedDB). Sie werden nicht an den Server übertragen, solange keine Synchronisation aktiv ist. [ERGÄNZEN: Ob und wann Synchronisation aktiv ist.]
+**Ohne Anmeldung** bleiben diese Daten auf dem Gerät und werden nicht an den Server übertragen.
 
-Die Anwendung speichert außerdem im Browser (localStorage) eine Anzeige-Kopie des Anmeldestatus: Kontokennung, E-Mail-Adresse, Name, Adminstatus und Prüfzeitpunkt. Diese Kopie dient nur der Anzeige, über Rechte entscheidet der Server. [PRÜFEN: Ob die Kopie beim Abmelden entfernt wird.]
+**Mit Anmeldung** gleicht die App die in Abschnitt 3 genannten Lerndaten automatisch mit dem Server und Ihren anderen angemeldeten Geräten ab. Beim ersten Abgleich werden auch Daten übernommen, die vor der Anmeldung auf dem Gerät entstanden sind. Nach dem Abmelden wird nichts mehr abgeglichen. Bereits übertragene Daten bleiben im Konto.
 
-Lokale Daten bleiben beim Abmelden und beim Löschen des Kontos auf dem Gerät, bis der Nutzer sie im Dialog ausdrücklich mitlöscht oder den Browser-Speicher entfernt.
+Nur auf dem Gerät bleiben angefangene Lernrunden, Anzeige-Einstellungen wie das Farbschema und ein technisches Fehlerprotokoll. Das Fehlerprotokoll wird nicht automatisch verschickt.
+
+Zur Anzeige des Anmeldestatus speichert die App außerdem Kontokennung, E-Mail-Adresse, Name, Adminstatus und den Zeitpunkt der letzten Prüfung im Browser. Diese Kopie wird beim Abmelden entfernt.
+
+Lerndaten auf dem Gerät bleiben beim Abmelden und beim Löschen des Kontos dort, bis Sie sie im Dialog zum Löschen des Kontos mitlöschen oder den Browser-Speicher leeren.
 
 ## 5. Cookies
 
@@ -56,7 +64,11 @@ Die App setzt nur ein technisch notwendiges Sitzungs-Cookie. Es enthält das Sit
 * **Mailversand:** Ist der Mailversand eingerichtet, gehen Einladungen, Passwort-Links und Hinweise über einen SMTP-Dienst an [SMTP-ANBIETER] und dort an die E-Mail-Adresse des Kontos. Ohne Mailversand werden keine Mails verschickt, der Administrator gibt Links direkt weiter. [PRÜFEN: Auftragsverarbeitung und Drittlandtransfer.]
 * **Eigene Schriften und Skripte:** Die Oberfläche lädt Schriften, Skripte und Bilder nur vom eigenen Server. Es gibt keine Anbindung an fremde Dienste wie Analyse- oder Werbenetzwerke.
 
-* **Claude (Anthropic):** Nur wenn Sie Ihr Konto selbst mit Claude verbinden, ruft Claude auf Ihre Anfrage hin Texte und Schlagworte Ihrer Karten, Stapelnamen und Ihren Lernstand ab. Diese Daten gehen an Anthropic und werden dort in Ihrem Claude-Konto nach den Bedingungen von Anthropic verarbeitet. Name, E-Mail-Adresse, eigene Anmerkungen und Bilder übermitteln wir nicht. Sie können die Verbindung jederzeit in den Einstellungen trennen. [PRÜFEN: Drittlandtransfer USA, Rechtsgrundlage, Rolle von Anthropic.]
+* **Claude (Anthropic):** Nur wenn Sie Ihr Konto selbst mit Claude verbinden, ruft Claude auf Ihre Anfrage hin Texte Ihrer Karten samt Schlagworten, Bildbeschreibungen und Beschriftungen, Stapelnamen, Ihren Lernstand sowie Titel und Status der von Claude vorgeschlagenen Karten ab. Diese Daten gehen an Anthropic, können auch in den USA verarbeitet werden und unterliegen dort den Bedingungen, die für Ihr Claude-Konto gelten. Ihren Namen, Ihre E-Mail-Adresse, eigene Anmerkungen und Bilddateien übermitteln wir nicht. Sie können die Verbindung jederzeit in den Einstellungen unter „Claude“ trennen. Bereits übermittelte Daten bleiben davon unberührt. [PRÜFEN: Drittlandtransfer USA, Rechtsgrundlage, Rolle von Anthropic.]
+
+[Nur wenn die Google-Anmeldung eingerichtet ist, sonst streichen:]
+
+* **Google:** Nur wenn Sie sich mit Google anmelden oder Google verknüpfen, leitet die App Sie zu Google weiter. Google erfährt dabei, dass Sie sich bei Kartei-Äffchen anmelden, und verarbeitet Ihre Daten nach den eigenen Bedingungen, auch in den USA. Wir erhalten von Google Ihre Google-Kennung, E-Mail-Adresse, Ihren Namen und Ihr Profilbild. Davon speichern wir Kennung, E-Mail-Adresse und Namen, nicht aber das Profilbild oder Zugangsschlüssel zu Ihrem Google-Konto. Ihre Lerndaten gehen nicht an Google. Sie können die Verknüpfung in den Einstellungen trennen.
 
 Es gibt keine weiteren Empfänger. Eine Übermittlung an Dritte findet nur statt, wenn es für den Betrieb nötig ist.
 

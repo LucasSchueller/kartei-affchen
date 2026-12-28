@@ -64,10 +64,14 @@ test('a glossary entry is only deleted after a question', async ({ page }) => {
   await page.getByLabel('Begriff', { exact: true }).fill('Angina');
   await page.getByRole('button', { name: 'Speichern' }).click();
 
-  const remove = page.getByRole('button', { name: 'Eintrag Angina löschen' });
+  await page.getByRole('button', { name: 'Eintrag Angina bearbeiten' }).click();
+  await page.getByLabel('Kurzerklärung').fill('Enge');
+  const remove = page.getByRole('button', { name: 'Eintrag löschen' });
   await remove.click();
   await page.keyboard.press('Escape');
   await expect(remove).toBeFocused();
+  // Not deleting keeps what was typed in the sheet.
+  await expect(page.getByLabel('Kurzerklärung')).toHaveValue('Enge');
   await remove.click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen' }).click();
   await expect(page.getByText('In diesem Glossar gibt es noch keine Einträge.')).toBeVisible();

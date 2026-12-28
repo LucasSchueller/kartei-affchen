@@ -6,6 +6,7 @@ import { Icon } from '@kartei/ui';
 import type { CardTypeView, EditorProps } from '../types';
 import { CardText } from '../writing/CardText';
 import { EditorOptions } from '../writing/EditorOptions';
+import { writeText } from '../writing/writeText';
 import { ClozeAllReview, isAllCard } from './ClozeAllReview';
 
 const MODES = ['perCloze', 'single'] as const;
@@ -20,11 +21,7 @@ function ClozeEditor({ fields, onChange, issues }: EditorProps<ClozeFields>) {
     const start = el?.selectionStart ?? fields.text.length;
     const end = el?.selectionEnd ?? start;
     const next = insertCloze(fields.text, start, end, { same });
-    onChange({ ...fields, text: next.text });
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(next.selStart, next.selEnd);
-    });
+    writeText(el, () => onChange({ ...fields, text: next.text }), next);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>, area: HTMLTextAreaElement): void => {

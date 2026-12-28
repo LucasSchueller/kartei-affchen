@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
-import { Link, useBlocker, useSearch } from '@tanstack/react-router';
+import { useBlocker, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { newId } from '@kartei/core';
 import { dayOptionsOf, loadStudyContext, type StudyContext } from '@kartei/session';
+import { HeaderBack } from '../HeaderBack';
+import { PageTitle } from '../PageTitle';
 import { useReportStudyRunning } from '../offline/studyGate';
 import { useLive } from '../store/useLive';
 import { ErrorPanel } from '../errors/ErrorPanel';
@@ -49,12 +51,8 @@ export function MockExamPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col">
-        <Link to="/pruefungen" className="ka-link text-sm">
-          {t('mockExam.toExams')}
-        </Link>
-        <h2 className="text-2xl font-semibold">{t('mockExam.title')}</h2>
-      </div>
+      <HeaderBack to="/pruefungen" label={t('mockExam.toExams')} />
+      <PageTitle title={t('mockExam.title')} />
       {state.phase === 'setup' && live.status === 'loading' && (
         <p role="status">{t('store.loading')}</p>
       )}

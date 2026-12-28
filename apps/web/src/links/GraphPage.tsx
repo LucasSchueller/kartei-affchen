@@ -1,3 +1,4 @@
+import { PageTitle } from '../PageTitle';
 import { HeaderBack } from '../HeaderBack';
 import { useMemo, useState } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
@@ -44,7 +45,7 @@ export function GraphPage() {
   return (
     <section className="flex flex-col gap-4">
       <HeaderBack to="/decks" label={t('common.back')} />
-      <h2 className="text-2xl font-semibold">{t('links.graph.title')}</h2>
+      <PageTitle title={t('links.graph.title')} />
       <p className="text-secondary">
         {notiz ? t('links.graph.focusIntro') : t('links.graph.intro')}
       </p>
@@ -87,9 +88,9 @@ export function GraphPage() {
             onOpen={setPreview}
           />
           <h3 className="text-lg font-semibold">{t('links.graph.list')}</h3>
-          <ul className="flex flex-col gap-2" aria-label={t('links.graph.list')}>
+          <ul className="ka-card ka-list" aria-label={t('links.graph.list')}>
             {rows.map(({ edge, from, to, kind }) => (
-              <li key={edge.id} className="ka-card flex flex-col items-start p-3">
+              <li key={edge.id} className="flex flex-col items-start px-4 py-3">
                 <Node node={from} onOpen={setPreview} />
                 <span className="text-sm text-muted">{kind}</span>
                 <Node node={to} onOpen={setPreview} />

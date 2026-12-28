@@ -32,7 +32,7 @@ In `packages/ui/src/components/`, Stile in `components.css`: Button (primary, se
 
 Die schwebende Tab-Leiste (`TabBar`) sitzt in der App-Shell (`apps/web/src/router.tsx`, Wurzelroute) mit den Zielen Stapel und Einstellungen. Sie ist ein `nav` mit Beschriftung, der aktive Eintrag trägt `aria-current="page"`. In der Lernansicht (Fokusmodus) ist sie ausgeblendet; dort liegen Aufdecken, Bewertung und Rückgängig in einer unten festen Leiste (`.ka-dock`, berücksichtigt `env(safe-area-inset-bottom)`).
 
-Einstellungen: siehe Abschnitt „Einstellungen“. Die Stapelseite zeigt oben eine Begrüßung mit Äffchen und die Zahl der heute fälligen Karten. Stapelzeilen sind kompakt (Farbfläche, Name, „x fällig · y neu“, Lernen). Im Bearbeitungsmodus („Bearbeiten“ im Kopf) hat jede Zeile nur den Ziehgriff und „…“. Dahinter klappt `DeckOptions` in der Karte auf, mit Symbol und Text je Zeile: Name, Farbe und Symbol, Lerneinstellungen, Unterstapel, Verschieben, Archivieren und zuletzt Löschen. Es ist immer nur ein Stapel aufgeklappt.
+Einstellungen: siehe Abschnitt „Einstellungen“. Die Stapelseite zeigt oben eine Begrüßung mit Äffchen und die Zahl der heute fälligen Karten. Alle Stapel liegen auf einer Fläche, Unterstapel sind eingerückt. Eine Zeile zeigt Symbol, Name, was offen ist („3 fällig · 2 neu“, sonst „Nichts offen“ oder „Noch leer“) und Lernen. Im Bearbeitungsmodus (Stift neben „Stapel“) hat jede Zeile nur den Ziehgriff und „…“. Dahinter klappt `DeckOptions` in der Karte auf, mit Symbol und Text je Zeile: Name, Farbe und Symbol, Lerneinstellungen, Unterstapel, Verschieben, Archivieren und zuletzt Löschen. Es ist immer nur ein Stapel aufgeklappt.
 
 Stapel mit Unterstapeln haben in beiden Modi einen Pfeil, der die Unterstapel ein- und ausklappt. Anfangs ist alles ausgeklappt. Die Wahl liegt nur lokal (`localStorage`, `kartei.collapsedDecks`, Logik in `apps/web/src/decks/collapsed.ts`). Die Zahlen eines Stapels enthalten seine Unterstapel immer, auch eingeklappt. Wer einen Stapel in einen eingeklappten verschiebt dort einen Unterstapel anlegt oder aus dem Archiv holt, klappt ihn damit aus.
 
@@ -85,7 +85,8 @@ Alle Animationen stehen in `packages/ui/src/components.css` und nutzen die Zeite
 * Die App darf verspielt sein (Lucas, 27.12.2026), bleibt aber schnell: Jede Animation läuft höchstens wenige Male, endet von selbst und blockiert keine Eingabe. Bedienung und Kartenwechsel dauern höchstens 360 ms, Wege wie der des Äffchens 560 ms. Länger dürfen nur Belohnungen sein (Jubel, Level, Konfetti).
 * **Seitenwechsel** nutzen die View Transitions API über den Router (`theme/transitions.ts`). Tabs gleiten in ihrer Reihenfolge zur Seite, tiefere Seiten kommen von rechts, zurück geht es nach links, die Lernansicht öffnet und schließt sich wie eine Karte. Tab-Leiste und Kopf bleiben stehen, die Markierung wandert zum neuen Tab. Browser ohne die API wechseln ohne Animation. Eine neue Seite gehört in `AREAS`, sonst kommt sie immer von rechts.
 * **Kartenwechsel:** Eine gewusste Karte fliegt mit Banane davon, eine nicht gewusste rutscht zurück unter den Stapel, „Rückgängig“ holt die Karte von links zurück (`study/CardExit.tsx`). Die wegfliegende Karte zeigt nie Kartentext.
-* Antwort steigt auf (`ka-reveal`), richtige Auswahl und aufgedeckte Lücke federn kurz.
+* **Aufdecken:** Ein Tipp auf die Karte deckt sie auf, sie dreht sich dabei um (`ka-card-flip`, 360 ms) und die Antwort erscheint erst auf der zweiten Hälfte der Drehung. Das gilt für Karten ohne eigene Felder (Basis, Lückentext, Erklären, Tabelle mit einer gefragten Zeile), geregelt in `study/useCardTap.ts` und über `tapReveals` im Kartentyp. Wo man auswählt, schreibt oder einzeln aufdeckt, bleibt die Karte stehen, sonst verrät ein Tipp daneben die Lösung. Links, Begriffe, offene Fenster und markierter Text behalten ihren Tipp.
+* Antwort steigt auf (`ka-reveal`), das Häkchen daran springt auf, richtige Auswahl und aufgedeckte Lücke federn kurz.
 * Listen bauen sich gestaffelt auf (`ka-list-in` mit `--ka-i`), Balken wachsen (`ka-bar-in`), Zahlen zählen hoch (`rewards/CountUp.tsx`, Vorleser bekommen sofort den Endwert).
 * Ab drei gewussten Karten in Folge steht die Serie neben dem Fortschritt (`apps/web/src/study/streak.ts`). Sie lebt nur in der laufenden Sitzung und wird nicht gespeichert. Ein Fehler beendet sie ohne Kommentar, „Rückgängig“ nimmt den letzten Schritt zurück.
 * Konfetti gibt es nur, wenn wirklich gelernt wurde. War nichts fällig, heißt es „Alles erledigt“ mit dem Angebot, den ganzen Stapel zu üben.
@@ -141,21 +142,42 @@ Die Liste zeigt jeden registrierten Kartentyp, die Unterseite (`/einstellungen/k
 
 ## Kartenliste eines Stapels
 
-* Die ganze Zeile öffnet die Ansicht der Karte (`ka-open-row`), nichts wird beim Darüberfahren unterstrichen. Rechts stehen Lernen und „…“, dahinter klappen Bearbeiten, Verschieben und Löschen auf (`decks/NoteOptions.tsx`).
-* Über dem Titel steht der Kartentyp mit eigenem Symbol und Namen (`card-types/CardTypeLabel.tsx`), genauso in „Alle Karten“, in der Ansicht und in der Vorschau. Der Titel ist die eigentliche Frage. Wiederholte Überschriften werden übersprungen (ADR 0031).
-* Unter dem Stapelnamen steht die Gesamtzahl, in `decks/DeckToday.tsx`, was heute dran ist und was wegen des Tageslimits wartet. Eine Zahl ohne diesen Zusammenhang zeigen wir nicht.
+* Die ganze Zeile öffnet die Ansicht der Karte (`ka-open-row`), nichts wird beim Darüberfahren unterstrichen. Rechts steht nur „…“, dahinter klappen Tags, Lernen, Bearbeiten, Verschieben und Löschen auf (`decks/NoteOptions.tsx`).
+* Vor dem Titel steht der Kartentyp nur als Symbol (`CardTypeLabel` mit `iconOnly`, der Name wird vorgelesen und beim Darüberfahren gezeigt), genauso in „Alle Karten“. In der Ansicht und in der Vorschau steht der Name dabei. Der Titel ist die eigentliche Frage. Wiederholte Überschriften werden übersprungen (ADR 0031).
+* Unter dem Stapelnamen steht die Gesamtzahl, in `decks/DeckToday.tsx`, was heute dran ist und was wegen des Tageslimits wartet. Bringt „Lernen“ ohnehin alle Karten des Stapels, entfällt diese Zeile.
 * Die Ansicht (`study/CardViewPage.tsx`) sagt immer, dass sich der Lernstand nicht ändert. Leertaste deckt auf und blättert weiter, die Pfeiltasten blättern.
 
 ## Formulare und Aktionslisten
 
 * Zuerst die Angaben, die jeder braucht. Seltenes kommt in eine `Disclosure` (`settings/Disclosure.tsx`), deren Zeile zeigt, was gerade gilt. Ein Fehler darin klappt sie auf (`openFor`). Beispiele sind Prüfung und Quelle.
-* Abbrechen und Speichern stehen unten rechts, Speichern zuletzt.
+* Angelegt und bearbeitet wird immer im selben Blatt, siehe „Bearbeiten im Blatt“.
 * Mehr als zwei Aktionen zu einer Sache sind keine Reihe von Symbolknöpfen, sondern eine Liste mit Symbol und Text (`ka-action`, in Menüs `ka-menu__item`). Häufiges oben, Löschen unten in Rot.
+* Kontrollkästchen und Auswahlpunkte sehen überall gleich aus, ohne Klasse (`components.css`, Regel für `input[type=checkbox]` und `input[type=radio]`): 22 px, abgerundet, gewählt in Primärfarbe mit Häkchen oder Punkt. Es bleiben echte Felder. Ja/Nein-Einstellungen sind weiter Schalter (`ka-switch`).
 * Farben wählt man aus Kreisen (`ka-swatch`), eine eigene Farbe über den Farbwähler des Geräts. Hex-Werte tippt niemand.
+
+## Listen
+
+Eine Liste ist eine einzige Fläche mit dünnen Linien (`ka-card ka-list`), nie eine Reihe einzelner Kästen.
+
+* Eine Zeile (`ka-line`, bei Einstellungen `ka-row`) zeigt einen Titel und höchstens eine kurze Angabe darunter. Alles Weitere steht dort, wohin der Tipp führt.
+* Ein Tipp auf die Zeile öffnet oder bearbeitet (`ka-open-row`). Führt er zum Inhalt (Glossar), steht rechts ein Stift zum Bearbeiten. Mehr als zwei Symbole rechts hat keine Zeile, Seltenes liegt hinter „…“ oder im Blatt.
+* Aktionen in Zeilen und neben Überschriften sind leise Symbole ohne Rahmen (`QuietAction` in `PageTitle.tsx`, Stil `ka-btn--quiet`). Sie schrumpfen nie, der Text daneben bricht um.
+* Neues entsteht über das Plus neben dem Seitentitel (`PageTitle`), nicht über einen gefüllten Knopf.
+* Auswahlkästchen und Sammelaktionen erscheinen erst nach „Auswählen“. Filter liegen in einer `Disclosure`, die nennt, was gerade gilt.
+
+## Bearbeiten im Blatt
+
+`EditSheet` (`apps/web/src/a11y/EditSheet.tsx`) ist der einzige Rahmen, um etwas anzulegen oder zu bearbeiten (Stapel, Quelle, Prüfung, Glossar, Eintrag, Vorlage, Verknüpfungsart). Nur Karten haben ihren eigenen Editor mit derselben Kopfzeile.
+
+* Links Schließen, in der Mitte, was bearbeitet wird, rechts „Speichern“. Löschen steht ganz unten in Rot und fragt nach. Die Frage liegt über dem Blatt, beim Abbrechen bleibt das Eingetippte erhalten.
+* Auf dem Handy kommt das Blatt von unten, sonst liegt es in der Mitte.
+* Schließen und Escape fragen nach, sobald etwas geändert wurde (`DiscardQuestion`). Was keine Eingabe in ein Feld ist, etwa Farbe oder Symbol, meldet die Seite über `changed`.
+* Felder benutzen `ka-field` mit kleiner Beschriftung (`ka-field__name`). Fehler stehen im Blatt, nach dem Speichern rollt es dorthin. Etwas Neues beginnt im ersten Feld.
+* Nie ein Formular in die Liste oder unter sie klappen. Auch Import und Export öffnen über der Seite.
 
 ## Dialoge
 
-Modale Dialoge liegen in `ModalScrim` (`apps/web/src/a11y/ModalScrim.tsx`): abgedunkelter Hintergrund, Fokus bleibt im Dialog und kehrt danach zurück, Escape schließt. Ein Tipp daneben schließt nicht, damit nichts Eingetipptes verloren geht.
+Modale Dialoge liegen in `ModalScrim` (`apps/web/src/a11y/ModalScrim.tsx`): abgedunkelter Hintergrund, Fokus bleibt im Dialog und kehrt danach zurück, Escape schließt. Import, Export und Wiederherstellen schließt nur ihr eigener Knopf, damit kein laufender Vorgang verschwindet. Ein Tipp daneben schließt nicht, damit nichts Eingetipptes verloren geht.
 
 ## Karten-Editor
 
@@ -176,7 +198,8 @@ Lexend wird lokal aus dem npm-Paket `@fontsource-variable/lexend` eingebunden, n
 Regeln, damit keine Ansicht überladen wirkt:
 
 * Abstände nur aus dem 4/8-Raster. Zwischen Abschnitten mindestens 24 bis 32 px, seitlicher Rand auf dem Handy mindestens 24 px.
-* Pro Ansicht genau eine gefüllte Hauptaktion (Stapelseite: „Neuer Stapel“; Lernansicht: Aufdecken bzw. die Bewertung). Sekundäres ist gedämpft: Text-Knopf („Bearbeiten“), Glas-Icon-Knopf („Lernen“ in der Stapelzeile, Zurück, Auswahl).
+* Pro Ansicht höchstens eine gefüllte Hauptaktion (Stapel: „Lernen“; Lernansicht: Aufdecken bzw. die Bewertung; Blatt: „Speichern“). Alles andere ist ein leises Symbol oder steht hinter „…“. Listenseiten wie Startseite, Quellen oder Glossar kommen ohne gefüllten Knopf aus.
+* Was nichts sagt, steht nicht da. Ohne Zeitgrenze gibt es keine Zeile zum Tag, ohne Fälliges keine Null.
 * Keine doppelten Texte: Der App-Name steht einmal im Kopf; der Untertitel erscheint nur im leeren Startzustand.
 * Titel im Browser-Tab: „Seite | Kartei-Äffchen“, in der Regel mit der Überschrift der Seite, bei Stapel, Glossar und Lernvorlage mit deren Namen. Jede Seite setzt ihn mit `usePageTitle` (`apps/web/src/pageTitle.ts`), `SettingsShell` und `AccountShell` erledigen das für ihre Seiten. Eine neue Route braucht einen Eintrag in `pageTitle.test.tsx`.
 * Höchstens zwei Schriftgrößen-Ebenen pro Bereich, Sekundärtext in `text-secondary` bzw. `text-muted`.

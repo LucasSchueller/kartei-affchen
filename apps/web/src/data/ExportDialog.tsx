@@ -130,7 +130,7 @@ export function ExportDialog({
       aria-modal="true"
       aria-labelledby="export-title"
       data-testid="export-dialog"
-      className={fixedDeck ? 'ka-dialog' : 'ka-dialog max-w-none'}
+      className="ka-dialog ka-sheet"
     >
       <h2 id="export-title" className="text-lg font-semibold">
         {fixedDeck ? t('export.deckTitle', { name: fixedDeck.name }) : t('export.title')}

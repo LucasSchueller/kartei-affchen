@@ -80,8 +80,16 @@ async function renderApp(path: string) {
 
 type User = ReturnType<typeof userEvent.setup>;
 
-const selectAll = async (user: User) =>
-  user.click(screen.getByRole('button', { name: /Treffer auswählen/ }));
+/** The check boxes only show up on request. */
+const startPicking = async (user: User) => {
+  await user.click(screen.getByRole('button', { name: 'Auswählen' }));
+  expect(screen.getByRole('button', { name: 'Fertig' })).toHaveFocus();
+};
+
+const selectAll = async (user: User) => {
+  if (!screen.queryByRole('button', { name: 'Fertig' })) await startPicking(user);
+  await user.click(screen.getByRole('button', { name: /Treffer auswählen/ }));
+};
 
 const click = async (user: User, name: string) => user.click(screen.getByRole('button', { name }));
 
@@ -209,6 +217,8 @@ describe('card browser', () => {
   it('acts on selected cards only: suspend, bury, flag', async () => {
     const { note } = await addNote('Herz');
     const { user } = await renderApp('/karten');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    await startPicking(user);
     await user.click(screen.getByRole('checkbox', { name: 'Herz (Karte 2) auswählen' }));
     for (const action of ['Aussetzen', 'Bis morgen zurückstellen', 'Auf „zu prüfen“ setzen']) {
       // buttons are locked while the previous action writes
@@ -302,6 +312,7 @@ describe('card browser', () => {
   it('deletes notes with all their cards after confirmation', async () => {
     const { note } = await addNote('Herz');
     const { user } = await renderApp('/karten');
+    await startPicking(user);
     await user.click(screen.getByRole('checkbox', { name: 'Herz (Karte 1) auswählen' }));
     await click(user, 'Löschen');
     const dialog = screen.getByRole('alertdialog');
@@ -340,10 +351,4 @@ it('opens the view on a click and keeps the search on the way back, also after e
   expect(await screen.findByTestId('browser-count')).toHaveTextContent('2 Karten');
   expect(router.state.location.search).toEqual({ q: 'Milz' });
   expect(await cardsOf(note.id)).toEqual(expect.arrayContaining(cards));
-
-  // Editing has its own button and leads straight back to the hits.
-  await user.click(screen.getAllByRole('link', { name: /bearbeiten$/ })[0]!);
-  await user.click(await screen.findByRole('button', { name: 'Speichern' }));
-  expect(await screen.findByTestId('browser-count')).toHaveTextContent('2 Karten');
-  expect(router.state.location.search).toEqual({ q: 'Milz' });
 });

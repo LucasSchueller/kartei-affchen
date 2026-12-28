@@ -51,7 +51,7 @@ test('create an exam in 7 days, see the readiness and start the exam session (no
 
   // The exam session studies exactly the planned cards.
   await page.goto('/pruefungen');
-  await page.getByRole('link', { name: /Für diese Prüfung lernen \(3 Karten\)/ }).click();
+  await page.getByRole('link', { name: '3 Karten lernen' }).click();
   await expect(page.getByTestId('study-progress')).toHaveText('Karte 1 von 3');
   await page.getByRole('button', { name: 'Aufdecken' }).click();
   await expect(page.getByTestId('study-back')).toBeVisible();
@@ -74,8 +74,19 @@ test('set a day kind in the planning calendar and see today on the start page', 
   await page.reload();
   await expect(page.locator('button[data-date$="-15"]')).toContainText('Wenig Zeit');
 
+  // The study day changes at 4 o'clock.
+  const today = await page.evaluate(() => {
+    const d = new Date(Date.now() - 4 * 3600 * 1000);
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+      .map((n) => String(n).padStart(2, '0'))
+      .join('-');
+  });
+  await page.locator(`button[data-date="${today}"]`).click();
+  await page.getByRole('radio', { name: /Wenig Zeit/ }).click();
+  await expect(page.locator(`button[data-date="${today}"]`)).toContainText('Wenig Zeit');
   await page.goto('/decks');
   await expect(page.getByTestId('today-budget')).toContainText('Heute:');
+  await expect(page.getByTestId('today-budget')).toContainText('Wenig Zeit');
   expect(errors).toEqual([]);
 });
 

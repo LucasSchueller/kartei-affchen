@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@kartei/ui';
+import { QuietAction } from '../PageTitle';
 import { logger } from '../errors/logger';
 import { Field } from './AccountShell';
 import type { ApiResult, MethodsView, PasskeyView } from './api';
@@ -288,27 +290,25 @@ function PasskeyRow({
           )}
         </span>
       </span>
-      <span className="flex gap-2">
-        <button
-          type="button"
-          className="ka-btn ka-btn--secondary"
-          aria-label={t('account.settings.methods.passkeys.renameNamed', { name: passkey.name })}
+      <span className="flex flex-none">
+        <QuietAction
+          icon="edit"
+          label={t('account.settings.methods.passkeys.renameNamed', { name: passkey.name })}
           onClick={() => {
             setValue(passkey.name);
             setEditing(true);
           }}
-        >
-          {t('account.settings.methods.passkeys.rename')}
-        </button>
+        />
         <button
           type="button"
-          className="ka-btn ka-btn--secondary"
+          className="ka-btn ka-btn--quiet ka-btn--icon"
           aria-label={t('account.settings.methods.passkeys.removeNamed', { name: passkey.name })}
+          title={t('account.settings.methods.passkeys.remove')}
           aria-describedby={removable ? undefined : 'last-method-hint'}
           disabled={!removable}
           onClick={onRemove}
         >
-          {t('account.settings.methods.passkeys.remove')}
+          <Icon name="trash" size={20} />
         </button>
       </span>
     </li>

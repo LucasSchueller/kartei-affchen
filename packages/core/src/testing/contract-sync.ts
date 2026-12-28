@@ -360,6 +360,23 @@ export function describeSyncContract(
       expect(find(scan, 'decks', id)?.f.name?.h).toBe(h);
     });
 
+    it('a note that was too big goes out completely once it fits, before only what changed', async () => {
+      const d = await getStore().decks.create({ parentId: null, name: 'A' });
+      const fields = { Vorderseite: 'x'.repeat(1_100_000), Rückseite: 'r' };
+      const { id } = (await getStore().notes.create({ ...note(d.id), fields }, [])).note;
+      // version 0.4.0 forgot what the server refused
+      await sync().ack((await sync().pending(100)).marks);
+      await getStore().notes.update(id, { tags: ['neu'] }, []);
+      const partial = find(await sync().pending(100), 'notes', id)!;
+      expect(Object.keys(partial.f)).not.toContain('createdAt');
+      await sync().ack((await sync().pending(100)).marks);
+
+      await getStore().notes.update(id, { fields: { ...fields, Vorderseite: 'kurz' } }, []);
+      const all = find(await sync().scanAll(null, 100), 'notes', id)!;
+      expect(all.f).toHaveProperty('createdAt');
+      expect(find(await sync().pending(100), 'notes', id)).toEqual(all);
+    });
+
     it('repairStaleClocks leaves records stamped by the store alone', async () => {
       const d = await getStore().decks.create({ parentId: null, name: 'A' });
       await sync().ack((await sync().pending(100)).marks);

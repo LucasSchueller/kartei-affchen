@@ -17,12 +17,13 @@ test('search cards, act on the hits and keep the result after a reload', async (
   }
 
   await page.goto('/decks');
-  await page.getByRole('link', { name: 'Alle Karten' }).click();
+  await page.getByRole('link', { name: 'Karten suchen' }).click();
   await expect(page.getByTestId('browser-count')).toContainText('2 Karten');
 
   await page.getByLabel('Suchen').fill('koronarien');
   await expect(page).toHaveURL(/q=koronarien/);
   await expect(page.getByTestId('browser-count')).toContainText('1 Karte');
+  await page.getByRole('button', { name: 'Auswählen', exact: true }).click();
   await page.getByRole('button', { name: 'Den Treffer auswählen' }).click();
   await page.getByLabel('Tags (mit Komma trennen)').fill('Kardio::KHK');
   await page.getByRole('button', { name: 'Tag hinzufügen' }).click();
@@ -39,6 +40,7 @@ test('search cards, act on the hits and keep the result after a reload', async (
   await expect(page.getByTestId('card-view')).toContainText('Herzkranzgefäße');
   await page.getByRole('link', { name: 'Zurück zu allen Karten' }).first().click();
   await expect(page.getByTestId('browser-count')).toContainText('1 Karte');
+  await page.getByRole('button', { name: 'Auswählen', exact: true }).click();
   await page.getByRole('checkbox', { name: /Herzkranzgefäße/ }).click();
   await expect(page.getByRole('checkbox', { name: /Herzkranzgefäße/ })).toBeChecked();
 

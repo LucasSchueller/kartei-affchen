@@ -114,7 +114,7 @@ test('connector: connect, propose cards, accept them, disconnect', async ({ page
   await test.step('accept two of the three cards', async () => {
     await page.goto('/decks');
     await expect(page.getByTestId('proposals-hint')).toContainText(TITLE);
-    await page.getByRole('link', { name: 'Ansehen' }).click();
+    await page.getByTestId('proposals-hint').getByRole('link').click();
     await expect(page.getByText('Achtknoten')).toBeVisible();
     await page.getByRole('checkbox', { name: 'Notiz 3 übernehmen' }).uncheck();
     await page.getByRole('button', { name: '2 Notizen übernehmen' }).click();

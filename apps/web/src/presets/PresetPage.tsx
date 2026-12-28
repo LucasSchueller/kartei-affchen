@@ -1,6 +1,6 @@
 import { HeaderBack } from '../HeaderBack';
 import { useEffect, useState, type FormEvent } from 'react';
-import { useParams } from '@tanstack/react-router';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_SETTINGS, type PartialPresetSettings, type PresetSettings } from '@kartei/core';
 import { useStore } from '../store/StoreProvider';
@@ -9,6 +9,9 @@ import { useAction } from '../errors/useAction';
 import { useLive } from '../store/useLive';
 import { SettingField } from './SettingField';
 import { SettingGroups } from './SettingGroups';
+import { Icon } from '@kartei/ui';
+import { ConfirmDialog } from '../browser/ConfirmDialog';
+import { PageTitle } from '../PageTitle';
 import { usePageTitle } from '../pageTitle';
 
 /** All settings of one preset, grouped; valid values are saved immediately. */
@@ -18,6 +21,8 @@ export function PresetPage() {
   const { presetId } = useParams({ from: '/presets/$presetId' });
   const live = useLive((s) => s.presets.list(), [], { critical: true });
   const [name, setName] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
   const { error, run } = useAction('presets');
   const preset = live.status === 'ready' ? live.value.find((p) => p.id === presetId) : undefined;
   const storedName = preset?.name;
@@ -32,6 +37,16 @@ export function PresetPage() {
     const trimmed = name.trim();
     if (trimmed === '' || trimmed === storedName) return;
     void run(() => store.presets.update(presetId, { name: trimmed }));
+  }
+
+  async function remove() {
+    setDeleting(false);
+    const done = await run(async () => {
+      const { defaultPresetId } = await store.settings.getUser();
+      if (defaultPresetId === presetId) await store.settings.updateUser({ defaultPresetId: null });
+      await store.presets.softDelete(presetId);
+    });
+    if (done) await navigate({ to: '/presets', replace: true });
   }
 
   function commit(key: string, value: unknown) {
@@ -51,7 +66,7 @@ export function PresetPage() {
       {live.status === 'ready' && !preset && <p>{t('presets.notFound')}</p>}
       {preset && (
         <>
-          <h2 className="text-2xl font-semibold">{preset.name}</h2>
+          <PageTitle title={preset.name} />
           <ActionErrorNotice error={error} lead={t('presets.saveError')} />
           <form onSubmit={rename} className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-40 flex-1 flex-col gap-1">
@@ -89,6 +104,23 @@ export function PresetPage() {
               />
             )}
           />
+          <button
+            type="button"
+            onClick={() => setDeleting(true)}
+            className="ka-action ka-action--danger self-start"
+          >
+            <Icon name="trash" size={20} />
+            {t('presets.deleteThis')}
+          </button>
+          {deleting && (
+            <ConfirmDialog
+              title={t('presets.deleteTitle', { name: preset.name })}
+              body={t('presets.deleteBody')}
+              confirm={t('presets.deleteConfirm')}
+              onCancel={() => setDeleting(false)}
+              onConfirm={() => void remove()}
+            />
+          )}
         </>
       )}
     </section>

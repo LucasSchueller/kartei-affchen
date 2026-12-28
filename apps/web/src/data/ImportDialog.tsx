@@ -215,7 +215,7 @@ export function ImportDialog({
       aria-modal="true"
       aria-labelledby="import-title"
       data-testid="import-dialog"
-      className="ka-dialog max-w-none"
+      className="ka-dialog ka-sheet"
     >
       <h2 id="import-title" className="text-lg font-semibold">
         {title}

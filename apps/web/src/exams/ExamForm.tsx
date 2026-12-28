@@ -1,5 +1,6 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EditSheet } from '../a11y/EditSheet';
 import { Disclosure } from '../settings/Disclosure';
 import { RowText } from '../settings/rows';
 import { buildDeckTree, type Deck, type DeckTreeNode, type Exam } from '@kartei/core';
@@ -34,6 +35,8 @@ export interface ExamFormProps {
   busy?: boolean;
   onSubmit: (draft: ExamDraft) => void;
   onCancel: () => void;
+  /** Missing for a new exam. */
+  onDelete?: () => void;
 }
 
 /** Create or edit an exam. "Exam in 7 days" fills date and short-term mode (ADR 0019 section 6). */
@@ -45,9 +48,9 @@ export function ExamForm({
   busy = false,
   onSubmit,
   onCancel,
+  onDelete,
 }: ExamFormProps) {
   const { t } = useTranslation();
-  const id = useId();
   const [name, setName] = useState(initial?.name ?? '');
   const [date, setDate] = useState(initial?.date ?? '');
   const [deckIds, setDeckIds] = useState<string[]>(initial?.scope.deckIds ?? []);
@@ -78,20 +81,17 @@ export function ExamForm({
   }
 
   return (
-    <form
-      role="dialog"
-      aria-labelledby={`${id}-title`}
-      className="ka-dialog max-w-none"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
+    <EditSheet
+      title={initial ? t('exams.form.editTitle') : t('exams.form.newTitle')}
+      busy={busy}
+      changed={date !== (initial?.date ?? '')}
+      onClose={onCancel}
+      onSubmit={submit}
+      onDelete={onDelete}
+      deleteLabel={t('exams.form.delete')}
     >
-      <h3 id={`${id}-title`} className="text-lg font-semibold">
-        {initial ? t('exams.form.editTitle') : t('exams.form.newTitle')}
-      </h3>
-      <label className="flex flex-col gap-1">
-        <span>{t('exams.form.name')}</span>
+      <label className="ka-field">
+        <span className="ka-field__name">{t('exams.form.name')}</span>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -99,8 +99,8 @@ export function ExamForm({
           className="ka-input"
         />
       </label>
-      <label className="flex flex-col gap-1">
-        <span>{t('exams.form.date')}</span>
+      <label className="ka-field">
+        <span className="ka-field__name">{t('exams.form.date')}</span>
         <input
           type="date"
           value={date}
@@ -124,12 +124,12 @@ export function ExamForm({
         {t('exams.form.inSevenDays')}
       </button>
       <fieldset className="flex flex-col gap-1">
-        <legend className="font-medium">{t('exams.form.decks')}</legend>
+        <legend className="ka-field__name mb-1">{t('exams.form.decks')}</legend>
         {flatten(buildDeckTree(decks)).map(({ deck, depth }) => (
           <label
             key={deck.id}
-            className="flex items-center gap-2"
-            style={{ paddingLeft: depth * 16 }}
+            className="flex min-h-10 cursor-pointer items-center gap-3"
+            style={{ paddingLeft: depth * 24 }}
           >
             <input
               type="checkbox"
@@ -145,7 +145,7 @@ export function ExamForm({
         ))}
         <p className="text-sm text-muted">{t('exams.form.decksHint')}</p>
       </fieldset>
-      <div className="rounded-[var(--ka-radius-m)] border border-line-subtle">
+      <div className="ka-list ka-sheet__rows">
         <Disclosure
           icon="sliders"
           title={t('exams.form.more')}
@@ -166,12 +166,12 @@ export function ExamForm({
                 className="ka-switch"
               />
             </label>
-            <label className="flex flex-col gap-1">
-              <span>{t('exams.form.tags')}</span>
+            <label className="ka-field">
+              <span className="ka-field__name">{t('exams.form.tags')}</span>
               <input value={tags} onChange={(e) => setTags(e.target.value)} className="ka-input" />
             </label>
-            <label className="flex flex-col gap-1">
-              <span>{t('exams.form.retention')}</span>
+            <label className="ka-field">
+              <span className="ka-field__name">{t('exams.form.retention')}</span>
               <input
                 value={percent}
                 inputMode="numeric"
@@ -190,14 +190,6 @@ export function ExamForm({
         </p>
       )}
       {notice}
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
-          {t('common.cancel')}
-        </button>
-        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
-          {t('common.save')}
-        </button>
-      </div>
-    </form>
+    </EditSheet>
   );
 }

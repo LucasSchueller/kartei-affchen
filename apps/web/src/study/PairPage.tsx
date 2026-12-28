@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { HeaderBack } from '../HeaderBack';
+import { PageTitle } from '../PageTitle';
 import { isTyping } from '../a11y/keys';
 import { renderMarkdown } from '@kartei/content';
 import { collectMediaIds } from '@kartei/card-types';
 import type { StudyEntry } from '@kartei/session';
-import { Icon, Progress } from '@kartei/ui';
+import { Progress } from '@kartei/ui';
 import { TextFacesReview } from '../card-types/TextFacesReview';
 import { ErrorPanel } from '../errors/ErrorPanel';
 import { logActionError } from '../errors/logAction';
@@ -210,19 +212,8 @@ export function PairPage() {
   usePageTitle(data ? t('pair.title', { name: data.deckName }) : t('pair.menu'));
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <Link
-          to="/study/$deckId"
-          params={{ deckId }}
-          aria-label={t('pair.back')}
-          className="ka-btn ka-btn--glass ka-btn--icon"
-        >
-          <Icon name="left" />
-        </Link>
-        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">
-          {data ? t('pair.title', { name: data.deckName }) : t('pair.menu')}
-        </h2>
-      </div>
+      <HeaderBack to="/study/$deckId" params={{ deckId }} label={t('pair.back')} />
+      <PageTitle title={data ? t('pair.title', { name: data.deckName }) : t('pair.menu')} />
       {loaded.status === 'loading' && <p role="status">{t('store.loading')}</p>}
       {loaded.status === 'error' && (
         <ErrorPanel error={loaded.error} onRetry={() => setRound((r) => r + 1)} />

@@ -112,7 +112,6 @@ export function ImportTarget({
         <label key={key} className="flex items-start gap-2">
           <input
             type="radio"
-            className="mt-1.5 shrink-0"
             name="import-target"
             data-testid={`import-target-${key}`}
             checked={(deckId !== null) === (key === 'replace')}
@@ -186,7 +185,6 @@ export function ImportTarget({
             <label key={key} className="flex items-start gap-2">
               <input
                 type="radio"
-                className="mt-1.5 shrink-0"
                 name="import-replace-settings"
                 data-testid={`import-settings-${key}`}
                 checked={settings === key}

@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-27 · Live ist `v0.4.0` (farbige Markierungen, verspielte Oberfläche mit Belohnungen, Stapel überschreiben, Beispielstapel), am selben Tag unter `/gesund` bestätigt.
+Stand: 2026-12-27 · Live ist `v0.5.0` (Karten-Editor, Markieren, Lernplan, Stapel-Updates, Konnektor für Claude, neue Bildverdeckung), am selben Tag unter `/gesund` bestätigt.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
@@ -15,12 +15,18 @@ Stand: 2026-12-27 · Live ist `v0.4.0` (farbige Markierungen, verspielte Oberfl�
 * M9/M10: Kartentypen, Anki-Export, CrowdAnki, Leech-Hinweise, Probeklausur, Kritzelblock und Netzansicht sind vorgezogen und mit `v0.3.0` released. Android-App und iOS-Projekt sind vorbereitet (ADR 0028, 0033), für iOS fehlt das Apple-Konto. Offen bleiben „Mit Apple anmelden“, Abo-Stapel und KI. Die Lernplan-Ansicht kommt mit `v0.5.0` (ADR 0034).
 
 ## Release 0.5.0
-PR 35, 40 bis 60, 63 und 65, Freigabe von Lucas am 27.12.2026. Nach dem Update:
+PR 35, 40 bis 60, 63 und 65, Freigabe von Lucas am 27.12.2026. Seit dem Update offen:
 * Server tauscht `legal_privacy.md`, erstellt den Container neu und prüft `/datenschutz` und die Aufrufe aus 017.
 * Tag `v0.5.0` setzt Lucas.
 * Skill `lernpaket-erstellen` in Lucas' Konto auf Fassung 1.4 der Anleitung bringen.
 * Android-App auf einem echten Gerät testen, auch die Anmeldung über den Browser.
 * Konnektor mit dem echten Claude verbinden, das ging vorher nicht.
+
+## Release 0.6.0
+PR 61, 62, 64, 68, 69 und 70, Freigabe von Lucas am 28.12.2026. Keine Migration, keine neue Umgebungsvariable. Danach offen:
+* Tag `v0.6.0` setzt Lucas.
+* Neue Gestaltung auf einem iPhone (Safari) ansehen, geprüft ist sie nur in Chromium.
+* Zurück-Geste des Browsers verwirft Eingaben im Bearbeiten-Blatt ohne Nachfrage (`EditSheet.tsx`, schon vorher so).
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).
@@ -30,6 +36,7 @@ PR 35, 40 bis 60, 63 und 65, Freigabe von Lucas am 27.12.2026. Nach dem Update:
 5. Kleinere Reste: Fokus im GentleEnd-Dialog, `exams.discarded` im Web-Bericht anzeigen.
 
 ## Release
+* `v0.5.0`: `main` auf `6e32168`, PR 67, ein Workflow-Lauf, grün (52186842361) inkl. Previous-Image-Schritt. Migration `0005_konnektor`. `/mcp` antwortet von außen mit 401 und Metadaten. Tag muss Lucas setzen.
 * `v0.4.0`: `main` auf `f371331`, PR 38, ein Workflow-Lauf, grün (52132824193) inkl. Previous-Image-Schritt. Keine Migration. Tag muss Lucas setzen.
 * `v0.3.0`: `main` auf `0a46eca`, PR 25, ein Workflow-Lauf, grün (52109253279) inkl. Previous-Image-Schritt. Keine Migration, darum keine Ankündigung beim Server. Tag von Lucas gesetzt.
 * `v0.2.0`: `main` auf `9fd56c5`. Dritter Workflow-Lauf grün (50687996482) inkl. Previous-Image-Schritt. Lauf 1 scheiterte an einem Offset-Wettlauf im Medien-Integrationstest (Fix PR 14/15), Lauf 2 am Rate-Limit für `/auth/me` im Smoke-Test und einem mehrdeutigen Anmelde-Knopf (Fix PR 16/17, neue Regel `auth_read_ip` 600/min). Keine eigene Sicherung vor der Migration angekündigt.
@@ -45,7 +52,8 @@ PR 35, 40 bis 60, 63 und 65, Freigabe von Lucas am 27.12.2026. Nach dem Update:
 
 ## Wartet auf Server
 * 012, 014 und 015 sind erledigt (016). Von 013 fehlt der OAuth-Client für Google.
-* 017 und 019 (Konnektor, Datenschutztext) sind bestätigt. Der Server tauscht den Text direkt nach dem Update auf `0.5.0`.
+* 017, 019 und 022 (Konnektor, Datenschutztext) sind erledigt (023), der Konnektor antwortet von außen richtig.
+* Nachricht 024 (Datenschutzerklärung, Abschnitte 2 bis 4 seit dem Sync falsch): von Lucas am 2026-12-28 freigegeben, wartet auf den Austausch und die Rückmeldung des Servers.
 * Nachricht 020 (Probe der echten Sicherung, monatlicher Zeitplan, Ablage außer Haus): von Lucas weiterzugeben. Mit erfundenen Daten ist das Zurückspielen geübt (`docs/wiederherstellung.md`), mit einer echten Sicherung noch nicht.
 * Sicherung außer Haus: Skripte fertig, wartet auf Speicherort und Zugang von Lucas.
 * Noch keine echten Lerndaten (Lucas, 2026-12-27), deshalb vor dem nächsten Update keine eigene Sicherung, nur die nächtliche. Bevor Melli richtig zu lernen beginnt, müssen eine Sicherung vor jedem Update und die Ablage außer Haus stehen.
