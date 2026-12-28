@@ -33,6 +33,7 @@ import { linkedCardsFor } from '../links/data';
 import { useLive } from '../store/useLive';
 import type { RevealDetail } from '../card-types/types';
 import { CardStage } from './CardStage';
+import { useCardTap } from './useCardTap';
 import { ScratchPad } from './ScratchPad';
 import { MarkToggle } from './MarkToggle';
 import { RunningMarkNote } from './RunningMarkNote';
@@ -508,6 +509,8 @@ function ActiveSession({
     else controller.reveal();
   }, [controller, onAction, ownReveal]);
 
+  const tap = useCardTap(resolved, state.revealed, primary);
+
   const cardRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -588,7 +591,8 @@ function ActiveSession({
         <div
           ref={cardRef}
           data-entrance={entrance ?? undefined}
-          className="ka-glass ka-study-card ka-card-in flex flex-col justify-center gap-4 border-l-8 px-6 py-10"
+          {...tap.handlers}
+          className={`ka-glass ka-study-card ${tap.className} flex flex-col justify-center gap-4 border-l-8 px-6 py-10`}
           style={{ borderLeftColor: entry.deck.color ?? color }}
         >
           <CardStage

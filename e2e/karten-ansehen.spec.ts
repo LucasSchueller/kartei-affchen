@@ -43,7 +43,9 @@ test('look at cards offline, study a single one, move it to another deck', async
 
   await list.getByRole('link', { name: 'Was macht das Blatt? lernen' }).click();
   await expect(page.getByTestId('study-progress')).toHaveText('Karte 1 von 1');
-  await page.keyboard.press('Space');
+  // Tapping the card itself turns it over.
+  await page.getByTestId('study-card').click();
+  await expect(page.getByTestId('study-back')).toContainText('Fotosynthese');
   await page.keyboard.press('2');
   await expect(page.getByText('1 Karte gelernt.')).toBeVisible();
   await page.getByRole('main').getByRole('link', { name: 'Zurück zum Stapel' }).last().click();

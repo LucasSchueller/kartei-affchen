@@ -1398,6 +1398,31 @@
   .ka-reveal {
     animation: ka-rise-in var(--ka-motion-duration-slow) var(--ka-motion-ease-enter);
   }
+  .ka-answer__label > svg {
+    animation: ka-tick 420ms var(--ka-motion-ease-float) 200ms backwards;
+  }
+  /*
+   * Revealing turns the card over like a paper one (study/useCardTap.ts). The answer only shows
+   * from the half where the back faces the learner.
+   */
+  .ka-card-tap {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform var(--ka-motion-duration-fast) var(--ka-motion-ease-standard);
+  }
+  .ka-card-tap:active:not(:has(:is(a, button, [role='button'], [tabindex]):active)) {
+    transform: scale(0.98);
+  }
+  .ka-card-flip {
+    animation: ka-card-flip var(--ka-motion-duration-flip);
+  }
+  .ka-card-flip .ka-reveal {
+    animation-delay: 160ms;
+    animation-fill-mode: backwards;
+  }
+  .ka-card-flip .ka-answer__label > svg {
+    animation-delay: 300ms;
+  }
   .ka-pop-in {
     animation: ka-pop-in var(--ka-motion-duration-slow) var(--ka-motion-ease-enter);
   }
@@ -1407,6 +1432,10 @@
   .ka-study-card .cloze-revealed,
   .ka-study-card [data-state='right'] {
     animation: ka-bump var(--ka-motion-duration-flip) var(--ka-motion-ease-float);
+  }
+  .ka-study-card.ka-card-flip .cloze-revealed,
+  .ka-study-card.ka-card-flip .ka-solution {
+    animation: ka-ink-in var(--ka-motion-duration-slow) var(--ka-motion-ease-enter) 200ms backwards;
   }
   .ka-streak {
     flex: none;
@@ -1763,6 +1792,36 @@
     transform: translateX(28px) rotate(1.2deg);
   }
 }
+@keyframes ka-card-flip {
+  from {
+    transform: perspective(1200px) rotateY(0deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+  }
+  44% {
+    transform: perspective(1200px) rotateY(88deg) scale(0.95);
+    animation-timing-function: step-end;
+  }
+  45% {
+    transform: perspective(1200px) rotateY(-88deg) scale(0.95);
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.4, 1.2);
+  }
+  to {
+    transform: perspective(1200px) rotateY(0deg);
+  }
+}
+@keyframes ka-tick {
+  from {
+    opacity: 0;
+    transform: scale(0.2) rotate(-50deg);
+  }
+}
+@keyframes ka-ink-in {
+  from {
+    border-color: transparent;
+    background-color: transparent;
+    color: transparent;
+  }
+}
 @keyframes ka-rise-in {
   from {
     opacity: 0;
@@ -2013,7 +2072,8 @@
     transition-duration: 0.12s !important;
   }
   .ka-btn:active,
-  .ka-rate:active {
+  .ka-rate:active,
+  .ka-card-tap:active {
     transform: none !important;
   }
 }
@@ -2041,7 +2101,8 @@
     transition-duration: 0.12s !important;
   }
   .ka-btn:active,
-  .ka-rate:active {
+  .ka-rate:active,
+  .ka-card-tap:active {
     transform: none !important;
   }
 }
