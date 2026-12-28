@@ -8,6 +8,10 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 - Mehr Farbe: Symbole sind bunter, der aktive Tab hat je Bereich eine eigene Farbe, und Stapel ohne gewählte Farbe bekommen automatisch einen zarten Ton (ADR 0040).
 
+### Fixes
+
+- Blätter zum Anlegen und Bearbeiten: Auch wer mit der Zurück-Geste oder der Zurück-Taste die Seite verlässt, wird bei ungespeicherten Eingaben gefragt. Vorher gingen sie verloren.
+
 ## 0.6.0 · 2026-12-28
 
 Ruhigere Gestaltung in der ganzen App, Karten per Tipp aufdecken und genauere Hinweise beim Stapel-Update. Keine Datenbank-Migration, keine neue Umgebungsvariable.
