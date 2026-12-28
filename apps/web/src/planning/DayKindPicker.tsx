@@ -28,7 +28,8 @@ export function DayKindPicker({
   return (
     <>
       <fieldset className={`flex flex-col gap-2 ${className}`}>
-        <legend className="px-1 font-medium">
+        {/* Floating takes it off the edge of the surface, where browsers draw a legend. */}
+        <legend className="float-left font-medium">
           {t('planning.pick.title', {
             date: formatDate(date, i18n.language, {
               weekday: 'long',
