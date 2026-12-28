@@ -10,8 +10,13 @@ export function webUrl(value: string | undefined): string | undefined {
   const text = value?.trim() ?? '';
   if (text === '') return undefined;
   const address = SCHEME.test(text) ? text : `https://${text}`;
-  if (!URL.canParse(address)) return undefined;
-  const url = new URL(address);
+  let url: URL;
+  try {
+    // Not `URL.canParse`: iOS 16 does not know it.
+    url = new URL(address);
+  } catch {
+    return undefined;
+  }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
   if (url.username !== '' || url.password !== '') return undefined;
   return url.href;

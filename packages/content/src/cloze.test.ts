@@ -227,6 +227,13 @@ describe('inline citations', () => {
       '<p><a class="beleg" href="https://example.org/ns.pdf" title="Skript" target="_blank" rel="noopener noreferrer">NS 529</a></p>',
     );
   });
+  it('never puts a citation link into another link', () => {
+    const html = renderMarkdown('[siehe [NS 529]][r]\n\n[r]: https://example.org/a', {
+      resolveSource: () => ({ label: 'NS', url: 'https://example.org/ns.pdf' }),
+    });
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html).toContain('href="https://example.org/a"');
+  });
   it('keeps a citation with an unsafe address as text', () => {
     const html = renderMarkdown('[NS 529]', {
       resolveSource: () => ({ label: 'NS', url: 'javascript:alert(1)' }),

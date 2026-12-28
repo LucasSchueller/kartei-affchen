@@ -393,7 +393,9 @@ function transform(parent: Parent, st: State, inLink = false): void {
       st.resolved.set(token, url);
       return { ...child, url: token };
     }
-    if ('children' in child) transform(child, st, inLink || child.type === 'link');
+    if ('children' in child) {
+      transform(child, st, inLink || child.type === 'link' || child.type === 'linkReference');
+    }
     return child;
   });
   if (!inLink) parent.children = citations(references(parent.children), st);
