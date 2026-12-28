@@ -7,6 +7,7 @@ import {
   formatHlc,
   hlcFromIso,
   isRecordTooLarge,
+  MAX_RECORD_BYTES,
   MAX_DRIFT_MS,
   parseHlc,
   mergeFields,
@@ -198,6 +199,10 @@ function contentClock(time: IsoDateTime | null, now: Hlc): Hlc {
  * if something changed), others keep theirs.
  * With `contentTime` (imports) the content of a record new to this device is only as recent as the
  * file says, so it never beats changes other devices made since (ADR 0017, Nachtrag).
+ *
+ * `paths` are the ones to send: the changed ones, or all of them once a record that was too big to
+ * sync fits. The server may never have seen it, and version 0.4.0 dropped such records from the
+ * outbox. The other paths keep their clocks, so nothing newer is overwritten.
  */
 export function stampRecord(
   t: SyncedTable,
@@ -220,7 +225,9 @@ export function stampRecord(
   if (a.updatedAt !== undefined) clocks.updatedAt = content;
   // Bringing the record in is what the user does now: it also undoes an older deletion.
   if (isNew && a.deletedAt === null) clocks.deletedAt = hlc;
-  return { clocks, paths };
+  const fitsNow =
+    b !== undefined && a.deletedAt === null && isTooLargeToSync(t, b) && !isTooLargeToSync(t, a);
+  return { clocks, paths: fitsNow ? Object.keys(clocks) : paths };
 }
 
 /**
@@ -247,6 +254,8 @@ export function buildChange(
 
 /** True if the server cannot take the record because of its size: it stays on this device. */
 export function isTooLargeToSync(t: SyncedTable, record: object): boolean {
+  // Far from the limit even if every character takes three bytes and every path has a clock.
+  if (JSON.stringify(record).length < MAX_RECORD_BYTES / 16) return false;
   const clocks = deriveClocks(t, record, '00000000-0000-4000-8000-000000000000');
   return isRecordTooLarge(buildChange(t, record, clocks));
 }
