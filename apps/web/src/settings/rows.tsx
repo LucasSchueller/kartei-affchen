@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { Link, type LinkProps } from '@tanstack/react-router';
-import { Icon, type IconName } from '@kartei/ui';
+import { Icon, iconHue, type IconName } from '@kartei/ui';
 
 export function IconTile({ name }: { name: IconName }) {
   return (
-    <span className="ka-icon-tile">
+    <span className="ka-icon-tile" data-hue={iconHue(name)}>
       <Icon name={name} size={20} />
     </span>
   );

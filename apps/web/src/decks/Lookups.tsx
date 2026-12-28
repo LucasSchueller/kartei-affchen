@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
+import { IconTile } from '../settings/rows';
 
 const LOOKUPS = [
   { to: '/glossar', icon: 'glossary', label: 'lookups.glossary' },
@@ -17,7 +18,7 @@ export function Lookups() {
       <div className="ka-card ka-list">
         {LOOKUPS.map((item) => (
           <Link key={item.to} to={item.to} className="ka-row ka-row--short">
-            <Icon name={item.icon} size={20} className="flex-none text-[var(--ka-primary)]" />
+            <IconTile name={item.icon} />
             <span className="flex-1 font-medium">{t(item.label)}</span>
             <Icon name="chevron" size={20} className="flex-none text-muted" />
           </Link>

@@ -7,6 +7,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 ### Features
 
 - Quellen haben ein Feld „Link“. Belege unter der Karte, im Glossar und im Kartentext öffnen ihn in einem neuen Tab.
+- Mehr Farbe: Symbole sind bunter, der aktive Tab hat je Bereich eine eigene Farbe, und Stapel ohne gewählte Farbe bekommen automatisch einen zarten Ton (ADR 0040).
 
 ### Fixes
 
