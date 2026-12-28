@@ -172,11 +172,12 @@ describe('today on the deck page', () => {
   });
 
   it('stays quiet when nothing is planned', async () => {
-    await store.decks.create({ parentId: null, name: 'Vorrat' });
+    // The line is there first, so its absence later is no matter of loading.
+    const plan = await store.dayPlans.create({ date: '2026-12-20', kind: 'short', minutes: 15 });
     await renderAt('/decks');
-    expect(await screen.findByText('Vorrat')).toBeVisible();
-    await new Promise((r) => setTimeout(r, 200));
-    expect(screen.queryByTestId('today-budget')).toBeNull();
+    expect(await screen.findByTestId('today-budget')).toBeVisible();
+    await store.dayPlans.softDelete(plan.id);
+    await waitFor(() => expect(screen.queryByTestId('today-budget')).toBeNull());
   });
 
   it('suggests prework when a coming day is too tight, and studies a card list', async () => {

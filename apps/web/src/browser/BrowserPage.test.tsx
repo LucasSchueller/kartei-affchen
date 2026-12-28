@@ -81,8 +81,10 @@ async function renderApp(path: string) {
 type User = ReturnType<typeof userEvent.setup>;
 
 /** The check boxes only show up on request. */
-const startPicking = async (user: User) =>
-  user.click(screen.getByRole('button', { name: 'Auswählen' }));
+const startPicking = async (user: User) => {
+  await user.click(screen.getByRole('button', { name: 'Auswählen' }));
+  expect(screen.getByRole('button', { name: 'Fertig' })).toHaveFocus();
+};
 
 const selectAll = async (user: User) => {
   if (!screen.queryByRole('button', { name: 'Fertig' })) await startPicking(user);

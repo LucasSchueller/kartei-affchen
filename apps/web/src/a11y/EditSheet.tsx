@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import { DiscardQuestion } from './DiscardQuestion';
@@ -39,20 +39,51 @@ export function EditSheet({
   const id = useId();
   const [typed, setTyped] = useState(false);
   const [asking, setAsking] = useState(false);
+  // Renders again when the same message stays after another attempt.
+  const [, setAttempts] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  /** The next message that shows up belongs to the last attempt to save. */
+  const attempted = useRef(false);
+  const isNew = !onDelete;
+  // Something new starts with typing; an existing thing is often only looked at.
+  useEffect(() => {
+    if (isNew) {
+      form.current
+        ?.querySelector<HTMLElement>('[data-autofocus], input:not([type="hidden"]), textarea')
+        ?.focus();
+    }
+    // Only when the sheet opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // "Speichern" sits at the top, a message may be far below it.
+  useEffect(() => {
+    if (!attempted.current) return;
+    const alert = form.current?.querySelector('[role="alert"]');
+    if (!alert) return;
+    attempted.current = false;
+    alert.scrollIntoView?.({ block: 'center' });
+  });
   const close = () => (typed || changed ? setAsking(true) : onClose());
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (canSave && !busy) onSubmit();
+    if (!canSave || busy) return;
+    attempted.current = true;
+    setAttempts((n) => n + 1);
+    onSubmit();
   };
   return (
     <ModalScrim onClose={close}>
       <form
+        ref={form}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
         noValidate
         onSubmit={submit}
-        onChange={() => setTyped(true)}
+        onChange={(e) => {
+          // React also reports inputs of dialogs opened from here, like the search for an icon.
+          if (e.currentTarget.contains(e.target)) setTyped(true);
+        }}
         className="ka-dialog ka-sheet ka-edit-sheet"
       >
         <div className="ka-edit-sheet__bar">

@@ -403,16 +403,6 @@ export function BrowserPage() {
               {t('browser.count', { count: matches.length })}
               {chosen.length > 0 && ` · ${t('browser.selected', { count: chosen.length })}`}
             </p>
-            {!picking && matches.length !== 0 && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setPicking(true)}
-                className="ka-link ka-btn-text ml-auto"
-              >
-                {t('browser.pick')}
-              </button>
-            )}
             {picking && matches.length !== 0 && (
               <button
                 type="button"
@@ -423,17 +413,18 @@ export function BrowserPage() {
                 {t('browser.selectAll', { count: matches.length })}
               </button>
             )}
-            {picking && (
+            {/* One button for both, so the focus stays on it. */}
+            {(picking || matches.length !== 0) && (
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => {
                   setSelected(new Set());
-                  setPicking(false);
+                  setPicking(!picking);
                 }}
-                className="ka-link ka-btn-text"
+                className={`ka-link ka-btn-text${picking ? '' : ' ml-auto'}`}
               >
-                {t('browser.pickDone')}
+                {t(picking ? 'browser.pickDone' : 'browser.pick')}
               </button>
             )}
           </div>
