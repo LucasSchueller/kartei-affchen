@@ -1,6 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon, deckStyleVars } from '@kartei/ui';
+import { EditSheet } from '../a11y/EditSheet';
 import { IconField } from '../icons/IconField';
 
 /** Suggestions only: colors are user data, any #rrggbb value is allowed. */
@@ -47,9 +48,7 @@ export function DeckEditor({
   const custom = color !== '' && !COLOR_SUGGESTIONS.some((c) => c.hex === color.toLowerCase());
   const nameValid = name.trim() !== '';
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!nameValid) return;
+  function submit() {
     onSubmit({
       name: name.trim(),
       color: color === '' ? undefined : color.toLowerCase(),
@@ -65,27 +64,25 @@ export function DeckEditor({
         : t('deck.newChildTitle');
 
   return (
-    <form
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="deck-editor-title"
+    <EditSheet
+      title={title}
+      busy={busy}
+      canSave={nameValid}
+      changed={color !== (initial?.color ?? '') || icon !== (initial?.icon ?? '')}
+      onClose={onCancel}
       onSubmit={submit}
-      className="ka-dialog"
     >
-      <h2 id="deck-editor-title" className="text-lg font-semibold">
-        {title}
-      </h2>
-      <label className="flex flex-col gap-1">
-        <span>{t('deck.name')}</span>
+      <label className="ka-field">
+        <span className="ka-field__name">{t('deck.name')}</span>
         <input
-          autoFocus
+          data-autofocus
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="ka-input"
         />
       </label>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2">{t('deck.color')}</legend>
+        <legend className="ka-field__name mb-2">{t('deck.color')}</legend>
         <div className="ka-swatches">
           <button
             type="button"
@@ -134,14 +131,6 @@ export function DeckEditor({
         color={color !== '' ? color : undefined}
       />
       {notice}
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
-          {t('common.cancel')}
-        </button>
-        <button type="submit" disabled={busy || !nameValid} className="ka-btn ka-btn--primary">
-          {t('common.save')}
-        </button>
-      </div>
-    </form>
+    </EditSheet>
   );
 }

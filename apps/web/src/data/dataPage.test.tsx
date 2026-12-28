@@ -509,6 +509,8 @@ describe('import dialog: cancel and report', () => {
     await store.settings.setLastImportReport({ ...runReport() });
     await renderPage(store);
     const last = await screen.findByTestId('import-last');
+    expect(within(last).getByText('Notizen neu')).not.toBeVisible();
+    await userEvent.click(within(last).getByText(/^Letzter Import am/));
     expect(within(last).getByText('Notizen neu')).toBeVisible();
   });
 
@@ -522,7 +524,8 @@ describe('import dialog: cancel and report', () => {
     // the fake client called onWritten; the page re-reads the last report from the store
     await store.settings.setLastImportReport({ ...runReport() });
     await userEvent.click(screen.getByTestId('import-done'));
-    await waitFor(() => expect(screen.getByTestId('import-last')).toBeVisible());
+    // The folded report itself counts as hidden, its heading does not.
+    await waitFor(() => expect(screen.getByText(/^Letzter Import am/)).toBeVisible());
   });
 });
 

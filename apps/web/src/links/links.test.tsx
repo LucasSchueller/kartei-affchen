@@ -368,29 +368,32 @@ describe('custom link kinds in the settings', () => {
   it('adds a kind by its name alone, rejects the same name, and keeps keys apart', async () => {
     const user = userEvent.setup();
     await renderApp('/einstellungen/verknuepfungsarten');
-    const section = await screen.findByRole('region', { name: 'Verknüpfungsarten' });
-    const label = within(section).getByLabelText('Bezeichnung');
-    const add = within(section).getByRole('button', { name: 'Hinzufügen' });
-    await user.type(label, 'Merkhilfe für');
-    await user.type(
-      within(section).getByLabelText('Andersherum gelesen (freiwillig)'),
-      'Merkhilfe von',
-    );
-    await user.click(add);
+    const openSheet = async () => {
+      const create = await screen.findByRole('button', { name: 'Neue Verknüpfungsart' });
+      await waitFor(() => expect(create).toBeEnabled());
+      await user.click(create);
+      return within(await screen.findByRole('dialog', { name: 'Neue Verknüpfungsart' }));
+    };
+    let sheet = await openSheet();
+    await user.type(sheet.getByLabelText('Bezeichnung'), 'Merkhilfe für');
+    await user.type(sheet.getByLabelText('Andersherum gelesen (freiwillig)'), 'Merkhilfe von');
+    await user.click(sheet.getByRole('button', { name: 'Speichern' }));
     await waitFor(async () =>
       expect((await store.settings.getUser()).linkKinds).toEqual([
         { key: 'merkhilfe-fuer', label: 'Merkhilfe für', inverseLabel: 'Merkhilfe von' },
       ]),
     );
+    expect(await screen.findByTestId('custom-kinds')).toHaveTextContent('Merkhilfe für');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    sheet = await openSheet();
+    const label = sheet.getByLabelText('Bezeichnung');
     await user.type(label, 'merkhilfe für');
-    await user.click(add);
-    expect(await within(section).findByRole('alert')).toHaveTextContent(
-      'Diese Bezeichnung gibt es schon.',
-    );
+    await user.click(sheet.getByRole('button', { name: 'Speichern' }));
+    expect(await sheet.findByRole('alert')).toHaveTextContent('Diese Bezeichnung gibt es schon.');
     // Another name with the same letters gets its own key.
     await user.clear(label);
     await user.type(label, 'Merkhilfe für!');
-    await user.click(add);
+    await user.click(sheet.getByRole('button', { name: 'Speichern' }));
     await waitFor(async () =>
       expect((await store.settings.getUser()).linkKinds?.at(-1)?.key).toBe('merkhilfe-fuer-2'),
     );

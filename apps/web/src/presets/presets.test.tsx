@@ -337,8 +337,9 @@ describe('presets pages', () => {
   it('creates a preset, edits a value, sets it as default and deletes it', async () => {
     const user = userEvent.setup();
     await renderApp('/presets');
+    await user.click(await screen.findByRole('button', { name: 'Neue Vorlage' }));
     await user.type(await screen.findByLabelText('Name der neuen Vorlage'), 'Prüfung');
-    await user.click(screen.getByRole('button', { name: 'Vorlage anlegen' }));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
     const link = await screen.findByRole('link', { name: 'Prüfung' });
 
     await user.selectOptions(screen.getByLabelText('Standardvorlage'), 'Prüfung');
@@ -354,8 +355,7 @@ describe('presets pages', () => {
       expect((await store.presets.list())[0]?.settings).toEqual({ newPerDay: 7 }),
     );
 
-    await user.click(screen.getByRole('link', { name: 'Zurück zu den Vorlagen' }));
-    await user.click(await screen.findByRole('button', { name: 'Prüfung löschen' }));
+    await user.click(screen.getByRole('button', { name: 'Vorlage löschen' }));
     await user.click(screen.getByRole('button', { name: 'Löschen' }));
     await waitFor(async () => expect(await store.presets.list()).toEqual([]));
     expect((await store.settings.getUser()).defaultPresetId).toBeNull();

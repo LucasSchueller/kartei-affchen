@@ -83,7 +83,6 @@ export function DeleteAccountDialog({
             checked={alsoLocal}
             onChange={(e) => setAlsoLocal(e.target.checked)}
             aria-describedby="account-delete-local-hint"
-            className="mt-1"
           />
           <div className="flex flex-col">
             <label htmlFor="account-delete-local" className="font-medium">

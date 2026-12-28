@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BackLink } from '../settings/BackLink';
+import { PageTitle } from '../PageTitle';
 import { usePageTitle } from '../pageTitle';
 
 /** Common frame of the account pages: a way back to the settings, a title, calm white space. */
@@ -8,7 +9,7 @@ export function AccountShell({ title, children }: { title: string; children: Rea
   return (
     <section className="flex flex-col gap-5">
       <BackLink />
-      <h2 className="text-2xl font-semibold">{title}</h2>
+      <PageTitle title={title} />
       {children}
     </section>
   );
@@ -28,8 +29,8 @@ export function Field({
   error?: string | null;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-medium">
+    <div className="ka-field">
+      <label htmlFor={id} className="ka-field__name">
         {label}
       </label>
       <input

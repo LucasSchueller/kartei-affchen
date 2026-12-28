@@ -9,9 +9,7 @@ export function DeckToday({ deckId, count }: { deckId: Id; count: DeckOverview }
   if (count.session !== undefined) {
     return (
       <p className="text-sm text-secondary" data-testid="deck-today">
-        {count.session === count.total
-          ? t('deck.today.all', { count: count.total })
-          : t('deck.today.some', { count: count.session, total: count.total })}
+        {t('deck.today.some', { count: count.session, total: count.total })}
       </p>
     );
   }

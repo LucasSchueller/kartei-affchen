@@ -140,9 +140,7 @@ describe('exams page', () => {
     });
     await renderAt('/pruefungen');
     const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole('link', { name: /Für diese Prüfung lernen \(2 Karten\)/ }),
-    );
+    await user.click(await screen.findByRole('link', { name: '2 Karten lernen' }));
     expect(await screen.findByTestId('study-progress')).toHaveTextContent('Karte 1 von 2');
     expect(screen.queryByText('Fremd')).not.toBeInTheDocument();
   });
@@ -184,7 +182,8 @@ describe('exams page', () => {
     });
     await renderAt('/pruefungen');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Prüfung Klausur löschen' }));
+    await user.click(await screen.findByRole('button', { name: 'Prüfung Klausur bearbeiten' }));
+    await user.click(await screen.findByRole('button', { name: 'Prüfung löschen' }));
     await user.click(await screen.findByRole('button', { name: 'Löschen' }));
     await waitFor(async () => expect(await store.exams.list()).toHaveLength(0));
   });

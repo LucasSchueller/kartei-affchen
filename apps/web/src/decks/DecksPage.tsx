@@ -156,22 +156,19 @@ export function DecksPage() {
       <ExampleUpdates examples={examples} decks={decks} />
       <ProposalsHint />
       <TodayPlan />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xl font-semibold">{t('deck.title')}</h3>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 whitespace-nowrap">
-          {roots.length > 0 && (
-            <Link to="/karten" className="ka-link ka-btn-text inline-flex items-center">
-              {t('browser.open')}
-            </Link>
-          )}
+      <div className="-mb-5 flex items-center justify-between gap-2">
+        <h3 className="ka-section-title">{t('deck.title')}</h3>
+        <div className="flex items-center gap-1">
           {roots.length > 0 && (
             <button
               type="button"
               aria-pressed={editMode}
               onClick={() => setEditMode((v) => !v)}
-              className="ka-link ka-btn-text"
+              aria-label={t(editMode ? 'deck.editDone' : 'deck.editMode')}
+              title={t(editMode ? 'deck.editDone' : 'deck.editMode')}
+              className="ka-btn ka-btn--quiet ka-btn--icon"
             >
-              {editMode ? t('deck.editDone') : t('deck.editMode')}
+              <Icon name={editMode ? 'check' : 'edit'} size={20} />
             </button>
           )}
           <button
@@ -179,10 +176,11 @@ export function DecksPage() {
             onClick={() => openDialog({ kind: 'create', parentId: null })}
             data-shortcut="n"
             aria-keyshortcuts="N"
-            className={`ka-btn ka-btn--compact ${roots.length > 0 ? 'ka-btn--primary' : 'ka-btn--secondary'}`}
+            aria-label={t('deck.new')}
+            title={t('deck.new')}
+            className="ka-btn ka-btn--quiet ka-btn--icon"
           >
-            <Icon name="plus" size={16} />
-            {t('deck.new')}
+            <Icon name="plus" />
           </button>
         </div>
       </div>
@@ -230,9 +228,9 @@ export function DecksPage() {
           <summary className="cursor-pointer text-secondary">
             {t('deck.archive.section', { count: archived.length })}
           </summary>
-          <ul className="mt-3 flex flex-col gap-3">
+          <ul className="ka-card ka-list mt-3">
             {archived.map((deck) => (
-              <li key={deck.id} className="ka-card flex items-center gap-4 px-4 py-3">
+              <li key={deck.id} className="ka-line px-4">
                 <span className="min-w-0 flex-1 truncate">{deck.name}</span>
                 <button
                   type="button"
@@ -241,7 +239,7 @@ export function DecksPage() {
                     void run(() => store.decks.update(deck.id, { archived: false }));
                     if (deck.parentId) setDeckCollapsed(deck.parentId, false);
                   }}
-                  className="ka-btn ka-btn--secondary ka-btn--compact"
+                  className="ka-btn ka-btn--quiet ka-btn--compact"
                 >
                   {t('deck.archive.restore')}
                 </button>
@@ -252,33 +250,29 @@ export function DecksPage() {
       )}
       {live.status === 'ready' && <Lookups />}
       {dialog?.kind === 'create' && (
-        <ModalScrim onClose={() => openDialog(null)}>
-          <DeckEditor
-            key="create"
-            mode={dialog.parentId ? 'createChild' : 'create'}
-            busy={busy}
-            notice={<ActionErrorNotice error={error} lead={t('deck.error')} />}
-            onSubmit={(value) => void submit(value)}
-            onCancel={() => openDialog(null)}
-          />
-        </ModalScrim>
+        <DeckEditor
+          key="create"
+          mode={dialog.parentId ? 'createChild' : 'create'}
+          busy={busy}
+          notice={<ActionErrorNotice error={error} lead={t('deck.error')} />}
+          onSubmit={(value) => void submit(value)}
+          onCancel={() => openDialog(null)}
+        />
       )}
       {editing && (
-        <ModalScrim onClose={() => openDialog(null)}>
-          <DeckEditor
-            key={editing.id}
-            mode="edit"
-            initial={{
-              name: editing.name,
-              color: editing.color,
-              icon: editing.icon,
-            }}
-            busy={busy}
-            notice={<ActionErrorNotice error={error} lead={t('deck.error')} />}
-            onSubmit={(value) => void submit(value)}
-            onCancel={() => openDialog(null)}
-          />
-        </ModalScrim>
+        <DeckEditor
+          key={editing.id}
+          mode="edit"
+          initial={{
+            name: editing.name,
+            color: editing.color,
+            icon: editing.icon,
+          }}
+          busy={busy}
+          notice={<ActionErrorNotice error={error} lead={t('deck.error')} />}
+          onSubmit={(value) => void submit(value)}
+          onCancel={() => openDialog(null)}
+        />
       )}
       {deleting && (
         <ModalScrim onClose={() => openDialog(null)}>

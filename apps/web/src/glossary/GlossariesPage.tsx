@@ -1,9 +1,11 @@
 import { HeaderBack } from '../HeaderBack';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Dialog, Icon } from '@kartei/ui';
 import type { Glossary } from '@kartei/core';
+import { EditSheet } from '../a11y/EditSheet';
+import { ConfirmDialog } from '../browser/ConfirmDialog';
+import { PageTitle, QuietAction } from '../PageTitle';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
 import { useStore } from '../store/StoreProvider';
@@ -12,7 +14,15 @@ import { usePageTitle } from '../pageTitle';
 
 type Mode = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; glossary: Glossary };
 
-function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDone: () => void }) {
+function GlossaryForm({
+  initial,
+  onDone,
+  onDelete,
+}: {
+  initial: Glossary | undefined;
+  onDone: () => void;
+  onDelete?: () => void;
+}) {
   const { t } = useTranslation();
   const store = useStore();
   const sources = useLive((s) => s.sources.list(), []);
@@ -22,8 +32,7 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
   const [invalid, setInvalid] = useState(false);
   const { error, runOnce, busy } = useAction('glossary');
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit() {
     if (name.trim() === '') {
       setInvalid(true);
       return;
@@ -49,14 +58,16 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
   }
 
   return (
-    <form
-      onSubmit={(e) => void submit(e)}
-      noValidate
-      aria-label={t('glossary.glossaryForm')}
-      className="ka-card flex flex-col gap-3 p-4"
+    <EditSheet
+      title={t(initial ? 'glossary.glossaryForm' : 'glossary.create')}
+      busy={busy}
+      onClose={onDone}
+      onSubmit={() => void submit()}
+      onDelete={onDelete}
+      deleteLabel={t('glossary.more.deleteGlossary')}
     >
-      <label className="flex flex-col gap-1">
-        {t('glossary.fields.name')}
+      <label className="ka-field">
+        <span className="ka-field__name">{t('glossary.fields.name')}</span>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -69,16 +80,16 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
           {t('glossary.errors.nameRequired')}
         </p>
       )}
-      <label className="flex flex-col gap-1">
-        {t('glossary.fields.description')}
+      <label className="ka-field">
+        <span className="ka-field__name">{t('glossary.fields.description')}</span>
         <input
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           className="ka-input"
         />
       </label>
-      <label className="flex flex-col gap-1">
-        {t('glossary.fields.defaultSource')}
+      <label className="ka-field">
+        <span className="ka-field__name">{t('glossary.fields.defaultSource')}</span>
         <select value={sourceId} onChange={(e) => setSourceId(e.target.value)} className="ka-input">
           <option value="">{t('glossary.fields.noSource')}</option>
           {(sources.status === 'ready' ? sources.value : []).map((s) => (
@@ -89,15 +100,7 @@ function GlossaryForm({ initial, onDone }: { initial: Glossary | undefined; onDo
         </select>
       </label>
       <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onDone} className="ka-btn ka-btn--secondary">
-          {t('common.cancel')}
-        </button>
-        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
-          {t('common.save')}
-        </button>
-      </div>
-    </form>
+    </EditSheet>
   );
 }
 
@@ -118,27 +121,22 @@ export function GlossariesPage() {
 
   async function confirmDelete(glossary: Glossary) {
     setDeleting(null);
+    setMode({ kind: 'idle' });
     await run(() => store.glossaries.softDelete(glossary.id));
   }
 
   return (
     <section className="flex flex-col gap-4">
       <HeaderBack to="/decks" label={t('common.back')} />
-      <h2 className="text-2xl font-semibold">{t('glossary.title')}</h2>
-      <p className="text-secondary">{t('glossary.intro')}</p>
+      <PageTitle title={t('glossary.title')} intro={t('glossary.intro')}>
+        <QuietAction
+          icon="plus"
+          size={24}
+          label={t('glossary.create')}
+          onClick={() => setMode({ kind: 'create' })}
+        />
+      </PageTitle>
       <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
-      {mode.kind === 'idle' && (
-        <div>
-          <button
-            type="button"
-            onClick={() => setMode({ kind: 'create' })}
-            className="ka-btn ka-btn--primary gap-2"
-          >
-            <Icon name="plus" size={18} />
-            {t('glossary.create')}
-          </button>
-        </div>
-      )}
       {mode.kind === 'create' && (
         <GlossaryForm key="create" initial={undefined} onDone={() => setMode({ kind: 'idle' })} />
       )}
@@ -146,6 +144,9 @@ export function GlossariesPage() {
         <GlossaryForm
           key={mode.glossary.id}
           initial={mode.glossary}
+          onDelete={() => {
+            setDeleting(mode.glossary);
+          }}
           onDone={() => setMode({ kind: 'idle' })}
         />
       )}
@@ -153,64 +154,39 @@ export function GlossariesPage() {
         <p>{t('glossary.empty')}</p>
       )}
       {list.length > 0 && (
-        <ul className="flex flex-col gap-2" aria-label={t('glossary.listLabel')}>
+        <ul className="ka-card ka-list" aria-label={t('glossary.listLabel')}>
           {list.map((g) => (
-            <li key={g.id} className="ka-card flex items-center gap-3 p-3">
-              <Link
-                to="/glossar/$glossaryId"
-                params={{ glossaryId: g.id }}
-                className="flex min-w-0 flex-1 flex-col no-underline"
-              >
-                <span className="font-medium">{g.name}</span>
+            <li key={g.id} className="ka-open-row ka-line px-4">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <Link
+                  to="/glossar/$glossaryId"
+                  params={{ glossaryId: g.id }}
+                  className="ka-open-row__link font-medium"
+                >
+                  {g.name}
+                </Link>
                 <span className="text-sm text-muted">
                   {t('glossary.entryCount', { count: countOf(g.id) })}
                   {g.description ? ` · ${g.description}` : ''}
                 </span>
-              </Link>
-              <button
-                type="button"
+              </span>
+              <QuietAction
+                icon="edit"
+                label={t('glossary.edit', { name: g.name })}
                 onClick={() => setMode({ kind: 'edit', glossary: g })}
-                aria-label={t('glossary.edit', { name: g.name })}
-                className="ka-btn ka-btn--secondary ka-btn--compact"
-              >
-                <Icon name="edit" size={18} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeleting(g)}
-                aria-label={t('glossary.delete', { name: g.name })}
-                className="ka-btn ka-btn--secondary ka-btn--compact"
-              >
-                <Icon name="trash" size={18} />
-              </button>
+              />
             </li>
           ))}
         </ul>
       )}
       {deleting && (
-        <Dialog role="alertdialog" labelledBy="glossary-delete-title" className="max-w-none">
-          <h3 id="glossary-delete-title" className="text-lg font-semibold">
-            {t('glossary.deleteTitle', { name: deleting.name })}
-          </h3>
-          <p>{t('glossary.deleteBody', { count: countOf(deleting.id) })}</p>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setDeleting(null)}
-              className="ka-btn ka-btn--secondary"
-            >
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              onClick={() => void confirmDelete(deleting)}
-              className="ka-btn ka-btn--danger"
-            >
-              {t('glossary.deleteConfirm')}
-            </button>
-          </div>
-        </Dialog>
+        <ConfirmDialog
+          title={t('glossary.deleteTitle', { name: deleting.name })}
+          body={t('glossary.deleteBody', { count: countOf(deleting.id) })}
+          confirm={t('glossary.deleteConfirm')}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => void confirmDelete(deleting)}
+        />
       )}
     </section>
   );

@@ -22,6 +22,7 @@ test('glossary: create an entry, learn a card, tap the term, popup and more, ses
   await page.getByRole('link', { name: /Klinik/ }).click();
   await page.getByRole('button', { name: 'Neuer Eintrag' }).click();
   await page.getByLabel('Begriff', { exact: true }).fill('Herzinfarkt');
+  await page.locator('summary').filter({ hasText: 'Latein und Synonyme' }).click();
   await page.getByLabel('Lateinische Form').fill('Infarctus myocardii');
   await page.getByLabel('Kurzerklärung').fill('Absterben von Herzmuskelgewebe.');
   await page

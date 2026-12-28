@@ -31,7 +31,7 @@ function Row({ item, custom }: { item: LinkItem; custom: Parameters<typeof kindL
     </>
   );
   if (target.type !== 'note') {
-    return <li className="ka-card flex flex-col gap-1 p-3">{body}</li>;
+    return <li className="flex flex-col px-4 py-3">{body}</li>;
   }
   return (
     <li>
@@ -39,7 +39,7 @@ function Row({ item, custom }: { item: LinkItem; custom: Parameters<typeof kindL
         type="button"
         aria-label={t('links.openPreview', { title })}
         onClick={() => open(target.noteId)}
-        className="ka-card flex w-full items-center gap-3 p-3 text-left"
+        className="ka-row text-left"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">{body}</span>
         <Icon name="chevron" />
@@ -66,7 +66,7 @@ export function LinksBox({ noteId }: { noteId: Id }) {
   return (
     <aside aria-label={t('links.boxLabel')} className="flex flex-col gap-2" data-testid="links-box">
       <h3 className="text-sm font-medium text-muted">{t('links.title')}</h3>
-      <ul className="flex flex-col gap-2">
+      <ul className="ka-card ka-list">
         {items.map((item) => (
           <Row key={`${item.direction}-${item.id}`} item={item} custom={custom} />
         ))}

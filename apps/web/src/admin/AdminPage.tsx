@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { QuietAction } from '../PageTitle';
 import { AccountShell, Field } from '../account/AccountShell';
 import type { AdminUserView, ApiResult, InvitationView } from '../account/api';
 import { failureText } from '../account/errors';
@@ -139,26 +140,20 @@ function Invitations() {
                   ` · ${t('admin.invitations.expires', { date: formatDate(inv.expiresAt) })}`}
               </span>
             </span>
-            <span className="flex gap-2">
+            <span className="flex flex-none">
               {(inv.status === 'open' || inv.status === 'expired') && (
-                <button
-                  type="button"
-                  className="ka-btn ka-btn--secondary"
-                  aria-label={t('admin.invitations.renewFor', { email: inv.email })}
+                <QuietAction
+                  icon="refresh"
+                  label={t('admin.invitations.renewFor', { email: inv.email })}
                   onClick={() => void renew(inv.id)}
-                >
-                  {t('admin.invitations.renew')}
-                </button>
+                />
               )}
               {inv.status === 'open' && (
-                <button
-                  type="button"
-                  className="ka-btn ka-btn--secondary"
-                  aria-label={t('admin.invitations.revokeFor', { email: inv.email })}
+                <QuietAction
+                  icon="trash"
+                  label={t('admin.invitations.revokeFor', { email: inv.email })}
                   onClick={() => void revoke(inv.id)}
-                >
-                  {t('admin.invitations.revoke')}
-                </button>
+                />
               )}
             </span>
           </li>
@@ -234,9 +229,9 @@ function Users() {
       {users !== null && users.length === 0 && (
         <p className="text-sm text-muted">{t('admin.users.empty')}</p>
       )}
-      <ul className="flex flex-col gap-4">
+      <ul className="ka-list">
         {(users ?? []).map((u) => (
-          <li key={u.id} className="flex flex-col gap-2">
+          <li key={u.id} className="flex flex-col gap-1 py-3">
             <span className="flex min-w-0 flex-col">
               <span className="font-medium">
                 {u.name}
@@ -255,10 +250,10 @@ function Users() {
                   : t('admin.users.never')}
               </span>
             </span>
-            <span className="flex flex-wrap gap-2">
+            <span className="-ml-3 flex flex-wrap">
               <button
                 type="button"
-                className="ka-btn ka-btn--secondary"
+                className="ka-btn ka-btn--quiet ka-btn--compact text-[var(--ka-primary)]"
                 aria-label={t('admin.users.resetLinkFor', { name: u.name })}
                 onClick={() => void resetLink(u)}
               >
@@ -266,7 +261,7 @@ function Users() {
               </button>
               <button
                 type="button"
-                className="ka-btn ka-btn--secondary"
+                className="ka-btn ka-btn--quiet ka-btn--compact text-[var(--ka-primary)]"
                 aria-label={t('admin.users.revokeSessionsFor', { name: u.name })}
                 onClick={() =>
                   void simple(
@@ -280,7 +275,7 @@ function Users() {
               {u.locked && (
                 <button
                   type="button"
-                  className="ka-btn ka-btn--secondary"
+                  className="ka-btn ka-btn--quiet ka-btn--compact text-[var(--ka-primary)]"
                   aria-label={t('admin.users.unlockFor', { name: u.name })}
                   onClick={() =>
                     void simple(

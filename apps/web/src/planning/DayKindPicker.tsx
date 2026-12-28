@@ -28,7 +28,8 @@ export function DayKindPicker({
   return (
     <>
       <fieldset className={`flex flex-col gap-2 ${className}`}>
-        <legend className="px-1 font-medium">
+        {/* Floating takes it off the edge of the surface, where browsers draw a legend. */}
+        <legend className="float-left font-medium">
           {t('planning.pick.title', {
             date: formatDate(date, i18n.language, {
               weekday: 'long',
@@ -38,7 +39,7 @@ export function DayKindPicker({
           })}
         </legend>
         {kinds.map((k) => (
-          <label key={k.key} className="flex items-center gap-2">
+          <label key={k.key} className="flex min-h-10 cursor-pointer items-center gap-3">
             <input
               type="radio"
               name={name}
@@ -53,7 +54,7 @@ export function DayKindPicker({
             </span>
           </label>
         ))}
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-10 cursor-pointer items-center gap-3">
           <input
             type="radio"
             name={name}

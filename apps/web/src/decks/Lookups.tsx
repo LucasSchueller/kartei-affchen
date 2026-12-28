@@ -12,19 +12,14 @@ const LOOKUPS = [
 export function Lookups() {
   const { t } = useTranslation();
   return (
-    <nav aria-label={t('lookups.title')} className="flex flex-col gap-3">
-      <h3 className="text-xl font-semibold">{t('lookups.title')}</h3>
-      <div className="grid grid-cols-3 gap-2">
+    <nav aria-label={t('lookups.title')} className="flex flex-col gap-2">
+      <h3 className="ka-section-title">{t('lookups.title')}</h3>
+      <div className="ka-card ka-list">
         {LOOKUPS.map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            className="ka-card ka-focusable flex flex-col items-center gap-2 px-2 py-4 text-center text-sm font-medium text-fg no-underline"
-          >
-            <span className="ka-icon-tile">
-              <Icon name={item.icon} size={20} />
-            </span>
-            {t(item.label)}
+          <Link key={item.to} to={item.to} className="ka-row ka-row--short">
+            <Icon name={item.icon} size={20} className="flex-none text-[var(--ka-primary)]" />
+            <span className="flex-1 font-medium">{t(item.label)}</span>
+            <Icon name="chevron" size={20} className="flex-none text-muted" />
           </Link>
         ))}
       </div>

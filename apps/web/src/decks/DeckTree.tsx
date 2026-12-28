@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Icon, deckStyleVars } from '@kartei/ui';
 import { DeckIcon } from '../icons/DeckIcon';
 import { Link } from '@tanstack/react-router';
@@ -53,7 +54,16 @@ export interface DeckTreeProps {
   counts?: ReadonlyMap<Id, DeckOverview>;
 }
 
-const buttonClass = 'ka-btn ka-btn--secondary ka-btn--compact ka-btn--icon';
+const buttonClass = 'ka-btn ka-btn--quiet ka-btn--icon';
+
+/** Only what is up; a deck with nothing to do says so in one word. */
+function dueText(t: TFunction, count: DeckOverview): string {
+  const parts = [
+    ...(count.due > 0 ? [t('study.countDue', { count: count.due })] : []),
+    ...(count.new > 0 ? [t('study.countNew', { count: count.new })] : []),
+  ];
+  return parts.join(' · ') || t(count.total > 0 ? 'study.countDone' : 'study.countEmpty');
+}
 
 export function DeckTree(props: DeckTreeProps) {
   const { t } = useTranslation();
@@ -138,7 +148,7 @@ export function DeckTree(props: DeckTreeProps) {
       }}
     >
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-        <ul className="flex flex-col gap-3" data-testid="deck-tree">
+        <ul className="ka-card ka-list" data-testid="deck-tree">
           {items.map((item, index) => (
             <DeckRow
               key={item.id}
@@ -206,11 +216,11 @@ function DeckRow({
       style={{
         transform: CSS.Translate.toString(transform),
         transition,
-        marginLeft: depth * INDENT_WIDTH,
+        paddingLeft: 16 + depth * INDENT_WIDTH,
         opacity: isDragging ? 0.6 : 1,
         ...({ '--ka-i': index } as CSSProperties),
       }}
-      className="ka-card ka-open-row ka-list-in flex flex-wrap items-center gap-x-2 gap-y-4 px-4 py-4 sm:gap-x-4"
+      className="ka-open-row ka-list-in ka-line"
     >
       {editMode && (
         <button
@@ -226,7 +236,7 @@ function DeckRow({
       )}
       <span
         aria-hidden="true"
-        className={`ka-deck-dot flex size-10 items-center justify-center ${deck.color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
+        className={`ka-deck-dot flex size-9 flex-none items-center justify-center ${deck.color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
         style={deck.color ? deckStyleVars(deck.color) : undefined}
       >
         <DeckIcon value={deck.icon} />
@@ -244,18 +254,15 @@ function DeckRow({
         {count && (
           <span className="text-sm text-muted" data-testid="deck-counts">
             {count.session === undefined
-              ? t('study.counts', { due: count.due, new: count.new })
+              ? dueText(t, count)
               : t('study.countsSession', { count: count.session })}
-            <span className="whitespace-nowrap">
-              {t('study.countsTotal', { count: count.total })}
-            </span>
           </span>
         )}
       </div>
       {expanded !== undefined && (
         <button
           type="button"
-          className="ka-btn ka-btn--icon -mx-2 text-secondary sm:-mx-3"
+          className="ka-btn ka-btn--quiet ka-btn--icon -mr-2"
           aria-expanded={expanded}
           aria-label={t('deck.subdecks', { name })}
           onClick={() => setDeckCollapsed(item.id, expanded)}
@@ -273,7 +280,7 @@ function DeckRow({
           params={{ deckId: item.id }}
           data-shortcut="l"
           aria-keyshortcuts="L"
-          className="ka-btn ka-btn--glass ka-btn--icon"
+          className="ka-btn ka-btn--quiet ka-btn--icon text-[var(--ka-primary)]"
           aria-label={t('study.startDeck', { name })}
         >
           <Icon name="play" />

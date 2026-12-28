@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
+import { EditSheet } from '../a11y/EditSheet';
+import { Disclosure } from '../settings/Disclosure';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
 import { ImageInput } from '../media/ImageInput';
@@ -13,10 +15,13 @@ export function EntryForm({
   initial,
   onSubmit,
   onCancel,
+  onDelete,
 }: {
   initial: EntryFormValues;
   onSubmit: (value: EntryInput) => Promise<void>;
   onCancel: () => void;
+  /** Missing for a new entry. */
+  onDelete?: () => void;
 }) {
   const { t } = useTranslation();
   const [values, setValues] = useState(initial);
@@ -27,8 +32,7 @@ export function EntryForm({
   const set = <K extends keyof EntryFormValues>(key: K, value: EntryFormValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit() {
     const parsed = parseEntryForm(values);
     if (!parsed.ok) {
       setTermMissing(true);
@@ -38,94 +42,106 @@ export function EntryForm({
     await runOnce(() => onSubmit(parsed.value));
   }
 
+  const lines = (key: 'short' | 'long', rows: number) => (
+    <label className="ka-field">
+      <span className="ka-field__name">{t(`glossary.fields.${key}`)}</span>
+      <textarea
+        rows={rows}
+        value={values[key]}
+        onChange={(e) => set(key, e.target.value)}
+        className="ka-input"
+      />
+    </label>
+  );
+  const none = t('note.detail.none');
   return (
-    <form
-      onSubmit={(e) => void submit(e)}
-      noValidate
-      aria-label={t('glossary.entryForm')}
-      className="ka-card flex flex-col gap-3 p-4"
+    <EditSheet
+      title={t(onDelete ? 'glossary.entryForm' : 'glossary.entries.create')}
+      busy={busy}
+      onClose={onCancel}
+      onDelete={onDelete}
+      deleteLabel={t('glossary.more.delete')}
+      changed={values.image !== initial.image || values.sources !== initial.sources}
+      onSubmit={() => void submit()}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1">
-          {t('glossary.fields.term')}
-          <input
-            value={values.term}
-            onChange={(e) => set('term', e.target.value)}
-            className="ka-input"
-            aria-invalid={termMissing || undefined}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          {t('glossary.fields.latin')}
-          <input
-            value={values.latin}
-            onChange={(e) => set('latin', e.target.value)}
-            className="ka-input"
-          />
-        </label>
-        {termMissing && (
-          <p role="alert" className="text-sm text-danger sm:col-span-2">
-            {t('glossary.errors.termRequired')}
-          </p>
-        )}
-        <label className="flex flex-col gap-1 sm:col-span-2">
-          {t('glossary.fields.synonyms')}
-          <input
-            value={values.synonyms}
-            onChange={(e) => set('synonyms', e.target.value)}
-            placeholder={t('glossary.fields.synonymsHint')}
-            className="ka-input"
-          />
-        </label>
-        <label className="flex flex-col gap-1 sm:col-span-2">
-          {t('glossary.fields.short')}
-          <textarea
-            rows={2}
-            value={values.short}
-            onChange={(e) => set('short', e.target.value)}
-            className="ka-input"
-          />
-        </label>
-        <label className="flex flex-col gap-1 sm:col-span-2">
-          {t('glossary.fields.long')}
-          <textarea
-            rows={4}
-            value={values.long}
-            onChange={(e) => set('long', e.target.value)}
-            className="ka-input"
-          />
-        </label>
-      </div>
-      <SourceRefsEditor value={values.sources} onChange={(next) => set('sources', next)} />
-      <div className="flex flex-col gap-2">
-        <h3 className="font-medium">{t('glossary.fields.image')}</h3>
-        {image && (
-          <img src={image} alt={values.term} className="max-h-40 self-start rounded-ka-m" />
-        )}
-        {values.image ? (
-          <div>
-            <button
-              type="button"
-              onClick={() => set('image', undefined)}
-              className="ka-btn ka-btn--secondary gap-2"
-            >
-              <Icon name="trash" size={16} />
-              {t('glossary.fields.removeImage')}
-            </button>
+      <label className="ka-field">
+        <span className="ka-field__name">{t('glossary.fields.term')}</span>
+        <input
+          value={values.term}
+          onChange={(e) => set('term', e.target.value)}
+          className="ka-input"
+          aria-invalid={termMissing || undefined}
+        />
+      </label>
+      {termMissing && (
+        <p role="alert" className="text-sm text-danger">
+          {t('glossary.errors.termRequired')}
+        </p>
+      )}
+      {lines('short', 2)}
+      {lines('long', 3)}
+      <div className="ka-list ka-sheet__rows">
+        <Disclosure
+          icon="glossary"
+          title={t('glossary.more.names')}
+          summary={[values.latin, values.synonyms].filter((v) => v.trim()).join(' · ') || none}
+        >
+          <div className="flex flex-col gap-3 pb-2">
+            <label className="ka-field">
+              <span className="ka-field__name">{t('glossary.fields.latin')}</span>
+              <input
+                value={values.latin}
+                onChange={(e) => set('latin', e.target.value)}
+                className="ka-input"
+              />
+            </label>
+            <label className="ka-field">
+              <span className="ka-field__name">{t('glossary.fields.synonyms')}</span>
+              <input
+                value={values.synonyms}
+                onChange={(e) => set('synonyms', e.target.value)}
+                placeholder={t('glossary.fields.synonymsHint')}
+                className="ka-input"
+              />
+            </label>
           </div>
-        ) : (
-          <ImageInput onImage={(media) => set('image', media.id)} />
-        )}
+        </Disclosure>
+        <Disclosure
+          icon="bookOpen"
+          title={t('note.sources.title')}
+          summary={
+            values.sources.length > 0
+              ? t('note.detail.sources', { count: values.sources.length })
+              : none
+          }
+        >
+          <div className="pb-2">
+            <SourceRefsEditor value={values.sources} onChange={(next) => set('sources', next)} />
+          </div>
+        </Disclosure>
+        <Disclosure
+          icon="image"
+          title={t('glossary.fields.image')}
+          summary={values.image ? t('glossary.more.hasImage') : t('glossary.more.noImage')}
+        >
+          <div className="flex flex-col items-start gap-2 pb-2">
+            {image && <img src={image} alt={values.term} className="max-h-40 rounded-ka-m" />}
+            {values.image ? (
+              <button
+                type="button"
+                onClick={() => set('image', undefined)}
+                className="ka-action ka-action--danger"
+              >
+                <Icon name="trash" size={20} />
+                {t('glossary.fields.removeImage')}
+              </button>
+            ) : (
+              <ImageInput onImage={(media) => set('image', media.id)} />
+            )}
+          </div>
+        </Disclosure>
       </div>
       <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
-      <div className="flex gap-2">
-        <button type="submit" disabled={busy} className="ka-btn ka-btn--primary">
-          {t('common.save')}
-        </button>
-        <button type="button" onClick={onCancel} className="ka-btn ka-btn--secondary">
-          {t('common.cancel')}
-        </button>
-      </div>
-    </form>
+    </EditSheet>
   );
 }

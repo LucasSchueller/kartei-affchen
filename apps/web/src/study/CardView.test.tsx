@@ -114,7 +114,8 @@ describe('looking at the cards of a deck', () => {
     await addBasicNote(store, deck, 'Frage A', 'Antwort A');
     const b = await addBasicNote(store, deck, 'Frage B', 'Antwort B');
     await renderAt(`/decks/${deck.id}`);
-    await user.click(within(await list()).getByRole('link', { name: 'Frage B lernen' }));
+    await user.click(within(await list()).getByRole('button', { name: 'Optionen für Frage B' }));
+    await user.click(screen.getByRole('link', { name: 'Frage B lernen' }));
     expect(await screen.findByTestId('study-progress')).toHaveTextContent('Karte 1 von 1');
     expect(screen.getByTestId('study-card')).toHaveTextContent('Frage B');
     await user.keyboard(' 2');
@@ -212,10 +213,12 @@ describe('card list', () => {
     expect(screen.getByTestId('deck-today')).toHaveTextContent('2 weitere Karten warten');
   });
 
-  it('tells that a deck set to "all cards" brings all of them', async () => {
+  it('adds no line about today when "Lernen" brings every card of the deck', async () => {
     await store.decks.update(deck.id, { overrides: { newPerDay: 1, selection: 'all' } });
     for (const n of [1, 2, 3]) await addBasicNote(store, deck, `Frage ${n}`, 'x');
     await renderAt(`/decks/${deck.id}`);
-    expect(await screen.findByTestId('deck-today')).toHaveTextContent('zeigt alle 3 Karten');
+    expect(await screen.findByTestId('deck-page-counts')).toHaveTextContent('3 Karten');
+    expect(await screen.findByRole('link', { name: /lernen/i })).toBeVisible();
+    expect(screen.queryByTestId('deck-today')).toBeNull();
   });
 });

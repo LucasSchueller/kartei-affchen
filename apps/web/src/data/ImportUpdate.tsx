@@ -173,7 +173,6 @@ export function ImportUpdate({
             <label key={value} className="flex items-start gap-2">
               <input
                 type="radio"
-                className="mt-1.5 shrink-0"
                 name={`import-update-${group}`}
                 data-testid={`import-update-${group}-${value}`}
                 checked={choices[group] === value}

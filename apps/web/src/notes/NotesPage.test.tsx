@@ -78,11 +78,13 @@ describe('notes', () => {
     const list = await screen.findByTestId('note-list');
     const item = within(list).getByRole('listitem');
     expect(within(item).getByRole('link', { name: 'Herzminutenvolumen' })).toBeVisible();
-    expect(within(item).getByTestId('card-type')).toHaveTextContent('Basis');
+    expect(within(item).getByTestId('card-type')).toHaveAccessibleName('Basis');
     // One card per entry is the normal case and needs no number.
     expect(item).not.toHaveTextContent('1 Karte');
-    expect(item).toHaveTextContent('kreislauf');
-    expect(item).toHaveTextContent('physiologie');
+    // Tags are found behind the options of the card.
+    expect(item).not.toHaveTextContent('kreislauf');
+    await user.click(within(item).getByRole('button', { name: 'Optionen für Herzminutenvolumen' }));
+    expect(item).toHaveTextContent('kreislauf, physiologie');
 
     const notes = await store.notes.listByDecks([deck.id]);
     expect(notes).toHaveLength(1);

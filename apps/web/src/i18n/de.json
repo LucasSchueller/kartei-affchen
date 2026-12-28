@@ -199,8 +199,6 @@
       "waiting_one": "{{count}} weitere Karte wartet auf die nächsten Tage, damit es nicht zu viel wird.",
       "waiting_other": "{{count}} weitere Karten warten auf die nächsten Tage, damit es nicht zu viel wird.",
       "limit": "Tageslimit ändern",
-      "all_one": "„Lernen“ zeigt die eine Karte, egal ob sie heute fällig ist.",
-      "all_other": "„Lernen“ zeigt alle {{count}} Karten, egal was heute fällig ist.",
       "some_one": "„Lernen“ zeigt {{count}} von {{total}} Karten, egal was heute fällig ist.",
       "some_other": "„Lernen“ zeigt {{count}} von {{total}} Karten, egal was heute fällig ist."
     },
@@ -284,8 +282,6 @@
     "counts": "{{due}} fällig · {{new}} neu",
     "countsSession_one": "{{count}} zum Lernen",
     "countsSession_other": "{{count}} zum Lernen",
-    "countsTotal_one": " · {{count}} Karte",
-    "countsTotal_other": " · {{count}} Karten",
     "interval": {
       "minutes": "{{count}} Min.",
       "hours": "{{count}} Std.",
@@ -392,7 +388,11 @@
     "streak": "{{count}} in Folge gewusst",
     "bestStreak": "Deine beste Serie: {{count}} in Folge",
     "stoppedTitle": "Bis zum nächsten Mal",
-    "stoppedBody": "Deine Karten warten hier auf dich."
+    "stoppedBody": "Deine Karten warten hier auf dich.",
+    "countDue": "{{count}} fällig",
+    "countNew": "{{count}} neu",
+    "countDone": "Nichts offen",
+    "countEmpty": "Noch leer"
   },
   "cardTypes": {
     "basic": {
@@ -711,7 +711,6 @@
     "newTitle": "Neue Karte",
     "editTitle": "Karte bearbeiten",
     "backToDeck": "Zurück zum Stapel",
-    "editNamed": "{{name}} bearbeiten",
     "backToCard": "Zurück zur Karte",
     "backToBrowser": "Zurück zu allen Karten",
     "withChildren": "Unterstapel einbeziehen",
@@ -1108,7 +1107,8 @@
     },
     "recommended": "{{option}} (empfohlen)",
     "more": "Weitere Einstellungen",
-    "deckSettingsHint": "Änderungen werden sofort gespeichert und gelten auch für Unterstapel ohne eigene Vorlage."
+    "deckSettingsHint": "Änderungen werden sofort gespeichert und gelten auch für Unterstapel ohne eigene Vorlage.",
+    "deleteThis": "Vorlage löschen"
   },
   "shortcuts": {
     "title": "Tastenkürzel",
@@ -1627,7 +1627,8 @@
     },
     "more": "Weitere Angaben",
     "moreSummary": "Seitenversatz und Lizenz",
-    "moreValue": "{{field}} {{value}}"
+    "moreValue": "{{field}} {{value}}",
+    "deleteThis": "Quelle löschen"
   },
   "glossary": {
     "title": "Glossar",
@@ -1705,6 +1706,13 @@
       "search": "Begriff suchen",
       "none": "Dazu gibt es keinen Eintrag.",
       "short": "Glossar"
+    },
+    "more": {
+      "names": "Latein und Synonyme",
+      "hasImage": "Vorhanden",
+      "noImage": "Keins",
+      "delete": "Eintrag löschen",
+      "deleteGlossary": "Glossar löschen"
     }
   },
   "highlight": {
@@ -2293,7 +2301,6 @@
       "hint": "Karten lassen sich miteinander verknüpfen, zum Beispiel als „Siehe auch“ oder „Ursache von“. Hier ergänzt du eigene Bezeichnungen.",
       "label": "Bezeichnung",
       "inverse": "Andersherum gelesen (freiwillig)",
-      "add": "Hinzufügen",
       "remove": "{{label}} entfernen",
       "empty": "Noch keine eigenen Bezeichnungen.",
       "labelRequired": "Bitte eine Bezeichnung eingeben.",
@@ -2301,7 +2308,8 @@
       "labelExample": "z. B. Merkhilfe für",
       "inverseExample": "z. B. Merkhilfe von",
       "inverseShown": "Andersherum: {{label}}",
-      "duplicate": "Diese Bezeichnung gibt es schon."
+      "duplicate": "Diese Bezeichnung gibt es schon.",
+      "new": "Neue Verknüpfungsart"
     },
     "graph": {
       "title": "Kartennetz",
@@ -2560,8 +2568,8 @@
       "some": "Mit deinem Budget schaffst du bis zur Prüfung etwa {{achievable}} von {{total}} neuen Karten.",
       "hint": "Mehr Minuten pro Tag oder der Kurzfrist-Modus können helfen."
     },
-    "study_one": "Für diese Prüfung lernen ({{count}} Karte)",
-    "study_other": "Für diese Prüfung lernen ({{count}} Karten)",
+    "study_one": "{{count}} Karte lernen",
+    "study_other": "{{count}} Karten lernen",
     "nothingToday": "Für heute ist bei dieser Prüfung nichts offen.",
     "passedHint": "Die Prüfung liegt hinter dir. Du kannst sie löschen, wenn du sie nicht mehr brauchst.",
     "edit": "Prüfung {{name}} bearbeiten",
@@ -2591,7 +2599,8 @@
       },
       "more": "Weitere Einstellungen",
       "moreSummary": "{{percent}} % Zielquote",
-      "shortTermHint": "Frischt an allen Tagen bis zur Prüfung auf."
+      "shortTermHint": "Frischt an allen Tagen bis zur Prüfung auf.",
+      "delete": "Prüfung löschen"
     }
   },
   "pomodoro": {
@@ -2663,7 +2672,9 @@
       "type": "Typ",
       "tier": "Ebene",
       "status": "Status",
-      "all": "Alle"
+      "all": "Alle",
+      "title": "Filter",
+      "none": "Alle Karten"
     },
     "state": {
       "due": "Heute fällig",
@@ -2677,7 +2688,6 @@
       "marked": "Markiert"
     },
     "due": {
-      "none": "noch nicht gelernt",
       "today": "heute fällig",
       "on": "fällig am {{date}}"
     },
@@ -2687,7 +2697,6 @@
     "selected_other": "{{count}} ausgewählt",
     "selectAll_one": "Den Treffer auswählen",
     "selectAll_other": "Alle {{count}} Treffer auswählen",
-    "selectNone": "Auswahl aufheben",
     "select": "{{name}} auswählen",
     "cardOfNote": "{{summary}} (Karte {{index}})",
     "unknownType": "Unbekannter Typ „{{type}}“",
@@ -2737,7 +2746,9 @@
       "skipped_cards_other": "{{count}} Karten wurden übersprungen, weil es sie nicht mehr gibt.",
       "skipped_notes_one": "{{count}} Notiz wurde übersprungen und bleibt unverändert (neuere App-Version, unbekannter Typ oder nicht lesbar).",
       "skipped_notes_other": "{{count}} Notizen wurden übersprungen und bleiben unverändert (neuere App-Version, unbekannter Typ oder nicht lesbar)."
-    }
+    },
+    "pick": "Auswählen",
+    "pickDone": "Fertig"
   },
   "csv": {
     "cardTitle": "CSV-Liste",
@@ -3303,8 +3314,7 @@
     "hint": {
       "one": "Claude schlägt dir neue Karten vor: {{title}}",
       "many_one": "Claude hat {{count}} Vorschlag für dich.",
-      "many_other": "Claude hat {{count}} Vorschläge für dich.",
-      "action": "Ansehen"
+      "many_other": "Claude hat {{count}} Vorschläge für dich."
     },
     "proposals": {
       "title": "Vorschläge von Claude",
