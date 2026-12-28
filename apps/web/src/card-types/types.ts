@@ -42,6 +42,11 @@ export interface CardTypeView<F> {
    * not say which part of an image is asked).
    */
   solutionNeedsReview?: boolean;
+  /**
+   * `Review` has nothing to operate for this card, so tapping anywhere on it reveals it. Cards
+   * without a `Review` always do (`study/useCardTap.ts`).
+   */
+  tapReveals?: (card: CardRef) => boolean;
   /** i18n key of the primary action before revealing (default `study.reveal`). */
   revealLabelKey?: string;
 }

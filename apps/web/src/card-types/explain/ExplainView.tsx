@@ -6,4 +6,5 @@ import { ExplainReview } from './ExplainReview';
 export const explainView: CardTypeView<ExplainFields> = {
   Editor: ExplainEditor,
   Review: ExplainReview,
+  tapReveals: () => true,
 };
