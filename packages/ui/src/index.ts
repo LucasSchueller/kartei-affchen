@@ -3,6 +3,7 @@ export const packageName = '@kartei/ui';
 export * from './tokens.js';
 export { cssVar, themeCss, varName } from './css.js';
 export * from './deckColor.js';
+export * from './hues.js';
 export { deckStyleVars } from './deckStyle.js';
 export * from './theme.js';
 export * from './mascot.js';

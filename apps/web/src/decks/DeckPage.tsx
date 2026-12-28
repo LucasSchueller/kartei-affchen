@@ -16,8 +16,8 @@ import {
 } from '@kartei/core';
 import { parseFields } from '@kartei/card-types';
 import { deckOverview, loadStudyContext } from '@kartei/session';
-import { Icon, deckStyleVars } from '@kartei/ui';
-import { DeckIcon } from '../icons/DeckIcon';
+import { Icon } from '@kartei/ui';
+import { DeckTile } from '../icons/DeckTile';
 import { ModalScrim } from '../a11y/ModalScrim';
 import { ExportDialog } from '../data/ExportDialog';
 import { cardTypeRegistry } from '../card-types/registry';
@@ -249,13 +249,12 @@ export function DeckPage() {
               }}
               className="ka-deck-edit ka-focusable"
             >
-              <span
-                aria-hidden="true"
-                className={`ka-deck-dot flex size-12 items-center justify-center ${data.deck.color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
-                style={data.deck.color ? deckStyleVars(data.deck.color) : undefined}
-              >
-                <DeckIcon value={data.deck.icon} />
-              </span>
+              <DeckTile
+                id={deckId}
+                color={data.deck.color}
+                icon={data.deck.icon}
+                className="size-12"
+              />
               <span className="ka-deck-edit__pen">
                 <Icon name="edit" size={16} />
               </span>
@@ -396,6 +395,7 @@ export function DeckPage() {
           )}
           {editing && (
             <DeckEditor
+              deckId={deckId}
               mode="edit"
               initial={{
                 name: data.deck.name,

@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ## Unveröffentlicht
 
+### Features
+
+- Mehr Farbe: Symbole sind bunter, der aktive Tab hat je Bereich eine eigene Farbe, und Stapel ohne gewählte Farbe bekommen automatisch einen zarten Ton (ADR 0040).
+
 ### Fixes
 
 - Blätter zum Anlegen und Bearbeiten: Auch wer mit der Zurück-Geste oder der Zurück-Taste die Seite verlässt, wird bei ungespeicherten Eingaben gefragt. Vorher gingen sie verloren.

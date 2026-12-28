@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { deckStyleVars } from '@kartei/ui';
 import { ModalScrim } from '../a11y/ModalScrim';
-import { DeckIcon } from './DeckIcon';
+import { DeckTile } from './DeckTile';
 import { IconPicker } from './IconPicker';
 
 export interface IconFieldProps {
@@ -13,23 +12,19 @@ export interface IconFieldProps {
   deckName: string;
   /** Deck colour for the preview, a valid hex value. */
   color?: string | undefined;
+  /** Missing for a new deck. */
+  deckId?: string | undefined;
 }
 
 /** Form field for a deck symbol: preview, button that opens the picker, and remove. */
-export function IconField({ value, onChange, deckName, color }: IconFieldProps) {
+export function IconField({ value, onChange, deckName, color, deckId }: IconFieldProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <fieldset className="flex flex-col gap-2">
       <legend>{t('deck.icon')}</legend>
       <div className="flex flex-wrap items-center gap-3">
-        <span
-          aria-hidden="true"
-          className={`ka-deck-dot flex size-12 items-center justify-center ${color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
-          style={color ? deckStyleVars(color) : undefined}
-        >
-          <DeckIcon value={value || undefined} />
-        </span>
+        <DeckTile id={deckId} color={color} icon={value || undefined} className="size-12" />
         <button
           type="button"
           aria-haspopup="dialog"

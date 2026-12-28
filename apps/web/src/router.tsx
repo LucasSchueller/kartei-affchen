@@ -105,19 +105,29 @@ function RootLayout() {
       {!studying && <SearchButton path={path} />}
       {!studying && (
         <TabBar label={t('nav.label')}>
-          <Link to="/decks" className="ka-tabbar__item" {...mark(DECK_PAGES)}>
+          <Link to="/decks" data-hue="blue" className="ka-tabbar__item" {...mark(DECK_PAGES)}>
             <Icon name="stacks" />
             {t('nav.decks')}
           </Link>
-          <Link to="/planung" className="ka-tabbar__item" {...mark(PLANNING_PAGES)}>
+          <Link
+            to="/planung"
+            data-hue="violet"
+            className="ka-tabbar__item"
+            {...mark(PLANNING_PAGES)}
+          >
             <Icon name="calendar" />
             {t('nav.planning')}
           </Link>
-          <Link to="/statistik" className="ka-tabbar__item">
+          <Link to="/statistik" data-hue="teal" className="ka-tabbar__item">
             <Icon name="chart" />
             {t('nav.stats')}
           </Link>
-          <Link to="/einstellungen" className="ka-tabbar__item" {...mark(SETTINGS_PAGES)}>
+          <Link
+            to="/einstellungen"
+            data-hue="orange"
+            className="ka-tabbar__item"
+            {...mark(SETTINGS_PAGES)}
+          >
             <Icon name="settings" />
             {t('nav.settings')}
           </Link>
