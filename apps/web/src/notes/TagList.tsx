@@ -12,7 +12,7 @@ export function TagList({ tags, className = '' }: { tags: readonly string[]; cla
   if (tags.length === 0) return null;
   const groups = groupTags(tags);
   const paths = groups.filter((group) => !isCardKind(group));
-  const kinds = groups.filter(isCardKind).flatMap((group) => group.names);
+  const kinds = [...new Set(groups.filter(isCardKind).flatMap((group) => group.names))];
   return (
     <div className={`flex gap-3 text-xs text-muted ${className}`}>
       <span className="flex h-5 w-5 flex-none items-center justify-center">

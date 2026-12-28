@@ -28,6 +28,7 @@ PR 61, 62, 64, 68, 69 und 70, Freigabe von Lucas am 28.12.2026. Keine Migration,
 
 ## Seit 0.6.0 in dev
 * Zurück-Geste und Zurück-Taste fragen im Bearbeiten-Blatt nach, bevor Eingaben verloren gehen (`LeaveQuestion.tsx`). In Chromium und WebKitGTK geprüft, die echte Wischgeste auf dem iPhone noch nicht.
+* Kartenmenü per Klick und Leertaste (PR 76): Play-Knopf statt „…“, Tags als Pfad, `Kartenart::…` als Etikett, Pfeil für Unterstapel vorn. In Safari noch nicht angesehen.
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).

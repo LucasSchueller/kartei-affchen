@@ -2207,6 +2207,10 @@
     scroll-behavior: auto !important;
     transition-duration: 0.12s !important;
   }
+  /* Only fades: the height is there at once, so scrolling to it finds the right place. */
+  .ka-unfold {
+    transition-property: opacity !important;
+  }
   .ka-btn:active,
   .ka-rate:active,
   .ka-card-tap:active {
@@ -2235,6 +2239,10 @@
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.12s !important;
+  }
+  /* Only fades: the height is there at once, so scrolling to it finds the right place. */
+  .ka-unfold {
+    transition-property: opacity !important;
   }
   .ka-btn:active,
   .ka-rate:active,

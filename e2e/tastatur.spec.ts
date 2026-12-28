@@ -73,6 +73,14 @@ test('the space bar folds the options of a card open and shut', async ({ page })
   await page.keyboard.press('Space');
   await expect(view).toHaveCount(0);
   await expect(row).toBeFocused();
+  // Without motion the full height is there at once, so the page can scroll to the options.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const height = await row.evaluate(async (button) => {
+    (button as HTMLElement).click();
+    await new Promise((done) => requestAnimationFrame(done));
+    return document.querySelector('.ka-unfold')!.getBoundingClientRect().height;
+  });
+  expect(height).toBeGreaterThan(150);
 });
 
 test('single keys never leave a half-filled form', async ({ page }) => {

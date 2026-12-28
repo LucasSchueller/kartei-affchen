@@ -14,7 +14,7 @@ export function Unfold({
   children,
 }: {
   open: boolean;
-  /** Space on a link inside, where it would only scroll the page. Buttons keep their own space. */
+  /** Space on a link or beside the actions, where it would only scroll the page. Buttons keep their own space. */
   onSpace?: () => void;
   children: ReactNode;
 }) {
@@ -46,10 +46,12 @@ export function Unfold({
       ref={ref}
       className="ka-unfold"
       data-open={open}
+      // A tap beside the actions keeps the focus here, so space still folds.
+      tabIndex={-1}
       inert={!open}
       aria-hidden={open ? undefined : true}
       onKeyDown={(e) => {
-        if (e.key !== ' ' || !onSpace || !(e.target as Element).matches('a')) return;
+        if (e.key !== ' ' || !onSpace || (e.target as Element).closest('button')) return;
         e.preventDefault();
         onSpace();
       }}
