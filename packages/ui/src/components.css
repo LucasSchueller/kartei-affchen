@@ -488,7 +488,7 @@
     outline-offset: calc(-1 * var(--ka-focus-width));
   }
   .ka-open-row > .ka-btn,
-  .ka-open-row > .ka-actions {
+  .ka-open-row > .ka-unfold {
     position: relative;
     z-index: 1;
   }
@@ -498,10 +498,46 @@
     }
   }
 
+  /*
+   * Options of a row that fold open below it (a11y/Unfold.tsx). The gap of the row would jump in
+   * and out with the element, so the body brings it along instead.
+   */
+  .ka-open-row:has(> .ka-unfold) {
+    row-gap: 0;
+    align-content: center;
+  }
+  .ka-unfold {
+    display: grid;
+    flex-basis: 100%;
+    grid-template-rows: 1fr;
+    /* Keeps clear of the tab bar when scrolled into view */
+    scroll-margin-bottom: 7rem;
+    transition:
+      grid-template-rows var(--ka-motion-duration-base) var(--ka-motion-ease-standard),
+      opacity var(--ka-motion-duration-base) var(--ka-motion-ease-standard);
+  }
+  .ka-unfold[data-open='false'] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  @starting-style {
+    .ka-unfold[data-open='true'] {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+  .ka-unfold__body {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .ka-unfold__body > .ka-actions {
+    margin-top: var(--ka-space-3);
+  }
+
   /* Actions of one thing, opened below it: icon and words, one per line */
   .ka-actions {
     display: flex;
-    flex-basis: 100%;
     flex-direction: column;
     padding-top: var(--ka-space-2);
     border-top: 1px solid var(--ka-border-subtle);

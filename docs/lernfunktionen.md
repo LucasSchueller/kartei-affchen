@@ -81,8 +81,8 @@ Konzept 4.1 und 4.8.
 
 ## Karten ansehen und einzeln lernen
 
-* Ein Klick in der Kartenliste öffnet `/decks/<id>/ansehen?karte=<ID>`: aufdecken und durchblättern, ohne dass sich der Lernstand ändert.
-* **Lernen** an einer Zeile startet eine Sitzung nur mit den Karten dieser Notiz (`?list=note:<ID>`). Sie zählt normal.
+* Ein Klick in der Kartenliste klappt die Optionen auf, „Ansehen“ öffnet `/decks/<id>/ansehen?karte=<ID>`: aufdecken und durchblättern, ohne dass sich der Lernstand ändert.
+* Der **Play-Knopf** an einer Zeile startet eine Sitzung nur mit den Karten dieser Notiz (`?list=note:<ID>`). Sie zählt normal.
 * Regeln und Zahlen im Stapel: ADR 0031.
 
 ## Probeklausur

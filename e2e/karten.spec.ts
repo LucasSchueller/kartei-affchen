@@ -37,9 +37,7 @@ test('create a card, edit it and see it in the list (offline-first, survives rel
   await closeMore(page);
   await page.getByRole('button', { name: 'Speichern' }).click();
 
-  // Back where the editor was opened: at the card, and from there at the list.
-  await expect(page.getByTestId('card-view')).toContainText('Wo sitzt der Sinusknoten?');
-  await page.getByRole('link', { name: 'Zurück zum Stapel' }).click();
+  // Back where the editor was opened: at the list.
   await expect(list).toContainText('Wo sitzt der Sinusknoten?');
   await expect(list).not.toContainText('2 Karten');
 

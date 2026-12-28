@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from '@tanstack/react-router';
 import {
@@ -20,6 +20,8 @@ import { CSS } from '@dnd-kit/utilities';
 import type { Id, Note } from '@kartei/core';
 import { Icon } from '@kartei/ui';
 import { CardTypeLabel } from '../card-types/CardTypeLabel';
+import { Unfold } from '../a11y/Unfold';
+import { noteList } from '../study/noteList';
 import { NoteOptions } from './NoteOptions';
 
 export interface NoteItem {
@@ -43,9 +45,9 @@ export interface NoteListProps {
   withChildren: boolean;
   /** There is another deck a card can move to. */
   canChangeDeck: boolean;
-  /** Sorting mode shows the handle and the arrows instead of the options. */
   /** Cards of an archived deck are never studied. */
   canStudy: boolean;
+  /** Sorting mode shows the handle and the arrows instead of the options. */
   sorting: boolean;
   /** `index` is the target index in the resulting list. */
   onMove: (id: Id, index: number) => void;
@@ -144,6 +146,7 @@ function NoteRow({
 }) {
   const { t } = useTranslation();
   const { note } = item;
+  const toggle = useRef<HTMLButtonElement>(null);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } =
     useSortable({ id: note.id });
   return (
@@ -167,15 +170,25 @@ function NoteRow({
       )}
       <CardTypeLabel typeId={note.type} iconOnly />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Link
-          to="/decks/$deckId/ansehen"
-          params={{ deckId }}
-          search={{ karte: note.id, ...(withChildren ? {} : { nur: 'stapel' }) }}
-          data-nav-item=""
-          className="ka-open-row__link font-medium break-words"
-        >
-          {label}
-        </Link>
+        {sorting ? (
+          <span className="font-medium break-words">{label}</span>
+        ) : (
+          <button
+            ref={toggle}
+            type="button"
+            aria-expanded={open}
+            aria-label={t('note.options.open', { name: label })}
+            onClick={(e) => {
+              // Safari does not focus a clicked button, and the space bar would scroll instead.
+              e.currentTarget.focus();
+              onToggle();
+            }}
+            data-nav-item=""
+            className="ka-open-row__link text-left font-medium break-words"
+          >
+            {label}
+          </button>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted empty:hidden">
           {note.deckId !== deckId && <span>{names.get(note.deckId) ?? ''}</span>}
           {/* Core is the normal case, so only the other tier is named. */}
@@ -189,7 +202,7 @@ function NoteRow({
           )}
         </div>
       </div>
-      {sorting ? (
+      {sorting && (
         <>
           <button
             type="button"
@@ -210,34 +223,40 @@ function NoteRow({
             <Icon name="down" />
           </button>
         </>
-      ) : (
-        <>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-label={t('note.options.open', { name: label })}
-            onClick={onToggle}
-            className={buttonClass}
-          >
-            <Icon name="more" />
-          </button>
-          {open && (
-            <NoteOptions
-              noteId={note.id}
-              deckId={deckId}
-              name={label}
-              first={index === 0}
-              last={last}
-              canChangeDeck={canChangeDeck}
-              canStudy={canStudy && item.canStudy}
-              tags={note.tags}
-              onMove={(by) => onMove(note.id, index + by)}
-              onChangeDeck={() => onChangeDeck(note)}
-              onDelete={() => onDelete(note)}
-            />
-          )}
-        </>
       )}
+      {!sorting && canStudy && item.canStudy && (
+        <Link
+          to="/study/$deckId"
+          params={{ deckId }}
+          search={{ list: noteList(note.id) }}
+          aria-label={t('study.startDeck', { name: label })}
+          title={t('note.study')}
+          className={`${buttonClass} text-[var(--ka-primary)]`}
+        >
+          <Icon name="play" />
+        </Link>
+      )}
+      <Unfold
+        open={open}
+        onSpace={() => {
+          onToggle();
+          toggle.current?.focus();
+        }}
+      >
+        <NoteOptions
+          noteId={note.id}
+          deckId={deckId}
+          name={label}
+          first={index === 0}
+          last={last}
+          canChangeDeck={canChangeDeck}
+          withChildren={withChildren}
+          tags={note.tags}
+          onMove={(by) => onMove(note.id, index + by)}
+          onChangeDeck={() => onChangeDeck(note)}
+          onDelete={() => onDelete(note)}
+        />
+      </Unfold>
     </li>
   );
 }

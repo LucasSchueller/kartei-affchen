@@ -34,7 +34,7 @@ Die schwebende Tab-Leiste (`TabBar`) sitzt in der App-Shell (`apps/web/src/route
 
 Einstellungen: siehe Abschnitt „Einstellungen“. Die Stapelseite zeigt oben eine Begrüßung mit Äffchen und die Zahl der heute fälligen Karten. Alle Stapel liegen auf einer Fläche, Unterstapel sind eingerückt. Eine Zeile zeigt Symbol, Name, was offen ist („3 fällig · 2 neu“, sonst „Nichts offen“ oder „Noch leer“) und Lernen. Im Bearbeitungsmodus (Stift neben „Stapel“) hat jede Zeile nur den Ziehgriff und „…“. Dahinter klappt `DeckOptions` in der Karte auf, mit Symbol und Text je Zeile: Name, Farbe und Symbol, Lerneinstellungen, Unterstapel, Verschieben, Archivieren und zuletzt Löschen. Es ist immer nur ein Stapel aufgeklappt.
 
-Stapel mit Unterstapeln haben in beiden Modi einen Pfeil, der die Unterstapel ein- und ausklappt. Anfangs ist alles ausgeklappt. Die Wahl liegt nur lokal (`localStorage`, `kartei.collapsedDecks`, Logik in `apps/web/src/decks/collapsed.ts`). Die Zahlen eines Stapels enthalten seine Unterstapel immer, auch eingeklappt. Wer einen Stapel in einen eingeklappten verschiebt dort einen Unterstapel anlegt oder aus dem Archiv holt, klappt ihn damit aus.
+Stapel mit Unterstapeln haben in beiden Modi vorn einen Pfeil, der die Unterstapel ein- und ausklappt. Anfangs ist alles ausgeklappt. Die Wahl liegt nur lokal (`localStorage`, `kartei.collapsedDecks`, Logik in `apps/web/src/decks/collapsed.ts`). Die Zahlen eines Stapels enthalten seine Unterstapel immer, auch eingeklappt. Wer einen Stapel in einen eingeklappten verschiebt dort einen Unterstapel anlegt oder aus dem Archiv holt, klappt ihn damit aus.
 
 Icons kommen aus `lucide-react` (ISC-Lizenz, tree-shakeable), gekapselt in der Komponente `Icon` in `packages/ui` (Namen wie `stacks`, `edit`, `trash`; Aufrufer importieren Lucide nie direkt). Einheitlich Strichstärke 2, abgerundet, Größen 16, 24 oder 32. Icons sind rein dekorativ (`aria-hidden`), der Knopf trägt den zugänglichen Namen. Nie Zeichen wie ✎ oder 🗑.
 
@@ -87,6 +87,7 @@ Alle Animationen stehen in `packages/ui/src/components.css` und nutzen die Zeite
 * **Kartenwechsel:** Eine gewusste Karte fliegt mit Banane davon, eine nicht gewusste rutscht zurück unter den Stapel, „Rückgängig“ holt die Karte von links zurück (`study/CardExit.tsx`). Die wegfliegende Karte zeigt nie Kartentext.
 * **Aufdecken:** Ein Tipp auf die Karte deckt sie auf, sie dreht sich dabei um (`ka-card-flip`, 360 ms) und die Antwort erscheint erst auf der zweiten Hälfte der Drehung. Das gilt für Karten ohne eigene Felder (Basis, Lückentext, Erklären, Tabelle mit einer gefragten Zeile), geregelt in `study/useCardTap.ts` und über `tapReveals` im Kartentyp. Wo man auswählt, schreibt oder einzeln aufdeckt, bleibt die Karte stehen, sonst verrät ein Tipp daneben die Lösung. Links, Begriffe, offene Fenster und markierter Text behalten ihren Tipp.
 * Antwort steigt auf (`ka-reveal`), das Häkchen daran springt auf, richtige Auswahl und aufgedeckte Lücke federn kurz.
+* Optionen einer Zeile klappen mit `Unfold` (`a11y/Unfold.tsx`, 220 ms) auf und zu. Danach rollt die Seite so weit, dass sie ganz zu sehen sind.
 * Listen bauen sich gestaffelt auf (`ka-list-in` mit `--ka-i`), Balken wachsen (`ka-bar-in`), Zahlen zählen hoch (`rewards/CountUp.tsx`, Vorleser bekommen sofort den Endwert).
 * Ab drei gewussten Karten in Folge steht die Serie neben dem Fortschritt (`apps/web/src/study/streak.ts`). Sie lebt nur in der laufenden Sitzung und wird nicht gespeichert. Ein Fehler beendet sie ohne Kommentar, „Rückgängig“ nimmt den letzten Schritt zurück.
 * Konfetti gibt es nur, wenn wirklich gelernt wurde. War nichts fällig, heißt es „Alles erledigt“ mit dem Angebot, den ganzen Stapel zu üben.
@@ -142,7 +143,8 @@ Die Liste zeigt jeden registrierten Kartentyp, die Unterseite (`/einstellungen/k
 
 ## Kartenliste eines Stapels
 
-* Die ganze Zeile öffnet die Ansicht der Karte (`ka-open-row`), nichts wird beim Darüberfahren unterstrichen. Rechts steht nur „…“, dahinter klappen Tags, Lernen, Bearbeiten, Verschieben und Löschen auf (`decks/NoteOptions.tsx`).
+* Ein Klick auf die Zeile klappt ihre Optionen auf, ein zweiter wieder zu, die Leertaste ebenso (`ka-open-row`, `decks/NoteOptions.tsx`): Tags, Ansehen, Bearbeiten, Verschieben und Löschen. Es ist immer nur eine Karte aufgeklappt. Rechts steht nur der Play-Knopf, er lernt genau diese Karte.
+* Tags zeigt `notes/TagList.tsx` klein, damit die Frage der wichtigste Text bleibt: die Kategorie leise davor, der Tag als Pille. Gespeichert und eingetippt wird weiter `Kategorie::Tag` wie in Anki. In reinem Text steht `tagText()` („Kardio › ACS“), nie das `::`.
 * Vor dem Titel steht der Kartentyp nur als Symbol (`CardTypeLabel` mit `iconOnly`, der Name wird vorgelesen und beim Darüberfahren gezeigt), genauso in „Alle Karten“. In der Ansicht und in der Vorschau steht der Name dabei. Der Titel ist die eigentliche Frage. Wiederholte Überschriften werden übersprungen (ADR 0031).
 * Unter dem Stapelnamen steht die Gesamtzahl, in `decks/DeckToday.tsx`, was heute dran ist und was wegen des Tageslimits wartet. Bringt „Lernen“ ohnehin alle Karten des Stapels, entfällt diese Zeile.
 * Die Ansicht (`study/CardViewPage.tsx`) sagt immer, dass sich der Lernstand nicht ändert. Leertaste deckt auf und blättert weiter, die Pfeiltasten blättern.
@@ -160,7 +162,7 @@ Die Liste zeigt jeden registrierten Kartentyp, die Unterseite (`/einstellungen/k
 Eine Liste ist eine einzige Fläche mit dünnen Linien (`ka-card ka-list`), nie eine Reihe einzelner Kästen.
 
 * Eine Zeile (`ka-line`, bei Einstellungen `ka-row`) zeigt einen Titel und höchstens eine kurze Angabe darunter. Alles Weitere steht dort, wohin der Tipp führt.
-* Ein Tipp auf die Zeile öffnet oder bearbeitet (`ka-open-row`). Führt er zum Inhalt (Glossar), steht rechts ein Stift zum Bearbeiten. Mehr als zwei Symbole rechts hat keine Zeile, Seltenes liegt hinter „…“ oder im Blatt.
+* Ein Tipp auf die Zeile öffnet oder bearbeitet (`ka-open-row`). In der Kartenliste klappt er die Optionen auf. Führt er zum Inhalt (Glossar), steht rechts ein Stift zum Bearbeiten. Mehr als zwei Symbole rechts hat keine Zeile, Seltenes liegt hinter „…“ oder im Blatt.
 * Aktionen in Zeilen und neben Überschriften sind leise Symbole ohne Rahmen (`QuietAction` in `PageTitle.tsx`, Stil `ka-btn--quiet`). Sie schrumpfen nie, der Text daneben bricht um.
 * Neues entsteht über das Plus neben dem Seitentitel (`PageTitle`), nicht über einen gefüllten Knopf.
 * Auswahlkästchen und Sammelaktionen erscheinen erst nach „Auswählen“. Filter liegen in einer `Disclosure`, die nennt, was gerade gilt.
