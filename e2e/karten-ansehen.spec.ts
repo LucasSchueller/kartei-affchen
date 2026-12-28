@@ -79,6 +79,33 @@ test('the editor asks before unsaved text is lost, also for the back button', as
   expect(errors).toEqual([]);
 });
 
+test('an edit sheet asks as well before the back button drops its input', async ({ page }) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  await page.goto('/decks');
+  await page.getByRole('link', { name: 'Quellen' }).first().click();
+  await page.getByRole('button', { name: 'Neue Quelle' }).click();
+  const sheet = page.getByRole('dialog');
+  // Nothing typed yet: going back just works.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/decks$/);
+  await expect(sheet).toHaveCount(0);
+  await page.goForward();
+  await page.getByRole('button', { name: 'Neue Quelle' }).click();
+  const field = sheet.getByRole('textbox').first();
+  await field.fill('Fast verloren');
+  await page.goBack();
+  const question = page.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+  await question.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(page).toHaveURL(/\/quellen$/);
+  await expect(field).toHaveValue('Fast verloren');
+  await page.goBack();
+  await question.getByRole('button', { name: 'Verwerfen' }).click();
+  await expect(page).toHaveURL(/\/decks$/);
+  await expect(sheet).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('the text field and the text drawn below it break their lines alike', async ({ page }) => {
   const deckId = await createDeck(page, 'Pflanzen');
   await openNewNote(page, deckId, 'Basis');

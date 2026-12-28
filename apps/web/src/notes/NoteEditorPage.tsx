@@ -11,7 +11,7 @@ import type { FromBrowser } from '../browser/search';
 import { draftCards } from '../study/viewCards';
 import { DeskContext } from '../card-types/writing/desk';
 import { DraftPreview } from './DraftPreview';
-import { LeaveQuestion } from './LeaveQuestion';
+import { LeaveQuestion } from '../a11y/LeaveQuestion';
 import { MoreSheet, type NoteDetails } from './MoreSheet';
 import { parseTags } from './tags';
 import { TypeChoice } from './TypeChoice';

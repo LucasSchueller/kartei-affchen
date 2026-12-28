@@ -173,7 +173,7 @@ Eine Liste ist eine einzige Fläche mit dünnen Linien (`ka-card ka-list`), nie 
 
 * Links Schließen, in der Mitte, was bearbeitet wird, rechts „Speichern“. Löschen steht ganz unten in Rot und fragt nach. Die Frage liegt über dem Blatt, beim Abbrechen bleibt das Eingetippte erhalten.
 * Auf dem Handy kommt das Blatt von unten, sonst liegt es in der Mitte.
-* Schließen und Escape fragen nach, sobald etwas geändert wurde (`DiscardQuestion`). Was keine Eingabe in ein Feld ist, etwa Farbe oder Symbol, meldet die Seite über `changed`.
+* Schließen und Escape fragen nach, sobald etwas geändert wurde (`DiscardQuestion`). Was keine Eingabe in ein Feld ist, etwa Farbe oder Symbol, meldet die Seite über `changed`. Dieselbe Frage kommt, wenn jemand die Seite verlässt, auch mit der Zurück-Geste (`LeaveQuestion`).
 * Felder benutzen `ka-field` mit kleiner Beschriftung (`ka-field__name`). Fehler stehen im Blatt, nach dem Speichern rollt es dorthin. Etwas Neues beginnt im ersten Feld.
 * Nie ein Formular in die Liste oder unter sie klappen. Auch Import und Export öffnen über der Seite.
 
