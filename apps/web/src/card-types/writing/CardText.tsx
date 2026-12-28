@@ -18,6 +18,7 @@ import { useDesk } from './desk';
 import { toggleBold } from './format';
 import { FormatTools } from './FormatTools';
 import { pieces } from './syntax';
+import { writeText } from './writeText';
 
 /** One object for all renders, so the preview is not rendered anew each time. */
 const ALL_FILLED = { active: 'all', reveal: true } as const;
@@ -159,10 +160,7 @@ export function CardText({
               e.preventDefault();
               const { value: text, selectionStart, selectionEnd } = area.current;
               const next = toggleBold(text, selectionStart, selectionEnd);
-              onValue(next.text);
-              requestAnimationFrame(() =>
-                area.current?.setSelectionRange(next.selStart, next.selEnd),
-              );
+              writeText(area.current, () => onValue(next.text), next);
             }
             if (area.current) onKeyDown?.(e, area.current);
           }}
