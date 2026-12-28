@@ -1,3 +1,4 @@
+import { PageTitle } from '../PageTitle';
 import { useMemo } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -35,13 +36,12 @@ export function PlanningPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-semibold">{t('planning.title')}</h2>
-        <Link to="/pruefungen" className="ka-btn ka-btn--glass ka-btn--compact">
+      <PageTitle title={t('planning.title')}>
+        <Link to="/pruefungen" className="ka-btn ka-btn--quiet ka-btn--compact">
           <Icon name="listChecks" size={16} />
           {t('planning.toExams')}
         </Link>
-      </div>
+      </PageTitle>
       <nav aria-label={t('planning.tabs')} className="ka-tabs">
         {TABS.map((item) => (
           <Link

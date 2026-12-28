@@ -92,7 +92,9 @@ function RootLayout() {
   const path = useRouterState({ select: (r) => r.location.pathname });
   // Looking at cards and editing one have their own buttons at the bottom of the screen.
   const studying =
-    path.startsWith('/study/') || /^\/(notes\/|decks\/[^/]+\/(ansehen|notes\/))/.test(path);
+    path.startsWith('/study/') ||
+    path.startsWith('/zu-zweit/') ||
+    /^\/(notes\/|decks\/[^/]+\/(ansehen|notes\/))/.test(path);
   // The resolved location changes once the new page is there, the other one right on the tap.
   useRouteFocus(useRouterState({ select: (r) => r.resolvedLocation?.pathname }));
   const mark = (pages: RegExp) => (pages.test(path) ? { 'aria-current': 'page' as const } : {});

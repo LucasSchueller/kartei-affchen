@@ -2,7 +2,6 @@ import { HeaderBack } from '../HeaderBack';
 import { useMemo, useState } from 'react';
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@kartei/ui';
 import type { GlossaryEntry } from '@kartei/core';
 import { ConfirmDialog } from '../browser/ConfirmDialog';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
@@ -12,6 +11,7 @@ import { useLive } from '../store/useLive';
 import { EntryForm } from './EntryForm';
 import { EMPTY_ENTRY_FORM, entryMatches, entryPatch, formFromEntry } from './form';
 import { learnEntriesAsCards, type LearnAsCardsResult } from './learnAsCards';
+import { PageTitle, QuietAction } from '../PageTitle';
 import { usePageTitle } from '../pageTitle';
 
 type Mode = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; entry: GlossaryEntry };
@@ -144,32 +144,22 @@ export function GlossaryPage() {
   return (
     <section className="flex flex-col gap-4">
       <HeaderBack to="/glossar" label={t('glossary.back')} />
-      <div className="flex items-center gap-1">
-        <h2 className="min-w-0 flex-1 text-2xl font-semibold">
-          {glossary.status === 'ready' ? glossary.value?.name : ''}
-        </h2>
+      <PageTitle title={glossary.status === 'ready' ? glossary.value?.name : ''}>
         {all.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setLearning(true)}
+          <QuietAction
+            icon="stacks"
+            label={t('glossary.learn.open')}
             disabled={learning}
-            aria-label={t('glossary.learn.open')}
-            title={t('glossary.learn.open')}
-            className="ka-btn ka-btn--quiet ka-btn--icon"
-          >
-            <Icon name="stacks" size={20} />
-          </button>
+            onClick={() => setLearning(true)}
+          />
         )}
-        <button
-          type="button"
+        <QuietAction
+          icon="plus"
+          size={24}
+          label={t('glossary.entries.create')}
           onClick={() => setMode({ kind: 'create' })}
-          aria-label={t('glossary.entries.create')}
-          title={t('glossary.entries.create')}
-          className="ka-btn ka-btn--quiet ka-btn--icon"
-        >
-          <Icon name="plus" />
-        </button>
-      </div>
+        />
+      </PageTitle>
       <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
       {mode.kind === 'create' && (
         <EntryForm
@@ -188,7 +178,6 @@ export function GlossaryPage() {
           initial={formFromEntry(mode.entry)}
           onDelete={() => {
             setDeleting(mode.entry);
-            setMode({ kind: 'idle' });
           }}
           onCancel={() => setMode({ kind: 'idle' })}
           onSubmit={async (value) => {
@@ -251,6 +240,7 @@ export function GlossaryPage() {
           onCancel={() => setDeleting(null)}
           onConfirm={() => {
             setDeleting(null);
+            setMode({ kind: 'idle' });
             void remove(deleting);
           }}
         />

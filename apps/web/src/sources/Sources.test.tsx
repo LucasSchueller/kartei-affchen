@@ -90,7 +90,8 @@ describe('source directory', () => {
     await store.notes.update(note.id, { sources: [{ sourceId: created!.id, page: '5' }] }, [
       { ordinal: 1, key: 'fwd' },
     ]);
-    await user.click(screen.getByRole('button', { name: 'Quelle NS löschen' }));
+    await user.click(screen.getByRole('button', { name: 'Quelle NS bearbeiten' }));
+    await user.click(await screen.findByRole('button', { name: 'Quelle löschen' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('1 Karte verweist darauf');
     await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));

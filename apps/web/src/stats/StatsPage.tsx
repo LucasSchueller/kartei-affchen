@@ -1,3 +1,4 @@
+import { PageTitle } from '../PageTitle';
 import { useMemo } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -226,9 +227,9 @@ export function StatsView({ stats }: { stats: Stats }) {
         {stats.exams.length === 0 ? (
           <p>{t('stats.exams.empty')}</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="ka-list">
             {stats.exams.map(({ exam, readiness }) => (
-              <li key={exam.id} className="ka-card flex flex-col gap-1 p-3" data-exam={exam.name}>
+              <li key={exam.id} className="flex flex-col gap-1 py-3" data-exam={exam.name}>
                 <span className="font-medium">{exam.name}</span>
                 <span className="text-sm text-muted">
                   {t('stats.exams.date', { date: exam.date })}
@@ -267,7 +268,7 @@ export function StatsPage() {
   const stats = useMemo(() => (live.status === 'ready' ? computeStats(live.value) : null), [live]);
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-2xl font-semibold">{t('stats.title')}</h2>
+      <PageTitle title={t('stats.title')} />
       {live.status === 'loading' && <p role="status">{t('stats.loading')}</p>}
       {live.status === 'error' && (
         <p role="alert" className="ka-notice ka-notice--error text-danger">

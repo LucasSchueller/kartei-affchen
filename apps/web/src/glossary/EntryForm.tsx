@@ -59,6 +59,9 @@ export function EntryForm({
       title={t(onDelete ? 'glossary.entryForm' : 'glossary.entries.create')}
       busy={busy}
       onClose={onCancel}
+      onDelete={onDelete}
+      deleteLabel={t('glossary.more.delete')}
+      changed={values.image !== initial.image || values.sources !== initial.sources}
       onSubmit={() => void submit()}
     >
       <label className="ka-field">
@@ -139,12 +142,6 @@ export function EntryForm({
         </Disclosure>
       </div>
       <ActionErrorNotice error={error} lead={t('glossary.saveError')} />
-      {onDelete && (
-        <button type="button" onClick={onDelete} className="ka-action ka-action--danger self-start">
-          <Icon name="trash" size={20} />
-          {t('glossary.more.delete')}
-        </button>
-      )}
     </EditSheet>
   );
 }

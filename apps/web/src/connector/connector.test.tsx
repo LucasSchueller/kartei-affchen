@@ -308,7 +308,7 @@ describe('proposals', () => {
     const { fetchFn, sent } = fakeServer(routes({ [DECIDE]: () => json(204) }));
     await renderAt('/decks', fetchFn);
     expect(await screen.findByTestId('proposals-hint')).toHaveTextContent('Knoten');
-    await userEvent.click(screen.getByRole('link', { name: 'Ansehen' }));
+    await userEvent.click(screen.getByRole('link', { name: /Knoten/ }));
 
     expect(await screen.findByText('Palstek')).toBeInTheDocument();
     expect(screen.getByText('Achtknoten')).toBeInTheDocument();

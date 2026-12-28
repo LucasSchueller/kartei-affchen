@@ -1,3 +1,4 @@
+import { PageTitle } from '../PageTitle';
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -79,7 +80,7 @@ function Consent({ accountId }: { accountId: string | null }) {
 
   return (
     <section className="flex flex-col gap-5">
-      <h2 className="text-2xl font-semibold">{t('connector.connect.title')}</h2>
+      <PageTitle title={t('connector.connect.title')} />
       {params === null && <p className="ka-notice">{t('connector.connect.nothing')}</p>}
       {params !== null && state.status === 'signedOut' && (
         <>

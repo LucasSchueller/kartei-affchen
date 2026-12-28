@@ -19,9 +19,9 @@ export function LinkedFrom({ deckId }: { deckId: Id }) {
   return (
     <section aria-label={t('links.linkedFrom.title')} className="flex flex-col gap-2">
       <h3 className="text-lg font-semibold">{t('links.linkedFrom.title')}</h3>
-      <ul className="flex flex-col gap-2" data-testid="linked-from">
+      <ul className="ka-card ka-list" data-testid="linked-from">
         {live.value.rows.map(({ link, source }) => (
-          <li key={link.id} className="ka-card flex flex-col gap-1 p-3">
+          <li key={link.id} className="flex flex-col px-4 py-3">
             <Link to="/notes/$noteId" params={{ noteId: source.noteId }} className="ka-link">
               {source.title ?? t('note.noSummary')}
             </Link>

@@ -22,6 +22,9 @@ PR 35, 40 bis 60, 63 und 65, Freigabe von Lucas am 27.12.2026. Seit dem Update o
 * Android-App auf einem echten Gerät testen, auch die Anmeldung über den Browser.
 * Konnektor mit dem echten Claude verbinden, das ging vorher nicht.
 
+## Seit 0.5.0 in Arbeit
+* Ruhigere Gestaltung der ganzen App (ADR 0039), PR nach `dev` von `claude/project-thread-ncfqt9`.
+
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).
 2. Lucas: OAuth-Client für Google anlegen und ID und Secret direkt an den Server-Koordinator geben (013).

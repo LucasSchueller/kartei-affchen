@@ -11,8 +11,9 @@ test('preset change reaches the sub-deck, override can be reset, all survives a 
   page,
 }) => {
   await page.goto('/presets');
+  await page.getByRole('button', { name: 'Neue Vorlage' }).click();
   await page.getByLabel('Name der neuen Vorlage').fill('Intensiv');
-  await page.getByRole('button', { name: 'Vorlage anlegen' }).click();
+  await page.getByRole('button', { name: 'Speichern' }).click();
   await page.getByRole('link', { name: 'Intensiv' }).click();
   const perDay = page.getByLabel('Neue Karten pro Tag', { exact: true });
   await perDay.fill('5');

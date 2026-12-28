@@ -1,3 +1,4 @@
+import { PageTitle } from '../PageTitle';
 import { useTranslation } from 'react-i18next';
 import { AccountSection } from '../account/AccountSection';
 import { ClaudeRow } from '../connector/ClaudeRow';
@@ -18,7 +19,7 @@ export function SettingsPage() {
   const backupAt = lastBackup.status === 'ready' ? lastBackup.value : undefined;
   return (
     <section className="flex flex-col gap-6">
-      <h2 className="text-2xl font-semibold">{t('settings.title')}</h2>
+      <PageTitle title={t('settings.title')} />
       <AccountSection />
       <SyncSection />
       <RowGroup title={t('settings.group.study')}>

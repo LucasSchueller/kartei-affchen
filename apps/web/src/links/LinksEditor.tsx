@@ -94,9 +94,9 @@ export function LinksEditor({ noteId, value, onChange }: LinksEditorProps) {
       {value.length === 0 ? (
         <p className="text-secondary">{t('links.editor.empty')}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="ka-card ka-list">
           {value.map((draft, i) => (
-            <li key={draft.id ?? `new-${i}`} className="ka-card flex items-center gap-3 p-3">
+            <li key={draft.id ?? `new-${i}`} className="ka-line px-4">
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-sm text-muted">
                   {kinds.find((k) => k.key === draft.kind)?.label ?? draft.kind}
@@ -109,7 +109,7 @@ export function LinksEditor({ noteId, value, onChange }: LinksEditorProps) {
                 type="button"
                 aria-label={t('links.editor.remove', { target: draft.label })}
                 onClick={() => onChange(value.filter((_, j) => j !== i))}
-                className="ka-btn ka-btn--glass ka-btn--icon"
+                className="ka-btn ka-btn--quiet ka-btn--icon"
               >
                 <Icon name="close" />
               </button>

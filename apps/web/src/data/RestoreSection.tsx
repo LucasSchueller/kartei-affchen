@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { importClient, type ImportClient } from '../import/client';
+import { ModalScrim } from '../a11y/ModalScrim';
 import { SettingsCard } from '../settings/rows';
 import { useLive } from '../store/useLive';
 import type { ShareEnv } from './backup';
@@ -27,27 +28,28 @@ export function RestoreSection({
   const decks = useLive((s) => s.decks.list(), [], { refresh: written });
   return (
     <SettingsCard icon="restore" title={t('data.restore.title')} hint={t('data.restore.hint')}>
-      {open ? (
-        <ImportDialog
-          mode="restore"
-          client={client}
-          // Unknown counts as data: rather offer a backup too often than overwrite something.
-          hasData={decks.status !== 'ready' || decks.value.length > 0}
-          runExport={runExport}
-          {...(shareEnv ? { shareEnv } : {})}
-          onWritten={() => setWritten((n) => n + 1)}
-          onClose={() => setOpen(false)}
-        />
-      ) : (
-        <button
-          type="button"
-          data-testid="restore-open"
-          className="ka-btn ka-btn--secondary self-start"
-          onClick={() => setOpen(true)}
-        >
-          {t('data.restore.open')}
-        </button>
+      {open && (
+        <ModalScrim>
+          <ImportDialog
+            mode="restore"
+            client={client}
+            // Unknown counts as data: rather offer a backup too often than overwrite something.
+            hasData={decks.status !== 'ready' || decks.value.length > 0}
+            runExport={runExport}
+            {...(shareEnv ? { shareEnv } : {})}
+            onWritten={() => setWritten((n) => n + 1)}
+            onClose={() => setOpen(false)}
+          />
+        </ModalScrim>
       )}
+      <button
+        type="button"
+        data-testid="restore-open"
+        className="ka-btn ka-btn--secondary self-start"
+        onClick={() => setOpen(true)}
+      >
+        {t('data.restore.open')}
+      </button>
     </SettingsCard>
   );
 }

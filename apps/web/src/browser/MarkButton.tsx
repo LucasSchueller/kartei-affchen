@@ -21,7 +21,7 @@ export function MarkButton({
       aria-pressed={marked}
       aria-label={name === undefined ? t('mark.card') : t('mark.named', { name })}
       disabled={disabled}
-      className="ka-btn ka-btn--glass ka-btn--icon ka-flag shrink-0"
+      className={`ka-btn ka-btn--${name === undefined ? 'glass' : 'quiet'} ka-btn--icon ka-flag shrink-0`}
       onClick={() => onToggle(!marked)}
     >
       <Icon name="flag" size={20} />

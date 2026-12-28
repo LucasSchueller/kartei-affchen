@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
-import type { Preset } from '@kartei/core';
-import { ModalScrim } from '../a11y/ModalScrim';
+import { EditSheet } from '../a11y/EditSheet';
+import { QuietAction } from '../PageTitle';
 import { SettingsCard } from '../settings/rows';
 import { SettingsShell } from '../settings/SettingsShell';
 import { useStore } from '../store/StoreProvider';
@@ -18,39 +18,45 @@ export function PresetsPage() {
   const presets = useLive((s) => s.presets.list(), [], { critical: true });
   const user = useLive((s) => s.settings.getUser(), []);
   const [name, setName] = useState('');
-  const [deleting, setDeleting] = useState<Preset | null>(null);
-  const { error, run, runOnce, busy } = useAction('presets');
+  const [creating, setCreating] = useState(false);
+  const { error, run, runOnce, busy, clear } = useAction('presets');
 
-  function create(event: FormEvent) {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (trimmed === '') return;
-    void runOnce(() => store.presets.create({ name: trimmed, settings: {} })).then((done) => {
-      if (done) setName('');
+  function closeForm() {
+    clear();
+    setCreating(false);
+    setName('');
+  }
+
+  function create() {
+    void runOnce(() => store.presets.create({ name: name.trim(), settings: {} })).then((done) => {
+      if (done) closeForm();
     });
   }
 
   const list = presets.status === 'ready' ? presets.value : [];
   const defaultId = user.status === 'ready' ? user.value.defaultPresetId : null;
 
-  function confirmDelete(preset: Preset) {
-    setDeleting(null);
-    void run(async () => {
-      if (defaultId === preset.id) await store.settings.updateUser({ defaultPresetId: null });
-      await store.presets.softDelete(preset.id);
-    });
-  }
-
   return (
-    <SettingsShell title={t('presets.title')} intro={t('presets.intro')}>
-      <ActionErrorNotice error={error} lead={t('presets.saveError')} />
+    <SettingsShell
+      title={t('presets.title')}
+      intro={t('presets.intro')}
+      actions={
+        <QuietAction
+          icon="plus"
+          size={24}
+          label={t('presets.createTitle')}
+          onClick={() => setCreating(true)}
+        />
+      }
+    >
+      {!creating && <ActionErrorNotice error={error} lead={t('presets.saveError')} />}
       {presets.status === 'ready' && list.length === 0 && (
         <p className="ka-notice">{t('presets.empty')}</p>
       )}
       {list.length > 0 && (
         <ul className="ka-card ka-list" aria-label={t('presets.listLabel')}>
           {list.map((p) => (
-            <li key={p.id} className="flex items-center gap-1 pr-2">
+            <li key={p.id}>
               <Link to="/presets/$presetId" params={{ presetId: p.id }} className="ka-row min-w-0">
                 <span className="min-w-0 flex-1 font-medium break-words">{p.name}</span>
                 {p.id === defaultId && (
@@ -60,38 +66,10 @@ export function PresetsPage() {
                 )}
                 <Icon name="chevron" size={20} className="flex-none text-muted" />
               </Link>
-              <button
-                type="button"
-                aria-label={t('presets.delete', { name: p.name })}
-                onClick={() => setDeleting(p)}
-                className="ka-btn ka-btn--glass ka-btn--icon flex-none"
-              >
-                <Icon name="trash" size={20} />
-              </button>
             </li>
           ))}
         </ul>
       )}
-      <SettingsCard icon="plus" title={t('presets.createTitle')} hint={t('presets.createHint')}>
-        <form onSubmit={create} className="flex flex-wrap items-end gap-2">
-          <label className="flex min-w-[min(14rem,100%)] flex-1 flex-col gap-1">
-            <span className="text-sm">{t('presets.newName')}</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t('presets.nameExample')}
-              className="ka-input w-full"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={busy || name.trim() === ''}
-            className="ka-btn ka-btn--primary"
-          >
-            {t('presets.create')}
-          </button>
-        </form>
-      </SettingsCard>
       {list.length > 0 && (
         <SettingsCard
           icon="check"
@@ -115,37 +93,27 @@ export function PresetsPage() {
           </select>
         </SettingsCard>
       )}
-      {deleting && (
-        <ModalScrim onClose={() => setDeleting(null)}>
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="preset-delete-title"
-            className="ka-dialog"
-          >
-            <h3 id="preset-delete-title" className="text-lg font-semibold">
-              {t('presets.deleteTitle', { name: deleting.name })}
-            </h3>
-            <p>{t('presets.deleteBody')}</p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                autoFocus
-                onClick={() => setDeleting(null)}
-                className="ka-btn ka-btn--secondary"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                onClick={() => confirmDelete(deleting)}
-                className="ka-btn ka-btn--danger"
-              >
-                {t('presets.deleteConfirm')}
-              </button>
-            </div>
-          </div>
-        </ModalScrim>
+      {creating && (
+        <EditSheet
+          title={t('presets.createTitle')}
+          busy={busy}
+          canSave={name.trim() !== ''}
+          onClose={closeForm}
+          onSubmit={create}
+        >
+          <label className="ka-field">
+            <span className="ka-field__name">{t('presets.newName')}</span>
+            <input
+              data-autofocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t('presets.nameExample')}
+              className="ka-input"
+            />
+          </label>
+          <p className="text-sm text-muted">{t('presets.createHint')}</p>
+          <ActionErrorNotice error={error} lead={t('presets.saveError')} />
+        </EditSheet>
       )}
     </SettingsShell>
   );

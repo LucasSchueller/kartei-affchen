@@ -1,6 +1,5 @@
 import { HeaderBack } from '../HeaderBack';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Icon } from '@kartei/ui';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -30,6 +29,8 @@ import {
 import { CardTypeLabel } from '../card-types/CardTypeLabel';
 import { cardTypeRegistry } from '../card-types/registry';
 import { searchTextsOf, summaryOf } from '../decks/DeckPage';
+import { PageTitle } from '../PageTitle';
+import { Disclosure } from '../settings/Disclosure';
 import { useStore } from '../store/StoreProvider';
 import { useLive } from '../store/useLive';
 import { BulkActions, type Unit } from './BulkActions';
@@ -43,6 +44,9 @@ import { usePageTitle } from '../pageTitle';
 
 export const PAGE_SIZE = 100;
 const DEBOUNCE_MS = 200;
+
+/** Worth naming in a row; the others follow from when the card is due, a mark has its flag. */
+const SPECIAL = ['suspended', 'buried', 'leech', 'flagged'] as const;
 
 interface Data {
   decks: Deck[];
@@ -89,15 +93,14 @@ function SearchField({ q, onChange }: { q: string; onChange: (q: string) => void
     return () => window.clearTimeout(id);
   }, [draft]);
   return (
-    <label className="flex flex-col gap-1">
-      {t('browser.search')}
-      <input
-        type="search"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        className="ka-input"
-      />
-    </label>
+    <input
+      type="search"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      aria-label={t('browser.search')}
+      placeholder={t('browser.searchAll')}
+      className="ka-input"
+    />
   );
 }
 
@@ -114,6 +117,8 @@ export function BrowserPage() {
   const params = useSearch({ from: '/karten' });
   const navigate = useNavigate({ from: '/karten' });
   const [selected, setSelected] = useState<ReadonlySet<Id>>(new Set());
+  /** Check boxes and bulk actions only show up on request. */
+  const [picking, setPicking] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -249,7 +254,7 @@ export function BrowserPage() {
   }
 
   function dueLabel(card: Card): string {
-    if (!view || card.schedule.state === 0) return t('browser.due.none');
+    if (!view) return '';
     if (isDueToday(card, view.ctx.now, view.day)) return t('browser.due.today');
     const day = studyDay(card.schedule.due, view.day);
     const date = new Intl.DateTimeFormat(i18n.language, { timeZone: 'UTC' }).format(
@@ -260,6 +265,14 @@ export function BrowserPage() {
 
   const scope = params.stapel ? view?.pathOf.get(params.stapel) : undefined;
   const statusOptions = ['due', ...STATES];
+  const typeLabel = params.typ && cardTypeRegistry.get(params.typ)?.labelKey;
+  const filterSummary = [
+    ...(typeLabel ? [t(typeLabel)] : []),
+    ...(params.ebene ? [t(`note.tier_${params.ebene}`)] : []),
+    ...(params.status && statusOptions.includes(params.status)
+      ? [t(`browser.state.${params.status}`)]
+      : []),
+  ];
 
   return (
     <section className="flex flex-col gap-6">
@@ -272,7 +285,7 @@ export function BrowserPage() {
       ) : (
         <HeaderBack to="/decks" label={t('common.back')} />
       )}
-      <h2 className="text-2xl font-semibold">{t('browser.title')}</h2>
+      <PageTitle title={t('browser.open')} />
       <div className="flex flex-col gap-3">
         <SearchField q={params.q ?? ''} onChange={(q) => setParams({ q })} />
         {scope && (
@@ -290,14 +303,6 @@ export function BrowserPage() {
             </button>
           </div>
         )}
-        <details>
-          <summary className="cursor-pointer text-secondary">{t('browser.syntax.title')}</summary>
-          <ul className="mt-2 flex flex-col gap-1 text-sm text-secondary">
-            {SYNTAX.map((key) => (
-              <li key={key}>{t(`browser.syntax.${key}`)}</li>
-            ))}
-          </ul>
-        </details>
         {query.problems.length > 0 && (
           <ul role="status" className="ka-notice ka-notice--warning">
             {query.problems.map((p, i) => (
@@ -305,64 +310,84 @@ export function BrowserPage() {
             ))}
           </ul>
         )}
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex min-w-0 flex-col gap-1">
-            {t('browser.filter.deck')}
-            <select
-              value={params.stapel ?? ''}
-              onChange={(e) => setParams({ stapel: e.target.value })}
-              className="ka-input"
-            >
-              <option value="">{t('browser.filter.all')}</option>
-              {view?.paths.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.path}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1">
-            {t('browser.filter.type')}
-            <select
-              value={params.typ ?? ''}
-              onChange={(e) => setParams({ typ: e.target.value })}
-              className="ka-input"
-            >
-              <option value="">{t('browser.filter.all')}</option>
-              {cardTypeRegistry.list().map((def) => (
-                <option key={def.id} value={def.id}>
-                  {t(def.labelKey)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1">
-            {t('browser.filter.tier')}
-            <select
-              value={params.ebene ?? ''}
-              onChange={(e) => setParams({ ebene: e.target.value })}
-              className="ka-input"
-            >
-              <option value="">{t('browser.filter.all')}</option>
-              <option value="kern">{t('note.tierKern')}</option>
-              <option value="vertiefung">{t('note.tierVertiefung')}</option>
-            </select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1">
-            {t('browser.filter.status')}
-            <select
-              value={params.status ?? ''}
-              onChange={(e) => setParams({ status: e.target.value })}
-              className="ka-input"
-            >
-              <option value="">{t('browser.filter.all')}</option>
-              {statusOptions.map((state) => (
-                <option key={state} value={state}>
-                  {t(`browser.state.${state}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="ka-card">
+          <Disclosure
+            icon="sliders"
+            title={t('browser.filter.title')}
+            summary={filterSummary.join(' · ') || t('browser.filter.none')}
+          >
+            <div className="flex flex-col gap-4 pb-2">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex min-w-0 flex-col gap-1">
+                  {t('browser.filter.deck')}
+                  <select
+                    value={params.stapel ?? ''}
+                    onChange={(e) => setParams({ stapel: e.target.value })}
+                    className="ka-input"
+                  >
+                    <option value="">{t('browser.filter.all')}</option>
+                    {view?.paths.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.path}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex min-w-0 flex-col gap-1">
+                  {t('browser.filter.type')}
+                  <select
+                    value={params.typ ?? ''}
+                    onChange={(e) => setParams({ typ: e.target.value })}
+                    className="ka-input"
+                  >
+                    <option value="">{t('browser.filter.all')}</option>
+                    {cardTypeRegistry.list().map((def) => (
+                      <option key={def.id} value={def.id}>
+                        {t(def.labelKey)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex min-w-0 flex-col gap-1">
+                  {t('browser.filter.tier')}
+                  <select
+                    value={params.ebene ?? ''}
+                    onChange={(e) => setParams({ ebene: e.target.value })}
+                    className="ka-input"
+                  >
+                    <option value="">{t('browser.filter.all')}</option>
+                    <option value="kern">{t('note.tierKern')}</option>
+                    <option value="vertiefung">{t('note.tierVertiefung')}</option>
+                  </select>
+                </label>
+                <label className="flex min-w-0 flex-col gap-1">
+                  {t('browser.filter.status')}
+                  <select
+                    value={params.status ?? ''}
+                    onChange={(e) => setParams({ status: e.target.value })}
+                    className="ka-input"
+                  >
+                    <option value="">{t('browser.filter.all')}</option>
+                    {statusOptions.map((state) => (
+                      <option key={state} value={state}>
+                        {t(`browser.state.${state}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <details>
+                <summary className="cursor-pointer text-secondary">
+                  {t('browser.syntax.title')}
+                </summary>
+                <ul className="mt-2 flex flex-col gap-1 text-sm text-secondary">
+                  {SYNTAX.map((key) => (
+                    <li key={key}>{t(`browser.syntax.${key}`)}</li>
+                  ))}
+                </ul>
+              </details>
+            </div>
+          </Disclosure>
         </div>
       </div>
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
@@ -378,7 +403,17 @@ export function BrowserPage() {
               {t('browser.count', { count: matches.length })}
               {chosen.length > 0 && ` · ${t('browser.selected', { count: chosen.length })}`}
             </p>
-            {matches.length > 0 && (
+            {!picking && matches.length !== 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPicking(true)}
+                className="ka-link ka-btn-text ml-auto"
+              >
+                {t('browser.pick')}
+              </button>
+            )}
+            {picking && matches.length !== 0 && (
               <button
                 type="button"
                 disabled={busy}
@@ -388,14 +423,17 @@ export function BrowserPage() {
                 {t('browser.selectAll', { count: matches.length })}
               </button>
             )}
-            {chosen.length > 0 && (
+            {picking && (
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => setSelected(new Set())}
+                onClick={() => {
+                  setSelected(new Set());
+                  setPicking(false);
+                }}
                 className="ka-link ka-btn-text"
               >
-                {t('browser.selectNone')}
+                {t('browser.pickDone')}
               </button>
             )}
           </div>
@@ -430,7 +468,7 @@ export function BrowserPage() {
             />
           )}
           {matches.length === 0 && <p>{t('browser.empty')}</p>}
-          <ul data-testid="browser-list" className="flex flex-col gap-2">
+          <ul data-testid="browser-list" className="ka-card ka-list">
             {matches.slice(0, limit).map(({ card, note }) => {
               const summary = cached(summaries, note, (n) => summaryOf(n) || t('note.noSummary'));
               const siblings = view.perNote.get(note.id) ?? [];
@@ -443,23 +481,25 @@ export function BrowserPage() {
                   : summary;
               const found = findSnippet(query, note, summary, searchTextsOf(note));
               return (
-                <li key={card.id} className="ka-card ka-open-row flex items-start gap-3 p-3">
-                  <input
-                    type="checkbox"
-                    className="relative z-1 mt-1 size-5"
-                    checked={selected.has(card.id)}
-                    disabled={busy}
-                    onChange={(e) => toggle(card.id, e.target.checked)}
-                    aria-label={t('browser.select', { name })}
-                  />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <CardTypeLabel typeId={note.type} />
+                <li key={card.id} className="ka-open-row ka-line px-4">
+                  {picking && (
+                    <input
+                      type="checkbox"
+                      className="relative z-1 size-5"
+                      checked={selected.has(card.id)}
+                      disabled={busy}
+                      onChange={(e) => toggle(card.id, e.target.checked)}
+                      aria-label={t('browser.select', { name })}
+                    />
+                  )}
+                  <CardTypeLabel typeId={note.type} iconOnly />
+                  <div className="flex min-w-0 flex-1 flex-col">
                     <Link
                       to="/decks/$deckId/ansehen"
                       params={{ deckId: note.deckId }}
                       search={{ karte: card.id, nur: 'stapel', liste: params }}
                       data-nav-item=""
-                      className="ka-open-row__link truncate font-medium"
+                      className="ka-open-row__link line-clamp-2 font-medium"
                     >
                       {name}
                     </Link>
@@ -473,16 +513,13 @@ export function BrowserPage() {
                       </span>
                     )}
                     <span className="text-sm text-muted">
-                      {[view.pathOf.get(note.deckId), dueLabel(card)].join(' · ')}
-                    </span>
-                    <span className="flex flex-wrap gap-1">
-                      {STATES.filter((state) => hasState(card, state, view.ctx.now)).map(
-                        (state) => (
-                          <span key={state} className="ka-pill">
-                            {t(`browser.state.${state}`)}
-                          </span>
+                      {[
+                        view.ctx.decks.get(note.deckId)?.name,
+                        ...(card.schedule.state === 0 ? [] : [dueLabel(card)]),
+                        ...SPECIAL.filter((state) => hasState(card, state, view.ctx.now)).map(
+                          (state) => t(`browser.state.${state}`),
                         ),
-                      )}
+                      ].join(' · ')}
                     </span>
                     {isMarked(card) && (
                       <div className="relative z-1 self-start">
@@ -498,15 +535,6 @@ export function BrowserPage() {
                       void run('cards', () => setMarked(store, [card.id], marked))
                     }
                   />
-                  <Link
-                    to="/notes/$noteId"
-                    params={{ noteId: note.id }}
-                    search={{ liste: params }}
-                    aria-label={t('note.editNamed', { name })}
-                    className="ka-btn ka-btn--secondary ka-btn--icon"
-                  >
-                    <Icon name="edit" />
-                  </Link>
                 </li>
               );
             })}

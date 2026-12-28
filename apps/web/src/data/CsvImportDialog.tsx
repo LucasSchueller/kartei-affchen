@@ -101,7 +101,7 @@ export function CsvImportDialog({ decks, onWritten, onClose }: CsvImportDialogPr
       aria-modal="true"
       aria-labelledby="csv-title"
       data-testid="csv-dialog"
-      className="ka-dialog max-w-none"
+      className="ka-dialog ka-sheet"
     >
       <h2 id="csv-title" className="text-lg font-semibold">
         {t('csv.title')}

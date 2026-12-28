@@ -1,3 +1,4 @@
+import { PageTitle } from '../PageTitle';
 import { HeaderBack } from '../HeaderBack';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,7 +61,7 @@ export function RewardsPage() {
   return (
     <section className="flex flex-col gap-5">
       <HeaderBack to="/decks" label={t('rewards.back')} />
-      <h2 className="text-2xl font-semibold">{t('rewards.title')}</h2>
+      <PageTitle title={t('rewards.title')} />
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
       {live.status === 'error' && (
         <p role="alert" className="ka-notice ka-notice--error text-danger">

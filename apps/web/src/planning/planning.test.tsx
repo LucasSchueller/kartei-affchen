@@ -171,9 +171,12 @@ describe('today on the deck page', () => {
     );
   });
 
-  it('shows no limit when nothing is planned', async () => {
+  it('stays quiet when nothing is planned', async () => {
+    await store.decks.create({ parentId: null, name: 'Vorrat' });
     await renderAt('/decks');
-    expect(await screen.findByTestId('today-budget')).toHaveTextContent('Heute: ohne Zeitgrenze');
+    expect(await screen.findByText('Vorrat')).toBeVisible();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(screen.queryByTestId('today-budget')).toBeNull();
   });
 
   it('suggests prework when a coming day is too tight, and studies a card list', async () => {

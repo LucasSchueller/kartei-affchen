@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ModalScrim } from '../a11y/ModalScrim';
 import { incomingFile } from '../platform/incomingFile';
 import { importClient, type ImportClient } from '../import/client';
 import { SettingsCard } from '../settings/rows';
@@ -77,111 +78,115 @@ export function DataPage({
   return (
     <section className="flex flex-col gap-5" data-testid="data-page">
       <SettingsCard icon="download" title={t('data.import.title')} hint={t('data.import.hint')}>
-        {dialog === 'import' ? (
-          <ImportDialog
-            key={receivedCount}
-            mode="import"
-            decks={deckList}
-            {...dialogProps}
-            {...(example ? { initialFile: example } : {})}
-          />
-        ) : (
-          <>
-            <button
-              type="button"
-              data-testid="import-open"
-              className="ka-btn ka-btn--primary self-start"
-              onClick={() => setDialog('import')}
-            >
-              {t('data.import.open')}
-            </button>
-            <ExampleDecks
+        {dialog === 'import' && (
+          <ModalScrim>
+            <ImportDialog
+              key={receivedCount}
+              mode="import"
               decks={deckList}
-              onPick={(file) => {
-                setExample(file);
-                setDialog('import');
-              }}
+              {...dialogProps}
+              {...(example ? { initialFile: example } : {})}
             />
-          </>
+          </ModalScrim>
         )}
-        {report && dialog !== 'import' && (
-          <div className="flex flex-col gap-2" data-testid="import-last">
-            <h4 className="text-sm font-medium">
+
+        <button
+          type="button"
+          data-testid="import-open"
+          className="ka-btn ka-btn--primary self-start"
+          onClick={() => setDialog('import')}
+        >
+          {t('data.import.open')}
+        </button>
+        <ExampleDecks
+          decks={deckList}
+          onPick={(file) => {
+            setExample(file);
+            setDialog('import');
+          }}
+        />
+
+        {report && (
+          <details data-testid="import-last">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
               {t('data.import.last', {
                 date: new Date(report.at).toLocaleString('de-DE', {
                   dateStyle: 'medium',
                   timeStyle: 'short',
                 }),
               })}
-            </h4>
+            </summary>
             <ImportReportView
               run={report}
               testId="import-last-report"
               {...(copy ? { copy } : {})}
             />
-          </div>
+          </details>
         )}
       </SettingsCard>
 
       <ClaudeSkillCard {...(shareEnv ? { shareEnv } : {})} />
 
       <SettingsCard icon="spreadsheet" title={t('csv.cardTitle')} hint={t('csv.cardHint')}>
-        {dialog === 'csv' ? (
-          <CsvImportDialog
-            decks={deckList}
-            onWritten={dialogProps.onWritten}
-            onClose={dialogProps.onClose}
-          />
-        ) : (
-          <button
-            type="button"
-            data-testid="csv-open"
-            className="ka-btn ka-btn--secondary self-start"
-            onClick={() => setDialog('csv')}
-          >
-            {t('csv.open')}
-          </button>
+        {dialog === 'csv' && (
+          <ModalScrim>
+            <CsvImportDialog
+              decks={deckList}
+              onWritten={dialogProps.onWritten}
+              onClose={dialogProps.onClose}
+            />
+          </ModalScrim>
         )}
+        <button
+          type="button"
+          data-testid="csv-open"
+          className="ka-btn ka-btn--secondary self-start"
+          onClick={() => setDialog('csv')}
+        >
+          {t('csv.open')}
+        </button>
       </SettingsCard>
 
       <SettingsCard icon="share" title={t('data.export.title')} hint={t('data.export.hint')}>
-        {dialog === 'export' ? (
-          <ExportDialog
-            decks={deckList}
-            runExport={runExport}
-            {...(shareEnv ? { shareEnv } : {})}
-            onClose={() => setDialog(null)}
-          />
-        ) : (
-          <button
-            type="button"
-            data-testid="export-open"
-            className="ka-btn ka-btn--secondary self-start"
-            onClick={() => setDialog('export')}
-          >
-            {t('data.export.open')}
-          </button>
+        {dialog === 'export' && (
+          <ModalScrim>
+            <ExportDialog
+              decks={deckList}
+              runExport={runExport}
+              {...(shareEnv ? { shareEnv } : {})}
+              onClose={() => setDialog(null)}
+            />
+          </ModalScrim>
         )}
+        <button
+          type="button"
+          data-testid="export-open"
+          className="ka-btn ka-btn--secondary self-start"
+          onClick={() => setDialog('export')}
+        >
+          {t('data.export.open')}
+        </button>
       </SettingsCard>
 
       <SettingsCard icon="upload" title={t('ankiExport.cardTitle')} hint={t('ankiExport.cardHint')}>
-        {dialog === 'anki-export' ? (
-          <AnkiExportDialog
-            decks={deckList}
-            {...(runAnkiExport ? { runExport: runAnkiExport } : {})}
-            {...(shareEnv ? { shareEnv } : {})}
-            onClose={dialogProps.onClose}
-          />
-        ) : (
-          <button
-            type="button"
-            data-testid="anki-export-open"
-            className="ka-btn ka-btn--secondary self-start"
-            onClick={() => setDialog('anki-export')}
-          >
-            {t('ankiExport.open')}
-          </button>
+        {dialog === 'anki-export' && (
+          <ModalScrim>
+            <AnkiExportDialog
+              decks={deckList}
+              {...(runAnkiExport ? { runExport: runAnkiExport } : {})}
+              {...(shareEnv ? { shareEnv } : {})}
+              onClose={dialogProps.onClose}
+            />
+          </ModalScrim>
         )}
+        <button
+          type="button"
+          data-testid="anki-export-open"
+          className="ka-btn ka-btn--secondary self-start"
+          onClick={() => setDialog('anki-export')}
+        >
+          {t('ankiExport.open')}
+        </button>
       </SettingsCard>
     </section>
   );

@@ -396,20 +396,18 @@ export function DeckPage() {
             </>
           )}
           {editing && (
-            <ModalScrim onClose={() => setEditing(false)}>
-              <DeckEditor
-                mode="edit"
-                initial={{
-                  name: data.deck.name,
-                  color: data.deck.color,
-                  icon: data.deck.icon,
-                }}
-                busy={edit.busy}
-                notice={<ActionErrorNotice error={edit.error} lead={t('deck.error')} />}
-                onSubmit={(value) => void saveDeck(value)}
-                onCancel={() => setEditing(false)}
-              />
-            </ModalScrim>
+            <DeckEditor
+              mode="edit"
+              initial={{
+                name: data.deck.name,
+                color: data.deck.color,
+                icon: data.deck.icon,
+              }}
+              busy={edit.busy}
+              notice={<ActionErrorNotice error={edit.error} lead={t('deck.error')} />}
+              onSubmit={(value) => void saveDeck(value)}
+              onCancel={() => setEditing(false)}
+            />
           )}
           {sharing && (
             <ModalScrim onClose={() => setSharing(false)}>

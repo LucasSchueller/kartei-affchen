@@ -1,3 +1,4 @@
+import { PageTitle } from '../PageTitle';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
@@ -21,7 +22,7 @@ export function ProposalsPage() {
     <section className="flex flex-col gap-5">
       <HeaderBack to="/decks" label={t('common.back')} />
       <div className="flex flex-col gap-2">
-        <h2 className="text-2xl font-semibold">{t('connector.proposals.title')}</h2>
+        <PageTitle title={t('connector.proposals.title')} />
         <p className="text-secondary">{t('connector.proposals.intro')}</p>
       </div>
       {state.status === 'signedOut' && (

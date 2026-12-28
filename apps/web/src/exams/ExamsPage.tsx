@@ -4,8 +4,11 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { Exam } from '@kartei/core';
 import type { ExamOutlook } from '@kartei/scheduler';
-import { Icon, Progress } from '@kartei/ui';
-import { ModalScrim } from '../a11y/ModalScrim';
+import { Progress } from '@kartei/ui';
+import { HeaderBack } from '../HeaderBack';
+import { PageTitle, QuietAction } from '../PageTitle';
+import { NavRow } from '../settings/rows';
+import { ConfirmDialog } from '../browser/ConfirmDialog';
 import { Mascot } from '../theme/mascot';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
@@ -35,13 +38,11 @@ function ExamCardView({
   overview,
   outlook,
   onEdit,
-  onDelete,
 }: {
   overview: ExamOverview;
   /** From the study plan, so both pages always say the same (ADR 0034). */
   outlook: ExamOutlook | undefined;
   onEdit: () => void;
-  onDelete: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { exam, plan, readiness, daysToExam } = overview;
@@ -64,24 +65,7 @@ function ExamCardView({
             {exam.shortTerm ? ` · ${t('exams.shortTermTag')}` : ''}
           </p>
         </div>
-        <div className="flex gap-1">
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-label={t('exams.edit', { name: exam.name })}
-            className="ka-btn ka-btn--glass ka-btn--icon"
-          >
-            <Icon name="edit" size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label={t('exams.delete', { name: exam.name })}
-            className="ka-btn ka-btn--glass ka-btn--icon"
-          >
-            <Icon name="trash" size={16} />
-          </button>
-        </div>
+        <QuietAction icon="edit" label={t('exams.edit', { name: exam.name })} onClick={onEdit} />
       </div>
       <div className="flex flex-col gap-1">
         <p data-testid="exam-readiness">{t('exams.readiness', { percent })}</p>
@@ -126,7 +110,7 @@ function ExamCardView({
   );
 }
 
-type ExamDialog = { kind: 'new' } | { kind: 'edit'; exam: Exam } | { kind: 'delete'; exam: Exam };
+type ExamDialog = { kind: 'new' } | { kind: 'edit'; exam: Exam };
 
 /** Exams: list with readiness and plan, create, edit, delete (ADR 0019 section 6). */
 export function ExamsPage() {
@@ -145,6 +129,7 @@ export function ExamsPage() {
   const studyPlan = useStudyPlan();
   const outlooks = studyPlan.status === 'ready' ? studyPlan.value.plan.exams : [];
   const [dialog, setDialog] = useState<ExamDialog | null>(null);
+  const [deleting, setDeleting] = useState<Exam | null>(null);
   const { error, run, runOnce, busy, clear } = useAction('exams');
 
   /** The form stays open until the exam is stored, so a failure never costs the input. */
@@ -177,27 +162,15 @@ export function ExamsPage() {
   const formOpen = dialog?.kind === 'new' || dialog?.kind === 'edit';
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col">
-          <Link to="/planung" className="ka-link text-sm">
-            {t('exams.toPlanning')}
-          </Link>
-          <h2 className="text-2xl font-semibold">{t('exams.title')}</h2>
-        </div>
-        <div className="flex gap-3 whitespace-nowrap">
-          <Link to="/probeklausur" className="ka-btn ka-btn--glass ka-btn--compact">
-            {t('mockExam.entry')}
-          </Link>
-          <button
-            type="button"
-            onClick={() => openDialog({ kind: 'new' })}
-            className="ka-btn ka-btn--primary ka-btn--compact"
-          >
-            <Icon name="plus" size={16} />
-            {t('exams.new')}
-          </button>
-        </div>
-      </div>
+      <HeaderBack to="/planung" label={t('exams.toPlanning')} />
+      <PageTitle title={t('exams.title')}>
+        <QuietAction
+          icon="plus"
+          size={24}
+          label={t('exams.new')}
+          onClick={() => openDialog({ kind: 'new' })}
+        />
+      </PageTitle>
       {live.status === 'loading' && <p role="status">{t('store.loading')}</p>}
       {!formOpen && <ActionErrorNotice error={error} lead={t('exams.error')} />}
       {data && data.overviews.length === 0 && (
@@ -214,11 +187,13 @@ export function ExamsPage() {
               overview={o}
               outlook={outlooks.find((x) => x.id === o.exam.id)}
               onEdit={() => openDialog({ kind: 'edit', exam: o.exam })}
-              onDelete={() => openDialog({ kind: 'delete', exam: o.exam })}
             />
           ))}
         </ul>
       )}
+      <div className="ka-card ka-list">
+        <NavRow to="/probeklausur" icon="timer" title={t('mockExam.entry')} />
+      </div>
       {data && dialog?.kind === 'new' && (
         <ExamForm
           decks={data.decks}
@@ -235,47 +210,25 @@ export function ExamsPage() {
           decks={data.decks}
           today={data.today}
           initial={dialog.exam}
+          onDelete={() => setDeleting(dialog.exam)}
           busy={busy}
           notice={<ActionErrorNotice error={error} lead={t('exams.error')} />}
           onSubmit={(d) => void save(d, dialog.exam)}
           onCancel={() => openDialog(null)}
         />
       )}
-      {dialog?.kind === 'delete' && (
-        <ModalScrim onClose={() => setDialog(null)}>
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="exam-delete-title"
-            className="ka-dialog"
-          >
-            <h3 id="exam-delete-title" className="text-lg font-semibold">
-              {t('exams.deleteTitle', { name: dialog.exam.name })}
-            </h3>
-            <p>{t('exams.deleteBody')}</p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                autoFocus
-                onClick={() => setDialog(null)}
-                className="ka-btn ka-btn--secondary"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const exam = dialog.exam;
-                  setDialog(null);
-                  void run(() => store.exams.softDelete(exam.id));
-                }}
-                className="ka-btn ka-btn--danger"
-              >
-                {t('exams.deleteConfirm')}
-              </button>
-            </div>
-          </div>
-        </ModalScrim>
+      {deleting && (
+        <ConfirmDialog
+          title={t('exams.deleteTitle', { name: deleting.name })}
+          body={t('exams.deleteBody')}
+          confirm={t('exams.deleteConfirm')}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => {
+            setDeleting(null);
+            setDialog(null);
+            void run(() => store.exams.softDelete(deleting.id));
+          }}
+        />
       )}
     </section>
   );
