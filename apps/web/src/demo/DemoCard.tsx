@@ -4,6 +4,7 @@ import type { CardTypeDefinition, SuggestedRating } from '@kartei/card-types';
 import { TextFacesReview } from '../card-types/TextFacesReview';
 import type { RevealDetail } from '../card-types/types';
 import { resolveCard } from '../study/resolveCard';
+import { useCardTap } from '../study/useCardTap';
 import { resolveDemoMedia } from './examples';
 
 const NOTHING_FAILED: readonly string[] = [];
@@ -46,6 +47,12 @@ function DemoTurn({
     setSuggested(detail?.suggested);
   }, []);
 
+  const reveal = () => {
+    if (resolved.kind === 'ok' && resolved.Review) setRevealSignal((n) => n + 1);
+    else onReveal();
+  };
+  const tap = useCardTap(resolved, revealed, reveal);
+
   const cardBox = useRef<HTMLDivElement>(null);
   const followUp = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -67,7 +74,8 @@ function DemoTurn({
         role="group"
         aria-label={t('demo.example')}
         tabIndex={-1}
-        className="outline-none ka-glass ka-study-card ka-card-in flex flex-col justify-center gap-4 border-l-8 border-l-primary px-6 py-8"
+        {...tap.handlers}
+        className={`outline-none ka-glass ka-study-card ${tap.className} flex flex-col justify-center gap-4 border-l-8 border-l-primary px-6 py-8`}
       >
         <div className="ka-reading flex flex-col gap-4">
           {Review && (
@@ -92,11 +100,7 @@ function DemoTurn({
       </p>
       <div className="flex flex-wrap gap-2">
         {!revealed && (
-          <button
-            type="button"
-            className="ka-btn ka-btn--primary"
-            onClick={() => (Review ? setRevealSignal((n) => n + 1) : onReveal())}
-          >
+          <button type="button" className="ka-btn ka-btn--primary" onClick={reveal}>
             {t(view?.revealLabelKey ?? 'study.reveal')}
           </button>
         )}

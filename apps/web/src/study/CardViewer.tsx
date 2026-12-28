@@ -5,6 +5,7 @@ import type { StudyEntry } from '@kartei/session';
 import { CardTypeLabel } from '../card-types/CardTypeLabel';
 import { CardStage } from './CardStage';
 import { resolveCard } from './resolveCard';
+import { useCardTap } from './useCardTap';
 
 export interface CardViewerProps {
   entries: readonly StudyEntry[];
@@ -76,6 +77,7 @@ function ViewedCard({
     if (shown && resolved.Review) setRevealSignal((n) => n + 1);
     else setRevealed(true);
   };
+  const tap = useCardTap(resolved, revealed, reveal);
 
   useEffect(() => {
     if (!takeFocus) return;
@@ -125,7 +127,8 @@ function ViewedCard({
         data-autofocus
         role="group"
         aria-label={t('study.progress', { position: index + 1, total: entries.length })}
-        className="ka-glass ka-study-card ka-card-in flex flex-col justify-center gap-4 border-l-8 px-6 py-10 outline-none"
+        {...tap.handlers}
+        className={`ka-glass ka-study-card ${tap.className} flex flex-col justify-center gap-4 border-l-8 px-6 py-10 outline-none`}
         style={{ borderLeftColor: entry.deck.color }}
         data-testid="card-view"
       >

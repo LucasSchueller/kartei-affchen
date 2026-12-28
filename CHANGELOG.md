@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ### Features
 
+- Lernen: Ein Tipp auf die Karte deckt sie auf, und sie dreht sich dabei um. Das gilt für Karten, auf denen es nichts auszuwählen oder auszufüllen gibt. Der Knopf und die Leertaste bleiben.
 - Stapel-Update: Der Abgleich sagt vorher, wenn eine neue Fassung schon gelernte Karten wegnimmt, und kennzeichnet entfallene Notizen, die du selbst bearbeitet hast. Behältst du bei einem Konflikt deine Fassung, bleiben auch die gelernten Karten (ADR 0037).
 
 ### Fixes
