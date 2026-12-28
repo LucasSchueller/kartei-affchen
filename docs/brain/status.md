@@ -47,7 +47,7 @@ PR 35, 40 bis 60, 63 und 65, Freigabe von Lucas am 27.12.2026. Seit dem Update o
 ## Wartet auf Server
 * 012, 014 und 015 sind erledigt (016). Von 013 fehlt der OAuth-Client für Google.
 * 017, 019 und 022 (Konnektor, Datenschutztext) sind erledigt (023), der Konnektor antwortet von außen richtig.
-* Nachricht 024 (Datenschutzerklärung, Abschnitte 2 bis 4 seit dem Sync falsch): von Lucas zu prüfen und weiterzugeben.
+* Nachricht 024 (Datenschutzerklärung, Abschnitte 2 bis 4 seit dem Sync falsch): von Lucas am 2026-12-28 freigegeben, wartet auf den Austausch und die Rückmeldung des Servers.
 * Nachricht 020 (Probe der echten Sicherung, monatlicher Zeitplan, Ablage außer Haus): von Lucas weiterzugeben. Mit erfundenen Daten ist das Zurückspielen geübt (`docs/wiederherstellung.md`), mit einer echten Sicherung noch nicht.
 * Sicherung außer Haus: Skripte fertig, wartet auf Speicherort und Zugang von Lucas.
 * Noch keine echten Lerndaten (Lucas, 2026-12-27), deshalb vor dem nächsten Update keine eigene Sicherung, nur die nächtliche. Bevor Melli richtig zu lernen beginnt, müssen eine Sicherung vor jedem Update und die Ablage außer Haus stehen.
