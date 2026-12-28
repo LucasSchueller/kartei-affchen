@@ -54,4 +54,4 @@ Der Playwright-Test `e2e/medien-worker.spec.ts` bündelt dafür einen kleinen Te
 
 ## Quellen
 
-Tabelle `sources` (Index `id`). Eine Quelle hat Kürzel, Titel, Auflage, Jahr, Seitenversatz, Version und Lizenz und wird weich gelöscht. Notizen halten Belege als `sources: [{ sourceId, page?, section? }]`. Die Lernansicht löst sie über die Quellenliste auf („LB S. 529“), eine gelöschte Quelle zeigt „Quelle entfernt“. Inline-Belege `[KÜRZEL 12]` im Text werden nur für bekannte Kürzel zum Beleg.
+Tabelle `sources` (Index `id`). Eine Quelle hat Kürzel, Titel, Auflage, Jahr, Seitenversatz, Version, Lizenz und optional einen Link (`url`) und wird weich gelöscht. Notizen halten Belege als `sources: [{ sourceId, page?, section? }]`. Die Lernansicht löst sie über die Quellenliste auf („LB S. 529“), eine gelöschte Quelle zeigt „Quelle entfernt“. Inline-Belege `[KÜRZEL 12]` im Text werden nur für bekannte Kürzel zum Beleg. Hat die Quelle einen Link, öffnen beide Arten von Belegen ihn in einem neuen Tab (ADR 0010, Nachtrag „Links an Quellen“).

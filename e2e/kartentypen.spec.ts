@@ -161,6 +161,7 @@ test('source: create it, cite it in a card and see the evidence after revealing'
   const form = page.getByRole('dialog', { name: 'Neue Quelle' });
   await form.getByLabel('Kürzel').fill('LB');
   await form.getByLabel('Titel').fill('Lehrbuch Anatomie');
+  await form.getByLabel('Link').fill('example.org/lb.pdf');
   await form.getByLabel('Auflage').fill('3');
   await form.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('list', { name: 'Quellen' })).toContainText('LB');
@@ -188,6 +189,14 @@ test('source: create it, cite it in a card and see the evidence after revealing'
   const inline = page.getByTestId('study-back').locator('.beleg');
   await expect(inline).toHaveText('LB 12');
   await expect(inline).toHaveAttribute('title', /Lehrbuch Anatomie/);
+  // The source has a link, so both kinds of evidence open it beside the running session.
+  await page.context().route('https://example.org/**', (route) => route.fulfill({ body: 'LB' }));
+  for (const link of [page.getByTestId('study-evidence').getByRole('link'), inline]) {
+    const [opened] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+    await expect(opened).toHaveURL('https://example.org/lb.pdf');
+    await opened.close();
+  }
+  await expect(page.getByTestId('study-evidence')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

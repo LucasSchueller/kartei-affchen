@@ -224,6 +224,8 @@ export const SourceSchema = z.looseObject({
   pageOffset: z.number().int().optional(),
   version: z.string().optional(),
   license: z.string().optional(),
+  /** Web address of the work; only shown as a link after `webUrl` accepted it. */
+  url: z.string().optional(),
   ...timestampShape,
 });
 export type Source = z.infer<typeof SourceSchema>;

@@ -1,6 +1,6 @@
 # Stapel erstellen · Anleitung für Agenten
 
-Fassung 1.4 · 27.12.2026 · gilt für App-Version 0.5.0, Format `lernpaket` Version 1 und alle Kartentypen in Version 1
+Fassung 1.5 · 28.12.2026 · gilt für App-Version 0.7.0, Format `lernpaket` Version 1 und alle Kartentypen in Version 1
 
 Diese Anleitung richtet sich an Agenten, die Lernstapel für Kartei-Äffchen erzeugen. Sie reicht ohne Zugriff auf das Repo aus. Einzelheiten zum Import stehen in [lernpaket.md](lernpaket.md), das maschinenlesbare Schema in [lernpaket-v1.schema.json](lernpaket-v1.schema.json).
 
@@ -66,8 +66,9 @@ Beide Dateien sind UTF-8 und liegen direkt auf der obersten Ebene des ZIP, nicht
 | Beim Import einen Stapel überschreiben | 0.4.0 |
 | Rückmeldungen von Lernenden (`feedback`) im geteilten Paket | 0.5.0 |
 | Neue Fassung abgleichen, `packageId` und `packageVersion` werden ausgewertet | 0.5.0 |
+| Belege mit Link (`url` an der Quelle) | 0.7.0 |
 
-Die laufende Version steht unter `https://kartei.amoplex.de/gesund` im Feld `version`. Ab 0.5.0 steht alles aus dieser Anleitung zur Verfügung. Nutzt der Empfänger eine ältere App, etwa ein Gerät ohne Update, gilt die Tabelle. Version 0.2.0 nimmt Notizen der vier neueren Typen an, legt aber keine Karten dafür an. Nach dem Update muss dieselbe Datei noch einmal importiert werden.
+Die laufende Version steht unter `https://kartei.amoplex.de/gesund` im Feld `version`. Ab 0.7.0 steht alles aus dieser Anleitung zur Verfügung. Ältere Versionen behalten unbekannte Felder wie `url`, zeigen sie aber nicht. Nutzt der Empfänger eine ältere App, etwa ein Gerät ohne Update, gilt die Tabelle. Version 0.2.0 nimmt Notizen der vier neueren Typen an, legt aber keine Karten dafür an. Nach dem Update muss dieselbe Datei noch einmal importiert werden.
 
 ## 4. Aufbau von `content.json`
 
@@ -77,7 +78,7 @@ Alle Listen sind optional. Verweise nutzen immer die IDs aus derselben Datei.
 | --- | --- | --- |
 | `decks` | `id`, `name` | `parentId`, `color`, `icon`, `description`, `settings`, `presetId`, `archived`, `position` |
 | `notes` | `id`, `deckId`, `type`, `fields` | `typeVersion`, `externalId`, `tags`, `tier`, `sources`, `links`, `extra`, `license`, `annotation` |
-| `sources` | `id`, `short`, `title` | `edition`, `year`, `version`, `pageOffset`, `license` |
+| `sources` | `id`, `short`, `title` | `edition`, `year`, `version`, `pageOffset`, `license`, `url` |
 | `glossaries` | `id`, `name` | `description`, `defaultSourceId` |
 | `glossary` | `id`, `term` | `glossaryId`, `synonyms`, `latin`, `short`, `long`, `sources`, `image` |
 | `links` | `id`, `fromNoteId`, `to`, `kind` | `note` |
@@ -123,6 +124,7 @@ Weitere Namen stehen im [Symbolverzeichnis](https://raw.githubusercontent.com/Lu
 * `tags` ist eine Liste. `::` bildet Ebenen, zum Beispiel `Botanik::Zelle`.
 * `extra` ist Zusatztext, der erst nach dem Aufdecken unter der Karte erscheint. Bilder und Kurzbelege werden dort nicht dargestellt, sie gehören in die Felder des Kartentyps.
 * `sources` belegt die Notiz, zum Beispiel `[{ "sourceId": "src-bio", "page": "112", "section": "3.2" }]`. `page` ist Text.
+* `url` an einer Quelle ist die Webadresse des Werks, zum Beispiel `https://example.org/leitlinie.pdf`. Belege dieser Quelle sind dann anklickbar. Erlaubt sind nur `https` und `http`, alles andere zeigt die App als reinen Text. Trage nur Adressen ein, die du geprüft hast.
 * `license` nennt die Lizenz des Inhalts. Die App warnt damit vor dem Weitergeben als Anki-Paket.
 * `annotation` gehört dem Lernenden. Lass das Feld weg.
 

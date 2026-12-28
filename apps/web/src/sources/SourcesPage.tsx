@@ -24,14 +24,14 @@ import {
   type SourceInput,
   type SourceFormValues,
 } from './form';
-import { sourceTitle } from './inline';
+import { sourceTitle } from './evidence';
 import { cardsCiting, reviewQuery, versionChanged } from './review';
 import { setReviewNeeded } from '../browser/actions';
 import { usePageTitle } from '../pageTitle';
 
 const FIELDS: readonly {
   name: keyof SourceFormValues;
-  mode?: 'numeric';
+  mode?: 'numeric' | 'url';
   wide?: boolean;
 }[] = [
   { name: 'short' },
@@ -39,6 +39,7 @@ const FIELDS: readonly {
   { name: 'edition' },
   { name: 'year', mode: 'numeric' },
   { name: 'version', wide: true },
+  { name: 'url', mode: 'url', wide: true },
 ];
 
 /** Rarely needed; they wait behind a collapsed row. */

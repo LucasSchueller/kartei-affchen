@@ -1599,14 +1599,16 @@
       "year": "Jahr",
       "pageOffset": "Seitenversatz",
       "version": "Version",
-      "license": "Lizenz"
+      "license": "Lizenz",
+      "url": "Link"
     },
     "errors": {
       "shortRequired": "Bitte ein Kürzel angeben.",
       "shortChars": "Das Kürzel darf keine Leerzeichen oder eckigen Klammern enthalten.",
       "shortTaken": "Dieses Kürzel gibt es schon.",
       "year": "Bitte ein vierstelliges Jahr angeben, zum Beispiel 2024.",
-      "pageOffset": "Bitte eine ganze Zahl angeben, zum Beispiel -2."
+      "pageOffset": "Bitte eine ganze Zahl angeben, zum Beispiel -2.",
+      "url": "Bitte eine Webadresse angeben, zum Beispiel https://example.org/leitlinie."
     },
     "deleteTitle": "Quelle {{short}} löschen?",
     "deleteBody": "Die Quelle verschwindet aus der Liste. Kein Beleg verweist darauf.",

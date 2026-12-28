@@ -1,9 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { renderMarkdown } from '@kartei/content';
 import { Pill } from '@kartei/ui';
-import type { Note, Source } from '@kartei/core';
+import type { Note } from '@kartei/core';
 import type { ReviewMode, StudyEntry } from '@kartei/session';
 import { logger } from '../errors/logger';
 import { logActionError } from '../errors/logAction';
@@ -14,26 +13,11 @@ import { collectMediaIds } from '@kartei/card-types';
 import type { RevealDetail } from '../card-types/types';
 import { GlossaryLayer } from '../glossary/GlossaryLayer';
 import type { ResolvedCard } from './resolveCard';
+import { refEvidence } from '../sources/evidence';
+import { EvidenceLine } from '../sources/EvidenceLine';
 import { ReviewNeeded } from './ReviewNeeded';
 import { LinksBox } from '../links/LinksBox';
 import { NoteRefPreview } from '../links/NoteRefPreview';
-
-function evidenceLabel(
-  t: TFunction,
-  source: Source | undefined,
-  ref: { page?: string | undefined; section?: string | undefined },
-): string {
-  const page = ref.page?.trim();
-  const head = source
-    ? page
-      ? t('study.evidence.withPage', { source: source.short, page })
-      : source.short
-    : page
-      ? t('study.evidence.removedWithPage', { page })
-      : t('study.evidence.removed');
-  const section = ref.section?.trim();
-  return section ? `${head} · ${section}` : head;
-}
 
 /** Extra info, evidence and tier: quiet, below the card, only after revealing. */
 function AfterReveal({ note }: { note: Note }) {
@@ -42,16 +26,16 @@ function AfterReveal({ note }: { note: Note }) {
   const extra = note.extra?.trim() ?? '';
   const html = useMemo(() => (extra ? renderMarkdown(extra) : ''), [extra]);
   const known = sources.status === 'ready' ? sources.value : [];
-  const labels = note.sources.map((ref) =>
-    evidenceLabel(
+  const evidence = note.sources.map((ref) =>
+    refEvidence(
       t,
       known.find((s) => s.id === ref.sourceId),
       ref,
     ),
   );
   const showTier = note.tier === 'vertiefung';
-  const hasLabels = labels.length !== 0;
-  if (!extra && !hasLabels && !showTier) return null;
+  const hasEvidence = evidence.length !== 0;
+  if (!extra && !hasEvidence && !showTier) return null;
   return (
     <aside
       aria-label={t('study.extras.label')}
@@ -62,10 +46,10 @@ function AfterReveal({ note }: { note: Note }) {
         // renderMarkdown sanitizes its output (A6), so injecting it is safe here.
         <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />
       )}
-      {(hasLabels || showTier) && (
+      {(hasEvidence || showTier) && (
         <div className="flex flex-wrap items-center gap-2">
           {showTier && <Pill>{t('study.tier.vertiefung')}</Pill>}
-          {hasLabels && <p data-testid="study-evidence">{labels.join(' · ')}</p>}
+          {hasEvidence && <EvidenceLine items={evidence} data-testid="study-evidence" />}
         </div>
       )}
     </aside>

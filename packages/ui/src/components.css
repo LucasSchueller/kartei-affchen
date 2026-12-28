@@ -1442,6 +1442,20 @@
     font-style: normal;
     white-space: nowrap;
   }
+  /* Evidence with an address: as quiet as the rest, only underlined */
+  a.beleg,
+  .ka-source-link {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .ka-source-link {
+    display: inline-block;
+    padding-block: 6px;
+  }
+  a.beleg:hover,
+  .ka-source-link:hover {
+    color: var(--ka-primary);
+  }
   /* Coloured highlights `:rot[text]` (ADR 0026); the same classes colour the picker. */
   .ka-mark-gelb {
     --ka-mark: var(--ka-mark-gelb);

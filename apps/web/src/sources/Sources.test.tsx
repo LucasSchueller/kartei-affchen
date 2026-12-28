@@ -1,4 +1,4 @@
-import { configure, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { I18nextProvider } from 'react-i18next';
@@ -168,6 +168,48 @@ describe('evidence on notes', () => {
     expect(back.querySelector('.beleg')).toHaveAttribute('title', 'Lehrbuch, 3. Auflage');
     expect(back).toHaveTextContent('[XY 1]');
     expect(back.querySelectorAll('.beleg')).toHaveLength(1);
+  });
+
+  it('opens the link of a source from the evidence, but never an unsafe one', async () => {
+    const user = userEvent.setup();
+    await renderApp('/quellen');
+    await user.click(await screen.findByRole('button', { name: 'Neue Quelle' }));
+    await user.type(screen.getByLabelText('Kürzel'), 'NS');
+    await user.type(screen.getByLabelText('Titel'), 'Lehrbuch');
+    await user.type(screen.getByLabelText('Link'), 'javascript:alert(1)');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Webadresse');
+    await user.clear(screen.getByLabelText('Link'));
+    await user.type(screen.getByLabelText('Link'), 'example.org/ns.pdf');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(async () => expect(await store.sources.list()).toHaveLength(1));
+    const linked = (await store.sources.list())[0]!;
+    // As an imported package may carry it.
+    const unsafe = await store.sources.create({
+      short: 'XY',
+      title: 'Fremd',
+      url: 'javascript:alert(1)',
+    });
+    const { note } = await addBasicNote(store, deck, 'Frage', 'Siehe [NS 529] und [XY 1]');
+    await store.notes.update(
+      note.id,
+      { sources: [{ sourceId: linked.id, page: '529' }, { sourceId: unsafe.id }] },
+      [{ ordinal: 1, key: 'fwd' }],
+    );
+    cleanup();
+    await renderApp(`/study/${deck.id}`);
+    await screen.findByText('Frage');
+    await user.keyboard(' ');
+    const evidence = await screen.findByTestId('study-evidence');
+    await waitFor(() => expect(evidence).toHaveTextContent('NS S. 529 · XY'));
+    const link = within(evidence).getByRole('link');
+    expect(link).toHaveTextContent('NS S. 529');
+    expect(link).toHaveAttribute('href', 'https://example.org/ns.pdf');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('title', 'Lehrbuch · example.org');
+    const back = screen.getByTestId('study-back');
+    expect(within(back).getByRole('link')).toHaveTextContent('NS 529');
+    expect(within(back).getByText('XY 1')).toBeVisible();
   });
 });
 
