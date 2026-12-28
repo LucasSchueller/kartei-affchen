@@ -38,7 +38,7 @@ export function DayKindPicker({
           })}
         </legend>
         {kinds.map((k) => (
-          <label key={k.key} className="flex items-center gap-2">
+          <label key={k.key} className="flex min-h-10 cursor-pointer items-center gap-3">
             <input
               type="radio"
               name={name}
@@ -53,7 +53,7 @@ export function DayKindPicker({
             </span>
           </label>
         ))}
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-10 cursor-pointer items-center gap-3">
           <input
             type="radio"
             name={name}

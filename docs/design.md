@@ -152,6 +152,7 @@ Die Liste zeigt jeden registrierten Kartentyp, die Unterseite (`/einstellungen/k
 * Zuerst die Angaben, die jeder braucht. Seltenes kommt in eine `Disclosure` (`settings/Disclosure.tsx`), deren Zeile zeigt, was gerade gilt. Ein Fehler darin klappt sie auf (`openFor`). Beispiele sind Prüfung und Quelle.
 * Angelegt und bearbeitet wird immer im selben Blatt, siehe „Bearbeiten im Blatt“.
 * Mehr als zwei Aktionen zu einer Sache sind keine Reihe von Symbolknöpfen, sondern eine Liste mit Symbol und Text (`ka-action`, in Menüs `ka-menu__item`). Häufiges oben, Löschen unten in Rot.
+* Kontrollkästchen und Auswahlpunkte sehen überall gleich aus, ohne Klasse (`components.css`, Regel für `input[type=checkbox]` und `input[type=radio]`): 22 px, abgerundet, gewählt in Primärfarbe mit Häkchen oder Punkt. Es bleiben echte Felder. Ja/Nein-Einstellungen sind weiter Schalter (`ka-switch`).
 * Farben wählt man aus Kreisen (`ka-swatch`), eine eigene Farbe über den Farbwähler des Geräts. Hex-Werte tippt niemand.
 
 ## Listen

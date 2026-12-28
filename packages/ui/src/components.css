@@ -227,6 +227,71 @@
     background: var(--ka-success);
   }
 
+  /*
+   * Every check box and radio button of the app, without a class: native inputs, so keyboard and
+   * screen readers work unchanged. `:where` keeps this weak; switches, segments, swatches and the
+   * tick of a right answer bring their own look.
+   */
+  :where(input[type='checkbox'], input[type='radio']):where(
+    :not(.ka-switch, .ka-right-tick, .ka-segment > *, .ka-swatch > *)
+  ) {
+    display: inline-grid;
+    flex: none;
+    place-content: center;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    margin: 1px 0;
+    border: 2px solid var(--ka-text-muted);
+    border-radius: 7px;
+    appearance: none;
+    background: var(--ka-surface-solid);
+    color: var(--ka-on-primary);
+    vertical-align: middle;
+    cursor: pointer;
+    transition:
+      background-color var(--ka-motion-duration-fast) var(--ka-motion-ease-standard),
+      border-color var(--ka-motion-duration-fast) var(--ka-motion-ease-standard);
+
+    &::before {
+      width: 12px;
+      height: 12px;
+      background: currentcolor;
+      clip-path: polygon(13% 45%, 0 59%, 38% 96%, 100% 21%, 86% 9%, 37% 68%);
+      content: '';
+      transform: scale(0);
+      transition: transform var(--ka-motion-duration-fast) var(--ka-motion-ease-float);
+    }
+    &[type='radio'] {
+      border-radius: 50%;
+    }
+    &[type='radio']::before {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      clip-path: none;
+    }
+    &:checked {
+      border-color: var(--ka-primary);
+      background: var(--ka-primary);
+    }
+    &:checked::before {
+      transform: scale(1);
+    }
+    &:focus-visible {
+      outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+      outline-offset: var(--ka-focus-offset);
+    }
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    /* Forced colors drop the backgrounds, so the browser draws its own control. */
+    @media (forced-colors: active) {
+      appearance: auto;
+    }
+  }
+
   /* On/off switch: a native checkbox, so keyboard and screen readers work unchanged */
   .ka-switch {
     position: relative;

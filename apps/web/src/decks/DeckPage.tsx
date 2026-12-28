@@ -360,7 +360,6 @@ export function DeckPage() {
                     type="checkbox"
                     checked={withChildren}
                     onChange={(e) => setWithChildren(e.target.checked)}
-                    className="size-5 accent-[var(--ka-primary)]"
                   />
                   {t('note.withChildren')}
                 </label>

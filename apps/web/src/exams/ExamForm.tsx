@@ -128,8 +128,8 @@ export function ExamForm({
         {flatten(buildDeckTree(decks)).map(({ deck, depth }) => (
           <label
             key={deck.id}
-            className="flex items-center gap-2"
-            style={{ paddingLeft: depth * 16 }}
+            className="flex min-h-10 cursor-pointer items-center gap-3"
+            style={{ paddingLeft: depth * 24 }}
           >
             <input
               type="checkbox"

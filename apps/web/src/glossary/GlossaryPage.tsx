@@ -214,7 +214,7 @@ export function GlossaryPage() {
                   checked={selected.has(e.id)}
                   onChange={(ev) => toggle(e.id, ev.target.checked)}
                   aria-label={t('glossary.entries.select', { term: e.term })}
-                  className="relative z-1 size-5"
+                  className="relative z-1"
                 />
               )}
               <span className="flex min-w-0 flex-1 flex-col">

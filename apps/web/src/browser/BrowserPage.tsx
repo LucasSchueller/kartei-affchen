@@ -476,7 +476,7 @@ export function BrowserPage() {
                   {picking && (
                     <input
                       type="checkbox"
-                      className="relative z-1 size-5"
+                      className="relative z-1"
                       checked={selected.has(card.id)}
                       disabled={busy}
                       onChange={(e) => toggle(card.id, e.target.checked)}

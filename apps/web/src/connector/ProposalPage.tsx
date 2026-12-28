@@ -349,7 +349,6 @@ function NoteCard({
       {onToggle && (
         <input
           type="checkbox"
-          className="mt-1 size-5 flex-none"
           aria-label={label}
           checked={checked}
           onChange={(e) => onToggle(e.target.checked)}

@@ -108,7 +108,6 @@ export function ImportDeleted({
         <label key={key} className="flex items-start gap-2">
           <input
             type="radio"
-            className="mt-1.5 shrink-0"
             name="import-deleted"
             data-testid={`import-deleted-${key}`}
             checked={choice === key}

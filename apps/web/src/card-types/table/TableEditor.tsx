@@ -61,7 +61,6 @@ export function TableEditor({ fields, onChange, issues }: EditorProps<TableField
               <input
                 type="radio"
                 name="table-mode"
-                className="h-5 w-5"
                 checked={fields.mode === mode}
                 onChange={() => onChange({ ...fields, mode })}
               />
