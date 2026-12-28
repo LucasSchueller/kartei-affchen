@@ -1,12 +1,13 @@
-import { useCallback, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import type { ResolvedCard } from './resolveCard';
 
 /** Things inside a card that have their own use for a tap. */
 const OPERABLE =
   'a, button, input, textarea, select, label, summary, audio, video, [role="button"], [tabindex]';
 
-/** Something open above the page; a tap next to it only closes it. */
-const OPEN_ABOVE = '[role="dialog"], .ka-menu';
+/** A popup above the card; a tap next to it only closes it. The card may itself be in a dialog. */
+const popupOpen = (card: Element): boolean =>
+  [...document.querySelectorAll('[role="dialog"]')].some((dialog) => !dialog.contains(card));
 
 const hasSelection = (): boolean => window.getSelection()?.isCollapsed === false;
 
@@ -23,8 +24,8 @@ export function useCardTap(resolved: ResolvedCard, revealed: boolean, reveal: ()
   const [cameOpen] = useState(revealed);
   // Pressing down already closes a popup or drops a selection, so the state before counts.
   const busy = useRef(false);
-  const onPointerDownCapture = useCallback(() => {
-    busy.current = hasSelection() || document.querySelector(OPEN_ABOVE) !== null;
+  const onPointerDownCapture = useCallback((e: PointerEvent<HTMLElement>) => {
+    busy.current = hasSelection() || popupOpen(e.currentTarget);
   }, []);
   const onClick = (e: MouseEvent<HTMLElement>): void => {
     const { target, currentTarget } = e;

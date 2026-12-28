@@ -2028,7 +2028,8 @@
     transition-duration: 0.12s !important;
   }
   .ka-btn:active,
-  .ka-rate:active {
+  .ka-rate:active,
+  .ka-card-tap:active {
     transform: none !important;
   }
 }
@@ -2056,7 +2057,8 @@
     transition-duration: 0.12s !important;
   }
   .ka-btn:active,
-  .ka-rate:active {
+  .ka-rate:active,
+  .ka-card-tap:active {
     transform: none !important;
   }
 }

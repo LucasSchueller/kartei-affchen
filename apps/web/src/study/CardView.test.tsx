@@ -100,6 +100,9 @@ describe('looking at the cards of a deck', () => {
     const dialog = await screen.findByTestId('draft-preview');
     expect(dialog).toHaveTextContent('Neue Frage');
     expect(dialog).toHaveTextContent('Karte 1 von 2');
+    // The preview is a dialog itself; tapping its card still turns it over.
+    await user.click(within(dialog).getByText('Neue Frage'));
+    expect(within(dialog).getByTestId('card-view')).toHaveClass('ka-card-flip');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('draft-preview')).toBeNull());
     expect(screen.getByLabelText('Vorderseite')).toHaveValue('Neue Frage');
