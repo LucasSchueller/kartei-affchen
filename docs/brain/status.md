@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-27 · Live ist `v0.5.0` (Karten-Editor, Markieren, Lernplan, Stapel-Updates, Konnektor für Claude, neue Bildverdeckung), am selben Tag unter `/gesund` bestätigt.
+Stand: 2026-12-28 · Live ist `v0.6.0` (ruhigere Gestaltung, Karte per Tipp aufdecken, genauere Hinweise beim Stapel-Update), am selben Tag unter `/gesund` bestätigt.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
@@ -36,6 +36,7 @@ PR 61, 62, 64, 68, 69 und 70, Freigabe von Lucas am 28.12.2026. Keine Migration,
 5. Kleinere Reste: Fokus im GentleEnd-Dialog, `exams.discarded` im Web-Bericht anzeigen.
 
 ## Release
+* `v0.6.0`: `main` auf `e874493`, PR 72, ein Workflow-Lauf, grün (52356314017) inkl. Previous-Image-Schritt. Keine Migration. Tag muss Lucas setzen.
 * `v0.5.0`: `main` auf `6e32168`, PR 67, ein Workflow-Lauf, grün (52186842361) inkl. Previous-Image-Schritt. Migration `0005_konnektor`. `/mcp` antwortet von außen mit 401 und Metadaten. Tag muss Lucas setzen.
 * `v0.4.0`: `main` auf `f371331`, PR 38, ein Workflow-Lauf, grün (52132824193) inkl. Previous-Image-Schritt. Keine Migration. Tag muss Lucas setzen.
 * `v0.3.0`: `main` auf `0a46eca`, PR 25, ein Workflow-Lauf, grün (52109253279) inkl. Previous-Image-Schritt. Keine Migration, darum keine Ankündigung beim Server. Tag von Lucas gesetzt.

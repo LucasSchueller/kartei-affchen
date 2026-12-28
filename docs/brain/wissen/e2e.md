@@ -5,3 +5,4 @@
 - Der Chromium-Pfad kommt aus `PLAYWRIGHT_CHROMIUM_PATH`, auch für selbst gestartete Kontexte.
 - **Kontrollierte Checkboxen:** Playwright `check()`/`uncheck()` prüft den Zustand direkt nach dem Klick. Wird die Checkbox erst nach einer Live-Abfrage (Dexie) neu gerendert, springt sie kurz zurück und `check()` schlägt fehl. Stattdessen `click()` und danach `expect(...).toBeChecked()`.
 - **Lokal gegen Vite-Preview, nicht gegen den Server:** `pnpm test:e2e` läuft gegen `vite preview`. Der beantwortet jede Adresse mit `index.html`. Unterschiede zum Hono-Server (404 unter `/api`, CSP, Header) zeigen sich dadurch lokal nicht. Erst `pnpm smoke` gegen das Image zeigt sie. Vor jedem Release Pflicht.
+- **Cloud-Sitzung:** Vor `pnpm smoke` und `pnpm drill` `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium` setzen. Sonst scheitern alle Tests nach einer Millisekunde, weil die Browser-Version des Projekts dort fehlt.
