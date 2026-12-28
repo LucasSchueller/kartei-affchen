@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import { DiscardQuestion } from './DiscardQuestion';
+import { LeaveQuestion } from './LeaveQuestion';
 import { ModalScrim } from './ModalScrim';
 
 export interface EditSheetProps {
@@ -22,7 +23,7 @@ export interface EditSheetProps {
 /**
  * The one frame for editing something (docs/design.md): close on the left, what is edited in the
  * middle, save on the right, delete at the end. On phones it comes up from the bottom. Closing
- * asks first if something was changed.
+ * asks first if something was changed, and so does leaving the page (back button, back swipe).
  */
 export function EditSheet({
   title,
@@ -63,7 +64,8 @@ export function EditSheet({
     attempted.current = false;
     alert.scrollIntoView?.({ block: 'center' });
   });
-  const close = () => (typed || changed ? setAsking(true) : onClose());
+  const unsaved = typed || changed;
+  const close = () => (unsaved ? setAsking(true) : onClose());
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!canSave || busy) return;
@@ -115,7 +117,12 @@ export function EditSheet({
           </button>
         )}
       </form>
-      {asking && <DiscardQuestion onStay={() => setAsking(false)} onDiscard={onClose} />}
+      {unsaved && (
+        // Only one question at a time, also when someone swipes back while the first one is open.
+        <LeaveQuestion hasUnsaved={() => true} onStay={() => setAsking(false)}>
+          {asking && <DiscardQuestion onStay={() => setAsking(false)} onDiscard={onClose} />}
+        </LeaveQuestion>
+      )}
     </ModalScrim>
   );
 }
