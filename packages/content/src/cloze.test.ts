@@ -219,6 +219,20 @@ describe('inline citations', () => {
     });
     expect(html).toMatch(/^<p><span class="beleg" title="[^"]*">[^<]*<\/span><\/p>$/);
   });
+  it('links a citation whose source has a web address', () => {
+    const html = renderMarkdown('[NS 529]', {
+      resolveSource: () => ({ label: 'NS', title: 'Skript', url: 'https://example.org/ns.pdf' }),
+    });
+    expect(html).toBe(
+      '<p><a class="beleg" href="https://example.org/ns.pdf" title="Skript" target="_blank" rel="noopener noreferrer">NS 529</a></p>',
+    );
+  });
+  it('keeps a citation with an unsafe address as text', () => {
+    const html = renderMarkdown('[NS 529]', {
+      resolveSource: () => ({ label: 'NS', url: 'javascript:alert(1)' }),
+    });
+    expect(html).toBe('<p><span class="beleg">NS 529</span></p>');
+  });
   it('does not touch code', () => {
     expect(renderMarkdown('`[NS 5]`', { resolveSource })).toBe('<p><code>[NS 5]</code></p>');
   });

@@ -249,3 +249,10 @@ Mellis Antworten ersetzen die Annahmen aus `docs/brain/offene-fragen.md`:
 - **Lückentext „alle in einer Karte“:** Lücken lassen sich einzeln aufdecken (Tippen, Tab, Enter). `@kartei/content` bekam dafür `RenderOptions.cloze.revealed` und `data-cloze-index` (nur in diesem Modus, die übrige Ausgabe bleibt gleich). Neu: `CardTypeView.usesReview(card)`, damit nur die Karte `all` die eigene Ansicht nutzt, `c<N>` bleiben in der Textansicht.
 - **Bewertungsschema:** `DEFAULT_SETTINGS.ratingScheme` ist `binary` (2 Tasten). Gespeicherte Werte ändern wir nicht; Presets, die den Schlüssel nie gesetzt hatten, folgen aber dem neuen Standard. Vier Tasten und fünf Stufen bleiben pro Preset wählbar.
 - **Fehlerrunde beenden:** Geht jederzeit über „Zurück“. Der Snapshot hält die Fehlerliste, die Sitzung wird als unterbrochen angeboten und zählt für „Nur Fehler“ (Abnahmeszenario 4); dazu war keine Änderung nötig.
+
+## Nachtrag: Links an Quellen
+
+- `Source` hat ein optionales Feld `url`, genauso die Quelle im `.lernpaket`. Es ist eine Erweiterung ohne Migration: Ältere Fassungen der App behalten das Feld beim Sync und beim Import als unbekanntes Feld.
+- Belege unter der Karte, im Glossar und im Text (`[KÜRZEL 12]`) werden damit zu Links, die in einem neuen Tab öffnen. Ohne Link bleiben sie Text.
+- Quellen kommen auch aus fremden Paketen. `webUrl` in `apps/web/src/sources` lässt deshalb nur `http` und `https` ohne Benutzernamen zu und prüft beim Anzeigen, nicht nur beim Speichern. Eine abgelehnte Adresse macht den Import nicht ungültig, der Beleg bleibt dann Text. Der Hinweistext am Link nennt den Host, die Seite erfährt über `noreferrer` nicht, woher der Aufruf kommt.
+- Ein Sprung zur Seite im PDF ist nicht dabei, weil er nicht in jedem Betrachter funktioniert.

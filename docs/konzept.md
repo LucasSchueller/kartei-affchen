@@ -370,6 +370,7 @@ interface Source {
   pageOffset?: number;
   version?: string;
   license?: string;
+  url?: string;
 }
 interface SourceRef {
   sourceId: ID;

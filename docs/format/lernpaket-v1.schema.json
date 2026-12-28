@@ -134,6 +134,9 @@
               "license": {
                 "type": "string"
               },
+              "url": {
+                "type": "string"
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
