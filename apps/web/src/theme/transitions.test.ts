@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { pageTransition, viewTransitionTypes } from './transitions';
+import { areaName, pageTransition, viewTransitionTypes } from './transitions';
 
 describe('page transitions', () => {
   it.each([
@@ -14,6 +14,22 @@ describe('page transitions', () => {
     ['/study/1', '/decks', 'ka-leave'],
   ])('%s to %s is %s', (from, to, expected) => {
     expect(pageTransition(from, to)).toBe(expected);
+  });
+});
+
+describe('area of a page', () => {
+  it.each([
+    ['/decks/1', 'decks'],
+    ['/vorschlaege', 'decks'],
+    ['/study/1', 'decks'],
+    ['/', 'decks'],
+    ['/pruefungen', 'planning'],
+    ['/probeklausur/1', 'planning'],
+    ['/statistik', 'stats'],
+    ['/daten', 'settings'],
+    ['/presets/1', 'settings'],
+  ])('%s belongs to %s', (path, area) => {
+    expect(areaName(path)).toBe(area);
   });
 });
 

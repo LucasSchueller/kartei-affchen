@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## Unveröffentlicht
+
+### Features
+
+- Mehr Farbe: Stapel, Planung, Statistik und Einstellungen haben je eine eigene Farbe, Symbole sind bunter, und Stapel ohne gewählte Farbe bekommen automatisch einen zarten Ton (ADR 0040).
+
 ## 0.6.0 · 2026-12-28
 
 Ruhigere Gestaltung in der ganzen App, Karten per Tipp aufdecken und genauere Hinweise beim Stapel-Update. Keine Datenbank-Migration, keine neue Umgebungsvariable.

@@ -7,8 +7,8 @@ export function LoadSection() {
   const { t } = useTranslation();
   const load = useLoadForecast();
   const series: BarSeries[] = [
-    { key: 'due', label: t('stats.load.due'), color: 'var(--ka-primary)' },
-    { key: 'new', label: t('stats.load.new'), color: 'var(--ka-success)' },
+    { key: 'due', label: t('stats.load.due'), color: 'var(--ka-hue-blue)' },
+    { key: 'new', label: t('stats.load.new'), color: 'var(--ka-hue-green)' },
   ];
   return (
     <section className="ka-glass flex flex-col gap-3 p-4">

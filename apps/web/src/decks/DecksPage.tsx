@@ -262,6 +262,7 @@ export function DecksPage() {
       {editing && (
         <DeckEditor
           key={editing.id}
+          deckId={editing.id}
           mode="edit"
           initial={{
             name: editing.name,

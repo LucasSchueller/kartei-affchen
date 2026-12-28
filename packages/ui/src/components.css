@@ -118,6 +118,36 @@
     }
   }
 
+  /* Colour of a tile, set with `data-hue`; without it the accent of the area is used. */
+  [data-hue='blue'] {
+    --ka-hue: var(--ka-hue-blue);
+    --ka-hue-soft: var(--ka-hue-blue-soft);
+  }
+  [data-hue='teal'] {
+    --ka-hue: var(--ka-hue-teal);
+    --ka-hue-soft: var(--ka-hue-teal-soft);
+  }
+  [data-hue='green'] {
+    --ka-hue: var(--ka-hue-green);
+    --ka-hue-soft: var(--ka-hue-green-soft);
+  }
+  [data-hue='amber'] {
+    --ka-hue: var(--ka-hue-amber);
+    --ka-hue-soft: var(--ka-hue-amber-soft);
+  }
+  [data-hue='orange'] {
+    --ka-hue: var(--ka-hue-orange);
+    --ka-hue-soft: var(--ka-hue-orange-soft);
+  }
+  [data-hue='pink'] {
+    --ka-hue: var(--ka-hue-pink);
+    --ka-hue-soft: var(--ka-hue-pink-soft);
+  }
+  [data-hue='violet'] {
+    --ka-hue: var(--ka-hue-violet);
+    --ka-hue-soft: var(--ka-hue-violet-soft);
+  }
+
   /* Icon on a soft tile, in front of a row or a section title */
   .ka-icon-tile {
     display: inline-flex;
@@ -127,8 +157,8 @@
     width: 40px;
     height: 40px;
     border-radius: var(--ka-radius-s);
-    background: var(--ka-primary-soft);
-    color: var(--ka-primary);
+    background: var(--ka-hue-soft, var(--ka-primary-soft));
+    color: var(--ka-hue, var(--ka-primary));
   }
 
   /* Kind of a card: its icon in a small tile and the name beside it */
@@ -138,7 +168,7 @@
     gap: 8px;
     font-size: 0.875rem;
     font-weight: 600;
-    color: var(--ka-primary);
+    color: var(--ka-hue, var(--ka-primary));
   }
   .ka-type-label__icon {
     display: inline-flex;
@@ -148,7 +178,7 @@
     width: 28px;
     height: 28px;
     border-radius: 8px;
-    background: var(--ka-primary-soft);
+    background: var(--ka-hue-soft, var(--ka-primary-soft));
   }
 
   /* Rows that belong together: one card, thin lines between the rows */
@@ -216,7 +246,7 @@
   .ka-plan-bar > span,
   .ka-plan-key {
     border-radius: var(--ka-radius-pill);
-    background: var(--ka-primary);
+    background: var(--ka-hue-blue);
   }
   .ka-plan-key {
     width: 10px;
@@ -224,7 +254,7 @@
   }
   .ka-plan-bar > [data-part='new'],
   .ka-plan-key[data-part='new'] {
-    background: var(--ka-success);
+    background: var(--ka-hue-green);
   }
 
   /*
@@ -1298,6 +1328,11 @@
     border: 1.5px solid var(--ka-deck-edge, transparent);
     border-radius: var(--ka-radius-s);
     background: var(--ka-deck-color, var(--ka-track));
+  }
+  /* Without a colour of its own a deck gets a soft one that belongs to it. */
+  .ka-deck-dot[data-hue] {
+    background: var(--ka-hue-soft);
+    color: var(--ka-hue);
   }
   .ka-pill--deck {
     --ka-pill-bg: var(--ka-deck-tint, var(--ka-primary-soft));

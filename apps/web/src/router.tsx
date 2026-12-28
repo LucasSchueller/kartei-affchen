@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import {
   Link,
   Outlet,
@@ -61,7 +62,8 @@ import { AppKeys } from './a11y/AppKeys';
 import { SearchButton } from './browser/SearchButton';
 import { usePageTitle } from './pageTitle';
 import { RewardsPage } from './rewards/RewardsPage';
-import { supportsTransitionTypes, viewTransitionTypes } from './theme/transitions';
+import { applyArea } from './theme/ThemeChoice';
+import { areaName, supportsTransitionTypes, viewTransitionTypes } from './theme/transitions';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -97,6 +99,9 @@ function RootLayout() {
     /^\/(notes\/|decks\/[^/]+\/(ansehen|notes\/))/.test(path);
   // The resolved location changes once the new page is there, the other one right on the tap.
   useRouteFocus(useRouterState({ select: (r) => r.resolvedLocation?.pathname }));
+  // The matched page, not the address: the colours change together with the content.
+  const area = useRouterState({ select: (r) => areaName(r.matches.at(-1)?.pathname ?? '') });
+  useLayoutEffect(() => applyArea(area), [area]);
   const mark = (pages: RegExp) => (pages.test(path) ? { 'aria-current': 'page' as const } : {});
   return (
     <>

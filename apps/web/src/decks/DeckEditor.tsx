@@ -23,6 +23,8 @@ export interface DeckEditorValue {
 }
 
 export interface DeckEditorProps {
+  /** Missing for a new deck; gives the preview its automatic colour. */
+  deckId?: string;
   mode: 'create' | 'createChild' | 'edit';
   initial?: Partial<DeckEditorValue>;
   /** Shown above the buttons, e.g. why saving failed. */
@@ -34,6 +36,7 @@ export interface DeckEditorProps {
 }
 
 export function DeckEditor({
+  deckId,
   mode,
   initial,
   notice,
@@ -91,7 +94,7 @@ export function DeckEditor({
             onClick={() => setColor('')}
             className="ka-swatch ka-swatch--none"
           >
-            <Icon name={color === '' ? 'check' : 'x'} size={20} />
+            <Icon name={color === '' ? 'check' : 'stacks'} size={20} />
           </button>
           {COLOR_SUGGESTIONS.map((c) => {
             const chosen = color.toLowerCase() === c.hex;
@@ -125,6 +128,7 @@ export function DeckEditor({
         </div>
       </fieldset>
       <IconField
+        deckId={deckId}
         value={icon}
         onChange={setIcon}
         deckName={name.trim()}

@@ -8,12 +8,22 @@ Entwurf und Begründung: [Design-Canvas](https://claude.ai/artifact/VujLb3N8wG1z
 * `packages/ui/src/theme.css` wird daraus erzeugt (`pnpm --filter @kartei/ui gen:css`), nicht von Hand ändern. Die Variablen heißen `--ka-*`.
 * `apps/web/src/styles.css` bindet `theme.css` und `components.css` ein und bildet die Tokens für Tailwind ab. Werte werden nirgends sonst dupliziert.
 
+## Farben nach Bereich und Bedeutung
+
+Grundlage ist ADR 0040. Farbe gibt Orientierung, die ruhige Struktur bleibt.
+
+* **Bereiche:** Stapel blau, Planung violett, Statistik türkis, Einstellungen orange (`areas` in `tokens.ts`). `data-area` am Wurzelelement tauscht Hintergrund, Primärfarbe, Rahmen, Spur und Fokusring. Text und Flächen ändern sich nie. Der Router setzt es aus der angezeigten Seite (`areaName` in `theme/transitions.ts`), eine neue Route gehört dort in `AREAS`.
+* **Farbtöne:** `hue.blue`, `teal`, `green`, `amber`, `orange`, `pink`, `violet`, jeweils mit einer zarten Fläche (`.soft`). Symbole in Kacheln (`IconTile`) bekommen ihren Ton über `iconHue` (`packages/ui/src/hues.ts`), dasselbe Symbol also überall denselben. Ein neues Symbol, das nicht blau sein soll, gehört dort hinein.
+* **Stapel ohne gewählte Farbe** tragen einen zarten Ton, der fest aus ihrer Kennung folgt (`hueOf`, `icons/DeckTile.tsx`). Eine gewählte Farbe erscheint voll.
+* **Diagramme:** neue Karten grün (`hue-green`), Wiederholungen blau (`hue-blue`), in jedem Bereich gleich. Nie `--ka-primary` für eine Datenreihe.
+* Neue Farbpaare brauchen mindestens 4,5:1, `packages/ui/src/index.test.ts` prüft alle Töne und Bereiche.
+
 ## Dunkelmodus
 
 * Beide Paletten stehen in `tokens.ts` (`colors.light`, `colors.dark`).
 * Standard ist „Automatisch“ (Systemeinstellung). Die Auswahl unter Einstellungen, „Aussehen“ (Automatisch, Hell, Dunkel) setzt `data-theme` am Wurzelelement; die Wahl liegt nur lokal (`localStorage`, Schlüssel `kartei.theme`, Logik in `packages/ui/src/theme.ts`).
 * Bei `prefers-reduced-transparency` und ohne `backdrop-filter` fallen Glasflächen auf die deckende Variante zurück.
-* Die Farbe der Browserleiste (`theme-color`) ist `bg.top` und folgt derselben Auswahl (`apps/web/src/theme/themeColor.ts`). Die Werte in `apps/web/index.html` müssen den Tokens entsprechen, ein Test prüft das. Die Farben im Manifest (`apps/web/vite.config.ts`) sind ebenfalls `bg.top` in Hell und werden von Hand nachgezogen.
+* Die Farbe der Browserleiste (`theme-color`) ist `bg.top` des Bereichs und folgt derselben Auswahl (`apps/web/src/theme/themeColor.ts`). Die Werte in `apps/web/index.html` müssen den Tokens entsprechen, ein Test prüft das. Die Farben im Manifest (`apps/web/vite.config.ts`) sind ebenfalls `bg.top` in Hell und werden von Hand nachgezogen.
 
 ## Seitenkopf und Linkvorschau
 
@@ -217,7 +227,7 @@ Konzept 4.10. Einstellungen, „Aussehen“, Kasten „Schrift auf den Karten“
 
 ## Netzansicht und Lastschätzung
 
-* Netz (`/verknuepfungen`): Notiz als Kreis, Stapel als abgerundetes Quadrat, Tag als Raute (Form statt Farbe). Antippbare Knoten sind `.ka-graph-node` mit Fokusring; unter dem Bild stehen dieselben Verbindungen als Liste.
+* Netz (`/verknuepfungen`): Notiz als Kreis, Stapel als abgerundetes Quadrat, Tag als Raute (die Form sagt es, die Farbe hilft nur). Antippbare Knoten sind `.ka-graph-node` mit Fokusring; unter dem Bild stehen dieselben Verbindungen als Liste.
 * „So viel kommt auf dich zu“ nutzt `StackedBars`. Der Hinweis auf der Planungsseite ist ein ruhiger `.ka-notice` mit `role="status"`, keine Warnfarbe.
 
 ## Stapelsymbole

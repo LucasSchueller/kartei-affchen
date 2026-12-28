@@ -5,11 +5,15 @@ import { describe, expect, it } from 'vitest';
 import {
   AEFFCHEN_MOODS,
   Aeffchen,
+  areas,
   applyThemePreference,
   colors,
   contrast,
   deckColorStyle,
   deckStyleVars,
+  HUES,
+  hueOf,
+  iconHue,
   packageName,
   parseHex,
   Progress,
@@ -219,6 +223,53 @@ describe('highlight colours', () => {
         3,
       );
     }
+  });
+});
+
+describe('hues and areas', () => {
+  const ratio = (a: string | undefined, b: string | undefined) =>
+    contrast(parseHex(a ?? ''), parseHex(b ?? ''));
+
+  it.each(['light', 'dark'] as const)('hues are readable in the %s theme', (theme) => {
+    const c = colors[theme] as Record<string, string>;
+    for (const hue of HUES) {
+      const ink = c[`hue.${hue}`];
+      expect(ratio(ink, c[`hue.${hue}.soft`]), hue).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(ink, c['surface.solid']), hue).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it.each(
+    Object.entries(areas).flatMap(([name, area]) =>
+      (['light', 'dark'] as const).map((theme) => [name, theme, area[theme]] as const),
+    ),
+  )('%s is readable in the %s theme', (_name, theme, area) => {
+    const c = { ...colors[theme], ...area } as Record<string, string>;
+    expect(ratio(c['on.primary'], c.primary)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(c['on.primary'], c['primary.hover'])).toBeGreaterThanOrEqual(4.5);
+    for (const under of ['surface.solid', 'primary.soft', 'bg.top', 'bg.bottom'])
+      expect(ratio(c.primary, c[under]), under).toBeGreaterThanOrEqual(4.5);
+    for (const bg of ['bg.top', 'bg.mid', 'bg.bottom', 'track'])
+      for (const text of ['text', 'text.secondary', 'text.muted'])
+        expect(ratio(c[text], c[bg]), `${text} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    for (const text of ['danger', 'warning', 'success'])
+      expect(ratio(c[text], c['bg.top']), text).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('replaces the same known tokens in every area and theme', () => {
+    const keys = Object.keys(areas.planning.light);
+    for (const area of Object.values(areas))
+      for (const theme of ['light', 'dark'] as const)
+        expect(Object.keys(area[theme])).toEqual(keys);
+    for (const key of keys) expect(Object.keys(colors.light)).toContain(key);
+  });
+
+  it('gives an icon and an id always the same hue', () => {
+    expect(iconHue('calendar')).toBe('violet');
+    expect(iconHue('stacks')).toBe('blue');
+    const ids = Array.from({ length: 200 }, (_, i) => `deck-${i}`);
+    expect(ids.map(hueOf)).toEqual(ids.map(hueOf));
+    expect(new Set(ids.map(hueOf)).size).toBe(HUES.length);
   });
 });
 
