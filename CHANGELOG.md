@@ -2,6 +2,18 @@
 
 Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge entstehen aus den Conventional Commits.
 
+## Unveröffentlicht
+
+### Features
+
+- Stapel-Update: Der Abgleich sagt vorher, wenn eine neue Fassung schon gelernte Karten wegnimmt, und kennzeichnet entfallene Notizen, die du selbst bearbeitet hast. Behältst du bei einem Konflikt deine Fassung, bleiben auch die gelernten Karten (ADR 0037).
+
+### Fixes
+
+- Sync: Eine Notiz, die schon früher über 1 MB groß war, kommt nach dem Kürzen vollständig auf den anderen Geräten an.
+- Karten-Editor: Direkt nach „Markieren“, „Fett“, „Liste“ oder „Lücke“ springt die Eingabe nicht mehr zurück und ersetzt dort keinen Text.
+- Stapelsymbole: In der Auswahl bleibt kein Symbol mehr leer, wenn seine Datei in einem ungünstigen Moment fertig lädt.
+
 ## 0.5.0 · 2026-12-27
 
 Neuer Karten-Editor, Karten markieren, Lernplan, Stapel-Updates, Konnektor für Claude und viele Korrekturen beim Abgleich. Eine Datenbank-Migration (`0005_konnektor`, nur neue Tabellen), eine neue optionale Umgebungsvariable (`CONNECTOR_ENABLED`, Vorgabe `true`).

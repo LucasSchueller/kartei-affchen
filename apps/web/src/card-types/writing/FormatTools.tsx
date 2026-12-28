@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import { toggleBold, toggleList, type TextEdit } from './format';
+import { writeText } from './writeText';
 
 const TOOLS = [
   { key: 'bold', icon: 'bold', edit: toggleBold },
@@ -21,11 +22,7 @@ export function FormatTools({
     const el = area.current;
     if (!el) return;
     const next = edit(el.value, el.selectionStart, el.selectionEnd);
-    onValue(next.text);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(next.selStart, next.selEnd);
-    });
+    writeText(el, () => onValue(next.text), next);
   }
   return (
     <div role="group" aria-label={t('note.format.label')} className="ka-toolbar">

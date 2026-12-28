@@ -54,7 +54,8 @@ export function useDrawing(ref: IconRef): DrawingState {
   const [failed, setFailed] = useState<string | null>(null);
   const shard = shards.get(file);
   useEffect(() => {
-    if (shards.has(file)) return;
+    // Not `shards.has(file)`: the file may have arrived since this render, which still shows nothing.
+    if (shard) return;
     let live = true;
     loadShard(file).then(
       () => live && update((n) => n + 1),
@@ -66,7 +67,7 @@ export function useDrawing(ref: IconRef): DrawingState {
     return () => {
       live = false;
     };
-  }, [file]);
+  }, [file, shard]);
   if (shard) return Object.hasOwn(shard, ref.name) ? shard[ref.name]! : 'missing';
   return failed === file ? 'missing' : 'loading';
 }

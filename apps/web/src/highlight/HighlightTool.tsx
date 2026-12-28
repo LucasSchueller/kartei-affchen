@@ -2,6 +2,7 @@ import { useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { applyHighlight, HIGHLIGHT_COLORS, type HighlightColor } from '@kartei/content';
 import { Icon } from '@kartei/ui';
+import { writeText } from '../card-types/writing/writeText';
 
 /**
  * "Markieren" tool of the Markdown fields: colours the selected text (`:rot[Text]`, ADR 0026),
@@ -29,12 +30,11 @@ export function HighlightTool({
       area?.selectionEnd ?? value.length,
       color,
     );
-    onValue(next.text);
-    setOpen(false);
-    requestAnimationFrame(() => {
-      area?.focus();
-      area?.setSelectionRange(next.selStart, next.selEnd);
-    });
+    const write = () => {
+      onValue(next.text);
+      setOpen(false);
+    };
+    writeText(area, write, next);
   }
 
   return (
