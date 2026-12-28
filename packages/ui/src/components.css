@@ -118,7 +118,7 @@
     }
   }
 
-  /* Colour of a tile, set with `data-hue`; without it the accent of the area is used. */
+  /* Colour of a tile, set with `data-hue`; without it the primary colour is used. */
   [data-hue='blue'] {
     --ka-hue: var(--ka-hue-blue);
     --ka-hue-soft: var(--ka-hue-blue-soft);
@@ -938,7 +938,7 @@
     text-decoration: none;
   }
   .ka-tabbar__item[aria-current='page'] {
-    background: var(--ka-primary);
+    background: var(--ka-hue, var(--ka-primary));
     color: var(--ka-on-primary);
   }
 

@@ -1,4 +1,3 @@
-import { useLayoutEffect } from 'react';
 import {
   Link,
   Outlet,
@@ -62,8 +61,7 @@ import { AppKeys } from './a11y/AppKeys';
 import { SearchButton } from './browser/SearchButton';
 import { usePageTitle } from './pageTitle';
 import { RewardsPage } from './rewards/RewardsPage';
-import { applyArea } from './theme/ThemeChoice';
-import { areaName, supportsTransitionTypes, viewTransitionTypes } from './theme/transitions';
+import { supportsTransitionTypes, viewTransitionTypes } from './theme/transitions';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -99,9 +97,6 @@ function RootLayout() {
     /^\/(notes\/|decks\/[^/]+\/(ansehen|notes\/))/.test(path);
   // The resolved location changes once the new page is there, the other one right on the tap.
   useRouteFocus(useRouterState({ select: (r) => r.resolvedLocation?.pathname }));
-  // The matched page, not the address: the colours change together with the content.
-  const area = useRouterState({ select: (r) => areaName(r.matches.at(-1)?.pathname ?? '') });
-  useLayoutEffect(() => applyArea(area), [area]);
   const mark = (pages: RegExp) => (pages.test(path) ? { 'aria-current': 'page' as const } : {});
   return (
     <>
@@ -110,19 +105,29 @@ function RootLayout() {
       {!studying && <SearchButton path={path} />}
       {!studying && (
         <TabBar label={t('nav.label')}>
-          <Link to="/decks" className="ka-tabbar__item" {...mark(DECK_PAGES)}>
+          <Link to="/decks" data-hue="blue" className="ka-tabbar__item" {...mark(DECK_PAGES)}>
             <Icon name="stacks" />
             {t('nav.decks')}
           </Link>
-          <Link to="/planung" className="ka-tabbar__item" {...mark(PLANNING_PAGES)}>
+          <Link
+            to="/planung"
+            data-hue="violet"
+            className="ka-tabbar__item"
+            {...mark(PLANNING_PAGES)}
+          >
             <Icon name="calendar" />
             {t('nav.planning')}
           </Link>
-          <Link to="/statistik" className="ka-tabbar__item">
+          <Link to="/statistik" data-hue="teal" className="ka-tabbar__item">
             <Icon name="chart" />
             {t('nav.stats')}
           </Link>
-          <Link to="/einstellungen" className="ka-tabbar__item" {...mark(SETTINGS_PAGES)}>
+          <Link
+            to="/einstellungen"
+            data-hue="orange"
+            className="ka-tabbar__item"
+            {...mark(SETTINGS_PAGES)}
+          >
             <Icon name="settings" />
             {t('nav.settings')}
           </Link>

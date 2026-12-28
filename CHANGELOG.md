@@ -6,7 +6,7 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ### Features
 
-- Mehr Farbe: Stapel, Planung, Statistik und Einstellungen haben je eine eigene Farbe, Symbole sind bunter, und Stapel ohne gewählte Farbe bekommen automatisch einen zarten Ton (ADR 0040).
+- Mehr Farbe: Symbole sind bunter, der aktive Tab hat je Bereich eine eigene Farbe, und Stapel ohne gewählte Farbe bekommen automatisch einen zarten Ton (ADR 0040).
 
 ## 0.6.0 · 2026-12-28
 

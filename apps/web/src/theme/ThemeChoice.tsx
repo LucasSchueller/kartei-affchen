@@ -5,7 +5,6 @@ import {
   applyThemePreference,
   readThemePreference,
   writeThemePreference,
-  type AreaName,
   type ThemePreference,
 } from '@kartei/ui';
 import { Segments } from '../settings/Segments';
@@ -27,12 +26,6 @@ function apply(preference: ThemePreference): void {
 /** Applies the stored choice to the page. Call once before the first render to avoid a flash. */
 export function initTheme(): void {
   apply(readThemePreference(storage()));
-}
-
-/** Gives the page the colours of its area. */
-export function applyArea(area: AreaName): void {
-  document.documentElement.dataset['area'] = area;
-  applyThemeColor(document, readThemePreference(storage()));
 }
 
 const ICONS = { system: 'sunMoon', light: 'sun', dark: 'moon' } as const;

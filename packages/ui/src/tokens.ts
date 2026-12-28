@@ -153,110 +153,6 @@ export const colors = {
 export const HUES = ['blue', 'teal', 'green', 'amber', 'orange', 'pink', 'violet'] as const;
 export type Hue = (typeof HUES)[number];
 
-/**
- * Each area of the tab bar has its own accent; the decks keep the blue of `colors`. Only these
- * tokens change, text and surfaces stay the same. Set with `data-area` on the root element.
- */
-export const areas = {
-  planning: {
-    light: {
-      'bg.top': '#E6DCFF',
-      'bg.mid': '#F2ECFF',
-      'bg.bottom': '#FBF9FF',
-      'bg.gradient': 'linear-gradient(180deg, #E6DCFF 0%, #F2ECFF 38%, #FBF9FF 100%)',
-      border: '#DDD0F3',
-      'border.subtle': '#EAE2F8',
-      primary: '#6B3FB0',
-      'primary.hover': '#52308A',
-      'primary.soft': '#F0E8FD',
-      'on.primary': '#FFFFFF',
-      track: '#E6DCF9',
-      'track.current': '#B296E3',
-      'focus.ring': '#6B3FB0',
-    },
-    dark: {
-      'bg.top': '#17122A',
-      'bg.mid': '#1A1730',
-      'bg.bottom': '#231E42',
-      'bg.gradient': 'linear-gradient(180deg, #17122A 0%, #1A1730 40%, #231E42 100%)',
-      border: '#43396A',
-      'border.subtle': '#352D55',
-      primary: '#C4A8F5',
-      'primary.hover': '#DAC8FA',
-      'primary.soft': '#372C5C',
-      'on.primary': '#1A1030',
-      track: '#3D3462',
-      'track.current': '#8C6FC4',
-      'focus.ring': '#DAC8FA',
-    },
-  },
-  stats: {
-    light: {
-      'bg.top': '#BFF0E6',
-      'bg.mid': '#E2F8F3',
-      'bg.bottom': '#F5FDFB',
-      'bg.gradient': 'linear-gradient(180deg, #BFF0E6 0%, #E2F8F3 38%, #F5FDFB 100%)',
-      border: '#BFE4DF',
-      'border.subtle': '#D6EFEB',
-      primary: '#0B6B66',
-      'primary.hover': '#074D49',
-      'primary.soft': '#DDF4F1',
-      'on.primary': '#FFFFFF',
-      track: '#CBEAE5',
-      'track.current': '#6DBDB5',
-      'focus.ring': '#0B6B66',
-    },
-    dark: {
-      'bg.top': '#08201F',
-      'bg.mid': '#0B2424',
-      'bg.bottom': '#113032',
-      'bg.gradient': 'linear-gradient(180deg, #08201F 0%, #0B2424 40%, #113032 100%)',
-      border: '#24504F',
-      'border.subtle': '#1C4141',
-      primary: '#6FD0C8',
-      'primary.hover': '#9BE0DA',
-      'primary.soft': '#153F41',
-      'on.primary': '#06201E',
-      track: '#1F4A4A',
-      'track.current': '#3F948D',
-      'focus.ring': '#9BE0DA',
-    },
-  },
-  settings: {
-    light: {
-      'bg.top': '#FFDCC8',
-      'bg.mid': '#FFEFE5',
-      'bg.bottom': '#FFFAF6',
-      'bg.gradient': 'linear-gradient(180deg, #FFDCC8 0%, #FFEFE5 38%, #FFFAF6 100%)',
-      border: '#F3D5C4',
-      'border.subtle': '#F8E4D8',
-      primary: '#A33F0A',
-      'primary.hover': '#7D2F06',
-      'primary.soft': '#FFEBDF',
-      'on.primary': '#FFFFFF',
-      track: '#F8DCCB',
-      'track.current': '#E39B74',
-      'focus.ring': '#A33F0A',
-    },
-    dark: {
-      'bg.top': '#1D1413',
-      'bg.mid': '#211817',
-      'bg.bottom': '#2C201F',
-      'bg.gradient': 'linear-gradient(180deg, #1D1413 0%, #211817 40%, #2C201F 100%)',
-      border: '#4F3A33',
-      'border.subtle': '#3F2F2A',
-      primary: '#F5A57E',
-      'primary.hover': '#F9C3A8',
-      'primary.soft': '#4C2C20',
-      'on.primary': '#2A1005',
-      track: '#4A342B',
-      'track.current': '#B06E4C',
-      'focus.ring': '#F9C3A8',
-    },
-  },
-} as const;
-export type AreaName = 'decks' | keyof typeof areas;
-
 export type ColorToken = keyof typeof colors.light;
 
 export const cloudOpacity = { light: 1, dark: 0.92 } as const;
@@ -426,7 +322,6 @@ export const focus = {
 
 export const tokens = {
   colors,
-  areas,
   cloudOpacity,
   font,
   reading,

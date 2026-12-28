@@ -1,4 +1,3 @@
-import type { AreaName } from '@kartei/ui';
 import { logger } from '../errors/logger';
 import { motionAllowed } from './motionAllowed';
 
@@ -7,19 +6,15 @@ export type PageTransition = 'ka-forward' | 'ka-back' | 'ka-enter' | 'ka-leave';
 
 /** Areas in the order of the tab bar; pages without an own path below the tab are listed too. */
 const AREAS: readonly RegExp[] = [
-  /^\/(decks|karten|notes|glossar|quellen|verknuepfungen|vorschlaege|sammlung)(\/|$)/,
+  /^\/(decks|karten|notes|glossar|quellen|verknuepfungen|sammlung)(\/|$)/,
   /^\/(planung|pruefungen|probeklausur)(\/|$)/,
   /^\/statistik(\/|$)/,
-  /^\/(einstellungen|presets|daten|konto|admin|verbinden|fehlerbericht|impressum|datenschutz)(\/|$)/,
+  /^\/(einstellungen|presets|daten|konto|admin|fehlerbericht|impressum|datenschutz)(\/|$)/,
 ];
-const AREA_NAMES: readonly AreaName[] = ['decks', 'planning', 'stats', 'settings'];
 const TABS = /^\/(decks|planung|statistik|einstellungen)\/?$/;
 const STUDY = /^\/study\//;
 
 const areaOf = (path: string): number => AREAS.findIndex((area) => area.test(path));
-
-/** The area whose colours a page wears; pages of no area look like the decks. */
-export const areaName = (path: string): AreaName => AREA_NAMES[areaOf(path)] ?? 'decks';
 
 /** How deep a page lies below its tab. */
 function depthOf(path: string): number {

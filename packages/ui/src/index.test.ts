@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import {
   AEFFCHEN_MOODS,
   Aeffchen,
-  areas,
   applyThemePreference,
   colors,
   contrast,
@@ -226,7 +225,7 @@ describe('highlight colours', () => {
   });
 });
 
-describe('hues and areas', () => {
+describe('hues', () => {
   const ratio = (a: string | undefined, b: string | undefined) =>
     contrast(parseHex(a ?? ''), parseHex(b ?? ''));
 
@@ -236,32 +235,9 @@ describe('hues and areas', () => {
       const ink = c[`hue.${hue}`];
       expect(ratio(ink, c[`hue.${hue}.soft`]), hue).toBeGreaterThanOrEqual(4.5);
       expect(ratio(ink, c['surface.solid']), hue).toBeGreaterThanOrEqual(4.5);
+      // The label of the active tab stands on the full hue.
+      expect(ratio(c['on.primary'], ink), hue).toBeGreaterThanOrEqual(4.5);
     }
-  });
-
-  it.each(
-    Object.entries(areas).flatMap(([name, area]) =>
-      (['light', 'dark'] as const).map((theme) => [name, theme, area[theme]] as const),
-    ),
-  )('%s is readable in the %s theme', (_name, theme, area) => {
-    const c = { ...colors[theme], ...area } as Record<string, string>;
-    expect(ratio(c['on.primary'], c.primary)).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(c['on.primary'], c['primary.hover'])).toBeGreaterThanOrEqual(4.5);
-    for (const under of ['surface.solid', 'primary.soft', 'bg.top', 'bg.bottom'])
-      expect(ratio(c.primary, c[under]), under).toBeGreaterThanOrEqual(4.5);
-    for (const bg of ['bg.top', 'bg.mid', 'bg.bottom', 'track'])
-      for (const text of ['text', 'text.secondary', 'text.muted'])
-        expect(ratio(c[text], c[bg]), `${text} on ${bg}`).toBeGreaterThanOrEqual(4.5);
-    for (const text of ['danger', 'warning', 'success'])
-      expect(ratio(c[text], c['bg.top']), text).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('replaces the same known tokens in every area and theme', () => {
-    const keys = Object.keys(areas.planning.light);
-    for (const area of Object.values(areas))
-      for (const theme of ['light', 'dark'] as const)
-        expect(Object.keys(area[theme])).toEqual(keys);
-    for (const key of keys) expect(Object.keys(colors.light)).toContain(key);
   });
 
   it('gives an icon and an id always the same hue', () => {

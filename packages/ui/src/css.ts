@@ -1,5 +1,4 @@
 import {
-  areas,
   cloudOpacity,
   colors,
   focus,
@@ -45,18 +44,6 @@ function themeDeclarations(theme: ThemeName): Declarations {
   return out;
 }
 
-/** What an area changes: its colours and the shadow of the main button. */
-function areaRules(theme: ThemeName, root: string, indent = ''): string[] {
-  return Object.entries(areas).map(([name, themes]) => {
-    const out: Declarations = {};
-    for (const [token, value] of Object.entries(themes[theme])) out[varName(token)] = value;
-    const share = theme === 'light' ? '30%' : '22%';
-    out[varName('shadow.primary')] =
-      `0 8px 20px color-mix(in srgb, ${themes[theme].primary} ${share}, transparent)`;
-    return render(`${root}[data-area='${name}']`, out, indent);
-  });
-}
-
 function sharedDeclarations(): Declarations {
   const out: Declarations = {};
   out[varName('font.family')] = font.family;
@@ -100,13 +87,10 @@ export function themeCss(): string {
   return [
     '/* Generated from src/tokens.ts by `pnpm --filter @kartei/ui gen:css`. Do not edit. */',
     render(':root', { ...sharedDeclarations(), ...themeDeclarations('light') }),
-    ...areaRules('light', ':root'),
     '@media (prefers-color-scheme: dark) {',
     render(":root:not([data-theme='light'])", dark, '  '),
-    ...areaRules('dark', ":root:not([data-theme='light'])", '  '),
     '}',
     render(":root[data-theme='dark']", dark),
-    ...areaRules('dark', ":root[data-theme='dark']"),
     ...readingRules(),
     '',
   ].join('\n');
