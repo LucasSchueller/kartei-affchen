@@ -51,6 +51,20 @@ export const colors = {
     'pair.4': '#0F6F6A',
     'pair.5': '#A52C68',
     'pair.6': '#66610A',
+    'hue.blue': '#1665B8',
+    'hue.blue.soft': '#DCEBFB',
+    'hue.teal': '#0B6B66',
+    'hue.teal.soft': '#D2F1EE',
+    'hue.green': '#1F6B43',
+    'hue.green.soft': '#D8F2E1',
+    'hue.amber': '#825000',
+    'hue.amber.soft': '#FFEBC2',
+    'hue.orange': '#A33F0A',
+    'hue.orange.soft': '#FFE1D1',
+    'hue.pink': '#A52C68',
+    'hue.pink.soft': '#FBDDEA',
+    'hue.violet': '#6B3FB0',
+    'hue.violet.soft': '#E9DFFB',
     cloud: '#FFFFFF',
     'monkey.fur': '#D88A4B',
     'monkey.fur.dark': '#A9572A',
@@ -108,6 +122,20 @@ export const colors = {
     'pair.4': '#6FD0C8',
     'pair.5': '#F09AC4',
     'pair.6': '#D6CF6A',
+    'hue.blue': '#7CB8F2',
+    'hue.blue.soft': '#1E3A5C',
+    'hue.teal': '#6FD0C8',
+    'hue.teal.soft': '#153F41',
+    'hue.green': '#7FD6A6',
+    'hue.green.soft': '#1B4030',
+    'hue.amber': '#F5C76A',
+    'hue.amber.soft': '#46371A',
+    'hue.orange': '#F5A57E',
+    'hue.orange.soft': '#4C2C20',
+    'hue.pink': '#F09AC4',
+    'hue.pink.soft': '#4A2540',
+    'hue.violet': '#C4A8F5',
+    'hue.violet.soft': '#372C5C',
     cloud: '#DCE7F3',
     'monkey.fur': '#D88A4B',
     'monkey.fur.dark': '#A9572A',
@@ -120,6 +148,10 @@ export const colors = {
     'monkey.shadow': '#B3C6DA',
   },
 } as const;
+
+/** Hues for icons and tiles: the same thing has the same colour everywhere (see hues.ts). */
+export const HUES = ['blue', 'teal', 'green', 'amber', 'orange', 'pink', 'violet'] as const;
+export type Hue = (typeof HUES)[number];
 
 export type ColorToken = keyof typeof colors.light;
 

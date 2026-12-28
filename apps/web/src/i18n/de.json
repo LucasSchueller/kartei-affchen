@@ -159,7 +159,7 @@
     "error": "Die Änderung konnte nicht gespeichert werden.",
     "name": "Name",
     "color": "Farbe",
-    "noColor": "Keine Farbe",
+    "noColor": "Farbe automatisch",
     "icon": "Symbol",
     "level": "Ebene {{level}}",
     "subdecks": "Unterstapel von {{name}}",

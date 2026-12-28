@@ -1,8 +1,8 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Icon, deckStyleVars } from '@kartei/ui';
-import { DeckIcon } from '../icons/DeckIcon';
+import { Icon } from '@kartei/ui';
+import { DeckTile } from '../icons/DeckTile';
 import { Link } from '@tanstack/react-router';
 import {
   DndContext,
@@ -256,13 +256,7 @@ function DeckRow({
       )}
       {/* Keeps the symbols in line with those of decks that fold. */}
       {expanded === undefined && foldable && <span aria-hidden="true" className="w-5 flex-none" />}
-      <span
-        aria-hidden="true"
-        className={`ka-deck-dot flex size-9 flex-none items-center justify-center ${deck.color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
-        style={deck.color ? deckStyleVars(deck.color) : undefined}
-      >
-        <DeckIcon value={deck.icon} />
-      </span>
+      <DeckTile id={deck.id} color={deck.color} icon={deck.icon} className="size-9" />
       <div className="flex min-w-0 flex-1 flex-col">
         <Link
           to="/decks/$deckId"

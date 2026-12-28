@@ -185,7 +185,7 @@ describe('decks page', () => {
     await user.click(
       (await options(user, 'Anatomie')).getByRole('button', { name: 'Name, Farbe und Symbol' }),
     );
-    await user.click(screen.getByRole('button', { name: 'Keine Farbe' }));
+    await user.click(screen.getByRole('button', { name: 'Farbe automatisch' }));
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(async () => expect((await store.decks.list())[0]!.color).toBeUndefined());
   });

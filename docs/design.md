@@ -8,6 +8,16 @@ Entwurf und Begründung: [Design-Canvas](https://claude.ai/artifact/VujLb3N8wG1z
 * `packages/ui/src/theme.css` wird daraus erzeugt (`pnpm --filter @kartei/ui gen:css`), nicht von Hand ändern. Die Variablen heißen `--ka-*`.
 * `apps/web/src/styles.css` bindet `theme.css` und `components.css` ein und bildet die Tokens für Tailwind ab. Werte werden nirgends sonst dupliziert.
 
+## Farben für Symbole, Stapel und Tabs
+
+Grundlage ist ADR 0040. Hintergrund, Hauptknopf, Links und Fokusring sind überall blau, Farbe kommt nur in kleinen Flächen dazu.
+
+* **Tab-Leiste:** Der aktive Tab trägt die Farbe seines Bereichs. Stapel blau, Planung violett, Statistik türkis, Einstellungen orange (`data-hue` in `router.tsx`).
+* **Farbtöne:** `hue.blue`, `teal`, `green`, `amber`, `orange`, `pink`, `violet`, jeweils mit einer zarten Fläche (`.soft`). Symbole in Kacheln (`IconTile`) bekommen ihren Ton über `iconHue` (`packages/ui/src/hues.ts`), dasselbe Symbol also überall denselben. Ein neues Symbol, das nicht blau sein soll, gehört dort hinein.
+* **Stapel ohne gewählte Farbe** tragen einen zarten Ton, der fest aus ihrer Kennung folgt (`hueOf`, `icons/DeckTile.tsx`). Eine gewählte Farbe erscheint voll.
+* **Diagramme:** neue Karten grün (`hue-green`), Wiederholungen blau (`hue-blue`), überall gleich. Das Lernjahr hat nur eine Reihe und bleibt in der Primärfarbe.
+* Neue Farbpaare brauchen mindestens 4,5:1, `packages/ui/src/index.test.ts` prüft alle Töne.
+
 ## Dunkelmodus
 
 * Beide Paletten stehen in `tokens.ts` (`colors.light`, `colors.dark`).
@@ -219,7 +229,7 @@ Konzept 4.10. Einstellungen, „Aussehen“, Kasten „Schrift auf den Karten“
 
 ## Netzansicht und Lastschätzung
 
-* Netz (`/verknuepfungen`): Notiz als Kreis, Stapel als abgerundetes Quadrat, Tag als Raute (Form statt Farbe). Antippbare Knoten sind `.ka-graph-node` mit Fokusring; unter dem Bild stehen dieselben Verbindungen als Liste.
+* Netz (`/verknuepfungen`): Notiz als Kreis, Stapel als abgerundetes Quadrat, Tag als Raute (die Form sagt es, die Farbe hilft nur). Antippbare Knoten sind `.ka-graph-node` mit Fokusring; unter dem Bild stehen dieselben Verbindungen als Liste.
 * „So viel kommt auf dich zu“ nutzt `StackedBars`. Der Hinweis auf der Planungsseite ist ein ruhiger `.ka-notice` mit `role="status"`, keine Warnfarbe.
 
 ## Stapelsymbole

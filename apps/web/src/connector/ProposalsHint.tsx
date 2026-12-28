@@ -16,7 +16,7 @@ export function ProposalsHint() {
   return (
     <div className="ka-card ka-list" role="status" data-testid="proposals-hint">
       <Link {...target} className="ka-row">
-        <Icon name="sparkles" size={20} className="flex-none text-[var(--ka-primary)]" />
+        <Icon name="sparkles" size={20} className="flex-none text-[var(--ka-hue-violet)]" />
         <span className="min-w-0 flex-1">
           {only
             ? t('connector.hint.one', { title: only.title })

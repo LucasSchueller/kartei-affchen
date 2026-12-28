@@ -10,6 +10,9 @@ import {
   contrast,
   deckColorStyle,
   deckStyleVars,
+  HUES,
+  hueOf,
+  iconHue,
   packageName,
   parseHex,
   Progress,
@@ -219,6 +222,30 @@ describe('highlight colours', () => {
         3,
       );
     }
+  });
+});
+
+describe('hues', () => {
+  const ratio = (a: string | undefined, b: string | undefined) =>
+    contrast(parseHex(a ?? ''), parseHex(b ?? ''));
+
+  it.each(['light', 'dark'] as const)('hues are readable in the %s theme', (theme) => {
+    const c = colors[theme] as Record<string, string>;
+    for (const hue of HUES) {
+      const ink = c[`hue.${hue}`];
+      expect(ratio(ink, c[`hue.${hue}.soft`]), hue).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(ink, c['surface.solid']), hue).toBeGreaterThanOrEqual(4.5);
+      // The label of the active tab stands on the full hue.
+      expect(ratio(c['on.primary'], ink), hue).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('gives an icon and an id always the same hue', () => {
+    expect(iconHue('calendar')).toBe('violet');
+    expect(iconHue('stacks')).toBe('blue');
+    const ids = Array.from({ length: 200 }, (_, i) => `deck-${i}`);
+    expect(ids.map(hueOf)).toEqual(ids.map(hueOf));
+    expect(new Set(ids.map(hueOf)).size).toBe(HUES.length);
   });
 });
 
