@@ -17,6 +17,7 @@ import type { Deck, Id } from '@kartei/core';
 import type { ApiResult } from '../account/api';
 import { failureText } from '../account/errors';
 import { useAccountContext } from '../account/useAccount';
+import { TagList } from '../notes/TagList';
 import { cardTypeRegistry } from '../card-types/registry';
 import { deckPathOptions } from '../data/deckOptions';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
@@ -374,9 +375,7 @@ function NoteCard({
             {h.text !== undefined && ` ${h.text}`}
           </p>
         ))}
-        {note.tags.length > 0 && (
-          <p className="text-sm text-muted">{note.tags.map((tag) => `#${tag}`).join(' ')}</p>
-        )}
+        <TagList tags={note.tags} />
       </div>
     </li>
   );

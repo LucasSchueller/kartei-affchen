@@ -6,6 +6,9 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ### Features
 
+- Kartenliste: Ein Klick auf eine Karte klappt ihre Optionen auf und wieder zu, die Leertaste ebenso, jetzt mit Animation, genauso bei den Optionen eines Stapels. Rechts lernt ein Play-Knopf genau diese Karte, die Vorschau liegt unter „Ansehen“.
+- Tags mit Kategorie (`Kardio::ACS`) stehen lesbar da: klein als Pfad („Kardio › ACS“), eine Zeile je Kategorie. Tags wie `Kartenart::Ablauf` erscheinen als Etikett rechts daneben. Geschrieben und gesucht wird wie bisher.
+- Stapelliste: Der Pfeil zum Ein- und Ausklappen steht vorn.
 - Mehr Farbe: Symbole sind bunter, der aktive Tab hat je Bereich eine eigene Farbe, und Stapel ohne gewählte Farbe bekommen automatisch einen zarten Ton (ADR 0040).
 
 ### Fixes

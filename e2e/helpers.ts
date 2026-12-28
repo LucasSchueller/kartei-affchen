@@ -58,7 +58,7 @@ export async function openDetails(page: Page, title: string): Promise<void> {
 
 /** Opens the editor of a note from the card list of its deck. */
 export async function editFromList(page: Page, title: string | RegExp): Promise<void> {
-  await page.getByTestId('note-list').getByRole('link', { name: title }).first().click();
+  await page.getByTestId('note-list').getByRole('button', { name: title }).first().click();
   await page.getByRole('link', { name: 'Bearbeiten' }).click();
 }
 

@@ -7,7 +7,7 @@ import { LinksEditor } from '../links/LinksEditor';
 import type { LinkDraft } from '../links/draft';
 import { Disclosure } from '../settings/Disclosure';
 import { SourceRefsEditor } from '../sources/SourceRefsEditor';
-import { parseTags } from './tags';
+import { parseTags, tagText } from './tags';
 
 /** Everything a note has besides the texts on its card. */
 export interface NoteDetails {
@@ -69,7 +69,7 @@ export function MoreSheet({
           icon="sliders"
           title={t('note.detail.tags')}
           summary={[
-            parseTags(tags).join(', ') || t('note.detail.noTags'),
+            parseTags(tags).map(tagText).join(', ') || t('note.detail.noTags'),
             t(`note.tier_${tier}`),
           ].join(' · ')}
         >

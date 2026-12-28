@@ -1,9 +1,8 @@
-import { useEffect, useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
 import type { Id } from '@kartei/core';
-import { noteList } from '../study/noteList';
+import { TagList } from '../notes/TagList';
 
 export interface NoteOptionsProps {
   noteId: Id;
@@ -14,7 +13,8 @@ export interface NoteOptionsProps {
   last: boolean;
   /** There is another deck to move to. */
   canChangeDeck: boolean;
-  canStudy: boolean;
+  /** Whether the list includes the cards of sub-decks; viewing goes through the same list. */
+  withChildren: boolean;
   tags: readonly string[];
   onMove: (by: -1 | 1) => void;
   onChangeDeck: () => void;
@@ -29,39 +29,25 @@ export function NoteOptions({
   first,
   last,
   canChangeDeck,
-  canStudy,
+  withChildren,
   tags,
   onMove,
   onChangeDeck,
   onDelete,
 }: NoteOptionsProps) {
   const { t } = useTranslation();
-  const panel = useRef<HTMLDivElement>(null);
-  // Opened near the bottom, it would lie below the fold or behind the tab bar.
-  // In braces: newer Chromium returns a promise here, which React would take for a cleanup.
-  useEffect(() => {
-    panel.current?.scrollIntoView?.({ block: 'nearest' });
-  }, []);
   return (
-    <div
-      ref={panel}
-      role="group"
-      aria-label={t('note.options.label', { name })}
-      className="ka-actions scroll-mb-28"
-    >
-      {tags.length !== 0 && <p className="px-2 pt-1 text-sm text-muted">{tags.join(', ')}</p>}
-      {canStudy && (
-        <Link
-          to="/study/$deckId"
-          params={{ deckId }}
-          search={{ list: noteList(noteId) }}
-          aria-label={t('study.startDeck', { name })}
-          className="ka-action"
-        >
-          <Icon name="play" size={20} />
-          {t('study.start')}
-        </Link>
-      )}
+    <div role="group" aria-label={t('note.options.label', { name })} className="ka-actions">
+      <TagList tags={tags} className="px-2 pt-1 pb-2" />
+      <Link
+        to="/decks/$deckId/ansehen"
+        params={{ deckId }}
+        search={{ karte: noteId, ...(withChildren ? {} : { nur: 'stapel' }) }}
+        className="ka-action"
+      >
+        <Icon name="eye" size={20} />
+        {t('note.options.view')}
+      </Link>
       <Link
         to="/notes/$noteId"
         params={{ noteId }}

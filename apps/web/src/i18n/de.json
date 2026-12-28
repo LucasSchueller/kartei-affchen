@@ -725,7 +725,8 @@
     "cardCount_one": "{{count}} Karte",
     "cardCount_other": "{{count}} Karten",
     "tags": "Tags",
-    "tagsHint": "Mit Komma trennen",
+    "tagsHint": "z. B. Notfall, Kardio::ACS",
+    "kind": "Kartenart",
     "extra": "Zusatzinfo (nach dem Aufdecken)",
     "annotation": "Eigene Anmerkung",
     "frontRequired": "Die Vorderseite darf nicht leer sein.",
@@ -804,6 +805,7 @@
     "options": {
       "open": "Optionen für {{name}}",
       "label": "{{name}}: Optionen",
+      "view": "Ansehen",
       "move": "Karte verschieben",
       "changeDeck": "Anderer Stapel",
       "delete": "Karte löschen"

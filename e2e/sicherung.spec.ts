@@ -97,7 +97,11 @@ test('a backup restores cards, picture and learning state on an empty device', a
 
   expect(await readLogs(other)).toEqual(await readLogs(page));
   await other.goto(`/decks/${deck}`);
-  await other.getByTestId('note-list').getByRole('link', { name: 'Mit Bild', exact: true }).click();
+  await other
+    .getByTestId('note-list')
+    .getByRole('button', { name: 'Optionen für Mit Bild' })
+    .click();
+  await other.getByRole('link', { name: 'Ansehen' }).click();
   const image = other.getByTestId('card-view').locator('img');
   await expect
     .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
