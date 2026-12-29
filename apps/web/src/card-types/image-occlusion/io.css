@@ -270,7 +270,7 @@
   z-index: 1;
   max-width: min(332px, calc(100% - 2 * var(--ka-space-2)));
   padding: var(--ka-space-2) var(--ka-space-4);
-  pointer-events: none;
+  cursor: pointer;
   border-radius: var(--ka-radius-m);
   background: var(--ka-text);
   color: var(--ka-surface-solid);
