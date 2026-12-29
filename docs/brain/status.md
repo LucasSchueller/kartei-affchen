@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-29 · Live ist `v0.6.0` (ruhigere Gestaltung, Karte per Tipp aufdecken, genauere Hinweise beim Stapel-Update), am selben Tag unter `/gesund` bestätigt.
+Stand: 2026-12-29 · Live ist `v0.7.0` (Kartenart „Ablauf“ mit Ansicht wie im Original, Farbwelten, 1000 Level, Quellen mit Link), am selben Tag unter `/gesund` bestätigt.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
@@ -32,7 +32,7 @@ PR 73 bis 79, Freigabe von Lucas am 29.12.2026. Keine Migration, keine neue Umge
 * Kartenmenü per Klick und Leertaste (PR 76): Play-Knopf statt „…“, Tags als Pfad, `Kartenart::…` als Etikett, Pfeil für Unterstapel vorn. In Safari noch nicht angesehen.
 * Rückmeldungen von Melli vom 29.12.: Die Antwortblase der Bildverdeckung schließt per Tippen und von selbst, 1000 Level (ADR 0024, Nachtrag), Farbwelten (ADR 0041), Kartenart „Ablauf“ (ADR 0042). Keine Migration, keine neue Umgebungsvariable. In Safari noch nicht angesehen.
 * „Ablauf“ mit Ansicht wie im Original (ADR 0042, Nachtrag), Claude-Verbindung mit Abläufen, Quellen und Hintergrund (ADR 0029, Nachtrag).
-* Nach dem Release den Skill `lernpaket-erstellen` in Lucas' Konto auf Fassung 1.7 der Anleitung bringen, erst dann gibt es Karten vom Typ `flow`.
+* Den Skill `lernpaket-erstellen` in Lucas' Konto auf Fassung 1.7 der Anleitung bringen, erst dann gibt es Karten vom Typ `flow`.
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).
@@ -42,6 +42,7 @@ PR 73 bis 79, Freigabe von Lucas am 29.12.2026. Keine Migration, keine neue Umge
 5. Kleinere Reste: Fokus im GentleEnd-Dialog, `exams.discarded` im Web-Bericht anzeigen.
 
 ## Release
+* `v0.7.0`: `main` auf `b08a9be`, PR 80, ein Workflow-Lauf, grün (52542267030) inkl. Previous-Image-Schritt. Keine Migration. Tag muss Lucas setzen.
 * `v0.6.0`: `main` auf `e874493`, PR 72, ein Workflow-Lauf, grün (52356314017) inkl. Previous-Image-Schritt. Keine Migration. Tag muss Lucas setzen.
 * `v0.5.0`: `main` auf `6e32168`, PR 67, ein Workflow-Lauf, grün (52186842361) inkl. Previous-Image-Schritt. Migration `0005_konnektor`. `/mcp` antwortet von außen mit 401 und Metadaten. Tag muss Lucas setzen.
 * `v0.4.0`: `main` auf `f371331`, PR 38, ein Workflow-Lauf, grün (52132824193) inkl. Previous-Image-Schritt. Keine Migration. Tag muss Lucas setzen.
