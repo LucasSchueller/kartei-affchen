@@ -47,9 +47,13 @@ Die Zustimmung (`/authorize*`) und die Vorschlagsrouten verlangen den Header `X-
 
 ### Format eines Vorschlags
 
-`payload` folgt `ProposalPayloadSchema` in `packages/connector` (Version 1): `deck` nennt einen vorhandenen Stapel, einen neuen Stapel oder `null` (die Person wählt), `notes` enthält die fertigen Notizen mit Kartentyp, Feldern, Tags und Stufe. Eine App, die einen Kartentyp noch nicht kennt, sagt das und lässt diese Notizen weg.
+`payload` folgt `ProposalPayloadSchema` in `packages/connector` (Version 1): `deck` nennt einen vorhandenen Stapel, einen neuen Stapel oder `null` (die Person wählt), `notes` enthält die fertigen Notizen mit Kartentyp, Feldern, Tags, Stufe, Hintergrund (`extra`) und Belegen (`sources`). Eine App, die einen Kartentyp noch nicht kennt, sagt das und lässt diese Notizen weg.
 
 Claude schickt die Karten in einem einfacheren Format (`ProposeInputSchema`). Das Umsetzen in Felder geschieht einmal auf dem Server.
+
+**Quellen.** Claude nennt Werke einmal oben in `sources` (Kürzel, Titel, Auflage, Jahr, Link nur mit `http` oder `https`), die Karten verweisen mit Kürzel, Seite und Abschnitt darauf. Beim Annehmen wird ein Werk mit gleichem Kürzel, Titel und gleicher Auflage wiederverwendet, sonst neu angelegt. Ist das Kürzel schon anders vergeben, bekommt das neue eine Nummer (`BIO-2`). Claude sieht die vorhandenen Quellen nicht.
+
+**Abläufe.** Der Typ `flow` nimmt dieselben Angaben wie ein Paket ([Anleitung](format/stapel-erstellen.md)), auch `original` für die Ansicht wie in der Vorlage. Ziele heißen hier `box` und zählen ab 1.
 
 ## Wenn etwas nicht geht
 

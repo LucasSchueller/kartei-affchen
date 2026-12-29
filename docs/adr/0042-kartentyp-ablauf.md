@@ -22,4 +22,14 @@ Behandlungspfade lernte Melli als Bildverdeckung über einem Foto. Die Schrift d
 
 ## Folgen
 
-Apps vor 0.7.0 zeigen „Unbekannter Kartentyp“ und behalten die Daten. Eine Bildverdeckung wird nicht umgewandelt, der neue Ablauf ist eine neue Notiz mit eigenem Lernstand. Sechsecke und andere Formen des Originals fehlen, ein Feld dafür ließe sich ergänzen.
+Apps vor 0.7.0 zeigen „Unbekannter Kartentyp“ und behalten die Daten. Eine Bildverdeckung wird nicht umgewandelt, der neue Ablauf ist eine neue Notiz mit eigenem Lernstand. Formen des Originals kamen am selben Tag dazu, siehe Nachtrag.
+
+## Nachtrag: Ansicht wie im Original (29.12.2026)
+
+Lucas möchte Vorlagen genau nachbauen, mit Abständen, Formen, Farben und geknickten Pfeilen. Das ändert Punkt 2.
+
+* **Zweite Ansicht statt Ersatz.** `original` und Plätze an den Kästen sind freiwillig. Die gerechnete Anordnung bleibt für jeden Ablauf und ist am Handy die lesbare Fassung. Umdrehen und Lernstand sind in beiden gleich.
+* **Bausteine mit freiem Platz.** Solche Vorlagen bestehen aus wenigen festen Bausteinen. `kind` bringt ihr Aussehen mit, einzelne Felder ändern es. Die Bausteine sind nach ihrer Aufgabe benannt und an kein Fachgebiet gebunden.
+* **Text bleibt Text.** Kein Bild und kein SVG im Paket, damit Suche, Vorlesen und Umdrehen weiter gehen und nichts Fremdes gezeichnet wird. Farben kommen nur als `#rrggbb` durch.
+* **Schrift Carlito** (OFL), weil sie dieselben Maße wie Calibri hat. Zeilen brechen dadurch wie in der Vorlage um.
+* Kein Zeichnen mit der Maus. Der Editor ändert Plätze als Zahlen, gebaut werden solche Karten meist als Paket oder über Claude.

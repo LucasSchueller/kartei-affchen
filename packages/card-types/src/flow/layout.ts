@@ -3,9 +3,9 @@ import type { FlowBox, FlowLink } from './schema.js';
 /** Ways out of the box at `index`, with the default filled in. */
 export function flowLinks(boxes: readonly FlowBox[], index: number): FlowLink[] {
   const box = boxes[index];
-  if (!box) return [];
+  if (!box || box.loose) return [];
   if (box.next) return box.next;
-  const following = boxes[index + 1];
+  const following = boxes.slice(index + 1).find((b) => !b.loose);
   return following ? [{ to: following.id }] : [];
 }
 
@@ -26,7 +26,7 @@ export interface FlowEdge {
 }
 
 export interface FlowLayout {
-  /** In the order of the boxes. */
+  /** In the order of the boxes, without loose ones. */
   cells: FlowCell[];
   /** Ways that lead down; they are drawn as arrows. */
   edges: FlowEdge[];
@@ -39,9 +39,11 @@ export interface FlowLayout {
 /**
  * Rows and lanes of a flow chart. A box stands below everything that leads to it, the first way
  * out stays in its lane and further ways open new lanes to the right. Only ways to later boxes
- * count for that, so a loop never moves anything. Ways to unknown boxes are left out.
+ * count for that, so a loop never moves anything. Ways to unknown boxes are left out, and so are
+ * boxes that stand beside the flow.
  */
-export function layoutFlow(boxes: readonly FlowBox[]): FlowLayout {
+export function layoutFlow(all: readonly FlowBox[]): FlowLayout {
+  const boxes = all.filter((b) => !b.loose);
   const indexOf = new Map(boxes.map((b, i) => [b.id, i]));
   const edges: FlowEdge[] = [];
   const back: FlowEdge[] = [];

@@ -110,6 +110,53 @@ export function pathImagePackage(png: Buffer): Buffer {
   });
 }
 
+/** A flow chart with places as in its original (ADR 0042). Made-up contents. */
+export function flowPackage(): Buffer {
+  const at = (x: number, y: number, w = 280, h = 60) => ({ x, y, w, h });
+  const boxes = [
+    { id: 'start', kind: 'terminal', text: '**Pflanze welkt**', given: true, at: at(260, 20) },
+    {
+      id: 'trocken',
+      kind: 'decision',
+      text: 'Erde trocken?',
+      at: at(260, 150),
+      next: [
+        { to: 'giessen', label: 'ja' },
+        { to: 'wurzeln', label: 'nein', via: [[660, 180]] },
+      ],
+    },
+    { id: 'giessen', kind: 'action', text: 'Gießen', at: at(260, 280), next: [] },
+    { id: 'wurzeln', kind: 'highlight', text: 'Umtopfen', at: at(580, 280, 160), next: [] },
+    {
+      id: 'info',
+      kind: 'info',
+      loose: true,
+      given: true,
+      text: 'Topf wiegen',
+      at: at(20, 280, 210),
+    },
+  ];
+  return zip({
+    'manifest.json': JSON.stringify({
+      format: 'lernpaket',
+      version: 1,
+      kind: 'share',
+      createdBy: 'e2e',
+    }),
+    'content.json': JSON.stringify({
+      decks: [{ id: 'd-ablauf', name: 'Ablaufstapel' }],
+      notes: [
+        {
+          id: 'n-ablauf',
+          deckId: 'd-ablauf',
+          type: 'flow',
+          fields: { prompt: 'Was tun?', original: { w: 800, h: 400 }, boxes },
+        },
+      ],
+    }),
+  });
+}
+
 /** One version of a package with several notes in two decks (ADR 0037). Made-up contents. */
 export function versionedPackage(
   packageVersion: string,

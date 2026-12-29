@@ -2,7 +2,7 @@ import type { Hue } from '@kartei/ui';
 import type { KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
-import { usePanZoom } from '../card-types/image-occlusion/usePanZoom';
+import { usePanZoom } from '../card-types/shared/usePanZoom';
 import { shortLabel, type GraphView, type ViewNode } from './graphData';
 
 const shapeClass = 'ka-graph-shape';

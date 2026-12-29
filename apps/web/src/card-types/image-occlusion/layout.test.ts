@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fitFont, nearestMask, overlaps } from './layout';
-import { IDENTITY } from './panZoom';
+import { IDENTITY } from '../shared/panZoom';
 
 describe('fitFont', () => {
   it('shrinks with the box and never gets huge', () => {

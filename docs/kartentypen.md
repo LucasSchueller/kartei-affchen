@@ -99,7 +99,7 @@ Symbol: `listOrdered`.
 
 ## Ablauf (`flow`)
 
-Felder (Version 1): `{ prompt: string; boxes: [{ id, text, color?, given?, next?: [{ to, label? }] }] }`. Genau eine Karte mit dem Schlüssel `all`; Kästen ändern, ergänzen oder umsortieren lässt den Lernstand unberührt. Kasten-IDs werden nie neu vergeben. Entscheidung in ADR 0042.
+Felder (Version 1): `{ prompt: string; boxes: [{ id, text, kind?, color?, given?, loose?, next?: [{ to, label? }] }]; original? }`. Genau eine Karte mit dem Schlüssel `all`; Kästen ändern, ergänzen oder umsortieren lässt den Lernstand unberührt. Kasten-IDs werden nie neu vergeben. Entscheidung in ADR 0042.
 
 * `next` fehlt: weiter mit dem nächsten Kasten der Liste. `next: []`: Ende. `flowLinks(boxes, index)` liefert die Wege mit dieser Vorgabe.
 * `layoutFlow(boxes)` berechnet Zeilen und Spuren ohne Koordinaten im Datenmodell. Ein Kasten steht unter allem, was zu ihm führt, der erste Weg bleibt in der Spur. Wege zu früheren Kästen sind Schleifen (`back`) und stehen als Text im Kasten.
@@ -107,7 +107,11 @@ Felder (Version 1): `{ prompt: string; boxes: [{ id, text, color?, given?, next?
 * Umdrehen, Markieren, Empfehlung und `failedSubItems` wie „Erkunden“ (`explore.ts`). Kästen mit `given` sind immer offen und zählen nicht zu `subItems`.
 * `color` ist die Farbe des Originals und in Hell und Dunkel gleich, die Schriftfarbe folgt aus `inkOn`.
 * `faces`: vorne Nummern mit `?`, hinten die Texte mit ihren Wegen, zum Beispiel „Erde trocken? (ja → 3, nein → 5)“. So geht die Karte auch nach Anki.
-* `validate` (`cardTypes.flow.validation.*`): `promptEmpty`, `tooFewBoxes`, `allGiven`, `duplicateIds`, `textEmpty`, `colorInvalid`, `targetInvalid`.
+* `validate` (`cardTypes.flow.validation.*`): `promptEmpty`, `tooFewBoxes`, `allGiven`, `duplicateIds`, `textEmpty`, `colorInvalid`, `targetInvalid`, `kindUnknown`, `placeMissing`, `sheetInvalid`.
+* `loose` stellt einen Kasten neben den Ablauf. In der lesbaren Ansicht stehen lose Kästen darunter.
+* **Wie im Original:** Mit `original` (`w`, `h`, …) und `at` an jedem Kasten zeichnet `FlowOriginal.tsx` das Blatt mit festen Plätzen. `look.ts` legt fest, wie Bausteine (`kind`) aussehen, wo Linien an der Form enden (`flowPaths`) und welche Farben durchkommen (nur `#rrggbb`). Fehlt `via`, rät es die Knicke. Alle Felder stehen in `docs/format/stapel-erstellen.md`.
+* Das Blatt ist immer 1000 Einheiten breit und wird skaliert, Text schrumpft, bis er passt (höchstens auf 40 %). Unter 12 px Schrift zeigt eine Blase den Text groß. Zoom und große Ansicht teilt es sich mit der Bildverdeckung (`card-types/shared/`).
+* Die gewählte Ansicht merkt sich das Gerät (`kartei.flow.view`), Vorgabe ist das Original.
 
 Symbol: `workflow`.
 

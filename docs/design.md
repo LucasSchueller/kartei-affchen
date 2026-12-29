@@ -212,6 +212,8 @@ Der Editor sieht aus wie die Karte beim Lernen (ADR 0036). Oben stehen nur Schli
 
 Lexend wird lokal aus dem npm-Paket `@fontsource-variable/lexend` eingebunden, nur die Teilmenge Latin (deckt deutsche Umlaute ab). Es wird nichts von einem Schriftdienst geladen. Lexend steht unter der SIL Open Font License 1.1, der Lizenztext liegt im Paket (`@fontsource-variable/lexend/LICENSE`) und wird mit ausgeliefert, sofern das Paket verteilt wird. Der `@font-face` steht in `apps/web/src/styles.css`.
 
+Die Ablauf-Karte nutzt in der Ansicht „Wie im Original“ Carlito (`@fontsource/carlito`, ebenfalls SIL Open Font License 1.1, Lizenztext im Paket), weil es dieselben Maße wie Calibri hat. Nur dort, sonst bleibt es bei Lexend. Der `@font-face` steht in `card-types/flow/flow.css`.
+
 ## Weißraum und Ruhe
 
 Regeln, damit keine Ansicht überladen wirkt:

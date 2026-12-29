@@ -39,7 +39,7 @@
   overflow-wrap: anywhere;
   hyphens: auto;
 }
-.ka-flow-box[data-colored] :where(a, .ka-citation) {
+.ka-flow-box--colored :where(a, .ka-citation) {
   color: inherit;
 }
 .ka-flow-box :where(ul, ol) {
@@ -142,6 +142,174 @@
   max-width: 120px;
   text-align: center;
   transform: translate(-50%, -50%);
+}
+.ka-flow-box :where(h1, h2, h3, h4, h5, h6) {
+  font: inherit;
+  text-decoration: underline;
+}
+/* Boxes beside the flow, e.g. notes and references. */
+.ka-flow-loose {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: var(--ka-space-3);
+  margin-top: var(--ka-space-6);
+}
+/*
+ * As in the original: a sheet with fixed places. It keeps its own colours in every theme, like a
+ * picture. Carlito (SIL OFL 1.1) has the measures of Calibri, which such charts are often set in.
+ */
+@font-face {
+  font-family: 'Carlito';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/carlito/files/carlito-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Carlito';
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource/carlito/files/carlito-latin-700-normal.woff2') format('woff2');
+}
+.ka-sheet .io-frame {
+  width: 100%;
+}
+.ka-sheet-tools {
+  display: flex;
+  gap: var(--ka-space-2);
+  align-self: flex-end;
+  padding: 0 var(--ka-space-3) var(--ka-space-2);
+}
+.ka-sheet-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  color: #000;
+  font-family: 'Carlito', Calibri, var(--ka-font-family);
+  line-height: 1.235;
+}
+.ka-sheet-lines,
+.ka-sheet-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.ka-sheet-box {
+  position: absolute;
+  box-sizing: border-box;
+  color: var(--flow-ink, #000);
+  outline: none;
+}
+.ka-sheet-box[role='button'] {
+  cursor: pointer;
+}
+.ka-sheet-place {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+.ka-sheet-text {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+}
+.ka-sheet-place[data-valign='top'] .ka-sheet-text {
+  align-items: flex-start;
+}
+.ka-sheet-text[data-covered] {
+  visibility: hidden;
+}
+.ka-sheet-text > .markdown {
+  width: 100%;
+  font-size: 1em;
+  line-height: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.ka-sheet-place[data-align='left'] .markdown {
+  text-align: left;
+}
+.ka-sheet-text .markdown :where(p, li, ul, ol, h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+.ka-sheet-text .markdown :where(h1, h2, h3, h4, h5, h6) {
+  font-weight: 400;
+  text-decoration: underline;
+}
+.ka-sheet-text .markdown ul {
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.ka-sheet-text .markdown ul > li {
+  position: relative;
+  padding-left: 1.8em;
+}
+.ka-sheet-text .markdown ul > li::before {
+  content: '•';
+  position: absolute;
+  left: 0;
+}
+.ka-sheet-box > .ka-flow-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+}
+.ka-sheet-ring {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.ka-sheet-box[data-previous][data-state='hidden'] .ka-sheet-ring {
+  stroke: #9a4a00;
+  stroke-dasharray: 10 8;
+}
+.ka-sheet-box[data-state='failed'] .ka-sheet-ring {
+  stroke: #b91c1c;
+}
+.ka-sheet-box[role='button']:focus-visible .ka-sheet-ring {
+  stroke: #1d4ed8;
+}
+.ka-sheet-box .ka-flow-failed {
+  background: #b91c1c;
+  color: #fff;
+}
+.ka-sheet-box[data-state='open'] {
+  animation: ka-flow-turn var(--ka-motion-duration-flip) var(--ka-motion-ease-enter);
+}
+.ka-sheet-label {
+  position: absolute;
+  padding: 0 1px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+.ka-sheet-bubble {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--ka-space-3));
+  box-sizing: border-box;
+  padding: var(--ka-space-2) var(--ka-space-4);
+  transform: translateX(-50%);
+  border-radius: var(--ka-radius-m);
+  background: var(--ka-text);
+  color: var(--ka-surface-solid);
+  box-shadow: var(--ka-shadow-3);
+  font-size: 1.125rem;
+  font-weight: 500;
+  cursor: pointer;
 }
 /* Editor: colour and ways of the box that is worked on. */
 .ka-flow-edit {

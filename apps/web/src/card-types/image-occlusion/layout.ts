@@ -1,4 +1,4 @@
-import type { FrameSize, PanZoom } from './panZoom';
+import type { FrameSize, PanZoom } from '../shared/panZoom';
 
 interface Box {
   x: number;

@@ -119,6 +119,85 @@ describe('proposals', () => {
     });
   });
 
+  const BIO = { short: 'BIO', title: 'Biology', url: 'https://example.org/bio.pdf' };
+
+  it('links citations to the works of the proposal and reports unknown ones', () => {
+    const cite = (source: string) => ({
+      ...one.basic,
+      extra: 'More',
+      sources: [{ source, page: '7' }],
+    });
+    const sources = [BIO, { short: 'UNUSED', title: 'x' }];
+    const payload = payloadOf({ title: 'T', sources, cards: [cite('BIO'), one.basic] });
+    expect(payload.sources).toEqual([{ ...BIO, id: expect.any(String) as string }]);
+    expect(payload.notes[0]).toMatchObject({
+      extra: 'More',
+      sources: [{ sourceId: payload.sources![0]!.id, page: '7' }],
+    });
+    expect(payload.notes[1]).not.toHaveProperty('sources');
+    expect(ProposalPayloadSchema.parse(payload)).toEqual(payload);
+    expect(build({ title: 'T', sources: [BIO, BIO], cards: [cite('NOPE')] })).toEqual({
+      ok: false,
+      problems: [
+        'sources: "BIO" is listed twice',
+        'cards[0] (basic): sources: "NOPE" is not in the top-level sources',
+      ],
+    });
+    for (const bad of [
+      { ...BIO, short: 'B IO' },
+      { ...BIO, url: 'javascript:alert(1)' },
+    ]) {
+      const input = { title: 'T', sources: [bad], cards: [one.basic] };
+      expect(ProposeInputSchema.safeParse(input).success).toBe(false);
+    }
+  });
+
+  it('takes over the places of an original', () => {
+    const at = { x: 0, y: 0, w: 100, h: 40 };
+    const payload = payloadOf({
+      title: 'T',
+      cards: [
+        {
+          type: 'flow',
+          prompt: 'Q',
+          original: { w: 400, h: 300, text_size: 20, line_width: 2 },
+          boxes: [
+            { text: '1', kind: 'decision', at, next: [{ box: 2, via: [], label_at: [50, 80] }] },
+            { text: '2', at, border_color: '#000000' },
+          ],
+        },
+      ],
+    });
+    expect(payload.notes[0]!.fields).toEqual({
+      prompt: 'Q',
+      original: { w: 400, h: 300, textSize: 20, lineWidth: 2 },
+      boxes: [
+        {
+          id: 'b1',
+          text: '1',
+          kind: 'decision',
+          at,
+          next: [{ to: 'b2', via: [], labelAt: [50, 80] }],
+        },
+        { id: 'b2', text: '2', at, border: '#000000' },
+      ],
+    });
+    const boxes = [{ text: '1', at }, { text: '2' }];
+    const original = { w: 400, h: 300 };
+    expect(build({ title: 'T', cards: [{ type: 'flow', prompt: 'Q', original, boxes }] })).toEqual({
+      ok: false,
+      problems: ['cards[0] (flow): boxes.1.at: placeMissing'],
+    });
+  });
+
+  it('names a way of a flow chart that leads nowhere', () => {
+    const boxes = [{ text: '1', next: [{ box: 9 }] }, { text: '2' }];
+    expect(build({ title: 'T', cards: [{ type: 'flow', prompt: 'Q', boxes }] })).toEqual({
+      ok: false,
+      problems: ['cards[0] (flow): boxes.0.next: targetInvalid'],
+    });
+  });
+
   it('refuses unknown decks, contradictory targets and unknown fields', () => {
     const cards = [one.basic];
     expect(build({ title: 'T', deck_id: newId(), cards }).ok).toBe(false);
@@ -168,6 +247,28 @@ describe('accepting', () => {
     expect(cards).toHaveLength(3);
     expect(cards.every((c) => c.schedule.state === 0)).toBe(true);
     expect(await s.decks.list()).toHaveLength(1);
+  });
+
+  it('creates a cited work once, uses a known one and never doubles an abbreviation', async () => {
+    const s = store();
+    const cards = [1, 2].map(() => ({ ...one.basic, sources: [{ source: 'BIO', page: '7' }] }));
+    const propose = (title: string) =>
+      payloadOf({ title: 'T', new_deck_name: 'N', sources: [{ short: 'BIO', title }], cards });
+    const accept = async (p: ProposalPayload) => {
+      const noteIds = new Set(p.notes.map((n) => n.id));
+      await acceptProposal(s, registry, p, { target: 'new', noteIds });
+      return Promise.all(p.notes.map(async (n) => (await s.notes.get(n.id))!.sources));
+    };
+    const first = await accept(propose('Biology'));
+    const [bio] = await s.sources.list();
+    expect(bio).toMatchObject({ short: 'BIO', title: 'Biology' });
+    const ref = { sourceId: bio!.id, page: '7' };
+    expect(first).toEqual([[ref], [ref]]);
+    // The same work again, then another one that happens to have the same abbreviation.
+    expect(await accept(propose('biology'))).toEqual([[ref], [ref]]);
+    expect(await s.sources.list()).toHaveLength(1);
+    await accept(propose('Biography'));
+    expect((await s.sources.list()).map((x) => x.short).sort()).toEqual(['BIO', 'BIO-2']);
   });
 
   it('leaves existing notes and their learning state alone', async () => {

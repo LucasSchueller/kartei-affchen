@@ -7,6 +7,7 @@ import {
   openMore,
   closeMore,
 } from './helpers.js';
+import { flowPackage } from './fixtures/lernpaket.js';
 
 /** Saves the open note and waits for the deck page. */
 async function saveNote(page: Page): Promise<void> {
@@ -237,5 +238,50 @@ test('flow: write a branch, turn the boxes over and mark one', async ({ page }) 
   await page.getByRole('button', { name: /^Nicht gewusst/ }).click();
   await rated(page).toBe(1);
   expect((await readLogs(page))[0]!.failedSubItems).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('flow: a chart as in its original, on every screen, and its readable view', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  await page.goto('/daten');
+  await page.getByTestId('import-open').click();
+  await page
+    .getByTestId('import-file')
+    .setInputFiles({ name: 'a.lernpaket', mimeType: 'application/zip', buffer: flowPackage() });
+  await page.getByTestId('import-start').click();
+  await expect(page.getByTestId('import-report')).toBeVisible();
+  await page.goto('/decks');
+  await page.getByRole('link', { name: 'Ablaufstapel lernen' }).click();
+
+  const sheet = page.getByTestId('flow-original');
+  await expect(sheet).toBeVisible();
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  );
+  // The places are those of the original, whatever the size of the screen.
+  const frame = (await sheet.boundingBox())!;
+  const place = async (text: string) => {
+    const b = (await sheet.getByTestId('flow-box').filter({ hasText: text }).boundingBox())!;
+    const share = frame.width / 800;
+    return [(b.x - frame.x) / share, (b.y - frame.y) / share, b.width / share, b.height / share];
+  };
+  const near = (values: number[]) => values.map((v): unknown => expect.closeTo(v, -0.5));
+  expect(await place('Pflanze welkt')).toEqual(near([260, 20, 280, 60]));
+  expect(await place('Topf wiegen')).toEqual(near([20, 280, 210, 60]));
+
+  const water = page.getByRole('button', { name: /^Kasten 3/ });
+  await expect(water).toHaveAttribute('data-state', 'hidden');
+  await water.click();
+  await expect(water).toHaveAttribute('data-state', 'open');
+  // Too small to read on a phone, so the text appears once more in a bubble.
+  await expect(page.getByTestId('flow-bubble')).toHaveCount(frame.width < 500 ? 1 : 0);
+
+  await page.getByRole('radio', { name: 'Gut lesbar' }).check();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByTestId('flow-box')).toHaveCount(5);
+  await expect(page.getByTestId('flow-box').nth(2)).toHaveAttribute('data-state', 'open');
   expect(errors).toEqual([]);
 });

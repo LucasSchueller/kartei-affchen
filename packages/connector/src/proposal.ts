@@ -1,5 +1,5 @@
 import { generateCardsChecked, parseFields, type CardTypeRegistry } from '@kartei/card-types';
-import { IdSchema, TierSchema, type Deck, type Id } from '@kartei/core';
+import { IdSchema, SourceRefSchema, TierSchema, type Deck, type Id } from '@kartei/core';
 import { z } from 'zod';
 import { deckPaths } from './decks.js';
 import { toFields, type ProposeInput } from './input.js';
@@ -12,6 +12,9 @@ export const ProposalNoteSchema = z.object({
   fields: z.record(z.string(), z.unknown()),
   tags: z.array(z.string()),
   tier: TierSchema,
+  extra: z.string().optional(),
+  /** Point to `sources` of the payload. */
+  sources: z.array(SourceRefSchema).optional(),
 });
 export type ProposalNote = z.infer<typeof ProposalNoteSchema>;
 
@@ -26,12 +29,25 @@ export const ProposalDeckSchema = z.discriminatedUnion('kind', [
 ]);
 export type ProposalDeck = z.infer<typeof ProposalDeckSchema>;
 
+export const ProposalSourceSchema = z.object({
+  /** Fixed like the ids of the notes. */
+  id: IdSchema,
+  short: z.string().min(1),
+  title: z.string(),
+  edition: z.string().optional(),
+  year: z.number().int().optional(),
+  url: z.string().optional(),
+});
+export type ProposalSource = z.infer<typeof ProposalSourceSchema>;
+
 /** Content of `connector_proposal.payload` (ADR 0029). */
 export const ProposalPayloadSchema = z.object({
   version: z.literal(1),
   /** `null`: the user picks a deck when accepting. */
   deck: ProposalDeckSchema.nullable(),
   notes: z.array(ProposalNoteSchema).min(1),
+  /** Works the notes cite. Missing in proposals from before 0.7.0. */
+  sources: z.array(ProposalSourceSchema).optional(),
 });
 export type ProposalPayload = z.infer<typeof ProposalPayloadSchema>;
 
@@ -96,6 +112,12 @@ export function buildProposal(
   const deck = resolveDeck(input, o.decks, o.newId);
   if (typeof deck === 'string') problems.push(deck);
 
+  const sources = new Map<string, ProposalSource>();
+  for (const source of input.sources ?? []) {
+    if (sources.has(source.short)) problems.push(`sources: "${source.short}" is listed twice`);
+    sources.set(source.short, { id: o.newId(), ...source });
+  }
+
   const notes: ProposalNote[] = [];
   let cardCount = 0;
   input.cards.forEach((card, i) => {
@@ -105,6 +127,12 @@ export function buildProposal(
       problems.push(`${where}: unknown card type`);
       return;
     }
+    const refs = (card.sources ?? []).flatMap(({ source, ...place }) => {
+      const found = sources.get(source);
+      if (found) return [{ sourceId: found.id, ...place }];
+      problems.push(`${where}: sources: "${source}" is not in the top-level sources`);
+      return [];
+    });
     const fields = parseFields(def, toFields(card), def.version);
     const issues = def.validate(fields);
     for (const issue of issues) {
@@ -125,8 +153,18 @@ export function buildProposal(
       fields: fields as Record<string, unknown>,
       tags: [...new Set(card.tags ?? [])],
       tier: card.tier ?? 'kern',
+      ...(card.extra ? { extra: card.extra } : {}),
+      ...(refs.length > 0 ? { sources: refs } : {}),
     });
   });
   if (problems.length > 0 || typeof deck === 'string') return { ok: false, problems };
-  return { ok: true, title: input.title, payload: { version: 1, deck, notes }, cardCount };
+  const cited = new Set(notes.flatMap((n) => n.sources ?? []).map((ref) => ref.sourceId));
+  const used = [...sources.values()].filter((s) => cited.has(s.id));
+  const payload: ProposalPayload = {
+    version: 1,
+    deck,
+    notes,
+    ...(used.length > 0 ? { sources: used } : {}),
+  };
+  return { ok: true, title: input.title, payload, cardCount };
 }
