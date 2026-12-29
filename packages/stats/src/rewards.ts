@@ -8,8 +8,22 @@ import { prepareLogs, windowOf, type StatsContext } from './context.js';
  * synced, and time passing never takes anything away.
  */
 
-/** Bananas needed for each level; the first level starts at 0. */
-export const LEVEL_STEPS = [0, 25, 75, 150, 300, 500, 800, 1200, 1800, 2600, 3600, 5000] as const;
+export const MAX_LEVEL = 1000;
+
+/** Bananas from one level to the next: 25 at first, 100 from level 150 on, in steps of five. */
+function stepAfter(level: number): number {
+  return Math.round((25 + 75 * Math.min(1, level / 150)) / 5) * 5;
+}
+
+/**
+ * Bananas needed for each level; the first level starts at 0. Never raise a value: levels are
+ * computed from the logs, so somebody would lose one.
+ */
+export const LEVEL_STEPS: readonly number[] = (() => {
+  const steps = [0];
+  while (steps.length < MAX_LEVEL) steps.push(steps.at(-1)! + stepAfter(steps.length));
+  return steps;
+})();
 
 /** Goals per badge, one star each. */
 export const BADGE_GOALS = {

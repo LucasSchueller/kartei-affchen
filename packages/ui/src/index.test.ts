@@ -3,6 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
+  ACCENTS,
+  accentColors,
   AEFFCHEN_MOODS,
   Aeffchen,
   applyThemePreference,
@@ -13,6 +15,7 @@ import {
   HUES,
   hueOf,
   iconHue,
+  inkOn,
   packageName,
   parseHex,
   Progress,
@@ -86,6 +89,13 @@ describe('deck colour rule', () => {
     expect(deckColorStyle('#000000', 'light').onFull).toBe('#FFFFFF');
     expect(deckColorStyle('#FFFFFF', 'light').onFull).toBe('#0F2A44');
     expect(deckColorStyle('#808080', 'light').onFull).toBeNull();
+  });
+
+  it('finds readable text for every full colour', () => {
+    for (let n = 0; n < 0x1000; n += 7) {
+      const hex = `#${n.toString(16).padStart(3, '0')}`;
+      expect(contrast(parseHex(inkOn(hex)), parseHex(hex)), hex).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('accepts short hex and rejects invalid input', () => {
@@ -260,4 +270,31 @@ describe('line colours of matched pairs', () => {
         p,
       ).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+describe('colour worlds', () => {
+  const themes = ['light', 'dark'] as const;
+  it.each(ACCENTS.flatMap((a) => themes.map((t) => [a, t] as const)))(
+    'stay readable in %s, %s',
+    (accent, theme) => {
+      const c = accentColors(accent, theme);
+      const pairs = [
+        ['on.primary', 'primary'],
+        ['on.primary', 'primary.hover'],
+        ['primary', 'surface.solid'],
+        ['primary', 'primary.soft'],
+        ['primary', 'bg.mid'],
+        ['text', 'bg.top'],
+        ['text.secondary', 'track'],
+        ['text.muted', 'bg.top'],
+        ['danger', 'surface.solid'],
+        ...HUES.map((h) => [`hue.${h}`, 'surface.solid']),
+      ] as const;
+      for (const [ink, ground] of pairs)
+        expect(
+          contrast(parseHex(c[ink]!), parseHex(c[ground]!)),
+          `${ink} on ${ground}`,
+        ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });

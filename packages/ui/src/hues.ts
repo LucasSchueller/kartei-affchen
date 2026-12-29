@@ -34,6 +34,7 @@ const ICON_HUES: Partial<Record<IconName, Hue>> = {
   user: 'pink',
   sparkles: 'violet',
   network: 'violet',
+  workflow: 'teal',
   calendar: 'violet',
   listOrdered: 'violet',
   admin: 'violet',

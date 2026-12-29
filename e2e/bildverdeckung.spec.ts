@@ -273,6 +273,13 @@ test('an answer that differs from the box is said, a covered field stays covered
   const bubble = page.getByTestId('io-bubble');
   await expect(bubble).toHaveText('Zu wenig Wasser');
 
+  // A tap on the bubble only closes it: nothing behind it opens or gets a mark.
+  const said = (await bubble.boundingBox())!;
+  await tapAt(page, touch, { x: said.x + said.width / 2, y: said.y + said.height / 2 });
+  await expect(bubble).toHaveCount(0);
+  await expect(page.locator('.io-stage .io-field--open')).toHaveCount(1);
+  await expect(page.getByTestId('io-mark')).toHaveCount(0);
+
   // Beside the open field: nothing is marked. A touch browser moves such a tap onto the field by
   // itself, so this only holds for the mouse.
   if (!touch) {
@@ -284,6 +291,8 @@ test('an answer that differs from the box is said, a covered field stays covered
 
   await tapAt(page, touch, await pointIn(page, 0.2, 0.45));
   await expect(bubble.locator('.io-field--hidden')).toHaveCount(1);
+  // Left alone it goes away by itself.
+  await expect(bubble).toHaveCount(0, { timeout: 4000 });
 
   await tap(page.getByRole('button', { name: 'Alle aufdecken' }), touch);
   await expect(page.getByTestId('io-words')).toHaveText('Zu wenig Wasser');

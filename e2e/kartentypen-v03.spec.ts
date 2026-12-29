@@ -191,3 +191,51 @@ test('match: assign left to right and check', async ({ page }) => {
   await rated(page).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test('flow: write a branch, turn the boxes over and mark one', async ({ page }) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  const deckId = await createDeck(page, 'Pflanzen');
+  await openNewNote(page, deckId, 'Ablauf');
+  await page.getByLabel('Aufgabe', { exact: true }).fill('Die Pflanze welkt');
+  await page.getByLabel('Text von Kasten 1').fill('Erde trocken?');
+  await page.getByLabel('Text von Kasten 2').fill('Gießen');
+  await page.getByRole('button', { name: 'Kasten hinzufügen' }).click();
+  await page.getByLabel('Text von Kasten 3').fill('Heller stellen');
+  await page.getByLabel('Text von Kasten 1').click();
+  await page.getByLabel('Beschriftung von Weg 1 aus Kasten 1').fill('ja');
+  await page.getByRole('button', { name: 'Weiteren Weg aus Kasten 1 hinzufügen' }).click();
+  await page.getByLabel('Beschriftung von Weg 2 aus Kasten 1').fill('nein');
+  await page.getByLabel('Text von Kasten 2').click();
+  await page.getByRole('button', { name: 'Weg 1 aus Kasten 2 entfernen' }).click();
+  await saveNote(page);
+
+  await study(page, deckId);
+  const boxes = page.getByTestId('flow-box');
+  await expect(boxes).toHaveCount(3);
+  await expect(page.getByText('Gießen')).toBeHidden();
+  // The card comes in with a small movement; the places count once it stands still.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  );
+  // The two ways stand side by side below the question.
+  const [question, water, light] = await Promise.all(
+    [0, 1, 2].map(async (i) => (await boxes.nth(i).boundingBox())!),
+  );
+  expect(water!.y).toBeGreaterThan(question!.y + question!.height);
+  expect(light!.y).toBe(water!.y);
+  expect(light!.x).toBeGreaterThan(water!.x + water!.width);
+
+  await boxes.nth(0).click();
+  await boxes.nth(1).click();
+  await expect(page.getByText('Gießen')).toBeVisible();
+  await expect(page.getByText('Heller stellen')).toBeHidden();
+  // Turning a box over moves nothing.
+  expect(await boxes.nth(2).boundingBox()).toEqual(light);
+  await boxes.nth(1).click();
+  await boxes.nth(2).click();
+  await page.getByRole('button', { name: /^Nicht gewusst/ }).click();
+  await rated(page).toBe(1);
+  expect((await readLogs(page))[0]!.failedSubItems).toHaveLength(1);
+  expect(errors).toEqual([]);
+});

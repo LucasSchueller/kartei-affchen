@@ -4,6 +4,7 @@ import { basicView } from './basic/BasicView';
 import { clozeView } from './cloze/ClozeView';
 import { choiceView } from './choice/ChoiceView';
 import { explainView } from './explain/ExplainView';
+import { flowView } from './flow/FlowView';
 import { freeTextView } from './free-text/FreeTextView';
 import { ioView } from './image-occlusion/ioView';
 import { matchView } from './match/MatchView';
@@ -29,6 +30,7 @@ const views = new Map<string, CardTypeView<unknown>>([
   ['explain', explainView as unknown as CardTypeView<unknown>],
   ['image-occlusion', ioView as unknown as CardTypeView<unknown>],
   ['sequence', sequenceView as unknown as CardTypeView<unknown>],
+  ['flow', flowView as unknown as CardTypeView<unknown>],
   ['table', tableView as unknown as CardTypeView<unknown>],
   ['mnemonic', mnemonicView as unknown as CardTypeView<unknown>],
   ['match', matchView as unknown as CardTypeView<unknown>],

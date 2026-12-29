@@ -281,6 +281,183 @@
   --ka-scrim: rgba(0,0,0,0.56);
   color-scheme: dark;
 }
+:root[data-accent='rose'] {
+  --ka-bg-top: #FED8E7;
+  --ka-bg-mid: #FEEEF4;
+  --ka-bg-bottom: #FEF9FB;
+  --ka-border: #F5D6E3;
+  --ka-border-subtle: #FAE6EE;
+  --ka-primary: #A2386E;
+  --ka-primary-hover: #7B2A53;
+  --ka-primary-soft: #FDEBF2;
+  --ka-track: #F8DDE7;
+  --ka-track-current: #E393B6;
+  --ka-focus-ring: #A2386E;
+  --ka-bg-gradient: linear-gradient(180deg, #FED8E7 0%, #FEEEF4 38%, #FEF9FB 100%);
+  --ka-shadow-primary: 0 8px 20px rgba(162,56,110,0.30);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'])[data-accent='rose'] {
+    --ka-bg-top: #210F17;
+    --ka-bg-mid: #26131B;
+    --ka-bg-bottom: #331925;
+    --ka-border: #5B3747;
+    --ka-border-subtle: #4A2C39;
+    --ka-primary: #E696B9;
+    --ka-primary-hover: #EFB6CE;
+    --ka-primary-soft: #54293D;
+    --ka-on-primary: #28111B;
+    --ka-track: #543241;
+    --ka-track-current: #B16788;
+    --ka-focus-ring: #EFB6CE;
+    --ka-focus-halo: #26131B;
+    --ka-surface-solid: #3B212D;
+    --ka-bg-gradient: linear-gradient(180deg, #210F17 0%, #26131B 40%, #331925 100%);
+    --ka-surface-glass: rgba(59,33,45,0.72);
+    --ka-surface-glass-strong: rgba(69,38,52,0.86);
+    --ka-glass-fill: rgba(59,33,45,0.72);
+    --ka-shadow-primary: 0 8px 20px rgba(230,150,185,0.22);
+  }
+}
+:root[data-theme='dark'][data-accent='rose'] {
+  --ka-bg-top: #210F17;
+  --ka-bg-mid: #26131B;
+  --ka-bg-bottom: #331925;
+  --ka-border: #5B3747;
+  --ka-border-subtle: #4A2C39;
+  --ka-primary: #E696B9;
+  --ka-primary-hover: #EFB6CE;
+  --ka-primary-soft: #54293D;
+  --ka-on-primary: #28111B;
+  --ka-track: #543241;
+  --ka-track-current: #B16788;
+  --ka-focus-ring: #EFB6CE;
+  --ka-focus-halo: #26131B;
+  --ka-surface-solid: #3B212D;
+  --ka-bg-gradient: linear-gradient(180deg, #210F17 0%, #26131B 40%, #331925 100%);
+  --ka-surface-glass: rgba(59,33,45,0.72);
+  --ka-surface-glass-strong: rgba(69,38,52,0.86);
+  --ka-glass-fill: rgba(59,33,45,0.72);
+  --ka-shadow-primary: 0 8px 20px rgba(230,150,185,0.22);
+}
+:root[data-accent='lilac'] {
+  --ka-bg-top: #E8DEFE;
+  --ka-bg-mid: #F5F1FE;
+  --ka-bg-bottom: #FBF9FF;
+  --ka-border: #E3DBF5;
+  --ka-border-subtle: #EEE9F9;
+  --ka-primary: #734EA9;
+  --ka-primary-hover: #573A81;
+  --ka-primary-soft: #F2EDFC;
+  --ka-track: #E8E1F7;
+  --ka-track-current: #B9A1E5;
+  --ka-focus-ring: #734EA9;
+  --ka-bg-gradient: linear-gradient(180deg, #E8DEFE 0%, #F5F1FE 38%, #FBF9FF 100%);
+  --ka-shadow-primary: 0 8px 20px rgba(115,78,169,0.30);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'])[data-accent='lilac'] {
+    --ka-bg-top: #181222;
+    --ka-bg-mid: #1C1626;
+    --ka-bg-bottom: #261E34;
+    --ka-border: #483D5D;
+    --ka-border-subtle: #3A314B;
+    --ka-primary: #BCA4E8;
+    --ka-primary-hover: #CFBFF0;
+    --ka-primary-soft: #3E3156;
+    --ka-on-primary: #1C1529;
+    --ka-track: #423855;
+    --ka-track-current: #8B74B4;
+    --ka-focus-ring: #CFBFF0;
+    --ka-focus-halo: #1C1626;
+    --ka-surface-solid: #2D263C;
+    --ka-bg-gradient: linear-gradient(180deg, #181222 0%, #1C1626 40%, #261E34 100%);
+    --ka-surface-glass: rgba(45,38,60,0.72);
+    --ka-surface-glass-strong: rgba(53,44,71,0.86);
+    --ka-glass-fill: rgba(45,38,60,0.72);
+    --ka-shadow-primary: 0 8px 20px rgba(188,164,232,0.22);
+  }
+}
+:root[data-theme='dark'][data-accent='lilac'] {
+  --ka-bg-top: #181222;
+  --ka-bg-mid: #1C1626;
+  --ka-bg-bottom: #261E34;
+  --ka-border: #483D5D;
+  --ka-border-subtle: #3A314B;
+  --ka-primary: #BCA4E8;
+  --ka-primary-hover: #CFBFF0;
+  --ka-primary-soft: #3E3156;
+  --ka-on-primary: #1C1529;
+  --ka-track: #423855;
+  --ka-track-current: #8B74B4;
+  --ka-focus-ring: #CFBFF0;
+  --ka-focus-halo: #1C1626;
+  --ka-surface-solid: #2D263C;
+  --ka-bg-gradient: linear-gradient(180deg, #181222 0%, #1C1626 40%, #261E34 100%);
+  --ka-surface-glass: rgba(45,38,60,0.72);
+  --ka-surface-glass-strong: rgba(53,44,71,0.86);
+  --ka-glass-fill: rgba(45,38,60,0.72);
+  --ka-shadow-primary: 0 8px 20px rgba(188,164,232,0.22);
+}
+:root[data-accent='mint'] {
+  --ka-bg-top: #CEECE0;
+  --ka-bg-mid: #E9F7F1;
+  --ka-bg-bottom: #F7FCFA;
+  --ka-border: #CFE6DD;
+  --ka-border-subtle: #E1F0EA;
+  --ka-primary: #056E55;
+  --ka-primary-hover: #03513E;
+  --ka-primary-soft: #E6F4EE;
+  --ka-track: #D7EBE3;
+  --ka-track-current: #7CBFA8;
+  --ka-focus-ring: #056E55;
+  --ka-bg-gradient: linear-gradient(180deg, #CEECE0 0%, #E9F7F1 38%, #F7FCFA 100%);
+  --ka-shadow-primary: 0 8px 20px rgba(5,110,85,0.30);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'])[data-accent='mint'] {
+    --ka-bg-top: #071A14;
+    --ka-bg-mid: #0A1E18;
+    --ka-bg-bottom: #0D2920;
+    --ka-border: #264C40;
+    --ka-border-subtle: #1F3E33;
+    --ka-primary: #75C5AA;
+    --ka-primary-hover: #A1D6C3;
+    --ka-primary-soft: #114334;
+    --ka-on-primary: #051F17;
+    --ka-track: #23463A;
+    --ka-track-current: #44937A;
+    --ka-focus-ring: #A1D6C3;
+    --ka-focus-halo: #0A1E18;
+    --ka-surface-solid: #163028;
+    --ka-bg-gradient: linear-gradient(180deg, #071A14 0%, #0A1E18 40%, #0D2920 100%);
+    --ka-surface-glass: rgba(22,48,40,0.72);
+    --ka-surface-glass-strong: rgba(24,57,46,0.86);
+    --ka-glass-fill: rgba(22,48,40,0.72);
+    --ka-shadow-primary: 0 8px 20px rgba(117,197,170,0.22);
+  }
+}
+:root[data-theme='dark'][data-accent='mint'] {
+  --ka-bg-top: #071A14;
+  --ka-bg-mid: #0A1E18;
+  --ka-bg-bottom: #0D2920;
+  --ka-border: #264C40;
+  --ka-border-subtle: #1F3E33;
+  --ka-primary: #75C5AA;
+  --ka-primary-hover: #A1D6C3;
+  --ka-primary-soft: #114334;
+  --ka-on-primary: #051F17;
+  --ka-track: #23463A;
+  --ka-track-current: #44937A;
+  --ka-focus-ring: #A1D6C3;
+  --ka-focus-halo: #0A1E18;
+  --ka-surface-solid: #163028;
+  --ka-bg-gradient: linear-gradient(180deg, #071A14 0%, #0A1E18 40%, #0D2920 100%);
+  --ka-surface-glass: rgba(22,48,40,0.72);
+  --ka-surface-glass-strong: rgba(24,57,46,0.86);
+  --ka-glass-fill: rgba(22,48,40,0.72);
+  --ka-shadow-primary: 0 8px 20px rgba(117,197,170,0.22);
+}
 :root[data-text-size='small'] {
   --ka-reading-scale: 0.875;
 }

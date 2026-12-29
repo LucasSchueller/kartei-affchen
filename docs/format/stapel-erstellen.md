@@ -1,6 +1,6 @@
 # Stapel erstellen · Anleitung für Agenten
 
-Fassung 1.5 · 28.12.2026 · gilt für App-Version 0.7.0, Format `lernpaket` Version 1 und alle Kartentypen in Version 1
+Fassung 1.6 · 29.12.2026 · gilt für App-Version 0.7.0, Format `lernpaket` Version 1 und alle Kartentypen in Version 1
 
 Diese Anleitung richtet sich an Agenten, die Lernstapel für Kartei-Äffchen erzeugen. Sie reicht ohne Zugriff auf das Repo aus. Einzelheiten zum Import stehen in [lernpaket.md](lernpaket.md), das maschinenlesbare Schema in [lernpaket-v1.schema.json](lernpaket-v1.schema.json).
 
@@ -66,6 +66,7 @@ Beide Dateien sind UTF-8 und liegen direkt auf der obersten Ebene des ZIP, nicht
 | Beim Import einen Stapel überschreiben | 0.4.0 |
 | Rückmeldungen von Lernenden (`feedback`) im geteilten Paket | 0.5.0 |
 | Neue Fassung abgleichen, `packageId` und `packageVersion` werden ausgewertet | 0.5.0 |
+| Kartentyp `flow` (Ablauf) | 0.7.0 |
 | Belege mit Link (`url` an der Quelle) | 0.7.0 |
 
 Die laufende Version steht unter `https://kartei.amoplex.de/gesund` im Feld `version`. Ab 0.7.0 steht alles aus dieser Anleitung zur Verfügung. Ältere Versionen behalten unbekannte Felder wie `url`, zeigen sie aber nicht. Nutzt der Empfänger eine ältere App, etwa ein Gerät ohne Update, gilt die Tabelle. Version 0.2.0 nimmt Notizen der vier neueren Typen an, legt aber keine Karten dafür an. Nach dem Update muss dieselbe Datei noch einmal importiert werden.
@@ -141,6 +142,7 @@ Setze `typeVersion` immer auf 1. Text in Feldern ist Markdown (Abschnitt 6), Aus
 | `explain` | Erklärkarte | 1 | Zusammenhänge laut erklären |
 | `image-occlusion` | Bildverdeckung | 1 gesamt oder 1 je Feld | Beschriftungen in Abbildungen |
 | `sequence` | Pfeilkette | 1 | Abläufe in fester Reihenfolge |
+| `flow` | Ablauf | 1 | Behandlungspfade und Entscheidungswege mit Verzweigungen |
 | `table` | Steckbrief | 1 gesamt oder 1 je Zeile | mehrere Merkmale eines Gegenstands |
 | `mnemonic` | Merkwort | 1 | Akronyme und Eselsbrücken |
 | `match` | Zuordnen | 1 | Paare, die leicht verwechselt werden |
@@ -315,6 +317,52 @@ Setze `typeVersion` immer auf 1. Text in Feldern ist Markdown (Abschnitt 6), Aus
       { "id": "falter", "text": "Falter" }
     ],
     "arrows": true
+  }
+}
+```
+
+### `flow`
+
+Ab App 0.7.0. Ein Ablauf aus Kästen, die der Lernende einzeln umdreht. Nimm ihn statt `image-occlusion`, wenn du die Texte des Ablaufs kennst, denn die App setzt die Kästen selbst und gut lesbar. Ältere Apps zeigen nur „Unbekannter Kartentyp“.
+
+`prompt` ist Pflicht, dazu mindestens zwei `boxes`. Mindestens ein Kasten ist verdeckt.
+
+| Feld des Kastens | Bedeutung |
+| --- | --- |
+| `id`, `text` | Pflicht, `text` ist Markdown |
+| `color` | Farbe des Kastens im Original als `#rrggbb`. Die Schriftfarbe wählt die App. |
+| `given` | `true` heißt von Anfang an sichtbar, etwa für den Startkasten. Er wird nicht abgefragt. |
+| `next` | Wege aus dem Kasten, je mit `to` (ID des Ziels) und wahlweise `label` wie „ja“ |
+
+* Fehlt `next`, geht es mit dem nächsten Kasten der Liste weiter. `next: []` heißt, der Ablauf endet hier.
+* Die Liste folgt dem Ablauf von oben nach unten. Nach einer Verzweigung kommt erst der ganze erste Weg, dann der zweite. Der letzte Kasten jedes Wegs nennt sein Ziel mit `next`, sonst führt er in den nächsten Weg.
+* Treffen sich Wege wieder, steht der gemeinsame Kasten hinter allen, die zu ihm führen. Ein Weg zu einem früheren Kasten gilt als Schleife und erscheint als Text („zurück zu Kasten 2“).
+* Positionen gibst du nicht an. Der erste Weg steht links, jeder weitere rechts daneben. Mehr als drei nebeneinander werden am Handy eng.
+* Ein Kasten enthält einen Gedanken. Einen Sammelkasten mit vielen Punkten teilst du auf oder schreibst ihn als kurze Liste.
+
+```json
+{
+  "id": "n-bsp-pflanze-welkt",
+  "deckId": "d-beispiele",
+  "type": "flow",
+  "typeVersion": 1,
+  "fields": {
+    "prompt": "Die Zimmerpflanze lässt die Blätter hängen. Was tust du?",
+    "boxes": [
+      { "id": "start", "text": "Erde prüfen", "color": "#1D4ED8", "given": true },
+      {
+        "id": "trocken",
+        "text": "Ist die Erde trocken?",
+        "color": "#F2C14E",
+        "next": [
+          { "to": "giessen", "label": "ja" },
+          { "to": "wurzeln", "label": "nein" }
+        ]
+      },
+      { "id": "giessen", "text": "Gründlich gießen", "color": "#15803D", "next": [{ "to": "nachsehen" }] },
+      { "id": "wurzeln", "text": "Wurzeln ansehen", "color": "#B91C1C" },
+      { "id": "nachsehen", "text": "Nach zwei Tagen nachsehen", "color": "#1D4ED8" }
+    ]
   }
 }
 ```
@@ -595,6 +643,7 @@ TYPES = {  # type: (required text fields, list field, min entries, text fields o
     "explain": (["prompt", "answer"], None, 0, []),
     "image-occlusion": ([], "masks", 1, []),
     "sequence": (["prompt"], "steps", 2, ["text"]),
+    "flow": (["prompt"], "boxes", 2, ["text"]),
     "table": (["title"], "rows", 1, ["label", "value"]),
     "mnemonic": (["word"], "letters", 1, ["letter", "meaning"]),
     "match": (["prompt"], "pairs", 2, ["left", "right"]),
@@ -638,7 +687,7 @@ def card_keys(n):
         return {"r:" + r["id"] for r in f.get("rows", [])}
     if t == "image-occlusion" and f.get("mode", "explore") != "explore":
         return {"s:" + (m.get("group") or m["id"]) for m in f.get("masks", [])}
-    return {"all" if t in ("cloze", "table", "image-occlusion", "mnemonic") else "q"}
+    return {"all" if t in ("cloze", "table", "image-occlusion", "mnemonic", "flow") else "q"}
 
 
 def check_note(n, decks, sources, shorts, notes, files):
@@ -683,6 +732,17 @@ def check_note(n, decks, sources, shorts, notes, files):
             errors.append(f"{at}: correct muss true oder false sein")
         if right < 1 or (f.get("kind") == "single" and right != 1):
             errors.append(f"{at}: Zahl der richtigen Antworten passt nicht")
+    if t == "flow":
+        boxes = f.get("boxes") or []
+        known = {b.get("id") for b in boxes}
+        if boxes and all(b.get("given") is True for b in boxes):
+            errors.append(f"{at}: mindestens ein Kasten muss verdeckt sein")
+        for b in boxes:
+            if "color" in b and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(b["color"])):
+                errors.append(f"{at}: Kasten {b.get('id')} braucht eine Farbe wie #2F855A")
+            for way in b.get("next") or []:
+                if way.get("to") not in known or way.get("to") == b.get("id"):
+                    errors.append(f"{at}: Weg aus Kasten {b.get('id')} führt ins Leere")
     if t == "image-occlusion":
         if f.get("image") not in files:
             errors.append(f"{at}: Bild {f.get('image')} fehlt")
@@ -858,6 +918,7 @@ Liefere die Datei `.lernpaket`, die `CHANGELOG.md` und eine kurze Nachricht. Sie
 
 | Fassung | Datum | Änderung |
 | --- | --- | --- |
+| 1.6 | 29.12.2026 | Neuer Kartentyp `flow` für Abläufe mit Verzweigungen, Skript prüft ihn |
 | 1.4 | 27.12.2026 | Stand App 0.5.0, neue Fassungen werden abgeglichen, `packageId` und `packageVersion` haben eine Wirkung, Skript prüft beide. Bildverdeckung: Reihenfolge, Farbe, Zeilen und Titel für Ablaufdiagramme |
 | 1.3 | 27.12.2026 | Stand App 0.5.0, Rückmeldungen aus der App (`feedback`) einarbeiten |
 | 1.2 | 27.12.2026 | Stand App 0.4.0, farbige Markierungen, Stapel beim Import überschreiben |

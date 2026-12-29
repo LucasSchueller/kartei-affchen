@@ -10,7 +10,7 @@ Entwurf und Begründung: [Design-Canvas](https://claude.ai/artifact/VujLb3N8wG1z
 
 ## Farben für Symbole, Stapel und Tabs
 
-Grundlage ist ADR 0040. Hintergrund, Hauptknopf, Links und Fokusring sind überall blau, Farbe kommt nur in kleinen Flächen dazu.
+Grundlage ist ADR 0040. Hintergrund, Hauptknopf, Links und Fokusring haben überall dieselbe Farbe (Blau oder die gewählte Farbwelt), Farbe kommt nur in kleinen Flächen dazu.
 
 * **Tab-Leiste:** Der aktive Tab trägt die Farbe seines Bereichs. Stapel blau, Planung violett, Statistik türkis, Einstellungen orange (`data-hue` in `router.tsx`).
 * **Farbtöne:** `hue.blue`, `teal`, `green`, `amber`, `orange`, `pink`, `violet`, jeweils mit einer zarten Fläche (`.soft`). Symbole in Kacheln (`IconTile`) bekommen ihren Ton über `iconHue` (`packages/ui/src/hues.ts`), dasselbe Symbol also überall denselben. Ein neues Symbol, das nicht blau sein soll, gehört dort hinein.
@@ -24,6 +24,12 @@ Grundlage ist ADR 0040. Hintergrund, Hauptknopf, Links und Fokusring sind übera
 * Standard ist „Automatisch“ (Systemeinstellung). Die Auswahl unter Einstellungen, „Aussehen“ (Automatisch, Hell, Dunkel) setzt `data-theme` am Wurzelelement; die Wahl liegt nur lokal (`localStorage`, Schlüssel `kartei.theme`, Logik in `packages/ui/src/theme.ts`).
 * Bei `prefers-reduced-transparency` und ohne `backdrop-filter` fallen Glasflächen auf die deckende Variante zurück.
 * Die Farbe der Browserleiste (`theme-color`) ist `bg.top` und folgt derselben Auswahl (`apps/web/src/theme/themeColor.ts`). Die Werte in `apps/web/index.html` müssen den Tokens entsprechen, ein Test prüft das. Die Farben im Manifest (`apps/web/vite.config.ts`) sind ebenfalls `bg.top` in Hell und werden von Hand nachgezogen.
+
+## Farbwelten
+
+* Unter „Aussehen“, „Farbwelt“ gibt es Himmel (Vorgabe, blau), Rosa, Flieder und Minze, jeweils in Hell und Dunkel (ADR 0041). Die Wahl liegt nur auf dem Gerät (`kartei.accent`, `data-accent` am Wurzelelement, Logik in `packages/ui/src/accent.ts`).
+* Eine Farbwelt überschreibt nur, was sonst blau ist: Hintergrund, Flächen, Linien, Hauptknopf, Links und Fokusring (`accents` in `tokens.ts`). Farbtöne der Symbole, Stapel und Tabs, Rot, Gelb und Grün bleiben gleich, sonst verlören sie ihre Bedeutung.
+* Eigene Farbwerte im CSS sind deshalb tabu, immer die Tokens nehmen. Ein Test prüft den Kontrast jeder Farbwelt.
 
 ## Seitenkopf und Linkvorschau
 
@@ -110,6 +116,7 @@ Grundlage ist ADR 0024. Bananen, Level und Abzeichen werden aus den Lernprotokol
 
 * Startseite: eine Pille mit den Bananen von heute, sie führt zur Sammlung (`/sammlung`). Mehr steht dort nicht, damit die Seite ruhig bleibt.
 * Sitzungsende: gesammelte Bananen, Weg zum nächsten Level, neue Sterne und übertroffene Rekorde. Beim Levelaufstieg regnet es Bananen, dazu das neue Kleidungsstück.
+* 1000 Level (`LEVEL_STEPS`), dazu 20 Ränge mit Namen und Satz. Jeder neue Rang bringt ein Kleidungsstück (`OUTFIT_LEVELS` in `packages/ui/src/outfits.ts`).
 * Sammlung: Level mit einem kurzen Satz, Kleiderschrank, eigene Rekorde, die letzten sieben Tage und sechs Abzeichen mit Sternen.
 * Farbe ist Gelb (`banana`, `banana.soft`, `banana.ink`, `banana.dark`) und nur für Belohnungen und lange Serien da.
 * Texte loben und erinnern nie an Versäumtes. Pausen werden ausdrücklich gutgeheißen.

@@ -68,7 +68,7 @@ Verschieben, Größe, Antwort, Farbe und Maskenreihenfolge ändern keinen Schlü
 
 **Kästen erkennen** (`boxes.ts`, reine Funktionen auf Bildpunkten, ADR 0038): `findBoxes` findet gefüllte Kästen eines Ablaufdiagramms mit Umriss und Farbe, `readingOrder` ordnet sie von oben nach unten (bei Verzweigungen zuerst geradeaus), `splitLines` teilt einen Sammelkasten in Zeilen, `groundOf` liefert Farbe und ob Schrift darauf steht. Die App rechnet auf dem Gerät auf einer Kopie mit höchstens 1200 Pixeln Kantenlänge (`looks.ts`) und speichert davon nur die Maske, die der Mensch anlegt.
 
-**Aussehen beim Lernen:** Ein Feld liegt als Sticker auf dem Bild, in der Farbe der Maske, sonst der Notiz (`style`), sonst des Kastens darunter. Das gilt auch für vorhandene Karten. Steht die Schrift schon im Bild, wird die Antwort nicht darübergeschrieben. Weil sie vom Kasten abweichen kann, nennt eine Blase sie nach dem Antippen, und sind alle Felder offen, stehen die Antworten zusätzlich unter dem Bild. Ohne Antworttext erscheint kleine Schrift nach dem Antippen vergrößert in der Blase, noch verdeckte Felder bleiben darin verdeckt. Ein Klick knapp neben ein offenes Feld zeigt nur seine Antwort, erst einer auf das Feld markiert es. Dauert das Erkennen länger als fünf Sekunden, erscheint das Bild ohne erkannte Kästen. „Nächstes Feld“ deckt in der Reihenfolge der Masken auf.
+**Aussehen beim Lernen:** Ein Feld liegt als Sticker auf dem Bild, in der Farbe der Maske, sonst der Notiz (`style`), sonst des Kastens darunter. Das gilt auch für vorhandene Karten. Steht die Schrift schon im Bild, wird die Antwort nicht darübergeschrieben. Weil sie vom Kasten abweichen kann, nennt eine Blase sie nach dem Antippen, und sind alle Felder offen, stehen die Antworten zusätzlich unter dem Bild. Ohne Antworttext erscheint kleine Schrift nach dem Antippen vergrößert in der Blase, noch verdeckte Felder bleiben darin verdeckt. Ein Tipp auf die Blase schließt nur sie, sonst verschwindet sie nach etwa zwei Sekunden von selbst (lange Texte bis fünf Sekunden). Ein Klick knapp neben ein offenes Feld zeigt nur seine Antwort, erst einer auf das Feld markiert es. Dauert das Erkennen länger als fünf Sekunden, erscheint das Bild ohne erkannte Kästen. „Nächstes Feld“ deckt in der Reihenfolge der Masken auf.
 
 `summary` ist die erste Zeile des `header`, ohne `header` oder bei vielfach gleichem die Antworten. `searchTexts` sind `header`, Antworten und Hinweise.
 
@@ -96,6 +96,20 @@ Felder (Version 1): `{ prompt: string; steps: [{ id, text }]; arrows: boolean }`
 * `validate` (`cardTypes.sequence.validation.*`): `promptEmpty`, `tooFewSteps` (weniger als zwei), `allSame`, `stepEmpty` (Pfad `steps.<i>.text`).
 
 Symbol: `listOrdered`.
+
+## Ablauf (`flow`)
+
+Felder (Version 1): `{ prompt: string; boxes: [{ id, text, color?, given?, next?: [{ to, label? }] }] }`. Genau eine Karte mit dem Schlüssel `all`; Kästen ändern, ergänzen oder umsortieren lässt den Lernstand unberührt. Kasten-IDs werden nie neu vergeben. Entscheidung in ADR 0042.
+
+* `next` fehlt: weiter mit dem nächsten Kasten der Liste. `next: []`: Ende. `flowLinks(boxes, index)` liefert die Wege mit dieser Vorgabe.
+* `layoutFlow(boxes)` berechnet Zeilen und Spuren ohne Koordinaten im Datenmodell. Ein Kasten steht unter allem, was zu ihm führt, der erste Weg bleibt in der Spur. Wege zu früheren Kästen sind Schleifen (`back`) und stehen als Text im Kasten.
+* Die Ansicht misst die Kästen und zeichnet die Linien dazwischen (`flow/routes.ts`). Verdeckter Text behält seinen Platz, damit beim Umdrehen nichts springt, und bleibt für Vorleseprogramme verborgen.
+* Umdrehen, Markieren, Empfehlung und `failedSubItems` wie „Erkunden“ (`explore.ts`). Kästen mit `given` sind immer offen und zählen nicht zu `subItems`.
+* `color` ist die Farbe des Originals und in Hell und Dunkel gleich, die Schriftfarbe folgt aus `inkOn`.
+* `faces`: vorne Nummern mit `?`, hinten die Texte mit ihren Wegen, zum Beispiel „Erde trocken? (ja → 3, nein → 5)“. So geht die Karte auch nach Anki.
+* `validate` (`cardTypes.flow.validation.*`): `promptEmpty`, `tooFewBoxes`, `allGiven`, `duplicateIds`, `textEmpty`, `colorInvalid`, `targetInvalid`.
+
+Symbol: `workflow`.
 
 ## Steckbrief (`table`)
 
@@ -148,6 +162,9 @@ Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüsse
   "steps": [ { "id": "s1", "text": "Keimung" }, { "id": "s2", "text": "Blüte" }, { "id": "s3", "text": "Frucht" } ] } }
 { "type": "table", "typeVersion": 1, "fields": { "title": "Der Mars", "mode": "explore",
   "rows": [ { "id": "r1", "label": "Farbe", "value": "rot" }, { "id": "r2", "label": "Monde", "value": "zwei" } ] } }
+{ "type": "flow", "typeVersion": 1, "fields": { "prompt": "Pflanze welkt",
+  "boxes": [ { "id": "b1", "text": "Erde trocken?", "color": "#F2C14E", "next": [ { "to": "b2", "label": "ja" }, { "to": "b3", "label": "nein" } ] },
+    { "id": "b2", "text": "Gießen", "next": [] }, { "id": "b3", "text": "Wurzeln ansehen" } ] } }
 { "type": "mnemonic", "typeVersion": 1, "fields": { "word": "NOSW", "prompt": "Himmelsrichtungen im Uhrzeigersinn",
   "letters": [ { "id": "l1", "letter": "N", "meaning": "Norden" }, { "id": "l2", "letter": "O", "meaning": "Osten" } ] } }
 { "type": "match", "typeVersion": 1, "fields": { "prompt": "Welches Tier macht welches Geräusch?",

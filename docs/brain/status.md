@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-28 · Live ist `v0.6.0` (ruhigere Gestaltung, Karte per Tipp aufdecken, genauere Hinweise beim Stapel-Update), am selben Tag unter `/gesund` bestätigt.
+Stand: 2026-12-29 · Live ist `v0.6.0` (ruhigere Gestaltung, Karte per Tipp aufdecken, genauere Hinweise beim Stapel-Update), am selben Tag unter `/gesund` bestätigt.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
@@ -29,6 +29,8 @@ PR 61, 62, 64, 68, 69 und 70, Freigabe von Lucas am 28.12.2026. Keine Migration,
 ## Seit 0.6.0 in dev
 * Zurück-Geste und Zurück-Taste fragen im Bearbeiten-Blatt nach, bevor Eingaben verloren gehen (`LeaveQuestion.tsx`). In Chromium und WebKitGTK geprüft, die echte Wischgeste auf dem iPhone noch nicht.
 * Kartenmenü per Klick und Leertaste (PR 76): Play-Knopf statt „…“, Tags als Pfad, `Kartenart::…` als Etikett, Pfeil für Unterstapel vorn. In Safari noch nicht angesehen.
+* Rückmeldungen von Melli vom 29.12.: Die Antwortblase der Bildverdeckung schließt per Tippen und von selbst, 1000 Level (ADR 0024, Nachtrag), Farbwelten (ADR 0041), Kartenart „Ablauf“ (ADR 0042). Keine Migration, keine neue Umgebungsvariable. In Safari noch nicht angesehen.
+* Nach dem Release den Skill `lernpaket-erstellen` in Lucas' Konto auf Fassung 1.6 der Anleitung bringen, erst dann gibt es Karten vom Typ `flow`.
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).

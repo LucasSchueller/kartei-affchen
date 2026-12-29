@@ -253,6 +253,12 @@ export function IoPicture({
         style={style}
         aria-hidden="true"
         data-testid="io-bubble"
+        data-pan-ignore
+        // A tap closes it and never reaches the field behind it.
+        onClick={(e) => {
+          e.stopPropagation();
+          onSpotlight(null);
+        }}
       >
         {answer !== '' ? (
           answer
