@@ -1,5 +1,5 @@
 import type { Box } from '@kartei/card-types';
-import type { PanZoom } from '../panZoom';
+import type { PanZoom } from '../../shared/panZoom';
 
 export interface Size {
   width: number;

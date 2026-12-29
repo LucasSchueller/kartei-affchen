@@ -32,9 +32,11 @@ const read = (content: unknown) =>
   );
 
 describe('guide for deck-writing agents', () => {
-  it('shows every built-in card type once, in its current version', () => {
+  it('shows every built-in card type, in its current version only', () => {
     expect(manifest?.['version']).toBe(CURRENT_VERSION);
-    expect(examples.map((e) => `${String(e['type'])}@${String(e['typeVersion'])}`).sort()).toEqual(
+    // A type may have several examples, e.g. a chart with and without its original.
+    const shown = new Set(examples.map((e) => `${String(e['type'])}@${String(e['typeVersion'])}`));
+    expect([...shown].sort()).toEqual(
       builtinCardTypes()
         .map((d) => `${d.id}@${String(d.version)}`)
         .sort(),

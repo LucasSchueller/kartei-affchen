@@ -69,10 +69,27 @@ export {
   flowBoxSchema,
   flowFieldsSchema,
   flowLinkSchema,
+  FLOW_KINDS,
+  FLOW_SHAPES,
   type FlowBox,
   type FlowFields,
+  type FlowKind,
   type FlowLink,
+  type FlowOriginal,
+  type FlowPoint,
+  type FlowShape,
 } from './flow/schema.js';
+export {
+  flowLook,
+  flowOutline,
+  flowPaths,
+  flowSheet,
+  flowSheetLines,
+  stripeWidth,
+  type FlowLook,
+  type FlowPath,
+  type FlowRect,
+} from './flow/look.js';
 export { flowType } from './flow/definition.js';
 export {
   flowLinks,

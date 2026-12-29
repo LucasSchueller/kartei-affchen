@@ -93,3 +93,7 @@ Der Konnektor läuft, sobald Konten aktiv sind. `CONNECTOR_ENABLED=false` schalt
 * Claude Code mit eigener Rücksprungadresse auf `localhost` und andere MCP-Programme sind nicht zugelassen. Weitere Clients brauchen einen Eintrag im Code.
 * Ändert Anthropic die Client-Kennung, schlägt das Verbinden mit `invalid_client` fehl, bis der Eintrag angepasst ist.
 * Vorschläge für Änderungen an vorhandenen Karten, Bilder, Glossar und Verknüpfungen fehlen noch.
+
+## Nachtrag 0.7.0 (29.12.2026)
+
+Vorschläge enthalten jetzt auch Quellen und Hintergrundtext. `payload` bleibt bei Version 1, weil beide Felder freiwillig sind. Die vorhandenen Quellen liest der Konnektor bewusst nicht, das wäre ein neues Leserecht. Deshalb gleicht erst die App beim Annehmen ab, ob es ein Werk schon gibt. Die Vorschau zeigt Quellen samt Adresse, damit niemand einen Link übernimmt, den er nicht gesehen hat.

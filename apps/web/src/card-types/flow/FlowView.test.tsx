@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import type { FlowFields } from '@kartei/card-types';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { renderEditor, renderReview } from '../shared/testHarness';
 import { flowView } from './FlowView';
 
@@ -56,7 +56,66 @@ describe('flow review', () => {
   });
 });
 
+const at = (x: number, y: number) => ({ x, y, w: 100, h: 40 });
+const original: FlowFields = {
+  prompt: 'Die Pflanze welkt',
+  original: { w: 400, h: 300 },
+  boxes: [
+    { id: 'start', text: 'Erde prüfen', given: true, kind: 'terminal', at: at(0, 0) },
+    {
+      id: 'giessen',
+      text: 'Gießen',
+      kind: 'action',
+      at: at(0, 100),
+      next: [{ to: 'start', label: 'noch welk' }],
+    },
+    { id: 'info', text: 'Topf ist schwer', kind: 'info', loose: true, given: true, at: at(200, 0) },
+  ],
+};
+
+describe('flow as in the original', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('shows the sheet, keeps what is open when switching and remembers the view', async () => {
+    const { onDetail, user } = await renderReview(flowView, original, { card: all });
+    expect(screen.getByTestId('flow-original')).toBeInTheDocument();
+    expect(boxes()).toHaveLength(3);
+    await user.click(screen.getByRole('button', { name: /Kasten 2/ }));
+    expect(onDetail).toHaveBeenCalled();
+    expect(boxes()[2]).toHaveTextContent('noch welk: zurück zu Kasten 1');
+    await user.click(screen.getByRole('radio', { name: 'Gut lesbar' }));
+    expect(screen.queryByTestId('flow-original')).toBeNull();
+    expect(boxes().map((b) => b.dataset['state'])).toEqual(['given', 'open', 'given']);
+    expect(localStorage.getItem('kartei.flow.view')).toBe('readable');
+  });
+
+  it('opens large and closes again', async () => {
+    const { user } = await renderReview(flowView, original, { card: all });
+    await user.click(screen.getByRole('button', { name: 'Ablauf groß anzeigen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Wie im Original' });
+    await user.click(within(dialog).getByRole('button', { name: 'Große Ansicht schließen' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers no choice of views without places', async () => {
+    await renderReview(flowView, fields, { card: all });
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+});
+
 describe('flow editor', () => {
+  it('chooses a block, sets a box beside the flow and lets the sheet grow with it', async () => {
+    const { last, user } = await renderEditor(flowView, original);
+    await user.click(screen.getByLabelText('Text von Kasten 1'));
+    await user.selectOptions(screen.getByLabelText('Art von Kasten 1'), 'decision');
+    expect(last().boxes[0]!.kind).toBe('decision');
+    await user.click(screen.getByRole('button', { name: 'Kasten hinzufügen' }));
+    expect(last().boxes[3]!.at!.y).toBeGreaterThan(140);
+    await user.click(screen.getByLabelText('Text von Kasten 2'));
+    await user.click(screen.getByLabelText('Steht neben dem Ablauf'));
+    expect(last().boxes[1]!.loose).toBe(true);
+  });
+
   it('adds a branch with a label and drops ways to a removed box', async () => {
     const { last, user } = await renderEditor(flowView, {
       prompt: 'P',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { imageOcclusionType, initialEditorState, ioEditorReducer } from '@kartei/card-types';
-import { IDENTITY, panBy, zoomAt } from '../panZoom';
+import { IDENTITY, panBy, zoomAt } from '../../shared/panZoom';
 import { nudgeBox, polygonTap, toRelative } from './geometry';
 
 const size = { width: 800, height: 600 };

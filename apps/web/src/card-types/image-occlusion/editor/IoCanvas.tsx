@@ -23,7 +23,7 @@ import {
 } from '@kartei/card-types';
 import { Icon } from '@kartei/ui';
 import { logger } from '../../../errors/logger';
-import { IDENTITY, MAX_SCALE, panBy, zoomAt, type PanZoom } from '../panZoom';
+import { IDENTITY, MAX_SCALE, panBy, zoomAt, type PanZoom } from '../../shared/panZoom';
 import { groupColor, KEY_BOX, nudgeBox, polygonTap, toRelative } from './geometry';
 
 const FILL = '#f59e0b';

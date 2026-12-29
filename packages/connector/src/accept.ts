@@ -4,10 +4,15 @@ import {
   parseFields,
   type CardTypeRegistry,
 } from '@kartei/card-types';
-import { type Id, type KarteiStore } from '@kartei/core';
-import { findSibling, type ProposalNote, type ProposalPayload } from './proposal.js';
+import { type Id, type KarteiStore, type Source, type SourceRef } from '@kartei/core';
+import {
+  findSibling,
+  type ProposalNote,
+  type ProposalPayload,
+  type ProposalSource,
+} from './proposal.js';
 
-export type AcceptStore = Pick<KarteiStore, 'decks' | 'notes' | 'importWriter'>;
+export type AcceptStore = Pick<KarteiStore, 'decks' | 'notes' | 'sources' | 'importWriter'>;
 
 /** Where accepted notes go: an existing deck, or the new one the proposal names. */
 export type AcceptTarget = { deckId: Id } | 'new';
@@ -71,7 +76,8 @@ export async function acceptProposal(
       added += 1;
       continue;
     }
-    const fields = parseFields(def, note.fields, note.typeVersion);
+    const { refs: sources, renamed } = await citedSources(store, payload, note);
+    const fields = parseFields(def, recite(note.fields, renamed), note.typeVersion);
     await store.notes.create(
       {
         id: note.id,
@@ -81,13 +87,81 @@ export async function acceptProposal(
         fields: fields as Record<string, unknown>,
         tags: note.tags,
         tier: note.tier,
-        sources: [],
+        sources,
+        ...(note.extra ? { extra: recite(note.extra, renamed) } : {}),
       },
       generateCardsChecked(def, fields),
     );
     added += 1;
   }
   return { deckId, added, skipped, deleted };
+}
+
+/**
+ * Same work: same abbreviation, title and edition, whatever else is stored about it. The number
+ * `createSource` adds to a taken abbreviation does not make it another work.
+ */
+function isSameWork(known: Source, wanted: ProposalSource): boolean {
+  const same = (a = '', b = '') => a.trim().toLowerCase() === b.trim().toLowerCase();
+  return (
+    (same(known.short, wanted.short) || same(known.short.replace(/-\d+$/, ''), wanted.short)) &&
+    same(known.title, wanted.title) &&
+    same(known.edition, wanted.edition)
+  );
+}
+
+/** Citations of a note. A work is created once; one the person has already is used as it is. */
+async function citedSources(
+  store: AcceptStore,
+  payload: ProposalPayload,
+  note: ProposalNote,
+): Promise<{ refs: SourceRef[]; renamed: ReadonlyMap<string, string> }> {
+  const refs: SourceRef[] = [];
+  const renamed = new Map<string, string>();
+  for (const ref of note.sources ?? []) {
+    const wanted = payload.sources?.find((s) => s.id === ref.sourceId);
+    if (!wanted) continue;
+    const list = await store.sources.list();
+    const known = list.find((s) => s.id === wanted.id) ?? list.find((s) => isSameWork(s, wanted));
+    const work = known ?? (await createSource(store, list, wanted));
+    refs.push({ ...ref, sourceId: work.id });
+    if (work.short !== wanted.short) renamed.set(wanted.short, work.short);
+  }
+  return { refs, renamed };
+}
+
+/** Citations in texts like `[BIO 12]` follow a work that is stored under another abbreviation. */
+function recite<T>(value: T, renamed: ReadonlyMap<string, string>): T {
+  if (renamed.size === 0) return value;
+  const change = (v: unknown): unknown => {
+    if (typeof v === 'string') {
+      return v.replace(/\[([^\s[\]]+)(?= \d)/g, (all, short: string) => {
+        const now = renamed.get(short);
+        return now === undefined ? all : `[${now}`;
+      });
+    }
+    if (Array.isArray(v)) return v.map(change);
+    if (typeof v !== 'object' || v === null) return v;
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, change(x)]));
+  };
+  return change(value) as T;
+}
+
+async function createSource(
+  store: AcceptStore,
+  list: readonly Source[],
+  { id, short: wantedShort, ...work }: ProposalSource,
+): Promise<Source> {
+  // The abbreviation also resolves citations in texts, so another work must never get it too.
+  const used = new Set(list.map((s) => s.short));
+  let short = wantedShort;
+  for (let n = 2; used.has(short); n += 1) short = `${wantedShort}-${String(n)}`;
+  const taken = (await store.importWriter.findSources([id])).length > 0;
+  return store.sources.create({
+    ...(taken ? {} : { id }),
+    short,
+    ...work,
+  });
 }
 
 async function ensureDeck(

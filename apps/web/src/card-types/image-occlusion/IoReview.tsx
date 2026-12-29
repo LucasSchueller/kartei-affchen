@@ -11,15 +11,11 @@ import {
 import { renderMarkdown } from '@kartei/content';
 import { ModalScrim } from '../../a11y/ModalScrim';
 import { AnswerPanel } from '../shared/AnswerPanel';
+import { useSpotlight } from '../shared/useSpotlight';
 import type { ReviewProps } from '../types';
 import './io.css';
 import { IoPicture, type FieldView } from './IoPicture';
 import { useLooks } from './looks';
-
-/** How long the enlarged answer stays: about two seconds, long texts a little longer. */
-function spotlightMs(answer: string): number {
-  return Math.min(5000, 2000 + Math.max(0, answer.length - 40) * 40);
-}
 
 /** Review view of image occlusion: the picture with stickers, or a list when it is missing. */
 export function IoReview({
@@ -45,15 +41,10 @@ export function IoReview({
   );
 
   // The field touched last: its answer is repeated larger when the writing is small.
-  const [spotlight, setSpotlight] = useState<string | null>(null);
+  const [spotlight, setSpotlight] = useSpotlight(
+    (id) => fields.masks.find((m) => m.id === id)?.answer?.trim() ?? '',
+  );
   const [large, setLarge] = useState(false);
-  // It covers its neighbours, so it goes away by itself.
-  const spotlightAnswer = fields.masks.find((m) => m.id === spotlight)?.answer?.trim() ?? '';
-  useEffect(() => {
-    if (spotlight === null) return;
-    const id = window.setTimeout(() => setSpotlight(null), spotlightMs(spotlightAnswer));
-    return () => window.clearTimeout(id);
-  }, [spotlight, spotlightAnswer]);
 
   // Marks go out before the reveal so the log of this rating contains them. Any marked field
   // recommends "again" (Melli); marking or unmarking after the reveal updates the recommendation.
@@ -75,7 +66,7 @@ export function IoReview({
     setSpotlight(null);
     if (explore) dispatch({ type: 'revealAll' });
     else if (!revealed) onReveal();
-  }, [revealSignal, explore, revealed, onReveal]);
+  }, [revealSignal, explore, revealed, onReveal, setSpotlight]);
 
   const views: FieldView[] = items.map((item, i) => {
     const masks = item.maskIds.map((id) => fields.masks.find((m) => m.id === id));

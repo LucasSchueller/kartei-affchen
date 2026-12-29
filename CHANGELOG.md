@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ## Unveröffentlicht
 
+## 0.7.0 · 2026-12-29
+
+Neue Kartenart „Ablauf“, auch genau wie die Vorlage, dazu Farbwelten, 1000 Level und Quellen mit Link. Die Claude-Verbindung kennt den neuen Stand. Keine Datenbank-Migration, keine neue Umgebungsvariable.
+
 ### Features
 
 - Quellen haben ein Feld „Link“. Belege unter der Karte, im Glossar und im Kartentext öffnen ihn in einem neuen Tab.
@@ -11,6 +15,8 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Tags mit Kategorie (`Kardio::ACS`) stehen lesbar da: klein als Pfad („Kardio › ACS“), eine Zeile je Kategorie. Tags wie `Kartenart::Ablauf` erscheinen als Etikett rechts daneben. Geschrieben und gesucht wird wie bisher.
 - Stapelliste: Der Pfeil zum Ein- und Ausklappen steht vorn.
 - Neue Kartenart „Ablauf“: farbige Kästen mit Verzweigungen, die du einzeln umdrehst (ADR 0042).
+- Abläufe lassen sich auch genau wie die Vorlage zeigen, mit gleichen Abständen, Formen, Farben und geknickten Pfeilen. Du schaltest zwischen „Wie im Original“ und „Gut lesbar“ um und kannst das Blatt vergrößern.
+- Claude-Verbindung: Claude kann Abläufe vorschlagen, auch wie im Original, dazu Quellen mit Link und Hintergrundtext. Der Vorschlag zeigt beides vor dem Annehmen. Alle Werkzeuge und Felder sind genauer beschrieben.
 - Farbwelten: Unter „Aussehen“ gibt es neben Blau jetzt Rosa, Flieder und Minze, in Hell und Dunkel (ADR 0041).
 - 1000 Level statt zwölf, mit acht neuen Rängen und Kleidungsstücken. Niemand verliert ein Level.
 - Mehr Farbe: Symbole sind bunter, der aktive Tab hat je Bereich eine eigene Farbe, und Stapel ohne gewählte Farbe bekommen automatisch einen zarten Ton (ADR 0040).

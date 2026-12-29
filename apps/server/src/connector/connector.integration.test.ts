@@ -669,8 +669,9 @@ describe('tools', () => {
       title: 'Enzymes',
       new_deck_name: 'Enzymes',
       parent_deck_id: D.bio,
+      sources: [{ short: 'BIO', title: 'Biology', url: 'https://example.org/bio' }],
       cards: [
-        { type: 'basic', front: 'Q', back: 'A' },
+        { type: 'basic', front: 'Q', back: 'A', sources: [{ source: 'BIO', page: '7' }] },
         { type: 'cloze', text: '{{c1::a}} and {{c2::b}}', tags: ['x'] },
       ],
     });
@@ -698,6 +699,8 @@ describe('tools', () => {
     const detail = (await (await account(alice, 'GET', `/${id}`)).json()) as { payload: unknown };
     const payload = ProposalPayloadSchema.parse(detail.payload);
     expect(payload.deck).toMatchObject({ kind: 'new', name: 'Enzymes', parentId: D.bio });
+    expect(payload.sources).toMatchObject([{ short: 'BIO', url: 'https://example.org/bio' }]);
+    expect(payload.notes[0]!.sources).toEqual([{ sourceId: payload.sources![0]!.id, page: '7' }]);
 
     // Another account neither sees nor decides it, and the wrong tab is refused.
     expect((await account(bob, 'GET', `/${id}`)).status).toBe(404);

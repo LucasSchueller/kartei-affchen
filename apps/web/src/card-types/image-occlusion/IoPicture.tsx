@@ -5,7 +5,7 @@ import { polygonBounds, type IoFields, type IoSubItem, type Mask } from '@kartei
 import { Icon } from '@kartei/ui';
 import { fitFont, nearestMask, overlaps } from './layout';
 import type { Look } from './looks';
-import { usePanZoom } from './usePanZoom';
+import { usePanZoom } from '../shared/usePanZoom';
 
 export interface FieldView {
   item: IoSubItem;
