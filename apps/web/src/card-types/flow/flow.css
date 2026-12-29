@@ -1,0 +1,148 @@
+/* Flow chart: boxes on a grid of rows and lanes, lines in the space between (ADR 0042). */
+.ka-flow-scroll {
+  /* On a phone the boxes need the padding of the card. */
+  margin-inline: -12px;
+  padding: 6px;
+  overflow-x: auto;
+}
+@media (min-width: 640px) {
+  .ka-flow-scroll {
+    margin-inline: 0;
+  }
+}
+.ka-flow {
+  position: relative;
+  display: grid;
+}
+.ka-flow-cell {
+  display: grid;
+  min-width: 0;
+}
+.ka-flow-cell[data-wide] {
+  justify-self: center;
+  width: min(100%, 460px);
+}
+.ka-flow-box {
+  position: relative;
+  display: grid;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 56px;
+  padding: var(--ka-space-2) var(--ka-space-3);
+  border: 2px solid var(--flow-ground, var(--ka-border));
+  border-radius: var(--ka-radius-s);
+  background: var(--flow-ground, var(--ka-surface-solid));
+  color: var(--flow-ink, var(--ka-text));
+  font-weight: 500;
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.ka-flow-box[data-colored] :where(a, .ka-citation) {
+  color: inherit;
+}
+.ka-flow-box :where(ul, ol) {
+  text-align: left;
+}
+.ka-flow-box[role='button'] {
+  cursor: pointer;
+}
+.ka-flow-box > * {
+  grid-area: 1 / 1;
+}
+.ka-flow-text {
+  min-width: 0;
+}
+.ka-flow-text[data-covered] {
+  visibility: hidden;
+}
+.ka-flow-box[data-state='open'] {
+  animation: ka-flow-turn var(--ka-motion-duration-flip) var(--ka-motion-ease-enter);
+}
+@keyframes ka-flow-turn {
+  from {
+    transform: perspective(600px) rotateX(-88deg);
+  }
+}
+.ka-flow-cover {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+.ka-flow-box[data-previous][data-state='hidden'] {
+  outline: 2px dashed var(--ka-warning);
+  outline-offset: 2px;
+}
+.ka-flow-box[data-state='failed'] {
+  outline: 3px solid var(--ka-danger);
+  outline-offset: 2px;
+}
+.ka-flow-box[role='button']:focus-visible {
+  outline: var(--ka-focus-width) solid var(--ka-focus-ring);
+  outline-offset: 4px;
+}
+.ka-flow-failed {
+  /* Badges sit on the edge of the box, not inside its padding. */
+  grid-area: auto;
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ka-danger);
+  color: var(--ka-surface-solid);
+}
+.ka-flow-number {
+  grid-area: auto;
+  position: absolute;
+  top: -10px;
+  left: 8px;
+  min-width: 20px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: var(--ka-radius-pill);
+  background: var(--ka-surface-solid);
+  color: var(--ka-text-secondary);
+  font-size: 0.75rem;
+  line-height: 20px;
+}
+.ka-flow-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.875rem;
+}
+.ka-flow-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--ka-text-muted);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ka-flow-label {
+  position: absolute;
+  padding: 0 6px;
+  border-radius: var(--ka-radius-pill);
+  background: var(--ka-surface-solid);
+  color: var(--ka-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+/* Editor: colour and ways of the box that is worked on. */
+.ka-flow-edit {
+  border-left: 6px solid var(--flow-ground, var(--ka-border));
+  padding-left: var(--ka-space-3);
+}

@@ -129,6 +129,7 @@ Jeder Typ ist ein Modul mit eigenem Schema, Editor, Lernansicht, Bewertungslogik
 | **Freitext**                 | Antwort tippen oder handschriftlich (Apple Pencil), dann Selbstvergleich mit Musterlösung, optional Stichwort-Abgleich **[Profil]**                        | v0.2      |
 | **Erklärkarte**              | „Erkläre in drei Sätzen, was bei COPD passiert“, laut antworten, optional Sprachaufnahme und Vergleich mit Musterlösung **[Profil]**                       | v0.2      |
 | **Pfeilkette / Reihenfolge** | Schritte einer Ursache-Folge-Kette in die richtige Reihenfolge bringen (Pathophysiologie) **[Profil]**                                                     | v0.3      |
+| **Ablauf** | Farbige Kästen mit Verzweigungen, einzeln umdrehbar (Behandlungspfade) **[Profil]** | v0.7 |
 | **Steckbrief / Tabelle**     | Tabelle mit verdeckbaren Zellen, z. B. SAA-Medikament mit Indikation, KI, Dosis, Altersbegrenzung, Durchführung, jede Zeile einzeln abfragbar **[Profil]** | v0.3      |
 | **Zuordnen**                 | Begriff zu Definition ziehen                                                                                                                               | später    |
 | **Merkwort**                 | Akronym aufdecken Buchstabe für Buchstabe (ABTABS, GLÜSAUM) **[Profil]**                                                                                   | später    |

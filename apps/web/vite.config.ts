@@ -104,7 +104,24 @@ export default defineConfig(({ mode }) => {
         workbox: workboxOptions,
       }),
     ],
-    build: { outDir: app ? 'dist-app' : 'dist', emptyOutDir: true },
+    build: {
+      outDir: app ? 'dist-app' : 'dist',
+      emptyOutDir: true,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            // On its own it stays cached over an update, and the start file stays below the
+            // 2 MiB a precached file may have: a bigger one would be missing offline.
+            groups: [
+              {
+                name: 'vendor',
+                test: /node_modules[\\/](react|react-dom|scheduler|@tanstack|i18next|react-i18next|dexie)[\\/]/,
+              },
+            ],
+          },
+        },
+      },
+    },
     worker: { format: 'es', plugins: () => [workerSafeEntities] },
     test: {
       environment: 'jsdom',

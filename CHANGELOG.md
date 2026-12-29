@@ -10,10 +10,14 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 - Kartenliste: Ein Klick auf eine Karte klappt ihre Optionen auf und wieder zu, die Leertaste ebenso, jetzt mit Animation, genauso bei den Optionen eines Stapels. Rechts lernt ein Play-Knopf genau diese Karte, die Vorschau liegt unter „Ansehen“.
 - Tags mit Kategorie (`Kardio::ACS`) stehen lesbar da: klein als Pfad („Kardio › ACS“), eine Zeile je Kategorie. Tags wie `Kartenart::Ablauf` erscheinen als Etikett rechts daneben. Geschrieben und gesucht wird wie bisher.
 - Stapelliste: Der Pfeil zum Ein- und Ausklappen steht vorn.
+- Neue Kartenart „Ablauf“: farbige Kästen mit Verzweigungen, die du einzeln umdrehst (ADR 0042).
+- Farbwelten: Unter „Aussehen“ gibt es neben Blau jetzt Rosa, Flieder und Minze, in Hell und Dunkel (ADR 0041).
+- 1000 Level statt zwölf, mit acht neuen Rängen und Kleidungsstücken. Niemand verliert ein Level.
 - Mehr Farbe: Symbole sind bunter, der aktive Tab hat je Bereich eine eigene Farbe, und Stapel ohne gewählte Farbe bekommen automatisch einen zarten Ton (ADR 0040).
 
 ### Fixes
 
+- Bildverdeckung: Ein Tipp auf den vergrößerten Text schließt ihn, statt das Feld dahinter aufzudecken. Nach etwa zwei Sekunden verschwindet er von selbst.
 - Blätter zum Anlegen und Bearbeiten: Auch wer mit der Zurück-Geste oder der Zurück-Taste die Seite verlässt, wird bei ungespeicherten Eingaben gefragt. Vorher gingen sie verloren.
 
 ## 0.6.0 · 2026-12-28

@@ -96,6 +96,39 @@ const sequence = z
   })
   .describe('Put steps in the right order.');
 
+const flow = z
+  .strictObject({
+    type: z.literal('flow'),
+    prompt: md,
+    boxes: z
+      .array(
+        z.strictObject({
+          text: md,
+          color: z
+            .string()
+            .regex(/^#[0-9a-fA-F]{6}$/)
+            .optional()
+            .describe('Colour of the box, e.g. "#2F855A".'),
+          given: z.boolean().optional().describe('Shown from the start and not asked.'),
+          next: z
+            .array(
+              z.strictObject({
+                box: z.number().int().min(1).max(60).describe('Number of the box, from 1.'),
+                label: z.string().trim().min(1).max(60).optional().describe('E.g. "yes" or "no".'),
+              }),
+            )
+            .max(6)
+            .optional()
+            .describe('Ways out. Leave out = to the next box, empty = the flow ends here.'),
+        }),
+      )
+      .min(2)
+      .max(60)
+      .describe('Boxes from top to bottom.'),
+    ...common,
+  })
+  .describe('Flow chart with branches; the learner uncovers it box by box.');
+
 const table = z
   .strictObject({
     type: z.literal('table'),
@@ -141,6 +174,7 @@ export const CardInputSchema = z.discriminatedUnion('type', [
   freeText,
   explain,
   sequence,
+  flow,
   table,
   mnemonic,
   match,
@@ -207,6 +241,24 @@ export function toFields(card: CardInput): Record<string, unknown> {
         prompt: card.prompt,
         steps: card.steps.map((text, i) => ({ id: numbered('s', i), text })),
         arrows: true,
+      };
+    case 'flow':
+      return {
+        prompt: card.prompt,
+        boxes: card.boxes.map((b, i) => ({
+          id: numbered('b', i),
+          text: b.text,
+          ...(b.color ? { color: b.color } : {}),
+          ...(b.given ? { given: true } : {}),
+          ...(b.next
+            ? {
+                next: b.next.map((l) => ({
+                  to: numbered('b', l.box - 1),
+                  ...(l.label ? { label: l.label } : {}),
+                })),
+              }
+            : {}),
+        })),
       };
     case 'table':
       return {

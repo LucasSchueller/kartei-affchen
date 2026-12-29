@@ -48,6 +48,15 @@ const one: Record<CardInput['type'], CardInput> = {
   'free-text': { type: 'free-text', prompt: 'Q', answer: 'A', keywords: ['k'] },
   explain: { type: 'explain', prompt: 'Q', answer: 'A' },
   sequence: { type: 'sequence', prompt: 'Q', steps: ['1', '2', '3'] },
+  flow: {
+    type: 'flow',
+    prompt: 'Q',
+    boxes: [
+      { text: '1', given: true, next: [{ box: 2, label: 'yes' }, { box: 3 }] },
+      { text: '2', color: '#2F855A' },
+      { text: '3', next: [] },
+    ],
+  },
   table: { type: 'table', title: 'T', rows: [{ label: 'l', value: 'v' }] },
   mnemonic: { type: 'mnemonic', word: 'AB', prompt: 'P', letters: [{ letter: 'A', meaning: 'x' }] },
   match: {
@@ -84,7 +93,7 @@ describe('proposals', () => {
     expect(built.payload.notes.map((n) => n.type)).toEqual(Object.keys(one));
     expect(built.payload.deck).toBeNull();
     // Two gaps make two cards.
-    expect(built.cardCount).toBe(10);
+    expect(built.cardCount).toBe(11);
     expect(built.payload.notes[2]?.fields['kind']).toBe('multiple');
   });
 

@@ -97,6 +97,20 @@ Felder (Version 1): `{ prompt: string; steps: [{ id, text }]; arrows: boolean }`
 
 Symbol: `listOrdered`.
 
+## Ablauf (`flow`)
+
+Felder (Version 1): `{ prompt: string; boxes: [{ id, text, color?, given?, next?: [{ to, label? }] }] }`. Genau eine Karte mit dem Schlüssel `all`; Kästen ändern, ergänzen oder umsortieren lässt den Lernstand unberührt. Kasten-IDs werden nie neu vergeben. Entscheidung in ADR 0042.
+
+* `next` fehlt: weiter mit dem nächsten Kasten der Liste. `next: []`: Ende. `flowLinks(boxes, index)` liefert die Wege mit dieser Vorgabe.
+* `layoutFlow(boxes)` berechnet Zeilen und Spuren ohne Koordinaten im Datenmodell. Ein Kasten steht unter allem, was zu ihm führt, der erste Weg bleibt in der Spur. Wege zu früheren Kästen sind Schleifen (`back`) und stehen als Text im Kasten.
+* Die Ansicht misst die Kästen und zeichnet die Linien dazwischen (`flow/routes.ts`). Verdeckter Text behält seinen Platz, damit beim Umdrehen nichts springt, und bleibt für Vorleseprogramme verborgen.
+* Umdrehen, Markieren, Empfehlung und `failedSubItems` wie „Erkunden“ (`explore.ts`). Kästen mit `given` sind immer offen und zählen nicht zu `subItems`.
+* `color` ist die Farbe des Originals und in Hell und Dunkel gleich, die Schriftfarbe folgt aus `inkOn`.
+* `faces`: vorne Nummern mit `?`, hinten die Texte mit ihren Wegen, zum Beispiel „Erde trocken? (ja → 3, nein → 5)“. So geht die Karte auch nach Anki.
+* `validate` (`cardTypes.flow.validation.*`): `promptEmpty`, `tooFewBoxes`, `allGiven`, `duplicateIds`, `textEmpty`, `colorInvalid`, `targetInvalid`.
+
+Symbol: `workflow`.
+
 ## Steckbrief (`table`)
 
 Felder (Version 1): `{ title: string; rows: [{ id, label, value }]; mode: 'explore' | 'perRow' }`, `mode` Standard `explore`. Zeilen-IDs werden nie neu vergeben.
@@ -148,6 +162,9 @@ Notizen im `.lernpaket` tragen `type`, `typeVersion` und `fields`. Die Schlüsse
   "steps": [ { "id": "s1", "text": "Keimung" }, { "id": "s2", "text": "Blüte" }, { "id": "s3", "text": "Frucht" } ] } }
 { "type": "table", "typeVersion": 1, "fields": { "title": "Der Mars", "mode": "explore",
   "rows": [ { "id": "r1", "label": "Farbe", "value": "rot" }, { "id": "r2", "label": "Monde", "value": "zwei" } ] } }
+{ "type": "flow", "typeVersion": 1, "fields": { "prompt": "Pflanze welkt",
+  "boxes": [ { "id": "b1", "text": "Erde trocken?", "color": "#F2C14E", "next": [ { "to": "b2", "label": "ja" }, { "to": "b3", "label": "nein" } ] },
+    { "id": "b2", "text": "Gießen", "next": [] }, { "id": "b3", "text": "Wurzeln ansehen" } ] } }
 { "type": "mnemonic", "typeVersion": 1, "fields": { "word": "NOSW", "prompt": "Himmelsrichtungen im Uhrzeigersinn",
   "letters": [ { "id": "l1", "letter": "N", "meaning": "Norden" }, { "id": "l2", "letter": "O", "meaning": "Osten" } ] } }
 { "type": "match", "typeVersion": 1, "fields": { "prompt": "Welches Tier macht welches Geräusch?",

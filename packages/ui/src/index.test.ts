@@ -15,6 +15,7 @@ import {
   HUES,
   hueOf,
   iconHue,
+  inkOn,
   packageName,
   parseHex,
   Progress,
@@ -88,6 +89,13 @@ describe('deck colour rule', () => {
     expect(deckColorStyle('#000000', 'light').onFull).toBe('#FFFFFF');
     expect(deckColorStyle('#FFFFFF', 'light').onFull).toBe('#0F2A44');
     expect(deckColorStyle('#808080', 'light').onFull).toBeNull();
+  });
+
+  it('finds readable text for every full colour', () => {
+    for (let n = 0; n < 0x1000; n += 7) {
+      const hex = `#${n.toString(16).padStart(3, '0')}`;
+      expect(contrast(parseHex(inkOn(hex)), parseHex(hex)), hex).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('accepts short hex and rejects invalid input', () => {
@@ -284,7 +292,7 @@ describe('colour worlds', () => {
       ] as const;
       for (const [ink, ground] of pairs)
         expect(
-          contrast(parseHex(c[ink!]!), parseHex(c[ground!]!)),
+          contrast(parseHex(c[ink]!), parseHex(c[ground]!)),
           `${ink} on ${ground}`,
         ).toBeGreaterThanOrEqual(4.5);
     },

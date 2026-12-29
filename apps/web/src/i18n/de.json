@@ -615,6 +615,43 @@
       "previous": "zuletzt nicht gewusst",
       "failed": "nicht gewusst"
     },
+    "flow": {
+      "label": "Ablauf",
+      "prompt": "Aufgabe",
+      "editorHint": "Von oben nach unten. Ohne eigenen Weg geht es mit dem nächsten Kasten weiter.",
+      "box": "Kasten {{n}}",
+      "boxText": "Text von Kasten {{n}}",
+      "boxPlaceholder": "Kasten {{n}}",
+      "way": "{{label}} weiter mit Kasten {{n}}",
+      "back": "zurück zu Kasten {{n}}",
+      "backLabel": "{{label}}: zurück zu Kasten {{n}}",
+      "color": "Farbig",
+      "colorOf": "Farbe von Kasten {{n}}",
+      "given": "Von Anfang an sichtbar",
+      "target": "Ziel von Weg {{way}} aus Kasten {{n}}",
+      "toBox": "→ {{n}} {{text}}",
+      "wayLabel": "Beschriftung von Weg {{way}} aus Kasten {{n}}",
+      "wayPlaceholder": "z. B. ja",
+      "addWay": "Weiteren Weg aus Kasten {{n}} hinzufügen",
+      "removeWay": "Weg {{way}} aus Kasten {{n}} entfernen",
+      "ends": "Hier endet der Ablauf.",
+      "boxes": {
+        "legend": "Kästen",
+        "add": "Kasten hinzufügen",
+        "moveUp": "Kasten {{n}} nach oben",
+        "moveDown": "Kasten {{n}} nach unten",
+        "remove": "Kasten {{n}} entfernen"
+      },
+      "validation": {
+        "promptEmpty": "Die Aufgabe darf nicht leer sein.",
+        "tooFewBoxes": "Mindestens zwei Kästen sind nötig.",
+        "allGiven": "Mindestens ein Kasten muss verdeckt sein.",
+        "duplicateIds": "Zwei Kästen haben dieselbe Kennung.",
+        "textEmpty": "Der Kasten darf nicht leer sein.",
+        "colorInvalid": "Die Farbe muss wie #2F855A geschrieben sein.",
+        "targetInvalid": "Ein Weg führt zu keinem anderen Kasten."
+      }
+    },
     "table": {
       "label": "Steckbrief",
       "title": "Titel",
@@ -1242,6 +1279,12 @@
         "what": "Die Schritte stehen durcheinander und du sortierst sie. Danach siehst du, welche an der richtigen Stelle stehen.",
         "goodFor": "Abläufe, Entwicklungen und alles, bei dem die Reihenfolge zählt.",
         "tip": "Halte jeden Schritt kurz. Lange Abläufe teilst du besser auf mehrere Karten auf."
+      },
+      "flow": {
+        "short": "Kästen eines Ablaufs umdrehen",
+        "what": "Ein Ablauf aus farbigen Kästen mit Verzweigungen. Du sagst, was als Nächstes kommt, und drehst den Kasten um.",
+        "goodFor": "Entscheidungswege, Anleitungen und Behandlungspfade.",
+        "tip": "Tippe einen offenen Kasten noch einmal an, wenn du ihn nicht wusstest. Beim nächsten Lernen ist er dann hervorgehoben."
       },
       "table": {
         "short": "Merkmale zu einem Thema aufdecken",
