@@ -269,6 +269,12 @@ describe('accepting', () => {
     expect(await s.sources.list()).toHaveLength(1);
     await accept(propose('Biography'));
     expect((await s.sources.list()).map((x) => x.short).sort()).toEqual(['BIO', 'BIO-2']);
+    // Known under its new abbreviation from now on, also in the texts.
+    cards[0] = { ...cards[0]!, ...{ type: 'basic', front: 'Q', back: 'A [BIO 7]' } };
+    const last = propose('Biography');
+    await accept(last);
+    expect(await s.sources.list()).toHaveLength(2);
+    expect((await s.notes.get(last.notes[0]!.id))!.fields['back']).toBe('A [BIO-2 7]');
   });
 
   it('leaves existing notes and their learning state alone', async () => {

@@ -137,6 +137,7 @@ function SheetBox({
   state,
   textSize,
   lineWidth,
+  ways,
   onTap,
   resolveMedia,
 }: {
@@ -145,6 +146,8 @@ function SheetBox({
   state: FlowBoxState;
   textSize: number;
   lineWidth: number;
+  /** Where the box leads to, for those who do not see the lines. */
+  ways: string[];
   onTap: () => void;
   resolveMedia: ReviewProps<unknown>['resolveMedia'];
 }) {
@@ -216,6 +219,12 @@ function SheetBox({
             hidden={!state.open}
             resolveMedia={resolveMedia}
           />
+          {state.open &&
+            ways.map((way) => (
+              <span key={way} className="sr-only">
+                {way}
+              </span>
+            ))}
         </div>
       }
     />
@@ -259,6 +268,16 @@ export function FlowOriginal({
   const order = boxes
     .map((box, i) => ({ box, n: i + 1 }))
     .sort((a, b) => Number(b.box.loose ?? false) - Number(a.box.loose ?? false));
+
+  /** The lines in words; a way that simply leads to the next box needs none. */
+  const waysOf = (index: number): string[] =>
+    flowLinks(boxes, index).flatMap((link) => {
+      const target = boxes.findIndex((b) => b.id === link.to);
+      const label = link.label?.trim() ?? '';
+      if (target === -1 || (label === '' && target === index + 1)) return [];
+      const key = target < index ? (label ? 'backLabel' : 'back') : 'way';
+      return [t(`cardTypes.flow.${key}`, { n: target + 1, label }).trim()];
+    });
 
   const bubble = () => {
     const box = boxes.find((b) => b.id === spotlight);
@@ -346,6 +365,7 @@ export function FlowOriginal({
                 state={stateOf(box)}
                 textSize={box.textSize === undefined ? textSize : box.textSize * k}
                 lineWidth={lineWidth}
+                ways={waysOf(n - 1)}
                 onTap={() => {
                   onTap(box.id);
                   onSpotlight(box.id);
@@ -358,6 +378,7 @@ export function FlowOriginal({
                 p.label !== '' && (
                   <span
                     key={p.key}
+                    aria-hidden="true"
                     className="ka-sheet-label"
                     style={{
                       left: p.labelAt[0],

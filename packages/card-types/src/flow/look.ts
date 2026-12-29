@@ -170,7 +170,9 @@ function crossings(
     if (from === to) hits.push(a[other], b[other]);
     else hits.push(a[other] + ((at - from) / (to - from)) * (b[other] - a[other]));
   });
-  return hits.length === 0 ? null : [Math.min(...hits), Math.max(...hits)];
+  if (hits.length === 0) return null;
+  // Not spread into Math.min: an imported polygon may have more corners than a call takes.
+  return [hits.reduce((a, b) => Math.min(a, b)), hits.reduce((a, b) => Math.max(a, b))];
 }
 
 /** Tolerance for places measured by eye, as a share of the sheet. */

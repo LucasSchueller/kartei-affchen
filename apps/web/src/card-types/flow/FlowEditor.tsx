@@ -201,8 +201,9 @@ export function FlowEditor({ fields, onChange, issues }: EditorProps<FlowFields>
       return next.length > 0 ? { ...b, next } : without(b, 'next');
     });
     const { original } = fields;
-    if (!original) return onChange({ ...fields, boxes: kept });
-    // The sheet grows with a box that is moved or added below its edge.
+    if (!original || kept.length <= fields.boxes.length)
+      return onChange({ ...fields, boxes: kept });
+    // The sheet grows with a box that is added below its edge.
     const reach = (from: 'x' | 'y', size: 'w' | 'h') =>
       Math.max(original[size], ...kept.map((b) => (b.at ? b.at[from] + b.at[size] : 0)));
     onChange({
@@ -230,6 +231,27 @@ export function FlowEditor({ fields, onChange, issues }: EditorProps<FlowFields>
         look="question"
       />
       <p className="text-sm text-muted">{t(`${base}.editorHint`)}</p>
+      {fields.original && (
+        <fieldset className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <legend className="mb-1 text-sm font-medium">{t(`${base}.sheet`)}</legend>
+          {(['w', 'h'] as const).map((side) => (
+            <label key={side} className="flex flex-col gap-1 text-sm text-secondary">
+              {t(`${base}.placeOf.${side}`)}
+              <input
+                type="number"
+                className="ka-input"
+                value={fields.original![side]}
+                onChange={(e) =>
+                  onChange({
+                    ...fields,
+                    original: { ...fields.original!, [side]: Number(e.target.value) },
+                  })
+                }
+              />
+            </label>
+          ))}
+        </fieldset>
+      )}
       <Issues issues={issues} path="original" />
       <RowList
         rows={fields.boxes}

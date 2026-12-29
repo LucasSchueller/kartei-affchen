@@ -640,6 +640,7 @@
         "original": "Wie im Original",
         "readable": "Gut lesbar"
       },
+      "sheet": "Größe des Blatts",
       "hasOriginal": "Mit Ansicht wie im Original",
       "openLarge": "Ablauf groß anzeigen",
       "closeLarge": "Große Ansicht schließen",

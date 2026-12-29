@@ -76,8 +76,8 @@ export async function acceptProposal(
       added += 1;
       continue;
     }
-    const fields = parseFields(def, note.fields, note.typeVersion);
-    const sources = await citedSources(store, payload, note);
+    const { refs: sources, renamed } = await citedSources(store, payload, note);
+    const fields = parseFields(def, recite(note.fields, renamed), note.typeVersion);
     await store.notes.create(
       {
         id: note.id,
@@ -88,7 +88,7 @@ export async function acceptProposal(
         tags: note.tags,
         tier: note.tier,
         sources,
-        ...(note.extra ? { extra: note.extra } : {}),
+        ...(note.extra ? { extra: recite(note.extra, renamed) } : {}),
       },
       generateCardsChecked(def, fields),
     );
@@ -97,11 +97,14 @@ export async function acceptProposal(
   return { deckId, added, skipped, deleted };
 }
 
-/** Same work: same abbreviation, title and edition, whatever else is stored about it. */
+/**
+ * Same work: same abbreviation, title and edition, whatever else is stored about it. The number
+ * `createSource` adds to a taken abbreviation does not make it another work.
+ */
 function isSameWork(known: Source, wanted: ProposalSource): boolean {
   const same = (a = '', b = '') => a.trim().toLowerCase() === b.trim().toLowerCase();
   return (
-    same(known.short, wanted.short) &&
+    (same(known.short, wanted.short) || same(known.short.replace(/-\d+$/, ''), wanted.short)) &&
     same(known.title, wanted.title) &&
     same(known.edition, wanted.edition)
   );
@@ -112,16 +115,36 @@ async function citedSources(
   store: AcceptStore,
   payload: ProposalPayload,
   note: ProposalNote,
-): Promise<SourceRef[]> {
+): Promise<{ refs: SourceRef[]; renamed: ReadonlyMap<string, string> }> {
   const refs: SourceRef[] = [];
+  const renamed = new Map<string, string>();
   for (const ref of note.sources ?? []) {
     const wanted = payload.sources?.find((s) => s.id === ref.sourceId);
     if (!wanted) continue;
     const list = await store.sources.list();
     const known = list.find((s) => s.id === wanted.id) ?? list.find((s) => isSameWork(s, wanted));
-    refs.push({ ...ref, sourceId: known?.id ?? (await createSource(store, list, wanted)).id });
+    const work = known ?? (await createSource(store, list, wanted));
+    refs.push({ ...ref, sourceId: work.id });
+    if (work.short !== wanted.short) renamed.set(wanted.short, work.short);
   }
-  return refs;
+  return { refs, renamed };
+}
+
+/** Citations in texts like `[BIO 12]` follow a work that is stored under another abbreviation. */
+function recite<T>(value: T, renamed: ReadonlyMap<string, string>): T {
+  if (renamed.size === 0) return value;
+  const change = (v: unknown): unknown => {
+    if (typeof v === 'string') {
+      return v.replace(/\[([^\s[\]]+)(?= \d)/g, (all, short: string) => {
+        const now = renamed.get(short);
+        return now === undefined ? all : `[${now}`;
+      });
+    }
+    if (Array.isArray(v)) return v.map(change);
+    if (typeof v !== 'object' || v === null) return v;
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, change(x)]));
+  };
+  return change(value) as T;
 }
 
 async function createSource(

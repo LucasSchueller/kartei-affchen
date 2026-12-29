@@ -62,7 +62,13 @@ const original: FlowFields = {
   original: { w: 400, h: 300 },
   boxes: [
     { id: 'start', text: 'Erde prüfen', given: true, kind: 'terminal', at: at(0, 0) },
-    { id: 'giessen', text: 'Gießen', kind: 'action', at: at(0, 100), next: [] },
+    {
+      id: 'giessen',
+      text: 'Gießen',
+      kind: 'action',
+      at: at(0, 100),
+      next: [{ to: 'start', label: 'noch welk' }],
+    },
     { id: 'info', text: 'Topf ist schwer', kind: 'info', loose: true, given: true, at: at(200, 0) },
   ],
 };
@@ -76,6 +82,7 @@ describe('flow as in the original', () => {
     expect(boxes()).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: /Kasten 2/ }));
     expect(onDetail).toHaveBeenCalled();
+    expect(boxes()[2]).toHaveTextContent('noch welk: zurück zu Kasten 1');
     await user.click(screen.getByRole('radio', { name: 'Gut lesbar' }));
     expect(screen.queryByTestId('flow-original')).toBeNull();
     expect(boxes().map((b) => b.dataset['state'])).toEqual(['given', 'open', 'given']);

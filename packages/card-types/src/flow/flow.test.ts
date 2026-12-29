@@ -220,6 +220,12 @@ describe('flow as in the original', () => {
     expect(back!.points).toHaveLength(2);
   });
 
+  it('draws a polygon with very many corners from a foreign package', () => {
+    const points = Array.from({ length: 200_000 }, (_, i): [number, number] => [i % 2, 0.5]);
+    const many = put('b', 0, 200, { next: [], shape: 'polygon', points });
+    expect(pathsOf([put('a', 0, 0), many])).toHaveLength(1);
+  });
+
   it('starts a line below the middle of a box above a wider one', () => {
     const wide = put('b', 0, 200, { next: [], at: { x: 0, y: 200, w: 300, h: 40 } });
     expect(pathsOf([put('a', 0, 0), wide])[0]!.points[0]).toEqual([50, 40]);
