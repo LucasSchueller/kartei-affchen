@@ -5,19 +5,25 @@ import {
   OUTFIT_STORAGE_KEY,
   outfitArt,
   outfitLevel,
+  rankOf,
   readOutfit,
   writeOutfit,
 } from './outfits.js';
 
 describe('outfits', () => {
-  it('come one per level from level 2 on', () => {
-    expect(OUTFIT_IDS.map(outfitLevel)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  it('come in the order of their levels, each with a new rank', () => {
+    const levels = OUTFIT_IDS.map(outfitLevel);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+    expect(rankOf(1)).toBe(1);
+    expect(rankOf(levels[0]!)).toBe(2);
+    expect(rankOf(levels.at(-1)! - 1)).toBe(OUTFIT_IDS.length);
+    expect(rankOf(levels.at(-1)!)).toBe(OUTFIT_IDS.length + 1);
   });
 
   it('offers the newest one when several levels are gained at once', () => {
     expect(gainedOutfit(1, 2)).toBe('flower');
-    expect(gainedOutfit(1, 4)).toBe('headband');
-    expect(gainedOutfit(4, 4)).toBeUndefined();
+    expect(gainedOutfit(1, 6)).toBe('headband');
+    expect(gainedOutfit(6, 10)).toBeUndefined();
   });
 
   it('tilts with the head, except around the neck', () => {

@@ -408,6 +408,22 @@
     outline-offset: var(--ka-focus-offset);
   }
 
+  .ka-accent-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #a9d3f8;
+  }
+  .ka-accent-dot[data-accent='rose'] {
+    background: #f9bfd3;
+  }
+  .ka-accent-dot[data-accent='lilac'] {
+    background: #d3c3f7;
+  }
+  .ka-accent-dot[data-accent='mint'] {
+    background: #a8e3cd;
+  }
+
   /* Color choice: equal circles in even rows, the chosen one with a check mark and a ring */
   .ka-swatches {
     display: grid;

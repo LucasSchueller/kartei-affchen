@@ -3,7 +3,7 @@ import { HeaderBack } from '../HeaderBack';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Rewards } from '@kartei/stats';
-import { Banana } from '@kartei/ui';
+import { Banana, rankOf } from '@kartei/ui';
 import { useLive } from '../store/useLive';
 import { usePageTitle } from '../pageTitle';
 import { Mascot } from '../theme/mascot';
@@ -87,7 +87,7 @@ export function RewardsPage() {
               </p>
               <LevelBar level={live.value.level} />
               <p className="text-sm text-secondary">
-                {t(`rewards.levelText.${live.value.level.level}`)}
+                {t(`rewards.levelText.${rankOf(live.value.level.level)}`)}
               </p>
             </div>
           </div>

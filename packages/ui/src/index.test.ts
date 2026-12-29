@@ -3,6 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
+  ACCENTS,
+  accentColors,
   AEFFCHEN_MOODS,
   Aeffchen,
   applyThemePreference,
@@ -260,4 +262,31 @@ describe('line colours of matched pairs', () => {
         p,
       ).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+describe('colour worlds', () => {
+  const themes = ['light', 'dark'] as const;
+  it.each(ACCENTS.flatMap((a) => themes.map((t) => [a, t] as const)))(
+    'stay readable in %s, %s',
+    (accent, theme) => {
+      const c = accentColors(accent, theme);
+      const pairs = [
+        ['on.primary', 'primary'],
+        ['on.primary', 'primary.hover'],
+        ['primary', 'surface.solid'],
+        ['primary', 'primary.soft'],
+        ['primary', 'bg.mid'],
+        ['text', 'bg.top'],
+        ['text.secondary', 'track'],
+        ['text.muted', 'bg.top'],
+        ['danger', 'surface.solid'],
+        ...HUES.map((h) => [`hue.${h}`, 'surface.solid']),
+      ] as const;
+      for (const [ink, ground] of pairs)
+        expect(
+          contrast(parseHex(c[ink!]!), parseHex(c[ground!]!)),
+          `${ink} on ${ground}`,
+        ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });

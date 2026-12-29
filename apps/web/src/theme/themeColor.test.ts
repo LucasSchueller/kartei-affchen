@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { colors } from '@kartei/ui';
+import { accents, colors } from '@kartei/ui';
 import { describe, expect, it } from 'vitest';
 import { applyThemeColor } from './themeColor';
 
@@ -24,5 +24,7 @@ describe('browser bar colour', () => {
     expect(themeColors(doc)).toEqual([LIGHT, LIGHT]);
     applyThemeColor(doc, 'system');
     expect(themeColors(doc)).toEqual([LIGHT, DARK]);
+    applyThemeColor(doc, 'system', 'rose');
+    expect(themeColors(doc)).toEqual([accents.rose.light['bg.top'], accents.rose.dark['bg.top']]);
   });
 });

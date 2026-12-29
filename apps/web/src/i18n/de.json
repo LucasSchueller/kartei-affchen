@@ -1548,7 +1548,15 @@
     "hint": "Automatisch richtet sich nach deinem Gerät.",
     "system": "Automatisch",
     "light": "Hell",
-    "dark": "Dunkel"
+    "dark": "Dunkel",
+    "accent": {
+      "title": "Farbwelt",
+      "hint": "Färbt Hintergrund und Knöpfe, in Hell und Dunkel.",
+      "sky": "Himmel",
+      "rose": "Rosa",
+      "lilac": "Flieder",
+      "mint": "Minze"
+    }
   },
   "aeffchen": {
     "joy": "Das Äffchen sitzt auf einer Wolke und strahlt",
@@ -2980,6 +2988,7 @@
     "levelNext_other": "Noch {{count}} Bananen bis zum nächsten Level",
     "levelMax": "Höchstes Level erreicht",
     "levelUp": "Neues Level!",
+    "levelReached": "Du bist jetzt auf Level {{level}}.",
     "levelName": {
       "1": "Wolkenhüpfer",
       "2": "Astkletterer",
@@ -2992,7 +3001,15 @@
       "9": "Bananenmeister",
       "10": "Wolkenreiter",
       "11": "Dschungellegende",
-      "12": "Oberäffchen"
+      "12": "Oberäffchen",
+      "13": "Schaukelkünstler",
+      "14": "Sternenpflücker",
+      "15": "Gipfelgucker",
+      "16": "Mondspringer",
+      "17": "Baumkronenprofi",
+      "18": "Dschungelzauberer",
+      "19": "Sternenäffchen",
+      "20": "Regenbogenlegende"
     },
     "badges": "Abzeichen",
     "stars": "{{stars}} von {{max}} Sternen",
@@ -3051,11 +3068,19 @@
       "9": "Bananen fragen dich um Rat.",
       "10": "Die Wolken hören auf dein Kommando.",
       "11": "Man erzählt sich Geschichten über dich.",
-      "12": "Der Dschungel verneigt sich."
+      "12": "Der Dschungel verneigt sich.",
+      "13": "Dich bringt kein Ast mehr ins Wanken.",
+      "14": "Von hier oben sind die Sterne ganz nah.",
+      "15": "So weit oben waren nur wenige.",
+      "16": "Ein Satz, und du bist auf dem Mond.",
+      "17": "Die höchsten Kronen sind dein Zuhause.",
+      "18": "Wissen herbeizaubern, das kannst du längst.",
+      "19": "Nachts leuchtet der Dschungel wegen dir.",
+      "20": "Tausend Level. Der ganze Himmel feiert dich."
     },
     "outfits": {
       "title": "Kleiderschrank",
-      "hint": "Jedes neue Level bringt etwas zum Anziehen.",
+      "hint": "Mit den Leveln kommt immer wieder etwas zum Anziehen dazu.",
       "none": "Ohne",
       "locked": "{{name}}, ab Level {{level}}",
       "from": "Level {{level}}",
@@ -3073,7 +3098,15 @@
         "banana": "Bananenhut",
         "shades": "Sonnenbrille",
         "wreath": "Blumenkranz",
-        "crown": "Krone"
+        "crown": "Krone",
+        "scarf": "Schal",
+        "party": "Partyhut",
+        "beanie": "Bommelmütze",
+        "headphones": "Kopfhörer",
+        "tophat": "Zylinder",
+        "wizard": "Zauberhut",
+        "stars": "Sternenbrille",
+        "rainbow": "Regenbogenkrone"
       }
     },
     "records": {
