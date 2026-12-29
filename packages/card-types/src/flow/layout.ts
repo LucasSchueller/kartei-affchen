@@ -52,7 +52,14 @@ export function layoutFlow(boxes: readonly FlowBox[]): FlowLayout {
     for (const link of flowLinks(boxes, i)) {
       const target = indexOf.get(link.to);
       if (target === undefined) continue;
-      const edge = { from: box.id, to: link.to, label: link.label?.trim() ?? '' };
+      const label = link.label?.trim() ?? '';
+      const same = [...edges, ...back].find((e) => e.from === box.id && e.to === link.to);
+      if (same) {
+        // Two ways to the same box are one arrow with both labels.
+        same.label = [same.label, label].filter(Boolean).join(' / ');
+        continue;
+      }
+      const edge = { from: box.id, to: link.to, label };
       if (target <= i) {
         back.push(edge);
         continue;

@@ -137,8 +137,10 @@
   color: var(--ka-text-secondary);
   font-size: 0.875rem;
   font-weight: 600;
-  line-height: 1.3;
-  white-space: nowrap;
+  line-height: 1.2;
+  width: max-content;
+  max-width: 120px;
+  text-align: center;
   transform: translate(-50%, -50%);
 }
 /* Editor: colour and ways of the box that is worked on. */

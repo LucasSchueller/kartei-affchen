@@ -44,8 +44,8 @@ export type Outfit = keyof typeof OUTFITS;
 export const OUTFIT_IDS = Object.keys(OUTFITS) as readonly Outfit[];
 
 /**
- * Level that brings an outfit; the first level starts without one. The first eleven keep the
- * number of bananas they needed when there were only twelve levels. Never raise a value.
+ * Level that brings an outfit; the first level starts without one. The first eleven come
+ * at most 25 bananas earlier than with the former twelve levels, never later. Never raise a value.
  */
 const OUTFIT_LEVELS: Record<Outfit, number> = {
   flower: 2,

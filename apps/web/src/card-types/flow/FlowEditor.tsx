@@ -46,7 +46,8 @@ function BoxOptions({
   const setLinks = (next: FlowLink[]) => onBox({ ...box, next });
   const patchLink = (at: number, change: Partial<FlowLink>) =>
     setLinks(links.map((l, i) => (i === at ? { ...l, ...change } : l)));
-  const unused = others.find((o) => o.n > n && !links.some((l) => l.to === o.id)) ?? others[0];
+  const free = others.filter((o) => !links.some((l) => l.to === o.id));
+  const unused = free.find((o) => n < o.n) ?? free[0];
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -93,11 +94,13 @@ function BoxOptions({
             value={link.to}
             onChange={(e) => patchLink(at, { to: e.target.value })}
           >
-            {others.map((o) => (
-              <option key={o.id} value={o.id}>
-                {t(`${base}.toBox`, { n: o.n, text: o.text.slice(0, 40) })}
-              </option>
-            ))}
+            {others
+              .filter((o) => o.id === link.to || free.includes(o))
+              .map((o) => (
+                <option key={o.id} value={o.id}>
+                  {t(`${base}.toBox`, { n: o.n, text: o.text.slice(0, 40) })}
+                </option>
+              ))}
           </select>
           <input
             className="ka-input w-28"
@@ -138,9 +141,12 @@ export function FlowEditor({ fields, onChange, issues }: EditorProps<FlowFields>
   function setBoxes(boxes: FlowBox[]) {
     // Ways to a box that was removed go with it.
     const ids = new Set(boxes.map((b) => b.id));
-    const kept = boxes.map((b) =>
-      b.next?.some((l) => !ids.has(l.to)) ? { ...b, next: b.next.filter((l) => ids.has(l.to)) } : b,
-    );
+    const kept = boxes.map((b) => {
+      if (!b.next?.some((l) => !ids.has(l.to))) return b;
+      const next = b.next.filter((l) => ids.has(l.to));
+      // Without a way left the box leads to the next one again instead of ending the flow.
+      return next.length > 0 ? { ...b, next } : without(b, 'next');
+    });
     onChange({ ...fields, boxes: kept });
   }
   return (

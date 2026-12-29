@@ -46,5 +46,5 @@ Auftrag Lucas: weitere Sprüche und Animationen, Highscores und Kleinigkeiten be
 Wunsch von Melli („mach gerne so 1000 Level“), Freigabe Lucas.
 
 - **Kleine, fast gleiche Abstände:** 25 Bananen am Anfang, ab Level 150 immer 100. Level 1000 liegt bei 94.350 Bananen, bei 100 gewussten Karten am Tag nach etwa zweieinhalb Jahren.
-- **Niemand verliert etwas.** Keine der zwölf alten Schwellen steigt, ein Test prüft das. Die bisherigen Kleidungsstücke kommen bei derselben Bananenzahl wie vorher, die Krone also mit Level 100.
+- **Niemand verliert etwas.** Keine der zwölf alten Schwellen steigt, ein Test prüft das. Die bisherigen Kleidungsstücke kommen bei fast derselben Bananenzahl wie vorher, höchstens 25 Bananen früher und nie später. Die Krone kommt mit Level 100.
 - **Namen gehören zu Rängen.** 20 Ränge, jeder ab dem zweiten mit einem neuen Kleidungsstück. Zwischen zwei Rängen nennt der Aufstieg nur das Level.

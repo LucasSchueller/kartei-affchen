@@ -76,6 +76,17 @@ describe('flow layout', () => {
     expect(rows).toBe(3);
   });
 
+  it('makes one arrow of two ways to the same box', () => {
+    const { edges } = layoutFlow([
+      box('a', [
+        ['b', 'ja'],
+        ['b', 'nein'],
+      ]),
+      box('b'),
+    ]);
+    expect(edges).toEqual([{ from: 'a', to: 'b', label: 'ja / nein' }]);
+  });
+
   it('copes with an empty list', () => {
     expect(layoutFlow([])).toEqual({ cells: [], edges: [], back: [], rows: 0, lanes: 0 });
   });

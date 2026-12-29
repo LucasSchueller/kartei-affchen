@@ -76,4 +76,24 @@ describe('flow editor', () => {
     await user.click(screen.getByRole('button', { name: 'Kasten 3 entfernen' }));
     expect(last().boxes[0]!.next).toEqual([{ to: 'b', label: 'ja' }]);
   });
+
+  it('never offers a box twice and goes on to the next box when the only target is removed', async () => {
+    const { last, user } = await renderEditor(flowView, {
+      prompt: 'P',
+      boxes: [
+        { id: 'a', text: 'A', next: [{ to: 'c' }] },
+        { id: 'b', text: 'B' },
+        { id: 'c', text: 'C' },
+      ],
+    });
+    await user.click(screen.getByLabelText('Text von Kasten 1'));
+    const add = { name: 'Weiteren Weg aus Kasten 1 hinzufügen' };
+    await user.click(screen.getByRole('button', add));
+    expect(last().boxes[0]!.next).toEqual([{ to: 'c' }, { to: 'b' }]);
+    expect(screen.queryByRole('button', add)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Weg 2 aus Kasten 1 entfernen' }));
+    await user.click(screen.getByLabelText('Text von Kasten 3'));
+    await user.click(screen.getByRole('button', { name: 'Kasten 3 entfernen' }));
+    expect(last().boxes[0]).toEqual({ id: 'a', text: 'A' });
+  });
 });

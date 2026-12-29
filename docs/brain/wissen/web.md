@@ -18,3 +18,7 @@
 * `useBlocker` von TanStack Router fragt bei `createMemoryHistory` nur vor Links und `navigate`, nicht vor `history.back()`. Die Zurück-Taste prüft deshalb ein Browsertest.
 * Ein Bild kann lange nach der Auswahl fertig werden. Rückrufe solcher Werkzeuge lesen Text und Änderungsfunktion über eine Ref, sonst überschreiben sie Felder, die inzwischen geändert wurden (`CardText`).
 * Ob ein Text der Karte noch aktiv ist, entscheidet `useWriting` nach dem Klick und nicht beim Drücken: Beim Beenden ändert die Karte ihre Höhe, und der gemeinte Knopf läge sonst nicht mehr unter dem Finger.
+
+## Grenze des Offline-Speichers
+
+Der Service Worker nimmt nur Dateien bis 2 MiB auf, größere lassen den Build scheitern. Darum trennt `vite.config.ts` fremden Code als `vendor` ab. Wächst `index` wieder an die Grenze, weiter aufteilen und die Grenze nicht anheben.
