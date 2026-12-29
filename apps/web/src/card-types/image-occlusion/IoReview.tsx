@@ -11,6 +11,7 @@ import {
 import { renderMarkdown } from '@kartei/content';
 import { ModalScrim } from '../../a11y/ModalScrim';
 import { AnswerPanel } from '../shared/AnswerPanel';
+import { useSpotlight } from '../shared/useSpotlight';
 import type { ReviewProps } from '../types';
 import './io.css';
 import { IoPicture, type FieldView } from './IoPicture';
@@ -40,7 +41,9 @@ export function IoReview({
   );
 
   // The field touched last: its answer is repeated larger when the writing is small.
-  const [spotlight, setSpotlight] = useState<string | null>(null);
+  const [spotlight, setSpotlight] = useSpotlight(
+    (id) => fields.masks.find((m) => m.id === id)?.answer?.trim() ?? '',
+  );
   const [large, setLarge] = useState(false);
 
   // Marks go out before the reveal so the log of this rating contains them. Any marked field
@@ -63,7 +66,7 @@ export function IoReview({
     setSpotlight(null);
     if (explore) dispatch({ type: 'revealAll' });
     else if (!revealed) onReveal();
-  }, [revealSignal, explore, revealed, onReveal]);
+  }, [revealSignal, explore, revealed, onReveal, setSpotlight]);
 
   const views: FieldView[] = items.map((item, i) => {
     const masks = item.maskIds.map((id) => fields.masks.find((m) => m.id === id));

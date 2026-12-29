@@ -1,4 +1,5 @@
 import type { NewEntity, Patch, Source } from '@kartei/core';
+import { webUrl } from './webUrl';
 
 export interface SourceFormValues {
   short: string;
@@ -8,6 +9,7 @@ export interface SourceFormValues {
   pageOffset: string;
   version: string;
   license: string;
+  url: string;
 }
 
 export const EMPTY_SOURCE_FORM: SourceFormValues = {
@@ -18,6 +20,7 @@ export const EMPTY_SOURCE_FORM: SourceFormValues = {
   pageOffset: '',
   version: '',
   license: '',
+  url: '',
 };
 
 export function formFromSource(source: Source): SourceFormValues {
@@ -29,13 +32,17 @@ export function formFromSource(source: Source): SourceFormValues {
     pageOffset: source.pageOffset === undefined ? '' : String(source.pageOffset),
     version: source.version ?? '',
     license: source.license ?? '',
+    url: source.url ?? '',
   };
 }
 
-export type SourceFormField = 'short' | 'year' | 'pageOffset';
+export type SourceFormField = 'short' | 'year' | 'pageOffset' | 'url';
 /** i18n keys below `sources.errors.` per invalid field. */
 export type SourceFormErrors = Partial<
-  Record<SourceFormField, 'shortRequired' | 'shortChars' | 'shortTaken' | 'year' | 'pageOffset'>
+  Record<
+    SourceFormField,
+    'shortRequired' | 'shortChars' | 'shortTaken' | 'year' | 'pageOffset' | 'url'
+  >
 >;
 
 const INTEGER = /^[+-]?\d+$/;
@@ -62,6 +69,8 @@ export function parseSourceForm(
   if (year !== '' && !YEAR.test(year)) errors.year = 'year';
   const offset = values.pageOffset.trim();
   if (offset !== '' && !INTEGER.test(offset)) errors.pageOffset = 'pageOffset';
+  const url = webUrl(values.url);
+  if (values.url.trim() !== '' && url === undefined) errors.url = 'url';
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   const text = (v: string) => {
     const trimmed = v.trim();
@@ -80,6 +89,7 @@ export function parseSourceForm(
       ...(offset !== '' ? { pageOffset: Number(offset) } : {}),
       ...(version !== undefined ? { version } : {}),
       ...(license !== undefined ? { license } : {}),
+      ...(url !== undefined ? { url } : {}),
     },
   };
 }
@@ -87,7 +97,7 @@ export function parseSourceForm(
 /** Patch that also clears optional fields the user emptied (stored as absent). */
 export function sourcePatch(value: SourceInput): Patch<Source> {
   const patch: Record<string, unknown> = { ...value };
-  for (const key of ['edition', 'year', 'pageOffset', 'version', 'license'] as const) {
+  for (const key of ['edition', 'year', 'pageOffset', 'version', 'license', 'url'] as const) {
     if (!(key in value)) patch[key] = undefined;
   }
   return patch;

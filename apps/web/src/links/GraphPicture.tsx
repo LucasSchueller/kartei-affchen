@@ -1,21 +1,37 @@
+import type { Hue } from '@kartei/ui';
 import type { KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@kartei/ui';
-import { usePanZoom } from '../card-types/image-occlusion/usePanZoom';
+import { usePanZoom } from '../card-types/shared/usePanZoom';
 import { shortLabel, type GraphView, type ViewNode } from './graphData';
 
 const shapeClass = 'ka-graph-shape';
-const look = { fill: 'var(--ka-primary-soft)', stroke: 'var(--ka-primary)', strokeWidth: 2 };
+/** The shape says what a node is, the colour only helps to see it faster. */
+const look = (hue: Hue) => ({
+  fill: `var(--ka-hue-${hue}-soft)`,
+  stroke: `var(--ka-hue-${hue})`,
+  strokeWidth: 2,
+});
 
 /** Note: circle, deck: rounded square, tag: diamond. */
 function Shape({ type }: { type: ViewNode['type'] }) {
   if (type === 'deck') {
-    return <rect className={shapeClass} x={-16} y={-16} width={32} height={32} rx={6} {...look} />;
+    return (
+      <rect
+        className={shapeClass}
+        x={-16}
+        y={-16}
+        width={32}
+        height={32}
+        rx={6}
+        {...look('amber')}
+      />
+    );
   }
   if (type === 'tag') {
-    return <path className={shapeClass} d="M0 -20 L20 0 L0 20 L-20 0 Z" {...look} />;
+    return <path className={shapeClass} d="M0 -20 L20 0 L0 20 L-20 0 Z" {...look('pink')} />;
   }
-  return <circle className={shapeClass} r={16} {...look} />;
+  return <circle className={shapeClass} r={16} {...look('blue')} />;
 }
 
 /** The network as SVG, with zoom and pan. Notes can be opened by tap or keyboard. */

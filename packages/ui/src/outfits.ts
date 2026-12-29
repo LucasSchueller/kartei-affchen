@@ -22,14 +22,60 @@ export const OUTFITS = {
     '<path d="M48 58 Q100 18 152 58" stroke="#3F9A63" stroke-width="7" fill="none" stroke-linecap="round"/><g><circle cx="54" cy="52" r="8" fill="#F2A0B5"/><circle cx="54" cy="52" r="3" fill="#FFFFFF"/><circle cx="76" cy="40" r="9" fill="#FFFFFF"/><circle cx="76" cy="40" r="3.5" fill="#F2C14E"/><circle cx="100" cy="36" r="10" fill="#E5677A"/><circle cx="100" cy="36" r="4" fill="#F2C14E"/><circle cx="124" cy="40" r="9" fill="#FFFFFF"/><circle cx="124" cy="40" r="3.5" fill="#F2C14E"/><circle cx="146" cy="52" r="8" fill="#F2A0B5"/><circle cx="146" cy="52" r="3" fill="#FFFFFF"/></g>',
   crown:
     '<path d="M64 42 L58 8 L80 24 L100 0 L120 24 L142 8 L136 42 Q100 30 64 42Z" fill="#F2C14E"/><path d="M64 42 Q100 30 136 42 L135 48 Q100 36 65 48Z" fill="#D49A2A"/><circle cx="100" cy="24" r="5" fill="#E5677A"/><circle cx="78" cy="30" r="3.5" fill="#4C9BE8"/><circle cx="122" cy="30" r="3.5" fill="#4C9BE8"/>',
+  scarf:
+    '<path d="M58 118 Q100 146 142 118 L146 132 Q100 162 54 132Z" fill="#E58FB0"/><path d="M118 138 L136 132 L142 168 L122 170Z" fill="#D9779C"/><path d="M123 158 L140 156 M122 164 L141 162" stroke="#FBDDEA" stroke-width="3"/>',
+  party:
+    '<g transform="translate(0 13.4) scale(1 0.72)"><path d="M66 42 L104 -14 L134 40 Q100 28 66 42Z" fill="#8FC7F2"/><path d="M77 25 L123 20 L130 32 Q100 24 70 36Z" fill="#F2A0B5"/><path d="M94 1 L112 0 L117 9 L87 11Z" fill="#F2C14E"/><circle cx="104" cy="-14" r="8" fill="#FFFFFF"/></g>',
+  beanie:
+    '<g transform="translate(0 6.7) scale(1 0.86)"><path d="M52 50 Q52 4 100 4 Q148 4 148 50Z" fill="#8E7BE0"/><path d="M46 46 Q100 26 154 46 L154 60 Q100 40 46 60Z" fill="#C9BDF7"/><circle cx="100" cy="0" r="11" fill="#FFFFFF"/></g>',
+  headphones:
+    '<path d="M42 82 Q38 14 100 14 Q162 14 158 82" stroke="#2B3A55" stroke-width="8" fill="none"/><rect x="30" y="66" width="20" height="36" rx="9" fill="#F2A0B5"/><rect x="150" y="66" width="20" height="36" rx="9" fill="#F2A0B5"/>',
+  tophat:
+    '<g transform="translate(0 12.5) scale(1 0.74)"><path d="M66 40 L62 -14 Q100 -22 138 -14 L134 40 Q100 30 66 40Z" fill="#2B3A55"/><path d="M65 24 Q100 14 135 24 L134 40 Q100 30 66 40Z" fill="#E5677A"/><path d="M44 44 Q100 24 156 44 Q150 54 142 51 Q100 38 58 51 Q50 54 44 44Z" fill="#1F2A3D"/></g>',
+  wizard:
+    '<g transform="translate(0 11.5) scale(1 0.76)"><path d="M62 42 Q88 10 92 -18 Q112 -16 126 -4 Q112 -4 112 4 Q118 26 138 42 Q100 30 62 42Z" fill="#6A5BD6"/><path d="M38 48 Q100 24 162 48 Q152 58 142 53 Q100 38 58 53 Q48 58 38 48Z" fill="#4B3FAE"/><path d="M100 10 l2.6 5.4 6 .8 -4.4 4.1 1.1 5.9 -5.3 -2.9 -5.3 2.9 1.1 -5.9 -4.4 -4.1 6 -.8Z" fill="#F2C14E"/></g>',
+  stars:
+    '<g fill="#F2A0B5" stroke="#C4487A" stroke-width="3" stroke-linejoin="round"><path d="M78 56 l6 13 14 2 -10 10 2.5 14 -12.5 -7 -12.5 7 2.5 -14 -10 -10 14 -2Z"/><path d="M122 56 l6 13 14 2 -10 10 2.5 14 -12.5 -7 -12.5 7 2.5 -14 -10 -10 14 -2Z"/></g><path d="M96 73 Q100 70 104 73" stroke="#C4487A" stroke-width="4" fill="none"/>',
+  rainbow:
+    '<g transform="translate(0 9.6) scale(1 0.8)"><g fill="none" stroke-width="7"><path d="M56 48 Q58 -14 100 -14 Q142 -14 144 48" stroke="#F2A0B5"/><path d="M63 46 Q65 -7 100 -7 Q135 -7 137 46" stroke="#F2C14E"/><path d="M70 43 Q72 0 100 0 Q128 0 130 43" stroke="#7FD6A6"/><path d="M77 40 Q79 7 100 7 Q121 7 123 40" stroke="#8FC7F2"/></g><g fill="#FFFFFF"><circle cx="54" cy="48" r="9"/><circle cx="66" cy="44" r="11"/><circle cx="78" cy="42" r="8"/><circle cx="122" cy="42" r="8"/><circle cx="134" cy="44" r="11"/><circle cx="146" cy="48" r="9"/></g></g>',
 } as const;
 
 export type Outfit = keyof typeof OUTFITS;
 export const OUTFIT_IDS = Object.keys(OUTFITS) as readonly Outfit[];
 
-/** Level that brings an outfit; the first level starts without one. */
+/**
+ * Level that brings an outfit; the first level starts without one. The first eleven come
+ * at most 25 bananas earlier than with the former twelve levels, never later. Never raise a value.
+ */
+const OUTFIT_LEVELS: Record<Outfit, number> = {
+  flower: 2,
+  leaf: 4,
+  headband: 6,
+  bow: 11,
+  straw: 17,
+  explorer: 26,
+  glasses: 36,
+  banana: 49,
+  shades: 64,
+  wreath: 80,
+  crown: 100,
+  scarf: 150,
+  party: 200,
+  beanie: 300,
+  headphones: 400,
+  tophat: 500,
+  wizard: 650,
+  stars: 800,
+  rainbow: 1000,
+};
+
 export function outfitLevel(outfit: Outfit): number {
-  return OUTFIT_IDS.indexOf(outfit) + 2;
+  return OUTFIT_LEVELS[outfit];
+}
+
+/** Rank of a level, from 1. Every outfit comes with a new rank and its name. */
+export function rankOf(level: number): number {
+  return 1 + OUTFIT_IDS.filter((id) => outfitLevel(id) <= level).length;
 }
 
 /** Newest outfit gained on the way from one level to a higher one. */
@@ -38,7 +84,7 @@ export function gainedOutfit(from: number, to: number): Outfit | undefined {
 }
 
 /** Worn around the neck, so it does not tilt with the head. */
-const ON_BODY: ReadonlySet<Outfit> = new Set(['bow']);
+const ON_BODY: ReadonlySet<Outfit> = new Set(['bow', 'scarf']);
 
 /** Markup of an outfit in the place and tilt the artwork of the mood has its head. */
 export function outfitArt(outfit: Outfit, mood: keyof typeof MONKEY_ART): string {

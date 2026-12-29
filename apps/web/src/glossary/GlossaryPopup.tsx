@@ -6,7 +6,9 @@ import type { Glossary, GlossaryEntry } from '@kartei/core';
 import { MarkdownPreview } from '../card-types/MarkdownPreview';
 import { useMediaUrls } from '../media/urls';
 import { useLive } from '../store/useLive';
-import { entrySourceLabels } from './sourceLabels';
+import type { Evidence } from '../sources/evidence';
+import { EvidenceLine } from '../sources/EvidenceLine';
+import { entryEvidence } from './entryEvidence';
 
 export interface GlossaryPopupProps {
   entry: GlossaryEntry;
@@ -21,11 +23,11 @@ function contain(e: KeyboardEvent): void {
   e.nativeEvent.stopPropagation();
 }
 
-function useSourceLabels(entry: GlossaryEntry, glossary: Glossary | undefined): string[] {
+function useEntryEvidence(entry: GlossaryEntry, glossary: Glossary | undefined): Evidence[] {
   const { t } = useTranslation();
   const sources = useLive((s) => s.sources.list(), []);
   const list = sources.status === 'ready' ? sources.value : [];
-  return entrySourceLabels(t, entry, glossary, list);
+  return entryEvidence(t, entry, glossary, list);
 }
 
 /** The full entry as an overlay (the session behind it keeps its state). */
@@ -40,7 +42,7 @@ function EntryOverlay({
 }) {
   const { t } = useTranslation();
   const titleId = useId();
-  const labels = useSourceLabels(entry, glossary);
+  const evidence = useEntryEvidence(entry, glossary);
   const closeRef = useRef<HTMLButtonElement>(null);
   const { resolve } = useMediaUrls(entry.image ? [entry.image] : []);
   const image = entry.image ? resolve(entry.image) : undefined;
@@ -69,7 +71,7 @@ function EntryOverlay({
         {entry.short && <p>{entry.short}</p>}
         {entry.long && <MarkdownPreview source={entry.long} className="markdown" />}
         {image && <img src={image} alt={entry.term} className="max-w-full rounded-ka-m" />}
-        {labels.length > 0 && <p className="text-sm text-muted">{labels.join(' · ')}</p>}
+        {evidence.length > 0 && <EvidenceLine items={evidence} className="text-sm text-muted" />}
         <div className="flex justify-end">
           <button
             ref={closeRef}
@@ -97,7 +99,7 @@ export function GlossaryPopup({ entry, glossary, anchor, onClose }: GlossaryPopu
   const ref = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
-  const labels = useSourceLabels(entry, glossary);
+  const evidence = useEntryEvidence(entry, glossary);
 
   // Focus goes to the popover, back to the term on close (also when the term left the DOM).
   const close = () => {
@@ -165,7 +167,7 @@ export function GlossaryPopup({ entry, glossary, anchor, onClose }: GlossaryPopu
       ) : (
         <p className="text-sm text-muted">{t('glossary.popup.noShort')}</p>
       )}
-      {labels.length > 0 && <p className="text-sm text-muted">{labels.join(' · ')}</p>}
+      {evidence.length > 0 && <EvidenceLine items={evidence} className="text-sm text-muted" />}
       <div className="flex justify-between gap-2">
         <button
           type="button"

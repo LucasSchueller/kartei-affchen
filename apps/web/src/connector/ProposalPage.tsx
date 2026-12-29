@@ -10,6 +10,7 @@ import {
   type AcceptTarget,
   type ProposalNote,
   type ProposalPayload,
+  type ProposalSource,
 } from '@kartei/connector';
 import { generateCardsChecked, parseFields } from '@kartei/card-types';
 import { renderMarkdown } from '@kartei/content';
@@ -17,11 +18,13 @@ import type { Deck, Id } from '@kartei/core';
 import type { ApiResult } from '../account/api';
 import { failureText } from '../account/errors';
 import { useAccountContext } from '../account/useAccount';
+import { TagList } from '../notes/TagList';
 import { cardTypeRegistry } from '../card-types/registry';
 import { deckPathOptions } from '../data/deckOptions';
 import { ActionErrorNotice } from '../errors/ActionErrorNotice';
 import { useAction } from '../errors/useAction';
 import { requestPersistenceOnce } from '../offline/persist';
+import { webUrl } from '../sources/webUrl';
 import { HeaderBack } from '../HeaderBack';
 import { usePageTitle } from '../pageTitle';
 import { useStore } from '../store/StoreProvider';
@@ -285,6 +288,7 @@ function Review({ proposal, accountId }: { proposal: Loaded; accountId: Id }) {
           <NoteCard
             key={note.id}
             note={note}
+            works={payload.sources ?? []}
             number={i + 1}
             checked={!excluded.has(note.id)}
             {...(open ? { onToggle: (on: boolean) => toggle(note.id, on) } : {})}
@@ -315,11 +319,13 @@ function Markdown({
 
 function NoteCard({
   note,
+  works,
   number,
   checked,
   onToggle,
 }: {
   note: ProposalNote;
+  works: readonly ProposalSource[];
   number: number;
   checked: boolean;
   onToggle?: (on: boolean) => void;
@@ -374,10 +380,53 @@ function NoteCard({
             {h.text !== undefined && ` ${h.text}`}
           </p>
         ))}
-        {note.tags.length > 0 && (
-          <p className="text-sm text-muted">{note.tags.map((tag) => `#${tag}`).join(' ')}</p>
+        {note.extra !== undefined && (
+          <div className="text-sm">
+            <p className="font-medium">{t('connector.proposal.background')}</p>
+            <Markdown className="text-secondary" source={note.extra} />
+          </div>
         )}
+        <Citations note={note} works={works} />
+        <TagList tags={note.tags} />
       </div>
     </li>
+  );
+}
+
+/** What the note cites, with the address the citation will open once it is accepted. */
+function Citations({ note, works }: { note: ProposalNote; works: readonly ProposalSource[] }) {
+  const { t } = useTranslation();
+  const cited = (note.sources ?? []).flatMap((ref) => {
+    const work = works.find((w) => w.id === ref.sourceId);
+    return work ? [{ ref, work, url: webUrl(work.url) }] : [];
+  });
+  if (cited.length === 0) return null;
+  return (
+    <div className="text-sm" data-testid="proposal-sources">
+      <p className="font-medium">{t('connector.proposal.sources')}</p>
+      <ul>
+        {cited.map(({ ref, work, url }, i) => (
+          <li key={i} className="text-secondary">
+            {[
+              work.title,
+              work.edition,
+              work.year,
+              ref.section,
+              ref.page && t('connector.proposal.page', { page: ref.page }),
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            {url !== undefined && (
+              <>
+                {' '}
+                <a href={url} target="_blank" rel="noopener noreferrer" className="ka-link">
+                  {new URL(url).host}
+                </a>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

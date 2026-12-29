@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ACCENTS,
   Icon,
+  applyAccent,
   applyThemePreference,
+  readAccent,
   readThemePreference,
+  writeAccent,
   writeThemePreference,
+  type Accent,
   type ThemePreference,
 } from '@kartei/ui';
 import { Segments } from '../settings/Segments';
@@ -18,14 +23,19 @@ function storage(): Storage | undefined {
   }
 }
 
-function apply(preference: ThemePreference): void {
-  applyThemePreference(document.documentElement, preference);
-  applyThemeColor(document, preference);
+// What applies right now, also when the storage is blocked.
+let current: { theme: ThemePreference; accent: Accent } = { theme: 'system', accent: 'sky' };
+
+function apply(change: Partial<typeof current>): void {
+  current = { ...current, ...change };
+  applyThemePreference(document.documentElement, current.theme);
+  applyAccent(document.documentElement, current.accent);
+  applyThemeColor(document, current.theme, current.accent);
 }
 
 /** Applies the stored choice to the page. Call once before the first render to avoid a flash. */
 export function initTheme(): void {
-  apply(readThemePreference(storage()));
+  apply({ theme: readThemePreference(storage()), accent: readAccent(storage()) });
 }
 
 const ICONS = { system: 'sunMoon', light: 'sun', dark: 'moon' } as const;
@@ -48,8 +58,31 @@ export function ThemeChoice() {
       onChange={(value) => {
         const next = value as ThemePreference;
         setPreference(next);
-        apply(next);
+        apply({ theme: next });
         writeThemePreference(storage(), next);
+      }}
+    />
+  );
+}
+
+/** Colour world of background and buttons, for light and dark; stored on this device only. */
+export function AccentChoice() {
+  const { t } = useTranslation();
+  const [accent, setAccent] = useState<Accent>(() => readAccent(storage()));
+  return (
+    <Segments
+      label={t('theme.accent.title')}
+      value={accent}
+      options={ACCENTS.map((value) => ({
+        value,
+        label: t(`theme.accent.${value}`),
+        visual: <span aria-hidden="true" className="ka-accent-dot" data-accent={value} />,
+      }))}
+      onChange={(value) => {
+        const next = value as Accent;
+        setAccent(next);
+        apply({ accent: next });
+        writeAccent(storage(), next);
       }}
     />
   );

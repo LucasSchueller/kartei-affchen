@@ -124,7 +124,7 @@ it('celebrates a new level and puts the new outfit on with one tap', async () =>
     'aria-pressed',
     'true',
   );
-  expect(within(wardrobe).getByRole('button', { name: 'Krone, ab Level 12' })).toBeDisabled();
+  expect(within(wardrobe).getByRole('button', { name: 'Krone, ab Level 100' })).toBeDisabled();
   await user.click(within(wardrobe).getByRole('button', { name: 'Ohne' }));
   expect(window.localStorage.getItem('kartei.outfit')).toBe('none');
 });

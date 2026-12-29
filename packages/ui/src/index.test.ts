@@ -3,6 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
+  ACCENTS,
+  accentColors,
   AEFFCHEN_MOODS,
   Aeffchen,
   applyThemePreference,
@@ -10,6 +12,10 @@ import {
   contrast,
   deckColorStyle,
   deckStyleVars,
+  HUES,
+  hueOf,
+  iconHue,
+  inkOn,
   packageName,
   parseHex,
   Progress,
@@ -83,6 +89,13 @@ describe('deck colour rule', () => {
     expect(deckColorStyle('#000000', 'light').onFull).toBe('#FFFFFF');
     expect(deckColorStyle('#FFFFFF', 'light').onFull).toBe('#0F2A44');
     expect(deckColorStyle('#808080', 'light').onFull).toBeNull();
+  });
+
+  it('finds readable text for every full colour', () => {
+    for (let n = 0; n < 0x1000; n += 7) {
+      const hex = `#${n.toString(16).padStart(3, '0')}`;
+      expect(contrast(parseHex(inkOn(hex)), parseHex(hex)), hex).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('accepts short hex and rejects invalid input', () => {
@@ -222,6 +235,30 @@ describe('highlight colours', () => {
   });
 });
 
+describe('hues', () => {
+  const ratio = (a: string | undefined, b: string | undefined) =>
+    contrast(parseHex(a ?? ''), parseHex(b ?? ''));
+
+  it.each(['light', 'dark'] as const)('hues are readable in the %s theme', (theme) => {
+    const c = colors[theme] as Record<string, string>;
+    for (const hue of HUES) {
+      const ink = c[`hue.${hue}`];
+      expect(ratio(ink, c[`hue.${hue}.soft`]), hue).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(ink, c['surface.solid']), hue).toBeGreaterThanOrEqual(4.5);
+      // The label of the active tab stands on the full hue.
+      expect(ratio(c['on.primary'], ink), hue).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('gives an icon and an id always the same hue', () => {
+    expect(iconHue('calendar')).toBe('violet');
+    expect(iconHue('stacks')).toBe('blue');
+    const ids = Array.from({ length: 200 }, (_, i) => `deck-${i}`);
+    expect(ids.map(hueOf)).toEqual(ids.map(hueOf));
+    expect(new Set(ids.map(hueOf)).size).toBe(HUES.length);
+  });
+});
+
 describe('line colours of matched pairs', () => {
   it.each(['light', 'dark'] as const)('stand out from the surface in the %s theme', (theme) => {
     const c = colors[theme] as Record<string, string>;
@@ -233,4 +270,31 @@ describe('line colours of matched pairs', () => {
         p,
       ).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+describe('colour worlds', () => {
+  const themes = ['light', 'dark'] as const;
+  it.each(ACCENTS.flatMap((a) => themes.map((t) => [a, t] as const)))(
+    'stay readable in %s, %s',
+    (accent, theme) => {
+      const c = accentColors(accent, theme);
+      const pairs = [
+        ['on.primary', 'primary'],
+        ['on.primary', 'primary.hover'],
+        ['primary', 'surface.solid'],
+        ['primary', 'primary.soft'],
+        ['primary', 'bg.mid'],
+        ['text', 'bg.top'],
+        ['text.secondary', 'track'],
+        ['text.muted', 'bg.top'],
+        ['danger', 'surface.solid'],
+        ...HUES.map((h) => [`hue.${h}`, 'surface.solid']),
+      ] as const;
+      for (const [ink, ground] of pairs)
+        expect(
+          contrast(parseHex(c[ink]!), parseHex(c[ground]!)),
+          `${ink} on ${ground}`,
+        ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });

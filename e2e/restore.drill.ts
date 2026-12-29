@@ -99,7 +99,11 @@ async function addCard(page: Page, deckId: string, front: string, size?: number)
 /** Opens a card and checks that its picture is really drawn. */
 async function expectPicture(page: Page, deckId: string, front: string): Promise<void> {
   await within(page, `/decks/${deckId}`);
-  await page.getByTestId('note-list').getByRole('link', { name: front, exact: true }).click();
+  await page
+    .getByTestId('note-list')
+    .getByRole('button', { name: `Optionen für ${front}` })
+    .click();
+  await page.getByRole('link', { name: 'Ansehen' }).click();
   const image = page.getByTestId('card-view').locator('img');
   await expect
     .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))

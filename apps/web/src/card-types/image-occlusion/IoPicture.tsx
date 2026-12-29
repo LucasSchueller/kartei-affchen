@@ -5,7 +5,7 @@ import { polygonBounds, type IoFields, type IoSubItem, type Mask } from '@kartei
 import { Icon } from '@kartei/ui';
 import { fitFont, nearestMask, overlaps } from './layout';
 import type { Look } from './looks';
-import { usePanZoom } from './usePanZoom';
+import { usePanZoom } from '../shared/usePanZoom';
 
 export interface FieldView {
   item: IoSubItem;
@@ -253,6 +253,12 @@ export function IoPicture({
         style={style}
         aria-hidden="true"
         data-testid="io-bubble"
+        data-pan-ignore
+        // A tap closes it and never reaches the field behind it.
+        onClick={(e) => {
+          e.stopPropagation();
+          onSpotlight(null);
+        }}
       >
         {answer !== '' ? (
           answer

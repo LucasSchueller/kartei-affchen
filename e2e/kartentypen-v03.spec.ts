@@ -7,6 +7,7 @@ import {
   openMore,
   closeMore,
 } from './helpers.js';
+import { flowPackage } from './fixtures/lernpaket.js';
 
 /** Saves the open note and waits for the deck page. */
 async function saveNote(page: Page): Promise<void> {
@@ -189,5 +190,98 @@ test('match: assign left to right and check', async ({ page }) => {
   expect(await at('match-right', 'miau')).toEqual(to);
   await page.keyboard.press('2');
   await rated(page).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('flow: write a branch, turn the boxes over and mark one', async ({ page }) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  const deckId = await createDeck(page, 'Pflanzen');
+  await openNewNote(page, deckId, 'Ablauf');
+  await page.getByLabel('Aufgabe', { exact: true }).fill('Die Pflanze welkt');
+  await page.getByLabel('Text von Kasten 1').fill('Erde trocken?');
+  await page.getByLabel('Text von Kasten 2').fill('Gießen');
+  await page.getByRole('button', { name: 'Kasten hinzufügen' }).click();
+  await page.getByLabel('Text von Kasten 3').fill('Heller stellen');
+  await page.getByLabel('Text von Kasten 1').click();
+  await page.getByLabel('Beschriftung von Weg 1 aus Kasten 1').fill('ja');
+  await page.getByRole('button', { name: 'Weiteren Weg aus Kasten 1 hinzufügen' }).click();
+  await page.getByLabel('Beschriftung von Weg 2 aus Kasten 1').fill('nein');
+  await page.getByLabel('Text von Kasten 2').click();
+  await page.getByRole('button', { name: 'Weg 1 aus Kasten 2 entfernen' }).click();
+  await saveNote(page);
+
+  await study(page, deckId);
+  const boxes = page.getByTestId('flow-box');
+  await expect(boxes).toHaveCount(3);
+  await expect(page.getByText('Gießen')).toBeHidden();
+  // The card comes in with a small movement; the places count once it stands still.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  );
+  // The two ways stand side by side below the question.
+  const [question, water, light] = await Promise.all(
+    [0, 1, 2].map(async (i) => (await boxes.nth(i).boundingBox())!),
+  );
+  expect(water!.y).toBeGreaterThan(question!.y + question!.height);
+  expect(light!.y).toBe(water!.y);
+  expect(light!.x).toBeGreaterThan(water!.x + water!.width);
+
+  await boxes.nth(0).click();
+  await boxes.nth(1).click();
+  await expect(page.getByText('Gießen')).toBeVisible();
+  await expect(page.getByText('Heller stellen')).toBeHidden();
+  // Turning a box over moves nothing.
+  expect(await boxes.nth(2).boundingBox()).toEqual(light);
+  await boxes.nth(1).click();
+  await boxes.nth(2).click();
+  await page.getByRole('button', { name: /^Nicht gewusst/ }).click();
+  await rated(page).toBe(1);
+  expect((await readLogs(page))[0]!.failedSubItems).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('flow: a chart as in its original, on every screen, and its readable view', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  await page.goto('/daten');
+  await page.getByTestId('import-open').click();
+  await page
+    .getByTestId('import-file')
+    .setInputFiles({ name: 'a.lernpaket', mimeType: 'application/zip', buffer: flowPackage() });
+  await page.getByTestId('import-start').click();
+  await expect(page.getByTestId('import-report')).toBeVisible();
+  await page.goto('/decks');
+  await page.getByRole('link', { name: 'Ablaufstapel lernen' }).click();
+
+  const sheet = page.getByTestId('flow-original');
+  await expect(sheet).toBeVisible();
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  );
+  // The places are those of the original, whatever the size of the screen.
+  const frame = (await sheet.boundingBox())!;
+  const place = async (text: string) => {
+    const b = (await sheet.getByTestId('flow-box').filter({ hasText: text }).boundingBox())!;
+    const share = frame.width / 800;
+    return [(b.x - frame.x) / share, (b.y - frame.y) / share, b.width / share, b.height / share];
+  };
+  const near = (values: number[]) => values.map((v): unknown => expect.closeTo(v, -0.5));
+  expect(await place('Pflanze welkt')).toEqual(near([260, 20, 280, 60]));
+  expect(await place('Topf wiegen')).toEqual(near([20, 280, 210, 60]));
+
+  const water = page.getByRole('button', { name: /^Kasten 3/ });
+  await expect(water).toHaveAttribute('data-state', 'hidden');
+  await water.click();
+  await expect(water).toHaveAttribute('data-state', 'open');
+  // Too small to read on a phone, so the text appears once more in a bubble.
+  await expect(page.getByTestId('flow-bubble')).toHaveCount(frame.width < 500 ? 1 : 0);
+
+  await page.getByRole('radio', { name: 'Gut lesbar' }).check();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByTestId('flow-box')).toHaveCount(5);
+  await expect(page.getByTestId('flow-box').nth(2)).toHaveAttribute('data-state', 'open');
   expect(errors).toEqual([]);
 });

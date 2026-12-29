@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-27 · Live ist `v0.5.0` (Karten-Editor, Markieren, Lernplan, Stapel-Updates, Konnektor für Claude, neue Bildverdeckung), am selben Tag unter `/gesund` bestätigt.
+Stand: 2026-12-29 · Live ist `v0.6.0` (ruhigere Gestaltung, Karte per Tipp aufdecken, genauere Hinweise beim Stapel-Update), am selben Tag unter `/gesund` bestätigt.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
@@ -24,9 +24,15 @@ PR 35, 40 bis 60, 63 und 65, Freigabe von Lucas am 27.12.2026. Seit dem Update o
 
 ## Release 0.6.0
 PR 61, 62, 64, 68, 69 und 70, Freigabe von Lucas am 28.12.2026. Keine Migration, keine neue Umgebungsvariable. Danach offen:
-* Tag `v0.6.0` setzt Lucas.
 * Neue Gestaltung auf einem iPhone (Safari) ansehen, geprüft ist sie nur in Chromium.
-* Zurück-Geste des Browsers verwirft Eingaben im Bearbeiten-Blatt ohne Nachfrage (`EditSheet.tsx`, schon vorher so).
+
+## Release 0.7.0
+PR 73 bis 79, Freigabe von Lucas am 29.12.2026. Keine Migration, keine neue Umgebungsvariable. Enthalten und danach offen:
+* Zurück-Geste und Zurück-Taste fragen im Bearbeiten-Blatt nach, bevor Eingaben verloren gehen (`LeaveQuestion.tsx`). In Chromium und WebKitGTK geprüft, die echte Wischgeste auf dem iPhone noch nicht.
+* Kartenmenü per Klick und Leertaste (PR 76): Play-Knopf statt „…“, Tags als Pfad, `Kartenart::…` als Etikett, Pfeil für Unterstapel vorn. In Safari noch nicht angesehen.
+* Rückmeldungen von Melli vom 29.12.: Die Antwortblase der Bildverdeckung schließt per Tippen und von selbst, 1000 Level (ADR 0024, Nachtrag), Farbwelten (ADR 0041), Kartenart „Ablauf“ (ADR 0042). Keine Migration, keine neue Umgebungsvariable. In Safari noch nicht angesehen.
+* „Ablauf“ mit Ansicht wie im Original (ADR 0042, Nachtrag), Claude-Verbindung mit Abläufen, Quellen und Hintergrund (ADR 0029, Nachtrag).
+* Nach dem Release den Skill `lernpaket-erstellen` in Lucas' Konto auf Fassung 1.7 der Anleitung bringen, erst dann gibt es Karten vom Typ `flow`.
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).
@@ -36,6 +42,7 @@ PR 61, 62, 64, 68, 69 und 70, Freigabe von Lucas am 28.12.2026. Keine Migration,
 5. Kleinere Reste: Fokus im GentleEnd-Dialog, `exams.discarded` im Web-Bericht anzeigen.
 
 ## Release
+* `v0.6.0`: `main` auf `e874493`, PR 72, ein Workflow-Lauf, grün (52356314017) inkl. Previous-Image-Schritt. Keine Migration. Tag muss Lucas setzen.
 * `v0.5.0`: `main` auf `6e32168`, PR 67, ein Workflow-Lauf, grün (52186842361) inkl. Previous-Image-Schritt. Migration `0005_konnektor`. `/mcp` antwortet von außen mit 401 und Metadaten. Tag muss Lucas setzen.
 * `v0.4.0`: `main` auf `f371331`, PR 38, ein Workflow-Lauf, grün (52132824193) inkl. Previous-Image-Schritt. Keine Migration. Tag muss Lucas setzen.
 * `v0.3.0`: `main` auf `0a46eca`, PR 25, ein Workflow-Lauf, grün (52109253279) inkl. Previous-Image-Schritt. Keine Migration, darum keine Ankündigung beim Server. Tag von Lucas gesetzt.

@@ -22,8 +22,11 @@ export interface RenderOptions {
    * clozes in document order (the `data-cloze-index` of the hidden spans).
    */
   cloze?: { active: ClozeActive; reveal: boolean; revealed?: readonly number[] };
-  /** Resolves the short name of an inline citation `[SHORT 12]`; `undefined` keeps the text literal. */
-  resolveSource?: (short: string) => { label: string; title?: string } | undefined;
+  /**
+   * Resolves the short name of an inline citation `[SHORT 12]`; `undefined` keeps the text literal.
+   * With a web address in `url` the citation becomes a link that opens in a new tab.
+   */
+  resolveSource?: (short: string) => { label: string; title?: string; url?: string } | undefined;
 }
 
 const BOX_NAMES = new Set(['merke', 'cave', 'vertiefung']);
@@ -69,9 +72,12 @@ function citations(children: RootContent[], st: State): RootContent[] {
         st.titles.set(token, found.title);
         props.dataBeleg = token;
       }
+      // The app checks the address in full; here only web addresses pass at all.
+      const href = /^https?:\/\//i.test(found.url ?? '') ? found.url : undefined;
+      if (href !== undefined) props.href = href;
       out.push({
         type: 'emphasis',
-        data: { hName: 'span', hProperties: props },
+        data: { hName: href === undefined ? 'span' : 'a', hProperties: props },
         children: [{ type: 'text', value: `${found.label} ${m[2] ?? ''}` }],
       });
       last = m.index + m[0].length;
@@ -387,7 +393,9 @@ function transform(parent: Parent, st: State, inLink = false): void {
       st.resolved.set(token, url);
       return { ...child, url: token };
     }
-    if ('children' in child) transform(child, st, inLink || child.type === 'link');
+    if ('children' in child) {
+      transform(child, st, inLink || child.type === 'link' || child.type === 'linkReference');
+    }
     return child;
   });
   if (!inLink) parent.children = citations(references(parent.children), st);
@@ -408,7 +416,8 @@ const schema: Options = {
       ...(defaultSchema.attributes?.a ?? []).filter(
         (x) => (Array.isArray(x) ? x[0] : x) !== 'className',
       ),
-      ['className', 'ka-note-ref'],
+      ['className', 'ka-note-ref', 'beleg'],
+      ['dataBeleg', /^[a-z0-9-]{1,64}$/],
       ['dataNoteRef', UUID_RE],
     ],
     mark: [['className', 'ka-mark', ...HIGHLIGHT_COLORS.map((c) => `ka-mark-${c}`)]],
@@ -423,16 +432,24 @@ const schema: Options = {
   tagNames: [...(defaultSchema.tagNames ?? []), 'aside', 'mark'],
 };
 
+const isCitation = (className: unknown): boolean =>
+  Array.isArray(className) && className.includes('beleg');
+
 function restoreMedia(
   node: HastNodes,
   resolved: Map<string, string>,
   titles: Map<string, string>,
 ): void {
-  if (node.type === 'element' && node.tagName === 'span' && 'dataBeleg' in node.properties) {
+  if (node.type === 'element' && 'dataBeleg' in node.properties) {
     const token = node.properties.dataBeleg;
     const title = typeof token === 'string' ? titles.get(token) : undefined;
     delete node.properties.dataBeleg;
     if (title !== undefined) node.properties.title = title;
+  }
+  if (node.type === 'element' && node.tagName === 'a' && isCitation(node.properties.className)) {
+    // Attached after sanitizing, so links in the text cannot carry them.
+    node.properties.target = '_blank';
+    node.properties.rel = ['noopener', 'noreferrer'];
   }
   if (node.type === 'element' && node.tagName === 'img') {
     const src = node.properties.src;

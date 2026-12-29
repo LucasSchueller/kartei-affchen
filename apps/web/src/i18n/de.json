@@ -159,7 +159,7 @@
     "error": "Die Änderung konnte nicht gespeichert werden.",
     "name": "Name",
     "color": "Farbe",
-    "noColor": "Keine Farbe",
+    "noColor": "Farbe automatisch",
     "icon": "Symbol",
     "level": "Ebene {{level}}",
     "subdecks": "Unterstapel von {{name}}",
@@ -615,6 +615,76 @@
       "previous": "zuletzt nicht gewusst",
       "failed": "nicht gewusst"
     },
+    "flow": {
+      "label": "Ablauf",
+      "prompt": "Aufgabe",
+      "editorHint": "Von oben nach unten. Ohne eigenen Weg geht es mit dem nächsten Kasten weiter.",
+      "box": "Kasten {{n}}",
+      "boxText": "Text von Kasten {{n}}",
+      "boxPlaceholder": "Kasten {{n}}",
+      "way": "{{label}} weiter mit Kasten {{n}}",
+      "back": "zurück zu Kasten {{n}}",
+      "backLabel": "{{label}}: zurück zu Kasten {{n}}",
+      "color": "Farbig",
+      "colorOf": "Farbe von Kasten {{n}}",
+      "given": "Von Anfang an sichtbar",
+      "target": "Ziel von Weg {{way}} aus Kasten {{n}}",
+      "toBox": "→ {{n}} {{text}}",
+      "wayLabel": "Beschriftung von Weg {{way}} aus Kasten {{n}}",
+      "wayPlaceholder": "z. B. ja",
+      "addWay": "Weiteren Weg aus Kasten {{n}} hinzufügen",
+      "removeWay": "Weg {{way}} aus Kasten {{n}} entfernen",
+      "ends": "Hier endet der Ablauf.",
+      "view": {
+        "label": "Darstellung",
+        "original": "Wie im Original",
+        "readable": "Gut lesbar"
+      },
+      "sheet": "Größe des Blatts",
+      "hasOriginal": "Mit Ansicht wie im Original",
+      "openLarge": "Ablauf groß anzeigen",
+      "closeLarge": "Große Ansicht schließen",
+      "zoomReset": "Ganzen Ablauf zeigen",
+      "kind": "Art von Kasten {{n}}",
+      "kinds": {
+        "none": "Eigenes Aussehen",
+        "terminal": "Start oder Ende",
+        "decision": "Entscheidung",
+        "action": "Maßnahme",
+        "procedure": "Maßnahme mit eigenem Ablauf",
+        "highlight": "Hervorgehobene Maßnahme",
+        "parallel": "Nebenher zu tun",
+        "info": "Infokasten",
+        "reference": "Verweis"
+      },
+      "loose": "Steht neben dem Ablauf",
+      "place": "Platz im Original",
+      "placeOf": {
+        "x": "Abstand von links",
+        "y": "Abstand von oben",
+        "w": "Breite",
+        "h": "Höhe"
+      },
+      "boxes": {
+        "legend": "Kästen",
+        "add": "Kasten hinzufügen",
+        "moveUp": "Kasten {{n}} nach oben",
+        "moveDown": "Kasten {{n}} nach unten",
+        "remove": "Kasten {{n}} entfernen"
+      },
+      "validation": {
+        "promptEmpty": "Die Aufgabe darf nicht leer sein.",
+        "tooFewBoxes": "Mindestens zwei Kästen sind nötig.",
+        "allGiven": "Mindestens ein Kasten muss verdeckt sein.",
+        "duplicateIds": "Zwei Kästen haben dieselbe Kennung.",
+        "textEmpty": "Der Kasten darf nicht leer sein.",
+        "colorInvalid": "Die Farbe muss wie #2F855A geschrieben sein.",
+        "targetInvalid": "Ein Weg führt zu keinem anderen Kasten im Ablauf.",
+        "kindUnknown": "Diese Art von Kasten gibt es nicht.",
+        "placeMissing": "Der Kasten hat keinen Platz im Original.",
+        "sheetInvalid": "Das Original braucht eine Breite und eine Höhe."
+      }
+    },
     "table": {
       "label": "Steckbrief",
       "title": "Titel",
@@ -725,7 +795,8 @@
     "cardCount_one": "{{count}} Karte",
     "cardCount_other": "{{count}} Karten",
     "tags": "Tags",
-    "tagsHint": "Mit Komma trennen",
+    "tagsHint": "z. B. Notfall, Kardio::ACS",
+    "kind": "Kartenart",
     "extra": "Zusatzinfo (nach dem Aufdecken)",
     "annotation": "Eigene Anmerkung",
     "frontRequired": "Die Vorderseite darf nicht leer sein.",
@@ -804,6 +875,7 @@
     "options": {
       "open": "Optionen für {{name}}",
       "label": "{{name}}: Optionen",
+      "view": "Ansehen",
       "move": "Karte verschieben",
       "changeDeck": "Anderer Stapel",
       "delete": "Karte löschen"
@@ -1241,6 +1313,12 @@
         "goodFor": "Abläufe, Entwicklungen und alles, bei dem die Reihenfolge zählt.",
         "tip": "Halte jeden Schritt kurz. Lange Abläufe teilst du besser auf mehrere Karten auf."
       },
+      "flow": {
+        "short": "Kästen eines Ablaufs umdrehen",
+        "what": "Ein Ablauf aus farbigen Kästen mit Verzweigungen. Du sagst, was als Nächstes kommt, und drehst den Kasten um.",
+        "goodFor": "Entscheidungswege, Anleitungen und Behandlungspfade.",
+        "tip": "Tippe einen offenen Kasten noch einmal an, wenn du ihn nicht wusstest. Beim nächsten Lernen ist er dann hervorgehoben."
+      },
       "table": {
         "short": "Merkmale zu einem Thema aufdecken",
         "what": "Zu einem Thema gibt es mehrere Merkmale mit ihren Werten. Du deckst sie einzeln auf oder wirst Zeile für Zeile gefragt.",
@@ -1546,7 +1624,15 @@
     "hint": "Automatisch richtet sich nach deinem Gerät.",
     "system": "Automatisch",
     "light": "Hell",
-    "dark": "Dunkel"
+    "dark": "Dunkel",
+    "accent": {
+      "title": "Farbwelt",
+      "hint": "Färbt Hintergrund und Knöpfe, in Hell und Dunkel.",
+      "sky": "Himmel",
+      "rose": "Rosa",
+      "lilac": "Flieder",
+      "mint": "Minze"
+    }
   },
   "aeffchen": {
     "joy": "Das Äffchen sitzt auf einer Wolke und strahlt",
@@ -1597,14 +1683,16 @@
       "year": "Jahr",
       "pageOffset": "Seitenversatz",
       "version": "Version",
-      "license": "Lizenz"
+      "license": "Lizenz",
+      "url": "Link"
     },
     "errors": {
       "shortRequired": "Bitte ein Kürzel angeben.",
       "shortChars": "Das Kürzel darf keine Leerzeichen oder eckigen Klammern enthalten.",
       "shortTaken": "Dieses Kürzel gibt es schon.",
       "year": "Bitte ein vierstelliges Jahr angeben, zum Beispiel 2024.",
-      "pageOffset": "Bitte eine ganze Zahl angeben, zum Beispiel -2."
+      "pageOffset": "Bitte eine ganze Zahl angeben, zum Beispiel -2.",
+      "url": "Bitte eine Webadresse angeben, zum Beispiel https://example.org/leitlinie."
     },
     "deleteTitle": "Quelle {{short}} löschen?",
     "deleteBody": "Die Quelle verschwindet aus der Liste. Kein Beleg verweist darauf.",
@@ -2976,6 +3064,7 @@
     "levelNext_other": "Noch {{count}} Bananen bis zum nächsten Level",
     "levelMax": "Höchstes Level erreicht",
     "levelUp": "Neues Level!",
+    "levelReached": "Du bist jetzt auf Level {{level}}.",
     "levelName": {
       "1": "Wolkenhüpfer",
       "2": "Astkletterer",
@@ -2988,7 +3077,15 @@
       "9": "Bananenmeister",
       "10": "Wolkenreiter",
       "11": "Dschungellegende",
-      "12": "Oberäffchen"
+      "12": "Oberäffchen",
+      "13": "Schaukelkünstler",
+      "14": "Sternenpflücker",
+      "15": "Gipfelgucker",
+      "16": "Mondspringer",
+      "17": "Baumkronenprofi",
+      "18": "Dschungelzauberer",
+      "19": "Sternenäffchen",
+      "20": "Regenbogenlegende"
     },
     "badges": "Abzeichen",
     "stars": "{{stars}} von {{max}} Sternen",
@@ -3047,11 +3144,19 @@
       "9": "Bananen fragen dich um Rat.",
       "10": "Die Wolken hören auf dein Kommando.",
       "11": "Man erzählt sich Geschichten über dich.",
-      "12": "Der Dschungel verneigt sich."
+      "12": "Der Dschungel verneigt sich.",
+      "13": "Dich bringt kein Ast mehr ins Wanken.",
+      "14": "Von hier oben sind die Sterne ganz nah.",
+      "15": "So weit oben waren nur wenige.",
+      "16": "Ein Satz, und du bist auf dem Mond.",
+      "17": "Die höchsten Kronen sind dein Zuhause.",
+      "18": "Wissen herbeizaubern, das kannst du längst.",
+      "19": "Nachts leuchtet der Dschungel wegen dir.",
+      "20": "Tausend Level. Der ganze Himmel feiert dich."
     },
     "outfits": {
       "title": "Kleiderschrank",
-      "hint": "Jedes neue Level bringt etwas zum Anziehen.",
+      "hint": "Mit den Leveln kommt immer wieder etwas zum Anziehen dazu.",
       "none": "Ohne",
       "locked": "{{name}}, ab Level {{level}}",
       "from": "Level {{level}}",
@@ -3069,7 +3174,15 @@
         "banana": "Bananenhut",
         "shades": "Sonnenbrille",
         "wreath": "Blumenkranz",
-        "crown": "Krone"
+        "crown": "Krone",
+        "scarf": "Schal",
+        "party": "Partyhut",
+        "beanie": "Bommelmütze",
+        "headphones": "Kopfhörer",
+        "tophat": "Zylinder",
+        "wizard": "Zauberhut",
+        "stars": "Sternenbrille",
+        "rainbow": "Regenbogenkrone"
       }
     },
     "records": {
@@ -3341,6 +3454,9 @@
       "cards_one": "{{count}} Karte",
       "cards_other": "{{count}} Karten",
       "extra": "Vertiefung",
+      "background": "Hintergrund",
+      "sources": "Quellen",
+      "page": "S. {{page}}",
       "added_one": "{{count}} Notiz ist jetzt in deinem Stapel.",
       "added_other": "{{count}} Notizen sind jetzt in deinem Stapel.",
       "addedNotTold": "Die Karten sind auf diesem Gerät gespeichert. Der Server war gerade nicht erreichbar, deshalb steht der Vorschlag noch als offen in der Liste. Du kannst ihn später noch einmal annehmen, doppelt angelegt wird nichts.",

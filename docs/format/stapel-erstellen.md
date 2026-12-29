@@ -1,6 +1,6 @@
 # Stapel erstellen · Anleitung für Agenten
 
-Fassung 1.4 · 27.12.2026 · gilt für App-Version 0.5.0, Format `lernpaket` Version 1 und alle Kartentypen in Version 1
+Fassung 1.7 · 29.12.2026 · gilt für App-Version 0.7.0, Format `lernpaket` Version 1 und alle Kartentypen in Version 1
 
 Diese Anleitung richtet sich an Agenten, die Lernstapel für Kartei-Äffchen erzeugen. Sie reicht ohne Zugriff auf das Repo aus. Einzelheiten zum Import stehen in [lernpaket.md](lernpaket.md), das maschinenlesbare Schema in [lernpaket-v1.schema.json](lernpaket-v1.schema.json).
 
@@ -66,8 +66,10 @@ Beide Dateien sind UTF-8 und liegen direkt auf der obersten Ebene des ZIP, nicht
 | Beim Import einen Stapel überschreiben | 0.4.0 |
 | Rückmeldungen von Lernenden (`feedback`) im geteilten Paket | 0.5.0 |
 | Neue Fassung abgleichen, `packageId` und `packageVersion` werden ausgewertet | 0.5.0 |
+| Kartentyp `flow` (Ablauf), auch mit Ansicht wie im Original | 0.7.0 |
+| Belege mit Link (`url` an der Quelle) | 0.7.0 |
 
-Die laufende Version steht unter `https://kartei.amoplex.de/gesund` im Feld `version`. Ab 0.5.0 steht alles aus dieser Anleitung zur Verfügung. Nutzt der Empfänger eine ältere App, etwa ein Gerät ohne Update, gilt die Tabelle. Version 0.2.0 nimmt Notizen der vier neueren Typen an, legt aber keine Karten dafür an. Nach dem Update muss dieselbe Datei noch einmal importiert werden.
+Die laufende Version steht unter `https://kartei.amoplex.de/gesund` im Feld `version`. Ab 0.7.0 steht alles aus dieser Anleitung zur Verfügung. Ältere Versionen behalten unbekannte Felder wie `url`, zeigen sie aber nicht. Nutzt der Empfänger eine ältere App, etwa ein Gerät ohne Update, gilt die Tabelle. Version 0.2.0 nimmt Notizen der vier neueren Typen an, legt aber keine Karten dafür an. Nach dem Update muss dieselbe Datei noch einmal importiert werden.
 
 ## 4. Aufbau von `content.json`
 
@@ -77,7 +79,7 @@ Alle Listen sind optional. Verweise nutzen immer die IDs aus derselben Datei.
 | --- | --- | --- |
 | `decks` | `id`, `name` | `parentId`, `color`, `icon`, `description`, `settings`, `presetId`, `archived`, `position` |
 | `notes` | `id`, `deckId`, `type`, `fields` | `typeVersion`, `externalId`, `tags`, `tier`, `sources`, `links`, `extra`, `license`, `annotation` |
-| `sources` | `id`, `short`, `title` | `edition`, `year`, `version`, `pageOffset`, `license` |
+| `sources` | `id`, `short`, `title` | `edition`, `year`, `version`, `pageOffset`, `license`, `url` |
 | `glossaries` | `id`, `name` | `description`, `defaultSourceId` |
 | `glossary` | `id`, `term` | `glossaryId`, `synonyms`, `latin`, `short`, `long`, `sources`, `image` |
 | `links` | `id`, `fromNoteId`, `to`, `kind` | `note` |
@@ -123,6 +125,7 @@ Weitere Namen stehen im [Symbolverzeichnis](https://raw.githubusercontent.com/Lu
 * `tags` ist eine Liste. `::` bildet Ebenen, zum Beispiel `Botanik::Zelle`.
 * `extra` ist Zusatztext, der erst nach dem Aufdecken unter der Karte erscheint. Bilder und Kurzbelege werden dort nicht dargestellt, sie gehören in die Felder des Kartentyps.
 * `sources` belegt die Notiz, zum Beispiel `[{ "sourceId": "src-bio", "page": "112", "section": "3.2" }]`. `page` ist Text.
+* `url` an einer Quelle ist die Webadresse des Werks, zum Beispiel `https://example.org/leitlinie.pdf`. Belege dieser Quelle sind dann anklickbar. Erlaubt sind nur `https` und `http`, alles andere zeigt die App als reinen Text. Trage nur Adressen ein, die du geprüft hast.
 * `license` nennt die Lizenz des Inhalts. Die App warnt damit vor dem Weitergeben als Anki-Paket.
 * `annotation` gehört dem Lernenden. Lass das Feld weg.
 
@@ -139,6 +142,7 @@ Setze `typeVersion` immer auf 1. Text in Feldern ist Markdown (Abschnitt 6), Aus
 | `explain` | Erklärkarte | 1 | Zusammenhänge laut erklären |
 | `image-occlusion` | Bildverdeckung | 1 gesamt oder 1 je Feld | Beschriftungen in Abbildungen |
 | `sequence` | Pfeilkette | 1 | Abläufe in fester Reihenfolge |
+| `flow` | Ablauf | 1 | Behandlungspfade und Entscheidungswege mit Verzweigungen |
 | `table` | Steckbrief | 1 gesamt oder 1 je Zeile | mehrere Merkmale eines Gegenstands |
 | `mnemonic` | Merkwort | 1 | Akronyme und Eselsbrücken |
 | `match` | Zuordnen | 1 | Paare, die leicht verwechselt werden |
@@ -313,6 +317,124 @@ Setze `typeVersion` immer auf 1. Text in Feldern ist Markdown (Abschnitt 6), Aus
       { "id": "falter", "text": "Falter" }
     ],
     "arrows": true
+  }
+}
+```
+
+### `flow`
+
+Ab App 0.7.0. Ein Ablauf aus Kästen, die der Lernende einzeln umdreht. Nimm ihn statt `image-occlusion`, wenn du die Texte des Ablaufs kennst, denn die App setzt die Kästen selbst und gut lesbar. Mit `original` baust du eine Vorlage zusätzlich eins zu eins nach. Ältere Apps zeigen nur „Unbekannter Kartentyp“.
+
+`prompt` ist Pflicht, dazu mindestens zwei `boxes`. Mindestens ein Kasten ist verdeckt.
+
+| Feld des Kastens | Bedeutung |
+| --- | --- |
+| `id`, `text` | Pflicht, `text` ist Markdown |
+| `kind` | Baustein, bringt Form und Farben mit (Tabelle unten). Nimm ihn, wo er passt, statt einzelner Farben. |
+| `color` | Eigene Farbe als `#rrggbb`, geht vor `kind`. Die Schriftfarbe wählt die App. |
+| `given` | `true` heißt von Anfang an sichtbar, etwa für den Startkasten. Er wird nicht abgefragt. |
+| `loose` | `true` heißt, der Kasten steht neben dem Ablauf und hat keine Pfeile, etwa eine Erklärung oder ein Verweis. Lose Kästen stehen am Ende der Liste, meist mit `given`. |
+| `next` | Wege aus dem Kasten, je mit `to` (ID des Ziels) und wahlweise `label` wie „ja“ |
+
+Viele Behandlungspfade, SOPs und Prüfschemata nutzen dieselben Bausteine:
+
+| `kind` | Wofür | Aussehen |
+| --- | --- | --- |
+| `terminal` | Start und Ende | gelbe Kapsel |
+| `decision` | Frage, Entscheidung | gelbes Sechseck |
+| `action` | Maßnahme | blaues Rechteck |
+| `procedure` | Maßnahme mit eigener Anleitung | blaues Rechteck mit Randstreifen |
+| `highlight` | besonders wichtiger Schritt | orange mit dickem gelbem Rahmen |
+| `parallel` | läuft nebenher | gelb mit gestricheltem Rahmen |
+| `info` | Erklärung am Rand | grau, Text links oben |
+| `reference` | Verweis auf einen anderen Ablauf | oranger Kreis |
+
+* Fehlt `next`, geht es mit dem nächsten Kasten der Liste weiter. `next: []` heißt, der Ablauf endet hier.
+* Die Liste folgt dem Ablauf von oben nach unten. Nach einer Verzweigung kommt erst der ganze erste Weg, dann der zweite. Der letzte Kasten jedes Wegs nennt sein Ziel mit `next`, sonst führt er in den nächsten Weg.
+* Treffen sich Wege wieder, steht der gemeinsame Kasten hinter allen, die zu ihm führen. Ein Weg zu einem früheren Kasten gilt als Schleife und erscheint als Text („zurück zu Kasten 2“).
+* Für die gut lesbare Ansicht gibst du keine Positionen an. Der erste Weg steht links, jeder weitere rechts daneben. Mehr als drei nebeneinander werden am Handy eng.
+* Ein Kasten enthält einen Gedanken. Einen Sammelkasten mit vielen Punkten teilst du auf oder schreibst ihn als kurze Liste.
+
+```json
+{
+  "id": "n-bsp-pflanze-welkt",
+  "deckId": "d-beispiele",
+  "type": "flow",
+  "typeVersion": 1,
+  "fields": {
+    "prompt": "Die Zimmerpflanze lässt die Blätter hängen. Was tust du?",
+    "boxes": [
+      { "id": "start", "text": "Erde prüfen", "color": "#1D4ED8", "given": true },
+      {
+        "id": "trocken",
+        "text": "Ist die Erde trocken?",
+        "color": "#F2C14E",
+        "next": [
+          { "to": "giessen", "label": "ja" },
+          { "to": "wurzeln", "label": "nein" }
+        ]
+      },
+      { "id": "giessen", "text": "Gründlich gießen", "color": "#15803D", "next": [{ "to": "nachsehen" }] },
+      { "id": "wurzeln", "text": "Wurzeln ansehen", "color": "#B91C1C" },
+      { "id": "nachsehen", "text": "Nach zwei Tagen nachsehen", "color": "#1D4ED8" }
+    ]
+  }
+}
+```
+
+#### Wie im Original
+
+Mit `original` und einem Platz für jeden Kasten zeigt die App den Ablauf auf Wunsch genau wie die Vorlage, mit denselben Abständen, Formen, Farben und Knicken. Der Lernende schaltet zwischen „Wie im Original“ und „Gut lesbar“ um, die gut lesbare Ansicht macht die App immer selbst. Fehlt `original`, gibt es nur diese.
+
+Alle Maße haben dieselbe Einheit. Nimm am besten die Pixel des Bildes, `w` und `h` in `original` sind dann seine Breite und Höhe. Miss Kästen und Knicke im Bild aus und schätze sie nicht.
+
+| Feld | Steht an | Bedeutung |
+| --- | --- | --- |
+| `w`, `h` | `original` | Größe des Blatts, Pflicht |
+| `textSize`, `lineWidth`, `background` | `original` | übliche Schriftgröße (etwa 0,8 des Zeilenabstands), Strichstärke und Hintergrund |
+| `lines` | `original` | Linien, die zu keinem Weg gehören, je mit `points` und wahlweise `color`, `width`, `dashed`, `arrow` |
+| `at` | Kasten | Pflicht, `x` und `y` der linken oberen Ecke, dazu `w` und `h` |
+| `shape` | Kasten | `rect`, `rounded`, `pill`, `hexagon`, `diamond`, `ellipse`, `striped` oder `polygon` (mit `points`, Ecken als Anteile von 0 bis 1), geht vor `kind` |
+| `colorTo` | Kasten | untere Farbe eines Verlaufs, der mit `color` beginnt |
+| `textColor`, `border`, `borderWidth`, `dashed` | Kasten | Schriftfarbe, Rahmenfarbe, Rahmenstärke, gestrichelter Rahmen |
+| `textSize`, `align`, `valign` | Kasten | abweichende Schriftgröße, `left` oder `center`, `top` oder `middle` |
+| `via` | Weg | Knickpunkte `[x, y]` ohne Anfang und Ende. `[]` ist eine gerade Linie. Fehlt das Feld, rät die App. |
+| `end` | Weg | Endpunkt, wenn der Pfeil auf einer anderen Linie statt am Kasten endet |
+| `labelAt` | Weg | Mitte der Beschriftung |
+| `arrow`, `color`, `width`, `dashed` | Weg | `arrow: false` lässt die Spitze weg, dazu Farbe, Stärke und Strichelung |
+
+* Zeilenumbrüche der Vorlage schreibst du als zwei Leerzeichen und `\n`. `# ` ergibt eine unterstrichene Überschrift, `**fett**` und Listen gehen wie überall.
+* Passt ein Text nicht in seinen Kasten, verkleinert ihn die App. Ist er am Handy zu klein, erscheint er beim Antippen groß.
+* Laufen zwei Linien zusammen, bekommt eine `end` am Treffpunkt und `arrow: false`.
+* Ein leerer Rahmen oder eine Farbfläche ist ein Kasten mit leerem `text`, `loose` und `given`.
+* Der Text bleibt auch hier echter Text. Bau nur Vorlagen nach, die du verwenden darfst, und nenne die Quelle.
+
+```json
+{
+  "id": "n-bsp-pflanze-original",
+  "deckId": "d-beispiele",
+  "type": "flow",
+  "typeVersion": 1,
+  "fields": {
+    "prompt": "Wie prüfst du eine welke Zimmerpflanze?",
+    "original": { "w": 800, "h": 640, "textSize": 22, "lineWidth": 2 },
+    "boxes": [
+      { "id": "start", "kind": "terminal", "text": "**Pflanze welkt**", "given": true, "at": { "x": 260, "y": 20, "w": 280, "h": 60 } },
+      {
+        "id": "trocken",
+        "kind": "decision",
+        "text": "Erde trocken?",
+        "at": { "x": 260, "y": 150, "w": 280, "h": 60 },
+        "next": [
+          { "to": "giessen", "label": "ja", "labelAt": [400, 245] },
+          { "to": "wurzeln", "label": "nein", "via": [[660, 180]], "labelAt": [590, 180] }
+        ]
+      },
+      { "id": "giessen", "kind": "action", "text": "Gründlich gießen", "at": { "x": 260, "y": 280, "w": 280, "h": 60 }, "next": [{ "to": "ende" }] },
+      { "id": "wurzeln", "kind": "highlight", "text": "Wurzeln  \nansehen", "at": { "x": 580, "y": 280, "w": 160, "h": 80 }, "next": [{ "to": "ende", "via": [[660, 570]] }] },
+      { "id": "ende", "kind": "terminal", "text": "**Nachsehen**", "at": { "x": 260, "y": 540, "w": 280, "h": 60 } },
+      { "id": "zeichen", "kind": "info", "loose": true, "given": true, "text": "# Zeichen für Nässe\n- Erde riecht\n- Topf ist schwer", "at": { "x": 20, "y": 280, "w": 210, "h": 110 } }
+    ]
   }
 }
 ```
@@ -593,16 +715,27 @@ TYPES = {  # type: (required text fields, list field, min entries, text fields o
     "explain": (["prompt", "answer"], None, 0, []),
     "image-occlusion": ([], "masks", 1, []),
     "sequence": (["prompt"], "steps", 2, ["text"]),
+    "flow": (["prompt"], "boxes", 2, ["text"]),
     "table": (["title"], "rows", 1, ["label", "value"]),
     "mnemonic": (["word"], "letters", 1, ["letter", "meaning"]),
     "match": (["prompt"], "pairs", 2, ["left", "right"]),
 }
 MODES = {"cloze": ["perCloze", "single"], "table": ["explore", "perRow"],
          "image-occlusion": ["explore", "guessOneHideAll", "guessOneShowRest"]}
+KINDS = ("terminal", "decision", "action", "procedure", "highlight", "parallel", "info", "reference")
+SHAPES = ("rect", "rounded", "pill", "hexagon", "diamond", "ellipse", "striped", "polygon")
 CLOZE = re.compile(r"\{\{c([1-9]\d{0,2})::")
 IMAGE = re.compile(r"!\[[^\]]*\]\((media/[^)\s]+)\)")
 CITE = re.compile(r"\[([^\s\[\]]+) \d+[a-zA-Z]?(?:[-–]\d+[a-zA-Z]?)?\]")
 errors, warnings = [], []
+
+
+def number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def positive(v):
+    return number(v) and v > 0
 
 
 def strings(v):
@@ -636,7 +769,7 @@ def card_keys(n):
         return {"r:" + r["id"] for r in f.get("rows", [])}
     if t == "image-occlusion" and f.get("mode", "explore") != "explore":
         return {"s:" + (m.get("group") or m["id"]) for m in f.get("masks", [])}
-    return {"all" if t in ("cloze", "table", "image-occlusion", "mnemonic") else "q"}
+    return {"all" if t in ("cloze", "table", "image-occlusion", "mnemonic", "flow") else "q"}
 
 
 def check_note(n, decks, sources, shorts, notes, files):
@@ -670,6 +803,8 @@ def check_note(n, decks, sources, shorts, notes, files):
         if len(set(inner)) != len(inner) or not all(isinstance(x, str) and x for x in inner):
             errors.append(f"{at}: IDs in {items} fehlen oder sind doppelt")
         for r in rows:
+            if t == "flow" and f.get("original") and r.get("loose") and r.get("given") and r.get("text") == "":
+                continue  # leerer Rahmen oder Farbfläche
             for k in item_text:
                 if not isinstance(r.get(k), str) or not r[k].strip():
                     errors.append(f"{at}: {items} {r.get('id')} ohne {k}")
@@ -681,6 +816,30 @@ def check_note(n, decks, sources, shorts, notes, files):
             errors.append(f"{at}: correct muss true oder false sein")
         if right < 1 or (f.get("kind") == "single" and right != 1):
             errors.append(f"{at}: Zahl der richtigen Antworten passt nicht")
+    if t == "flow":
+        boxes = f.get("boxes") or []
+        known = {b.get("id") for b in boxes}
+        if boxes and all(b.get("given") is True for b in boxes):
+            errors.append(f"{at}: mindestens ein Kasten muss verdeckt sein")
+        loose = {b.get("id") for b in boxes if b.get("loose")}
+        sheet = f.get("original")
+        if sheet is not None and not all(positive(sheet.get(k)) for k in "wh"):
+            errors.append(f"{at}: original braucht w und h größer 0")
+        for b in boxes:
+            for k in ("color", "colorTo", "textColor", "border"):
+                if k in b and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(b[k])):
+                    errors.append(f"{at}: Kasten {b.get('id')} braucht bei {k} eine Farbe wie #2F855A")
+            if "kind" in b and b["kind"] not in KINDS:
+                errors.append(f"{at}: Kasten {b.get('id')} hat ein unbekanntes kind")
+            if "shape" in b and b["shape"] not in SHAPES:
+                errors.append(f"{at}: Kasten {b.get('id')} hat eine unbekannte shape")
+            place = b.get("at") or {}
+            if sheet is not None and not (all(number(place.get(k)) for k in "xywh")
+                                          and place["w"] > 0 and place["h"] > 0):
+                errors.append(f"{at}: Kasten {b.get('id')} braucht at mit x, y, w und h")
+            for way in b.get("next") or []:
+                if way.get("to") not in known - loose or way.get("to") == b.get("id"):
+                    errors.append(f"{at}: Weg aus Kasten {b.get('id')} führt ins Leere")
     if t == "image-occlusion":
         if f.get("image") not in files:
             errors.append(f"{at}: Bild {f.get('image')} fehlt")
@@ -856,6 +1015,8 @@ Liefere die Datei `.lernpaket`, die `CHANGELOG.md` und eine kurze Nachricht. Sie
 
 | Fassung | Datum | Änderung |
 | --- | --- | --- |
+| 1.7 | 29.12.2026 | `flow` mit Bausteinen (`kind`), losen Kästen (`loose`) und Ansicht wie im Original (`original`, `at`, `via` und mehr), Skript prüft sie |
+| 1.6 | 29.12.2026 | Neuer Kartentyp `flow` für Abläufe mit Verzweigungen, Skript prüft ihn |
 | 1.4 | 27.12.2026 | Stand App 0.5.0, neue Fassungen werden abgeglichen, `packageId` und `packageVersion` haben eine Wirkung, Skript prüft beide. Bildverdeckung: Reihenfolge, Farbe, Zeilen und Titel für Ablaufdiagramme |
 | 1.3 | 27.12.2026 | Stand App 0.5.0, Rückmeldungen aus der App (`feedback`) einarbeiten |
 | 1.2 | 27.12.2026 | Stand App 0.4.0, farbige Markierungen, Stapel beim Import überschreiben |

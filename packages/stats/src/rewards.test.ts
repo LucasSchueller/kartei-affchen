@@ -1,7 +1,15 @@
 import { ANKI_IMPORT_DEVICE_ID, type ReviewLog } from '@kartei/core';
 import { describe, expect, it } from 'vitest';
 import { CTX, log } from './fixtures.js';
-import { levelOf, rewardGain, rewards, type BadgeId, type Rewards } from './rewards.js';
+import {
+  LEVEL_STEPS,
+  levelOf,
+  MAX_LEVEL,
+  rewardGain,
+  rewards,
+  type BadgeId,
+  type Rewards,
+} from './rewards.js';
 
 const badge = (r: Rewards, id: BadgeId) => r.badges.find((b) => b.id === id)!;
 const known = (n: number, day: string): ReviewLog[] =>
@@ -155,8 +163,17 @@ describe('levels', () => {
     expect(levelOf(0)).toEqual({ level: 1, from: 0, next: 25, progress: 0 });
     expect(levelOf(24).level).toBe(1);
     expect(levelOf(25)).toMatchObject({ level: 2, progress: 0 });
-    expect(levelOf(50).progress).toBeCloseTo(0.5);
-    expect(levelOf(9999)).toMatchObject({ level: 12, next: null, progress: 1 });
+    expect(levelOf(35).progress).toBeCloseTo(0.4);
+    expect(levelOf(LEVEL_STEPS.at(-1)! + 1)).toMatchObject({
+      level: MAX_LEVEL,
+      next: null,
+      progress: 1,
+    });
+  });
+
+  it('never takes a level away from somebody who had it with the first twelve steps', () => {
+    const first = [0, 25, 75, 150, 300, 500, 800, 1200, 1800, 2600, 3600, 5000];
+    first.forEach((bananas, i) => expect(levelOf(bananas).level).toBeGreaterThanOrEqual(i + 1));
   });
 });
 

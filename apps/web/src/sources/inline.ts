@@ -2,15 +2,10 @@ import { useMemo } from 'react';
 import type { RenderOptions } from '@kartei/content';
 import type { Source } from '@kartei/core';
 import { useLive } from '../store/useLive';
+import { sourceTooltip } from './evidence';
+import { webUrl } from './webUrl';
 
 type ResolveSource = NonNullable<RenderOptions['resolveSource']>;
-
-/** Title and edition of a source, e.g. "Lehrbuch, 3. Auflage" (tooltip of an inline citation). */
-export function sourceTitle(source: Pick<Source, 'title' | 'edition'>): string {
-  const title = source.title.trim();
-  const edition = source.edition?.trim();
-  return edition ? (title ? `${title}, ${edition}` : edition) : title;
-}
 
 /**
  * `RenderOptions.resolveSource` over the live source list: `[NS 529]` becomes a citation for
@@ -25,8 +20,13 @@ export function useResolveSource(): ResolveSource {
     return (short: string) => {
       const found = byShort.get(short);
       if (!found) return undefined;
-      const title = sourceTitle(found);
-      return { label: found.short, ...(title ? { title } : {}) };
+      const title = sourceTooltip(found);
+      const url = webUrl(found.url);
+      return {
+        label: found.short,
+        ...(title ? { title } : {}),
+        ...(url !== undefined ? { url } : {}),
+      };
     };
   }, [list]);
 }

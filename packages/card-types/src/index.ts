@@ -2,6 +2,7 @@ import { basicType } from './basic/definition.js';
 import { choiceType } from './choice/definition.js';
 import { clozeType } from './cloze/definition.js';
 import { explainType } from './explain/definition.js';
+import { flowType } from './flow/definition.js';
 import { freeTextType } from './free-text/definition.js';
 import { imageOcclusionType } from './image-occlusion/definition.js';
 import { matchType } from './match/definition.js';
@@ -64,6 +65,40 @@ export {
 } from './match/schema.js';
 export { matchType, orderRights, wrongPairs, type MatchAssignment } from './match/definition.js';
 
+export {
+  flowBoxSchema,
+  flowFieldsSchema,
+  flowLinkSchema,
+  FLOW_KINDS,
+  FLOW_SHAPES,
+  type FlowBox,
+  type FlowFields,
+  type FlowKind,
+  type FlowLink,
+  type FlowOriginal,
+  type FlowPoint,
+  type FlowShape,
+} from './flow/schema.js';
+export {
+  flowLook,
+  flowOutline,
+  flowPaths,
+  flowSheet,
+  flowSheetLines,
+  stripeWidth,
+  type FlowLook,
+  type FlowPath,
+  type FlowRect,
+} from './flow/look.js';
+export { flowType } from './flow/definition.js';
+export {
+  flowLinks,
+  layoutFlow,
+  type FlowCell,
+  type FlowEdge,
+  type FlowLayout,
+} from './flow/layout.js';
+
 export const packageName = '@kartei/card-types';
 
 export interface CardTypeRegistry {
@@ -114,6 +149,7 @@ export function builtinCardTypes(): readonly CardTypeDefinition<unknown>[] {
     imageOcclusionType,
     clozeType,
     sequenceType,
+    flowType,
     tableType,
     mnemonicType,
     matchType,

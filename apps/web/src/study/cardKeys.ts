@@ -6,7 +6,10 @@ const PARTS =
 
 /** Moves the focus to the next part of the card; `false` when the card has none. */
 export function moveInCard(card: HTMLElement, by: 1 | -1): boolean {
-  const parts = [...card.querySelectorAll<HTMLElement>(PARTS)];
+  // A switch between two views of the card is not a part of it.
+  const parts = [...card.querySelectorAll<HTMLElement>(PARTS)].filter(
+    (part) => !part.closest('.ka-segments'),
+  );
   const active = document.activeElement;
   // Inside a radio group the browser moves and selects by itself.
   if (active instanceof HTMLInputElement && active.type === 'radio') return false;

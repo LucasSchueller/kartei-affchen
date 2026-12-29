@@ -1,4 +1,5 @@
 import {
+  accents,
   cloudOpacity,
   colors,
   focus,
@@ -78,6 +79,22 @@ function readingRules(): string[] {
   ];
 }
 
+/** Colour worlds. The dark rules are more specific than the light ones, so the order is free. */
+function accentRules(): string[] {
+  return Object.entries(accents).flatMap(([name, themes]) => {
+    const vars = (theme: ThemeName) =>
+      Object.fromEntries(Object.entries(themes[theme]).map(([k, v]) => [varName(k), v]));
+    const chosen = `[data-accent='${name}']`;
+    return [
+      render(`:root${chosen}`, vars('light')),
+      '@media (prefers-color-scheme: dark) {',
+      render(`:root:not([data-theme='light'])${chosen}`, vars('dark'), '  '),
+      '}',
+      render(`:root[data-theme='dark']${chosen}`, vars('dark')),
+    ];
+  });
+}
+
 /**
  * The generated theme stylesheet: light is the default, dark follows the system setting and can be
  * forced either way with `data-theme="light|dark"` on the root element.
@@ -91,6 +108,7 @@ export function themeCss(): string {
     render(":root:not([data-theme='light'])", dark, '  '),
     '}',
     render(":root[data-theme='dark']", dark),
+    ...accentRules(),
     ...readingRules(),
     '',
   ].join('\n');

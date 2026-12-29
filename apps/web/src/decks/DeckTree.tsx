@@ -1,8 +1,8 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Icon, deckStyleVars } from '@kartei/ui';
-import { DeckIcon } from '../icons/DeckIcon';
+import { Icon } from '@kartei/ui';
+import { DeckTile } from '../icons/DeckTile';
 import { Link } from '@tanstack/react-router';
 import {
   DndContext,
@@ -33,6 +33,7 @@ import {
   type KeyboardMove,
   type MovePlan,
 } from '@kartei/core';
+import { Unfold } from '../a11y/Unfold';
 import { DeckOptions } from './DeckOptions';
 import { setDeckCollapsed, useCollapsedDecks } from './collapsed';
 
@@ -157,6 +158,7 @@ export function DeckTree(props: DeckTreeProps) {
               depth={item.id === activeId && projected ? projected.depth : item.depth}
               open={item.id === openId}
               expanded={parentIds.has(item.id) ? !collapsed.has(item.id) : undefined}
+              foldable={items.some((i) => parentIds.has(i.id))}
               onToggle={() => setOpenId((id) => (id === item.id ? null : item.id))}
               {...props}
             />
@@ -176,6 +178,8 @@ interface DeckRowProps extends DeckTreeProps {
   open: boolean;
   /** Whether the sub-decks are shown; undefined without sub-decks. */
   expanded: boolean | undefined;
+  /** Some deck of the list has sub-decks, so every row leaves room for the arrow. */
+  foldable: boolean;
   onToggle: () => void;
 }
 
@@ -185,6 +189,7 @@ function DeckRow({
   depth,
   open,
   expanded,
+  foldable,
   onToggle,
   editMode,
   onKeyboardMove,
@@ -234,13 +239,24 @@ function DeckRow({
           <Icon name="grip" />
         </button>
       )}
-      <span
-        aria-hidden="true"
-        className={`ka-deck-dot flex size-9 flex-none items-center justify-center ${deck.color ? 'text-[var(--ka-on-primary)]' : 'text-secondary'}`}
-        style={deck.color ? deckStyleVars(deck.color) : undefined}
-      >
-        <DeckIcon value={deck.icon} />
-      </span>
+      {expanded !== undefined && (
+        <button
+          type="button"
+          className="ka-btn ka-btn--quiet ka-btn--icon -mx-3"
+          aria-expanded={expanded}
+          aria-label={t('deck.subdecks', { name })}
+          onClick={() => setDeckCollapsed(item.id, expanded)}
+        >
+          <Icon
+            name="chevron"
+            size={20}
+            className={`transition-transform motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
+          />
+        </button>
+      )}
+      {/* Keeps the symbols in line with those of decks that fold. */}
+      {expanded === undefined && foldable && <span aria-hidden="true" className="w-5 flex-none" />}
+      <DeckTile id={deck.id} color={deck.color} icon={deck.icon} className="size-9" />
       <div className="flex min-w-0 flex-1 flex-col">
         <Link
           to="/decks/$deckId"
@@ -259,21 +275,6 @@ function DeckRow({
           </span>
         )}
       </div>
-      {expanded !== undefined && (
-        <button
-          type="button"
-          className="ka-btn ka-btn--quiet ka-btn--icon -mr-2"
-          aria-expanded={expanded}
-          aria-label={t('deck.subdecks', { name })}
-          onClick={() => setDeckCollapsed(item.id, expanded)}
-        >
-          <Icon
-            name="chevron"
-            size={20}
-            className={`transition-transform motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
-          />
-        </button>
-      )}
       {!editMode && (
         <Link
           to="/study/$deckId"
@@ -297,7 +298,7 @@ function DeckRow({
           <Icon name="more" />
         </button>
       )}
-      {editMode && open && (
+      <Unfold open={editMode && open}>
         <DeckOptions
           deckId={item.id}
           name={name}
@@ -308,7 +309,7 @@ function DeckRow({
           onArchive={() => onArchive(item.id)}
           onDelete={() => onDelete(item.id)}
         />
-      )}
+      </Unfold>
     </li>
   );
 }

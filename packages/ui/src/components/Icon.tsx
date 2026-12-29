@@ -1,5 +1,6 @@
 import type { ComponentType, SVGAttributes } from 'react';
 import {
+  Tag,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -65,6 +66,7 @@ import {
   Clock,
   Link2,
   Waypoints,
+  Workflow,
   ShieldCheck,
   Download,
   Upload,
@@ -120,6 +122,7 @@ const ICONS = {
   undo: Undo2,
   check: Check,
   chevron: ChevronRight,
+  tag: Tag,
   play: Play,
   sliders: SlidersHorizontal,
   close: X,
@@ -174,6 +177,7 @@ const ICONS = {
   clock: Clock,
   link: Link2,
   network: Waypoints,
+  workflow: Workflow,
   shield: ShieldCheck,
   download: Download,
   upload: Upload,

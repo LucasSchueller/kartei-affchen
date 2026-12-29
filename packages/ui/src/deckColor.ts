@@ -48,6 +48,13 @@ export function contrast(a: Rgb, b: Rgb): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
+/** Text colour that is readable on any full colour: the usual dark text, else white or black. */
+export function inkOn(hex: string): string {
+  const ground = parseHex(hex);
+  const candidates = [colors.light.text, '#FFFFFF', '#000000'];
+  return candidates.find((c) => contrast(parseHex(c), ground) >= MIN_TEXT_CONTRAST) ?? '#000000';
+}
+
 export interface DeckColorStyle {
   /** The deck colour as chosen by the user; only for areas without text (dot, tile, bar). */
   readonly color: string;

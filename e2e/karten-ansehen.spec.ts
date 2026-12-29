@@ -28,7 +28,8 @@ test('look at cards offline, study a single one, move it to another deck', async
   await context.setOffline(true);
   const list = page.getByTestId('note-list');
   // Listed by its question, not by the heading above it.
-  await list.getByRole('link', { name: 'Was macht die Wurzel?', exact: true }).click();
+  await list.getByRole('button', { name: 'Optionen für Was macht die Wurzel?' }).click();
+  await list.getByRole('link', { name: 'Ansehen' }).click();
   const view = page.getByTestId('card-view');
   await expect(view).toContainText('Was macht die Wurzel?');
   await expect(view).not.toContainText('Sie nimmt Wasser auf.');
@@ -41,7 +42,6 @@ test('look at cards offline, study a single one, move it to another deck', async
   await page.goto(`/decks/${deckId}`);
   await expect(page.getByTestId('deck-today')).toContainText('0 fällig · 2 neu');
 
-  await list.getByRole('button', { name: 'Optionen für Was macht das Blatt?' }).click();
   await list.getByRole('link', { name: 'Was macht das Blatt? lernen' }).click();
   await expect(page.getByTestId('study-progress')).toHaveText('Karte 1 von 1');
   // Tapping the card itself turns it over.
@@ -76,6 +76,33 @@ test('the editor asks before unsaved text is lost, also for the back button', as
   await question.getByRole('button', { name: 'Verwerfen' }).click();
   await expect(page).toHaveURL(new RegExp(`/decks/${deckId}$`));
   await expect(page.getByText('In diesem Stapel gibt es noch keine Karten.')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('an edit sheet asks as well before the back button drops its input', async ({ page }) => {
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  await page.goto('/decks');
+  await page.getByRole('link', { name: 'Quellen' }).first().click();
+  await page.getByRole('button', { name: 'Neue Quelle' }).click();
+  const sheet = page.getByRole('dialog');
+  // Nothing typed yet: going back just works.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/decks$/);
+  await expect(sheet).toHaveCount(0);
+  await page.goForward();
+  await page.getByRole('button', { name: 'Neue Quelle' }).click();
+  const field = sheet.getByRole('textbox').first();
+  await field.fill('Fast verloren');
+  await page.goBack();
+  const question = page.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+  await question.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(page).toHaveURL(/\/quellen$/);
+  await expect(field).toHaveValue('Fast verloren');
+  await page.goBack();
+  await question.getByRole('button', { name: 'Verwerfen' }).click();
+  await expect(page).toHaveURL(/\/decks$/);
+  await expect(sheet).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

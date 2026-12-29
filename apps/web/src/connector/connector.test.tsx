@@ -462,6 +462,31 @@ describe('proposals', () => {
     expect(shown[1]).toHaveTextContent('Stichworte abgewandt, Seite');
   });
 
+  it('shows background and sources with the address a citation will open', async () => {
+    const work = {
+      id: newId(),
+      short: 'SEE',
+      title: 'Seemannschaft',
+      url: 'https://example.org/s',
+    };
+    const cited = {
+      ...note(newId(), 'basic', { front: 'Was ist Lee?', back: 'Windabgewandt', reverse: false }),
+      extra: 'Gegenteil ist Luv.',
+      sources: [{ sourceId: work.id, page: '12' }],
+    };
+    const { fetchFn } = fakeServer(
+      routes({
+        [DETAIL]: () =>
+          json(200, { ...summary, payload: { ...payload, notes: [cited], sources: [work] } }),
+      }),
+    );
+    await renderAt(`/vorschlaege/${ID}`, fetchFn);
+    const shown = await screen.findByTestId('proposal-note');
+    expect(shown).toHaveTextContent('Gegenteil ist Luv.');
+    expect(shown).toHaveTextContent('Seemannschaft, S. 12');
+    expect(screen.getByRole('link', { name: 'example.org' })).toHaveAttribute('href', work.url);
+  });
+
   it('names cards it cannot read instead of losing them silently', async () => {
     const broken = { ...payload, notes: [payload.notes[0], note(newId(), 'basic', { front: 1 })] };
     const { fetchFn } = fakeServer(

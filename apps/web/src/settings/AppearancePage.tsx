@@ -3,7 +3,7 @@ import { RewardsToggle } from '../rewards/enabled';
 import { MascotToggle } from '../theme/mascot';
 import { MotionToggle } from '../theme/motion';
 import { ReadingSettings } from '../theme/ReadingSettings';
-import { ThemeChoice } from '../theme/ThemeChoice';
+import { AccentChoice, ThemeChoice } from '../theme/ThemeChoice';
 import { SettingsCard } from './rows';
 import { SettingsShell } from './SettingsShell';
 
@@ -14,6 +14,9 @@ export function AppearancePage() {
     <SettingsShell title={t('settings.appearance.title')} intro={t('settings.appearance.intro')}>
       <SettingsCard icon="palette" title={t('theme.title')} hint={t('theme.hint')}>
         <ThemeChoice />
+      </SettingsCard>
+      <SettingsCard icon="sparkles" title={t('theme.accent.title')} hint={t('theme.accent.hint')}>
+        <AccentChoice />
       </SettingsCard>
       <SettingsCard
         icon="caseSensitive"

@@ -53,7 +53,8 @@ describe('looking at the cards of a deck', () => {
     const a = await addBasicNote(store, deck, 'Frage A', 'Antwort A');
     const b = await addBasicNote(store, deck, 'Frage B', 'Antwort B');
     await renderAt(`/decks/${deck.id}`);
-    await user.click(within(await list()).getByRole('link', { name: 'Frage A' }));
+    await user.click(within(await list()).getByRole('button', { name: 'Optionen für Frage A' }));
+    await user.click(screen.getByRole('link', { name: 'Ansehen' }));
     expect(await view()).toHaveTextContent('Frage A');
     expect(await view()).not.toHaveTextContent('Antwort A');
     expect(screen.queryByRole('group', { name: /Wie gut/ })).toBeNull();
@@ -114,8 +115,7 @@ describe('looking at the cards of a deck', () => {
     await addBasicNote(store, deck, 'Frage A', 'Antwort A');
     const b = await addBasicNote(store, deck, 'Frage B', 'Antwort B');
     await renderAt(`/decks/${deck.id}`);
-    await user.click(within(await list()).getByRole('button', { name: 'Optionen für Frage B' }));
-    await user.click(screen.getByRole('link', { name: 'Frage B lernen' }));
+    await user.click(within(await list()).getByRole('link', { name: 'Frage B lernen' }));
     expect(await screen.findByTestId('study-progress')).toHaveTextContent('Karte 1 von 1');
     expect(screen.getByTestId('study-card')).toHaveTextContent('Frage B');
     await user.keyboard(' 2');
@@ -154,7 +154,7 @@ it('shows the cards of an archived deck without offering to study them', async (
   await renderAt(`/decks/${deck.id}`);
   expect(await list()).toHaveTextContent('Frage A');
   expect(await screen.findByTestId('deck-page-counts')).toHaveTextContent('1 Karte');
-  expect(screen.queryByRole('link', { name: /lernen/i })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Lernen' })).toBeNull();
   expect(screen.queryByTestId('deck-today')).toBeNull();
 });
 
@@ -200,7 +200,7 @@ describe('card list', () => {
     for (const n of [1, 2, 3]) await addBasicNote(store, deck, `Kapitel\n\nFrage ${n}`, 'x');
     await renderAt(`/decks/${deck.id}`);
     for (const n of [1, 2, 3]) {
-      expect(within(await list()).getByRole('link', { name: `Frage ${n}` })).toBeVisible();
+      expect(within(await list()).getByText(`Frage ${n}`)).toBeVisible();
     }
   });
 
@@ -218,7 +218,7 @@ describe('card list', () => {
     for (const n of [1, 2, 3]) await addBasicNote(store, deck, `Frage ${n}`, 'x');
     await renderAt(`/decks/${deck.id}`);
     expect(await screen.findByTestId('deck-page-counts')).toHaveTextContent('3 Karten');
-    expect(await screen.findByRole('link', { name: /lernen/i })).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Lernen' })).toBeVisible();
     expect(screen.queryByTestId('deck-today')).toBeNull();
   });
 });

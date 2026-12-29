@@ -250,6 +250,44 @@
       }
     }
   ],
+  "flow": [
+    {
+      "fields": {
+        "prompt": "Die Zimmerpflanze lässt die Blätter hängen. Was tust du?",
+        "boxes": [
+          {
+            "id": "start",
+            "text": "Erde mit dem Finger prüfen",
+            "color": "#1D4ED8",
+            "given": true
+          },
+          {
+            "id": "frage",
+            "text": "Ist die Erde trocken?",
+            "color": "#F2C14E",
+            "next": [
+              { "to": "giessen", "label": "ja" },
+              { "to": "topf", "label": "nein" }
+            ]
+          },
+          { "id": "giessen", "text": "Gründlich gießen", "color": "#15803D" },
+          {
+            "id": "abgiessen",
+            "text": "Wasser im Untersetzer nach 20 Minuten abgießen",
+            "color": "#15803D",
+            "next": [{ "to": "ende" }]
+          },
+          {
+            "id": "topf",
+            "text": "Topf ausleeren und Wurzeln ansehen",
+            "color": "#B91C1C",
+            "next": [{ "to": "ende" }]
+          },
+          { "id": "ende", "text": "Nach zwei Tagen noch einmal nachsehen", "color": "#1D4ED8" }
+        ]
+      }
+    }
+  ],
   "table": [
     {
       "label": "Alles in einer Karte",

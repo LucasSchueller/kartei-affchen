@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { generateCardsChecked, parseFields } from '@kartei/card-types';
 import type { Id, Note } from '@kartei/core';
 import type { NoteInput, NotePart } from '@kartei/format';
+import { tagText } from '../notes/tags';
 import { cardTypeRegistry } from '../card-types/registry';
 import { MarkdownPreview } from '../card-types/MarkdownPreview';
 import { markChanges } from './markChanges';
@@ -110,7 +111,7 @@ function Comparison({ note: { before, after, parts } }: { note: ComparedNote }) 
   );
 
   function partText(part: NotePart, n: Note | NoteInput): string {
-    if (part === 'tags') return n.tags.join(', ');
+    if (part === 'tags') return n.tags.map(tagText).join(', ');
     if (part === 'tier') return t(n.tier === 'kern' ? 'note.tierKern' : 'note.tierVertiefung');
     return (part === 'extra' ? n.extra : n.license) ?? '';
   }

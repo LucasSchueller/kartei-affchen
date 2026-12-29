@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Aeffchen, Banana, gainedOutfit } from '@kartei/ui';
+import { Aeffchen, Banana, gainedOutfit, rankOf } from '@kartei/ui';
 import { useMascotEnabled } from '../theme/mascot';
 import { useOutfit } from './outfit';
 
@@ -18,6 +18,7 @@ export function LevelUp({ level, from }: { level: number; from: number }) {
   const [outfit, setOutfit] = useOutfit();
   // A long session can bring several levels; the newest piece is offered, the rest is in the wardrobe.
   const fresh = gainedOutfit(from, level);
+  const rank = rankOf(level);
   return (
     <div className="flex flex-col items-center gap-2" data-testid="level-up">
       <span aria-hidden="true" className="ka-confetti ka-confetti--bananas">
@@ -28,7 +29,11 @@ export function LevelUp({ level, from }: { level: number; from: number }) {
         ))}
       </span>
       <p className="ka-levelup">{t('rewards.levelUp')}</p>
-      <p>{t(`rewards.levelText.${level}`)}</p>
+      <p>
+        {rank > rankOf(from)
+          ? t(`rewards.levelText.${rank}`)
+          : t('rewards.levelReached', { level })}
+      </p>
       {mascot && fresh && (
         <div className="flex w-full items-center gap-3 text-left">
           <Aeffchen

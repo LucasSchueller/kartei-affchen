@@ -1,3 +1,5 @@
+import type { IconName } from '@kartei/ui';
+import { IconTile } from '../settings/rows';
 import { PageTitle } from '../PageTitle';
 import { useMemo } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -15,19 +17,24 @@ import { usePageTitle } from '../pageTitle';
 const section = 'ka-glass flex flex-col gap-3 p-4';
 
 function Section({
+  icon,
   title,
   hint,
   children,
 }: {
+  icon: IconName;
   title: string;
   hint?: string;
   children: React.ReactNode;
 }) {
   return (
     <section className={section}>
-      <div>
-        <h3 className="text-lg font-semibold">{title}</h3>
-        {hint && <p className="text-sm text-muted">{hint}</p>}
+      <div className="flex items-start gap-3">
+        <IconTile name={icon} />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-lg font-semibold">{title}</h3>
+          {hint && <p className="text-sm text-muted">{hint}</p>}
+        </div>
       </div>
       {children}
     </section>
@@ -67,12 +74,12 @@ function NoteLink({ stats, cardId, extra }: { stats: Stats; cardId: Id; extra?: 
 export function StatsView({ stats }: { stats: Stats }) {
   const { t } = useTranslation();
   const perDaySeries: BarSeries[] = [
-    { key: 'new', label: t('stats.perDay.new'), color: 'var(--ka-primary)' },
-    { key: 'review', label: t('stats.perDay.review'), color: 'var(--ka-success)' },
-    { key: 'retry', label: t('stats.perDay.retry'), color: 'var(--ka-text-muted)' },
+    { key: 'new', label: t('stats.perDay.new'), color: 'var(--ka-hue-green)' },
+    { key: 'review', label: t('stats.perDay.review'), color: 'var(--ka-hue-blue)' },
+    { key: 'retry', label: t('stats.perDay.retry'), color: 'var(--ka-hue-amber)' },
   ];
   const forecastSeries: BarSeries[] = [
-    { key: 'due', label: t('stats.forecast.due'), color: 'var(--ka-primary)' },
+    { key: 'due', label: t('stats.forecast.due'), color: 'var(--ka-hue-blue)' },
   ];
   const deckName = (id: Id) => stats.deckNames.get(id) ?? '';
   const retentionRows = [...stats.retention.byDeck].filter(([id]) => stats.deckNames.has(id));
@@ -88,11 +95,11 @@ export function StatsView({ stats }: { stats: Stats }) {
         </div>
       )}
 
-      <Section title={t('stats.heatmap.title')} hint={t('stats.heatmap.hint')}>
+      <Section icon="calendar" title={t('stats.heatmap.title')} hint={t('stats.heatmap.hint')}>
         {stats.hasLogs ? <Heatmap days={stats.heatmap} /> : <p>{t('stats.heatmap.empty')}</p>}
       </Section>
 
-      <Section title={t('stats.perDay.title')} hint={t('stats.perDay.hint')}>
+      <Section icon="chart" title={t('stats.perDay.title')} hint={t('stats.perDay.hint')}>
         {stats.hasLogs ? (
           <StackedBars
             testId="per-day"
@@ -106,7 +113,7 @@ export function StatsView({ stats }: { stats: Stats }) {
         )}
       </Section>
 
-      <Section title={t('stats.retention.title')} hint={t('stats.retention.hint')}>
+      <Section icon="target" title={t('stats.retention.title')} hint={t('stats.retention.hint')}>
         <p data-testid="retention-overall">
           {t('stats.retention.overall')}
           {': '}
@@ -137,7 +144,7 @@ export function StatsView({ stats }: { stats: Stats }) {
         )}
       </Section>
 
-      <Section title={t('stats.forecast.title')} hint={t('stats.forecast.hint')}>
+      <Section icon="clock" title={t('stats.forecast.title')} hint={t('stats.forecast.hint')}>
         {hasForecast ? (
           <StackedBars
             testId="forecast"
@@ -151,7 +158,7 @@ export function StatsView({ stats }: { stats: Stats }) {
         )}
       </Section>
 
-      <Section title={t('stats.progress.title')} hint={t('stats.progress.hint')}>
+      <Section icon="listChecks" title={t('stats.progress.title')} hint={t('stats.progress.hint')}>
         {progressRows.length === 0 ? (
           <p>{t('stats.progress.empty')}</p>
         ) : (
@@ -187,7 +194,7 @@ export function StatsView({ stats }: { stats: Stats }) {
         )}
       </Section>
 
-      <Section title={t('stats.weak.title')} hint={t('stats.weak.hint')}>
+      <Section icon="alert" title={t('stats.weak.title')} hint={t('stats.weak.hint')}>
         {stats.weakCards.length === 0 ? (
           <p>{t('stats.weak.empty')}</p>
         ) : (
@@ -205,7 +212,7 @@ export function StatsView({ stats }: { stats: Stats }) {
         )}
       </Section>
 
-      <Section title={t('stats.fields.title')} hint={t('stats.fields.hint')}>
+      <Section icon="table" title={t('stats.fields.title')} hint={t('stats.fields.hint')}>
         {stats.weakFields.length === 0 ? (
           <p>{t('stats.fields.empty')}</p>
         ) : (
@@ -223,7 +230,7 @@ export function StatsView({ stats }: { stats: Stats }) {
         )}
       </Section>
 
-      <Section title={t('stats.exams.title')} hint={t('stats.exams.hint')}>
+      <Section icon="timer" title={t('stats.exams.title')} hint={t('stats.exams.hint')}>
         {stats.exams.length === 0 ? (
           <p>{t('stats.exams.empty')}</p>
         ) : (

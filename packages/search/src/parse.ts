@@ -53,6 +53,8 @@ const TYPE_ALIASES = new Map<string, string>([
   ['bild', 'image-occlusion'],
   ['pfeilkette', 'sequence'],
   ['reihenfolge', 'sequence'],
+  ['ablauf', 'flow'],
+  ['flussdiagramm', 'flow'],
   ['steckbrief', 'table'],
   ['tabelle', 'table'],
   ['zuordnen', 'match'],

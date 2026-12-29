@@ -8,12 +8,28 @@ Entwurf und Begründung: [Design-Canvas](https://claude.ai/artifact/VujLb3N8wG1z
 * `packages/ui/src/theme.css` wird daraus erzeugt (`pnpm --filter @kartei/ui gen:css`), nicht von Hand ändern. Die Variablen heißen `--ka-*`.
 * `apps/web/src/styles.css` bindet `theme.css` und `components.css` ein und bildet die Tokens für Tailwind ab. Werte werden nirgends sonst dupliziert.
 
+## Farben für Symbole, Stapel und Tabs
+
+Grundlage ist ADR 0040. Hintergrund, Hauptknopf, Links und Fokusring haben überall dieselbe Farbe (Blau oder die gewählte Farbwelt), Farbe kommt nur in kleinen Flächen dazu.
+
+* **Tab-Leiste:** Der aktive Tab trägt die Farbe seines Bereichs. Stapel blau, Planung violett, Statistik türkis, Einstellungen orange (`data-hue` in `router.tsx`).
+* **Farbtöne:** `hue.blue`, `teal`, `green`, `amber`, `orange`, `pink`, `violet`, jeweils mit einer zarten Fläche (`.soft`). Symbole in Kacheln (`IconTile`) bekommen ihren Ton über `iconHue` (`packages/ui/src/hues.ts`), dasselbe Symbol also überall denselben. Ein neues Symbol, das nicht blau sein soll, gehört dort hinein.
+* **Stapel ohne gewählte Farbe** tragen einen zarten Ton, der fest aus ihrer Kennung folgt (`hueOf`, `icons/DeckTile.tsx`). Eine gewählte Farbe erscheint voll.
+* **Diagramme:** neue Karten grün (`hue-green`), Wiederholungen blau (`hue-blue`), überall gleich. Das Lernjahr hat nur eine Reihe und bleibt in der Primärfarbe.
+* Neue Farbpaare brauchen mindestens 4,5:1, `packages/ui/src/index.test.ts` prüft alle Töne.
+
 ## Dunkelmodus
 
 * Beide Paletten stehen in `tokens.ts` (`colors.light`, `colors.dark`).
 * Standard ist „Automatisch“ (Systemeinstellung). Die Auswahl unter Einstellungen, „Aussehen“ (Automatisch, Hell, Dunkel) setzt `data-theme` am Wurzelelement; die Wahl liegt nur lokal (`localStorage`, Schlüssel `kartei.theme`, Logik in `packages/ui/src/theme.ts`).
 * Bei `prefers-reduced-transparency` und ohne `backdrop-filter` fallen Glasflächen auf die deckende Variante zurück.
 * Die Farbe der Browserleiste (`theme-color`) ist `bg.top` und folgt derselben Auswahl (`apps/web/src/theme/themeColor.ts`). Die Werte in `apps/web/index.html` müssen den Tokens entsprechen, ein Test prüft das. Die Farben im Manifest (`apps/web/vite.config.ts`) sind ebenfalls `bg.top` in Hell und werden von Hand nachgezogen.
+
+## Farbwelten
+
+* Unter „Aussehen“, „Farbwelt“ gibt es Himmel (Vorgabe, blau), Rosa, Flieder und Minze, jeweils in Hell und Dunkel (ADR 0041). Die Wahl liegt nur auf dem Gerät (`kartei.accent`, `data-accent` am Wurzelelement, Logik in `packages/ui/src/accent.ts`).
+* Eine Farbwelt überschreibt nur, was sonst blau ist: Hintergrund, Flächen, Linien, Hauptknopf, Links und Fokusring (`accents` in `tokens.ts`). Farbtöne der Symbole, Stapel und Tabs, Rot, Gelb und Grün bleiben gleich, sonst verlören sie ihre Bedeutung.
+* Eigene Farbwerte im CSS sind deshalb tabu, immer die Tokens nehmen. Ein Test prüft den Kontrast jeder Farbwelt.
 
 ## Seitenkopf und Linkvorschau
 
@@ -34,7 +50,7 @@ Die schwebende Tab-Leiste (`TabBar`) sitzt in der App-Shell (`apps/web/src/route
 
 Einstellungen: siehe Abschnitt „Einstellungen“. Die Stapelseite zeigt oben eine Begrüßung mit Äffchen und die Zahl der heute fälligen Karten. Alle Stapel liegen auf einer Fläche, Unterstapel sind eingerückt. Eine Zeile zeigt Symbol, Name, was offen ist („3 fällig · 2 neu“, sonst „Nichts offen“ oder „Noch leer“) und Lernen. Im Bearbeitungsmodus (Stift neben „Stapel“) hat jede Zeile nur den Ziehgriff und „…“. Dahinter klappt `DeckOptions` in der Karte auf, mit Symbol und Text je Zeile: Name, Farbe und Symbol, Lerneinstellungen, Unterstapel, Verschieben, Archivieren und zuletzt Löschen. Es ist immer nur ein Stapel aufgeklappt.
 
-Stapel mit Unterstapeln haben in beiden Modi einen Pfeil, der die Unterstapel ein- und ausklappt. Anfangs ist alles ausgeklappt. Die Wahl liegt nur lokal (`localStorage`, `kartei.collapsedDecks`, Logik in `apps/web/src/decks/collapsed.ts`). Die Zahlen eines Stapels enthalten seine Unterstapel immer, auch eingeklappt. Wer einen Stapel in einen eingeklappten verschiebt dort einen Unterstapel anlegt oder aus dem Archiv holt, klappt ihn damit aus.
+Stapel mit Unterstapeln haben in beiden Modi vorn einen Pfeil, der die Unterstapel ein- und ausklappt. Anfangs ist alles ausgeklappt. Die Wahl liegt nur lokal (`localStorage`, `kartei.collapsedDecks`, Logik in `apps/web/src/decks/collapsed.ts`). Die Zahlen eines Stapels enthalten seine Unterstapel immer, auch eingeklappt. Wer einen Stapel in einen eingeklappten verschiebt dort einen Unterstapel anlegt oder aus dem Archiv holt, klappt ihn damit aus.
 
 Icons kommen aus `lucide-react` (ISC-Lizenz, tree-shakeable), gekapselt in der Komponente `Icon` in `packages/ui` (Namen wie `stacks`, `edit`, `trash`; Aufrufer importieren Lucide nie direkt). Einheitlich Strichstärke 2, abgerundet, Größen 16, 24 oder 32. Icons sind rein dekorativ (`aria-hidden`), der Knopf trägt den zugänglichen Namen. Nie Zeichen wie ✎ oder 🗑.
 
@@ -87,6 +103,7 @@ Alle Animationen stehen in `packages/ui/src/components.css` und nutzen die Zeite
 * **Kartenwechsel:** Eine gewusste Karte fliegt mit Banane davon, eine nicht gewusste rutscht zurück unter den Stapel, „Rückgängig“ holt die Karte von links zurück (`study/CardExit.tsx`). Die wegfliegende Karte zeigt nie Kartentext.
 * **Aufdecken:** Ein Tipp auf die Karte deckt sie auf, sie dreht sich dabei um (`ka-card-flip`, 360 ms) und die Antwort erscheint erst auf der zweiten Hälfte der Drehung. Das gilt für Karten ohne eigene Felder (Basis, Lückentext, Erklären, Tabelle mit einer gefragten Zeile), geregelt in `study/useCardTap.ts` und über `tapReveals` im Kartentyp. Wo man auswählt, schreibt oder einzeln aufdeckt, bleibt die Karte stehen, sonst verrät ein Tipp daneben die Lösung. Links, Begriffe, offene Fenster und markierter Text behalten ihren Tipp.
 * Antwort steigt auf (`ka-reveal`), das Häkchen daran springt auf, richtige Auswahl und aufgedeckte Lücke federn kurz.
+* Optionen einer Zeile klappen mit `Unfold` (`a11y/Unfold.tsx`, 220 ms) auf und zu. Danach rollt die Seite so weit, dass sie ganz zu sehen sind.
 * Listen bauen sich gestaffelt auf (`ka-list-in` mit `--ka-i`), Balken wachsen (`ka-bar-in`), Zahlen zählen hoch (`rewards/CountUp.tsx`, Vorleser bekommen sofort den Endwert).
 * Ab drei gewussten Karten in Folge steht die Serie neben dem Fortschritt (`apps/web/src/study/streak.ts`). Sie lebt nur in der laufenden Sitzung und wird nicht gespeichert. Ein Fehler beendet sie ohne Kommentar, „Rückgängig“ nimmt den letzten Schritt zurück.
 * Konfetti gibt es nur, wenn wirklich gelernt wurde. War nichts fällig, heißt es „Alles erledigt“ mit dem Angebot, den ganzen Stapel zu üben.
@@ -99,6 +116,7 @@ Grundlage ist ADR 0024. Bananen, Level und Abzeichen werden aus den Lernprotokol
 
 * Startseite: eine Pille mit den Bananen von heute, sie führt zur Sammlung (`/sammlung`). Mehr steht dort nicht, damit die Seite ruhig bleibt.
 * Sitzungsende: gesammelte Bananen, Weg zum nächsten Level, neue Sterne und übertroffene Rekorde. Beim Levelaufstieg regnet es Bananen, dazu das neue Kleidungsstück.
+* 1000 Level (`LEVEL_STEPS`), dazu 20 Ränge mit Namen und Satz. Jeder neue Rang bringt ein Kleidungsstück (`OUTFIT_LEVELS` in `packages/ui/src/outfits.ts`).
 * Sammlung: Level mit einem kurzen Satz, Kleiderschrank, eigene Rekorde, die letzten sieben Tage und sechs Abzeichen mit Sternen.
 * Farbe ist Gelb (`banana`, `banana.soft`, `banana.ink`, `banana.dark`) und nur für Belohnungen und lange Serien da.
 * Texte loben und erinnern nie an Versäumtes. Pausen werden ausdrücklich gutgeheißen.
@@ -142,7 +160,8 @@ Die Liste zeigt jeden registrierten Kartentyp, die Unterseite (`/einstellungen/k
 
 ## Kartenliste eines Stapels
 
-* Die ganze Zeile öffnet die Ansicht der Karte (`ka-open-row`), nichts wird beim Darüberfahren unterstrichen. Rechts steht nur „…“, dahinter klappen Tags, Lernen, Bearbeiten, Verschieben und Löschen auf (`decks/NoteOptions.tsx`).
+* Ein Klick auf die Zeile klappt ihre Optionen auf, ein zweiter wieder zu, die Leertaste ebenso (`ka-open-row`, `decks/NoteOptions.tsx`): Tags, Ansehen, Bearbeiten, Verschieben und Löschen. Es ist immer nur eine Karte aufgeklappt. Rechts steht nur der Play-Knopf, er lernt genau diese Karte.
+* Tags zeigt `notes/TagList.tsx` klein, damit die Frage der wichtigste Text bleibt: als Pfad („BPR › Instabile Tachykardie“), eine Zeile je Kategorie, bündig mit den Aktionen. Tags der Kategorie `Kartenart` sagen, was für eine Karte es ist, und nicht, worum es geht. Sie stehen als Etikett rechts daneben, ohne das Wort „Kartenart“. Gespeichert und eingetippt wird weiter `Kategorie::Tag` wie in Anki. In reinem Text steht `tagText()` („Kardio › ACS“), nie das `::`.
 * Vor dem Titel steht der Kartentyp nur als Symbol (`CardTypeLabel` mit `iconOnly`, der Name wird vorgelesen und beim Darüberfahren gezeigt), genauso in „Alle Karten“. In der Ansicht und in der Vorschau steht der Name dabei. Der Titel ist die eigentliche Frage. Wiederholte Überschriften werden übersprungen (ADR 0031).
 * Unter dem Stapelnamen steht die Gesamtzahl, in `decks/DeckToday.tsx`, was heute dran ist und was wegen des Tageslimits wartet. Bringt „Lernen“ ohnehin alle Karten des Stapels, entfällt diese Zeile.
 * Die Ansicht (`study/CardViewPage.tsx`) sagt immer, dass sich der Lernstand nicht ändert. Leertaste deckt auf und blättert weiter, die Pfeiltasten blättern.
@@ -160,7 +179,7 @@ Die Liste zeigt jeden registrierten Kartentyp, die Unterseite (`/einstellungen/k
 Eine Liste ist eine einzige Fläche mit dünnen Linien (`ka-card ka-list`), nie eine Reihe einzelner Kästen.
 
 * Eine Zeile (`ka-line`, bei Einstellungen `ka-row`) zeigt einen Titel und höchstens eine kurze Angabe darunter. Alles Weitere steht dort, wohin der Tipp führt.
-* Ein Tipp auf die Zeile öffnet oder bearbeitet (`ka-open-row`). Führt er zum Inhalt (Glossar), steht rechts ein Stift zum Bearbeiten. Mehr als zwei Symbole rechts hat keine Zeile, Seltenes liegt hinter „…“ oder im Blatt.
+* Ein Tipp auf die Zeile öffnet oder bearbeitet (`ka-open-row`). In der Kartenliste klappt er die Optionen auf. Führt er zum Inhalt (Glossar), steht rechts ein Stift zum Bearbeiten. Mehr als zwei Symbole rechts hat keine Zeile, Seltenes liegt hinter „…“ oder im Blatt.
 * Aktionen in Zeilen und neben Überschriften sind leise Symbole ohne Rahmen (`QuietAction` in `PageTitle.tsx`, Stil `ka-btn--quiet`). Sie schrumpfen nie, der Text daneben bricht um.
 * Neues entsteht über das Plus neben dem Seitentitel (`PageTitle`), nicht über einen gefüllten Knopf.
 * Auswahlkästchen und Sammelaktionen erscheinen erst nach „Auswählen“. Filter liegen in einer `Disclosure`, die nennt, was gerade gilt.
@@ -171,7 +190,7 @@ Eine Liste ist eine einzige Fläche mit dünnen Linien (`ka-card ka-list`), nie 
 
 * Links Schließen, in der Mitte, was bearbeitet wird, rechts „Speichern“. Löschen steht ganz unten in Rot und fragt nach. Die Frage liegt über dem Blatt, beim Abbrechen bleibt das Eingetippte erhalten.
 * Auf dem Handy kommt das Blatt von unten, sonst liegt es in der Mitte.
-* Schließen und Escape fragen nach, sobald etwas geändert wurde (`DiscardQuestion`). Was keine Eingabe in ein Feld ist, etwa Farbe oder Symbol, meldet die Seite über `changed`.
+* Schließen und Escape fragen nach, sobald etwas geändert wurde (`DiscardQuestion`). Was keine Eingabe in ein Feld ist, etwa Farbe oder Symbol, meldet die Seite über `changed`. Dieselbe Frage kommt, wenn jemand die Seite verlässt, auch mit der Zurück-Geste (`LeaveQuestion`).
 * Felder benutzen `ka-field` mit kleiner Beschriftung (`ka-field__name`). Fehler stehen im Blatt, nach dem Speichern rollt es dorthin. Etwas Neues beginnt im ersten Feld.
 * Nie ein Formular in die Liste oder unter sie klappen. Auch Import und Export öffnen über der Seite.
 
@@ -192,6 +211,8 @@ Der Editor sieht aus wie die Karte beim Lernen (ADR 0036). Oben stehen nur Schli
 ## Schrift und Lizenz
 
 Lexend wird lokal aus dem npm-Paket `@fontsource-variable/lexend` eingebunden, nur die Teilmenge Latin (deckt deutsche Umlaute ab). Es wird nichts von einem Schriftdienst geladen. Lexend steht unter der SIL Open Font License 1.1, der Lizenztext liegt im Paket (`@fontsource-variable/lexend/LICENSE`) und wird mit ausgeliefert, sofern das Paket verteilt wird. Der `@font-face` steht in `apps/web/src/styles.css`.
+
+Die Ablauf-Karte nutzt in der Ansicht „Wie im Original“ Carlito (`@fontsource/carlito`, ebenfalls SIL Open Font License 1.1, Lizenztext im Paket), weil es dieselben Maße wie Calibri hat. Nur dort, sonst bleibt es bei Lexend. Der `@font-face` steht in `card-types/flow/flow.css`.
 
 ## Weißraum und Ruhe
 
@@ -217,7 +238,7 @@ Konzept 4.10. Einstellungen, „Aussehen“, Kasten „Schrift auf den Karten“
 
 ## Netzansicht und Lastschätzung
 
-* Netz (`/verknuepfungen`): Notiz als Kreis, Stapel als abgerundetes Quadrat, Tag als Raute (Form statt Farbe). Antippbare Knoten sind `.ka-graph-node` mit Fokusring; unter dem Bild stehen dieselben Verbindungen als Liste.
+* Netz (`/verknuepfungen`): Notiz als Kreis, Stapel als abgerundetes Quadrat, Tag als Raute (die Form sagt es, die Farbe hilft nur). Antippbare Knoten sind `.ka-graph-node` mit Fokusring; unter dem Bild stehen dieselben Verbindungen als Liste.
 * „So viel kommt auf dich zu“ nutzt `StackedBars`. Der Hinweis auf der Planungsseite ist ein ruhiger `.ka-notice` mit `role="status"`, keine Warnfarbe.
 
 ## Stapelsymbole
