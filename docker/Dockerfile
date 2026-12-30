@@ -24,6 +24,8 @@ COPY . /app
 RUN --mount=type=cache,target=/pnpm/store \
     pnpm install --offline --frozen-lockfile --store-dir /pnpm/store
 RUN pnpm exec turbo run build --filter=@kartei/server --filter=@kartei/web
+# Derselbe Stand für die App, sie holt ihn sich von hier (ADR 0043).
+RUN pnpm --filter @kartei/web run pack:app
 # --legacy: pnpm 10 verlangt sonst inject-workspace-packages. Der Store ist gefüllt, --prefer-offline
 # holt nur noch Metadaten nach.
 RUN --mount=type=cache,target=/pnpm/store --mount=type=secret,id=ca,required=false \

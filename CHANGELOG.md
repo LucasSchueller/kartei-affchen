@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen, gegliedert nach Versionen (SemVer). Einträge en
 
 ## Unveröffentlicht
 
+### Features
+
+- Android-App: Neue Versionen holt sie sich selbst vom Server und bietet sie an, wenn gerade nicht gelernt wird. Startet eine neue Version nicht richtig, kehrt die App zur vorigen zurück. Eine neue APK braucht es nur noch, wenn sich am Android-Teil etwas ändert (ADR 0043).
+
 ## 0.7.0 · 2026-12-29
 
 Neue Kartenart „Ablauf“, auch genau wie die Vorlage, dazu Farbwelten, 1000 Level und Quellen mit Link. Die Claude-Verbindung kennt den neuen Stand. Keine Datenbank-Migration, keine neue Umgebungsvariable.

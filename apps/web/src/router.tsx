@@ -28,6 +28,7 @@ import { DeckPage } from './decks/DeckPage';
 import { ErrorPanel } from './errors/ErrorPanel';
 import { setLastError } from './errors/lastError';
 import { logger } from './errors/logger';
+import { renderFailure } from './errors/renderFailure';
 import { withBoundary } from './errors/withBoundary';
 import { ErrorReportPage } from './errors/ErrorReportView';
 import { DecksPage } from './decks/DecksPage';
@@ -472,6 +473,7 @@ export function createAppRouter(history?: RouterHistory) {
     defaultErrorComponent: ({ error, reset }) => <ErrorPanel error={error} onRetry={reset} />,
     defaultOnCatch: (err) => {
       setLastError(err);
+      renderFailure.report();
       logger.error('route failed', { err });
     },
     ...(history ? { history } : {}),

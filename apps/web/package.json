@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "build:app": "tsc -p tsconfig.json --noEmit && vite build --mode app",
+    "pack:app": "vite build --mode app && node scripts/pack-app.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",

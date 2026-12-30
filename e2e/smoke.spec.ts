@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 // Smoke test against the running Docker image (scripts/smoke.sh sets E2E_BASE_URL, ADR 0004).
@@ -47,6 +48,22 @@ test('cache headers of the shell and of hashed assets', async ({ request }) => {
   const res = await request.get(asset as string);
   expect(res.status()).toBe(200);
   expect(res.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+});
+
+test('offers its own version to the packaged app, complete and undamaged', async ({ request }) => {
+  const health = (await (await request.get('/gesund')).json()) as { version: string };
+  const res = await request.get('/app-stand/stand.json');
+  expect(res.status()).toBe(200);
+  expect(res.headers()['cache-control']).toBe('no-cache');
+  const stand = (await res.json()) as { version: string; file: string; sha256: string };
+  expect(health.version.split('+')[0]).toBe(stand.version);
+  const zip = await request.get(`/app-stand/${stand.file}`);
+  expect(zip.status()).toBe(200);
+  expect(
+    createHash('sha256')
+      .update(await zip.body())
+      .digest('hex'),
+  ).toBe(stand.sha256);
 });
 
 test('accounts are on in the smoke setup and the sign-in page is served', async ({

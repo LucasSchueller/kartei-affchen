@@ -5,6 +5,7 @@ import { useStore } from '../store/StoreProvider';
 import { incomingFile } from './incomingFile';
 import { listenForBack, listenForFiles, reminderDeps } from './native';
 import { planReminders, readReminder } from './reminder';
+import { watchStart } from './trial';
 
 /** Connects the packaged app with the device: received files, back button, reminders. */
 export default function AppBridge({ openImport }: { openImport: () => void }) {
@@ -15,6 +16,9 @@ export default function AppBridge({ openImport }: { openImport: () => void }) {
   useEffect(() => {
     open.current = openImport;
   }, [openImport]);
+
+  // Below the store: this only runs once the database is open.
+  useEffect(() => watchStart(), []);
 
   useEffect(() => {
     const show = (): void => {

@@ -13,7 +13,7 @@ Lucas nutzt Android, Melli ein iPhone, einen Mac gibt es nicht. Die Android-App 
 ### 1 · Eine Web-App, zwei Bauarten
 
 - `vite build --mode app` baut dieselbe Web-App nach `apps/web/dist-app`. Die Konstanten `__APP_SHELL__` und `__SERVER_URL__` schalten den App-Teil ein. Im normalen Web-Build fallen alle Capacitor-Aufrufe weg.
-- Die Dateien liegen in der App und starten ohne Netz. Service Worker und Manifest entfallen. Eine neue Version kommt als neue App. Die CSP des Servers steht als `<meta>` in der Seite, `connect-src` erlaubt zusätzlich nur den Server.
+- Die Dateien liegen in der App und starten ohne Netz. Service Worker und Manifest entfallen. Eine neue Version kam zuerst als neue App, seit ADR 0043 holt die Android-App sie selbst. Die CSP des Servers steht als `<meta>` in der Seite, `connect-src` erlaubt zusätzlich nur den Server.
 - `apps/mobile` enthält Capacitor-Konfiguration, Android-Projekt und Bauskript. Paketname `de.amoplex.kartei` (später nicht mehr änderbar). Alles Native liegt hinter `apps/web/src/platform`, damit iOS dieselben Aufrufe nutzt.
 
 ### 2 · Anmeldung

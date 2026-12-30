@@ -22,6 +22,8 @@ beforeAll(() => {
   writeFileSync(join(webRoot, 'workbox-abc123.js'), '//wb');
   writeFileSync(join(webRoot, 'registerSW.js'), '//reg');
   writeFileSync(join(webRoot, 'manifest.webmanifest'), '{}');
+  mkdirSync(join(webRoot, 'app-stand'));
+  writeFileSync(join(webRoot, 'app-stand', 'stand.json'), '{}');
   writeFileSync(join(webRoot, 'favicon.svg'), '<svg/>');
   writeFileSync(join(webRoot, 'assets', 'index-AbC123.js'), 'console.log(1)');
   writeFileSync(join(webRoot, '.well-known', 'apple-app-site-association'), '{}');
@@ -162,6 +164,7 @@ describe('static files', () => {
     '/workbox-abc123.js',
     '/manifest.webmanifest',
     '/index.html',
+    '/app-stand/stand.json',
   ])('does not cache %s', async (path) => {
     const res = await make().request(path);
     expect(res.status).toBe(200);

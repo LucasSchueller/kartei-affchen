@@ -7,6 +7,8 @@
   "update": {
     "available": "Eine neue Version ist bereit.",
     "reload": "Neu laden",
+    "needsApp": "Für Version {{version}} brauchst du die neue App-Datei (APK). Installiere sie einfach über diese App, deine Karten bleiben erhalten.",
+    "needsAppDismiss": "Später",
     "databaseChanged": "Die lokale Datenbank wurde in einem anderen Tab aktualisiert. Bitte neu laden."
   },
   "install": {

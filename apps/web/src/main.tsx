@@ -44,12 +44,13 @@ const openImport = (): void => void router.navigate({ to: '/daten' });
 function Root({ i18n }: { i18n: Awaited<ReturnType<typeof initI18n>> }) {
   const [updateReady, setUpdateReady] = useState(false);
   const [fatal, setFatal] = useState<KarteiError | null>(null);
-  const [pwa] = useState<PwaHandle>(() => setupPwa(() => setUpdateReady(true)));
+  const [needsApp, setNeedsApp] = useState<string | null>(null);
+  const [pwa] = useState<PwaHandle>(() => setupPwa(() => setUpdateReady(true), setNeedsApp));
   const onFatal = useCallback((e: KarteiError) => setFatal(e), []);
   return (
     <I18nextProvider i18n={i18n}>
       <ErrorBoundary scope="shell">
-        <App updateReady={updateReady} fatal={fatal} onReload={pwa.reload}>
+        <App updateReady={updateReady} needsApp={needsApp} fatal={fatal} onReload={pwa.reload}>
           <StoreProvider onFatal={onFatal}>
             {AppBridge && (
               <Suspense fallback={null}>

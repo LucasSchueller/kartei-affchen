@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-29 · Live ist `v0.7.0` (Kartenart „Ablauf“ mit Ansicht wie im Original, Farbwelten, 1000 Level, Quellen mit Link), am selben Tag unter `/gesund` bestätigt.
+Stand: 2026-12-30 · Live ist `v0.7.0` (Kartenart „Ablauf“ mit Ansicht wie im Original, Farbwelten, 1000 Level, Quellen mit Link), am selben Tag unter `/gesund` bestätigt.
 
 ## Meilensteine
 * M0 · Fundament und erster Deploy: **abgeschlossen**. App live unter `https://kartei.amoplex.de`.
@@ -33,6 +33,9 @@ PR 73 bis 79, Freigabe von Lucas am 29.12.2026. Keine Migration, keine neue Umge
 * Rückmeldungen von Melli vom 29.12.: Die Antwortblase der Bildverdeckung schließt per Tippen und von selbst, 1000 Level (ADR 0024, Nachtrag), Farbwelten (ADR 0041), Kartenart „Ablauf“ (ADR 0042). Keine Migration, keine neue Umgebungsvariable. In Safari noch nicht angesehen.
 * „Ablauf“ mit Ansicht wie im Original (ADR 0042, Nachtrag), Claude-Verbindung mit Abläufen, Quellen und Hintergrund (ADR 0029, Nachtrag).
 * Den Skill `lernpaket-erstellen` in Lucas' Konto auf Fassung 1.7 der Anleitung bringen, erst dann gibt es Karten vom Typ `flow`.
+
+## In dev, noch nicht live
+* Die Android-App holt sich neue Versionen selbst (ADR 0043). Keine Migration, keine neue Umgebungsvariable. Nach dem Release einmal eine neue APK bauen und verteilen, ältere APKs aktualisieren sich nicht. Danach auf einem echten Handy prüfen (`docs/android-app.md`, Punkt 7), das geht erst mit dem übernächsten Release.
 
 ## Als Nächstes
 1. Lucas: einen Export mit Bildverdeckung in der Anki-Oberfläche ansehen (das Einlesen ist geprüft, das Zeichnen nicht).
