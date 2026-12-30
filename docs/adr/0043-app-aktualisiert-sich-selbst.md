@@ -24,7 +24,7 @@ Die APK bringt ihre eigene Kopie der Web-App mit (ADR 0028). Jede neue Funktion 
 
 ### 3 · Rückfall
 
-- Ein neuer Stand läuft zuerst auf Probe. Er gilt als gut, wenn die Datenbank offen ist und danach drei Sekunden lang keine Fehleransicht erscheint, auch nicht auf einer einzelnen Seite. Erscheint eine, startet sofort der letzte gute Stand. Meldet er sich nach 45 Sekunden im Vordergrund nicht oder dreimal hintereinander nicht, startet der letzte gute Stand, notfalls der aus der APK. Der fehlerhafte Stand wird nicht noch einmal geladen, der nächste schon.
+- Ein neuer Stand läuft zuerst auf Probe. Er gilt als gut, wenn die Datenbank offen ist und danach drei Sekunden lang keine Fehleransicht erscheint, auch nicht auf einer einzelnen Seite. Erscheint eine, startet sofort der letzte gute Stand. Ein Fehler auf einer Seite, die erst später geöffnet wird, führt nicht zurück. Dafür braucht es das nächste Release, das die App weiter von selbst lädt. Meldet er sich nach 45 Sekunden im Vordergrund nicht oder dreimal hintereinander nicht, startet der letzte gute Stand, notfalls der aus der APK. Der fehlerhafte Stand wird nicht noch einmal geladen, der nächste schon.
 - Aufgehoben werden nur der laufende, der letzte gute und der vorgemerkte Stand.
 
 ### 4 · Karten und Lernstand
