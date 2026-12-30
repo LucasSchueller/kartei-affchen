@@ -18,3 +18,4 @@ Eine Notiz pro Thema. Neue Notizen hier verlinken.
 - [Sync-Umsetzung (M7): Stolperfallen und Lösungen](sync-umsetzung.md)
 - [MCP-Konnektor: Stolperfallen](mcp-konnektor.md)
 - [M8 Umsetzung: Stolperfallen (E2E, Build, Markdown-Syntax, Import)](m8-umsetzung.md)
+- [Android-Emulator in der Cloud-Sitzung](android-emulator.md)
