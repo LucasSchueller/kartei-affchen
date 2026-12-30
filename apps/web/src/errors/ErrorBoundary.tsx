@@ -3,6 +3,7 @@ import { toKarteiError } from '@kartei/core';
 import { ErrorPanel } from './ErrorPanel';
 import { setLastError } from './lastError';
 import { logger } from './logger';
+import { renderFailure } from './renderFailure';
 
 export interface ErrorBoundaryProps {
   /** Area name for the log (`shell`, `decks`, `editor`, `study`, `settings`). */
@@ -27,6 +28,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
 
   override componentDidCatch(error: unknown): void {
     setLastError(error);
+    renderFailure.report();
     // the component stack is not logged: it is not needed to find the area (`area` field)
     logger.error('render error', {
       err: error,

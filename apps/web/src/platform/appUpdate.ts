@@ -13,6 +13,7 @@ export interface AppUpdateState {
 export interface KarteiUpdatesPlugin {
   state(): Promise<AppUpdateState>;
   ready(o: { version: string }): Promise<void>;
+  failed(o: { version: string }): Promise<void>;
   apply(): Promise<void>;
   check(): Promise<void>;
   addListener(
@@ -46,6 +47,12 @@ export function watchAppUpdate(onState: (state: AppUpdateState) => void): void {
 export function reportAppReady(): void {
   if (available())
     quietly('confirming the version', KarteiUpdates.ready({ version: __APP_VERSION__ }));
+}
+
+/** This version does not work: the native part returns to the last good one, if there is one. */
+export function reportAppFailed(): void {
+  if (available())
+    quietly('giving up the version', KarteiUpdates.failed({ version: __APP_VERSION__ }));
 }
 
 export function checkForAppUpdate(): void {

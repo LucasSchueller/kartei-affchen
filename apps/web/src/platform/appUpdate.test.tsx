@@ -1,23 +1,31 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { ErrorBoundary } from '../errors/ErrorBoundary';
+import { renderFailure } from '../errors/renderFailure';
 import { initI18n } from '../i18n';
 import { beginStudy } from '../offline/studyGate';
 import { setupPwa } from '../pwa';
 import type { AppUpdateState } from './appUpdate';
+import { SETTLED_MS, watchStart } from './trial';
 
 vi.mock('./shell', () => ({ IS_APP: true, SERVER_URL: 'https://k.example' }));
 vi.mock('virtual:pwa-register', () => ({ registerSW: () => () => Promise.resolve() }));
 
-const native = vi.hoisted(() => ({
-  present: true,
-  current: { waiting: null, needsApp: null },
-  changed: null as ((s: AppUpdateState) => void) | null,
-  apply: vi.fn(() => Promise.resolve()),
-  check: vi.fn(() => Promise.resolve()),
-}));
+const native = vi.hoisted(() => {
+  const current: AppUpdateState = { waiting: null, needsApp: null };
+  return {
+    current,
+    present: true,
+    changed: null as ((s: AppUpdateState) => void) | null,
+    apply: vi.fn(() => Promise.resolve()),
+    ready: vi.fn(() => Promise.resolve()),
+    failed: vi.fn(() => Promise.resolve()),
+    check: vi.fn(() => Promise.resolve()),
+  };
+});
 vi.mock('@capacitor/core', () => ({
   Capacitor: { isPluginAvailable: () => native.present },
   registerPlugin: () => ({
@@ -27,6 +35,8 @@ vi.mock('@capacitor/core', () => ({
       return Promise.resolve({ remove: () => Promise.resolve() });
     },
     apply: native.apply,
+    ready: native.ready,
+    failed: native.failed,
     check: native.check,
   }),
 }));
@@ -80,6 +90,54 @@ describe('new versions in the packaged app', () => {
     pwa.reload();
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(native.check).not.toHaveBeenCalled();
+  });
+});
+
+describe('a new version on trial', () => {
+  const Broken = () => {
+    throw new Error('page broken');
+  };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderFailure.reset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('counts as working once it stood a moment, an error later on does not matter', () => {
+    const stop = watchStart();
+    vi.advanceTimersByTime(SETTLED_MS - 1);
+    expect(native.ready).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    renderFailure.report();
+    expect(native.ready).toHaveBeenCalledTimes(1);
+    expect(native.failed).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('is given up when one page fails, although the rest of the app stays up', async () => {
+    const i18n = await initI18n();
+    const stop = watchStart();
+    render(
+      <I18nextProvider i18n={i18n}>
+        <ErrorBoundary scope="decks">
+          <Broken />
+        </ErrorBoundary>
+      </I18nextProvider>,
+    );
+    vi.advanceTimersByTime(SETTLED_MS * 2);
+    expect(native.failed).toHaveBeenCalledTimes(1);
+    expect(native.ready).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('is given up when the page failed before the database was open', () => {
+    renderFailure.report();
+    watchStart()();
+    expect(native.failed).toHaveBeenCalledTimes(1);
   });
 });
 

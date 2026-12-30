@@ -138,6 +138,16 @@ public class KarteiUpdatesPlugin extends Plugin {
         call.resolve();
     }
 
+    /** The web app shows an error view right after the start. */
+    @PluginMethod
+    public void failed(PluginCall call) {
+        String version = call.getString("version");
+        call.resolve();
+        main.post(() -> {
+            if (versions != null && versions.isRunning(version)) trialOver();
+        });
+    }
+
     /** Switches to the downloaded version and loads the page again. */
     @PluginMethod
     public void apply(PluginCall call) {
@@ -168,7 +178,6 @@ public class KarteiUpdatesPlugin extends Plugin {
             ByteArrayOutputStream info = new ByteArrayOutputStream();
             download(server + FOLDER + "stand.json", info, MAX_INFO_BYTES);
             JSONObject offer = new JSONObject(info.toString(StandardCharsets.UTF_8.name()));
-            // From here on a failure is not the network: do not load megabytes on every start.
             checkedAt = time;
             // Files made for another server would send the cards there.
             if (!server.equals(offer.getString("server"))) return;
@@ -181,6 +190,10 @@ public class KarteiUpdatesPlugin extends Plugin {
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
                 try (OutputStream out = new DigestOutputStream(new FileOutputStream(zip), digest)) {
                     download(server + FOLDER + file, out, MAX_ZIP_BYTES);
+                } catch (IOException e) {
+                    // The network broke off: try again when the app is opened next.
+                    checkedAt = 0;
+                    throw e;
                 }
                 if (!hex(digest.digest()).equals(offer.getString("sha256"))) {
                     throw new IOException("the download is damaged");

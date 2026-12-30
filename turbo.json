@@ -8,7 +8,10 @@
     "playwright.config.ts",
     ".nvmrc",
     "package.json",
-    "docs/format/stapel-erstellen.md"
+    "docs/format/stapel-erstellen.md",
+    "apps/mobile/native.json",
+    "apps/mobile/package.json",
+    "apps/mobile/android/app/src/main/java/**"
   ],
   "tasks": {
     "build": {

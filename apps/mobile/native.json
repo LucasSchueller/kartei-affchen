@@ -10,6 +10,6 @@
     "@capacitor/local-notifications": "9.0.1",
     "@capacitor/share": "9.0.3",
     "KarteiFiles": ["discard", "save"],
-    "KarteiUpdates": ["state", "ready", "apply", "check"]
+    "KarteiUpdates": ["state", "ready", "failed", "apply", "check"]
   }
 }

@@ -25,6 +25,8 @@ final class WebVersions {
     private static final int MAX_FILES = 5000;
     private static final Pattern VERSION = Pattern.compile("\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}");
 
+    /** Being unpacked, by one thread only; what a crash leaves behind goes with the next download. */
+    private static final String PART = "part";
     private static final String GOOD = "good";
     private static final String NEXT = "next";
     private static final String STARTS = "starts";
@@ -66,6 +68,10 @@ final class WebVersions {
         }
         cleanUp();
         return folder(running);
+    }
+
+    synchronized boolean isRunning(String version) {
+        return running != null && running.equals(version);
     }
 
     /** Whether the running version still has to prove itself. */
@@ -116,24 +122,29 @@ final class WebVersions {
     }
 
     /** Unpacks a checked download; it runs from the next start on. */
-    synchronized void install(File zip, String version) throws IOException {
-        if (!wants(version)) return;
-        File part = new File(root, "part");
+    void install(File zip, String version) throws IOException {
+        File part = new File(root, PART);
         deleteAll(part);
         try {
+            // Takes a while. Without the lock, so that opening the app never waits for it.
             unpack(zip, part);
             if (!new File(part, "index.html").isFile()) throw new IOException("no index.html");
-            File target = new File(root, version);
-            deleteAll(target);
-            if (!part.renameTo(target)) throw new IOException("could not move the new version");
-            state.setProperty(NEXT, version);
-            state.remove(STARTS);
-            if (!save()) {
-                state.remove(NEXT);
-                throw new IOException("could not note the new version");
-            }
+            activate(part, version);
         } finally {
             deleteAll(part);
+        }
+    }
+
+    private synchronized void activate(File part, String version) throws IOException {
+        if (!wants(version)) return;
+        File target = new File(root, version);
+        deleteAll(target);
+        if (!part.renameTo(target)) throw new IOException("could not move the new version");
+        state.setProperty(NEXT, version);
+        state.remove(STARTS);
+        if (!save()) {
+            state.remove(NEXT);
+            throw new IOException("could not note the new version");
         }
         cleanUp();
     }
@@ -181,6 +192,7 @@ final class WebVersions {
         for (File file : files) {
             String name = file.getName();
             if (
+                !name.equals(PART) &&
                 !name.equals(running) &&
                 !name.equals(state.getProperty(GOOD)) &&
                 !name.equals(state.getProperty(NEXT))
