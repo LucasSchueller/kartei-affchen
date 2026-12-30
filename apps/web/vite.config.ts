@@ -9,6 +9,9 @@ import { workboxOptions } from './src/workbox';
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
   version: string;
 };
+const native = JSON.parse(
+  readFileSync(new URL('../mobile/native.json', import.meta.url), 'utf8'),
+) as { level: number };
 
 /**
  * Workers have no `document`. Vite resolves the `browser` condition for workers too, and the
@@ -29,7 +32,15 @@ const workerSafeEntities: Plugin = {
 
 /** `vite build --mode app`: the files for the packaged app (apps/mobile, ADR 0028). */
 const appBuild = (serverUrl: string): Plugin => ({
-  name: 'kartei-app-csp',
+  name: 'kartei-app',
+  // What these files are, for the self-update (ADR 0043). The app reads the copy it ships with.
+  generateBundle() {
+    this.emitFile({
+      type: 'asset',
+      fileName: 'stand.json',
+      source: JSON.stringify({ version: pkg.version, native: native.level, server: serverUrl }),
+    });
+  },
   // The server's policy (apps/server/src/security.ts) as a tag: the app loads its files locally.
   transformIndexHtml: () => [
     {

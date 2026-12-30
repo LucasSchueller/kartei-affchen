@@ -14,11 +14,14 @@ const TAKEOVER_MS = 3_000;
 
 /**
  * Registers the service worker with the "prompt" strategy: no automatic reload.
- * `onNeedRefresh` fires when a new version is waiting.
+ * `onNeedRefresh` fires when a new version is waiting. In the packaged app the native part
+ * fetches new versions (ADR 0043); `onNeedsApp` names one that needs a new APK first.
  */
-export function setupPwa(onNeedRefresh: () => void): PwaHandle {
-  // The packaged app brings its files along; a new version comes as a new app.
-  if (IS_APP) return { reload: () => window.location.reload(), checkForUpdate: () => undefined };
+export function setupPwa(
+  onNeedRefresh: () => void,
+  onNeedsApp?: (version: string | null) => void,
+): PwaHandle {
+  if (IS_APP) return setupAppUpdate(onNeedRefresh, onNeedsApp);
   let registration: ServiceWorkerRegistration | undefined;
   const update = registerSW({
     onNeedRefresh,
@@ -40,6 +43,34 @@ export function setupPwa(onNeedRefresh: () => void): PwaHandle {
     },
     checkForUpdate: () => {
       registration?.update().catch((e: unknown) => logger.warn('update check failed', { err: e }));
+    },
+  };
+}
+
+function setupAppUpdate(
+  onNeedRefresh: () => void,
+  onNeedsApp?: (version: string | null) => void,
+): PwaHandle {
+  const load = () => import('./platform/appUpdate');
+  const failed = (e: unknown): void => logger.warn('app update failed', { err: e });
+  load()
+    .then((m) =>
+      m.watchAppUpdate(({ waiting, needsApp }) => {
+        if (waiting !== null) onNeedRefresh();
+        onNeedsApp?.(needsApp);
+      }),
+    )
+    .catch(failed);
+  return {
+    reload: () => {
+      load()
+        .then((m) => m.applyAppUpdate())
+        .catch(() => window.location.reload());
+    },
+    checkForUpdate: () => {
+      load()
+        .then((m) => m.checkForAppUpdate())
+        .catch(failed);
     },
   };
 }

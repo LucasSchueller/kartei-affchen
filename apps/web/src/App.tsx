@@ -4,11 +4,14 @@ import type { KarteiError } from '@kartei/core';
 import { backgroundError } from './errors/backgroundError';
 import { HeaderSlots } from './HeaderBack';
 import { InstallHint } from './offline/InstallHint';
+import { NeedsAppHint } from './offline/NeedsAppHint';
 import { canOfferUpdate, useStudyRunning } from './offline/studyGate';
 
 export interface AppProps {
   /** Set when a new service worker is waiting; the user decides when to reload. */
   updateReady?: boolean;
+  /** Version that needs a new APK first (packaged app, ADR 0043). */
+  needsApp?: string | null;
   /** Set when another tab upgraded the local database (onVersionChange). */
   databaseChanged?: boolean;
   /** Fatal storage event from `store.onFatal` (`version_change`, `blocked`): shows a hint. */
@@ -20,6 +23,7 @@ export interface AppProps {
 /** Layout shell: header, update hints, page content. */
 export function App({
   updateReady = false,
+  needsApp = null,
   databaseChanged = false,
   fatal = null,
   onReload,
@@ -65,6 +69,9 @@ export function App({
             {t('update.reload')}
           </button>
         </div>
+      )}
+      {needsApp !== null && !notice && !fatal && !studyRunning && (
+        <NeedsAppHint version={needsApp} />
       )}
       {failedInBackground && !fatal && !studyRunning && (
         <div role="status" className="flex flex-col gap-2 ka-notice">

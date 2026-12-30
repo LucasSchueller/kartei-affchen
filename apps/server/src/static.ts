@@ -26,6 +26,7 @@ const MIME: Record<string, string> = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.wasm': 'application/wasm',
+  '.zip': 'application/zip',
 };
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -41,6 +42,8 @@ export function cacheControlFor(urlPath: string): string {
     name === 'sw.js' ||
     name === 'registerSW.js' ||
     name === 'manifest.webmanifest' ||
+    // What the packaged app may update to (ADR 0043).
+    urlPath === '/app-stand/stand.json' ||
     /^workbox-.*\.js$/.test(name)
   ) {
     return REVALIDATE;

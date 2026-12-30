@@ -2,9 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { logger } from '../errors/logger';
 import { useStore } from '../store/StoreProvider';
+import { reportAppReady } from './appUpdate';
 import { incomingFile } from './incomingFile';
 import { listenForBack, listenForFiles, reminderDeps } from './native';
 import { planReminders, readReminder } from './reminder';
+
+/** So long the app must stay up before a new version counts as working (ADR 0043). */
+const SETTLED_MS = 3_000;
 
 /** Connects the packaged app with the device: received files, back button, reminders. */
 export default function AppBridge({ openImport }: { openImport: () => void }) {
@@ -15,6 +19,12 @@ export default function AppBridge({ openImport }: { openImport: () => void }) {
   useEffect(() => {
     open.current = openImport;
   }, [openImport]);
+
+  // This component only lives while the database is open and no error view replaced the app.
+  useEffect(() => {
+    const timer = setTimeout(reportAppReady, SETTLED_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const show = (): void => {
